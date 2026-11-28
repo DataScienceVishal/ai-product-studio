@@ -1,3 +1,7 @@
+## STATUS (T-225)
+- Cause: eval/run.py `_extract` did `found = ex.merge_items(new, found)`; merge_items returns only the NEW items, so each chunk replaced the earlier ones and T2 recorded the last chunk only (minus its duplicates). Fixed with `found += ...`. Test: test_extract_item_keeps_items_from_every_chunk (fails without the fix). test_tender_eval.py: 203 passed.
+- T2 extraction counts are NOT a valid stability measure; re-measure extraction (live, needs approval). Review: reviews/T2-extract-variance.md (on main).
+
 # STATUS (T-224) - claim check effort low (v2), all-reasoning cut-off counts as truncation, harness double cap; no live call, no spend
 
 Branch `p/sme-council-tender-drafting/T-224` (off main). Not merged. No migrations. Ledger, results, keys and demo-data untouched. Azure env unset for every test run.
