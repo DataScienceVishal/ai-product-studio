@@ -216,7 +216,9 @@ def _extract(ctx: Context, phase: str, item: Item) -> dict:
     for chunk in ex.make_chunks(pages):
         res = run_task(ex.EXTRACT_SPEC, {"chunk": ex.chunk_text(chunk)}, ctx.tenant_id, budget, provider=ctx.provider,
                        sessions=ctx.sessions, allow_double_cap=True)
-        found = ex.merge_items([i.model_dump() for i in res.output.items], found)
+        # T-225: merge_items returns only the NEW items (it drops those matching `existing`), so add them to what is
+        # already found. `found = merge_items(new, found)` kept the last chunk's items only and lost every earlier chunk.
+        found += ex.merge_items([i.model_dump() for i in res.output.items], found)
     return {"pack": item.data["pack"], "items": found}
 
 

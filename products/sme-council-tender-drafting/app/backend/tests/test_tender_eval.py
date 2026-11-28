@@ -1709,3 +1709,23 @@ def test_default_claimcheck_allows_the_double_cap_retry_in_the_harness(ctx, monk
     b = L.LedgerBudget(ctx.ledger, "E4", "claimcheck", 6000, label="f2")
     ctx.claimcheck(b, "We hold ISO 9001 [E-1].", [])
     assert seen["allow_double_cap"] is True
+
+
+def _item(ref, page, text=None):
+    return {"ref": ref, "kind": "question", "text": text or f"Question {ref} wording", "word_limit": None, "page_limit": None,
+            "marks": None, "weight_pct": None, "pass_fail": None, "deadline": None, "source_page": page, "source_quote": "q"}
+
+
+def test_extract_item_keeps_items_from_every_chunk(ctx, monkeypatch):
+    """T-225: the harness merged `found = merge_items(new, found)`, which returns only the new items, so only the last chunk
+    survived. 7 pages = 2 chunks (pages 1-5, 5-7); page 5 is in both and its duplicate must be dropped, not the earlier chunk."""
+    import app.tender.extract as ex
+    import app.tender.llm as llm
+    from types import SimpleNamespace
+    outputs = iter([[_item("1.1", 2), _item("1.2", 5)], [_item("1.2", 5), _item("2.1", 6)]])
+    monkeypatch.setattr(llm, "run_task", lambda *a, **k: SimpleNamespace(output=ex.ExtractOutput(
+        items=[ex.ExtractItem(**i) for i in next(outputs)])))
+    monkeypatch.setattr(R, "LedgerBudget", lambda *a, **k: None)
+    ctx.load_pack = lambda name: [(n, f"page {n}") for n in range(1, 8)]
+    out = R._extract(ctx, "T2", R.Item("extract:P:p0", "extract", {"pack": "P", "pass": 0}))
+    assert [i["ref"] for i in out["items"]] == ["1.1", "1.2", "2.1"]
