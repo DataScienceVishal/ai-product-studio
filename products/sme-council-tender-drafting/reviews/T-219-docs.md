@@ -30,3 +30,13 @@ It says "an incomplete answer gets one retry at twice the cap" with no qualifier
 - **S3.** "Every item not reached counts as a fail" is a report rule; `eval/score.py` computes bars over the results present (`score_word_limits`, `score_gaps`, `score_seeded_claims` use the found rows as denominators). Before the scored report is written, either make the scorer take the planned item count as denominator or have the report writer apply it by hand and say so. Track as a follow-up.
 - **S4.** "The $2.54 assumes no retry" also holds for the schema-repair retry (`llm.py:226-233`), which is a second full call at the normal cap. Worth one word: "assumes no truncation or repair retry".
 - **S5.** A budget stop mid-item (e.g. the doubled claim check of a draft item) leaves money spent on that item with no result row. That is consistent with "not reached counts as a fail", but the report should list such items as "started, not finished" so spend per item reconciles with the ledger.
+
+## Re-review: commit 9bd2c23 (2026-11-28)
+
+**Verdict: PASS.** Only commit 9bd2c23 was checked. Tests not run, as instructed.
+
+- **C1 fixed.** EVAL.md line 29 now says the retry re-sends the prompt, draft and cited passages: hold about $0.029, real cost about $0.025. Both figures match my earlier working: 12,000 x $2.00/M plus the input share at $0.25/M (input counted in bytes for the hold, per `ledger.py:233-238` and `app/ai.py:173-176`).
+- **C2 fixed.** DESIGN.md line 362 now says the app fails a truncated answer as `ai_truncated` (matches `llm.py:219`) and only the eval harness retries once at twice the cap. That agrees with the 4.4 note.
+- **S1 done.** DESIGN.md lines 288 and 292 now say the sizing was done at medium effort, before T-224.
+- **S3 done.** The budget-stop note now says score.py does not add the unreached items yet and the report adds them by hand from the phase plan.
+- **Still open, not blocking:** S2 (the stop can also come from the total cap or the scored preflight), S4 (the repair retry is also outside the $2.54) and S5 (an item stopped mid-way has spend but no result row).
