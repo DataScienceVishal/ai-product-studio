@@ -171,7 +171,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 | draft | low | 4,000 |
 | claimcheck | low (was medium; T-224: medium hit the 6,000 cap on 3 of 4 live calls) | 6,000 |
 
-  The claim check is the headline bar, so it gets more reasoning.
+  The claim check is the headline bar, but since T-224 it runs at the same low effort as the other tasks (medium truncated live); the eval harness alone gives it one retry at double the cap.
 
 ### 4.5 Coverage, sign-off and the export gate
 - **Coverage table** (`GET /api/packs/{id}/coverage`). One row per confirmed requirement: answered (yes or no), words against the limit, mandatory covered, open gaps, claims by verdict. A banner says it is a checklist, not a statement that the bid is compliant.
