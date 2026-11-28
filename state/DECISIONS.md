@@ -613,3 +613,4 @@ The T-92 builder committed on local main instead of its branch (two builders sha
 - Ran T2 live (tuning group, Q-19 A cap): $0.368, tuning spend now $0.469 of $2.00. Reversible, inside the approved cap.
 - EVAL.md budget-stop rule: a scored phase stopped by a cap gets no extra money, and items it never reached count as fails against their bars; the report adds them by hand until score.py does. Strict rule so a budget stop cannot inflate a score.
 - Freeze waits for T-225 (extract variance across T2 passes). Freezing a config whose extraction may be unstable would make the scored run meaningless.
+2026-11-28T22:00:00Z | 20261123T223625Z-run-e6f8 | Q-8 cleanup in progress (Vishal, Cloud Shell): ReadOnly lock on id-github-deploy applied; sp-ai-studio-deployer (appId 1d7ea381…) role removal on rg-ai-studio run (pending a check); its client secret (keyId 597bbd0e…) and the AZURE_CREDENTIALS GitHub secret still to delete.
