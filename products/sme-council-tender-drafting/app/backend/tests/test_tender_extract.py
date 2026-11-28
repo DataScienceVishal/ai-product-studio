@@ -1,4 +1,5 @@
 """S4: chunking, extraction on ScriptedFakeAI, amber quotes, limit cross-check, merge, checklist API, cost refusal."""
+import dataclasses
 import json
 from datetime import timedelta
 
@@ -449,3 +450,130 @@ def test_an_instruction_ending_in_a_bracketed_limit_is_not_the_next_questions_he
 def test_the_questions_own_limit_wins_over_a_heading_limit():
     page = "Social value (max 300 words)\n\nDescribe the social value you will deliver. Maximum 500 words."
     assert ex.stated_word_limit(page, "Describe the social value you will deliver.") == 500
+
+
+# ---------- T-220: kind is an enum; shared limits ----------
+
+def test_extract_schema_kind_is_a_strict_enum():
+    from app.tender.llm import strict_schema
+    schema = strict_schema(ex.ExtractOutput)
+    item = schema["$defs"]["ExtractItem"]
+    assert item["properties"]["kind"]["enum"] == ["question", "mandatory", "deadline", "other"]
+    assert item["additionalProperties"] is False
+    assert item["required"] == list(item["properties"]) and "kind" in item["required"]
+    assert schema["additionalProperties"] is False
+
+
+def test_a_free_text_kind_no_longer_validates_so_an_old_cached_reply_is_a_miss():
+    base = {"ref": "1", "text": "t", "word_limit": None, "page_limit": None, "marks": None, "weight_pct": None,
+            "pass_fail": None, "deadline": None, "source_page": 1, "source_quote": "q"}
+    with pytest.raises(Exception):
+        ex.ExtractItem.model_validate({**base, "kind": "Question (Quality)"})
+    assert ex.ExtractItem.model_validate({**base, "kind": "mandatory"}).kind == "mandatory"
+
+
+def test_prompt_is_v2_and_cache_key_changes():
+    from app.tender.llm import canonical_key
+    assert ex.EXTRACT_SPEC.prompt_version == "v2"
+    old = ex.TaskSpec("extract", "v1", ex.EXTRACT_SPEC.system, ex.ExtractOutput, 6000, "low")
+    assert canonical_key(old, {"chunk": "x"}) != canonical_key(ex.EXTRACT_SPEC, {"chunk": "x"})
+    for word in ("question, mandatory, deadline, other", "pass_fail true", "Shared: 1,000 words in total"):
+        assert word in ex.EXTRACT_SPEC.system
+
+
+@pytest.mark.parametrize("raw,pf,want", [
+    ("question", None, "question"), ("Question (Quality)", None, "question"), ("QUESTION / Pricing requirement", False, "question"),
+    ("Pass/Fail", None, "mandatory"), ("pass / fail", None, "mandatory"), ("Mandatory requirement", None, "mandatory"),
+    ("Deadline", None, "deadline"), ("Submission deadline", None, "deadline"),
+    ("other", None, "other"), ("something", None, "other"), ("", None, "other"), (None, None, "other"),
+    ("other", True, "mandatory"), ("information", True, "mandatory"), ("deadline", True, "deadline"),
+    ("Non-mandatory", None, "other"), ("not mandatory", True, "other"), ("Not pass/fail", None, "other"),
+    ("optional question", None, "question"), ("Clarification question deadline", None, "deadline"),
+    ("Deadline for questions", None, "deadline"), ("Mandatory question", True, "mandatory"),
+    ("Mandatory question", None, "mandatory"), ("Mandatory question", False, "question"),
+    ("Question (pass/fail)", None, "mandatory"),
+])
+def test_normalise_kind(raw, pf, want):
+    assert ex.normalise_kind(raw, pf) == want
+
+
+def test_a_free_text_kind_that_gets_past_validation_is_stored_normalised(client, app, db, monkeypatch):
+    real = ex.run_task
+
+    def odd(spec, payload, *a, **k):
+        res = real(spec, payload, *a, **k)
+        items = [ex.ExtractItem.model_construct(**{**i.model_dump(), "kind": "Question (Quality)"}) for i in res.output.items]
+        items.append(ex.ExtractItem.model_construct(**{**items[0].model_dump(), "ref": "PF1", "text": "Insurance",
+                                                       "source_quote": "Insurance", "kind": "other", "pass_fail": True}))
+        return dataclasses.replace(res, output=ex.ExtractOutput.model_construct(items=items))
+    monkeypatch.setattr(ex, "run_task", odd)
+    pid = setup_pack(client)
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    rows = list(db.scalars(select(Requirement)))
+    assert rows and {r.kind for r in rows if r.ref != "PF1"} == {"question"}
+    assert [r.kind for r in rows if r.ref == "PF1"] == ["mandatory"]
+
+
+SHARED = ("4.1 Describe your approach to quality. Maximum 1,000 words shared across 4.1-4.3.\n\n"
+          "4.2 Describe your approach to safeguarding.\n\n4.3 Describe your staffing.\n")
+
+
+def test_a_shared_limit_with_a_null_word_limit_is_not_flagged():
+    item = {"ref": "4.1", "kind": "question", "text": "Describe your approach to quality.", "word_limit": None,
+            "page_limit": None, "source_page": 1, "source_quote": "Describe your approach to quality."}
+    assert ex.stated_word_limit(SHARED, item["source_quote"]) == 1000    # the regex does see it
+    assert ex.check_item(item, {1: SHARED}) == (True, [])
+    # a wrong non-null limit on a shared question is still flagged
+    assert ex.check_item({**item, "word_limit": 300}, {1: SHARED})[1] == ["limit_mismatch"]
+
+
+def test_an_unshared_limit_with_a_null_word_limit_is_still_flagged():
+    page = "4.1 Describe your approach to quality. Maximum 500 words.\n"
+    item = {"ref": "4.1", "kind": "question", "text": "x", "word_limit": None, "page_limit": None, "source_page": 1,
+            "source_quote": "Describe your approach to quality."}
+    assert ex.check_item(item, {1: page})[1] == ["limit_mismatch"]
+
+
+def _it(**kw):
+    return {"ref": "4.1", "kind": "question", "text": "x", "word_limit": None, "page_limit": None, "source_page": 1,
+            "source_quote": "Describe your approach to quality.", **kw}
+
+
+@pytest.mark.parametrize("tail", [
+    "This limit is not shared.", "You may work with our shared services team.", "Include your Shared Lives scheme experience.",
+    "Show how you deliver across 3 sites.", "We employ staff in total across the borough.",
+    "State the combined total of your turnover.", "Cover the work across the contract.",
+])
+def test_ordinary_wording_does_not_hide_a_null_limit(tail):
+    page = f"4.1 Describe your approach to quality. Maximum 500 words. {tail}\n\n4.2 Next question.\n"
+    assert ex.check_item(_it(), {1: page})[1] == ["limit_mismatch"]
+
+
+@pytest.mark.parametrize("wording", [
+    "Maximum 1,000 words in total across 4.1-4.3.", "Shared limit of 1,000 words across questions 4.1 to 4.3.",
+    "Maximum 1,000 words shared across questions 4.1-4.3.", "Shared: Maximum 1,000 words across 4.1-4.3.",
+    "Maximum 1,000 words combined for 4.1 and 4.2.",
+])
+def test_shared_wording_next_to_the_limit_suppresses_a_null(wording):
+    page = f"4.1 Describe your approach to quality. {wording}\n\n4.2 Next question.\n"
+    assert ex.check_item(_it(), {1: page}) == (True, [])
+    # the shared total copied onto a member is flagged (reuses limit_mismatch: the checklist already shows it)
+    assert ex.check_item(_it(word_limit=1000), {1: page})[1] == ["limit_mismatch"]
+
+
+def test_a_combined_limit_over_one_questions_own_parts_is_not_shared():
+    page = "Q5 Describe (a) your plan and (b) your risks. Maximum 1,000 words combined for parts (a) and (b).\n"
+    it = _it(source_quote="Describe (a) your plan and (b) your risks.", word_limit=1000)
+    assert ex.check_item(it, {1: page}) == (True, [])
+    assert "own limit" in ex.EXTRACT_SPEC.system
+
+
+def test_page_limit_shared_is_null_ok_but_a_copy_is_flagged():
+    page = "3.1 Describe your approach to quality. No more than 4 sides of A4 in total across 3.1-3.3.\n\n3.2 Next.\n"
+    assert ex.check_item(_it(), {1: page}) == (True, [])
+    assert ex.check_item(_it(page_limit=4), {1: page})[1] == ["limit_mismatch"]
+    assert ex.check_item(_it(page_limit=2), {1: page})[1] == ["limit_mismatch"]
+    own = "3.1 Describe your approach to quality. No more than 4 sides of A4.\n"
+    assert ex.check_item(_it(), {1: own})[1] == ["limit_mismatch"]
+    assert ex.check_item(_it(page_limit=4), {1: own}) == (True, [])
