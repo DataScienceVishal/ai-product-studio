@@ -8,7 +8,7 @@ Branch `p/sme-council-tender-drafting/T-222` (off main). Not merged. No migratio
 - 5. Missing `eval/demo_word_limits.json` (new `DEMO_LIMITS_FILE`) is `PhaseNotReady`. 6. The file now ends with a newline (test).
 - Left: item 7 (a demo ref with its own limit that exercises the shorten path) not done: `test_demo_word_limits_match_the_pack_source_tables` pins the file to the pack-source tables, so a limit not printed in a pack would break it. Do it with a real pack-source change or a test-only fixture. The $180 unapproved price is a blunt upper bound, fine for a stop-the-run case. Not run live.
 - Mutation checks (each fails its test without the fix): no model on AIUnavailable settle, no checked_price, R1 cleared per item (2 tests), no saved-draft reuse.
-- Tests: 17 new in tests/test_tender_eval.py (1381 -> 1395 with the 3 earlier gaps; module 180 -> 197). Full backend suite on the final code tree, fresh DB, python3.13 venv, alembic upgrade head, Azure env unset: 1395 passed, 1 skipped, 0 failed (430 s).
+- Tests: 14 new in tests/test_tender_eval.py (1381 -> 1395; module 183 -> 197). Full backend suite on the final code tree, fresh DB, python3.13 venv, alembic upgrade head, Azure env unset: 1395 passed, 1 skipped, 0 failed (430 s).
 
 # STATUS (T-221 slice 1) - T1/T2 are real end-to-end calibrations; no live phase served from ai_cache; provider errors stop cleanly; no live call, no spend
 
