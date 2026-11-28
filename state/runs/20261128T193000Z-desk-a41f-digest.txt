@@ -1,0 +1,17 @@
+🧪 <b>Studio update</b> · Sat 28 Nov, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $15–20 of $80 used
+
+<b>✨ What's new</b>
+• First live AI test ($0.01) caught a bug hiding tender questions
+• Quality test now covers finding questions, drafting and fact-checking
+• Spend guards tightened: wrong model halts a run; no paying twice
+
+<b>⚠️ One problem</b>
+• Old Azure password still works until your 3 cleanup steps
+
+<b>📌 Also</b>
+• Evidence search stopped at 76%, short of 80%: free options used up
+
+<b>🧭 Next</b>
+• Fixing the question bug now, then re-running the small live test
+• Then the full live AI test on sealed tenders (max $6)
