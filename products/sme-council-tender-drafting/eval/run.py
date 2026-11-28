@@ -36,7 +36,9 @@ LIVE_PHASES = frozenset({"T1", "T2", "T3"})       # the only phases that may cal
 LIVE_ENV = ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT_MINI")
 LIVE_RETRIES = 2                                  # per call; backoff is the client's own (_pause). A 5xx is not billed; a post-send drop is charged worst case
 LIVE_TIMEOUT_SECONDS = 180.0                      # as the app's worker provider
+DEMO_LIMITS_FILE = HERE / "demo_word_limits.json"   # committed, non-frozen: the demo questions' printed word limits (T-221)
 CACHE_CLEAR_PHASES = {"T2", "T3", "R2"}          # repeat passes and the A9 stopwatch must not be answered from ai_cache
+RECORDING_PHASES = {"R1"}                         # T-222: the recording run's ai_cache IS the demo cache: cleared once at phase start, never per item
 
 
 RESEED_NOTE = ("the demo tenant's ai_cache was cleared (it held the recorded demo cache): re-run `python -m eval.seed` "
@@ -162,7 +164,7 @@ def demo_questions(ctx: Context, pack: str, n: int = DEMO_QUESTIONS_PER_PACK) ->
     items = packs.get(Path(pack).stem) or packs.get(pack)
     if not items:
         raise PhaseNotReady(f"no labelled questions for demo pack {pack} in {ctx.keys_dir / DEMO_QUESTIONS_FILE}")
-    limits = json.loads((HERE / "demo_word_limits.json").read_text(encoding="utf-8"))["packs"].get(Path(pack).stem[:3], {})
+    limits = json.loads(_need(DEMO_LIMITS_FILE, "the demo word limits (eval/demo_word_limits.json)").read_text(encoding="utf-8"))["packs"].get(Path(pack).stem[:3], {})
     return [{"id": f"{Path(pack).stem}:{i['ref']}", "question": i["text"], "word_limit": (limits.get(i["ref"]) or {}).get("word_limit")}
             for i in items[:n]]
 
@@ -224,13 +226,52 @@ def _draft(ctx: Context, phase: str, item: Item) -> dict:
         raise PhaseNotReady("no retrieval (seed the demo tenant first: python -m eval.seed)")
     q = item.data
     hits = ctx.retrieve(q["question"])
-    budget = LedgerBudget(ctx.ledger, phase, "draft", dr.DRAFT_SPEC.max_output_tokens, label=item.id)
-    d = dr.draft_answer(q["question"], q.get("word_limit"), q.get("marks"), hits, ctx.tenant_id, budget,
-                        provider=ctx.provider, sessions=ctx.sessions)
-    out = {"id": q["id"], "text": d.text, "retrieved_ids": d.retrieved_ids, "cited_ids": d.cited_ids,
-           "word_limit": q.get("word_limit"), "flags": d.flags}
-    out["claims"] = _check(ctx, phase, q["id"], d.text, hits)
+    out = _saved_draft(ctx, phase, item)                 # T-222: a stop inside the claim check must not re-pay the settled draft
+    if out is None:
+        budget = LedgerBudget(ctx.ledger, phase, "draft", dr.DRAFT_SPEC.max_output_tokens, label=item.id)
+        d = dr.draft_answer(q["question"], q.get("word_limit"), q.get("marks"), hits, ctx.tenant_id, budget,
+                            provider=ctx.provider, sessions=ctx.sessions)
+        out = {"id": q["id"], "text": d.text, "retrieved_ids": d.retrieved_ids, "cited_ids": d.cited_ids,
+               "word_limit": q.get("word_limit"), "flags": d.flags}
+        _save_draft(ctx, phase, item, out)
+    out = dict(out)
+    out["claims"] = _check(ctx, phase, q["id"], out["text"], hits)
     return out
+
+
+def _drafts_path(ctx: Context, phase: str) -> Path:
+    return ctx.results_dir / f"{phase}.drafts.jsonl"
+
+
+def _saved_draft(ctx: Context, phase: str, item: Item) -> dict | None:
+    """The draft a live run already paid for and settled for this item (written before its claim check), or None."""
+    if ctx.dry:
+        return None
+    path = _drafts_path(ctx, phase)
+    if not path.is_file():
+        return None
+    found = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try:
+                row = json.loads(line)
+            except ValueError:      # a write cut short by a kill: skip it (losing that draft costs at most one more draft)
+                print(f"eval.run: warning: skipped an unreadable line in {path.name}", file=sys.stderr)
+                continue
+            if row.get("item") == item.id:
+                found = row["draft"]
+    return found
+
+
+def _save_draft(ctx: Context, phase: str, item: Item, draft: dict) -> None:
+    """Live only (a dry run costs nothing to redo). Appended and fsynced right after the draft settles, before the claim check."""
+    if ctx.dry:
+        return
+    ctx.results_dir.mkdir(parents=True, exist_ok=True)
+    with open(_drafts_path(ctx, phase), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"item": item.id, "draft": draft}, sort_keys=True, default=str) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def default_claimcheck(ctx: Context) -> Callable[..., list]:
@@ -297,8 +338,11 @@ def run_phase(phase: str, ctx: Context) -> dict:
         raise PhaseNotReady(f"the ledger has {phase} rows but {path} is missing: results are committed after every phase, so "
                             f"restore it from git. If the phase truly produced no finished item, create the empty file.")
     ctx.results_dir.mkdir(parents=True, exist_ok=True)
+    fresh = not path.exists()       # a missing results file (with no ledger rows, checked above) is a fresh phase, even if the first item is a draft
     path.touch(exist_ok=True)       # marks the phase as started: a live phase with ledger rows and no file is refused above
     done = {json.loads(l)["item"] for l in path.read_text(encoding="utf-8").splitlines() if l.strip()}
+    if fresh:
+        _drafts_path(ctx, phase).unlink(missing_ok=True)   # a fresh phase never reuses drafts saved by an earlier, discarded run
     was_cacheable = getattr(ctx.provider, "cacheable", True)
     # T-219 review S1: ai_cache is read before every call whatever the provider says, so a live phase clears it before every item
     # (and tuning phases write nothing back), or a later item or phase could be answered with no ledger row and no cost measured.
@@ -320,11 +364,17 @@ def _run_plan(phase: str, ctx: Context, plan: list[Item], path: Path, done: set,
     stopped = None
     cache_cleared = False
     model_mismatch = False
+    # T-222: the recording group's cache is the demo cache, so a per-item clear would delete it. Clear once at phase start, and only on
+    # a fresh start (a resume has earlier items' recordings in it that must stay).
+    per_item_clear = live_clear and phase not in RECORDING_PHASES
+    if live_clear and phase in RECORDING_PHASES and not done:
+        clear_ai_cache(ctx)
+        cache_cleared = True
     for item in plan:
         if item.id in done:
             skipped += 1
             continue
-        if live_clear or (phase in CACHE_CLEAR_PHASES and was_cacheable):    # a live read of ai_cache happens whatever `cacheable` says
+        if per_item_clear or (phase in CACHE_CLEAR_PHASES and was_cacheable):    # a live read of ai_cache happens whatever `cacheable` says
             clear_ai_cache(ctx)
             cache_cleared = True
         try:
@@ -420,10 +470,14 @@ def build_live_provider(env=None):
     the cap the ledger prices (DESIGN 8.5). The key is passed to the client only: never printed, logged or put in a message.
     Tests monkeypatch this name to inject a fake."""
     from app.ai import AzureOpenAI
+    from app.aicost import reported_model_price
+    from .ledger import APPROVED_MODEL
     env = os.environ if env is None else env
+    # T-222 S2: checked_price makes the app's own guard (_check_reported_model) trip on a reply from an unknown or dearer model, so a
+    # wrong model can never be priced silently as gpt-5-mini (the deployment name is free-form, so the price is the approved model's).
     return AzureOpenAI(env["AZURE_OPENAI_ENDPOINT"].strip(), env["AZURE_OPENAI_DEPLOYMENT_MINI"].strip(), env["AZURE_OPENAI_API_KEY"],
                        timeout=LIVE_TIMEOUT_SECONDS, deadline=LIVE_TIMEOUT_SECONDS, retries=LIVE_RETRIES, api="responses",
-                       reasoning_headroom=0)
+                       reasoning_headroom=0, checked_price=reported_model_price(APPROVED_MODEL))
 
 
 def pack_loader(packs_dir: Path) -> Callable[[str], list[tuple[int, str]]]:

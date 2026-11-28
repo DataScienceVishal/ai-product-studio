@@ -86,9 +86,10 @@ class AIUnavailable(AppError):
     (an empty answer still costs, and a timed-out request may have run), so callers record them."""
 
     def __init__(self, message: str = "The AI service is busy right now. Please try again in a minute.",
-                 input_tokens: int = 0, output_tokens: int = 0, reason: str | None = None):
+                 input_tokens: int = 0, output_tokens: int = 0, reason: str | None = None, model: str | None = None):
         super().__init__(503, "ai_unavailable", message)
         self.input_tokens, self.output_tokens = input_tokens, output_tokens
+        self.model = model  # the model the provider reported on a reply that gave no answer; None when none was reported (T-222 S2)
         self.reason = reason  # the provider's "why no answer" (max_output_tokens, refusal ...); None for transport errors
 
     @property
@@ -498,12 +499,13 @@ class AzureOpenAI:
                                               "json_schema": {k: fmt[k] for k in ("name", "schema", "strict")}}
         started = self.clock()
         billed_in = billed_out = 0  # from attempts that failed but may have cost money
+        reported_name: str | None = None  # the model a reply named, so a failure can be priced as that model (T-222 S2)
 
         def remaining() -> float:
             return self.deadline - (self.clock() - started)
 
         def fail(message: str | None = None, why: str | None = None) -> AIUnavailable:
-            return AIUnavailable(message or AIUnavailable().message, billed_in, billed_out, reason=why)
+            return AIUnavailable(message or AIUnavailable().message, billed_in, billed_out, reason=why, model=reported_name)
 
         for attempt in range(self.retries + 1):
             if remaining() < 1.0:
@@ -546,6 +548,7 @@ class AzureOpenAI:
                 billed_out += max_output_tokens
                 raise fail() from None
             reported = data.get("model")
+            reported_name = _clean_model(reported)  # "unknown" when missing; callers must not treat a named model as the approved one
             self._check_reported_model(reported)  # before any failure branch: a billed no-answer reply still counts
             try:
                 used_in, used_out, text, why = self._parse(data)

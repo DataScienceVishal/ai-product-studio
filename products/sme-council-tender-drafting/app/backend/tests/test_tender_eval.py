@@ -1412,3 +1412,291 @@ def test_tuning_phase_turns_the_cache_off_during_the_run_and_restores_it(ctx, cf
     monkeypatch.setattr(R, "_run_item", lambda c, p, i: seen.append(c.provider.cacheable) or {})
     R.run_phase("T1", live)
     assert seen == [False] * 6 and live.provider.cacheable is True
+
+
+# ---------- T-222: S2 wrong-model pricing, R1 cache, live non-empty retrieval, resume after a claim-check stop, limits file ----------
+
+def _azure_truncated(model):
+    import httpx
+    from app.ai import AzureOpenAI
+
+    def handler(request):
+        return httpx.Response(200, json={"model": model, "status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"},
+                                         "output": [], "usage": {"input_tokens": 400, "output_tokens": 300}})
+    return AzureOpenAI("https://res.openai.azure.com/openai/v1/responses", "d", "k", api="responses", retries=0,
+                       client=httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+
+
+def test_ai_unavailable_carries_the_model_the_provider_reported():
+    from app.ai import AIUnavailable
+    with pytest.raises(AIUnavailable) as e:
+        _azure_truncated("gpt-5.4-pro").complete("s", "u", 100)
+    assert e.value.truncated and e.value.model == "gpt-5.4-pro" and e.value.output_tokens == 300
+    assert AIUnavailable().model is None                      # a transport failure reports no model
+
+
+class TruncatingWrongModel(LiveFake):
+    """Every call fails with a truncated, no-answer reply from a dearer model (the S2 case)."""
+    def complete(self, *a, **kw):
+        from app.ai import AIUnavailable
+        self.calls.append({})
+        raise AIUnavailable("cut", 4000, 2000, reason="max_output_tokens", model="gpt-5.4-pro")
+
+
+def test_a_truncated_wrong_model_reply_stops_the_run_and_is_not_priced_at_mini_rates(ctx, cfg, tmp_path):
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = TruncatingWrongModel()
+    r = R.run_phase("T1", live)
+    assert r["model_mismatch"] and r["ran"] == 0 and len(live.provider.calls) == 1        # no double-cap retry on a wrong model
+    settle = [x for x in live.ledger.rows() if x["kind"] == "settle"][0]
+    assert settle["model"] == "gpt-5.4-pro" and settle["unpriced"] and settle["failed"]
+    mini = (4000 * 0.25 + 2000 * 2.0) / 1e6
+    assert settle["usd"] >= 6000 * L.UNAPPROVED_USD_PER_MILLION / 1e6 - 1e-6 > 100 * mini       # at the dear price, not gpt-5-mini's
+    assert live.ledger.spent(phase="T1") == pytest.approx(settle["usd"], rel=1e-3)
+
+
+def test_a_successful_wrong_model_reply_is_charged_the_conservative_price_too(ctx, cfg, tmp_path):
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = LiveFake(model="gpt-5.4-pro")
+    R.run_phase("T1", live)
+    settle = [x for x in live.ledger.rows() if x["kind"] == "settle"][0]
+    assert settle["unpriced"] and settle["usd"] >= 150 * L.UNAPPROVED_USD_PER_MILLION / 1e6 - 1e-6
+
+
+def test_a_failed_call_with_no_reply_still_charges_the_worst_case_and_does_not_mismatch(ctx, cfg, tmp_path):
+    from app.ai import AIUnavailable
+
+    class Down(LiveFake):
+        def complete(self, *a, **kw):
+            raise AIUnavailable("down")
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = Down()
+    r = R.run_phase("T1", live)
+    assert not r.get("model_mismatch") and "AI unavailable" in r["stopped"]
+    assert [x["unpriced"] for x in live.ledger.rows() if x["kind"] == "settle"] == [False]
+
+
+def test_the_live_client_is_built_with_the_checked_price_so_an_unknown_model_trips_the_guard():
+    env = {"AZURE_OPENAI_ENDPOINT": "https://res.openai.azure.com", "AZURE_OPENAI_API_KEY": "k", "AZURE_OPENAI_DEPLOYMENT_MINI": "d"}
+    p = R.build_live_provider(env)
+    assert p.checked_price == 2.0 and not p.price_explicit
+    for reported, trips in (("gpt-5-mini-2025-08-07", False), ("gpt-5-mini", False), ("gpt-5.4-pro", True), ("mystery-model", True), (None, True)):
+        p = R.build_live_provider(env)
+        p._check_reported_model(reported)
+        assert p.disabled is trips, reported
+
+
+def test_the_real_client_with_an_unknown_model_reply_stops_the_run_with_a_mismatch(ctx, cfg, tmp_path):
+    import httpx
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = R.build_live_provider({"AZURE_OPENAI_ENDPOINT": "https://res.openai.azure.com", "AZURE_OPENAI_API_KEY": "k",
+                                           "AZURE_OPENAI_DEPLOYMENT_MINI": "d"})
+
+    def handler(request):
+        return httpx.Response(200, json={"model": "mystery", "status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"},
+                                         "output": [], "usage": {"input_tokens": 10, "output_tokens": 10}})
+    live.provider.client = httpx.Client(transport=httpx.MockTransport(handler))
+    r = R.run_phase("T1", live)
+    assert r["model_mismatch"] and live.provider.disabled
+
+
+# R1: the recording phase's cache is the demo cache
+
+def test_a_live_r1_leaves_every_items_cache_rows_and_clears_once_at_the_start(ctx, cfg, tmp_path, monkeypatch):
+    from app.tender_models import AICache
+    monkeypatch.setattr(R, "LIVE_PHASES", frozenset({"R1"}))
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = CountingLive()
+    live.provider.cacheable = True                              # as the real client is: answers are written to ai_cache
+    hits = _seed_evidence(live)
+    live.retrieve = lambda question: hits                       # real passages: every draft and claim check calls the model
+    with live.sessions() as db:
+        db.add(AICache(tenant_id=live.tenant_id, key="stale", output_json={}, input_tokens=1, output_tokens=1)); db.commit()
+    r = R.run_phase("R1", live)
+    assert r["ran"] == 18 and r["stopped"] is None
+    with live.sessions() as db:
+        keys = set(db.scalars(select(AICache.key).where(AICache.tenant_id == live.tenant_id)))
+    assert "stale" not in keys                                  # cleared once, at the start
+    assert len(keys) >= 16                                       # and every item's rows are still there at the end (not just the last item's)
+
+
+def test_a_resumed_r1_does_not_clear_the_recordings_already_made(ctx, cfg, tmp_path, monkeypatch):
+    from app.tender_models import AICache
+    monkeypatch.setattr(R, "LIVE_PHASES", frozenset({"R1"}))
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = CountingLive()
+    live.provider.cacheable = True
+    (live.results_dir).mkdir(parents=True, exist_ok=True)
+    (live.results_dir / "R1.jsonl").write_text(json.dumps({"item": R.build_plan("R1", live)[0].id, "result": {}}) + "\n")
+    with live.sessions() as db:
+        db.add(AICache(tenant_id=live.tenant_id, key="made-earlier", output_json={}, input_tokens=1, output_tokens=1)); db.commit()
+    R.run_phase("R1", live)
+    with live.sessions() as db:
+        assert "made-earlier" in set(db.scalars(select(AICache.key).where(AICache.tenant_id == live.tenant_id)))
+
+
+def test_r2_and_tuning_still_clear_per_item(ctx, cfg, tmp_path, monkeypatch):
+    from app.tender_models import AICache
+    monkeypatch.setattr(R, "LIVE_PHASES", frozenset({"R2"}))
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = CountingLive()
+    seen = []
+
+    def spy(c, phase, item):
+        with c.sessions() as db:
+            seen.append(db.scalar(select(func.count()).select_from(AICache).where(AICache.tenant_id == c.tenant_id)))
+            db.add(AICache(tenant_id=c.tenant_id, key=f"k-{item.id}", output_json={}, input_tokens=1, output_tokens=1)); db.commit()
+        return {}
+    monkeypatch.setattr(R, "_run_item", spy)
+    R.run_phase("R2", live)
+    assert seen == [0] * 6
+
+
+# live path with real retrieved passages: draft + claim check both held and settled
+
+def _seed_evidence(ctx, n=3):
+    from app.tender.evidence import Hit
+    from app.tender_models import EvidenceItem, SourceDocument
+    texts = ["We mobilise a new contract within 14 days using a dedicated mobilisation manager.",
+             "All staff hold enhanced DBS certificates and complete 12 hours of annual training.",
+             "Our fleet runs on electric vehicles and our policy targets net zero by 2030."]
+    hits = []
+    with ctx.sessions() as db:
+        doc = SourceDocument(tenant_id=ctx.tenant_id, kind="evidence", filename="firm.docx", sha256="a" * 64, mime="x", page_mode="docx_break",
+                             page_count=1, size_bytes=1, status="parsed")
+        db.add(doc); db.flush()
+        for i, t in enumerate(texts[:n], 1):
+            ev = EvidenceItem(tenant_id=ctx.tenant_id, display_no=i, document_id=doc.id, page_from=1, page_to=1, text=t, heading="H")
+            db.add(ev); db.flush()
+            hits.append(Hit(ev.id, i, doc.id, "firm.docx", 1, 1, "H", t, 1.0, 1.0))
+        db.commit()
+    return hits
+
+
+def test_live_draft_and_claimcheck_with_real_retrieved_passages_hold_and_settle_both_calls(ctx, cfg, tmp_path):
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = LiveFake()
+    hits = _seed_evidence(live)
+    live.retrieve = lambda question: hits
+    r = R.run_phase("T1", live)
+    assert r["ran"] == 6 and r["stopped"] is None and r["failed"] == 0
+    rows = live.ledger.rows()
+    holds = [x for x in rows if x["kind"] == "hold"]
+    settles = [x for x in rows if x["kind"] == "settle"]
+    assert {x["task"] for x in holds} == {"extract", "draft", "claimcheck"}
+    assert len(holds) == len(settles) and {x["hold_id"] for x in holds} == {x["hold_id"] for x in settles}
+    by_q = {}
+    for x in holds:                    # draft holds are labelled with the item id, claim checks with the question id
+        by_q.setdefault(x["label"][len("draft:"):-3] if x["task"] == "draft" else x["label"], set()).add(x["task"])
+    questions = {k: v for k, v in by_q.items() if not k.startswith("extract")}
+    assert len(questions) == 5 and all(v == {"draft", "claimcheck"} for v in questions.values())   # both calls, every question
+    assert all(x["usd"] > 0 and not x["unpriced"] for x in settles) and all(x["worst_usd"] > 0 for x in holds)
+    out = [json.loads(l)["result"] for l in (live.results_dir / "T1.jsonl").read_text().splitlines()][1:]
+    assert all(o["cited_ids"] and o["claims"] and o["retrieved_ids"] == [1, 2, 3] for o in out)      # real passages reached the claim check
+
+
+# a stop inside the claim check must not re-pay the draft on resume
+
+class ClaimcheckDown(LiveFake):
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.fail_check = True
+
+    def complete(self, system, user, max_output_tokens=1200, *, json_schema=None, effort=None):
+        from app.ai import AIUnavailable
+        if self.fail_check and (json_schema or {}).get("title") == "ClaimcheckOutput":
+            raise AIUnavailable("down")
+        return super().complete(system, user, max_output_tokens, json_schema=json_schema, effort=effort)
+
+
+def test_a_stop_inside_the_claim_check_does_not_re_pay_the_draft_on_resume(ctx, cfg, tmp_path):
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = ClaimcheckDown()
+    hits = _seed_evidence(live)
+    live.retrieve = lambda question: hits
+    first = R.run_phase("T1", live)
+    assert first["ran"] == 1 and "AI unavailable" in first["stopped"]                  # the extract item passed, the first draft stopped in its check
+    rows = live.ledger.rows()
+    drafts_paid = [x for x in rows if x["kind"] == "settle" and x["task"] == "draft"]
+    assert len(drafts_paid) == 1
+    live.provider.fail_check = False
+    second = R.run_phase("T1", live)
+    assert second["stopped"] is None and second["ran"] == 5
+    drafts_after = [x for x in live.ledger.rows() if x["kind"] == "settle" and x["task"] == "draft" and x["label"] == drafts_paid[0]["label"]]
+    assert len(drafts_after) == 1                                                      # settled once: the resume reused it
+    checks = [x for x in live.ledger.rows() if x["kind"] == "settle" and x["task"] == "claimcheck" and x["label"] == drafts_paid[0]["label"][len("draft:"):-3]]
+    assert len(checks) == 2                                                            # the failed one and the resumed one
+
+
+def test_a_fresh_phase_does_not_reuse_drafts_saved_by_a_discarded_run(ctx, cfg, tmp_path):
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = ClaimcheckDown()
+    hits = _seed_evidence(live)
+    live.retrieve = lambda question: hits
+    R.run_phase("T1", live)
+    (live.results_dir / "T1.jsonl").unlink()                                           # results discarded: a fresh start
+    live.ledger = L.Ledger(tmp_path / "again.jsonl", cfg, dry_run=False)
+    live.provider.fail_check = False
+    R.run_phase("T1", live)
+    assert [x["task"] for x in live.ledger.rows() if x["kind"] == "settle"].count("draft") == 5
+
+
+# the word limits file
+
+def test_a_missing_demo_word_limits_file_is_phase_not_ready(ctx, tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "DEMO_LIMITS_FILE", tmp_path / "nope.json")
+    with pytest.raises(R.PhaseNotReady, match="demo word limits"):
+        R.build_plan("T1", ctx)
+
+
+def test_the_demo_word_limits_file_ends_with_a_newline():
+    assert R.DEMO_LIMITS_FILE.read_bytes().endswith(b"}\n")
+
+
+# ---------- T-222 review: M1 zero-token wrong model, M2 resume on a draft-first phase, S1 truncated sidecar line ----------
+
+def test_a_wrong_model_failure_with_no_reported_tokens_is_unpriced_and_mismatches(cfg, tmp_path):
+    ledger = led(tmp_path, cfg)
+    b = L.LedgerBudget(ledger, "T1", "draft", 4000)
+    h = b.hold(8_000)
+    with pytest.raises(L.ModelMismatch):
+        b.settle(h, 0, 0, "gpt-5.4-pro", failed=True)
+    row = [x for x in ledger.rows() if x["kind"] == "settle"][0]
+    assert row["model"] == "gpt-5.4-pro" and row["unpriced"]
+    assert row["usd"] >= 8_000 * L.UNAPPROVED_USD_PER_MILLION / 1e6 - 1e-6          # the hold's whole token estimate at the dear price
+    assert ledger.spent(phase="T1") == pytest.approx(row["usd"], rel=1e-3)
+
+
+def test_a_failed_unknown_model_with_no_tokens_keeps_the_worst_case_at_the_approved_price(cfg, tmp_path):
+    ledger = led(tmp_path, cfg)
+    b = L.LedgerBudget(ledger, "T1", "draft", 4000)
+    b.settle(b.hold(8_000), 0, 0, "unknown", failed=True)                            # no mismatch
+    row = [x for x in ledger.rows() if x["kind"] == "settle"][0]
+    assert row["model"] == "gpt-5-mini" and row["charged_worst"] and not row["unpriced"]
+
+
+def test_a_stop_in_the_first_draft_of_a_draft_first_phase_does_not_re_pay_it_on_resume(ctx, cfg, tmp_path):
+    ctx.keys_dir.mkdir(exist_ok=True)
+    (ctx.keys_dir / "dev_trap_set.json").write_text(json.dumps([{"id": "t1", "question": "Do you hold ISO 14001?", "word_limit": 50}]))
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = ClaimcheckDown()
+    hits = _seed_evidence(live)
+    live.retrieve = lambda question: hits
+    first = R.run_phase("T3", live)
+    assert first["ran"] == 0 and "AI unavailable" in first["stopped"]                 # the very first item stopped in its claim check
+    assert (live.results_dir / "T3.jsonl").read_text() == ""
+    live.provider.fail_check = False
+    second = R.run_phase("T3", live)
+    assert second["stopped"] is None and second["ran"] == 3
+    paid = [x for x in live.ledger.rows() if x["kind"] == "settle" and x["task"] == "draft" and x["label"] == "draft:t1:p0"]
+    assert len(paid) == 1
+
+
+def test_a_truncated_last_line_in_the_drafts_file_is_skipped_with_a_warning(ctx, cfg, tmp_path, capsys):
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.results_dir.mkdir(parents=True, exist_ok=True)
+    good = {"item": "draft:a:p0", "draft": {"id": "a", "text": "ok"}}
+    (live.results_dir / "T1.drafts.jsonl").write_text(json.dumps(good) + '\n{"item": "draft:b:p0", "dra')
+    assert R._saved_draft(live, "T1", R.Item("draft:a:p0", "draft", {})) == good["draft"]
+    assert R._saved_draft(live, "T1", R.Item("draft:b:p0", "draft", {})) is None
+    assert "unreadable line" in capsys.readouterr().err
