@@ -46,6 +46,11 @@ APPROVED_TOTAL = 6.00
 APPROVED_GROUPS = {"tuning": 2.00, "scored": 2.60, "recording": 1.40}
 
 
+# T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,
+# the dearest price in app/aicost.py (gpt-5.4-pro, output), never at gpt-5-mini rates; the larger of that and the hold's worst case.
+UNAPPROVED_USD_PER_MILLION = 180.0
+
+
 class ModelMismatch(RuntimeError):
     """The provider reported a model other than the approved one: the run stops (DESIGN 8.5)."""
 
@@ -248,19 +253,25 @@ class LedgerBudget:
             # The request may have run and billed: charge the worst case, as 'output tokens at the output price'.
             model = self.cfg.model
             input_tokens, output_tokens = 0, math.ceil(worst * 1e6 / self.cfg.price_out - 1e-9)
-        entry = {"kind": "settle", "phase": self.phase, "task": self.task, "label": self.label, "model": model,
-                 "input_tokens": int(input_tokens), "output_tokens": int(output_tokens), "failed": bool(failed),
-                 "charged_worst": charged_worst}
-        if hold_id:
-            entry["hold_id"] = hold_id
         approved = model == self.cfg.model or model.startswith(self.cfg.model + "-")
         dry = model == DRY_MODEL and self.ledger.dry_run
-        # An unapproved or unknown model is still priced (at the approved model's price) so the spend is never hidden.
+        # A model that is not the approved one (or names none) is never priced at the approved model's rates: charge the larger of
+        # the hold's worst case and every token at UNAPPROVED_USD_PER_MILLION, recorded as output tokens so spent() prices it right.
+        # A failed call that reported nothing keeps the usual handling above ("unknown", tokens at most the worst case).
+        unpriced = not approved and not dry and not (failed and model == "unknown")
+        if unpriced and not self.ledger.dry_run:
+            charge = max(worst, (input_tokens + output_tokens) * UNAPPROVED_USD_PER_MILLION / 1e6)
+            input_tokens, output_tokens = 0, math.ceil(charge * 1e6 / self.cfg.price_out - 1e-9)
+        entry = {"kind": "settle", "phase": self.phase, "task": self.task, "label": self.label, "model": model,
+                 "input_tokens": int(input_tokens), "output_tokens": int(output_tokens), "failed": bool(failed),
+                 "charged_worst": charged_worst, "unpriced": bool(unpriced and not self.ledger.dry_run)}
+        if hold_id:
+            entry["hold_id"] = hold_id
         entry["usd"] = 0.0 if dry else round(
             input_tokens * self.cfg.price_in / 1e6 + output_tokens * self.cfg.price_out / 1e6, 6)
         self.ledger.append(entry)
         # A successful reply that reports no model ("unknown") also stops the run: only a failed call may lack a model name.
-        if not approved and not dry and not (failed and model == "unknown"):
+        if unpriced:
             raise ModelMismatch(f"provider reported model {model!r}; only {self.cfg.model!r} is approved: run stopped")
 
 

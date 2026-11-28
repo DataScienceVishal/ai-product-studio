@@ -209,7 +209,8 @@ def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget
             try:
                 result = provider.complete(system, user, cap, json_schema=schema, effort=spec.effort)   # 5.
             except AIUnavailable as error:
-                budget.settle(handle, error.input_tokens, error.output_tokens, "unknown", failed=True)
+                budget.settle(handle, error.input_tokens, error.output_tokens, getattr(error, "model", None) or "unknown",
+                              failed=True)    # the model the provider reported, so a wrong-model failure is priced as that
                 total_in, total_out = total_in + error.input_tokens, total_out + error.output_tokens
                 if error.truncated and allow_double_cap and not doubled:   # harness-only retry at twice the cap
                     cap, doubled = cap * 2, True
