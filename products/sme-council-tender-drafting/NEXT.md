@@ -1,3 +1,10 @@
+## STATUS (T-226) - extract prompt v3 and containment dedupe; no live call, no spend
+Branch `p/sme-council-tender-drafting/T-226`. Not merged. No migrations. keys, demo-data, ledger, results untouched.
+- Prompt v2 -> v3 (analysis section 6 items 1-4, strict mandatory per Studio Lead): pricing lines are other, refs as printed, one mandatory per pass/fail row plus exclusion sentences, one deadline per key-dates row and the final submission deadline with time.
+- merge_items/same_item: same kind and shorter normalised text >= 25 chars contained in the other merges; the longer is kept. DESIGN.md extract row updated.
+- Tests: prompt v3 text, version, dedupe both directions, near misses (kind, length, page, non-contained).
+- Left: re-run S04, S08, S12 live x3 (needs approval); deterministic fallback for a missing submission deadline not built.
+
 ## STATUS (T-225)
 - Cause: eval/run.py `_extract` did `found = ex.merge_items(new, found)`; merge_items returns only the NEW items, so each chunk replaced the earlier ones and T2 recorded the last chunk only (minus its duplicates). Fixed with `found += ...`. Test: test_extract_item_keeps_items_from_every_chunk (fails without the fix). test_tender_eval.py: 203 passed.
 - T2 extraction counts are NOT a valid stability measure; re-measure extraction (live, needs approval). Review: reviews/T2-extract-variance.md (on main).
