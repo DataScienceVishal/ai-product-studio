@@ -253,7 +253,11 @@ def _saved_draft(ctx: Context, phase: str, item: Item) -> dict | None:
     found = None
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
-            row = json.loads(line)
+            try:
+                row = json.loads(line)
+            except ValueError:      # a write cut short by a kill: skip it (losing that draft costs at most one more draft)
+                print(f"eval.run: warning: skipped an unreadable line in {path.name}", file=sys.stderr)
+                continue
             if row.get("item") == item.id:
                 found = row["draft"]
     return found
@@ -334,9 +338,10 @@ def run_phase(phase: str, ctx: Context) -> dict:
         raise PhaseNotReady(f"the ledger has {phase} rows but {path} is missing: results are committed after every phase, so "
                             f"restore it from git. If the phase truly produced no finished item, create the empty file.")
     ctx.results_dir.mkdir(parents=True, exist_ok=True)
+    fresh = not path.exists()       # a missing results file (with no ledger rows, checked above) is a fresh phase, even if the first item is a draft
     path.touch(exist_ok=True)       # marks the phase as started: a live phase with ledger rows and no file is refused above
     done = {json.loads(l)["item"] for l in path.read_text(encoding="utf-8").splitlines() if l.strip()}
-    if not done:
+    if fresh:
         _drafts_path(ctx, phase).unlink(missing_ok=True)   # a fresh phase never reuses drafts saved by an earlier, discarded run
     was_cacheable = getattr(ctx.provider, "cacheable", True)
     # T-219 review S1: ai_cache is read before every call whatever the provider says, so a live phase clears it before every item

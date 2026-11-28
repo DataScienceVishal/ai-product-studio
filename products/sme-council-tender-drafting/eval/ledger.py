@@ -227,7 +227,7 @@ class LedgerBudget:
         self.group = self.cfg.group_of(phase)
         self.output_cap = int(output_cap)
         self._n = 0
-        self._holds: dict[int, tuple[float, str | None]] = {}
+        self._holds: dict[int, tuple[float, str | None, int]] = {}
         self._lock = threading.Lock()
 
     def worst_usd(self, estimate: int) -> float:
@@ -242,26 +242,28 @@ class LedgerBudget:
         hold_id = None if self.ledger.dry_run else self.ledger.reserve(self.phase, self.task, self.label, worst)
         with self._lock:
             self._n += 1
-            self._holds[self._n] = (worst, hold_id)
+            self._holds[self._n] = (worst, hold_id, int(estimate))
             return self._n
 
     def settle(self, handle: int, input_tokens: int, output_tokens: int, model: str, failed: bool = False) -> None:
         with self._lock:
-            worst, hold_id = self._holds.pop(handle, (0.0, None))
+            worst, hold_id, estimate = self._holds.pop(handle, (0.0, None, 0))
         charged_worst = failed and input_tokens + output_tokens == 0 and not self.ledger.dry_run
-        if charged_worst:
+        approved = model == self.cfg.model or model.startswith(self.cfg.model + "-")
+        dry = model == DRY_MODEL and self.ledger.dry_run
+        # A model that is not the approved one is never priced at the approved model's rates: charge the larger of the hold's worst
+        # case and every token (the hold's whole token estimate when none were reported) at UNAPPROVED_USD_PER_MILLION, an upper bound
+        # within the aicost table, recorded as output tokens so spent() prices it right. Only a failed call that reported no model
+        # at all ("unknown") keeps the usual handling: worst case at the approved price, no mismatch (T-222 review M1).
+        unpriced = not approved and not dry and not (failed and model == "unknown")
+        if unpriced and not self.ledger.dry_run:
+            tokens = input_tokens + output_tokens or estimate
+            charge = max(worst, tokens * UNAPPROVED_USD_PER_MILLION / 1e6)
+            input_tokens, output_tokens = 0, math.ceil(charge * 1e6 / self.cfg.price_out - 1e-9)
+        elif charged_worst:
             # The request may have run and billed: charge the worst case, as 'output tokens at the output price'.
             model = self.cfg.model
             input_tokens, output_tokens = 0, math.ceil(worst * 1e6 / self.cfg.price_out - 1e-9)
-        approved = model == self.cfg.model or model.startswith(self.cfg.model + "-")
-        dry = model == DRY_MODEL and self.ledger.dry_run
-        # A model that is not the approved one (or names none) is never priced at the approved model's rates: charge the larger of
-        # the hold's worst case and every token at UNAPPROVED_USD_PER_MILLION, recorded as output tokens so spent() prices it right.
-        # A failed call that reported nothing keeps the usual handling above ("unknown", tokens at most the worst case).
-        unpriced = not approved and not dry and not (failed and model == "unknown")
-        if unpriced and not self.ledger.dry_run:
-            charge = max(worst, (input_tokens + output_tokens) * UNAPPROVED_USD_PER_MILLION / 1e6)
-            input_tokens, output_tokens = 0, math.ceil(charge * 1e6 / self.cfg.price_out - 1e-9)
         entry = {"kind": "settle", "phase": self.phase, "task": self.task, "label": self.label, "model": model,
                  "input_tokens": int(input_tokens), "output_tokens": int(output_tokens), "failed": bool(failed),
                  "charged_worst": charged_worst, "unpriced": bool(unpriced and not self.ledger.dry_run)}

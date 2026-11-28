@@ -548,7 +548,7 @@ class AzureOpenAI:
                 billed_out += max_output_tokens
                 raise fail() from None
             reported = data.get("model")
-            reported_name = _clean_model(reported)  # "unknown" when missing: the caller must not price it as the approved model
+            reported_name = _clean_model(reported)  # "unknown" when missing; callers must not treat a named model as the approved one
             self._check_reported_model(reported)  # before any failure branch: a billed no-answer reply still counts
             try:
                 used_in, used_out, text, why = self._parse(data)

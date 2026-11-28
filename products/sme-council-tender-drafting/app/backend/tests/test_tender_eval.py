@@ -1651,3 +1651,52 @@ def test_a_missing_demo_word_limits_file_is_phase_not_ready(ctx, tmp_path, monke
 
 def test_the_demo_word_limits_file_ends_with_a_newline():
     assert R.DEMO_LIMITS_FILE.read_bytes().endswith(b"}\n")
+
+
+# ---------- T-222 review: M1 zero-token wrong model, M2 resume on a draft-first phase, S1 truncated sidecar line ----------
+
+def test_a_wrong_model_failure_with_no_reported_tokens_is_unpriced_and_mismatches(cfg, tmp_path):
+    ledger = led(tmp_path, cfg)
+    b = L.LedgerBudget(ledger, "T1", "draft", 4000)
+    h = b.hold(8_000)
+    with pytest.raises(L.ModelMismatch):
+        b.settle(h, 0, 0, "gpt-5.4-pro", failed=True)
+    row = [x for x in ledger.rows() if x["kind"] == "settle"][0]
+    assert row["model"] == "gpt-5.4-pro" and row["unpriced"]
+    assert row["usd"] >= 8_000 * L.UNAPPROVED_USD_PER_MILLION / 1e6 - 1e-6          # the hold's whole token estimate at the dear price
+    assert ledger.spent(phase="T1") == pytest.approx(row["usd"], rel=1e-3)
+
+
+def test_a_failed_unknown_model_with_no_tokens_keeps_the_worst_case_at_the_approved_price(cfg, tmp_path):
+    ledger = led(tmp_path, cfg)
+    b = L.LedgerBudget(ledger, "T1", "draft", 4000)
+    b.settle(b.hold(8_000), 0, 0, "unknown", failed=True)                            # no mismatch
+    row = [x for x in ledger.rows() if x["kind"] == "settle"][0]
+    assert row["model"] == "gpt-5-mini" and row["charged_worst"] and not row["unpriced"]
+
+
+def test_a_stop_in_the_first_draft_of_a_draft_first_phase_does_not_re_pay_it_on_resume(ctx, cfg, tmp_path):
+    ctx.keys_dir.mkdir(exist_ok=True)
+    (ctx.keys_dir / "dev_trap_set.json").write_text(json.dumps([{"id": "t1", "question": "Do you hold ISO 14001?", "word_limit": 50}]))
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = ClaimcheckDown()
+    hits = _seed_evidence(live)
+    live.retrieve = lambda question: hits
+    first = R.run_phase("T3", live)
+    assert first["ran"] == 0 and "AI unavailable" in first["stopped"]                 # the very first item stopped in its claim check
+    assert (live.results_dir / "T3.jsonl").read_text() == ""
+    live.provider.fail_check = False
+    second = R.run_phase("T3", live)
+    assert second["stopped"] is None and second["ran"] == 3
+    paid = [x for x in live.ledger.rows() if x["kind"] == "settle" and x["task"] == "draft" and x["label"] == "draft:t1:p0"]
+    assert len(paid) == 1
+
+
+def test_a_truncated_last_line_in_the_drafts_file_is_skipped_with_a_warning(ctx, cfg, tmp_path, capsys):
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.results_dir.mkdir(parents=True, exist_ok=True)
+    good = {"item": "draft:a:p0", "draft": {"id": "a", "text": "ok"}}
+    (live.results_dir / "T1.drafts.jsonl").write_text(json.dumps(good) + '\n{"item": "draft:b:p0", "dra')
+    assert R._saved_draft(live, "T1", R.Item("draft:a:p0", "draft", {})) == good["draft"]
+    assert R._saved_draft(live, "T1", R.Item("draft:b:p0", "draft", {})) is None
+    assert "unreadable line" in capsys.readouterr().err
