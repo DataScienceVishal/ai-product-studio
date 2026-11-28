@@ -1,3 +1,9 @@
+## STATUS (T-226 fix) - review fixes: ref-guarded containment; no live call, no spend
+- extract.py: containment merge now needs compatible refs (one blank, equal, or the shorter ref is a whole token in the longer ref, or in the longer text when the shorter text does not carry it; "3.1" does not match "3.10"/"3.1.2"). Q1/Q2, 3.1/3.2, M3/M4 stay separate; the S04 "3.1" vs "PPC/2027/CLEAN/01 - Declaration 3.1 ..." pair merges.
+- When the longer text wins (either order) the shorter row's non-blank ref is kept. Comment added on chain replacement and that re-run dedupe against existing rows has no `kind`, so it never uses containment.
+- Tests: 3 new in test_tender_extract.py, 1 existing expectation updated (similarity merge now keeps the shorter row's ref Q9). Full backend suite, fresh Postgres 16, Azure env unset: 1456 passed, 1 skipped, 0 failed.
+- Still left: live S04/S08/S12 x3 re-run (approval); deterministic missing-deadline fallback (board task).
+
 ## STATUS (T-226) - extract prompt v3 and containment dedupe; no live call, no spend
 Branch `p/sme-council-tender-drafting/T-226`. Not merged. No migrations. keys, demo-data, ledger, results untouched.
 - Prompt v2 -> v3 (analysis section 6 items 1-4, strict mandatory per Studio Lead): pricing lines are other, refs as printed, one mandatory per pass/fail row plus exclusion sentences, one deadline per key-dates row and the final submission deadline with time.

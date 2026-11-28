@@ -116,7 +116,7 @@ def test_merge_by_similarity_when_refs_differ():
     a = {"ref": "", "text": "Describe how you will manage subcontractors.", "source_page": 2}
     b = {"ref": "Q9", "text": "Describe how you will manage subcontractors", "source_page": 3}
     c = {"ref": "", "text": "Provide three references.", "source_page": 3}
-    assert ex.merge_items([a, b, c]) == [a, c]
+    assert ex.merge_items([a, b, c]) == [{**a, "ref": "Q9"}, c]  # contained: the clean ref of the shorter is kept
 
 
 def test_model_json_is_kept_and_user_edits_do_not_change_it(client, app, db):
@@ -609,3 +609,41 @@ def test_merge_contained_needs_same_kind_min_length_and_near_page():
     # near miss: overlapping wording but neither contains the other
     assert len(ex.merge_items([_mi("Bidders must hold public liability insurance of 5m"),
                                _mi("Bidders must hold employers liability insurance of 5m")])) == 2
+
+
+def test_merge_prefix_rows_with_different_refs_stay_separate():
+    q = [_mi("Q1 Describe your approach", kind="question", ref="Q1"),
+         _mi("Q1 Describe your approach to social value and carbon reduction", kind="question", ref="Q2")]
+    assert ex.merge_items(q) == q and ex.merge_items(q[::-1]) == q[::-1]
+    pl = [_mi("Public liability insurance of at least £5m", ref="3.1"),
+          _mi("Public liability insurance of at least £5m and EL £10m", ref="3.2")]
+    assert ex.merge_items(pl) == pl and ex.merge_items(pl[::-1]) == pl[::-1]
+    m = [_mi("The bidder holds Cyber Essentials certification", ref="M3"),
+         _mi("The bidder holds Cyber Essentials certification at Plus level", ref="M4")]
+    assert len(ex.merge_items(m)) == 2 and len(ex.merge_items(m[::-1])) == 2
+
+
+def test_merge_contained_tender_number_ref_keeps_the_clean_ref_both_orders():
+    short = _mi("Public liability insurance of at least £5 million", ref="3.1")
+    long_ = _mi("Public liability insurance of at least £5 million - answer Yes or No and enclose evidence",
+                ref="PPC/2027/CLEAN/01 - Declaration 3.1 Public liability")
+    for order in ([short, long_], [long_, short]):
+        out = ex.merge_items(order)
+        assert len(out) == 1 and out[0]["ref"] == "3.1" and out[0]["text"] == long_["text"]
+    # token match in the longer row's text rather than its ref
+    long2 = _mi("Declaration 3.1: Public liability insurance of at least £5 million - answer Yes or No", ref="PPC/01")
+    out = ex.merge_items([long2, short])
+    assert len(out) == 1 and out[0]["ref"] == "3.1"
+    # a blank short ref keeps the longer item's ref
+    out = ex.merge_items([_mi("Public liability insurance of at least £5 million"), long_])
+    assert len(out) == 1 and out[0]["ref"] == long_["ref"]
+
+
+def test_merge_ref_token_is_whole_token_and_length_boundary():
+    short = _mi("Public liability insurance of at least £5 million", ref="3.1")
+    long_ = _mi("Public liability insurance of at least £5 million - answer Yes or No", ref="Declaration 3.10")
+    assert len(ex.merge_items([short, long_])) == 2  # "3.1" is not "3.10"
+    assert len(ex.merge_items([long_, short])) == 2
+    base24, base25 = "a" * 24, "a" * 25
+    assert len(ex.merge_items([_mi(base24), _mi(base24 + " and more")])) == 2
+    assert len(ex.merge_items([_mi(base25), _mi(base25 + " and more")])) == 1

@@ -262,13 +262,34 @@ def similarity(a: str, b: str) -> float:
 MIN_CONTAINED = 25  # the shorter text must be at least this long (normalised) to count as contained in the other
 
 
+def _shorter_first(it: dict, k: dict) -> tuple[dict, dict]:
+    """(shorter, longer) by normalised text; a tie counts `it` as the shorter."""
+    return (it, k) if len(norm(it["text"])) <= len(norm(k["text"])) else (k, it)
+
+
+def _ref_token_in(ref: str, haystack: str) -> bool:
+    """`ref` appears in `haystack` as a whole token: digits, letters and dots are part of the token, so '3.1' is not
+    found in '3.10' or '3.1.2' (a trailing sentence full stop is fine)."""
+    return bool(re.search(r"(?<![\w.])" + re.escape(ref) + r"(?![\w]|\.\w)", haystack))
+
+
+def _refs_compatible(short: dict, long_: dict) -> bool:
+    """Containment may merge only rows that could be the same printed row: one ref blank, the refs equal, or the
+    shorter row's ref is a whole token in the longer row's ref, or in its text when the shorter text does not itself
+    carry that token (so 'Q1 Describe...' and 'Q1 Describe... and more' with refs Q1 and Q2 stay apart)."""
+    a, b = norm(short["ref"] or ""), norm(long_["ref"] or "")
+    if not a or not b or a == b:
+        return True
+    return _ref_token_in(a, b) or (_ref_token_in(a, norm(long_["text"])) and not _ref_token_in(a, norm(short["text"])))
+
+
 def _contained(it: dict, k: dict) -> bool:
-    """Same kind, and one normalised text is inside the other (the '... - answer Yes or No' variants)."""
+    """Same kind, compatible refs, and one normalised text is inside the other (the '... - answer Yes or No' variants)."""
     if it.get("kind") != k.get("kind"):
         return False
-    a, b = norm(it["text"]), norm(k["text"])
-    short, long_ = (a, b) if len(a) <= len(b) else (b, a)
-    return len(short) >= MIN_CONTAINED and short in long_
+    short, long_ = _shorter_first(it, k)
+    s, l = norm(short["text"]), norm(long_["text"])
+    return len(s) >= MIN_CONTAINED and s in l and _refs_compatible(short, long_)
 
 
 def same_item(it: dict, k: dict) -> bool:
@@ -290,8 +311,13 @@ def merge_items(items: list[dict], existing: list[dict] | None = None) -> list[d
             continue
         for i, k in enumerate(kept):
             if same_item(it, k):
-                if _contained(it, k) and len(norm(it["text"])) > len(norm(k["text"])):
-                    kept[i] = it
+                if _contained(it, k):
+                    short, long_ = _shorter_first(it, k)
+                    # Keep the longer wording but the shorter row's clean printed ref (the longer one may carry a
+                    # tender-number ref). Only `it` against the entry now in `kept` is compared: a replaced entry is
+                    # not re-checked against later entries, so a chain of containments can leave a near-duplicate.
+                    keep = {**long_, "ref": short["ref"]} if (short["ref"] or "").strip() else long_
+                    kept[i] = keep
                 break
         else:
             kept.append(it)
@@ -387,6 +413,7 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
         db.execute(delete(Requirement).where(Requirement.tenant_id == task.tenant_id, Requirement.pack_id == task.pack_id,
                                              Requirement.origin == "model", Requirement.status == "proposed",
                                              Requirement.edited_by.is_(None)))
+        # No `kind` here, so re-run dedupe against surviving rows never uses containment (ref and similarity only).
         existing = [{"ref": r.ref, "text": r.text, "source_page": r.source_page or 0, "doc": r.source_document_id}
                     for r in db.scalars(select(Requirement).where(Requirement.tenant_id == task.tenant_id,
                                                                   Requirement.pack_id == task.pack_id))]
