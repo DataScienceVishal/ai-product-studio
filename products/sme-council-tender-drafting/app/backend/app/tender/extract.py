@@ -9,7 +9,7 @@ import logging
 import re
 import unicodedata
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
@@ -37,7 +37,7 @@ def configure(settings) -> None:
 
 class ExtractItem(BaseModel):
     ref: str
-    kind: str
+    kind: Literal["question", "mandatory", "deadline", "other"]
     text: str
     word_limit: Optional[int]
     page_limit: Optional[int]
@@ -54,11 +54,37 @@ class ExtractOutput(BaseModel):
 
 
 EXTRACT_SPEC = TaskSpec(
-    "extract", "v1",
+    "extract", "v2",
     "You read UK public-sector tender documents. List every question the bidder must answer, every mandatory or "
     "pass/fail requirement and every deadline. For each give the buyer's reference, its exact words as source_quote "
-    "(copied from the page), the page number, and any stated word or page limit, marks or weighting. Do not invent items.",
+    "(copied from the page), the page number, and any stated word or page limit, marks or weighting. Do not invent items.\n"
+    "kind must be exactly one of: question, mandatory, deadline, other. Write only that word, nothing added.\n"
+    "A scored question is kind question, even if its heading says Quality or Pricing. A pass/fail or must-meet "
+    "requirement is kind mandatory with pass_fail true. A date or time to submit by is kind deadline.\n"
+    "word_limit and page_limit are only a limit printed for that one question. If one limit is shared across several "
+    "questions (for example 'Shared: 1,000 words in total across 4.1-4.3'), leave word_limit (or page_limit) null on "
+    "each of those questions.",
     ExtractOutput, 6000, "low")
+
+KINDS = ("question", "mandatory", "deadline", "other")
+
+
+def normalise_kind(kind, pass_fail=None) -> str:
+    """Defensive: map a free-text kind (an old reply, a scripted provider) onto the four stored kinds."""
+    k = str(kind or "").strip().casefold()
+    if k in KINDS:
+        out = k
+    elif "pass/fail" in k or "pass-fail" in k or "pass / fail" in k or "mandatory" in k:
+        out = "mandatory"
+    elif "question" in k:
+        out = "question"
+    elif "deadline" in k:
+        out = "deadline"
+    else:
+        out = "other"
+    if out == "other" and pass_fail is True:
+        out = "mandatory"
+    return out
 
 
 def make_chunks(pages: list[tuple[int, str]], size: int = CHUNK_PAGES, overlap: int = OVERLAP_PAGES) -> list[list[tuple[int, str]]]:
@@ -168,6 +194,15 @@ def _stated(pattern: re.Pattern, page_text: str, near: str) -> int | None:
     return int(found.group(1).replace(",", "")) if found else None
 
 
+_SHARED = re.compile(r"\bshared\b|\bin total across\b|\bacross (?:questions|the questions|\d)|\bcombined (?:limit|total)\b", re.I)
+
+
+def _shares_limit(page_text: str, near: str) -> bool:
+    """True when the item's own window words its limit as shared across several questions."""
+    window = _quote_window(page_text, near) if near else None
+    return bool(window and _SHARED.search(window))
+
+
 def stated_word_limit(page_text: str, near: str = "") -> int | None:
     """The word limit stated in words for the item's own question (its quote forward to the next question)."""
     return _stated(_LIMIT, page_text, near)
@@ -213,11 +248,14 @@ def check_item(item: dict, pages: dict[int, str]) -> tuple[bool, list[str]]:
     flags = []
     if item["source_page"] not in pages:
         flags.append("page_out_of_range")
+    shared = _shares_limit(page_text, item["source_quote"])
     stated = stated_word_limit(page_text, item["source_quote"])
-    if stated is not None and item.get("word_limit") != stated:
+    # A limit shared across several questions is correctly null on each member: not a mismatch.
+    if stated is not None and item.get("word_limit") != stated and not (shared and item.get("word_limit") is None):
         flags.append("limit_mismatch")
     stated_pages = stated_page_limit(page_text, item["source_quote"])
-    if stated_pages is not None and item.get("page_limit") != stated_pages and "limit_mismatch" not in flags:
+    if (stated_pages is not None and item.get("page_limit") != stated_pages and "limit_mismatch" not in flags
+            and not (shared and item.get("page_limit") is None)):
         flags.append("limit_mismatch")
     return verified, flags
 
@@ -302,7 +340,7 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
             page = it["source_page"]
             if page not in pages and pages:  # clamp to the document so the cited page always exists
                 page = min(max(page, min(pages)), max(pages))
-            kind = it["kind"] if it["kind"] in ("question", "mandatory", "deadline", "other") else "other"
+            kind = normalise_kind(it.get("kind"), it.get("pass_fail"))
             db.add(Requirement(tenant_id=task.tenant_id, pack_id=task.pack_id, seq=base + n, ref=it["ref"][:40], kind=kind,
                                text=it["text"], word_limit=it["word_limit"], page_limit=it["page_limit"], marks=it["marks"],
                                weight_pct=it["weight_pct"], pass_fail=bool(it["pass_fail"]), source_document_id=doc_id,
