@@ -116,7 +116,7 @@ def test_merge_by_similarity_when_refs_differ():
     a = {"ref": "", "text": "Describe how you will manage subcontractors.", "source_page": 2}
     b = {"ref": "Q9", "text": "Describe how you will manage subcontractors", "source_page": 3}
     c = {"ref": "", "text": "Provide three references.", "source_page": 3}
-    assert ex.merge_items([a, b, c]) == [a, c]
+    assert ex.merge_items([a, b, c]) == [{**a, "ref": "Q9"}, c]  # contained: the clean ref of the shorter is kept
 
 
 def test_model_json_is_kept_and_user_edits_do_not_change_it(client, app, db):
@@ -472,9 +472,9 @@ def test_a_free_text_kind_no_longer_validates_so_an_old_cached_reply_is_a_miss()
     assert ex.ExtractItem.model_validate({**base, "kind": "mandatory"}).kind == "mandatory"
 
 
-def test_prompt_is_v2_and_cache_key_changes():
+def test_prompt_is_v3_and_cache_key_changes():
     from app.tender.llm import canonical_key
-    assert ex.EXTRACT_SPEC.prompt_version == "v2"
+    assert ex.EXTRACT_SPEC.prompt_version == "v3"
     old = ex.TaskSpec("extract", "v1", ex.EXTRACT_SPEC.system, ex.ExtractOutput, 6000, "low")
     assert canonical_key(old, {"chunk": "x"}) != canonical_key(ex.EXTRACT_SPEC, {"chunk": "x"})
     for word in ("question, mandatory, deadline, other", "pass_fail true", "Shared: 1,000 words in total"):
@@ -577,3 +577,73 @@ def test_page_limit_shared_is_null_ok_but_a_copy_is_flagged():
     own = "3.1 Describe your approach to quality. No more than 4 sides of A4.\n"
     assert ex.check_item(_it(), {1: own})[1] == ["limit_mismatch"]
     assert ex.check_item(_it(page_limit=4), {1: own}) == (True, [])
+
+
+def test_prompt_v3_rules_are_in_the_system_text():
+    sys_ = ex.EXTRACT_SPEC.system
+    for phrase in ("Price lines, rate tables", "use kind other", "A pass/fail question is kind mandatory, never question",
+                   "exactly as printed", "never use the tender reference number", "one mandatory item per printed row",
+                   "will be excluded or rejected", "service credits", "NOT mandatory",
+                   "one deadline item per row", "final submission or tender-return deadline, with its time"):
+        assert phrase in sys_, phrase
+    assert "even if its heading says Quality or Pricing" not in sys_
+
+
+def _mi(text, kind="mandatory", ref="", page=1):
+    return {"ref": ref, "kind": kind, "text": text, "source_page": page}
+
+
+def test_merge_contained_text_keeps_the_longer_both_directions():
+    short = _mi("Bidders must hold public liability insurance")
+    long_ = _mi("Bidders must hold public liability insurance - answer Yes or No")
+    assert ex.merge_items([short, long_]) == [long_]
+    assert ex.merge_items([long_, short]) == [long_]
+    assert ex.merge_items([short], existing=[long_]) == []
+
+
+def test_merge_contained_needs_same_kind_min_length_and_near_page():
+    base = "Bidders must hold public liability insurance"
+    assert len(ex.merge_items([_mi(base), _mi(base + " - answer Yes or No", kind="other")])) == 2
+    assert len(ex.merge_items([_mi(base), _mi(base + " - answer Yes or No", page=5)])) == 2
+    assert len(ex.merge_items([_mi("Insurance"), _mi("Insurance details and cover levels")])) == 2  # shorter < 25 chars
+    # near miss: overlapping wording but neither contains the other
+    assert len(ex.merge_items([_mi("Bidders must hold public liability insurance of 5m"),
+                               _mi("Bidders must hold employers liability insurance of 5m")])) == 2
+
+
+def test_merge_prefix_rows_with_different_refs_stay_separate():
+    q = [_mi("Q1 Describe your approach", kind="question", ref="Q1"),
+         _mi("Q1 Describe your approach to social value and carbon reduction", kind="question", ref="Q2")]
+    assert ex.merge_items(q) == q and ex.merge_items(q[::-1]) == q[::-1]
+    pl = [_mi("Public liability insurance of at least £5m", ref="3.1"),
+          _mi("Public liability insurance of at least £5m and EL £10m", ref="3.2")]
+    assert ex.merge_items(pl) == pl and ex.merge_items(pl[::-1]) == pl[::-1]
+    m = [_mi("The bidder holds Cyber Essentials certification", ref="M3"),
+         _mi("The bidder holds Cyber Essentials certification at Plus level", ref="M4")]
+    assert len(ex.merge_items(m)) == 2 and len(ex.merge_items(m[::-1])) == 2
+
+
+def test_merge_contained_tender_number_ref_keeps_the_clean_ref_both_orders():
+    short = _mi("Public liability insurance of at least £5 million", ref="3.1")
+    long_ = _mi("Public liability insurance of at least £5 million - answer Yes or No and enclose evidence",
+                ref="PPC/2027/CLEAN/01 - Declaration 3.1 Public liability")
+    for order in ([short, long_], [long_, short]):
+        out = ex.merge_items(order)
+        assert len(out) == 1 and out[0]["ref"] == "3.1" and out[0]["text"] == long_["text"]
+    # token match in the longer row's text rather than its ref
+    long2 = _mi("Declaration 3.1: Public liability insurance of at least £5 million - answer Yes or No", ref="PPC/01")
+    out = ex.merge_items([long2, short])
+    assert len(out) == 1 and out[0]["ref"] == "3.1"
+    # a blank short ref keeps the longer item's ref
+    out = ex.merge_items([_mi("Public liability insurance of at least £5 million"), long_])
+    assert len(out) == 1 and out[0]["ref"] == long_["ref"]
+
+
+def test_merge_ref_token_is_whole_token_and_length_boundary():
+    short = _mi("Public liability insurance of at least £5 million", ref="3.1")
+    long_ = _mi("Public liability insurance of at least £5 million - answer Yes or No", ref="Declaration 3.10")
+    assert len(ex.merge_items([short, long_])) == 2  # "3.1" is not "3.10"
+    assert len(ex.merge_items([long_, short])) == 2
+    base24, base25 = "a" * 24, "a" * 25
+    assert len(ex.merge_items([_mi(base24), _mi(base24 + " and more")])) == 2
+    assert len(ex.merge_items([_mi(base25), _mi(base25 + " and more")])) == 1

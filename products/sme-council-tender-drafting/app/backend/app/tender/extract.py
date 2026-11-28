@@ -55,13 +55,24 @@ class ExtractOutput(BaseModel):
 
 
 EXTRACT_SPEC = TaskSpec(
-    "extract", "v2",
+    "extract", "v3",
     "You read UK public-sector tender documents. List every question the bidder must answer, every mandatory or "
     "pass/fail requirement and every deadline. For each give the buyer's reference, its exact words as source_quote "
     "(copied from the page), the page number, and any stated word or page limit, marks or weighting. Do not invent items.\n"
     "kind must be exactly one of: question, mandatory, deadline, other.\n"
-    "A scored question is kind question, even if its heading says Quality or Pricing. A pass/fail or must-meet "
-    "requirement is kind mandatory with pass_fail true. A date or time to submit by is kind deadline.\n"
+    "A question is something the bidder answers in writing for marks or a pass/fail score. Price lines, rate tables, "
+    "schedule rows to fill in, and instructions about how to price (for example 'state any TUPE assumption', "
+    "'complete all items') are not questions: use kind other. A pass/fail question is kind mandatory, never question.\n"
+    "ref is the number or label the buyer prints next to the item, exactly as printed (for example '1', '4.2(a)', "
+    "'Q3', 'M7'); do not add a section or part prefix such as 'Part C' or 'C', and never use the tender reference "
+    "number. If nothing is printed, leave ref empty.\n"
+    "A pass/fail or must-meet requirement is kind mandatory with pass_fail true. Write one mandatory item per printed "
+    "row, bullet or numbered item of a pass/fail list; do not combine several rows and do not repeat a row. Also "
+    "include as mandatory any sentence that says a bid will be excluded or rejected. Contract terms, service credits, "
+    "notice periods, price formulas, scoring methods, and general instruction or specification 'must' lines are kind "
+    "other, NOT mandatory.\n"
+    "A date or time to submit by is kind deadline. A table of key dates gives one deadline item per row, with the "
+    "row's label as ref. Always include the final submission or tender-return deadline, with its time.\n"
     "word_limit and page_limit are only a limit printed for that one question. If one limit is shared across several "
     "questions (for example 'Shared: 1,000 words in total across 4.1-4.3'), leave word_limit (or page_limit) null on "
     "each of those questions. A limit for the parts (a), (b) of one question is that question's own limit.",
@@ -248,20 +259,67 @@ def similarity(a: str, b: str) -> float:
     return len(ta & tb) / len(ta | tb) if ta and tb else 0.0
 
 
+MIN_CONTAINED = 25  # the shorter text must be at least this long (normalised) to count as contained in the other
+
+
+def _shorter_first(it: dict, k: dict) -> tuple[dict, dict]:
+    """(shorter, longer) by normalised text; a tie counts `it` as the shorter."""
+    return (it, k) if len(norm(it["text"])) <= len(norm(k["text"])) else (k, it)
+
+
+def _ref_token_in(ref: str, haystack: str) -> bool:
+    """`ref` appears in `haystack` as a whole token: digits, letters and dots are part of the token, so '3.1' is not
+    found in '3.10' or '3.1.2' (a trailing sentence full stop is fine)."""
+    return bool(re.search(r"(?<![\w.])" + re.escape(ref) + r"(?![\w]|\.\w)", haystack))
+
+
+def _refs_compatible(short: dict, long_: dict) -> bool:
+    """Containment may merge only rows that could be the same printed row: one ref blank, the refs equal, or the
+    shorter row's ref is a whole token in the longer row's ref, or in its text when the shorter text does not itself
+    carry that token (so 'Q1 Describe...' and 'Q1 Describe... and more' with refs Q1 and Q2 stay apart)."""
+    a, b = norm(short["ref"] or ""), norm(long_["ref"] or "")
+    if not a or not b or a == b:
+        return True
+    return _ref_token_in(a, b) or (_ref_token_in(a, norm(long_["text"])) and not _ref_token_in(a, norm(short["text"])))
+
+
+def _contained(it: dict, k: dict) -> bool:
+    """Same kind, compatible refs, and one normalised text is inside the other (the '... - answer Yes or No' variants)."""
+    if it.get("kind") != k.get("kind"):
+        return False
+    short, long_ = _shorter_first(it, k)
+    s, l = norm(short["text"]), norm(long_["text"])
+    return len(s) >= MIN_CONTAINED and s in l and _refs_compatible(short, long_)
+
+
 def same_item(it: dict, k: dict) -> bool:
-    """The same requirement: a non-blank equal ref on the same or an adjacent page, or near-identical text there."""
+    """The same requirement: a non-blank equal ref on the same or an adjacent page, or near-identical text there,
+    or (same kind) one text contained in the other."""
     if abs(it["source_page"] - k["source_page"]) > 1:
         return False
     ref, other = (it["ref"] or "").strip().casefold(), (k["ref"] or "").strip().casefold()
-    return (bool(ref) and ref == other) or similarity(it["text"], k["text"]) >= 0.9
+    return (bool(ref) and ref == other) or similarity(it["text"], k["text"]) >= 0.9 or _contained(it, k)
 
 
 def merge_items(items: list[dict], existing: list[dict] | None = None) -> list[dict]:
     """Drop duplicates seen in overlap pages, and items that match a row that already exists (`existing`: rows that
-    survive a re-run). The first one seen wins."""
+    survive a re-run). The first one seen wins, except that a later item that contains an earlier one's text
+    (same kind) replaces it, so the longer, more complete wording is kept."""
     kept: list[dict] = []
     for it in items:
-        if not any(same_item(it, k) for k in [*(existing or []), *kept]):
+        if any(same_item(it, k) for k in (existing or [])):
+            continue
+        for i, k in enumerate(kept):
+            if same_item(it, k):
+                if _contained(it, k):
+                    short, long_ = _shorter_first(it, k)
+                    # Keep the longer wording but the shorter row's clean printed ref (the longer one may carry a
+                    # tender-number ref). Only `it` against the entry now in `kept` is compared: a replaced entry is
+                    # not re-checked against later entries, so a chain of containments can leave a near-duplicate.
+                    keep = {**long_, "ref": short["ref"]} if (short["ref"] or "").strip() else long_
+                    kept[i] = keep
+                break
+        else:
             kept.append(it)
     return kept
 
@@ -355,6 +413,7 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
         db.execute(delete(Requirement).where(Requirement.tenant_id == task.tenant_id, Requirement.pack_id == task.pack_id,
                                              Requirement.origin == "model", Requirement.status == "proposed",
                                              Requirement.edited_by.is_(None)))
+        # No `kind` here, so re-run dedupe against surviving rows never uses containment (ref and similarity only).
         existing = [{"ref": r.ref, "text": r.text, "source_page": r.source_page or 0, "doc": r.source_document_id}
                     for r in db.scalars(select(Requirement).where(Requirement.tenant_id == task.tenant_id,
                                                                   Requirement.pack_id == task.pack_id))]
