@@ -78,3 +78,62 @@ Reviewer run: 2026-11-28.
 - The version is bumped, and the cache-key test checks that v1 and v3 keys differ.
 - The dedupe tests check both orders, a different kind, the page distance, the length limit and a non-contained near miss. They exercise real behaviour; they are just missing the two cases above.
 - There is no live call and no spend, and there are no migrations.
+
+## Re-review (8d2dada)
+
+Diff reviewed: `899c860..8d2dada` (`extract.py`, `test_tender_extract.py`, NEXT.md). Reviewer run: 2026-11-28.
+
+**Verdict: PASS**
+
+### Tests (exact branch tree 8d2dada, fresh worktree)
+
+- **Full backend suite: 1456 passed, 1 skipped, 0 failed** (358.86 s). That is the earlier 1453 plus 3 new tests.
+  - Setup: Python 3.13 venv from `requirements-dev.txt`, local Postgres 16 `starter_test`, Azure env unset.
+  - Command: `TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localhost:5432/starter_test python -m pytest -q -o addopts=""`.
+- `tests/test_tender_extract.py` alone: 87 passed.
+
+### Critical issues from the first review
+
+1. **Distinct prefix rows merged: fixed.** `_refs_compatible` (`extract.py`, after `_ref_token_in`) gates containment. The counterexamples from the first review now all stay separate (2 items each): 4.1/4.2, Q1/Q2 (the 25-character "Q1 Describe your approach"), 3.1/3.2 mandatory, M3/M4, and the two clarification deadline rows.
+2. **Wrong ref kept: fixed.** On a merge, the kept item takes the shorter row's non-blank ref, in either order. Replaying `eval/results/T2.jsonl`:
+
+   | Pass | Before | After | Notes |
+   |---|---|---|---|
+   | S04 p1 | 26 | 25 | the `PPC/2027/CLEAN/01` 3.1 duplicate merges into ref `3.1` |
+   | S04 p2 | 44 | 37 | 3.1-3.7 merge, each kept item has ref `3.x` and the longer wording |
+
+   - 3.8 "No grounds for exclusion" is still duplicated because it is 24 characters, below the limit. That was expected and is harmless.
+   - S08 p0 no longer merges "Prices are in pounds…" into "Complete all items. Prices…" because the refs are incompatible. That item is `other` under v3 anyway.
+   - S12 and the other passes are unchanged.
+3. **Tests: added.** They cover:
+   - prefix rows with different refs, in both orders (Q1/Q2, 3.1/3.2, M3/M4);
+   - the tender-number pair, which merges to ref "3.1" in both orders;
+   - the ref token found in the text rather than the ref;
+   - a blank short ref;
+   - "3.1" not matching "3.10";
+   - the 24/25-character boundary.
+
+### The two deviations
+
+- **(a) The text path is used only when the shorter row's own text does not carry the ref token. Accepted.**
+  - It is needed for Q1/Q2: without it, "Q1" appears in both texts and the rows would merge.
+  - The cost errs on the safe side. If the short row's text carries its ref ("3.1 Public liability…") and the long row has a bare tender-number ref and the same "3.1 …" text, the pair is not merged, so a duplicate survives. I checked this with a probe, which returned 2 items.
+  - A duplicate is a precision cost, not lost data, and prompt v3 targets the tender-number ref directly.
+- **(b) `test_merge_by_similarity_when_refs_differ` now expects ref "Q9". Accepted.**
+  - Row `a` (blank ref) and row `b` (ref Q9, the same text without the full stop) also satisfy containment, so the merged item keeps `a`'s text with the printed ref Q9.
+  - A real ref is better than a blank one, and this is the intended "keep the clean ref" behaviour.
+
+### Remaining suggestions (non-blocking)
+
+- **Cross-reference false merge, still possible through the text path.**
+  - Example: short row ref "3.1", "Public liability insurance of at least £5 million". Long row ref "3.2", the same text plus ", plus the cover in 3.1 for subcontractors". These merge into one item, so 3.2 is lost (probe returned 1).
+  - It needs the long row to contain the whole short row and also cite its number, so it is rare.
+  - Hardening: use the text path only when the longer row's ref does not itself look like a printed label (for example, short with no "/" or spaces), or when it is blank.
+- **Eval matching on merged S04 p2 rows.** The kept item has the longer wording ("— answer Yes or No and enclose evidence. A No to any item will lead to the bid being rejected").
+  - Against a key made from the printed row text, 3.4 and 3.6 fall below `REF_SIM_MIN` 0.5 (similarity 0.43 and 0.49), so they do not match even with the right ref. The other six match.
+  - This only happens when the model emits both variants, which v3 should stop.
+  - In the live S04/S08/S12 x3 re-run, watch A3. If it dips, either keep the shorter (printed-row) text, or let `score.match_items` accept an equal ref when one text contains the other.
+- Still open from the first review, and correctly listed in NEXT.md:
+  - the live re-run (needs approval);
+  - the deterministic fallback for a missing submission deadline;
+  - `existing` rows have no `kind`. This is now documented with a comment at the `existing = [...]` line, which is acceptable.
