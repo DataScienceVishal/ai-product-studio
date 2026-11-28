@@ -88,3 +88,7 @@ Two builders working in the same clone switch branches under each other, so comm
 ## 2026-11-28T11:45Z, run 111d: builder and Studio Lead shared one checkout
 - The builder switched the main checkout to its product branch while the Lead committed a state file with `commit -a`, so the builder's slice-2 code landed in a commit titled "decisions: ..." on the product branch (97070f3). Main was not touched (checked: origin/main lacks 97070f3). No history rewritten.
 - Fix: give code-writing subagents their own worktree (`git worktree add` or Agent isolation "worktree"), and never `commit -a` on state files while a subagent is working; `git add <file>` only.
+
+## 2026-11-28 run 32d3: unexplained live hold in the eval ledger
+- After T2 finished (21:39Z), `eval/ledger.jsonl` gained one `hold` row with no `settle` (T2 extract S04 p0, worst $0.024) at 21:44Z, while a builder subagent was diagnosing T-225 with explicit "no live call" instructions; it reports using a stop on a background task. Either it started `eval.run T2 --live` or a test wrote to the real ledger. The hold counts at worst case, so the cap holds; spend impact at most $0.024.
+- Fix: next run checks whether any test can write to `eval/LIVE_LEDGER` (grep for monkeypatch of LIVE_LEDGER in tests/test_tender_eval.py); briefs for subagents near the live ledger should unset the Azure env for the whole session (`env -u AZURE_OPENAI_*`). Committed the row as found (real possible spend; never delete ledger rows).

@@ -145,3 +145,4 @@
 {"charged_worst": false, "failed": false, "hold_id": "78afa6df95c044578dbb84df40d317da", "input_tokens": 2387, "kind": "settle", "label": "draft:S12-grounds-hallowby-town:2:p2", "model": "gpt-5-mini", "output_tokens": 921, "phase": "T2", "task": "draft", "unpriced": false, "usd": 0.002439}
 {"hold_id": "660e10e6acf040dfb9f778af9a9512eb", "kind": "hold", "label": "S12-grounds-hallowby-town:2", "model": "gpt-5-mini", "phase": "T2", "task": "claimcheck", "worst_usd": 0.02436675}
 {"charged_worst": false, "failed": false, "hold_id": "660e10e6acf040dfb9f778af9a9512eb", "input_tokens": 1904, "kind": "settle", "label": "S12-grounds-hallowby-town:2", "model": "gpt-5-mini", "output_tokens": 2703, "phase": "T2", "task": "claimcheck", "unpriced": false, "usd": 0.005882}
+{"hold_id": "fd2ca13ab6a94f0d8512f42511dcd1b9", "kind": "hold", "label": "extract:S04-cleaning-halls-and-toilets.docx:p0", "model": "gpt-5-mini", "phase": "T2", "task": "extract", "worst_usd": 0.024334}
