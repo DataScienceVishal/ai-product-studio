@@ -286,7 +286,9 @@ def default_claimcheck(ctx: Context) -> Callable[..., list]:
             passages = cc.live_passages(db, ctx.tenant_id, ids, Limits())
             db.rollback()
         retrieved = retrieved_ids if retrieved_ids is not None else [h.display_no for h in hits]
-        claims, _, _ = cc.check_draft(text, retrieved, ctx.tenant_id, budget, passages, provider=ctx.provider, sessions=ctx.sessions)
+        claims, _, _ = cc.check_draft(text, retrieved, ctx.tenant_id, budget, passages, provider=ctx.provider, sessions=ctx.sessions,
+                                       allow_double_cap=True)   # harness only, like extract. T-224: worst case per claim check is one
+        #   6,000-token call plus one retry at 12,000 (each call is held on its own); the phase worst_usd sums single-call holds.
         return [asdict(c) for c in claims]
     run.is_default_claimcheck = True
     return run

@@ -1873,3 +1873,15 @@ def test_failed_retry_without_a_caller_session_does_not_need_rollback(caplog):
     provider._save_trip()
     assert provider.trip_unsaved is True
     assert "rollback" not in caplog.text.lower()  # T-169 S2: no None.rollback() attempt, no misleading log
+
+
+# --- T-224: an all-reasoning cut-off reply below the nominal cap is truncation (a larger cap fixes it) ---------
+
+def test_incomplete_reply_with_only_reasoning_below_the_cap_is_classed_truncated():
+    # live: 5952 output tokens of a 6000 cap, every one spent on reasoning, no text, reason max_output_tokens
+    error = _fail(_body("incomplete", "", "max_output_tokens", out=5952, reasoning=5952, content=[]))
+    assert error.reason == "reasoning" and error.truncated
+    assert (error.input_tokens, error.output_tokens) == (40, 5952)
+    assert "thinking" in error.message                     # the user message is unchanged
+    assert not _fail(_body("incomplete", "", "content_filter", out=10)).truncated   # other reasons are still not cap problems
+    assert not _fail(_body("failed", "", out=10)).truncated

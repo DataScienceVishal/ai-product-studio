@@ -44,7 +44,7 @@ class ClaimcheckOutput(BaseModel):
 
 
 CLAIMCHECK_SPEC = TaskSpec(
-    "claimcheck", "v1",
+    "claimcheck", "v2",
     "You check a draft tender answer against evidence passages. The draft is in the DATA block named draft; the passages "
     "(each starts [E-n]) are in the block named passages. List every claim the draft makes: each factual statement, number, "
     "date, client, accreditation or commitment. For each give span (copied exactly from the draft), kind (factual or "
@@ -52,7 +52,7 @@ CLAIMCHECK_SPEC = TaskSpec(
     "states the same thing, with the same figures; then evidence_quote is the words copied exactly from that passage. "
     "Otherwise unsupported, or contradicted if a cited passage says the opposite; evidence_quote is then null. reason is one "
     "short sentence. Do not skip a claim because it looks minor.",
-    ClaimcheckOutput, CHECK_CAP, "medium")
+    ClaimcheckOutput, CHECK_CAP, "low")
 assert len(CLAIMCHECK_SPEC.system) + 200 < CHECK_SYSTEM_BYTES
 
 _BLANK_KEEP = re.compile(r"\[E-\d+\]|\[NEEDS FIRM INPUT:[^\]]*\]")
@@ -295,9 +295,10 @@ def check_payload(draft_text: str, passages: dict[int, str]) -> dict:
 
 
 def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, passages: dict[int, str], *, provider,
-                sessions: sessionmaker, before_call=None) -> tuple[list[CheckedClaim], int, int]:
+                sessions: sessionmaker, before_call=None, allow_double_cap: bool = False) -> tuple[list[CheckedClaim], int, int]:
     """Check one draft. Returns (claims, input_tokens, output_tokens). No model call when the draft cites nothing and
-    holds no facts (a gap marker draft): the rules alone decide."""
+    holds no facts (a gap marker draft): the rules alone decide. `allow_double_cap` is for the eval harness only (the app
+    never passes it: a truncated check fails there, R3)."""
     cited = {int(n) for n in _CITE.findall(draft_text)}
     outside = cited - set(retrieved_ids)
     available = {n: t for n, t in passages.items() if n in cited and n not in outside}
@@ -305,7 +306,7 @@ def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, pa
     if not needs_model:
         return apply_rules(draft_text, [], available, outside), 0, 0
     res = run_task(CLAIMCHECK_SPEC, check_payload(draft_text, available), tenant_id, budget, provider=provider,
-                   sessions=sessions, before_call=before_call)
+                   sessions=sessions, before_call=before_call, allow_double_cap=allow_double_cap)
     return apply_rules(draft_text, list(res.output.claims), available, outside), res.input_tokens, res.output_tokens
 
 

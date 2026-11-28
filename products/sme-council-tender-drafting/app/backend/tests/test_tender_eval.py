@@ -1700,3 +1700,12 @@ def test_a_truncated_last_line_in_the_drafts_file_is_skipped_with_a_warning(ctx,
     assert R._saved_draft(live, "T1", R.Item("draft:a:p0", "draft", {})) == good["draft"]
     assert R._saved_draft(live, "T1", R.Item("draft:b:p0", "draft", {})) is None
     assert "unreadable line" in capsys.readouterr().err
+
+
+def test_default_claimcheck_allows_the_double_cap_retry_in_the_harness(ctx, monkeypatch):
+    import app.tender.claimcheck as cc
+    seen = {}
+    monkeypatch.setattr(cc, "check_draft", lambda *a, **k: seen.update(k) or ([], 0, 0))
+    b = L.LedgerBudget(ctx.ledger, "E4", "claimcheck", 6000, label="f2")
+    ctx.claimcheck(b, "We hold ISO 9001 [E-1].", [])
+    assert seen["allow_double_cap"] is True

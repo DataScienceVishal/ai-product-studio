@@ -487,3 +487,14 @@ def test_the_worker_provider_built_in_lifespan_has_the_trip_store(settings):
         assert worker is not application.state.ai and worker.timeout == 180.0
         assert isinstance(worker.trip_store, TripStore) and worker.trip_fingerprint
         assert worker.trip_fingerprint == application.state.ai.trip_fingerprint  # same config: one shared trip
+
+
+def test_reasoning_only_cutoff_is_truncated_in_the_app_and_doubles_in_the_harness(database, tenant):
+    cut = AIUnavailable("x", 50, 480, reason="reasoning")       # all thinking, no answer, below the 500 cap (T-224)
+    provider = CountingAI([cut])
+    with pytest.raises(TaskFailed) as caught:
+        run_task(SPEC, {"q": "t224"}, tenant, MemBudget(), provider=provider, sessions=database.sessions)
+    assert caught.value.code == "ai_truncated" and len(provider.calls) == 1       # recorded as truncated, not AIUnavailable
+    harness = CountingAI([cut, json.dumps({"answer": "ok"})])
+    run_task(SPEC, {"q": "t224b"}, tenant, MemBudget(), provider=harness, sessions=database.sessions, allow_double_cap=True)
+    assert [c["cap"] for c in harness.calls] == [500, 1000]

@@ -94,8 +94,10 @@ class AIUnavailable(AppError):
 
     @property
     def truncated(self) -> bool:
-        """The answer ran out of output room (S3 truncation rule): the only failure a larger cap can fix."""
-        return self.reason in ("max_output_tokens", "length")
+        """The answer ran out of output room (S3 truncation rule): the only failure a larger cap can fix.
+        "reasoning" counts: the reply was cut off with every output token spent on thinking (T-224). The provider's
+        reasoning accounting can end such a reply below the nominal cap (live: 5952 of 6000), so it is a cap problem too."""
+        return self.reason in ("max_output_tokens", "length", "reasoning")
 
 
 def ensure_ai_enabled(provider, db=None) -> None:

@@ -156,7 +156,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 |---|---|---|---|
 | `extract` v2 (v2: `kind` is a strict enum; shared limits stay null; T-220) | one chunk of pages, each starting `[page 7]` | `items[{ref, kind, text, word_limit, page_limit, marks, weight_pct, pass_fail, deadline, source_page, source_quote}]` (nullable fields typed `["x","null"]`) | `source_quote` must be a normalised substring of that page; otherwise `quote_verified=false`, the item is shown amber and still counted. A regex finds stated limits ("maximum 500 words", "no more than 2 sides of A4") on the page; if it disagrees with the model, the item is flagged for the user. Merge across chunks by `ref`, else by trigram similarity of at least 0.9 on overlap pages |
 | `draft` v1 | question text, limits, marks, and up to 8 passages (`APP_PASSAGES`, 1,000 characters each) labelled `E-n` | `{answer, gaps[], used_ids[]}` | Every `[E-n]` in the answer must be in the retrieved set; a citation outside the set becomes `unsupported` at check time. Word count is checked against the limit; over the limit gets one "shorten to N words" retry, then trailing sentences are dropped until it fits (the check runs afterwards, so dropped claims never reach export). Gap markers must use the exact form `[NEEDS FIRM INPUT: ...]` |
-| `claimcheck` v1 | the draft and the full text of each cited passage | `claims[{span, kind, cited_ids, verdict, evidence_quote, reason}]` | `span` must be an exact substring of the draft, else it is discarded. `supported` needs an `evidence_quote` that is a normalised substring of a cited passage, else it is downgraded to `unsupported`. Every number, year, £ or % figure, and accreditation code in `span` must appear in `evidence_quote`, else `unsupported`. A citation outside the retrieved set gives `unsupported`. **Unchecked-sentence detector:** any draft sentence that contains a digit, £, %, a year, an accreditation code or a run of two or more capitalised words, and is not covered by any claim span, becomes an `unchecked` claim |
+| `claimcheck` v2 (effort low) | the draft and the full text of each cited passage | `claims[{span, kind, cited_ids, verdict, evidence_quote, reason}]` | `span` must be an exact substring of the draft, else it is discarded. `supported` needs an `evidence_quote` that is a normalised substring of a cited passage, else it is downgraded to `unsupported`. Every number, year, £ or % figure, and accreditation code in `span` must appear in `evidence_quote`, else `unsupported`. A citation outside the retrieved set gives `unsupported`. **Unchecked-sentence detector:** any draft sentence that contains a digit, £, %, a year, an accreditation code or a run of two or more capitalised words, and is not covered by any claim span, becomes an `unchecked` claim |
 
 - **Why the code checks matter:** the checker is a model, and a missed claim is never flagged (validator F1). The rules turn three model failures into blocks:
   - a skipped claim (the detector);
@@ -169,7 +169,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 |---|---|---|
 | extract | low | 6,000 |
 | draft | low | 4,000 |
-| claimcheck | medium | 6,000 |
+| claimcheck | low (was medium; T-224: medium hit the 6,000 cap on 3 of 4 live calls) | 6,000 |
 
   The claim check is the headline bar, so it gets more reasoning.
 
@@ -374,7 +374,7 @@ Order: S1 → S2 → S3 → S4 → S5 → S6 → S7 → S8, with S9 able to run 
 - **Mitigations:**
   - code checks that fail closed;
   - the unchecked-sentence detector;
-  - medium effort for the check, with a 6k cap and the double-cap retry;
+  - low effort for the check (T-224), with a 6k cap and the double-cap retry (harness only);
   - a checker-only fixture test (E4) that is cheap to run at tuning time on the dev set.
 - **If A6 still fails,** the SPEC already says the demo is not shown. That outcome is acceptable and must be reported, not tuned away on held-out data.
 

@@ -188,7 +188,7 @@ def test_sentence_spans_are_exact_substrings_and_keep_markers_together():
 
 def test_the_claimcheck_system_prompt_fits_the_reservation_bound():
     assert len(full_system(cc.CLAIMCHECK_SPEC).encode()) < dr.CHECK_SYSTEM_BYTES
-    assert cc.CLAIMCHECK_SPEC.max_output_tokens == dr.CHECK_CAP and cc.CLAIMCHECK_SPEC.effort == "medium"
+    assert cc.CLAIMCHECK_SPEC.max_output_tokens == dr.CHECK_CAP and cc.CLAIMCHECK_SPEC.effort == "low"
 
 
 # ---------- the task on the app path ----------
@@ -490,3 +490,23 @@ def test_an_honest_one_word_name_with_the_name_in_the_quote_is_supported():
     out = rules([claim("We hold a contract with Tesco", [3], quote="We hold a contract with Tesco")],
                 draft="We hold a contract with Tesco [E-3].", passages=p)
     assert out[0].verdict == "supported"
+
+
+# ---------- T-224: claim check effort low (v2), harness-only double cap ----------
+
+def test_claimcheck_spec_is_low_effort_v2_and_keeps_the_6000_cap():
+    assert (cc.CLAIMCHECK_SPEC.effort, cc.CLAIMCHECK_SPEC.prompt_version, cc.CLAIMCHECK_SPEC.max_output_tokens) == ("low", "v2", 6000)
+    assert dr.CHECK_CAP == 6000
+
+
+def test_check_draft_passes_double_cap_only_when_the_harness_asks(monkeypatch):
+    seen = []
+
+    def fake_run(*a, **k):
+        seen.append(k.get("allow_double_cap"))
+        raise RuntimeError("stop")
+    monkeypatch.setattr(cc, "run_task", fake_run)
+    for kw, want in (({}, False), ({"allow_double_cap": True}, True)):
+        with pytest.raises(RuntimeError):
+            cc.check_draft("We hold ISO 9001 [E-1].", [1], uuid.uuid4(), None, {1: "We hold ISO 9001."}, provider=None, sessions=None, **kw)
+        assert seen[-1] is want
