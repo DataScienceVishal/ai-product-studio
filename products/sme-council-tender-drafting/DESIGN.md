@@ -285,11 +285,11 @@ Personal data: the demo data plan (SPEC section 5) removes names, emails and pho
 - A pack of up to 40 pages is about 22k tokens of text. Extraction uses 5 chunks of about 6k tokens, plus a 1.2k-token prompt each.
 - About 15 questions per pack.
 - Draft call: 4.1k tokens in, 2.0k out expected (4k cap).
-- Check call: 4.5k tokens in, 3.0k out expected at medium effort (6k cap).
+- Check call: 4.5k tokens in, 3.0k out expected at medium effort (6k cap; sized before T-224 moved it to low effort, so this is an upper estimate).
 - Extract call: 7.2k tokens in, 2.5k out expected (6k cap).
 - Prices: gpt-5-mini at $0.25 per million input and $2.00 per million output tokens; reasoning counts as output.
 - "Worst" means every call uses its full output cap, which is what the ledger reserves before each call.
-- Per pack end to end: **about 252k tokens, $0.22 expected and $0.40 worst.** That is above the validator's rough 150k, because the claim check reads the full cited passages and reasons at medium effort.
+- Per pack end to end: **about 252k tokens, $0.22 expected and $0.40 worst.** That is above the validator's rough 150k, because the claim check reads the full cited passages and was sized at medium effort (now low, T-224).
 
 ### 8.3 Budget table
 
@@ -359,7 +359,7 @@ Order: S1 → S2 → S3 → S4 → S5 → S6 → S7 → S8, with S9 able to run 
 
 | Failure | Effect | Handling |
 |---|---|---|
-| The model returns invalid or incomplete JSON | the task fails | one repair retry; an incomplete answer gets one retry at twice the cap; then `failed` with a retry button; logged with tokens |
+| The model returns invalid or incomplete JSON | the task fails | one repair retry; in the app an incomplete (truncated) answer fails as `ai_truncated`, and only the eval harness gives it one retry at twice the cap; then `failed` with a retry button; logged with tokens |
 | The replica scales to zero or restarts mid-job | the task stalls | the lease expires and the next poll's worker resumes; a possibly billed call is retried at most once |
 | A daily cap is reached mid-pack | some questions are undrafted | the task stays `queued` with "AI budget reached for today"; coverage shows which questions; never a partial export |
 | Wrong limits extracted | an over-long answer passes | the regex cross-check flags disagreements; the user confirms the checklist; A2 measures the rate |
