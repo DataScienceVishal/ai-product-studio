@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import re
+import typing
 import unicodedata
 import uuid
 from typing import Literal, Optional
@@ -58,31 +59,37 @@ EXTRACT_SPEC = TaskSpec(
     "You read UK public-sector tender documents. List every question the bidder must answer, every mandatory or "
     "pass/fail requirement and every deadline. For each give the buyer's reference, its exact words as source_quote "
     "(copied from the page), the page number, and any stated word or page limit, marks or weighting. Do not invent items.\n"
-    "kind must be exactly one of: question, mandatory, deadline, other. Write only that word, nothing added.\n"
+    "kind must be exactly one of: question, mandatory, deadline, other.\n"
     "A scored question is kind question, even if its heading says Quality or Pricing. A pass/fail or must-meet "
     "requirement is kind mandatory with pass_fail true. A date or time to submit by is kind deadline.\n"
     "word_limit and page_limit are only a limit printed for that one question. If one limit is shared across several "
     "questions (for example 'Shared: 1,000 words in total across 4.1-4.3'), leave word_limit (or page_limit) null on "
-    "each of those questions.",
+    "each of those questions. A limit for the parts (a), (b) of one question is that question's own limit.",
     ExtractOutput, 6000, "low")
 
-KINDS = ("question", "mandatory", "deadline", "other")
+KINDS = typing.get_args(ExtractItem.model_fields["kind"].annotation)
+_NEG = re.compile(r"\b(?:non|not|un)[\s-]*(?:mandatory|pass\s*/?\s*-?\s*fail|required)|\boptional\b|\bnot\s+(?:a\s+)?(?:pass|mandatory)", re.I)
 
 
 def normalise_kind(kind, pass_fail=None) -> str:
-    """Defensive: map a free-text kind (an old reply, a scripted provider) onto the four stored kinds."""
+    """Defensive: map a free-text kind (a non-strict provider or model_construct) onto the four stored kinds.
+    Negations ('Non-mandatory', 'Not pass/fail', 'optional') never become mandatory; 'deadline' beats 'question'."""
     k = str(kind or "").strip().casefold()
+    negated = bool(_NEG.search(k))
+    k_pos = _NEG.sub(" ", k)
     if k in KINDS:
         out = k
-    elif "pass/fail" in k or "pass-fail" in k or "pass / fail" in k or "mandatory" in k:
-        out = "mandatory"
-    elif "question" in k:
-        out = "question"
-    elif "deadline" in k:
+    elif "deadline" in k_pos:
         out = "deadline"
+    elif not negated and ("pass/fail" in k or "pass-fail" in k or "pass / fail" in k):
+        out = "mandatory"
+    elif "mandatory" in k_pos:  # 'Mandatory question': pass_fail decides (False: a must-answer scored question)
+        out = "question" if "question" in k_pos and pass_fail is False else "mandatory"
+    elif "question" in k_pos:
+        out = "question"
     else:
         out = "other"
-    if out == "other" and pass_fail is True:
+    if out == "other" and pass_fail is True and not negated:
         out = "mandatory"
     return out
 
@@ -116,8 +123,8 @@ def quote_ok(quote: str, page_text: str) -> bool:
     return bool(q) and q in norm(page_text)
 
 
-_LIMIT = re.compile(r"(?:maximum(?: of)?|max\.?|no more than|not exceed(?:ing)?|up to|limit(?:ed)? to)\s+(\d[\d,]*)\s+words", re.I)
-_PAGE_LIMIT = re.compile(r"(?:maximum(?: of)?|max\.?|no more than|not exceed(?:ing)?|up to|limit(?:ed)? to)\s+(\d+)\s+"
+_LIMIT = re.compile(r"(?:maximum(?: of)?|max\.?|no more than|not exceed(?:ing)?|up to|limit(?:ed)?\s+(?:to|of))\s+(\d[\d,]*)\s+words", re.I)
+_PAGE_LIMIT = re.compile(r"(?:maximum(?: of)?|max\.?|no more than|not exceed(?:ing)?|up to|limit(?:ed)?\s+(?:to|of))\s+(\d+)\s+"
                          r"(?:sides? of A4|pages?(?: of A4)?)", re.I)
 _NEXT_QUESTION = re.compile(r"\n\s*(?:q(?:uestion)?\s*)?\d+(?:\.\d+)*\s*[.):]", re.I)  # the next numbered question starts a new window
 
@@ -181,26 +188,44 @@ def _quote_window(page_text: str, near: str, with_offset: bool = False):
     return (window, m.start() - start) if with_offset else window
 
 
-def _stated(pattern: re.Pattern, page_text: str, near: str) -> int | None:
+def _locate(pattern: re.Pattern, page_text: str, near: str):
+    """(match, text it was found in) for the item's own limit, or (None, "")."""
     located = _quote_window(page_text, near, True) if near else None
     if located is None:
         found = pattern.search(page_text)  # no quote to locate: as before
-    else:
-        window, qoff = located
-        # the question's own text wins; a heading's limit is used only when the question states none (T-207 C1)
-        blank = re.search(r"\n[ \t]*\n", window[max(qoff, 0):])  # own text: the quote to the end of its block
-        own = window[:max(qoff, 0) + blank.start()] if blank else window
-        found = pattern.search(own, max(qoff, 0)) or pattern.search(window)
+        return found, page_text
+    window, qoff = located
+    # the question's own text wins; a heading's limit is used only when the question states none (T-207 C1)
+    blank = re.search(r"\n[ \t]*\n", window[max(qoff, 0):])  # own text: the quote to the end of its block
+    own = window[:max(qoff, 0) + blank.start()] if blank else window
+    found = pattern.search(own, max(qoff, 0))
+    return (found, own) if found else (pattern.search(window), window)
+
+
+def _stated(pattern: re.Pattern, page_text: str, near: str) -> int | None:
+    found, _ = _locate(pattern, page_text, near)
     return int(found.group(1).replace(",", "")) if found else None
 
 
-_SHARED = re.compile(r"\bshared\b|\bin total across\b|\bacross (?:questions|the questions|\d)|\bcombined (?:limit|total)\b", re.I)
+# Shared wording must sit next to the limit itself (T-220 review M1): 'shared limit', 'Shared: N words', 'N words
+# shared/in total/combined across 4.1-4.3'. Bare 'shared', 'shared services', 'not shared', 'across 3 sites' do not count.
+_RANGE = r"(?:questions?\s+)?\d+(?:\.\d+)*\s*(?:-|\u2013|to|and|&)\s*(?:q(?:uestions?)?\s*)?\d"
+_SHARED = re.compile(
+    r"\bshared\s+(?:word\s+|page\s+)?(?:limit|total)\b"
+    r"|\bshared\s*:"
+    r"|\b(?:shared|in total|combined|together)\s+(?:across|between|by|for|over)\s+(?:(?:all|the|these|following)\s+)*(?:questions\b|" + _RANGE + r")"
+    r"|\b(?:words|sides(?: of A4)?|pages)\s+shared\b", re.I)
+_NEGATED = re.compile(r"(?:\bnot|n't|\bnever|\bno)\s+$", re.I)
+_SHARE_REACH = 80
 
 
-def _shares_limit(page_text: str, near: str) -> bool:
-    """True when the item's own window words its limit as shared across several questions."""
-    window = _quote_window(page_text, near) if near else None
-    return bool(window and _SHARED.search(window))
+def _shares_limit(page_text: str, near: str, pattern: re.Pattern = _LIMIT) -> bool:
+    """True when the wording within _SHARE_REACH characters of the item's own limit says it is shared across questions."""
+    found, text = _locate(pattern, page_text, near) if near else (None, "")
+    if found is None:
+        return False
+    lo, hi = max(0, found.start() - _SHARE_REACH), min(len(text), found.end() + _SHARE_REACH)
+    return any(not _NEGATED.search(text[max(0, m.start() - 12):m.start()]) for m in _SHARED.finditer(text, lo, hi))
 
 
 def stated_word_limit(page_text: str, near: str = "") -> int | None:
@@ -248,15 +273,20 @@ def check_item(item: dict, pages: dict[int, str]) -> tuple[bool, list[str]]:
     flags = []
     if item["source_page"] not in pages:
         flags.append("page_out_of_range")
-    shared = _shares_limit(page_text, item["source_quote"])
     stated = stated_word_limit(page_text, item["source_quote"])
-    # A limit shared across several questions is correctly null on each member: not a mismatch.
+    stated_pages = stated_page_limit(page_text, item["source_quote"])
+    shared = _shares_limit(page_text, item["source_quote"], _LIMIT) if stated is not None else False
+    shared_pages = _shares_limit(page_text, item["source_quote"], _PAGE_LIMIT) if stated_pages is not None else False
+    # A limit shared across several questions is correctly null on each member. A null is not a mismatch there; the
+    # shared total copied onto a member (v1 mistake) is one, so the user sees it and sets the limit by hand.
     if stated is not None and item.get("word_limit") != stated and not (shared and item.get("word_limit") is None):
         flags.append("limit_mismatch")
-    stated_pages = stated_page_limit(page_text, item["source_quote"])
-    if (stated_pages is not None and item.get("page_limit") != stated_pages and "limit_mismatch" not in flags
-            and not (shared and item.get("page_limit") is None)):
+    elif stated is not None and shared and item.get("word_limit") == stated:
         flags.append("limit_mismatch")
+    if "limit_mismatch" not in flags and stated_pages is not None:
+        pl = item.get("page_limit")
+        if (pl != stated_pages and not (shared_pages and pl is None)) or (shared_pages and pl == stated_pages):
+            flags.append("limit_mismatch")
     return verified, flags
 
 

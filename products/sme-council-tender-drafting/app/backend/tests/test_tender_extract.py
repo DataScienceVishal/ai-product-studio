@@ -487,6 +487,11 @@ def test_prompt_is_v2_and_cache_key_changes():
     ("Deadline", None, "deadline"), ("Submission deadline", None, "deadline"),
     ("other", None, "other"), ("something", None, "other"), ("", None, "other"), (None, None, "other"),
     ("other", True, "mandatory"), ("information", True, "mandatory"), ("deadline", True, "deadline"),
+    ("Non-mandatory", None, "other"), ("not mandatory", True, "other"), ("Not pass/fail", None, "other"),
+    ("optional question", None, "question"), ("Clarification question deadline", None, "deadline"),
+    ("Deadline for questions", None, "deadline"), ("Mandatory question", True, "mandatory"),
+    ("Mandatory question", None, "mandatory"), ("Mandatory question", False, "question"),
+    ("Question (pass/fail)", None, "mandatory"),
 ])
 def test_normalise_kind(raw, pf, want):
     assert ex.normalise_kind(raw, pf) == want
@@ -528,3 +533,47 @@ def test_an_unshared_limit_with_a_null_word_limit_is_still_flagged():
     item = {"ref": "4.1", "kind": "question", "text": "x", "word_limit": None, "page_limit": None, "source_page": 1,
             "source_quote": "Describe your approach to quality."}
     assert ex.check_item(item, {1: page})[1] == ["limit_mismatch"]
+
+
+def _it(**kw):
+    return {"ref": "4.1", "kind": "question", "text": "x", "word_limit": None, "page_limit": None, "source_page": 1,
+            "source_quote": "Describe your approach to quality.", **kw}
+
+
+@pytest.mark.parametrize("tail", [
+    "This limit is not shared.", "You may work with our shared services team.", "Include your Shared Lives scheme experience.",
+    "Show how you deliver across 3 sites.", "We employ staff in total across the borough.",
+    "State the combined total of your turnover.", "Cover the work across the contract.",
+])
+def test_ordinary_wording_does_not_hide_a_null_limit(tail):
+    page = f"4.1 Describe your approach to quality. Maximum 500 words. {tail}\n\n4.2 Next question.\n"
+    assert ex.check_item(_it(), {1: page})[1] == ["limit_mismatch"]
+
+
+@pytest.mark.parametrize("wording", [
+    "Maximum 1,000 words in total across 4.1-4.3.", "Shared limit of 1,000 words across questions 4.1 to 4.3.",
+    "Maximum 1,000 words shared across questions 4.1-4.3.", "Shared: Maximum 1,000 words across 4.1-4.3.",
+    "Maximum 1,000 words combined for 4.1 and 4.2.",
+])
+def test_shared_wording_next_to_the_limit_suppresses_a_null(wording):
+    page = f"4.1 Describe your approach to quality. {wording}\n\n4.2 Next question.\n"
+    assert ex.check_item(_it(), {1: page}) == (True, [])
+    # the shared total copied onto a member is flagged (reuses limit_mismatch: the checklist already shows it)
+    assert ex.check_item(_it(word_limit=1000), {1: page})[1] == ["limit_mismatch"]
+
+
+def test_a_combined_limit_over_one_questions_own_parts_is_not_shared():
+    page = "Q5 Describe (a) your plan and (b) your risks. Maximum 1,000 words combined for parts (a) and (b).\n"
+    it = _it(source_quote="Describe (a) your plan and (b) your risks.", word_limit=1000)
+    assert ex.check_item(it, {1: page}) == (True, [])
+    assert "own limit" in ex.EXTRACT_SPEC.system
+
+
+def test_page_limit_shared_is_null_ok_but_a_copy_is_flagged():
+    page = "3.1 Describe your approach to quality. No more than 4 sides of A4 in total across 3.1-3.3.\n\n3.2 Next.\n"
+    assert ex.check_item(_it(), {1: page}) == (True, [])
+    assert ex.check_item(_it(page_limit=4), {1: page})[1] == ["limit_mismatch"]
+    assert ex.check_item(_it(page_limit=2), {1: page})[1] == ["limit_mismatch"]
+    own = "3.1 Describe your approach to quality. No more than 4 sides of A4.\n"
+    assert ex.check_item(_it(), {1: own})[1] == ["limit_mismatch"]
+    assert ex.check_item(_it(page_limit=4), {1: own}) == (True, [])
