@@ -1,3 +1,15 @@
+# STATUS (T-220) - extract `kind` is a strict enum, prompt v2, shared-limit check; no live call, no spend
+
+Branch `p/sme-council-tender-drafting/T-220` (off main). Not merged. No migrations. `eval/keys/`, FROZEN.sha256, `demo-data/`, ledger and results untouched. Azure env unset for every test run.
+- Bug: live gpt-5-mini returned free-text `kind` ('Question (Quality)', 'Pass/Fail'); the write path turned all of them into 'other'.
+- 1. `ExtractItem.kind` is `Literal["question","mandatory","deadline","other"]`; `strict_schema` emits `enum` with exactly those 4 (test also checks additionalProperties false and all fields required).
+- 2. `normalise_kind(kind, pass_fail)` on the write path (case-insensitive: pass/fail or mandatory -> mandatory, question -> question, deadline -> deadline, else other; other + pass_fail true -> mandatory). Tested directly and through `_extract` with model_construct items.
+- 3. EXTRACT_SPEC v1 -> v2 (kind enum words, pass/fail = mandatory + pass_fail true, scored question stays question, shared limit stays null). Cache key includes prompt_version, system and schema, so old ai_cache entries are simply not hit; and `_cache_get` already treats a reply that fails validation as a miss (tested). Recorded demo answers keyed under the old key will not match: re-record if needed (the demo cache is cleared by live phases anyway).
+- 4. Decision: `check_item` does not flag `limit_mismatch` when the item's own window says shared / in total across / across N / combined limit and the model's limit is null. A wrong non-null limit on such an item, and an unshared limit with a null, still flag (tests).
+- 5. Consumers: eval/run.py reads the version from the spec (no edit); scripted_ai replies already use 'question'; DESIGN.md extract row updated to v2. EVAL.md has no extract version row.
+- Tests: 21 new in tests/test_tender_extract.py (57 passed in module). Mutation: with `kind: str` the schema test and the validation test fail. Full backend suite on the final tree, fresh local Postgres, python3.13 venv, alembic upgrade head, Azure env unset: 1420 passed, 1 skipped, 0 failed (267 s).
+- Left: re-run T1 live with the v2 prompt is for the Studio Lead (spends from the tuning cap).
+
 # STATUS (T-222) - S2 wrong-model pricing, R1 cache, claim-check resume, limits file; no live call, no spend
 
 Branch `p/sme-council-tender-drafting/T-222` (off main). Not merged. No migrations. `eval/keys/`, `demo-data/`, `eval/budget.json`, ledger, results, extract.py and its prompt untouched. Azure env unset for every test run.
