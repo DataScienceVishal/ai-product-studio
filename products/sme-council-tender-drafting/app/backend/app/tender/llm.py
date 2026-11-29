@@ -146,6 +146,25 @@ def _fresh_nonce(payload: dict) -> str:
             return nonce
 
 
+def strip_nul(value):
+    """Remove U+0000 from every string (and dict key) in a parsed model answer. Postgres TEXT and JSONB cannot hold it, so one
+    NUL in a model reply would crash the ai_cache write, and any later write of drafts, claims or items, with a DataError."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, list):
+        return [strip_nul(v) for v in value]
+    if isinstance(value, dict):
+        return {strip_nul(k): strip_nul(v) for k, v in value.items()}
+    return value
+
+
+def _clean_output(output: BaseModel) -> BaseModel:
+    """The one choke point: called on the validated answer before the cache write and before it is returned."""
+    data = output.model_dump(mode="json")
+    cleaned = strip_nul(data)
+    return output if cleaned == data else type(output).model_validate(cleaned)
+
+
 _SAFE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
 
 
@@ -233,6 +252,7 @@ def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget
                 user = (user + "\n\nYour previous answer was not valid for the schema (" + problems +
                         "). Reply again with only the corrected JSON.")
                 continue
+            output = _clean_output(output)                                 # NUL out before cache and callers
             if getattr(provider, "cacheable", True):                       # 8.
                 _cache_put(sessions, tenant_id, key, output, total_in, total_out)
             return TaskResult(output, False, total_in, total_out, result.model)

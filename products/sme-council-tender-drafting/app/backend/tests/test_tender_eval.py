@@ -1854,3 +1854,91 @@ def test_run_phase_defence_consults_the_same_gate(ctx, cfg, tmp_path, monkeypatc
     monkeypatch.setattr(R, "current_freeze_problems", lambda: ["row 'x' still says TBD"])
     with pytest.raises(R.PhaseNotReady, match="still says TBD"):
         R.run_phase("E1", ctx)
+
+
+# ---------- T-219: export-recorded and R2 timing ----------
+
+def _put_cache(sessions, tid, rows):
+    from app.tender_models import AICache
+    with sessions() as db:
+        for key, out, tin, tout in rows:
+            db.add(AICache(tenant_id=tid, key=key, output_json=out, input_tokens=tin, output_tokens=tout))
+        db.commit()
+
+
+KEY_X, KEY_D, KEY_C = "1" * 64, "2" * 64, "3" * 64
+CACHE_ROWS = [(KEY_X, {"items": []}, 11, 5),
+              (KEY_D, {"answer": "We hold ISO 9001 [E-1].", "gaps": [], "used_ids": [1]}, 22, 7),
+              (KEY_C, {"claims": []}, 33, 9)]
+
+
+def test_export_recorded_round_trip(ctx, app, new_client, tmp_path):
+    from app.tender_models import AICache
+    _put_cache(ctx.sessions, ctx.tenant_id, CACHE_ROWS)
+    out = tmp_path / "rec"
+    res = R.export_recorded(ctx.sessions, ctx.tenant_id, out)
+    assert res["counts"] == {"claimcheck": 1, "draft": 1, "extract": 1} and res["written"] == 3 and res["removed"] == 0
+    f = out / "draft" / f"{KEY_D}.json"
+    text = f.read_text(encoding="utf-8")
+    assert text.endswith("}\n") and json.loads(text) == {"input_tokens": 22, "output": CACHE_ROWS[1][1], "output_tokens": 7}
+    assert text == json.dumps(json.loads(text), sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+    # deterministic: a second export gives the same bytes
+    before = {p: p.read_bytes() for p in out.glob("*/*.json")}
+    R.export_recorded(ctx.sessions, ctx.tenant_id, out)
+    assert {p: p.read_bytes() for p in out.glob("*/*.json")} == before
+    # load_cache into a fresh tenant gives identical rows
+    with ctx.sessions() as db:
+        t = Tenant(name="Fresh tenant"); db.add(t); db.commit(); fresh = t.id
+    assert SD.load_cache(ctx.sessions, fresh, out) == 3
+
+    def rows(tid):
+        with ctx.sessions() as db:
+            return [(r.key, r.output_json, r.input_tokens, r.output_tokens) for r in
+                    db.execute(select(AICache).where(AICache.tenant_id == tid).order_by(AICache.key)).scalars()]
+    assert rows(fresh) == rows(ctx.tenant_id) == sorted(CACHE_ROWS)
+    # ScriptedFakeAI answers from the exported file under the task directory
+    ai = ScriptedFakeAI(recorded_dir=out)
+    assert ai.recorded_answer("draft", KEY_D) == CACHE_ROWS[1][1]
+    assert ai.recorded_answer("extract", KEY_X) == {"items": []} and ai.recorded_answer("draft", KEY_X) is None
+
+
+def test_export_recorded_refuses_empty_cache_and_unknown_shape(ctx, tmp_path):
+    out = tmp_path / "rec"
+    with pytest.raises(R.ExportError, match="empty"):
+        R.export_recorded(ctx.sessions, ctx.tenant_id, out)
+    assert not out.exists()
+    _put_cache(ctx.sessions, ctx.tenant_id, [(KEY_X, {"items": []}, 1, 1), (KEY_D, {"nonsense": 1}, 1, 1)])
+    with pytest.raises(R.ExportError, match="matches no task"):
+        R.export_recorded(ctx.sessions, ctx.tenant_id, out)
+    assert not out.exists()                      # classified before anything is written
+
+
+def test_export_recorded_keeps_stale_files_unless_replace(ctx, tmp_path):
+    out = tmp_path / "rec"
+    (out / "draft").mkdir(parents=True)
+    stale = out / "draft" / ("9" * 64 + ".json")
+    stale.write_text("{}")
+    _put_cache(ctx.sessions, ctx.tenant_id, CACHE_ROWS)
+    assert R.export_recorded(ctx.sessions, ctx.tenant_id, out)["removed"] == 0 and stale.exists()
+    assert R.export_recorded(ctx.sessions, ctx.tenant_id, out, replace=True)["removed"] == 1 and not stale.exists()
+    assert len(list(out.glob("*/*.json"))) == 3
+
+
+def test_export_recorded_cli_guards(monkeypatch, capsys):
+    assert R.main(["export-recorded", "--live"]) == 3                 # never live
+    monkeypatch.setattr(R, "local_database", lambda url: False)
+    assert R.main(["export-recorded"]) == 5                           # local DB guard, as the other phases
+
+
+def test_run_rows_carry_elapsed_and_summary_wall_seconds(ctx):
+    res = R.run_phase("T1", ctx)
+    assert isinstance(res["wall_seconds"], float)
+    rows = [json.loads(l) for l in (ctx.results_dir / "T1.jsonl").read_text().splitlines()]
+    assert rows and all(set(r) == {"elapsed_s", "item", "result"} and r["elapsed_s"] == round(r["elapsed_s"], 2) and r["elapsed_s"] >= 0
+                        for r in rows)
+
+
+def test_scorers_ignore_the_extra_elapsed_field(tmp_path):
+    import eval.score_e4 as e4, eval.score_e3 as e3, eval.score_e2 as e2  # noqa: F401  (import must not need the field)
+    src = "\n".join(Path(m.__file__).read_text() for m in (e2, e3, e4))
+    assert "elapsed_s" not in src and 'r.items()' not in src and 'row.items()' not in src

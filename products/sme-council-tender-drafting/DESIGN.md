@@ -132,7 +132,8 @@ Retention (to add to the product's `DATA.md`): all of these tables are customer 
   5. calls the provider with `json_schema` and `effort`;
   6. validates against the Pydantic model, with one repair retry on invalid JSON;
   7. settles through `budget.settle()`;
-  8. writes the cache.
+  8. strips U+0000 from every string of the validated answer (`strip_nul`, one choke point, T-219: Postgres TEXT and JSONB reject it and a live gpt-5-mini reply carried one), so the cache row, the returned value and recorded fixtures are clean; the cache key is unaffected (it comes from the input);
+  9. writes the cache.
 - **Truncation rule (SPEC section 3):** an `incomplete` answer gets one retry at twice the output cap, then the task is `failed` and shown to the user as "could not finish; retry or edit by hand".
 - **Fakes, all free:**
   - `FakeAI` (starter): echo.
