@@ -355,16 +355,19 @@ def _negates(seg: str, a: int, b: int) -> bool:
         between = seg[b:m.start()] if m.start() >= b else seg[m.end():a] if m.end() <= a else None
         if between is None:
             continue
-        if m.start() >= b and seg[b:m.start()].rstrip().endswith(":"):
-            return True
-        if "," not in between and not _POSITIVE.search(between):
-            return True
+        if "|" in between or _POSITIVE.search(between):
+            continue                         # another cell, or the clause turned positive before the cue
+        if m.start() >= b and between.rstrip().endswith(":"):
+            return True                      # a list line "X, Y and Z: not held"
+        if "," not in between and (m.start() < b or not _CODE.search(between)):
+            return True                      # cue after the target: no other code between them (a cue before a list covers every item)
     return False
 
 
 def negated_by_evidence(span: str, evidence: str) -> bool:
     """True when the span asserts a code or name that a clause of the evidence names together with a negation ("not held", "not
-    certified to", "do not claim", "no X certificate"). Works on prose and list lines; "in the style of X" asserts nothing."""
+    certified to", "do not claim", "no X certificate"). Works on prose and list lines; "in the style of X" asserts nothing. The
+    evidence is the joined cited passages: a negation in one cited passage blocks a claim another cited passage supports (safe default)."""
     targets = _claimed_targets(_segments(span))
     if not targets:
         return False

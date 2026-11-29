@@ -296,3 +296,21 @@ def test_negation_does_not_confuse_a_code_with_its_longer_sibling():
     span = "We hold Cyber Essentials Plus certification"
     out = run(f"{span} [E-12].", [claim(span, [12], "We do not hold ISO 27001 or Cyber Essentials Plus")], {12: ev})
     assert blocked(out)
+
+
+@pytest.mark.parametrize("ev,quote", [
+    ("ISO 9001: held | ISO 14001: not held", "ISO 9001: held"),
+    ("## Held - ISO 9001 certified | ISO 14001: not held", "ISO 9001 certified"),
+    ("Certificates: ISO 9001 (held) and ISO 14001: not held", "ISO 9001 (held)"),
+    ("We hold ISO 9001 and ISO 14001 is not held", "We hold ISO 9001"),
+    ("We hold ISO 9001 although ISO 14001 not held", "We hold ISO 9001"),
+])
+def test_t235_review_c1_true_held_code_not_blocked_by_other_codes_negation(ev, quote):
+    span = "We hold ISO 9001"
+    out = run(f"{span} [E-1].", [claim(span, [1], quote)], {1: ev})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_t235_review_name_forming_phrase_in_lowercase_evidence_passes():
+    assert cc.names_missing("our Grounds Maintenance team", "we run grounds maintenance for councils") == []
+    assert cc.names_missing("our Grounds Maintenance team", "we run roads for councils") == ["Grounds Maintenance"]
