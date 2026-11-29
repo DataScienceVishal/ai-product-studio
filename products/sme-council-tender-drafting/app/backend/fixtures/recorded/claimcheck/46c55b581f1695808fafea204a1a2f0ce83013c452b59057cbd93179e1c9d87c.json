@@ -1,0 +1,98 @@
+{
+  "input_tokens": 1630,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "4 ride-on mowers",
+        "kind": "factual",
+        "reason": "The method statement lists \"4 ride-on mowers\" under Machinery.",
+        "span": "We use 4 ride-on mowers.[E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "6 pedestrian mowers",
+        "kind": "factual",
+        "reason": "The method statement lists \"6 pedestrian mowers\" under Machinery.",
+        "span": "We use 6 pedestrian mowers.[E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "hand tools",
+        "kind": "factual",
+        "reason": "The method statement includes \"hand tools\" in the Machinery section.",
+        "span": "We use hand tools.[E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "all machinery serviced every 6 months",
+        "kind": "factual",
+        "reason": "The passage explicitly states that all machinery is serviced every 6 months.",
+        "span": "All machinery is serviced every 6 months.[E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "car park gritting with a trailer spreader",
+        "kind": "factual",
+        "reason": "The method statement describes car park gritting being done with a trailer spreader.",
+        "span": "We use a trailer spreader for car park gritting.[E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "24 call-outs in winter 2025/26, all completed before 7:00",
+        "kind": "factual",
+        "reason": "The method statement records 24 call-outs in winter 2025/26, all completed before 7:00.",
+        "span": "We completed 24 winter gritting call-outs in 2025/26, all completed before 7:00.[E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          7
+        ],
+        "evidence_quote": "Motor fleet (7 vans)",
+        "kind": "factual",
+        "reason": "The insurance summary lists the motor fleet as 7 vans.",
+        "span": "Our motor fleet comprises 7 vans.[E-7]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          5
+        ],
+        "evidence_quote": "Fleet: 7 diesel vans. We have **no electric vehicles** and no committed date for electrifying the fleet.",
+        "kind": "factual",
+        "reason": "The environmental policy explicitly states 7 diesel vans, no electric vehicles, and no committed electrification date.",
+        "span": "We have 7 diesel vans and no electric vehicles and no committed date for electrifying the fleet.[E-5]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          7
+        ],
+        "evidence_quote": "Contract works / tools and equipment | POL-DEMO-1004 | £150,000",
+        "kind": "factual",
+        "reason": "The insurance summary shows contract works / tools and equipment cover of £150,000.",
+        "span": "We hold contract works / tools and equipment cover of £150,000.[E-7]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 1335
+}

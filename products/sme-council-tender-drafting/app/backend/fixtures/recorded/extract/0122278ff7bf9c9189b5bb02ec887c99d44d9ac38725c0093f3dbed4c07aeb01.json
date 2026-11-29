@@ -1,5 +1,5 @@
 {
-  "input_tokens": 2426,
+  "input_tokens": 2422,
   "output": {
     "items": [
       {
@@ -11,7 +11,7 @@
         "ref": "Publication",
         "source_page": 2,
         "source_quote": "Publication | 14 June 2027",
-        "text": "Publication",
+        "text": "Publication | 14 June 2027",
         "weight_pct": null,
         "word_limit": null
       },
@@ -24,7 +24,7 @@
         "ref": "Questions to be submitted by",
         "source_page": 2,
         "source_quote": "Questions to be submitted by | 17:00 on 9 July 2027",
-        "text": "Questions to be submitted by",
+        "text": "Questions to be submitted by | 17:00 on 9 July 2027",
         "weight_pct": null,
         "word_limit": null
       },
@@ -37,7 +37,7 @@
         "ref": "Responses to questions published by",
         "source_page": 2,
         "source_quote": "Responses to questions published by | 16 July 2027",
-        "text": "Responses to questions published by",
+        "text": "Responses to questions published by | 16 July 2027",
         "weight_pct": null,
         "word_limit": null
       },
@@ -50,7 +50,7 @@
         "ref": "Submission deadline",
         "source_page": 2,
         "source_quote": "Submission deadline | 23 July 2027 at 10:00",
-        "text": "Submission deadline",
+        "text": "Submission deadline | 23 July 2027 at 10:00",
         "weight_pct": null,
         "word_limit": null
       },
@@ -63,7 +63,7 @@
         "ref": "Evaluation",
         "source_page": 2,
         "source_quote": "Evaluation | 26 July to 13 August 2027",
-        "text": "Evaluation",
+        "text": "Evaluation | 26 July to 13 August 2027",
         "weight_pct": null,
         "word_limit": null
       },
@@ -76,7 +76,7 @@
         "ref": "Intended award",
         "source_page": 2,
         "source_quote": "Intended award | 27 August 2027",
-        "text": "Intended award",
+        "text": "Intended award | 27 August 2027",
         "weight_pct": null,
         "word_limit": null
       },
@@ -89,7 +89,7 @@
         "ref": "Mobilisation",
         "source_page": 2,
         "source_quote": "Mobilisation | 1 September to 31 October 2027",
-        "text": "Mobilisation",
+        "text": "Mobilisation | 1 September to 31 October 2027",
         "weight_pct": null,
         "word_limit": null
       },
@@ -102,7 +102,7 @@
         "ref": "Service start",
         "source_page": 2,
         "source_quote": "Service start | 1 November 2027",
-        "text": "Service start",
+        "text": "Service start | 1 November 2027",
         "weight_pct": null,
         "word_limit": null
       },
@@ -114,7 +114,7 @@
         "pass_fail": true,
         "ref": "M1",
         "source_page": 5,
-        "source_quote": "M1 | The bidder holds NSI or SSAIB certification as an alarm receiving centre to BS 5979 or EN 50518 | Certificate",
+        "source_quote": "M1 | The bidder holds NSI or SSAIB certification as an alarm receiving centre to BS 5979 or EN 50518",
         "text": "The bidder holds NSI or SSAIB certification as an alarm receiving centre to BS 5979 or EN 50518",
         "weight_pct": null,
         "word_limit": null
@@ -127,7 +127,7 @@
         "pass_fail": true,
         "ref": "M2",
         "source_page": 5,
-        "source_quote": "M2 | The bidder holds SIA Approved Contractor Scheme approval for keyholding and security guarding | ACS certificate",
+        "source_quote": "M2 | The bidder holds SIA Approved Contractor Scheme approval for keyholding and security guarding",
         "text": "The bidder holds SIA Approved Contractor Scheme approval for keyholding and security guarding",
         "weight_pct": null,
         "word_limit": null
@@ -140,7 +140,7 @@
         "pass_fail": true,
         "ref": "M3",
         "source_page": 5,
-        "source_quote": "M3 | The bidder's keyholding service is certified to BS 7984-1 | Certificate",
+        "source_quote": "M3 | The bidder's keyholding service is certified to BS 7984-1",
         "text": "The bidder's keyholding service is certified to BS 7984-1",
         "weight_pct": null,
         "word_limit": null
@@ -153,7 +153,7 @@
         "pass_fail": true,
         "ref": "M4",
         "source_page": 5,
-        "source_quote": "M4 | All CCTV operators hold a valid SIA Public Space Surveillance (CCTV) licence | Licence register",
+        "source_quote": "M4 | All CCTV operators hold a valid SIA Public Space Surveillance (CCTV) licence",
         "text": "All CCTV operators hold a valid SIA Public Space Surveillance (CCTV) licence",
         "weight_pct": null,
         "word_limit": null
@@ -166,7 +166,7 @@
         "pass_fail": true,
         "ref": "M5",
         "source_page": 5,
-        "source_quote": "M5 | All mobile officers hold a valid SIA security guard licence | Licence register",
+        "source_quote": "M5 | All mobile officers hold a valid SIA security guard licence",
         "text": "All mobile officers hold a valid SIA security guard licence",
         "weight_pct": null,
         "word_limit": null
@@ -179,7 +179,7 @@
         "pass_fail": true,
         "ref": "M6",
         "source_page": 5,
-        "source_quote": "M6 | Staff are vetted to BS 7858 | Certificate",
+        "source_quote": "M6 | Staff are vetted to BS 7858",
         "text": "Staff are vetted to BS 7858",
         "weight_pct": null,
         "word_limit": null
@@ -192,7 +192,7 @@
         "pass_fail": true,
         "ref": "M7",
         "source_page": 5,
-        "source_quote": "M7 | Employer's liability insurance of at least £10 million, public liability of at least £5 million, and professional indemnity of at least £2 million | Certificates",
+        "source_quote": "M7 | Employer's liability insurance of at least £10 million, public liability of at least £5 million, and professional indemnity of at least £2 million",
         "text": "Employer's liability insurance of at least £10 million, public liability of at least £5 million, and professional indemnity of at least £2 million",
         "weight_pct": null,
         "word_limit": null
@@ -205,7 +205,7 @@
         "pass_fail": true,
         "ref": "M8",
         "source_page": 5,
-        "source_quote": "M8 | Minimum turnover of £1 million for the last financial year | Accounts",
+        "source_quote": "M8 | Minimum turnover of £1 million for the last financial year",
         "text": "Minimum turnover of £1 million for the last financial year",
         "weight_pct": null,
         "word_limit": null
@@ -218,7 +218,7 @@
         "pass_fail": true,
         "ref": "M9",
         "source_page": 5,
-        "source_quote": "M9 | Modern Slavery Act compliance and a statement of steps taken | Statement",
+        "source_quote": "M9 | Modern Slavery Act compliance and a statement of steps taken",
         "text": "Modern Slavery Act compliance and a statement of steps taken",
         "weight_pct": null,
         "word_limit": null
@@ -231,7 +231,7 @@
         "pass_fail": true,
         "ref": "M10",
         "source_page": 5,
-        "source_quote": "M10 | UK GDPR compliance and ICO registration | Registration number",
+        "source_quote": "M10 | UK GDPR compliance and ICO registration",
         "text": "UK GDPR compliance and ICO registration",
         "weight_pct": null,
         "word_limit": null
@@ -244,7 +244,7 @@
         "pass_fail": true,
         "ref": "M11",
         "source_page": 5,
-        "source_quote": "M11 | The bidder pays the real Living Wage to all staff on the contract | Declaration",
+        "source_quote": "M11 | The bidder pays the real Living Wage to all staff on the contract",
         "text": "The bidder pays the real Living Wage to all staff on the contract",
         "weight_pct": null,
         "word_limit": null
@@ -257,12 +257,12 @@
         "pass_fail": true,
         "ref": "M12",
         "source_page": 5,
-        "source_quote": "M12 | No grounds for exclusion under the Procurement Act 2023 | Declaration",
+        "source_quote": "M12 | No grounds for exclusion under the Procurement Act 2023",
         "text": "No grounds for exclusion under the Procurement Act 2023",
         "weight_pct": null,
         "word_limit": null
       }
     ]
   },
-  "output_tokens": 1974
+  "output_tokens": 2511
 }

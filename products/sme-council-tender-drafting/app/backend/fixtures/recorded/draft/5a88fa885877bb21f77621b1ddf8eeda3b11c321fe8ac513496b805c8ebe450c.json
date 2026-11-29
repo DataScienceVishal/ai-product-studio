@@ -1,0 +1,16 @@
+{
+  "input_tokens": 2988,
+  "output": {
+    "answer": "Our standard mobilisation plan runs for 6 weeks before service start and is led by the Operations Director [E-16].\nWe will follow the TUPE process that requests employee liability information (ELI) at least 28 days before transfer [E-15].\nWe will meet the outgoing contractor and client within 5 working days of receiving ELI [E-15].\nWe will hold a group briefing and 1-to-1 meetings for every transferring employee, conducted by the Operations Director and the Finance and HR Manager [E-15].\nRight-to-work checks are carried out on day one by the Finance and HR Manager [E-9].\nWe will confirm pensions, holiday and sickness records, and any disciplinary matters for the transferring staff [E-15].\nWe will issue a welcome pack and new contract on day one for each transferring employee [E-15].\nWe will check pay is correct in the first payroll run [E-15].\nThe Operations Director will be on site for the first three days of the contract start [E-16].\nWe will hold weekly review meetings with the client in the first month and carry out the first monthly audit at week 4 [E-16].\nWe have experience of TUPE transfers up to 17 staff and have not managed a transfer over 20 staff [E-15].\nWe have not had a transfer involving local government pension scheme admitted-body status [E-15].",
+    "gaps": [
+      "[NEEDS FIRM INPUT: confirmation of mobilisation start date aligned to 1 April 2028]",
+      "[NEEDS FIRM INPUT: whether the transferring staff require local government pension scheme admission and admission body details]"
+    ],
+    "used_ids": [
+      16,
+      15,
+      9
+    ]
+  },
+  "output_tokens": 1358
+}

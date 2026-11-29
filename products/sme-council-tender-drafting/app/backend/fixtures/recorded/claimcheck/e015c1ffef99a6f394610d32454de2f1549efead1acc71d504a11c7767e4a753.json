@@ -1,0 +1,108 @@
+{
+  "input_tokens": 1554,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Scope Static guarding of council buildings, depots and leisure sites, mobile key-holding and alarm response (via a partner alarm receiving centre).",
+        "kind": "factual",
+        "reason": "The method statement explicitly states the same scope language including mobile key-holding and alarm response via a partner ARC.",
+        "span": "Scope includes mobile key-holding and alarm response provided via a partner alarm receiving centre. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Staffing: 16 officers hold front-line licences (HF-TRN-08).",
+        "kind": "factual",
+        "reason": "The passage states 16 officers hold front-line licences verbatim.",
+        "span": "Sixteen officers hold front-line licences. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Response: key-holders attend alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs).",
+        "kind": "factual",
+        "reason": "The method statement gives a 30-minute target for Fenborough key-holder responses.",
+        "span": "In the Fenborough area key-holders attend alarm activations within 30 minutes as the stated response target. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Response: key-holders attend alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs).",
+        "kind": "factual",
+        "reason": "The passage reports an average attendance of 22 minutes across 64 call-outs in 2025/26.",
+        "span": "Average attendance across 64 call-outs in 2025/26 was 22 minutes. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Alarm receiving: provided through Demo ARC Ltd (fictional), a subcontractor. We do not run our own control room.",
+        "kind": "factual",
+        "reason": "The method statement explicitly names Demo ARC Ltd as the ARC and states no in-house control room.",
+        "span": "Alarm receiving is provided through Demo ARC Ltd and we do not run our own control room. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Patrols: electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "The passage matches the claim word-for-word about checkpoints and reporting times.",
+        "span": "Patrols use electronic checkpoint tags and patrol logs are available to the client within 24 hours, with missed checkpoints reported the same shift. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Incident reporting: written incident report within 2 hours; serious incidents by phone immediately.",
+        "kind": "factual",
+        "reason": "The method statement specifies written reports within 2 hours and immediate phone notification for serious incidents.",
+        "span": "Incident reports are supplied in writing within 2 hours and serious incidents are notified by phone immediately. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "Stock: 4 weeks of consumables held at the depot; the depot holds a duplicate set of site keys in a secure store.",
+        "kind": "factual",
+        "reason": "The business continuity summary explicitly states a duplicate set of site keys is held securely at the depot.",
+        "span": "A depot duplicate set of site keys is held in a secure store at the depot. [E-13]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "Staff cover: a bank of 9 pre-vetted relief cleaners and 4 relief security officers, available at 4 hours' notice.",
+        "kind": "factual",
+        "reason": "The BCP lists 4 relief security officers available at 4 hours' notice.",
+        "span": "A bank of 4 pre-vetted relief security officers is available at 4 hours' notice. [E-13]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          24
+        ],
+        "evidence_quote": "Team: 4 licensed officers on rotation.\n\n## Results\n\n- 64 alarm call-outs in 2025/26; average attendance 22 minutes against a 30-minute target.",
+        "kind": "factual",
+        "reason": "The case study states a 4-officer rotation and the same call-out count, average attendance, and 30-minute target.",
+        "span": "An example team for depot security comprises 4 licensed officers on rotation; that contract recorded 64 alarm call-outs in 2025/26 with average attendance 22 minutes against a 30-minute target. [E-24][E-24]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 2163
+}

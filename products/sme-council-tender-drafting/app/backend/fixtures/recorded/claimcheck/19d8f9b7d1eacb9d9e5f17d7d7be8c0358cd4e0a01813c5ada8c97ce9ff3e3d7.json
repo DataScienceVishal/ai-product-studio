@@ -1,0 +1,118 @@
+{
+  "input_tokens": 1854,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Patrols: electronic checkpoint tags; patrol logs available to the client in 24 hours;",
+        "kind": "factual",
+        "reason": "The method statement explicitly states electronic checkpoint tags and patrol logs available to the client in 24 hours.",
+        "span": "We will use electronic checkpoint tags and provide patrol logs to the client within 24 hours. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "The passage directly says missed checkpoints are reported the same shift.",
+        "span": "Missed checkpoints are reported the same shift. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Assignment instructions: a site-specific document written at mobilisation, signed off by the client, reviewed every 6 months.",
+        "kind": "factual",
+        "reason": "The method statement states assignment instructions are written at mobilisation and reviewed every six months.",
+        "span": "Site-specific assignment instructions will be written at mobilisation and reviewed every 6 months. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Lone working: hourly welfare checks by phone to the duty manager.",
+        "kind": "factual",
+        "reason": "The method statement specifies hourly welfare checks by phone to the duty manager for lone working.",
+        "span": "Hourly lone-working welfare checks are made by phone to the duty manager. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Alarm receiving: provided through Demo ARC Ltd (fictional), a subcontractor. We do not run our own control room.",
+        "kind": "factual",
+        "reason": "The method statement explicitly states alarm receiving is via Demo ARC Ltd as a subcontractor and that they do not run a control room.",
+        "span": "Alarm receiving is provided through Demo ARC Ltd as a subcontractor and we do not run our own control room. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Response: key-holders attend alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs).",
+        "kind": "factual",
+        "reason": "The method statement gives the 30-minute target and the 2025/26 average of 22 minutes over 64 call-outs.",
+        "span": "Key-holders attend alarm activations within 30 minutes in the Fenborough area and averaged 22 minutes in 2025/26 across 64 call-outs. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Incident reporting: written incident report within 2 hours; serious incidents by phone immediately.",
+        "kind": "factual",
+        "reason": "The method statement states written incident reports within 2 hours and immediate phone reporting for serious incidents.",
+        "span": "We issue a written incident report within 2 hours and report serious incidents by phone immediately. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          24
+        ],
+        "evidence_quote": "64 alarm call-outs in 2025/26; average attendance 22 minutes against a 30-minute target.",
+        "kind": "factual",
+        "reason": "The Marlowe Fen case study records 64 call-outs in 2025/26 with a 22-minute average against a 30-minute target.",
+        "span": "On the Marlowe Fen District Council contract we attended 64 alarm call-outs in 2025/26 with an average attendance time of 22 minutes against a 30-minute target. [E-24]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          27
+        ],
+        "evidence_quote": "We would tell the client before any subcontracting begins and remain responsible for the work.",
+        "kind": "factual",
+        "reason": "The subcontracting policy explicitly states the company will notify clients before subcontracting and remain responsible.",
+        "span": "We would notify the client before any subcontracting begins and remain responsible for the work. [E-27]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "Call-out: a 24-hour duty manager mobile number is given to each client.",
+        "kind": "factual",
+        "reason": "The business continuity summary states a 24-hour duty manager mobile number is given to each client.",
+        "span": "We provide a 24-hour duty manager mobile number to each client. [E-13]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "the depot holds a duplicate set of site keys in a secure store.",
+        "kind": "factual",
+        "reason": "The business continuity summary states the depot holds a duplicate set of site keys in a secure store.",
+        "span": "We hold a duplicate set of site keys in a secure store at the depot. [E-13]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 2037
+}

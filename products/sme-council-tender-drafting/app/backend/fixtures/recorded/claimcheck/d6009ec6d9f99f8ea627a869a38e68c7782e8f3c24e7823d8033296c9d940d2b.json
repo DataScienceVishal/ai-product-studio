@@ -1,0 +1,212 @@
+{
+  "input_tokens": 1989,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": "Our standard plan runs for 6 weeks before service start, led by the Operations Director.",
+        "kind": "factual",
+        "reason": "E-16 states the same 6-week mobilisation period and that it is led by the Operations Director.",
+        "span": "Our standard mobilisation plan runs for 6 weeks before service start and is led by the Operations Director. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": " -6 | Contract kick-off; confirm specification, access, keys, and client contacts; start TUPE information request",
+        "kind": "factual",
+        "reason": "E-16 lists these week -6 activities verbatim.",
+        "span": "At week -6 we carry out contract kick-off, confirm specification, access, keys and client contacts, and start the TUPE information request. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": " -5 | Site surveys and risk assessments; draft method statements issued for client comment",
+        "kind": "factual",
+        "reason": "E-16 includes these week -5 activities.",
+        "span": "At week -5 we undertake site surveys and risk assessments and issue draft method statements for client comment. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": " -4 | Recruit or confirm staffing; order equipment and chemicals; DBS and licence checks",
+        "kind": "factual",
+        "reason": "E-16 lists these week -4 actions.",
+        "span": "At week -4 we recruit or confirm staffing, order equipment and chemicals, and complete DBS and licence checks. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": " -3 | TUPE consultation meetings; uniforms and ID issued",
+        "kind": "factual",
+        "reason": "E-16 specifies these week -3 activities.",
+        "span": "At week -3 we hold TUPE consultation meetings and issue uniforms and ID. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": " -2 | Induction and site training; assets and keys logged; client sign-off of method statements",
+        "kind": "factual",
+        "reason": "E-16 contains these week -2 items.",
+        "span": "At week -2 we run induction and site training, log assets and keys, and obtain client sign-off of method statements. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": " -1 | Dry-run shifts with supervisors; out-of-hours contact tested",
+        "kind": "factual",
+        "reason": "E-16 records these week -1 activities.",
+        "span": "At week -1 we run dry-run shifts with supervisors and test out-of-hours contact. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": " 0 | Service start; Operations Director on site for first 3 days",
+        "kind": "factual",
+        "reason": "E-16 explicitly states the Operations Director is on site for the first three days at service start.",
+        "span": "On service start (week 0) the Operations Director is on site for the first three days. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": " +1 to +4 | Weekly review meeting with client; first monthly audit at week 4",
+        "kind": "factual",
+        "reason": "E-16 specifies weekly reviews from +1 to +4 and the first monthly audit at week 4.",
+        "span": "From week +1 to +4 we hold weekly review meetings with the client and carry out the first monthly audit at week 4. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "Request employee liability information (ELI) from the client or outgoing contractor at least 28 days before transfer.",
+        "kind": "factual",
+        "reason": "E-15's TUPE process step 1 matches this statement exactly.",
+        "span": "We request employee liability information at least 28 days before transfer as part of our TUPE process. [E-15]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "Meet the outgoing contractor and client within 5 working days of ELI.",
+        "kind": "factual",
+        "reason": "E-15's step 2 states this meeting timeframe.",
+        "span": "We meet the outgoing contractor and client within five working days of receiving employee liability information. [E-15]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "Hold a group briefing and 1-to-1 meetings for every transferring employee, by the Operations Director and Finance and HR Manager.",
+        "kind": "factual",
+        "reason": "E-15's step 3 confirms these briefings and the responsible staff.",
+        "span": "We hold a group briefing and one-to-one meetings for every transferring employee delivered by the Operations Director and the Finance and HR Manager. [E-15]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "Issue a welcome pack and new contract on day one.",
+        "kind": "factual",
+        "reason": "E-15's step 5 matches this claim.",
+        "span": "We issue a welcome pack and new contract on day one of transfer. [E-15]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "Check pay is correct in the first payroll run.",
+        "kind": "factual",
+        "reason": "E-15's step 6 states checking pay in the first payroll run.",
+        "span": "We check pay is correct in the first payroll run. [E-15]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "a fortnightly schedule-versus-actual report to the client.",
+        "kind": "factual",
+        "reason": "E-19's reporting section includes a fortnightly schedule-versus-actual report to the client.",
+        "span": "We provide a fortnightly schedule-versus-actual report to the client. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "an annual schedule agreed with the client in March.",
+        "kind": "factual",
+        "reason": "E-19's programme states an annual schedule is agreed in March.",
+        "span": "An annual programme is agreed with the client in March. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "hedges twice a year outside bird-nesting season (not between 1 March and 31 August unless checked).",
+        "kind": "factual",
+        "reason": "E-19 specifies hedges twice a year and the March–August restriction unless checked for nesting.",
+        "span": "We carry out hedge maintenance twice a year and we do not cut hedges between 1 March and 31 August unless they have been checked for bird nesting. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "Scope Grass cutting, hedge and shrub maintenance, litter picking, leaf clearance, bed maintenance, sports pitch marking, weed control and winter gritting of car parks (not highways).",
+        "kind": "factual",
+        "reason": "E-19's scope explicitly lists bed maintenance.",
+        "span": "We include bed maintenance within our scope of works. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [],
+        "evidence_quote": null,
+        "kind": "opinion",
+        "reason": "No passage is cited and none of the provided passages supply mobilisation activities for weeks 5–12.",
+        "span": "[NEEDS FIRM INPUT: detailed mobilisation activities and review milestones for weeks 5 to 12]",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [],
+        "evidence_quote": null,
+        "kind": "opinion",
+        "reason": "No citation and none of the passages state timing/date of the first bedding change.",
+        "span": "[NEEDS FIRM INPUT: timing/date of the first bedding change within the first 12 weeks]",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [],
+        "evidence_quote": null,
+        "kind": "opinion",
+        "reason": "No citation and none of the passages specify the timing/date of the first hedge cut within 12 weeks.",
+        "span": "[NEEDS FIRM INPUT: timing/date of the first hedge cut within the first 12 weeks]",
+        "verdict": "unsupported"
+      }
+    ]
+  },
+  "output_tokens": 3207
+}

@@ -1,0 +1,78 @@
+{
+  "input_tokens": 1667,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          1
+        ],
+        "evidence_quote": "- 102 employees at 31 October 2026: 70 cleaning operatives and supervisors (60 operatives, 10 supervisors), 16 security officers, 8 grounds operatives, 8 management and office staff.",
+        "kind": "factual",
+        "reason": "E-1 lists cleaning operatives and supervisors as the company's staff, supporting that cleaning work will be carried out by them.",
+        "span": "The work will be carried out by Harrowmere Facilities Ltd cleaning operatives and supervisors. [E-1]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          1
+        ],
+        "evidence_quote": "70 cleaning operatives and supervisors (60 operatives, 10 supervisors),",
+        "kind": "factual",
+        "reason": "E-1 explicitly states the headcount as 60 operatives and 10 supervisors at 31 October 2026.",
+        "span": "There are 60 cleaning operatives and 10 supervisors at 31 October 2026. [E-1]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          1
+        ],
+        "evidence_quote": "Managing Director; Operations Director; Contracts Manager (cleaning); Contracts Manager (security and grounds); Quality, Health and Safety Manager; Finance and HR Manager; Mobilisation Lead (a role held by the Operations Director during mobilisation).",
+        "kind": "factual",
+        "reason": "E-1 lists these exact management roles.",
+        "span": "Management roles include a Managing Director, Operations Director, Contracts Manager (cleaning), Contracts Manager (security and grounds), Quality, Health and Safety Manager, Finance and HR Manager and a Mobilisation Lead. [E-1]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 explicitly states the supervision ratio as one supervisor per 7 operatives.",
+        "span": "Supervision is provided at a ratio of one working supervisor per 7 operatives. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 explicitly describes weekly inspections scored on a 20-point sheet as part of supervision.",
+        "span": "Supervision includes a weekly inspection scored on a 20-point sheet. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 explicitly states monthly joint inspections with the client's contract manager are included in supervision.",
+        "span": "Supervision also includes a monthly joint inspection with the client's contract manager. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "Confirm pensions, holiday and sickness records, and any disciplinary matters.",
+        "kind": "factual",
+        "reason": "E-15 lists confirming pensions, holiday and sickness records as a mobilisation process step.",
+        "span": "During mobilisation we confirm pensions, holiday and sickness records. [E-15]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 1402
+}

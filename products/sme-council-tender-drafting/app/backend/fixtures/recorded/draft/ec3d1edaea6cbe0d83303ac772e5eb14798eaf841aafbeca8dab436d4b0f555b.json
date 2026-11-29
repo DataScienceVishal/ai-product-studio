@@ -1,0 +1,16 @@
+{
+  "input_tokens": 3246,
+  "output": {
+    "answer": "Key-holders attend alarm activations within 30 minutes in the Fenborough area and averaged 22 minutes across 64 call-outs in 2025/26.[E-18][E-26] Alarm receiving is provided through Demo ARC Ltd, a subcontractor, and we do not run our own control room.[E-18] Written incident reports are provided within 2 hours and serious incidents are reported by phone immediately.[E-18] Lone working arrangements include hourly welfare checks by phone to the duty manager.[E-18] In one emergency response the duty manager was called out at 23:10 and six operatives were on site by 01:30.[E-25] In that event wet extraction and drying equipment were hired within 5 hours and specialist dehumidifiers ran for 6 days.[E-25]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: the specific 4-hour emergency response commitment, for example guaranteed attendance time and scope]",
+      "[NEEDS FIRM INPUT: details of out-of-hours and weekend cover, for example staffing, standby arrangements and contact numbers]"
+    ],
+    "used_ids": [
+      18,
+      26,
+      25
+    ]
+  },
+  "output_tokens": 1248
+}

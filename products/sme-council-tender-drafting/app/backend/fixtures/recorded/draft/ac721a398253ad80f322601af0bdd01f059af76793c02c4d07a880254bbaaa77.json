@@ -1,0 +1,20 @@
+{
+  "input_tokens": 3020,
+  "output": {
+    "answer": "We will staff front-line posts with 16 licensed officers. [E-18]\nPosts are covered with 12-hour shifts, maximum 48 hours per week average, and 11 hours rest between shifts. [E-18]\nA site-specific assignment instruction document is written at mobilisation, signed off by the client, and reviewed every 6 months. [E-18]\nSupervision is one working supervisor per 7 operatives. [E-17]\nWeekly inspection is scored on a 20-point sheet. [E-17]\nMonthly joint inspection with the client's contract manager is carried out. [E-17]\nWe hold a bank of 9 pre-vetted relief cleaners and 4 relief security officers available at 4 hours' notice. [E-13]\nA 24-hour duty manager mobile number is given to each client. [E-13]\nDuring mobilisation the Operations Director is on site for the first 3 days. [E-16]\nFor the Marlowe Fen Leisure Centre contract there are 6 dedicated licensed officers plus relief cover. [E-21]\nAt Marlowe Fen there were 2 officers on site at peak evenings. [E-21]\nWe delivered 100% of scheduled shifts on the listed contracts in 2025/26. [E-26]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: who will be on site daily (names and roles) for this contract]",
+      "[NEEDS FIRM INPUT: detailed holiday cover arrangements for this contract]",
+      "[NEEDS FIRM INPUT: contact details (name and telephone) for the on-site supervisor or manager assigned daily]"
+    ],
+    "used_ids": [
+      18,
+      17,
+      13,
+      16,
+      21,
+      26
+    ]
+  },
+  "output_tokens": 1150
+}

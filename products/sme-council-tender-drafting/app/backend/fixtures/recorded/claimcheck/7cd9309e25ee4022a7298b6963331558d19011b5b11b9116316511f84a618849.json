@@ -1,0 +1,129 @@
+{
+  "input_tokens": 2588,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          28
+        ],
+        "evidence_quote": "- **Recruitment:** direct recruitment only; 33 hires in 2025/26; average time to hire 17 days; a 9-person relief cleaner bank and 4 relief officers (HF-BCP-13).",
+        "kind": "factual",
+        "reason": "E-28 explicitly states direct recruitment only, 33 hires in 2025/26 and average time to hire 17 days.",
+        "span": "We recruit by direct recruitment only and we made 33 hires in 2025/26 with an average time to hire of 17 days [E-28].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18,
+          8
+        ],
+        "evidence_quote": "16 officers hold front-line licences (HF-TRN-08).",
+        "kind": "factual",
+        "reason": "E-18 states 16 officers hold front-line licences and E-8 records 16/16 security licences, matching the claim.",
+        "span": "Sixteen officers hold front-line security licences and are recorded in our security training records [E-18][E-8].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          8
+        ],
+        "evidence_quote": "Conflict management | Security officers | 16 / 16 | 100%",
+        "kind": "factual",
+        "reason": "E-8 shows conflict management training applied to security officers with 16/16 trained.",
+        "span": "Security officers receive conflict management training with 16 of 16 officers trained [E-8].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          8
+        ],
+        "evidence_quote": "Lone working | Security, grounds | 24 / 24 | 100%",
+        "kind": "factual",
+        "reason": "E-8 records lone working training for security and grounds as 24/24 trained.",
+        "span": "Lone working training is recorded for security and grounds staff with 24 of 24 trained [E-8].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          8
+        ],
+        "evidence_quote": "Emergency first aid at work | at least 1 per site | 28 staff trained | n/a | 3 years",
+        "kind": "factual",
+        "reason": "E-8 documents emergency first aid as at least one per site with 28 staff trained.",
+        "span": "Emergency first aid provision is recorded as at least one trained first aider per site with 28 staff trained [E-8].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Response: key-holders attend alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs).",
+        "kind": "factual",
+        "reason": "E-18 states the 30-minute target and the 22-minute average across 64 call-outs in 2025/26.",
+        "span": "Mobile key-holders attend alarm activations within a 30-minute target, with an average attendance of 22 minutes in 2025/26 across 64 call-outs [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Lone working: hourly welfare checks by phone to the duty manager.",
+        "kind": "factual",
+        "reason": "E-18 explicitly describes hourly welfare checks by phone to the duty manager for lone working.",
+        "span": "We perform hourly welfare checks by phone to the duty manager for lone working staff [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Assignment instructions: a site-specific document written at mobilisation, signed off by the client, reviewed every 6 months.",
+        "kind": "factual",
+        "reason": "E-18 contains the same wording about assignment instructions being written at mobilisation, client-signed and reviewed every 6 months.",
+        "span": "Site-specific assignment instructions are written at mobilisation, signed off by the client and reviewed every 6 months [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Patrols: electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 states patrols use electronic checkpoint tags, logs available in 24 hours, and missed checkpoints reported same shift.",
+        "span": "Patrols use electronic checkpoint tags and patrol logs are available to the client within 24 hours, with missed checkpoints reported in the same shift [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Alarm receiving: provided through Demo ARC Ltd (fictional), a subcontractor. We do not run our own control room.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states alarm receiving is via Demo ARC Ltd and that they do not run their own control room.",
+        "span": "Alarm receiving is provided through Demo ARC Ltd as a subcontractor and we do not run our own control room [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          24
+        ],
+        "evidence_quote": "Team: 4 licensed officers on rotation.",
+        "kind": "factual",
+        "reason": "E-24 states the team is 4 licensed officers on rotation and the contract started 1 April 2024.",
+        "span": "Our case study for depot security and key-holding describes a team of four licensed officers on rotation for a depot contract started 1 April 2024 [E-24].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          1
+        ],
+        "evidence_quote": "What we do not do We do not provide waste collection, pest control, catering, healthcare-clinical cleaning, custodial security, door supervision, dog handling or CCTV public-space monitoring.",
+        "kind": "factual",
+        "reason": "E-1 lists CCTV public-space monitoring among services the company does not provide.",
+        "span": "We do not provide CCTV public-space monitoring [E-1].",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 2274
+}

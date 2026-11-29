@@ -1,0 +1,19 @@
+{
+  "input_tokens": 2813,
+  "output": {
+    "answer": "Alarm receiving is provided through Demo ARC Ltd, a subcontractor, and we do not run our own control room.[E-18][E-27][E-24]\nPatrols use electronic checkpoint tags.[E-18]\nPatrol logs are available to the client within 24 hours.[E-18]\nMissed checkpoints are reported the same shift.[E-18]\nWritten incident reports are produced within 2 hours and serious incidents are reported by phone immediately.[E-18]\nKey-holders attend alarm activations within 30 minutes in the Fenborough area, with an average attendance of 22 minutes in 2025/26 across 64 call-outs.[E-18][E-24]\nSixteen officers hold front-line licences.[E-18]\n[NEEDS FIRM INPUT: the alarm receiving platform technical name, integration method and client access arrangements]\n[NEEDS FIRM INPUT: whether we will provide video analytics and, if so, the product name and configuration]\n[NEEDS FIRM INPUT: whether remote audio challenge capability will be provided and, if so, the product and integration details]\n[NEEDS FIRM INPUT: the patrol tracking and reporting portal name, URL and real-time access arrangements for the Trust]\n[NEEDS FIRM INPUT: how the Trust will see real-time information (live dashboard, push alerts, video streams or other methods)]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: the alarm receiving platform technical name, integration method and client access arrangements]",
+      "[NEEDS FIRM INPUT: whether we will provide video analytics and, if so, the product name and configuration]",
+      "[NEEDS FIRM INPUT: whether remote audio challenge capability will be provided and, if so, the product and integration details]",
+      "[NEEDS FIRM INPUT: the patrol tracking and reporting portal name, URL and real-time access arrangements for the Trust]",
+      "[NEEDS FIRM INPUT: how the Trust will see real-time information (live dashboard, push alerts, video streams or other methods)]"
+    ],
+    "used_ids": [
+      18,
+      27,
+      24
+    ]
+  },
+  "output_tokens": 1504
+}

@@ -1,0 +1,26 @@
+{
+  "input_tokens": 3152,
+  "output": {
+    "answer": "We provide commercial cleaning, static security guarding and grounds maintenance. [E-1]\nAll 102 employees are employed directly (recruited by us or transferred in under TUPE); we do not use labour agencies for cleaning or security. [E-9]\nManaging Director; Operations Director; Contracts Manager (cleaning); Contracts Manager (security and grounds); Quality, Health and Safety Manager; Finance and HR Manager; Mobilisation Lead are listed management roles. [E-1]\nLost or damaged keys and fobs for school sites are reported to the client within 2 hours. [E-11]\nThe Marlowe Fen depot (security) recorded 64 call-outs in 2025/26 with a 22 minute average. [E-26]\nThe Quality, Health and Safety Manager owns the environmental policy and environmental incidents are logged and reviewed monthly. [E-5]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: confirmation that Harrowmere carries out small facilities repairs and a list of repair types we will undertake]",
+      "[NEEDS FIRM INPUT: job titles or roles who will perform small repairs (for example in-house tradespeople or subcontractors) and their numbers]",
+      "[NEEDS FIRM INPUT: pricing method for small repairs (hourly rates, fixed-price call-outs, parts charging, escalation rates) and an example price schedule]",
+      "[NEEDS FIRM INPUT: reporting process and format for repair jobs (job ticket fields, reporting frequency, client portal or email, responsible role) ]",
+      "[NEEDS FIRM INPUT: target response times for urgent and non-urgent repair categories]",
+      "[NEEDS FIRM INPUT: procedure for gas work including use of Gas Safe registered engineers or confirmation we do not carry out gas work]",
+      "[NEEDS FIRM INPUT: procedure for electrical work including use of qualified electricians (e.g. NICEIC, C&G) or confirmation we do not carry out electrical work]",
+      "[NEEDS FIRM INPUT: use of subcontractors for specialist repairs and details of vetting, insurance and qualification checks]",
+      "[NEEDS FIRM INPUT: escalation and emergency out-of-hours arrangements for repairs]",
+      "[NEEDS FIRM INPUT: sample documentation or case study showing end-to-end repair job from report to close]"
+    ],
+    "used_ids": [
+      1,
+      9,
+      11,
+      26,
+      5
+    ]
+  },
+  "output_tokens": 1382
+}

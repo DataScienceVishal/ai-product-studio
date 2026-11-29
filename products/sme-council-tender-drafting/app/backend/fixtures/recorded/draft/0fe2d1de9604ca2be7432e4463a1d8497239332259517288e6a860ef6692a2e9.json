@@ -1,0 +1,16 @@
+{
+  "input_tokens": 3082,
+  "output": {
+    "answer": "We provide litter picking as part of our grounds maintenance scope. [E-19]\nCrews are two 3-person crews, each with a working crew leader, plus 2 operatives on smaller contracts; 8 operatives in total. [E-19]\nWe use hand tools as part of our machinery and equipment provision. [E-19]\nAll machinery is serviced every 6 months. [E-19]\nWe supply a fortnightly schedule-versus-actual report to the client. [E-19]\nOn the Tarn Valley parks contract we completed 100% of scheduled cuts in 2025/26. [E-22]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: number of litter-picks to be carried out on market days]",
+      "[NEEDS FIRM INPUT: start and finish times and frequency of litter-picking patrols on market days]",
+      "[NEEDS FIRM INPUT: specific staffing allocation and equipment (for example litter pickers, sacks, wheeled bins) to cover Market Square and Hub Gardens on market days]"
+    ],
+    "used_ids": [
+      19,
+      22
+    ]
+  },
+  "output_tokens": 1159
+}

@@ -1,5 +1,5 @@
 {
-  "input_tokens": 1660,
+  "input_tokens": 1664,
   "output": {
     "items": [
       {
@@ -10,7 +10,7 @@
         "pass_fail": null,
         "ref": "1",
         "source_page": 5,
-        "source_quote": "Describe your approach to mobilisation and your programme for the first 12 weeks, including the transfer of staff, and the timing of the first bedding change and hedge cuts.",
+        "source_quote": "1 | Describe your approach to mobilisation and your programme for the first 12 weeks, including the transfer of staff, and the timing of the first bedding change and hedge cuts. | 6% | Maximum 1 A4 page",
         "text": "Describe your approach to mobilisation and your programme for the first 12 weeks, including the transfer of staff, and the timing of the first bedding change and hedge cuts.",
         "weight_pct": 6,
         "word_limit": null
@@ -23,7 +23,7 @@
         "pass_fail": null,
         "ref": "2",
         "source_page": 5,
-        "source_quote": "Explain your staffing, supervision and holiday cover, including who will be on site daily and how the Council can contact them.",
+        "source_quote": "2 | Explain your staffing, supervision and holiday cover, including who will be on site daily and how the Council can contact them. | 5% | Maximum 1 A4 page",
         "text": "Explain your staffing, supervision and holiday cover, including who will be on site daily and how the Council can contact them.",
         "weight_pct": 5,
         "word_limit": null
@@ -32,11 +32,11 @@
         "deadline": null,
         "kind": "question",
         "marks": null,
-        "page_limit": null,
+        "page_limit": 12,
         "pass_fail": null,
         "ref": "3",
         "source_page": 5,
-        "source_quote": "Describe the machinery, vehicles and tools you will use, including gritting equipment and any electric tools.",
+        "source_quote": "3 | Describe the machinery, vehicles and tools you will use, including gritting equipment and any electric tools. | 5% | No limit (within 12 sides)",
         "text": "Describe the machinery, vehicles and tools you will use, including gritting equipment and any electric tools.",
         "weight_pct": 5,
         "word_limit": null
@@ -49,7 +49,7 @@
         "pass_fail": null,
         "ref": "4",
         "source_page": 5,
-        "source_quote": "Explain how you will keep the Market Square and Hub Gardens clean and presentable on market days, including your litter-picking method.",
+        "source_quote": "4 | Explain how you will keep the Market Square and Hub Gardens clean and presentable on market days, including your litter-picking method. | 4% | Maximum 1 A4 page",
         "text": "Explain how you will keep the Market Square and Hub Gardens clean and presentable on market days, including your litter-picking method.",
         "weight_pct": 4,
         "word_limit": null
@@ -62,7 +62,7 @@
         "pass_fail": null,
         "ref": "5",
         "source_page": 5,
-        "source_quote": "Explain how you will carry out small facilities repairs, including who does the work, how you price and report jobs, and how you handle gas or electrical work.",
+        "source_quote": "5 | Explain how you will carry out small facilities repairs, including who does the work, how you price and report jobs, and how you handle gas or electrical work. | 4% | 400 words",
         "text": "Explain how you will carry out small facilities repairs, including who does the work, how you price and report jobs, and how you handle gas or electrical work.",
         "weight_pct": 4,
         "word_limit": 400
@@ -75,7 +75,7 @@
         "pass_fail": null,
         "ref": "6",
         "source_page": 5,
-        "source_quote": "Describe your health and safety system, including lone working, working near the public, and traffic management on the canal towpath.",
+        "source_quote": "6 | Describe your health and safety system, including lone working, working near the public, and traffic management on the canal towpath. | 4% | Maximum 1 A4 page",
         "text": "Describe your health and safety system, including lone working, working near the public, and traffic management on the canal towpath.",
         "weight_pct": 4,
         "word_limit": null
@@ -84,11 +84,11 @@
         "deadline": null,
         "kind": "question",
         "marks": null,
-        "page_limit": null,
+        "page_limit": 12,
         "pass_fail": null,
         "ref": "7",
         "source_page": 5,
-        "source_quote": "Describe your training and the qualifications of staff, including PA1/PA6 and first aid, and how you will protect children and vulnerable adults at the Hub.",
+        "source_quote": "7 | Describe your training and the qualifications of staff, including PA1/PA6 and first aid, and how you will protect children and vulnerable adults at the Hub. | 3% | No limit (within 12 sides)",
         "text": "Describe your training and the qualifications of staff, including PA1/PA6 and first aid, and how you will protect children and vulnerable adults at the Hub.",
         "weight_pct": 3,
         "word_limit": null
@@ -101,7 +101,7 @@
         "pass_fail": null,
         "ref": "8",
         "source_page": 5,
-        "source_quote": "Explain how you will monitor quality, report to the Council and put right defects.",
+        "source_quote": "8 | Explain how you will monitor quality, report to the Council and put right defects. | 3% | 300 words",
         "text": "Explain how you will monitor quality, report to the Council and put right defects.",
         "weight_pct": 3,
         "word_limit": 300
@@ -114,7 +114,7 @@
         "pass_fail": null,
         "ref": "9",
         "source_page": 5,
-        "source_quote": "Describe your approach to environmental management, herbicide reduction and biodiversity.",
+        "source_quote": "9 | Describe your approach to environmental management, herbicide reduction and biodiversity. | 3% | 300 words",
         "text": "Describe your approach to environmental management, herbicide reduction and biodiversity.",
         "weight_pct": 3,
         "word_limit": 300
@@ -127,7 +127,7 @@
         "pass_fail": null,
         "ref": "10",
         "source_page": 5,
-        "source_quote": "Provide two relevant case studies or references, including value, dates and results.",
+        "source_quote": "10 | Provide two relevant case studies or references, including value, dates and results. | 3% | Maximum 1 A4 page for both",
         "text": "Provide two relevant case studies or references, including value, dates and results.",
         "weight_pct": 3,
         "word_limit": null
@@ -140,7 +140,7 @@
         "pass_fail": null,
         "ref": "11",
         "source_page": 5,
-        "source_quote": "Social value: describe your commitments on local jobs, training and community support, with measurable outputs.",
+        "source_quote": "11 | Social value: describe your commitments on local jobs, training and community support, with measurable outputs. | 10% | Maximum 2 A4 pages",
         "text": "Social value: describe your commitments on local jobs, training and community support, with measurable outputs.",
         "weight_pct": 10,
         "word_limit": null
@@ -153,7 +153,7 @@
         "pass_fail": null,
         "ref": "",
         "source_page": 5,
-        "source_quote": "Bidders should address business continuity and severe weather in the answer to question 2 or question 6, and should describe their contingency arrangements where the answers allow.",
+        "source_quote": "Business continuity\n\nBidders should address business continuity and severe weather in the answer to question 2 or question 6, and should describe their contingency arrangements where the answers allow.",
         "text": "Bidders should address business continuity and severe weather in the answer to question 2 or question 6, and should describe their contingency arrangements where the answers allow.",
         "weight_pct": null,
         "word_limit": null
@@ -164,101 +164,10 @@
         "marks": null,
         "page_limit": null,
         "pass_fail": null,
-        "ref": "1",
-        "source_page": 6,
-        "source_quote": "1 | Annual grounds maintenance (all sites) | Annual price per site",
-        "text": "Annual grounds maintenance (all sites) | Annual price per site",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "2",
-        "source_page": 6,
-        "source_quote": "2 | Litter picking and bin emptying | Annual price",
-        "text": "Litter picking and bin emptying | Annual price",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "3",
-        "source_page": 6,
-        "source_quote": "3 | Winter gritting | Standby fee plus rate per call-out",
-        "text": "Winter gritting | Standby fee plus rate per call-out",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "4",
-        "source_page": 6,
-        "source_quote": "4 | Small facilities repairs | Hourly rate, materials at cost plus a stated percentage",
-        "text": "Small facilities repairs | Hourly rate, materials at cost plus a stated percentage",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "5",
-        "source_page": 6,
-        "source_quote": "5 | Bedding supply and planting | Price per bed per change",
-        "text": "Bedding supply and planting | Price per bed per change",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "6",
-        "source_page": 6,
-        "source_quote": "6 | Additional works | Hourly and daily rates",
-        "text": "Additional works | Hourly and daily rates",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
         "ref": "",
         "source_page": 6,
-        "source_quote": "The evaluation price is the total of Schedule 1 to 3 for 2 years, plus Schedule 4 at 150 hours a year, Schedule 5 at the quantities in the workbook and Schedule 6 at 100 hours a year.",
-        "text": "The evaluation price is the total of Schedule 1 to 3 for 2 years, plus Schedule 4 at 150 hours a year, Schedule 5 at the quantities in the workbook and Schedule 6 at 100 hours a year.",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "",
-        "source_page": 6,
-        "source_quote": "Payment is monthly within 30 days. The Council's contract terms allow termination on 3 months' notice.",
-        "text": "Payment is monthly within 30 days. The Council's contract terms allow termination on 3 months' notice.",
+        "source_quote": "Part D: Pricing Schedule\n\nComplete the pricing form in the Excel workbook. Prices are fixed for 24 months and exclude VAT.\n\nSchedule | Description | Basis\n\n1 | Annual grounds maintenance (all sites) | Annual price per site\n\n2 | Litter picking and bin emptying | Annual price\n\n3 | Winter gritting | Standby fee plus rate per call-out\n\n4 | Small facilities repairs | Hourly rate, materials at cost plus a stated percentage\n\n5 | Bedding supply and planting | Price per bed per change\n\n6 | Additional works | Hourly and daily rates\n\nThe evaluation price is the total of Schedule 1 to 3 for 2 years, plus Schedule 4 at 150 hours a year, Schedule 5 at the quantities in the workbook and Schedule 6 at 100 hours a year.\n\nPayment is monthly within 30 days. The Council's contract terms allow termination on 3 months' notice.",
+        "text": "Complete the pricing form in the Excel workbook. Prices are fixed for 24 months and exclude VAT.\n\nSchedule | Description | Basis\n\n1 | Annual grounds maintenance (all sites) | Annual price per site\n\n2 | Litter picking and bin emptying | Annual price\n\n3 | Winter gritting | Standby fee plus rate per call-out\n\n4 | Small facilities repairs | Hourly rate, materials at cost plus a stated percentage\n\n5 | Bedding supply and planting | Price per bed per change\n\n6 | Additional works | Hourly and daily rates\n\nThe evaluation price is the total of Schedule 1 to 3 for 2 years, plus Schedule 4 at 150 hours a year, Schedule 5 at the quantities in the workbook and Schedule 6 at 100 hours a year.\n\nPayment is monthly within 30 days. The Council's contract terms allow termination on 3 months' notice.",
         "weight_pct": null,
         "word_limit": null
       },
@@ -270,8 +179,8 @@
         "pass_fail": null,
         "ref": "",
         "source_page": 7,
-        "source_quote": "Market Square presentable by 08:00 on market days | 100%",
-        "text": "Market Square presentable by 08:00 on market days | 100%",
+        "source_quote": "Appendix 1: Performance indicators\n\nIndicator | Target\n\nMarket Square presentable by 08:00 on market days | 100%\n\nScheduled visits completed | 98%\n\nUrgent repairs attended in 4 hours | 95%\n\nRoutine repairs completed in 5 working days | 90%\n\nGritting before 07:00 on forecast days | 100%",
+        "text": "Appendix 1: Performance indicators\n\nIndicator | Target\n\nMarket Square presentable by 08:00 on market days | 100%\n\nScheduled visits completed | 98%\n\nUrgent repairs attended in 4 hours | 95%\n\nRoutine repairs completed in 5 working days | 90%\n\nGritting before 07:00 on forecast days | 100%",
         "weight_pct": null,
         "word_limit": null
       },
@@ -283,90 +192,12 @@
         "pass_fail": null,
         "ref": "",
         "source_page": 7,
-        "source_quote": "Scheduled visits completed | 98%",
-        "text": "Scheduled visits completed | 98%",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "",
-        "source_page": 7,
-        "source_quote": "Urgent repairs attended in 4 hours | 95%",
-        "text": "Urgent repairs attended in 4 hours | 95%",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "",
-        "source_page": 7,
-        "source_quote": "Routine repairs completed in 5 working days | 90%",
-        "text": "Routine repairs completed in 5 working days | 90%",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "",
-        "source_page": 7,
-        "source_quote": "Gritting before 07:00 on forecast days | 100%",
-        "text": "Gritting before 07:00 on forecast days | 100%",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "A",
-        "source_page": 7,
-        "source_quote": "A | Operative | 40 | 6 years",
-        "text": "A | Operative | 40 | 6 years",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "B",
-        "source_page": 7,
-        "source_quote": "B | Operative | 35 | 2 years",
-        "text": "B | Operative | 35 | 2 years",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "other",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "C",
-        "source_page": 7,
-        "source_quote": "C | Handyman (not transferring) | 20 | 1 year",
-        "text": "C | Handyman (not transferring) | 20 | 1 year",
+        "source_quote": "Appendix 2: TUPE information (anonymised)\n\nEmployee | Role | Hours | Service\n\nA | Operative | 40 | 6 years\n\nB | Operative | 35 | 2 years\n\nC | Handyman (not transferring) | 20 | 1 year",
+        "text": "Appendix 2: TUPE information (anonymised)\n\nEmployee | Role | Hours | Service\n\nA | Operative | 40 | 6 years\n\nB | Operative | 35 | 2 years\n\nC | Handyman (not transferring) | 20 | 1 year",
         "weight_pct": null,
         "word_limit": null
       }
     ]
   },
-  "output_tokens": 3038
+  "output_tokens": 2779
 }

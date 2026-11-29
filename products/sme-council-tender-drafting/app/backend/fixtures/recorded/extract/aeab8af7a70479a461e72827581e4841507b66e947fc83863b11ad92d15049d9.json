@@ -1,5 +1,5 @@
 {
-  "input_tokens": 2156,
+  "input_tokens": 2160,
   "output": {
     "items": [
       {
@@ -11,7 +11,7 @@
         "ref": "Tender issued",
         "source_page": 1,
         "source_quote": "Tender issued | 4 October 2027",
-        "text": "Tender issued | 4 October 2027",
+        "text": "Tender issued",
         "weight_pct": null,
         "word_limit": null
       },
@@ -24,7 +24,7 @@
         "ref": "Questions by",
         "source_page": 1,
         "source_quote": "Questions by | 22 October 2027",
-        "text": "Questions by | 22 October 2027",
+        "text": "Questions by",
         "weight_pct": null,
         "word_limit": null
       },
@@ -37,7 +37,7 @@
         "ref": "Submission deadline",
         "source_page": 1,
         "source_quote": "Submission deadline | 12:00 on Friday 5 November 2027",
-        "text": "Submission deadline | 12:00 on Friday 5 November 2027",
+        "text": "Submission deadline",
         "weight_pct": null,
         "word_limit": null
       },
@@ -50,12 +50,12 @@
         "ref": "Interviews",
         "source_page": 1,
         "source_quote": "Interviews | 18 November 2027",
-        "text": "Interviews | 18 November 2027",
+        "text": "Interviews",
         "weight_pct": null,
         "word_limit": null
       },
       {
-        "deadline": "7 December 2027",
+        "deadline": "Full Council meeting, 7 December 2027",
         "kind": "deadline",
         "marks": null,
         "page_limit": null,
@@ -63,7 +63,7 @@
         "ref": "Council decision",
         "source_page": 1,
         "source_quote": "Council decision | Full Council meeting, 7 December 2027",
-        "text": "Council decision | Full Council meeting, 7 December 2027",
+        "text": "Council decision",
         "weight_pct": null,
         "word_limit": null
       },
@@ -76,20 +76,7 @@
         "ref": "Start",
         "source_page": 1,
         "source_quote": "Start | 1 April 2028",
-        "text": "Start | 1 April 2028",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": "between 11 and 15 October 2027",
-        "kind": "deadline",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": null,
-        "ref": "6.",
-        "source_page": 2,
-        "source_quote": "6. Visits to the halls can be arranged with the Clerk between 11 and 15 October 2027, by appointment.",
-        "text": "Visits to the halls can be arranged with the Clerk between 11 and 15 October 2027, by appointment.",
+        "text": "Start",
         "weight_pct": null,
         "word_limit": null
       },
@@ -102,7 +89,7 @@
         "ref": "3.1",
         "source_page": 5,
         "source_quote": "3.1 | Public liability insurance of at least £5 million | Certificate",
-        "text": "Public liability insurance of at least £5 million | Certificate",
+        "text": "Public liability insurance of at least £5 million",
         "weight_pct": null,
         "word_limit": null
       },
@@ -115,7 +102,7 @@
         "ref": "3.2",
         "source_page": 5,
         "source_quote": "3.2 | Employer's liability insurance of at least £5 million (where you have employees) | Certificate",
-        "text": "Employer's liability insurance of at least £5 million (where you have employees) | Certificate",
+        "text": "Employer's liability insurance of at least £5 million (where you have employees)",
         "weight_pct": null,
         "word_limit": null
       },
@@ -128,7 +115,7 @@
         "ref": "3.3",
         "source_page": 5,
         "source_quote": "3.3 | A health and safety policy, and either a recognised SSIP accreditation or a completed health and safety questionnaire acceptable to the council | Certificate or policy",
-        "text": "A health and safety policy, and either a recognised SSIP accreditation or a completed health and safety questionnaire acceptable to the council | Certificate or policy",
+        "text": "A health and safety policy, and either a recognised SSIP accreditation or a completed health and safety questionnaire acceptable to the council",
         "weight_pct": null,
         "word_limit": null
       },
@@ -141,7 +128,7 @@
         "ref": "3.4",
         "source_page": 5,
         "source_quote": "3.4 | Annual turnover of at least £100,000 | Accounts or accountant's letter",
-        "text": "Annual turnover of at least £100,000 | Accounts or accountant's letter",
+        "text": "Annual turnover of at least £100,000",
         "weight_pct": null,
         "word_limit": null
       },
@@ -154,7 +141,7 @@
         "ref": "3.5",
         "source_page": 5,
         "source_quote": "3.5 | Basic or enhanced DBS checks for all staff before they start | Confirmation",
-        "text": "Basic or enhanced DBS checks for all staff before they start | Confirmation",
+        "text": "Basic or enhanced DBS checks for all staff before they start",
         "weight_pct": null,
         "word_limit": null
       },
@@ -167,7 +154,7 @@
         "ref": "3.6",
         "source_page": 5,
         "source_quote": "3.6 | Compliance with the Modern Slavery Act 2015 | Declaration",
-        "text": "Compliance with the Modern Slavery Act 2015 | Declaration",
+        "text": "Compliance with the Modern Slavery Act 2015",
         "weight_pct": null,
         "word_limit": null
       },
@@ -180,7 +167,7 @@
         "ref": "3.7",
         "source_page": 5,
         "source_quote": "3.7 | Compliance with UK GDPR (the Contractor may have access to hall booking diaries) | Policy",
-        "text": "Compliance with UK GDPR (the Contractor may have access to hall booking diaries) | Policy",
+        "text": "Compliance with UK GDPR (the Contractor may have access to hall booking diaries)",
         "weight_pct": null,
         "word_limit": null
       },
@@ -193,20 +180,7 @@
         "ref": "3.8",
         "source_page": 5,
         "source_quote": "3.8 | No grounds for exclusion | Declaration",
-        "text": "No grounds for exclusion | Declaration",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "mandatory",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": true,
-        "ref": "4.",
-        "source_page": 2,
-        "source_quote": "4. Late tenders cannot be accepted.",
-        "text": "Late tenders cannot be accepted.",
+        "text": "No grounds for exclusion",
         "weight_pct": null,
         "word_limit": null
       },
@@ -217,13 +191,13 @@
         "page_limit": null,
         "pass_fail": true,
         "ref": "",
-        "source_page": 5,
-        "source_quote": "Please confirm each item by answering Yes or No and enclosing evidence. A No to any item will lead to the bid being rejected.",
-        "text": "Please confirm each item by answering Yes or No and enclosing evidence. A No to any item will lead to the bid being rejected.",
+        "source_page": 2,
+        "source_quote": "4. Late tenders cannot be accepted.",
+        "text": "Late tenders cannot be accepted.",
         "weight_pct": null,
         "word_limit": null
       }
     ]
   },
-  "output_tokens": 3021
+  "output_tokens": 1812
 }

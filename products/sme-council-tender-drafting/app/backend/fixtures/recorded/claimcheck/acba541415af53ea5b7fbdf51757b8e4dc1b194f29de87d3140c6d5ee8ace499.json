@@ -1,0 +1,68 @@
+{
+  "input_tokens": 2324,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          1
+        ],
+        "evidence_quote": "We provide three services: commercial cleaning, static security guarding and key-holding, and grounds maintenance.",
+        "kind": "factual",
+        "reason": "The company profile explicitly lists those services (including key-holding as an additional service).",
+        "span": "We provide commercial cleaning, static security guarding and grounds maintenance. [E-1]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          9
+        ],
+        "evidence_quote": "All 102 employees are employed directly (recruited by us or transferred in under TUPE, HF-TUPE-15); we do not use labour agencies for cleaning or security.",
+        "kind": "factual",
+        "reason": "The modern slavery statement contains that exact sentence about employment and agency use.",
+        "span": "All 102 employees are employed directly (recruited by us or transferred in under TUPE); we do not use labour agencies for cleaning or security. [E-9]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          1
+        ],
+        "evidence_quote": "Managing Director; Operations Director; Contracts Manager (cleaning); Contracts Manager (security and grounds); Quality, Health and Safety Manager; Finance and HR Manager; Mobilisation Lead (a role held by the Operations Director during mobilisation).",
+        "kind": "factual",
+        "reason": "The company profile lists those management roles (with an additional parenthetical about the Mobilisation Lead).",
+        "span": "Managing Director; Operations Director; Contracts Manager (cleaning); Contracts Manager (security and grounds); Quality, Health and Safety Manager; Finance and HR Manager; Mobilisation Lead are listed management roles. [E-1]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          11
+        ],
+        "evidence_quote": "Lost or damaged keys and fobs for school sites are reported to the client within 2 hours.",
+        "kind": "factual",
+        "reason": "The safeguarding policy contains that exact reporting timeframe for school-site keys and fobs.",
+        "span": "Lost or damaged keys and fobs for school sites are reported to the client within 2 hours. [E-11]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          26
+        ],
+        "evidence_quote": "| Marlowe Fen depot (security) | 90.5% | 0 | 64 call-outs, 22 min average | £58,000 |",
+        "kind": "factual",
+        "reason": "The contract performance summary shows Marlowe Fen depot with 64 call-outs and a 22 minute average.",
+        "span": "The Marlowe Fen depot (security) recorded 64 call-outs in 2025/26 with a 22 minute average. [E-26]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          5
+        ],
+        "evidence_quote": "The Quality, Health and Safety Manager owns this policy. Environmental incidents are logged and reviewed monthly.",
+        "kind": "factual",
+        "reason": "The environmental policy document explicitly assigns ownership to that manager and states incidents are logged and reviewed monthly.",
+        "span": "The Quality, Health and Safety Manager owns the environmental policy and environmental incidents are logged and reviewed monthly. [E-5]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 1420
+}

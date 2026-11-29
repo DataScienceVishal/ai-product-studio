@@ -1,0 +1,78 @@
+{
+  "input_tokens": 1324,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- **Colour-coded system:** red (washrooms floors), blue (general), green (kitchens), yellow (sanitary fittings); microfibre cloths laundered at 60 degrees.",
+        "kind": "factual",
+        "reason": "E-17 explicitly states the same colour-coding and microfibre laundering temperature.",
+        "span": "We will include washrooms within our scope and apply the colour-coded system with red for washroom floors, blue for general, green for kitchens and yellow for sanitary fittings and use microfibre cloths laundered at 60 degrees. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- **Daily:** vacuum, damp-dust, empty bins, clean washrooms, refill consumables, wipe touch points twice daily in public buildings.",
+        "kind": "factual",
+        "reason": "E-17 lists the same daily tasks and twice-daily touch-point wiping in public buildings.",
+        "span": "Daily cleaning will include vacuuming, damp-dusting, emptying bins, cleaning washrooms, refilling consumables and wiping touch points twice daily in public buildings. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- **Periodic:** carpet extraction every 6 months; hard floor machine scrub and seal quarterly; high-level dusting every 3 months; windows every 8 weeks.",
+        "kind": "factual",
+        "reason": "E-17 states the same periodic cleaning frequencies and activities.",
+        "span": "Periodic deep-cleaning regimes we use include carpet extraction every 6 months, hard-floor machine scrub and seal quarterly, high-level dusting every 3 months and window cleaning every 8 weeks. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- **Consumables:** a fortnightly stock check; consumable usage reported monthly.",
+        "kind": "factual",
+        "reason": "E-17 specifies fortnightly stock checks and monthly reporting of consumable usage.",
+        "span": "Consumable stocks will be checked fortnightly and consumable usage reported monthly. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- **Supervision:** one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 gives the same supervisor-to-operative ratio and the weekly and monthly inspection details.",
+        "span": "Supervision will be provided at a ratio of one working supervisor per seven operatives with a weekly inspection scored on a 20-point sheet and a monthly joint inspection with the client’s contract manager. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-17 states 24-hour fault reporting via a duty manager line but does not mention reporting of vandalism or misuse specifically.",
+        "span": "Out-of-hours faults, vandalism or misuse will be reported through a duty manager line that operates 24 hours a day. [E-17]",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          25
+        ],
+        "evidence_quote": "- Duty manager called out at 23:10; 6 operatives on site by 01:30.",
+        "kind": "factual",
+        "reason": "E-25 documents a duty-manager call-out and operatives on site within hours the same night for a flood clean-up.",
+        "span": "We have demonstrated rapid incident response using duty-manager call-out and same-night operative mobilisation in an emergency response, with operatives on site within hours in a post-flood clean-up. [E-25]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 1749
+}

@@ -1,0 +1,17 @@
+{
+  "input_tokens": 3015,
+  "output": {
+    "answer": "Scope includes mobile key-holding and alarm response provided via a partner alarm receiving centre. [E-18]\nSixteen officers hold front-line licences. [E-18]\nIn the Fenborough area key-holders attend alarm activations within 30 minutes as the stated response target. [E-18]\nAverage attendance across 64 call-outs in 2025/26 was 22 minutes. [E-18]\nAlarm receiving is provided through Demo ARC Ltd and we do not run our own control room. [E-18]\nPatrols use electronic checkpoint tags and patrol logs are available to the client within 24 hours, with missed checkpoints reported the same shift. [E-18]\nIncident reports are supplied in writing within 2 hours and serious incidents are notified by phone immediately. [E-18]\nA depot duplicate set of site keys is held in a secure store at the depot. [E-13]\nA bank of 4 pre-vetted relief security officers is available at 4 hours' notice. [E-13]\nAn example team for depot security comprises 4 licensed officers on rotation; that contract recorded 64 alarm call-outs in 2025/26 with average attendance 22 minutes against a 30-minute target. [E-24][E-24]\n",
+    "gaps": [
+      "[NEEDS FIRM INPUT: the response times required in section 3.3]",
+      "[NEEDS FIRM INPUT: number of mobile officers to be allocated to the Trust's sites and their base locations]",
+      "[NEEDS FIRM INPUT: confirmation of compliance with BS 7984-1 and the specific key-security measures and certificates that will be used to meet BS 7984-1]"
+    ],
+    "used_ids": [
+      18,
+      13,
+      24
+    ]
+  },
+  "output_tokens": 1280
+}

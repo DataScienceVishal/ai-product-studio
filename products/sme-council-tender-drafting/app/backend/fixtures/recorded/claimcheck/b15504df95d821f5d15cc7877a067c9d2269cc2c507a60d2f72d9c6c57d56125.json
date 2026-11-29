@@ -1,0 +1,69 @@
+{
+  "input_tokens": 1560,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          18,
+          26
+        ],
+        "evidence_quote": "Response: key-holders attend alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs).",
+        "kind": "factual",
+        "reason": "E-18 explicitly states the same attendance target and the 2025/26 average across 64 call-outs; E-26 also lists 64 call-outs, 22 min average for the Marlowe Fen depot.",
+        "span": "Key-holders attend alarm activations within 30 minutes in the Fenborough area and averaged 22 minutes across 64 call-outs in 2025/26.[E-18][E-26]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Alarm receiving: provided through Demo ARC Ltd (fictional), a subcontractor. We do not run our own control room.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states alarm receiving is via Demo ARC Ltd as a subcontractor and that no control room is run by us.",
+        "span": "Alarm receiving is provided through Demo ARC Ltd, a subcontractor, and we do not run our own control room.[E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Incident reporting: written incident report within 2 hours; serious incidents by phone immediately.",
+        "kind": "factual",
+        "reason": "E-18 contains the same commitments on written and immediate phone reporting for serious incidents.",
+        "span": "Written incident reports are provided within 2 hours and serious incidents are reported by phone immediately.[E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Lone working: hourly welfare checks by phone to the duty manager.",
+        "kind": "factual",
+        "reason": "E-18 explicitly lists hourly welfare checks by phone to the duty manager under lone working.",
+        "span": "Lone working arrangements include hourly welfare checks by phone to the duty manager.[E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          25
+        ],
+        "evidence_quote": "Response - Duty manager called out at 23:10; 6 operatives on site by 01:30.",
+        "kind": "factual",
+        "reason": "E-25's case study records the duty manager call-out time and the six operatives on site by 01:30.",
+        "span": "In one emergency response the duty manager was called out at 23:10 and six operatives were on site by 01:30.[E-25]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          25
+        ],
+        "evidence_quote": "Wet extraction and drying equipment hired in within 5 hours; water removed from about 900 square metres by 20:00 the same day.\n\n- Specialist dehumidifiers run for 6 days; carpets removed and disposed of as general waste.",
+        "kind": "factual",
+        "reason": "E-25 states equipment was hired within 5 hours and that specialist dehumidifiers ran for 6 days in the same event.",
+        "span": "In that event wet extraction and drying equipment were hired within 5 hours and specialist dehumidifiers ran for 6 days.[E-25]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 1404
+}
