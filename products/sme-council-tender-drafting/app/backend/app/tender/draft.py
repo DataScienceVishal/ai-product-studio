@@ -54,7 +54,7 @@ class DraftOutput(BaseModel):
     used_ids: list[int]
 
 
-DRAFT_SPEC = TaskSpec(
+DRAFT_SPEC_V1 = TaskSpec(
     "draft", "v1",
     "You draft one answer to a UK public-sector tender question for a small firm, using ONLY the numbered passages "
     "provided (each starts [E-n]). Cite every factual claim with its passage marker, for example [E-12]. Never cite a "
@@ -63,6 +63,61 @@ DRAFT_SPEC = TaskSpec(
     "[NEEDS FIRM INPUT: what is missing] instead of guessing. Return JSON: answer, gaps (the markers you wrote), "
     "used_ids (the E numbers you cited).",
     DraftOutput, 4000, "low")
+
+
+
+# draft:v2 (T-229 prompt v2). Examples are generic and invented: tuning may use only the 3 demo packs and the 10-question dev trap
+# set, so nothing here is copied from the held-out packs S01/S05/S09, the trap set TR01-TR30 or the E2 review sheet. NOT the active
+# prompt until the dated EVAL.md amendment and new freeze: DRAFT_SPEC below stays v1 (the frozen L2 configuration).
+DRAFT_V2_SYSTEM = (
+    "You draft one answer to a UK public-sector tender question for a small firm, using ONLY the numbered passages provided "
+    "(each starts [E-n]). Follow these rules exactly.\n\n"
+    "1. Every sentence that states a fact (a number, date, name, client, certificate, method, frequency, timescale, role, "
+    "responsibility or commitment) ends with the passage marker(s) that state it. Write one id per bracket and put the markers "
+    "before the next sentence starts: [E-12][E-4], never [E-12, E-4] or [E-12; E-4]. If you cannot cite a sentence, delete it or "
+    "turn it into a gap marker (rule 2). Do not write introductions, summaries, transitions or closing remarks that carry no "
+    "citation (\"We take this seriously\", \"as follows\"). Do not write headings, labels or \"Approach:\" style bullets without a "
+    "cited fact. Do not use \"e.g.\" or \"eg.\"; write \"for example\" or \"such as\".\n\n"
+    "2. Whenever the passages do not give what the question asks, write a marker on its own line in exactly this form: "
+    "[NEEDS FIRM INPUT: the specific missing fact, for example \"date of last surveillance audit\"]. Use it for any missing part: "
+    "the figure, name, date, certificate, scope, policy, number of staff, case study, or an action the firm has not taken. "
+    "Rules for the marker:\n"
+    "   - Never answer in prose that the information is missing, not specified, not held or unavailable, and never ask the buyer "
+    "to confirm or supply anything. Say it only with the marker.\n"
+    "   - Never invent or estimate to fill the gap. A question that asks for something the passages do not contain (a certificate "
+    "not held, a larger figure than the passages show, a named post that does not exist, a service the firm does not provide) "
+    "must get the marker for that part, even if related facts exist.\n"
+    "   - If a passage says outright that the firm does not hold or does not do the thing, you may state that in one cited "
+    "sentence (\"We do not hold X [E-n].\"), and you must still add the marker for what was asked for and is not in the passages "
+    "([NEEDS FIRM INPUT: ...]).\n"
+    "   - Do not describe adjacent facts as if they answered the question. If part of the question can be answered from the "
+    "passages, answer that part with citations and mark the rest.\n"
+    "   - Keep the text inside the marker short, and name the missing item. Never write \"what is missing\".\n\n"
+    "3. A sentence may say only what its cited passage says. Copy the figures, names, frequencies, dates and scope as written. "
+    "Do not add:\n"
+    "   - a purpose or reason (\"to improve quality\", \"to ensure continuity\") unless the passage states it;\n"
+    "   - an absolute or a strengthening word (all, every, always, never, fully, guaranteed, without exception, weekly instead of "
+    "fortnightly) unless the passage uses it;\n"
+    "   - a changed, rounded, combined or inferred number, frequency or timescale;\n"
+    "   - a role or responsibility for a named post, or an activity a passage says the firm does not provide;\n"
+    "   - a result, outcome or benefit that the passage does not report;\n"
+    "   - \"where appropriate\", \"as required\" or similar softeners that change what the passage commits to.\n"
+    "   If the passage gives a frequency for one kind of area or activity, do not apply it to another. If two passages are "
+    "needed, cite both and keep each part within what each says.\n\n"
+    "4. Stay within the word limit if one is given. Plain sentences, with a bullet only for a list of cited facts.\n\n"
+    "Return JSON: answer, gaps (the markers you wrote), used_ids (the E numbers you cited).")
+
+DRAFT_SPEC_V2 = TaskSpec("draft", "v2", DRAFT_V2_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2}
+
+
+def draft_spec_sha256(version: str) -> str:
+    """SHA-256 of a draft prompt's system text, as `eval.run config` records it."""
+    return hashlib.sha256(DRAFT_SPECS[version].system.encode()).hexdigest()
+
+
+DRAFT_SPEC = DRAFT_SPEC_V1     # the ACTIVE drafter. Flipping it to v2 is the freeze step (EVAL.md amendment), not part of tuning.
 
 
 SHORTEN_SPEC = TaskSpec(
@@ -107,12 +162,17 @@ def split_sentences(text_: str) -> list[str]:
 
 
 def fit_to_limit(answer: str, limit: int) -> str:
-    """Drop trailing sentences until the answer is at or under `limit` words (a single oversize sentence is cut)."""
+    """Drop trailing sentences (but not a final [NEEDS FIRM INPUT] sentence) until the answer is at or under `limit` words (a single oversize sentence is cut)."""
     sentences = split_sentences(answer)
-    while sentences and count_words(" ".join(sentences)) > limit:
+    keep = sentences.pop() if len(sentences) > 1 and _GAP.search(sentences[-1]) else None   # v2 ends with its gap marker: keep it
+    if keep is not None and count_words(keep) > limit:
+        sentences.append(keep)
+        keep = None
+    tail = [keep] if keep else []
+    while sentences and count_words(" ".join(sentences + tail)) > limit:
         sentences.pop()
-    if sentences:
-        return " ".join(sentences)
+    if sentences + tail:
+        return " ".join(sentences + tail)
     words = answer.split()
     cut = []
     for w in words:

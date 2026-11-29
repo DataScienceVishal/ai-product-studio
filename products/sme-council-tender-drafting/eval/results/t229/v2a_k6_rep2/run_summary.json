@@ -1,0 +1,17 @@
+{
+  "phase": "T3",
+  "planned": 19,
+  "ran": 19,
+  "failed": 0,
+  "skipped": 0,
+  "stopped": null,
+  "dry_run": false,
+  "wall_seconds": 341.14,
+  "reseed_required": "the demo tenant's ai_cache was cleared (it held the recorded demo cache): re-run `python -m eval.seed` before any demo",
+  "tag": "v2a_k6_rep2",
+  "spec": "v2",
+  "k": 6,
+  "spent_this_task_usd": 0.3493,
+  "note": "Run as 'v2a_k8' with --k 8, but a Limits override bug in eval/tune_v2.py (subclass without @dataclass) left the drafter at 6 passages; every row has 6 retrieved_ids and the retrieved ids equal v2a_k6 on 19/19 items. This is a second v2 k=6 replicate, not a k=8 run. Relabelled after review (T-229 C1); the spend is real and unchanged.",
+  "requested_k": 8
+}
