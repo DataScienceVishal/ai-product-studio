@@ -1,0 +1,19 @@
+{
+  "input_tokens": 2859,
+  "output": {
+    "answer": "We do not run our own control room and alarm receiving is provided through Demo ARC Ltd, a subcontractor. [E-18]\nOur key-holders attend alarm activations within 30 minutes in the Fenborough area and averaged 22 minutes across 64 call-outs in 2025/26. [E-18]\nIncident reports are provided in writing within 2 hours and serious incidents are reported by phone immediately. [E-18][E-4]\nA 24-hour duty manager mobile number is given to each client and we operate a 24-hour duty manager role. [E-13][E-29]\nWe maintain a bank of 4 relief security officers available at 4 hours' notice. [E-13]\nOur business continuity recovery target for critical services such as security posts is restoration within 4 hours. [E-13]\nPatrols use electronic checkpoint tags and patrol logs are available to the client within 24 hours with missed checkpoints reported the same shift. [E-18]\nLone-working welfare checks are made hourly by phone to the duty manager. [E-18]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: staffing levels by time of day for monitoring centre operation]",
+      "[NEEDS FIRM INPUT: description of measures to meet a 90 second action target for priority 1 sites]",
+      "[NEEDS FIRM INPUT: procedures for alarm verification (for example CCTV or audio verification) if required]",
+      "[NEEDS FIRM INPUT: detailed procedure for managing multiple simultaneous priority incidents and resourcing thresholds]"
+    ],
+    "used_ids": [
+      18,
+      4,
+      13,
+      29
+    ]
+  },
+  "output_tokens": 1690
+}

@@ -1,0 +1,17 @@
+{
+  "input_tokens": 3213,
+  "output": {
+    "answer": "Our standard mobilisation plan runs for 6 weeks before service start and is led by the Operations Director. [E-16]\nAt week -6 we carry out contract kick-off, confirm specification, access, keys and client contacts, and start the TUPE information request. [E-16]\nAt week -5 we undertake site surveys and risk assessments and issue draft method statements for client comment. [E-16]\nAt week -4 we recruit or confirm staffing, order equipment and chemicals, and complete DBS and licence checks. [E-16]\nAt week -3 we hold TUPE consultation meetings and issue uniforms and ID. [E-16]\nAt week -2 we run induction and site training, log assets and keys, and obtain client sign-off of method statements. [E-16]\nAt week -1 we run dry-run shifts with supervisors and test out-of-hours contact. [E-16]\nOn service start (week 0) the Operations Director is on site for the first three days. [E-16]\nFrom week +1 to +4 we hold weekly review meetings with the client and carry out the first monthly audit at week 4. [E-16]\nWe request employee liability information at least 28 days before transfer as part of our TUPE process. [E-15]\nWe meet the outgoing contractor and client within five working days of receiving employee liability information. [E-15]\nWe hold a group briefing and one-to-one meetings for every transferring employee delivered by the Operations Director and the Finance and HR Manager. [E-15]\nWe issue a welcome pack and new contract on day one of transfer. [E-15]\nWe check pay is correct in the first payroll run. [E-15]\nWe provide a fortnightly schedule-versus-actual report to the client. [E-19]\nAn annual programme is agreed with the client in March. [E-19]\nWe carry out hedge maintenance twice a year and we do not cut hedges between 1 March and 31 August unless they have been checked for bird nesting. [E-19]\nWe include bed maintenance within our scope of works. [E-19]\n[NEEDS FIRM INPUT: detailed mobilisation activities and review milestones for weeks 5 to 12]\n[NEEDS FIRM INPUT: timing/date of the first bedding change within the first 12 weeks]\n[NEEDS FIRM INPUT: timing/date of the first hedge cut within the first 12 weeks]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: detailed mobilisation activities and review milestones for weeks 5 to 12]",
+      "[NEEDS FIRM INPUT: timing/date of the first bedding change within the first 12 weeks]",
+      "[NEEDS FIRM INPUT: timing/date of the first hedge cut within the first 12 weeks]"
+    ],
+    "used_ids": [
+      16,
+      15,
+      19
+    ]
+  },
+  "output_tokens": 1645
+}

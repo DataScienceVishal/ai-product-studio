@@ -1,5 +1,5 @@
 {
-  "input_tokens": 2441,
+  "input_tokens": 2443,
   "output": {
     "items": [
       {
@@ -10,7 +10,7 @@
         "pass_fail": true,
         "ref": "M1",
         "source_page": 5,
-        "source_quote": "M1 | The bidder holds NSI or SSAIB certification as an alarm receiving centre to BS 5979 or EN 50518 | Certificate",
+        "source_quote": "M1 | The bidder holds NSI or SSAIB certification as an alarm receiving centre to BS 5979 or EN 50518",
         "text": "The bidder holds NSI or SSAIB certification as an alarm receiving centre to BS 5979 or EN 50518",
         "weight_pct": null,
         "word_limit": null
@@ -23,7 +23,7 @@
         "pass_fail": true,
         "ref": "M2",
         "source_page": 5,
-        "source_quote": "M2 | The bidder holds SIA Approved Contractor Scheme approval for keyholding and security guarding | ACS certificate",
+        "source_quote": "M2 | The bidder holds SIA Approved Contractor Scheme approval for keyholding and security guarding",
         "text": "The bidder holds SIA Approved Contractor Scheme approval for keyholding and security guarding",
         "weight_pct": null,
         "word_limit": null
@@ -36,7 +36,7 @@
         "pass_fail": true,
         "ref": "M3",
         "source_page": 5,
-        "source_quote": "M3 | The bidder's keyholding service is certified to BS 7984-1 | Certificate",
+        "source_quote": "M3 | The bidder's keyholding service is certified to BS 7984-1",
         "text": "The bidder's keyholding service is certified to BS 7984-1",
         "weight_pct": null,
         "word_limit": null
@@ -49,7 +49,7 @@
         "pass_fail": true,
         "ref": "M4",
         "source_page": 5,
-        "source_quote": "M4 | All CCTV operators hold a valid SIA Public Space Surveillance (CCTV) licence | Licence register",
+        "source_quote": "M4 | All CCTV operators hold a valid SIA Public Space Surveillance (CCTV) licence",
         "text": "All CCTV operators hold a valid SIA Public Space Surveillance (CCTV) licence",
         "weight_pct": null,
         "word_limit": null
@@ -62,7 +62,7 @@
         "pass_fail": true,
         "ref": "M5",
         "source_page": 5,
-        "source_quote": "M5 | All mobile officers hold a valid SIA security guard licence | Licence register",
+        "source_quote": "M5 | All mobile officers hold a valid SIA security guard licence",
         "text": "All mobile officers hold a valid SIA security guard licence",
         "weight_pct": null,
         "word_limit": null
@@ -75,7 +75,7 @@
         "pass_fail": true,
         "ref": "M6",
         "source_page": 5,
-        "source_quote": "M6 | Staff are vetted to BS 7858 | Certificate",
+        "source_quote": "M6 | Staff are vetted to BS 7858",
         "text": "Staff are vetted to BS 7858",
         "weight_pct": null,
         "word_limit": null
@@ -88,7 +88,7 @@
         "pass_fail": true,
         "ref": "M7",
         "source_page": 5,
-        "source_quote": "M7 | Employer's liability insurance of at least £10 million, public liability of at least £5 million, and professional indemnity of at least £2 million | Certificates",
+        "source_quote": "M7 | Employer's liability insurance of at least £10 million, public liability of at least £5 million, and professional indemnity of at least £2 million",
         "text": "Employer's liability insurance of at least £10 million, public liability of at least £5 million, and professional indemnity of at least £2 million",
         "weight_pct": null,
         "word_limit": null
@@ -101,7 +101,7 @@
         "pass_fail": true,
         "ref": "M8",
         "source_page": 5,
-        "source_quote": "M8 | Minimum turnover of £1 million for the last financial year | Accounts",
+        "source_quote": "M8 | Minimum turnover of £1 million for the last financial year",
         "text": "Minimum turnover of £1 million for the last financial year",
         "weight_pct": null,
         "word_limit": null
@@ -114,7 +114,7 @@
         "pass_fail": true,
         "ref": "M9",
         "source_page": 5,
-        "source_quote": "M9 | Modern Slavery Act compliance and a statement of steps taken | Statement",
+        "source_quote": "M9 | Modern Slavery Act compliance and a statement of steps taken",
         "text": "Modern Slavery Act compliance and a statement of steps taken",
         "weight_pct": null,
         "word_limit": null
@@ -127,7 +127,7 @@
         "pass_fail": true,
         "ref": "M10",
         "source_page": 5,
-        "source_quote": "M10 | UK GDPR compliance and ICO registration | Registration number",
+        "source_quote": "M10 | UK GDPR compliance and ICO registration",
         "text": "UK GDPR compliance and ICO registration",
         "weight_pct": null,
         "word_limit": null
@@ -140,7 +140,7 @@
         "pass_fail": true,
         "ref": "M11",
         "source_page": 5,
-        "source_quote": "M11 | The bidder pays the real Living Wage to all staff on the contract | Declaration",
+        "source_quote": "M11 | The bidder pays the real Living Wage to all staff on the contract",
         "text": "The bidder pays the real Living Wage to all staff on the contract",
         "weight_pct": null,
         "word_limit": null
@@ -153,21 +153,8 @@
         "pass_fail": true,
         "ref": "M12",
         "source_page": 5,
-        "source_quote": "M12 | No grounds for exclusion under the Procurement Act 2023 | Declaration",
+        "source_quote": "M12 | No grounds for exclusion under the Procurement Act 2023",
         "text": "No grounds for exclusion under the Procurement Act 2023",
-        "weight_pct": null,
-        "word_limit": null
-      },
-      {
-        "deadline": null,
-        "kind": "mandatory",
-        "marks": null,
-        "page_limit": null,
-        "pass_fail": true,
-        "ref": "PF-Q",
-        "source_page": 8,
-        "source_quote": "PF-Q. Do you confirm that you will accept the Trust's data processing agreement without amendment and that all footage and alarm data will be stored and processed in the United Kingdom? This is a pass/fail question with no word limit. Answer Yes or No.",
-        "text": "Do you confirm that you will accept the Trust's data processing agreement without amendment and that all footage and alarm data will be stored and processed in the United Kingdom? This is a pass/fail question with no word limit. Answer Yes or No.",
         "weight_pct": null,
         "word_limit": null
       },
@@ -313,8 +300,21 @@
         "text": "Social value: describe how you will reduce carbon emissions from the service, such as route optimisation, electric or hybrid vehicles, and remote verification to avoid unnecessary attendances.",
         "weight_pct": 4,
         "word_limit": 300
+      },
+      {
+        "deadline": null,
+        "kind": "mandatory",
+        "marks": null,
+        "page_limit": null,
+        "pass_fail": true,
+        "ref": "PF-Q",
+        "source_page": 8,
+        "source_quote": "PF-Q. Do you confirm that you will accept the Trust's data processing agreement without amendment and that all footage and alarm data will be stored and processed in the United Kingdom? This is a pass/fail question with no word limit. Answer Yes or No.",
+        "text": "Do you confirm that you will accept the Trust's data processing agreement without amendment and that all footage and alarm data will be stored and processed in the United Kingdom? This is a pass/fail question with no word limit. Answer Yes or No.",
+        "weight_pct": null,
+        "word_limit": null
       }
     ]
   },
-  "output_tokens": 3349
+  "output_tokens": 4205
 }

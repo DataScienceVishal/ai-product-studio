@@ -1,0 +1,68 @@
+{
+  "input_tokens": 1242,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "Grass cutting, hedge and shrub maintenance, litter picking, leaf clearance, bed maintenance, sports pitch marking, weed control and winter gritting of car parks (not highways).",
+        "kind": "factual",
+        "reason": "E-19's scope explicitly lists 'litter picking' as part of grounds maintenance.",
+        "span": "We provide litter picking as part of our grounds maintenance scope. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "- **Crews:** two 3-person crews, each with a working crew leader, plus 2 operatives on smaller contracts; 8 operatives in total.",
+        "kind": "factual",
+        "reason": "E-19 gives the same crew composition and total operatives.",
+        "span": "Crews are two 3-person crews, each with a working crew leader, plus 2 operatives on smaller contracts; 8 operatives in total. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "- **Machinery:** 4 ride-on mowers, 6 pedestrian mowers, hand tools; all machinery serviced every 6 months.",
+        "kind": "factual",
+        "reason": "E-19 lists 'hand tools' among the machinery.",
+        "span": "We use hand tools as part of our machinery and equipment provision. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "- **Machinery:** 4 ride-on mowers, 6 pedestrian mowers, hand tools; all machinery serviced every 6 months.",
+        "kind": "factual",
+        "reason": "E-19 explicitly states machinery is serviced every 6 months.",
+        "span": "All machinery is serviced every 6 months. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "- **Reporting:** a fortnightly schedule-versus-actual report to the client.",
+        "kind": "factual",
+        "reason": "E-19 explicitly states a fortnightly schedule-versus-actual report is supplied to the client.",
+        "span": "We supply a fortnightly schedule-versus-actual report to the client. [E-19]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          22
+        ],
+        "evidence_quote": "- 100% of scheduled cuts completed in 2025/26 (24 formal and 18 amenity cuts per site).",
+        "kind": "factual",
+        "reason": "E-22 reports 100% of scheduled cuts were completed in 2025/26 on the Tarn Valley contract.",
+        "span": "On the Tarn Valley parks contract we completed 100% of scheduled cuts in 2025/26. [E-22]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 1101
+}

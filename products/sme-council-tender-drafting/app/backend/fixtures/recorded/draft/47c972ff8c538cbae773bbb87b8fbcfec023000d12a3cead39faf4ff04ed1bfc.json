@@ -1,0 +1,18 @@
+{
+  "input_tokens": 3124,
+  "output": {
+    "answer": "We will carry out daily vacuuming, damp-dusting, emptying bins, cleaning washrooms, refilling consumables and wiping touch points twice daily in public buildings. [E-17]\nWe will apply our colour-coded cleaning system: red for washroom floors, blue for general, green for kitchens and yellow for sanitary fittings, using microfibre cloths laundered at 60 degrees. [E-17]\nWe will include periodic deep cleans as specified in our method statement. [E-17]\nWe will perform carpet extraction every 6 months, hard floor machine scrub and seal quarterly, high-level dusting every 3 months and window cleaning every 8 weeks. [E-17]\nWe will service washrooms and kitchenettes as part of the scope. [E-17]\nWe will use battery-powered vacuums with HEPA filters and will not use aerosol sprays. [E-17]\nSafety data sheets will be held in a site folder for every chemical product used and 92% of cleaning chemicals by volume are independently eco-labelled, with no products classified as very toxic to aquatic life used. [E-27]\nSupervision will be provided at one working supervisor per seven operatives with weekly inspections scored on a 20-point sheet and monthly joint inspections with the client's contract manager. [E-17]\nWe moved library cleaning to before opening on a comparable contract during mobilisation. [E-20]\nWe do not provide clinical or healthcare cleaning. [E-17]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: number and typical frequency of between-hire changeovers at Hollin Green]",
+      "[NEEDS FIRM INPUT: whether the kitchens at Hollin Green are full commercial kitchens or kitchenette-standard and the required scope of cleaning]",
+      "[NEEDS FIRM INPUT: number and layout of nursery areas and whether clinical-grade or healthcare cleaning is required for them]",
+      "[NEEDS FIRM INPUT: permitted time windows for changeover cleaning (start/finish times and access constraints)]"
+    ],
+    "used_ids": [
+      17,
+      27,
+      20
+    ]
+  },
+  "output_tokens": 1699
+}

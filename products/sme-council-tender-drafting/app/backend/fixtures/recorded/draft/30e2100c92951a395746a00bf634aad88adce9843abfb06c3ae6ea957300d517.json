@@ -1,0 +1,23 @@
+{
+  "input_tokens": 2909,
+  "output": {
+    "answer": "We will use electronic checkpoint tags and provide patrol logs to the client within 24 hours. [E-18]\nMissed checkpoints are reported the same shift. [E-18]\nSite-specific assignment instructions will be written at mobilisation and reviewed every 6 months. [E-18]\nHourly lone-working welfare checks are made by phone to the duty manager. [E-18]\nAlarm receiving is provided through Demo ARC Ltd as a subcontractor and we do not run our own control room. [E-18]\nKey-holders attend alarm activations within 30 minutes in the Fenborough area and averaged 22 minutes in 2025/26 across 64 call-outs. [E-18]\nWe issue a written incident report within 2 hours and report serious incidents by phone immediately. [E-18]\nOn the Marlowe Fen District Council contract we attended 64 alarm call-outs in 2025/26 with an average attendance time of 22 minutes against a 30-minute target. [E-24]\nWe would notify the client before any subcontracting begins and remain responsible for the work. [E-27]\nWe provide a 24-hour duty manager mobile number to each client. [E-13]\nWe hold a duplicate set of site keys in a secure store at the depot. [E-13]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: specific reductions in false alarm rates (numbers or percentages) achieved at other client sites]"
+    ],
+    "used_ids": [
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      24,
+      27,
+      13,
+      13
+    ]
+  },
+  "output_tokens": 1246
+}

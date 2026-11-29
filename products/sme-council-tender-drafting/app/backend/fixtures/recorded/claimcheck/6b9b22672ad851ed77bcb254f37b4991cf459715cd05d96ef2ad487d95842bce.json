@@ -1,0 +1,128 @@
+{
+  "input_tokens": 2691,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "16 officers hold front-line licences (HF-TRN-08).",
+        "kind": "factual",
+        "reason": "E-18 explicitly states that 16 officers hold front-line licences.",
+        "span": "We will staff front-line posts with 16 licensed officers. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Posts are covered with 12-hour shifts, maximum 48 hours per week average, 11 hours rest between shifts.",
+        "kind": "factual",
+        "reason": "E-18 lists the same shift length, weekly average limit and rest period.",
+        "span": "Posts are covered with 12-hour shifts, maximum 48 hours per week average, and 11 hours rest between shifts. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "a site-specific document written at mobilisation, signed off by the client, reviewed every 6 months.",
+        "kind": "factual",
+        "reason": "E-18 explicitly describes assignment instructions being written at mobilisation, client-signed and reviewed every six months.",
+        "span": "A site-specific assignment instruction document is written at mobilisation, signed off by the client, and reviewed every 6 months. [E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "one working supervisor per 7 operatives;",
+        "kind": "factual",
+        "reason": "E-17 states the same supervisor-to-operative ratio.",
+        "span": "Supervision is one working supervisor per 7 operatives. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "weekly inspection scored on a 20-point sheet;",
+        "kind": "factual",
+        "reason": "E-17 explicitly mentions weekly inspections scored on a 20-point sheet.",
+        "span": "Weekly inspection is scored on a 20-point sheet. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 explicitly records monthly joint inspections with the client's contract manager.",
+        "span": "Monthly joint inspection with the client's contract manager is carried out. [E-17]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "a bank of 9 pre-vetted relief cleaners and 4 relief security officers, available at 4 hours' notice.",
+        "kind": "factual",
+        "reason": "E-13 states the same numbers and 4-hours notice availability.",
+        "span": "We hold a bank of 9 pre-vetted relief cleaners and 4 relief security officers available at 4 hours' notice. [E-13]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "a 24-hour duty manager mobile number is given to each client.",
+        "kind": "factual",
+        "reason": "E-13 explicitly states that a 24-hour duty manager mobile number is given to each client.",
+        "span": "A 24-hour duty manager mobile number is given to each client. [E-13]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": "Service start; Operations Director on site for first 3 days",
+        "kind": "factual",
+        "reason": "E-16's mobilisation timetable specifies the Operations Director is on site for the first three days at service start.",
+        "span": "During mobilisation the Operations Director is on site for the first 3 days. [E-16]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          21
+        ],
+        "evidence_quote": "6 dedicated licensed officers plus relief cover;",
+        "kind": "factual",
+        "reason": "E-21's case study lists a team of six dedicated licensed officers plus relief cover.",
+        "span": "For the Marlowe Fen Leisure Centre contract there are 6 dedicated licensed officers plus relief cover. [E-21]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          21
+        ],
+        "evidence_quote": "2 officers on site at peak evenings.",
+        "kind": "factual",
+        "reason": "E-21 states that two officers were on site at peak evenings.",
+        "span": "At Marlowe Fen there were 2 officers on site at peak evenings. [E-21]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          26
+        ],
+        "evidence_quote": "100% of scheduled shifts",
+        "kind": "factual",
+        "reason": "E-26 shows 100% of scheduled shifts (or equivalent phrasing) for the listed contracts in 2025/26.",
+        "span": "We delivered 100% of scheduled shifts on the listed contracts in 2025/26. [E-26]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 2362
+}

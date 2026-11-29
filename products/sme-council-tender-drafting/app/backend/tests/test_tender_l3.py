@@ -103,12 +103,13 @@ def test_preflight_refuses_a_mixed_group_phase_list(cfg, tmp_path):
 
 
 def test_existing_ledger_rows_sum_into_their_closed_groups(tmp_path):
-    """The committed ledger (L2 spend) must fit the closed groups' caps and the total, and nothing sits in an L3 group."""
+    """The committed ledger must fit every group's cap and the total (L2 groups closed; L3 recording done in run 2b8e, T-231)."""
     cfg = L.load_budget_config()
     ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
     by = {g: round(ledger.spent(g), 3) for g in cfg.group_caps}
     assert by["tuning"] == pytest.approx(1.266, abs=0.002) and by["scored"] == pytest.approx(0.842, abs=0.002)
-    assert by["recording"] == pytest.approx(0.477, abs=0.002) and by["recording_l3"] == 0
+    assert by["recording"] == pytest.approx(0.477, abs=0.002)
+    assert 0 <= by["recording_l3"] <= cfg.group_caps["recording_l3"]   # L3R1 + L3R2 recorded live (T-231 item 2)
     assert 0 <= by["scored_l3"] <= cfg.group_caps["scored_l3"]     # L3 scored phases are spending live now (L3E4 first, T-229); only the cap is fixed
     for g in ("tuning", "scored", "recording"):
         assert ledger.spent(g) <= cfg.group_caps[g] + 1e-9, g
@@ -122,8 +123,7 @@ def test_l3_worst_cases_fit_their_groups_from_the_real_ledger():
     ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
     for g, cap in cfg.group_caps.items():
         assert ledger.spent(g) <= cap + 1e-9, g                                   # no group is over its cap
-    remaining_worst = 1.20 + 0.45                                                 # L3R1 worst case + tuning_v3 cap
-    assert ledger.spent() + remaining_worst <= cfg.total_cap + 1e-9
+    assert ledger.spent() <= cfg.total_cap + 1e-9                                 # L3R1/L3R2 and T4 have run; nothing worst-case is pending
     assert 1.20 <= cfg.group_caps["recording_l3"] == 1.45 and cfg.group_caps["tuning_v3"] == 0.45
     assert cfg.group_caps["scored_l3"] == 1.50 and cfg.group_of("T4") == "tuning_v3"
     assert abs(sum(cfg.group_caps.values()) - cfg.total_cap) < 1e-9

@@ -1,0 +1,16 @@
+{
+  "input_tokens": 3067,
+  "output": {
+    "answer": "The work will be carried out by Harrowmere Facilities Ltd cleaning operatives and supervisors. [E-1] There are 60 cleaning operatives and 10 supervisors at 31 October 2026. [E-1] Management roles include a Managing Director, Operations Director, Contracts Manager (cleaning), Contracts Manager (security and grounds), Quality, Health and Safety Manager, Finance and HR Manager and a Mobilisation Lead. [E-1] Supervision is provided at a ratio of one working supervisor per 7 operatives. [E-17] Supervision includes a weekly inspection scored on a 20-point sheet. [E-17] Supervision also includes a monthly joint inspection with the client's contract manager. [E-17] During mobilisation we confirm pensions, holiday and sickness records. [E-15]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: number of operatives and supervisors assigned to this contract]",
+      "[NEEDS FIRM INPUT: arrangements for cover during illness or holiday (for example use of float staff, overtime, agency cover or redeployment) ]"
+    ],
+    "used_ids": [
+      1,
+      17,
+      15
+    ]
+  },
+  "output_tokens": 1058
+}

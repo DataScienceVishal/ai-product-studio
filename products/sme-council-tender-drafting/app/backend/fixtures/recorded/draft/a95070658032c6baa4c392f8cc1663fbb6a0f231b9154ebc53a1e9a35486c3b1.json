@@ -1,0 +1,14 @@
+{
+  "input_tokens": 3102,
+  "output": {
+    "answer": "We will include washrooms within our scope and apply the colour-coded system with red for washroom floors, blue for general, green for kitchens and yellow for sanitary fittings and use microfibre cloths laundered at 60 degrees. [E-17]\nDaily cleaning will include vacuuming, damp-dusting, emptying bins, cleaning washrooms, refilling consumables and wiping touch points twice daily in public buildings. [E-17]\nPeriodic deep-cleaning regimes we use include carpet extraction every 6 months, hard-floor machine scrub and seal quarterly, high-level dusting every 3 months and window cleaning every 8 weeks. [E-17]\nConsumable stocks will be checked fortnightly and consumable usage reported monthly. [E-17]\nSupervision will be provided at a ratio of one working supervisor per seven operatives with a weekly inspection scored on a 20-point sheet and a monthly joint inspection with the client’s contract manager. [E-17]\nOut-of-hours faults, vandalism or misuse will be reported through a duty manager line that operates 24 hours a day. [E-17]\nWe have demonstrated rapid incident response using duty-manager call-out and same-night operative mobilisation in an emergency response, with operatives on site within hours in a post-flood clean-up. [E-25]\n[NEEDS FIRM INPUT: the scope, tasks and checklists to be carried out as the weekly deep clean of the four public toilets]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: the scope, tasks and checklists to be carried out as the weekly deep clean of the four public toilets]"
+    ],
+    "used_ids": [
+      17,
+      25
+    ]
+  },
+  "output_tokens": 1297
+}

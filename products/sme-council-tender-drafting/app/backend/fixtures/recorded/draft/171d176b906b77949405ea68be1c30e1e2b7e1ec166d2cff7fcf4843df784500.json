@@ -1,0 +1,17 @@
+{
+  "input_tokens": 3001,
+  "output": {
+    "answer": "We use 4 ride-on mowers.[E-19]\nWe use 6 pedestrian mowers.[E-19]\nWe use hand tools.[E-19]\nAll machinery is serviced every 6 months.[E-19]\nWe use a trailer spreader for car park gritting.[E-19]\nWe completed 24 winter gritting call-outs in 2025/26, all completed before 7:00.[E-19]\nOur motor fleet comprises 7 vans.[E-7]\nWe have 7 diesel vans and no electric vehicles and no committed date for electrifying the fleet.[E-5]\nWe hold contract works / tools and equipment cover of £150,000.[E-7]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: specific models and capacities of the ride-on and pedestrian mowers]",
+      "[NEEDS FIRM INPUT: list of any electric or battery-powered tools to be used]",
+      "[NEEDS FIRM INPUT: details of gritting equipment capacity, number of spreaders and tow vehicle types]"
+    ],
+    "used_ids": [
+      19,
+      7,
+      5
+    ]
+  },
+  "output_tokens": 1140
+}

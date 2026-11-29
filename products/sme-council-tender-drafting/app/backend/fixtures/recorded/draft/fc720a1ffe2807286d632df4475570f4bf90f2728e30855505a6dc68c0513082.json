@@ -1,0 +1,21 @@
+{
+  "input_tokens": 3188,
+  "output": {
+    "answer": "We recruit by direct recruitment only and we made 33 hires in 2025/26 with an average time to hire of 17 days [E-28].\nSixteen officers hold front-line security licences and are recorded in our security training records [E-18][E-8].\nSecurity officers receive conflict management training with 16 of 16 officers trained [E-8].\nLone working training is recorded for security and grounds staff with 24 of 24 trained [E-8].\nEmergency first aid provision is recorded as at least one trained first aider per site with 28 staff trained [E-8].\nMobile key-holders attend alarm activations within a 30-minute target, with an average attendance of 22 minutes in 2025/26 across 64 call-outs [E-18].\nWe perform hourly welfare checks by phone to the duty manager for lone working staff [E-18].\nSite-specific assignment instructions are written at mobilisation, signed off by the client and reviewed every 6 months [E-18].\nPatrols use electronic checkpoint tags and patrol logs are available to the client within 24 hours, with missed checkpoints reported in the same shift [E-18].\nAlarm receiving is provided through Demo ARC Ltd as a subcontractor and we do not run our own control room [E-18].\nOur case study for depot security and key-holding describes a team of four licensed officers on rotation for a depot contract started 1 April 2024 [E-24].\nWe do not provide CCTV public-space monitoring [E-1].",
+    "gaps": [
+      "[NEEDS FIRM INPUT: confirmation that vetting is carried out to BS 7858 standard and details of the vetting process]",
+      "[NEEDS FIRM INPUT: recruitment, vetting, training and supervision arrangements specific to CCTV operators]",
+      "[NEEDS FIRM INPUT: number of mobile officers allocated per night call-out and supervisory ratios]",
+      "[NEEDS FIRM INPUT: whether mobile officers hold valid first aid certificates and the number who do]",
+      "[NEEDS FIRM INPUT: any additional lone-worker devices, escalation procedures beyond hourly welfare checks, and night call-out risk assessment process]"
+    ],
+    "used_ids": [
+      28,
+      18,
+      8,
+      24,
+      1
+    ]
+  },
+  "output_tokens": 975
+}

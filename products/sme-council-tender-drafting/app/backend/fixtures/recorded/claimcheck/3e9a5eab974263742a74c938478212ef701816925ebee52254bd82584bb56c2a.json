@@ -1,0 +1,81 @@
+{
+  "input_tokens": 1582,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          18,
+          27,
+          24
+        ],
+        "evidence_quote": "- **Alarm receiving:** provided through Demo ARC Ltd (fictional), a subcontractor. We do not run our own control room.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states alarm receiving is via Demo ARC Ltd (a subcontractor) and that we do not run our own control room; E-27 and E-24 also reference alarm receiving via Demo ARC Ltd.",
+        "span": "Alarm receiving is provided through Demo ARC Ltd, a subcontractor, and we do not run our own control room.[E-18][E-27][E-24]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "- **Patrols:** electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 lists patrols using electronic checkpoint tags.",
+        "span": "Patrols use electronic checkpoint tags.[E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "- **Patrols:** electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states patrol logs are available to the client in 24 hours.",
+        "span": "Patrol logs are available to the client within 24 hours.[E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "- **Patrols:** electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states missed checkpoints are reported the same shift.",
+        "span": "Missed checkpoints are reported the same shift.[E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "- **Incident reporting:** written incident report within 2 hours; serious incidents by phone immediately.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states written incident reports within 2 hours and serious incidents reported by phone immediately.",
+        "span": "Written incident reports are produced within 2 hours and serious incidents are reported by phone immediately.[E-18]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18,
+          24
+        ],
+        "evidence_quote": "- **Response:** key-holders attend alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs).",
+        "kind": "factual",
+        "reason": "E-18 (and E-24) state the same 30-minute target and the 22-minute average across 64 call-outs in 2025/26.",
+        "span": "Key-holders attend alarm activations within 30 minutes in the Fenborough area, with an average attendance of 22 minutes in 2025/26 across 64 call-outs.[E-18][E-24]",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "- **Staffing:** 16 officers hold front-line licences (HF-TRN-08). Posts are covered with 12-hour shifts, maximum 48 hours per week average, 11 hours rest between shifts.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states 16 officers hold front-line licences.",
+        "span": "Sixteen officers hold front-line licences.[E-18]",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 1603
+}

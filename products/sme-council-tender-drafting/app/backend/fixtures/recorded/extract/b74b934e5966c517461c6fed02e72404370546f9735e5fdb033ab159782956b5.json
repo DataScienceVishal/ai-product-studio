@@ -1,5 +1,5 @@
 {
-  "input_tokens": 1744,
+  "input_tokens": 1736,
   "output": {
     "items": [
       {
@@ -11,7 +11,7 @@
         "ref": "",
         "source_page": 10,
         "source_quote": "A signed form of tender, a certificate of non-collusion and a conflict of interest declaration must be provided by an authorised signatory.",
-        "text": "Provide a signed form of tender from an authorised signatory.",
+        "text": "Signed form of tender (provided by an authorised signatory)",
         "weight_pct": null,
         "word_limit": null
       },
@@ -24,7 +24,7 @@
         "ref": "",
         "source_page": 10,
         "source_quote": "A signed form of tender, a certificate of non-collusion and a conflict of interest declaration must be provided by an authorised signatory.",
-        "text": "Provide a certificate of non-collusion from an authorised signatory.",
+        "text": "Certificate of non-collusion (provided by an authorised signatory)",
         "weight_pct": null,
         "word_limit": null
       },
@@ -37,7 +37,7 @@
         "ref": "",
         "source_page": 10,
         "source_quote": "A signed form of tender, a certificate of non-collusion and a conflict of interest declaration must be provided by an authorised signatory.",
-        "text": "Provide a conflict of interest declaration from an authorised signatory.",
+        "text": "Conflict of interest declaration (provided by an authorised signatory)",
         "weight_pct": null,
         "word_limit": null
       },
@@ -50,11 +50,11 @@
         "ref": "",
         "source_page": 10,
         "source_quote": "Bidders must confirm acceptance of the contract conditions.",
-        "text": "Confirm acceptance of the contract conditions.",
+        "text": "Confirmation of acceptance of the contract conditions",
         "weight_pct": null,
         "word_limit": null
       }
     ]
   },
-  "output_tokens": 1161
+  "output_tokens": 1559
 }
