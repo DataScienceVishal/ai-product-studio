@@ -23,7 +23,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _CITE, _GAP  # noqa: F401
+from . import cite as _cite
+from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _GAP  # noqa: F401
 from .llm import TaskSpec
 from .extract import norm
 
@@ -55,7 +56,7 @@ CLAIMCHECK_SPEC = TaskSpec(
     ClaimcheckOutput, CHECK_CAP, "low")
 assert len(CLAIMCHECK_SPEC.system) + 200 < CHECK_SYSTEM_BYTES
 
-_BLANK_KEEP = re.compile(r"\[E-\d+\]|\[NEEDS FIRM INPUT:[^\]]*\]")
+_BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
 _NUM = re.compile(r"(£)?(\d[\d,]*(?:\.\d+)?)(%)?")
 _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3,5}|\bCHAS\b|\bSafe\s?Contractor\b|\bBICSc\b|"
                    r"\bConstructionline\b|\bCyber\s+Essentials(?:\s+Plus)?\b|\bSSIP\b|\bOHSAS\s?\d+|\bPAS\s?\d+")
@@ -149,7 +150,7 @@ def sentence_spans(text: str) -> list[tuple[int, int]]:
         if segs and text[segs[-1][0]:segs[-1][1]].count("[") > text[segs[-1][0]:segs[-1][1]].count("]"):
             segs[-1][1] = b  # inside a [NEEDS FIRM INPUT: ...] marker
             continue
-        lead = re.match(r"(?:\[E-\d+\]\s*)+", seg)
+        lead = _cite.LEAD.match(seg)
         if segs and lead:  # a citation that follows the full stop belongs to the sentence before it
             segs[-1][1] = a + lead.end()
             a += lead.end()
@@ -211,7 +212,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
 
         def marks_of(o):
             x, y = sent_of(o)
-            return frozenset(int(n) for n in _CITE.findall(draft[x:y]))
+            return frozenset(_cite.cited_ids(draft[x:y]))
         # judge the first occurrence that has a marker of its own (else the first); cover only occurrences with the same markers
         judged = next((o for o in occ if marks_of(o)), occ[0])
         in_sentence = marks_of(judged)
@@ -246,7 +247,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue
         missing = [t for t in fact_triggers(draft, a, b) if not any(s <= t[0] and t[1] <= e for s, e in covered)]
         if missing:
-            out.append(CheckedClaim(sentence, "factual", sorted({int(n) for n in _CITE.findall(sentence)}), "unchecked", None,
+            out.append(CheckedClaim(sentence, "factual", sorted(_cite.cited_ids(sentence)), "unchecked", None,
                                     "No claim covered the facts in this sentence.", "rule"))
     return out
 
@@ -299,7 +300,7 @@ def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, pa
     """Check one draft. Returns (claims, input_tokens, output_tokens). No model call when the draft cites nothing and
     holds no facts (a gap marker draft): the rules alone decide. `allow_double_cap` is for the eval harness only (the app
     never passes it: a truncated check fails there, R3)."""
-    cited = {int(n) for n in _CITE.findall(draft_text)}
+    cited = set(_cite.cited_ids(draft_text))
     outside = cited - set(retrieved_ids)
     available = {n: t for n, t in passages.items() if n in cited and n not in outside}
     needs_model = bool(cited) or any(fact_triggers(draft_text, a, b) for a, b in sentence_spans(draft_text))
@@ -365,7 +366,7 @@ def claimcheck_handler(sessions: sessionmaker, task: AITask, heartbeat, provider
     try:
         for draft_id, body, retrieved in todo:
             heartbeat()
-            ids = {int(n) for n in _CITE.findall(body)}
+            ids = set(_cite.cited_ids(body))
             with sessions() as db:
                 passages = live_passages(db, task.tenant_id, ids, limits)
                 db.rollback()

@@ -304,6 +304,12 @@ describe("draft with source passages and claims", () => {
     expect(document.querySelector("img")).toBeNull();
     expect(screen.getByText("[E-1]")).toBeTruthy();
   });
+
+  it("AnswerText shows a multi-id bracket as one chip", () => {
+    render(<AnswerText text={"We hold ISO 9001 [E-17,E-4] and more [E-3; E-5]."} claims={[]} />);
+    expect(screen.getByText("[E-17,E-4]").className).toContain("bg-blue-100");
+    expect(screen.getByText("[E-3; E-5]").className).toContain("bg-blue-100");
+  });
 });
 
 describe("coverage and sign-off", () => {

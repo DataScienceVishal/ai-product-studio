@@ -55,14 +55,16 @@ def _purgeable_evidence(now: datetime):
     in_exported_pack = exists().where(
         Requirement.tenant_id == Draft.tenant_id, Requirement.id == Draft.requirement_id,
         exists().where(ExportRecord.tenant_id == Requirement.tenant_id, ExportRecord.pack_id == Requirement.pack_id))
-    marker = func.concat(r"\[E-", EvidenceItem.display_no, r"\]")
+    marker = func.concat(r"E-0*", EvidenceItem.display_no, r"([^0-9]|$)")  # any E-n token, well-formed bracket or not (fail closed)
+    # and a bare id after a separator in a well-formed multi-id bracket: [E-9, 4] (the parser in tender/cite.py reads it)
+    bare = func.concat(r"\[\s*E-[0-9]+(\s*[,;]\s*(E-)?[0-9]+)*\s*[,;]\s*0*", EvidenceItem.display_no, r"(\s*[,;]\s*(E-)?[0-9]+)*\s*\]")
     claim_cites = exists().where(Claim.tenant_id == Draft.tenant_id, Claim.draft_id == Draft.id,
                                  EvidenceItem.display_no == any_(Claim.cited_ids))
     cited_by_export = exists().where(
         EvidenceItem.document_id == SourceDocument.id, EvidenceItem.tenant_id == SourceDocument.tenant_id,
         Draft.tenant_id == EvidenceItem.tenant_id, in_exported_pack,
         or_(EvidenceItem.display_no == any_(Draft.cited_ids), EvidenceItem.display_no == any_(Draft.outside_ids),
-            Draft.text.op("~")(marker), claim_cites))
+            Draft.text.op("~")(marker), Draft.text.op("~")(bare), claim_cites))
     return (SourceDocument.kind == "evidence", SourceDocument.deleted_at.is_not(None),
             SourceDocument.deleted_at < now - timedelta(days=EVIDENCE_PURGE_DAYS), ~cited_by_export)
 

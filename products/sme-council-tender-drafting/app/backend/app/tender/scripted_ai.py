@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 
 from ..ai import AIResult
+from . import cite
 
 DEFAULT_RECORDED_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "recorded"
 _KEY = re.compile(r"^[0-9a-f]{64}$")
@@ -66,8 +67,8 @@ def _claimcheck(blocks: dict[str, str]) -> dict:
     passages = _passages(blocks.get("passages", ""))
     claims = []
     for sentence in _sentences(blocks.get("draft", "")):
-        cited = [int(n) for n in re.findall(r"\[E-(\d+)\]", sentence)]
-        body = re.sub(r"\s*\[E-\d+\]", "", sentence).strip()
+        cited = cite.cited_ids(sentence)
+        body = re.sub(r"\s*" + cite.CITE.pattern, "", sentence).strip()
         source = " ".join(passages.get(n, "") for n in cited)
         facts = re.findall(r"\d[\d,.]*|\b[A-Z][A-Za-z0-9]+\b", body)
         ok = bool(cited) and all(f in source for f in facts)

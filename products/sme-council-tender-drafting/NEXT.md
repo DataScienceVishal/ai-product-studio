@@ -1,3 +1,13 @@
+# STATUS (T-229 slice 1, branch p/sme-council-tender-drafting/T-229-cite-parse; no live call, no spend)
+
+- One shared citation parser, `app/backend/app/tender/cite.py` (`cited_ids`, `strip_cites`, `CITE`, `LEAD`). Accepts `[E-17]`, `[E-17,E-4]`, `[E-17, E-4]`, `[E-17; E-4]`, `[E-17, 4]` (first id needs `E-`, later ones may drop it). Malformed brackets (`[E-]`, `[E-1,]`) are not citations. draft.py, claimcheck.py, gate.py, export.py, scripted_ai.py and the purge query in maintenance.py now use it; eval/run.py's claim-check path uses it too.
+- Gate stays fail closed: every id of a multi-id bracket joins the cited set, so one unknown or removed id raises `evidence_removed`. Export prints draft text verbatim (no stripping), so nothing renders differently; word counts now exclude multi-id brackets.
+- NOT changed: prompts, prompt SHAs, eval/score*.py. `draft._CITE` stays as the legacy single-id regex only because eval/score.py imports it. eval/score.py also imports `count_words` and `split_sentences` from the app, so those now treat multi-id brackets as citations: replaying old E2 drafts through the scorer would differ from the recorded 0.816 (informational; the scorer change is the separate dated amendment).
+- Freeze gate `current_freeze_problems()` prints `[]`.
+- Tests: tests/test_tender_cite.py (31: parser single/multi/spaces/semicolon/malformed/unknown ids, word count, sentence split, gate pass and block, claim-check path). Full backend suite on this tree (fresh Postgres 16, Azure env unset): 1538 passed, 1 skipped, 0 failed.
+
+---
+
 # STATUS (T-219 L3, run 5f6a, 2026-11-29) - export merged, R1 + R2 live complete, fixtures merged
 
 - Merged 21e818f: export-recorded, R2 timing, NUL fix (reviewer CHANGES then PASS, reviews/T-219-r1-export-review-2.md; merged tree 1507 pass 1 skip).

@@ -7,7 +7,6 @@ or removing the text, or by re-checking.
 from __future__ import annotations
 
 import hashlib
-import re
 from dataclasses import dataclass, field
 from typing import Iterable, Sequence
 
@@ -20,12 +19,12 @@ PACK_STATES_BEFORE_CONFIRM = frozenset({"uploaded", "extracting", "review"})
 # Allow-list (fail closed): export is legitimate only from these states. A new, misspelt or unknown status blocks.
 PACK_STATES_EXPORTABLE = frozenset({"ready", "signed", "exported"})
 
-_CITE = re.compile(r"\[E-(\d+)\]")
+from . import cite as _cite
 
 
 def count_words(text: str) -> int:
     """Words as the sign-off counts them: [E-n] markers excluded, gap markers included."""
-    return sum(1 for w in _CITE.sub(" ", text).split() if any(c.isalnum() for c in w))
+    return sum(1 for w in _cite.strip_cites(text).split() if any(c.isalnum() for c in w))
 
 
 @dataclass(frozen=True)
@@ -115,7 +114,7 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
         bad = [c for c in mine if c.verdict != "supported"]  # unsupported, contradicted, unchecked or anything unknown
         if bad:
             reasons.append(f"claims_blocked: {len(bad)} claim(s) in question {r.id} are not supported by evidence")
-        cited = {int(n) for n in _CITE.findall(d.text)} | {int(n) for c in mine for n in c.cited_ids}
+        cited = _cite.mentioned_ids(d.text) | {int(n) for c in mine for n in c.cited_ids}
         gone = sorted(cited - live)
         if gone:
             reasons.append("evidence_removed: evidence "

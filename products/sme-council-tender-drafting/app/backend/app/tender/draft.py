@@ -44,6 +44,9 @@ REDRAFTS_PER_REQUIREMENT_PER_DAY = 5
 MAX_PER_TASK = 40
 DRAFT_PACK_STATES = ("drafting", "checking", "ready")  # the routes use the same set
 
+from . import cite as _cite
+# Legacy single-id pattern, kept ONLY because eval/score.py imports it (the pre-registered scorer; changing the scorer is a
+# separate dated EVAL.md amendment, T-229). App code must use cite.cited_ids / cite.CITE, never this.
 _CITE = re.compile(r"\[E-(\d+)\]")
 _GAP = re.compile(r"\[NEEDS FIRM INPUT:[^\]]*\]")
 
@@ -75,7 +78,7 @@ SHORTEN_SPEC = TaskSpec(
 
 def count_words(text_: str) -> int:
     """Words as the sign-off counts them: [E-n] markers excluded, gap markers included."""
-    return sum(1 for w in _CITE.sub(" ", text_).split() if any(c.isalnum() for c in w))
+    return sum(1 for w in _cite.strip_cites(text_).split() if any(c.isalnum() for c in w))
 
 
 _ABBREV = re.compile(r"(?:\b(?:Ltd|Plc|Inc|Co|Corp|No|Nos|Mr|Mrs|Ms|Dr|St|Ref|Approx|Est|vs|etc|incl|min|max)|\b(?:e\.g|i\.e))\.$", re.I)
@@ -93,7 +96,7 @@ def split_sentences(text_: str) -> list[str]:
         if out and _ABBREV.search(out[-1]) and seg[:1].isalnum() and not seg[:1].isupper():  # "Ltd. and", "e.g. cleaning" (T-189 nit 10)
             out[-1] += " " + seg
             continue
-        lead = re.match(r"(?:\[E-\d+\]\s*)+", seg)
+        lead = _cite.LEAD.match(seg)
         if out and lead:  # a citation that follows the full stop belongs to the sentence before it
             out[-1] += " " + lead.group(0).strip()
             seg = seg[lead.end():]
@@ -175,7 +178,7 @@ class Drafted:
 
 
 def analyse(answer: str, retrieved: set[int]) -> tuple[list[int], list[int], int]:
-    ids = sorted({int(n) for n in _CITE.findall(answer)})
+    ids = sorted(_cite.cited_ids(answer))
     return [n for n in ids if n in retrieved], [n for n in ids if n not in retrieved], len(_GAP.findall(answer))
 
 
