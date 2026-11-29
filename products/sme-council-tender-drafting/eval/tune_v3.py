@@ -42,7 +42,9 @@ def configure(spec: str = "v3") -> None:
 
 
 def is_probe(item: str) -> bool:
-    return item.startswith("draft:DP")
+    """Items kept out of the common-item numbers: the DP probes (new in v3.3) and DT10 (v3.1 never ran it), so every
+    report is the like-for-like 18-item view. They are listed separately by probe_rows."""
+    return item.startswith("draft:DP") or item.startswith("draft:DT10")
 
 
 def common_metrics(tag: str) -> dict:
@@ -96,9 +98,10 @@ def main(argv=None) -> int:
     r.add_argument("--demo-per-pack", type=int, default=3)
     p = sub.add_parser("report")
     p.add_argument("tags", nargs="+")
-    p.add_argument("--spec", choices=("v3", "v3.1", "v3.2", "v3.3"), default="v3",
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--spec", choices=("v3", "v3.1", "v3.2", "v3.3"), default="v3",
                    help="which results directory to read (v3 and v3.1: t233, v3.2: t234, v3.3: t236)")
-    p.add_argument("--v32", action="store_true", help="alias of --spec v3.2 (kept for old command lines)")
+    g.add_argument("--v32", action="store_true", help="alias of --spec v3.2 (kept for old command lines; not with --spec)")
     a = ap.parse_args(argv)
     if a.cmd == "report":
         return cmd_report(a)

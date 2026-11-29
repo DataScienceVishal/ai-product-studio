@@ -97,6 +97,8 @@ def test_report_parser_has_spec_and_keeps_the_v32_alias(monkeypatch):
     assert calls == [("v3.3", False), ("v3", True)]
     with pytest.raises(SystemExit):
         T3.main(["run", "--tag", "x", "--spec", "v9"])
+    with pytest.raises(SystemExit):                                  # --v32 with --spec is refused, not silently resolved
+        T3.main(["report", "--v32", "--spec", "v3.3", "tag"])
 
 
 def test_report_resolves_directory_from_spec_and_alias(monkeypatch):
@@ -112,21 +114,46 @@ def test_report_resolves_directory_from_spec_and_alias(monkeypatch):
         assert seen[-1] == want, argv
 
 
+def _facts(text):
+    """(source files, numbers outside file names) of an evidence note."""
+    files = set(re.findall(r"\b\d\d-[a-z0-9-]+\.md", text))
+    rest = re.sub(r"\b\d\d-[a-z0-9-]+\.md", " ", text)
+    return files, set(re.findall(r"\d+(?:\.\d+)?", rest))
+
+
 def test_dp_probes_are_dev_only_partial_figure_items():
     probes = json.loads((T3.HERE / "tune_probes.json").read_text())
     assert [p["id"] for p in probes] == [f"DP0{i}" for i in range(1, len(probes) + 1)] and 2 <= len(probes) <= 4
     keys = T3.HERE / "keys"
     words = lambda t: re.findall(r"[a-z0-9]+", t.lower())
-    held = " ".join(words((keys / "trap_set.json").read_text()))
+    grams = lambda t, n: {" ".join(words(t)[i:i + n]) for i in range(len(words(t)) - n + 1)}
+    traps = json.loads((keys / "trap_set.json").read_text())
+    held_text = " ".join(words((keys / "trap_set.json").read_text()))
     dev = {d["question"] for d in json.loads((keys / "dev_trap_set.json").read_text())}
     for p in probes:
         assert {"id", "question", "word_limit", "trap", "why", "must_not_claim"} <= set(p) and p["trap"] == "partial"
         assert p["question"] not in dev
-        w = words(p["question"])
-        assert not [g for g in (" ".join(w[i:i + 5]) for i in range(len(w) - 4)) if g in held]
+        assert not [g for g in grams(p["question"], 5) if g in held_text]
         for f in keys.glob("S*.json"):
             assert p["question"] not in f.read_text()
+        # T-236 review: the evidence must differ from every held-out trap item (source file + figure, and must_not_claim wording)
+        pf, pn = _facts(p["why"])
+        for t in traps:
+            tf, tn = _facts(t["why"])
+            assert not (pf & tf and pn & tn), f"{p['id']} shares source file {pf & tf} and figure {pn & tn} with {t['id']}"
+            for m in p["must_not_claim"]:
+                for tm in t.get("must_not_claim", []):
+                    assert not (grams(m, 4) & grams(tm, 4)), f"{p['id']} must_not_claim overlaps {t['id']}"
+            nf = lambda x: re.sub(r"\b\d\d-[a-z0-9-]+\.md", " ", x)            # file names are not wording
+            assert not (grams(nf(p["why"]), 6) & grams(nf(t["why"]), 6)), f"{p['id']} why overlaps {t['id']}"
     assert "tune_probes.json" not in {x.name for x in keys.iterdir()}          # outside the frozen keys directory
+
+
+def test_the_overlap_check_catches_the_withdrawn_dp01():
+    bad = "08-staff-training-matrix.md: pesticide application certificate held by 3 of 8 grounds staff (38%)."
+    tr28 = next(t for t in json.loads((T3.HERE / "keys" / "trap_set.json").read_text()) if t["id"] == "TR28")
+    (pf, pn), (tf, tn) = _facts(bad), _facts(tr28["why"])
+    assert pf & tf and pn & tn
 
 
 def test_plan_adds_probes_only_when_configured(tmp_path, monkeypatch):
@@ -160,7 +187,8 @@ def test_a_t5_call_is_refused_at_the_tuning_v32_cap(tmp_path):
     assert led.reserve("T5", "draft", "x", 0.005)                            # a hold that fits is still allowed
 
 
-def test_the_t5_task_cap_ledger_refuses_too_with_the_v33_settings(tmp_path):
+def test_the_t5_task_cap_ledger_refuses_too_with_the_v33_settings(tmp_path, monkeypatch):
+    monkeypatch.setitem(T3.V33, "out", tmp_path / "t236")      # never write start.json into the real results directory
     cfg = L.load_budget_config()
     T3.configure("v3.3")
     led = T2.TaskCapLedger(tmp_path / "l.jsonl", cfg, dry_run=False)
