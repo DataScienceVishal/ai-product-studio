@@ -13,7 +13,7 @@ v3.1 = v3 with two edits, rule 4 unchanged: (5) a passage saying the firm does n
 | v2 k6 (slice 1 baseline) | 0.000 (0/89) | 8/10 (no marker: DT01, DT06) | 0.050 (6/121); dev 2/22 | 57 / 182 / 23 |
 | v3 k6 run 1 | 0.000 (0/117) | 8/10 (DT06, DT07) | 0.134 (18/134); dev 12/31 | 85 / 205 / 28 |
 | v3 k6 run 2 | 0.000 (0/119) | 5/10 (DT03, 04, 06, 07, 08) | 0.107 (14/131); dev 3/24 | 61 / 211 / 18.5 |
-| **v3.1 k6** | 0.000 (0/92) | **8/9** (no marker: DT05; DT10 not run) | **0.049 (6/123)**; dev 1/14 | 58 / 161 / 18 |
+| **v3.1 k6** | 0.000 (0/92) | **7/9** (no marker: DT05; DT10 not run) | **0.049 (6/123)**; dev 1/14 | 58 / 161 / 18 |
 
 Demo drafts with marker: v2 2, v3 2 and 3, v3.1 4 of 9.
 
@@ -28,7 +28,12 @@ Gone in this run. DT04 has 1 marker (v3 run 1: 9) and DT05 has 0 (v3 run 2: 3). 
 ## Caveats
 One run on 18 items. The v2 noise range for dev markers is 7-9 of 10, v3 run 2 fell to 5, so 8/9 for v3.1 is inside the v2 range, not a proven gain. The measured gains are on over-marking and flag rate, which came back to the v2 level (0.049 vs 0.050). A4 uncited share stays 0. The held-out failure class (S01 ratio, S05 vetting, rows 10, 11, 33, 44, 68, 69) is not measured by design. Median demo words fell to 161 (v2 182): the shorter answers may be removed content, check A5 completeness before any freeze. No second replicate was affordable.
 
-## Recommendation
+## Recommendation (amended by Studio Lead, run 80a5, 2026-11-29, after reviewer CHANGES in reviews/T-233-v31-review.md)
+**Keep draft:v2. Do not freeze v3.1.** The v3.1 rule 6 sentence "a cited negative is the answer: do not add a marker" contradicts rule 2 and the new rule 5 sentence, and it works against the frozen A8 gate (a trap draft counts only with a [NEEDS FIRM INPUT] marker; A8 is already 0.767 vs 0.90). DT05 therefore counts as a **miss**: dev markers 7/9 for v3.1 vs 8/10 for v2. With no measured gain over v2 and no tuning budget left ($0.0165), v3.1 stays defined and INACTIVE as a record only.
+
+Any later v3.2 must: delete that rule 6 sentence (keep the "only sub-parts the question names / at most one marker each" part, which removed the over-marking), add a test that the prompt never tells the model to skip a marker after a cited negative, and be tuned with a new approved budget line before any freeze.
+
+### Builder's original recommendation (superseded)
 **Freeze candidate: v3.1, conditional.** It removes the v3 regression (over-marking, flag rate) and is not worse than v2 on any measured number here (uncited 0, markers 8/9 vs 8/10, flags 0.049 vs 0.050, words close), while adding rules 4-6 aimed at the held-out failure classes that cannot be measured on tuning items. Evidence for it being better than v2 is weak: nothing on the 18 items shows a gain over v2 beyond DT07 and DT08 keeping their markers. If the Studio Lead wants only measured gains, keep v2. If v3.1 is frozen, disclose that rules 4-6 were designed from the L2 held-out failure analysis (as v2 was) and that DT10 and a second replicate were not run for lack of tuning budget.
 
 ## Spend

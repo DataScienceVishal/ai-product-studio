@@ -1,7 +1,7 @@
 # STATUS (T-233 slice 2, prompt v3.1, branch p/sme-council-tender-drafting/T-233-v31; live spend $0.106, tuning_v3 left $0.0165)
 
 - `draft:v3.1` (SHA 294d87b87969a02fbec8184f8ac9be1318071c81d2b66c88c00394ca775f50cf) = `DRAFT_SPEC_V31` in app/tender/draft.py, INACTIVE (DRAFT_SPEC stays v2, v2 and v3 SHAs unchanged, freeze gate []). `eval/tune_v3.py --spec v3.1`; unused SOFT_STOP_USD removed. Tests in tests/test_tender_draft_v3.py (65 in file).
-- One live run (v31k6) stopped on the task cap after 18 of 19 items (DT10 not run): uncited 0, dev markers 8/9 (DT05 is a cited negative, no marker), flag rate 0.049 (v2 0.050, v3 0.134/0.107), invented sub-part markers gone (DT04 1, DT05 0), median words 58/161/18. Report: reviews/T-233-v31-tuning.md. Recommendation: conditional freeze candidate (not worse than v2, removes the v3 regression; gain over v2 is not proven). tuning_v3 has $0.0165 left: no further run without a Studio Lead top-up.
+- One live run (v31k6) stopped on the task cap after 18 of 19 items (DT10 not run): uncited 0, dev markers 7/9 (DT05 miss: cited negative without marker), flag rate 0.049 (v2 0.050, v3 0.134/0.107), invented sub-part markers gone (DT04 1, DT05 0), median words 58/161/18. Report: reviews/T-233-v31-tuning.md. Decision (Studio Lead, after reviewer CHANGES): keep v2, do not freeze v3.1; its rule 6 'no marker after a cited negative' sentence contradicts rules 2/5 and A8. A v3.2 must delete it (see reviews/T-233-v31-tuning.md). tuning_v3 has $0.0165 left: no further run without a Studio Lead top-up.
 - Full backend suite (fresh Postgres 16, python3.13, Azure env unset): 1784 passed, 1 skipped, 11 xfailed, 0 failed.
 - Local demo ai_cache cleared again by the live run: reseed before a demo.
 
