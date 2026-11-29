@@ -292,13 +292,23 @@ def _contained(it: dict, k: dict) -> bool:
     return len(s) >= MIN_CONTAINED and s in l and _refs_compatible(short, long_)
 
 
+def _kinds_agree(it: dict, k: dict) -> bool:
+    """False only when both kinds are known and differ. `kind` is the model's item kind; `row_kind` is a stored row's
+    kind (re-run dedupe), kept under its own key so stored rows still never take part in containment. pass_fail is
+    passed as on the write path, so "other" + pass_fail is mandatory here too (T-227 review)."""
+    a, b = it.get("kind") or it.get("row_kind"), k.get("kind") or k.get("row_kind")
+    return not (a and b) or normalise_kind(a, it.get("pass_fail")) == normalise_kind(b, k.get("pass_fail"))
+
+
 def same_item(it: dict, k: dict) -> bool:
-    """The same requirement: a non-blank equal ref on the same or an adjacent page, or near-identical text there,
-    or (same kind) one text contained in the other."""
+    """The same requirement: a non-blank equal ref on the same or an adjacent page with no conflicting kind, or
+    near-identical text there, or (same kind) one text contained in the other. The kind check on the ref rule keeps
+    a question '1' and a pass/fail row '1' on nearby pages apart (T-227: the later one was silently dropped)."""
     if abs(it["source_page"] - k["source_page"]) > 1:
         return False
     ref, other = (it["ref"] or "").strip().casefold(), (k["ref"] or "").strip().casefold()
-    return (bool(ref) and ref == other) or similarity(it["text"], k["text"]) >= 0.9 or _contained(it, k)
+    return ((bool(ref) and ref == other and _kinds_agree(it, k)) or similarity(it["text"], k["text"]) >= 0.9
+            or _contained(it, k))
 
 
 def merge_items(items: list[dict], existing: list[dict] | None = None) -> list[dict]:
@@ -413,8 +423,10 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
         db.execute(delete(Requirement).where(Requirement.tenant_id == task.tenant_id, Requirement.pack_id == task.pack_id,
                                              Requirement.origin == "model", Requirement.status == "proposed",
                                              Requirement.edited_by.is_(None)))
-        # No `kind` here, so re-run dedupe against surviving rows never uses containment (ref and similarity only).
-        existing = [{"ref": r.ref, "text": r.text, "source_page": r.source_page or 0, "doc": r.source_document_id}
+        # No `kind` here, so re-run dedupe against surviving rows never uses containment (ref and similarity only);
+        # `row_kind` only stops the equal-ref rule matching across kinds (T-227).
+        existing = [{"ref": r.ref, "text": r.text, "source_page": r.source_page or 0, "doc": r.source_document_id,
+                     "row_kind": r.kind}
                     for r in db.scalars(select(Requirement).where(Requirement.tenant_id == task.tenant_id,
                                                                   Requirement.pack_id == task.pack_id))]
         base = db.scalar(select(func.coalesce(func.max(Requirement.seq), 0)).where(

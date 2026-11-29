@@ -647,3 +647,34 @@ def test_merge_ref_token_is_whole_token_and_length_boundary():
     base24, base25 = "a" * 24, "a" * 25
     assert len(ex.merge_items([_mi(base24), _mi(base24 + " and more")])) == 2
     assert len(ex.merge_items([_mi(base25), _mi(base25 + " and more")])) == 1
+
+
+def test_equal_ref_of_a_different_kind_is_not_merged():
+    """T-227: a numbered pass/fail list ('1'-'7') near the question table ('1'-'11') must not drop a question."""
+    sq = _mi("Has the bidder been convicted of an offence listed in Schedule 7?", kind="mandatory", ref="1", page=3)
+    q = _mi("Describe your approach to grass cutting across the town's open spaces.", kind="question", ref="1", page=4)
+    assert ex.merge_items([sq, q]) == [sq, q]
+    assert ex.merge_items([q, sq]) == [q, sq]
+    # the same against a stored row of the other kind on a re-run
+    stored = {"ref": "1", "text": sq["text"], "source_page": 3, "row_kind": "mandatory"}
+    assert ex.merge_items([q], existing=[stored]) == [q]
+
+
+def test_equal_ref_of_the_same_or_unknown_kind_still_merges():
+    a = _mi("Describe your approach to grass cutting.", kind="question", ref="1", page=4)
+    b = _mi("Grass cutting: approach and frequency.", kind="question", ref="1", page=5)
+    assert ex.merge_items([a, b]) == [a]
+    # a stored row with no kind, or the same kind, still dedupes by ref
+    assert ex.merge_items([b], existing=[{"ref": "1", "text": "x", "source_page": 4}]) == []
+    assert ex.merge_items([b], existing=[{"ref": "1", "text": "x", "source_page": 4, "row_kind": "question"}]) == []
+    # model label variants normalise before comparing
+    assert ex.merge_items([a, {**b, "kind": "Question"}]) == [a]
+
+
+def test_equal_ref_kind_check_uses_pass_fail_like_the_write_path():
+    """T-227 review: 'other' + pass_fail True is stored as mandatory, so it must still match a mandatory copy by ref."""
+    a = {**_mi("Confirm you hold ISO 9001 certification.", kind="other", ref="3", page=2), "pass_fail": True}
+    b = {**_mi("ISO 9001 held (Yes/No).", kind="mandatory", ref="3", page=3), "pass_fail": True}
+    assert ex.merge_items([a, b]) == [a]
+    stored = {"ref": "3", "text": "ISO 9001 held (Yes/No).", "source_page": 2, "row_kind": "mandatory"}
+    assert ex.merge_items([a], existing=[stored]) == []
