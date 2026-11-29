@@ -71,3 +71,14 @@ Recommend a follow-up task to make `sentence_spans` derive its spans from one sh
 
 - `eval/score.py` is untouched. The change reaches A4 and A6a only through `split_sentences`, and the dated amendment covers it.
 - Builder's replay numbers: A4 0.9978 -> 1.0000, A6a 40/40, false-flag 8/130. These match the committed (wrongly) `E2.score.json`.
+
+---
+
+## Re-review at 80e7c35 (2026-11-29): PASS
+
+- **C1 fixed.** `git diff origin/main...80e7c35 -- products/sme-council-tender-drafting/eval` is empty. Both L3 result files match main, so the recorded A4 is 0.9978 again and the QA sheet lines up with its sample.
+- **S1 fixed.** `SENT_BREAK` and `sentence_spans` now use the lookahead `(?=\[\s*E-)`. Probed: `.[ E-4]` splits in both splitters.
+- **S2 fixed.** `_ETC_TITLE` now requires a 4-digit year or `(` after the title word. Probed: `PPE etc. Order forms are kept` and `etc. Acts and things` now split, and `Health and Safety at Work etc. Act 1974.[E-6]` stays one sentence. The 5b probe and the Act/Regulations/Order title test still pass.
+- **S3** (a glued cite after `No.` or `e.g.`) is still undocumented. It is rare, so this is a nit only.
+- **Tests.** I ran only `tests/test_tender_claimcheck_t232.py` (offline, Azure environment unset): 16 passed, 8 xfailed. The Studio Lead is running the full suite.
+- **Condition.** The merge depends on the Studio Lead's full suite run coming back green.
