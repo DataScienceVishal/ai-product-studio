@@ -51,3 +51,17 @@ VERDICT: CHANGES
 Required before merge:
 1. `extract.py:299`: pass each side's `pass_fail` to `normalise_kind` in `_kinds_agree` (issue 1).
 2. Add the two tests listed under issue 1: the same row labelled `mandatory` and `other` with `pass_fail=True` still merges by ref, in-run and against a stored `row_kind="mandatory"`.
+
+## Re-review 2026-11-29: delta 91c37e0..a07cc96
+
+The delta is `extract.py` `_kinds_agree` plus one new test. I did not review the rest of a07cc96, because it only adds this review file.
+
+- **Fix:** `_kinds_agree` now returns `normalise_kind(a, it.get("pass_fail")) == normalise_kind(b, k.get("pass_fail"))`. This is the same call the write path uses (`extract.py`, the `kind = normalise_kind(...)` line in `_extract`). Stored rows have no `pass_fail` key. Their `row_kind` is already one of the four stored kinds, and `normalise_kind` leaves those unchanged when `pass_fail` is None. A `question` with `pass_fail=True` still normalises to `question` (an exact enum value wins), so the original fix still keeps a question "1" and a pass/fail row "1" apart.
+- **Probe re-run on a07cc96:** the re-run case (a stored `row_kind="mandatory"` against an item labelled `other` with `pass_fail=True`, reworded text) now merges. The in-run case (one item labelled `mandatory`, the other `other` with `pass_fail=True`, same ref, adjacent pages) now merges too.
+- **Tests:** `tests/test_tender_extract.py` gives **90 passed** (local Postgres, Azure env vars unset). The new `test_equal_ref_kind_check_uses_pass_fail_like_the_write_path` **fails** when run against 91c37e0's `extract.py`, so it guards the fix. It covers both the in-run case and the stored-row case. Its texts are far below 0.9 similarity and contain no shared text of 25 or more characters, so only the ref rule can make it pass. The earlier different-kind test still passes.
+- **Callers:** nothing else changed. `eval/run.py` `_extract` passes the model dumps, which include `pass_fail`, so the harness and the app still produce the same output.
+- **Open suggestions (still non-blocking):** count duplicates in the next live T2 extract eval. The similarity rule stays un-gated.
+
+Issue 1 and both required items are resolved.
+
+VERDICT: PASS
