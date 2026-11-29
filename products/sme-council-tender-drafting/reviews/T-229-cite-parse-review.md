@@ -56,3 +56,50 @@ Decision on the question asked: **an amendment is enough. Frozen copies inside t
 ## Tests
 
 Full backend suite on e063080 (fresh venv, Postgres 16, Azure env unset): 1538 passed, 1 skipped, 0 failed. The 31 new tests in `tests/test_tender_cite.py` test behaviour: the parser, the gate pass/block with real `export_allowed`, and claim-check rules 5 and unchecked. They are missing the C1 cases (malformed or nested bracket with an unknown id in a non-factual sentence) and a multi-id purge test.
+
+---
+
+## Round 2 (head 142f7e0), 2026-11-29
+
+**Verdict: PASS.**
+
+Evidence. My runs on a fresh worktree of 142f7e0, in a fresh python3.13 venv with Postgres 16 and Azure env unset:
+- Backend suite: 1555 passed, 1 skipped, 0 failed (exit 0).
+- vitest: 7 files, 233 passed.
+- `current_freeze_problems()`: `[]`.
+- Since main, the only change under `eval/` is the one-line `eval/run.py` claim-check path from round 1.
+
+**C1: closed.** `cite.mentioned_ids` adds every `E-[0-9]{1,12}` token to the gate's cited set (`gate.py:117`). Checked directly:
+
+| Draft text | `mentioned_ids` |
+|---|---|
+| `[E-1, junk]` | {1} |
+| `[E-1,E-2,]` | {1,2} |
+| `[E-1, E-2, and E-3]` | {1,2,3} |
+| `[E-99, [E-2]]` | {2,99} |
+
+The new tests drive the real `export_allowed` with a sentence that has no fact trigger. They block on `[E-99, junk]`, `[E-3,E-99,]`, `[E-3, E-4, and E-99]`, `[E-99, [E-3]]`, `[E-3, E-99` and a bare `E-99`, and pass when every id is live. Claim-check behaviour is unchanged: a factual sentence with a malformed bracket is still uncited, so rule 5 or the unchecked rule fires.
+
+**Purge regex: safe and conservative.** In psql 16, for display_no 1:
+- `marker` (`E-0*1([^0-9]|$)`) matches `[E-1]`, `[E-01]`, bare `E-1` and `[E-1, junk]`. It does not match `[E-11]` or `[E-10]`.
+- `bare` matches `[E-3, 1]`. It does not match `[E-3, 12]` or `[E-3, 21]`.
+- Both patterns use ASCII digits, so Python and SQL agree.
+- A broader match only keeps more evidence. The cost is one more regex scan per candidate row, on the same path as before.
+
+The new t199 test parametrizes 6 forms and checks both directions: purge 0 while the marker is present, purge 1 once the text is cleared. That guards against a test that always passes.
+
+**C2: closed.** I checked the EVAL.md amendment (dated 2026-11-29, T-229) against my round-1 numbers and it is accurate:
+- `score.py` still uses the single-id `_CITE` for A4.
+- `count_words` is lower on 6 of 45 E2 drafts and crosses no limit.
+- The four scorers are byte-identical, and the L2 results stand.
+
+Rerun on 142f7e0: `score_e2` gives A4 0.8160 (417/511, exempt 20) and A7 1.0 (40 scored, 0 over). `score_e4` gives A6a 40/40. `git status` is clean after both, so the written score files are byte-identical to the committed ones. Nothing frozen changed: the keys-freeze test is in the green suite and the freeze gate is `[]`.
+
+Other: the chips now use the same grammar as `cite.CITE` (vitest case added). `cite.py` uses ASCII `[0-9]`.
+
+Follow-ups (non-blocking, for a later slice):
+1. **A bare id inside a malformed bracket is still not read.** For `[E-3, 99, junk]` and `[E-3, 99,]`, `mentioned_ids` gives {3}, and the purge `bare` pattern needs a well-formed bracket. The claim check still blocks if the sentence is factual. Fix: inside any `[` ... `]` that contains `E-<digits>`, take every digit run.
+2. **`cited_ids` still calls `int()` on an unbounded `[0-9]+`.** `[E-` followed by 5000 digits raises ValueError in the gate: the request fails and nothing exports, so it fails closed but surfaces as a 500. Fix: cap `_ID` at `[0-9]{1,12}` to match `_ANY`.
+3. **The appendix can miss an id the reader sees.** `export.load_rows` still builds the appendix from `cited_ids`. `[E-1, junk]` with E-1 live passes the gate, but E-1 is not listed in the appendix. Fix: use `mentioned_ids(text) & live` there.
+4. **EVAL.md wording.** The "Word-count rule" row (line 20) still says "`[E-n]` markers excluded". The amendment does not mention the `split_sentences` LEAD change, which has zero effect on the results. Reword both the next time EVAL.md is edited.
+5. **Possible over-blocking on prose ids.** `_ANY` has no left word boundary and also catches prose ids such as "Form E-2". That is fail-closed by design. If it causes false blocks in practice, the `evidence_removed` message should quote the token.
