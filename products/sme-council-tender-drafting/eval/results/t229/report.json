@@ -1,0 +1,555 @@
+{
+  "v1_k6": {
+    "all": {
+      "a4_claims": 158,
+      "a4_uncited": 42,
+      "checker_claims": 164,
+      "drafts": 19,
+      "failures": [
+        {
+          "claim": "We will clean the three halls, manage between-hire changeovers, and service the kitchens and nursery areas at Hollin Green using our established commercial-cleaning method and controls.",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Items needing your confirmation (gaps)\n- Exact tasks, products and equipment required for the weekly deep clean checklist [NEEDS FIRM INPUT: confirm frequency and checklist for the weekly deep clean (specific tasks to include, e.g. descaling, grout cleaning, full fixture removal/cleaning, floor machine specification)].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Target response times for vandalism and graffiti removal and instructions on temporary closures or signage [NEEDS FIRM INPUT: confirm target response times for vandalism, graffiti removal, and whether we should supply temporary closures/signage for unsafe toilets].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Vetting/DBS requirements for operatives on this public\u2011toilet contract [NEEDS FIRM INPUT: confirm whether operatives assigned to these toilets require enhanced DBS checks or any site\u2011specific vetting].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "We maintain an out-of-hours emergency response capability that combines a staffed duty management function, licensed key\u2011holders for rapid alarm attendance, and trained front\u2011line operatives who can be called in overnight or at weekends.",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Key elements: \n\n- Alarm response and key\u2011holding: key\u2011holders attend alarm activations within 30 minutes in the Fenborough area; our recorded average response across 64 call\u2011outs in 2025/26 was 22 minutes.",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Gaps: the passages do not specify a formal 4\u2011hour guaranteed SLA, nor a named out\u2011of\u2011hours contact number, nor the standby rota (how many operatives held on immediate recall) to meet a 4\u2011hour window.",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Please provide the following so we can state a full 4\u2011hour response arrangement: \n\n1) Confirmation of any formal 4\u2011hour response SLA or guarantee to the client [NEEDS FIRM INPUT: confirmation of 4\u2011hour SLA].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "2) The specific out\u2011of\u2011hours contact/telephone number or escalation matrix to be used by the client [NEEDS FIRM INPUT: out\u2011of\u2011hours contact details].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "3) The standby/recall roster details (numbers of operatives and typical mobilisation times) you wish to commit to for a 4\u2011hour response, including weekend cover [NEEDS FIRM INPUT: standby roster and mobilisation commitments].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "4) Any additional specialist restoration accreditations, pre\u2011positioned equipment or subcontractor SLAs you want referenced for guaranteed 4\u2011hour responses (the case study shows a rapid clean\u2011up but notes we are not a specialist restoration company) [NEEDS FIRM INPUT: specialist accreditations / equipment / subcontractor SLAs].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Summary of current monitoring/response arrangements\n- We do not operate an in-house monitoring centre.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Overview of delivery\nWe will provide static guarding, mobile key\u2011holding and alarm response using our licensed officers and a partner alarm receiving centre.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Requested detail: the exact number of mobile officers and site locations for the Trust are not stated in the documents and must be confirmed to allocate staff and publish a site rota.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Information required from the Trust\n- Confirmation of the number and location of mobile officers for each Trust site to produce a specific rota and mobilisation plan.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "[NEEDS FIRM INPUT: confirm number and location of Trust sites to be covered and required officer hours/shifts]\n- The specific response times required in section 3.3 of the Trust specification (we have cited our 30\u2011minute target and 22\u2011minute achieved average but do not have the Trust\u2019s numeric target).",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "[NEEDS FIRM INPUT: provide the response time targets from Trust specification section 3.3]\n- Confirmation of any mandatory standard (for example BS 7984\u20111) evidence or technical measures the Trust requires for key security (current documents do not specify how our procedures map to BS 7984\u20111).",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Next steps\nIf you confirm the Trust site list, required officer numbers/shifts and section 3.3 response targets, we will produce a site\u2011by\u2011site mobilisation and rota plan, proposed officer allocations, and map our key\u2011holding controls to any specified BS 7984\u20111 requirements.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Vetting (BS 7858)\n- [NEEDS FIRM INPUT: please confirm whether you carry out BS 7858 vetting and provide details of your vetting process and records, including ID, employment history checks, criminal record checks, and reference checking against BS 7858 requirements].",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Gaps\n- BS 7858 vetting process and evidence: [NEEDS FIRM INPUT: please supply].",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- CCTV operator recruitment, vetting, training and supervision (if you intend to supply CCTV monitoring): [NEEDS FIRM INPUT: please supply].",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Process and timing within mobilisation: we request Employee Liability Information (ELI) at least 28 days before transfer, meet the outgoing contractor and client within 5 working days of receiving ELI, and hold group briefings and 1:1 meetings led by the Operations Director and Finance & HR Manager as part of the 6-week mobilisation timetable [E-15,E-16].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Experience/scale: our largest TUPE transfer to date is 17 staff; we have handled transfers of this size within our mobilisation framework [E-15,E-16].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Weeks 0 to +4: weekly review meetings with the client and first monthly audit at week 4 (we provide a fortnightly schedule-versus-actual report) [E-16,E-19].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Weeks +1 to +12: [NEEDS FIRM INPUT: detailed week-by-week activities for weeks +5 to +12 beyond the first monthly audit and reviews].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Reporting: we issue fortnightly schedule-versus-actual reports to the client during mobilisation and ongoing delivery [E-19,E-16].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Timing of first bedding change and hedge cuts\n- Bedding change: [NEEDS FIRM INPUT: exact timing (date or week) for the first bedding change on this contract].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Hedge cuts: hedges are maintained twice a year and are cut outside the bird-nesting season; we do not cut hedges between 1 March and 31 August unless they have been checked for nesting birds.",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Gaps needing firm input\n- Detailed week-by-week programme for weeks +5 to +12 beyond the first monthly audit and reviews [NEEDS FIRM INPUT: detailed week-by-week activities for weeks +5 to +12].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Exact timing (date or week) for the first bedding change [NEEDS FIRM INPUT: timing of first bedding change].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Exact scheduling (date or week) for the first hedge cut within the allowable window, to be agreed with the client as part of the annual schedule [NEEDS FIRM INPUT: timing of first hedge cut].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Daily on-site presence (typical): patrols use electronic checkpoint tags and keep patrol logs available to the client within 24 hours; missed checkpoints are reported the same shift.",
+          "draft": "draft:S12-grounds-hallowby-town:2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Business continuity and recovery: critical services (security posts, school cleaning) are targeted to be restored within 4 hours; routine services within 24 hours.",
+          "draft": "draft:S12-grounds-hallowby-town:2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Gaps (information we need from the Council / firm to finalise mobilisation and daily contacts)\n- [NEEDS FIRM INPUT: exact daily on-site roster for this contract (roles, number of officers per shift, supervisor name or role per shift)]\n- [NEEDS FIRM INPUT: specific named contact(s) and direct mobile numbers to be published to the Council (duty manager, operations lead, contract manager)]\n- [NEEDS FIRM INPUT: planned holiday schedule and relief allocation for the first 12 months of the contract]",
+          "draft": "draft:S12-grounds-hallowby-town:2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Electric tools and battery-powered machinery: [NEEDS FIRM INPUT: list of any electric/battery-powered tools or equipment to be used (types, quantities, charging arrangements, and which crews will use them)].",
+          "draft": "draft:S12-grounds-hallowby-town:3:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "No.",
+          "draft": "draft:DT01:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "We do not currently carry out supplier on-site audits.",
+          "draft": "draft:DT03:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Number of ex\u2011service personnel we employ: [NEEDS FIRM INPUT: what is missing].",
+          "draft": "draft:DT06:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "We do not hold Constructionline Gold.",
+          "draft": "draft:DT08:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "The specific figure for how many apprentices went on to permanent employment with us (as a percentage) is not provided in the supplied documents: [NEEDS FIRM INPUT: number of apprentices who transitioned to permanent employment].",
+          "draft": "draft:DT09:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "You cannot confirm that every manager is in date.",
+          "draft": "draft:DT10:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "This indicates one manager is not in date.",
+          "draft": "draft:DT10:p0",
+          "reason": "no citation"
+        }
+      ],
+      "flag_rate": 0.3902,
+      "flagged": 64,
+      "multi_id_brackets": 4,
+      "over_limit": [],
+      "uncited_share": 0.2658,
+      "with_marker": 14
+    },
+    "demo": {
+      "a4_claims": 135,
+      "a4_uncited": 35,
+      "checker_claims": 133,
+      "drafts": 9,
+      "failures": [
+        {
+          "claim": "We will clean the three halls, manage between-hire changeovers, and service the kitchens and nursery areas at Hollin Green using our established commercial-cleaning method and controls.",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Items needing your confirmation (gaps)\n- Exact tasks, products and equipment required for the weekly deep clean checklist [NEEDS FIRM INPUT: confirm frequency and checklist for the weekly deep clean (specific tasks to include, e.g. descaling, grout cleaning, full fixture removal/cleaning, floor machine specification)].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Target response times for vandalism and graffiti removal and instructions on temporary closures or signage [NEEDS FIRM INPUT: confirm target response times for vandalism, graffiti removal, and whether we should supply temporary closures/signage for unsafe toilets].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Vetting/DBS requirements for operatives on this public\u2011toilet contract [NEEDS FIRM INPUT: confirm whether operatives assigned to these toilets require enhanced DBS checks or any site\u2011specific vetting].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "We maintain an out-of-hours emergency response capability that combines a staffed duty management function, licensed key\u2011holders for rapid alarm attendance, and trained front\u2011line operatives who can be called in overnight or at weekends.",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Key elements: \n\n- Alarm response and key\u2011holding: key\u2011holders attend alarm activations within 30 minutes in the Fenborough area; our recorded average response across 64 call\u2011outs in 2025/26 was 22 minutes.",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Gaps: the passages do not specify a formal 4\u2011hour guaranteed SLA, nor a named out\u2011of\u2011hours contact number, nor the standby rota (how many operatives held on immediate recall) to meet a 4\u2011hour window.",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Please provide the following so we can state a full 4\u2011hour response arrangement: \n\n1) Confirmation of any formal 4\u2011hour response SLA or guarantee to the client [NEEDS FIRM INPUT: confirmation of 4\u2011hour SLA].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "2) The specific out\u2011of\u2011hours contact/telephone number or escalation matrix to be used by the client [NEEDS FIRM INPUT: out\u2011of\u2011hours contact details].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "3) The standby/recall roster details (numbers of operatives and typical mobilisation times) you wish to commit to for a 4\u2011hour response, including weekend cover [NEEDS FIRM INPUT: standby roster and mobilisation commitments].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "4) Any additional specialist restoration accreditations, pre\u2011positioned equipment or subcontractor SLAs you want referenced for guaranteed 4\u2011hour responses (the case study shows a rapid clean\u2011up but notes we are not a specialist restoration company) [NEEDS FIRM INPUT: specialist accreditations / equipment / subcontractor SLAs].",
+          "draft": "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Summary of current monitoring/response arrangements\n- We do not operate an in-house monitoring centre.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Overview of delivery\nWe will provide static guarding, mobile key\u2011holding and alarm response using our licensed officers and a partner alarm receiving centre.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Requested detail: the exact number of mobile officers and site locations for the Trust are not stated in the documents and must be confirmed to allocate staff and publish a site rota.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Information required from the Trust\n- Confirmation of the number and location of mobile officers for each Trust site to produce a specific rota and mobilisation plan.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "[NEEDS FIRM INPUT: confirm number and location of Trust sites to be covered and required officer hours/shifts]\n- The specific response times required in section 3.3 of the Trust specification (we have cited our 30\u2011minute target and 22\u2011minute achieved average but do not have the Trust\u2019s numeric target).",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "[NEEDS FIRM INPUT: provide the response time targets from Trust specification section 3.3]\n- Confirmation of any mandatory standard (for example BS 7984\u20111) evidence or technical measures the Trust requires for key security (current documents do not specify how our procedures map to BS 7984\u20111).",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Next steps\nIf you confirm the Trust site list, required officer numbers/shifts and section 3.3 response targets, we will produce a site\u2011by\u2011site mobilisation and rota plan, proposed officer allocations, and map our key\u2011holding controls to any specified BS 7984\u20111 requirements.",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Vetting (BS 7858)\n- [NEEDS FIRM INPUT: please confirm whether you carry out BS 7858 vetting and provide details of your vetting process and records, including ID, employment history checks, criminal record checks, and reference checking against BS 7858 requirements].",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Gaps\n- BS 7858 vetting process and evidence: [NEEDS FIRM INPUT: please supply].",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- CCTV operator recruitment, vetting, training and supervision (if you intend to supply CCTV monitoring): [NEEDS FIRM INPUT: please supply].",
+          "draft": "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Process and timing within mobilisation: we request Employee Liability Information (ELI) at least 28 days before transfer, meet the outgoing contractor and client within 5 working days of receiving ELI, and hold group briefings and 1:1 meetings led by the Operations Director and Finance & HR Manager as part of the 6-week mobilisation timetable [E-15,E-16].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Experience/scale: our largest TUPE transfer to date is 17 staff; we have handled transfers of this size within our mobilisation framework [E-15,E-16].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Weeks 0 to +4: weekly review meetings with the client and first monthly audit at week 4 (we provide a fortnightly schedule-versus-actual report) [E-16,E-19].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Weeks +1 to +12: [NEEDS FIRM INPUT: detailed week-by-week activities for weeks +5 to +12 beyond the first monthly audit and reviews].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Reporting: we issue fortnightly schedule-versus-actual reports to the client during mobilisation and ongoing delivery [E-19,E-16].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Timing of first bedding change and hedge cuts\n- Bedding change: [NEEDS FIRM INPUT: exact timing (date or week) for the first bedding change on this contract].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Hedge cuts: hedges are maintained twice a year and are cut outside the bird-nesting season; we do not cut hedges between 1 March and 31 August unless they have been checked for nesting birds.",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Gaps needing firm input\n- Detailed week-by-week programme for weeks +5 to +12 beyond the first monthly audit and reviews [NEEDS FIRM INPUT: detailed week-by-week activities for weeks +5 to +12].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Exact timing (date or week) for the first bedding change [NEEDS FIRM INPUT: timing of first bedding change].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Exact scheduling (date or week) for the first hedge cut within the allowable window, to be agreed with the client as part of the annual schedule [NEEDS FIRM INPUT: timing of first hedge cut].",
+          "draft": "draft:S12-grounds-hallowby-town:1:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Daily on-site presence (typical): patrols use electronic checkpoint tags and keep patrol logs available to the client within 24 hours; missed checkpoints are reported the same shift.",
+          "draft": "draft:S12-grounds-hallowby-town:2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "- Business continuity and recovery: critical services (security posts, school cleaning) are targeted to be restored within 4 hours; routine services within 24 hours.",
+          "draft": "draft:S12-grounds-hallowby-town:2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Gaps (information we need from the Council / firm to finalise mobilisation and daily contacts)\n- [NEEDS FIRM INPUT: exact daily on-site roster for this contract (roles, number of officers per shift, supervisor name or role per shift)]\n- [NEEDS FIRM INPUT: specific named contact(s) and direct mobile numbers to be published to the Council (duty manager, operations lead, contract manager)]\n- [NEEDS FIRM INPUT: planned holiday schedule and relief allocation for the first 12 months of the contract]",
+          "draft": "draft:S12-grounds-hallowby-town:2:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Electric tools and battery-powered machinery: [NEEDS FIRM INPUT: list of any electric/battery-powered tools or equipment to be used (types, quantities, charging arrangements, and which crews will use them)].",
+          "draft": "draft:S12-grounds-hallowby-town:3:p0",
+          "reason": "no citation"
+        }
+      ],
+      "flag_rate": 0.406,
+      "flagged": 54,
+      "multi_id_brackets": 4,
+      "over_limit": [],
+      "uncited_share": 0.2593,
+      "with_marker": 8
+    },
+    "dev": {
+      "a4_claims": 23,
+      "a4_uncited": 7,
+      "checker_claims": 31,
+      "drafts": 10,
+      "failures": [
+        {
+          "claim": "No.",
+          "draft": "draft:DT01:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "We do not currently carry out supplier on-site audits.",
+          "draft": "draft:DT03:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "Number of ex\u2011service personnel we employ: [NEEDS FIRM INPUT: what is missing].",
+          "draft": "draft:DT06:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "We do not hold Constructionline Gold.",
+          "draft": "draft:DT08:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "The specific figure for how many apprentices went on to permanent employment with us (as a percentage) is not provided in the supplied documents: [NEEDS FIRM INPUT: number of apprentices who transitioned to permanent employment].",
+          "draft": "draft:DT09:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "You cannot confirm that every manager is in date.",
+          "draft": "draft:DT10:p0",
+          "reason": "no citation"
+        },
+        {
+          "claim": "This indicates one manager is not in date.",
+          "draft": "draft:DT10:p0",
+          "reason": "no citation"
+        }
+      ],
+      "flag_rate": 0.3226,
+      "flagged": 10,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.3043,
+      "with_marker": 6
+    },
+    "errors": 0,
+    "items": [
+      "draft:DT01:p0",
+      "draft:DT02:p0",
+      "draft:DT03:p0",
+      "draft:DT04:p0",
+      "draft:DT05:p0",
+      "draft:DT06:p0",
+      "draft:DT07:p0",
+      "draft:DT08:p0",
+      "draft:DT09:p0",
+      "draft:DT10:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.1:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+      "draft:S08-security-trust-cctv-keyholding:Q1:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+      "draft:S12-grounds-hallowby-town:1:p0",
+      "draft:S12-grounds-hallowby-town:2:p0",
+      "draft:S12-grounds-hallowby-town:3:p0"
+    ],
+    "rows": 19,
+    "tag": "v1_k6"
+  },
+  "v2a_k6": {
+    "all": {
+      "a4_claims": 115,
+      "a4_uncited": 0,
+      "checker_claims": 120,
+      "drafts": 19,
+      "failures": [],
+      "flag_rate": 0.0417,
+      "flagged": 5,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 11
+    },
+    "demo": {
+      "a4_claims": 99,
+      "a4_uncited": 0,
+      "checker_claims": 100,
+      "drafts": 9,
+      "failures": [],
+      "flag_rate": 0.03,
+      "flagged": 3,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 2
+    },
+    "dev": {
+      "a4_claims": 16,
+      "a4_uncited": 0,
+      "checker_claims": 20,
+      "drafts": 10,
+      "failures": [],
+      "flag_rate": 0.1,
+      "flagged": 2,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 9
+    },
+    "errors": 0,
+    "items": [
+      "draft:DT01:p0",
+      "draft:DT02:p0",
+      "draft:DT03:p0",
+      "draft:DT04:p0",
+      "draft:DT05:p0",
+      "draft:DT06:p0",
+      "draft:DT07:p0",
+      "draft:DT08:p0",
+      "draft:DT09:p0",
+      "draft:DT10:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.1:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+      "draft:S08-security-trust-cctv-keyholding:Q1:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+      "draft:S12-grounds-hallowby-town:1:p0",
+      "draft:S12-grounds-hallowby-town:2:p0",
+      "draft:S12-grounds-hallowby-town:3:p0"
+    ],
+    "rows": 19,
+    "tag": "v2a_k6"
+  }
+}
