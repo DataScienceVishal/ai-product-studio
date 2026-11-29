@@ -1,6 +1,6 @@
 # EVAL: SME council tender drafting (template, T-193)
 
-Status: Configuration frozen (L1, T-219). Freeze commit: `4f91a5b` on main (merge of `p/sme-council-tender-drafting/T-219-freeze`, code at `3805b9e`); `eval.run.freeze_problems` refuses live E1-E4, R1 and R2 if any recorded value stops matching the code. No scored run has happened. After the freeze, any change is a dated amendment, never a silent edit.
+Status: Configuration frozen (L1, T-219). Freeze commit: `6687805` on main (the T-219-freeze branch commits landed linearly; code at `34c50b4`, tree identical to the reviewed and tested branch head plus the review file; full suite on that tree 1497 passed, 1 skipped, 0 failed); `eval.run.freeze_problems` refuses live E1-E4, R1 and R2 if any recorded value stops matching the code. No scored run has happened. After the freeze, any change is a dated amendment, never a silent edit.
 
 
 ## Run configuration (pre-registered; SPEC section 6, DESIGN 8.1)
