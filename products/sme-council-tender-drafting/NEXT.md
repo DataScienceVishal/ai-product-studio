@@ -1,3 +1,9 @@
+# STATUS (T-228, run dbbe, 2026-11-29) - E3/E4 scored, EVAL.md Results drafted
+
+- A8 0.633 (19/30) FAIL; A6a 40/40 PASS, false-flag rate 0.443 (58/131). Drivers eval/score_e3.py, eval/score_e4.py (run in a venv with requirements.txt + requirements-dev.txt + reportlab). Checker PASS reviews/T-228-checker.md.
+- EVAL.md Results section is a DRAFT: A5/A6c pending (Q-21 sheet), A8 human checklist eval/results/E3.human_checklist.csv, A9 pending (R2).
+- Next: R1/R2 recording (reseed demo first), Q-21 judging, then T-229 (A4/A8/false-flag diagnosis, prompt v2 under a dated amendment and new freeze).
+
 # STATUS (T-219 scored run, run b342, 2026-11-29) - E1-E4 live complete
 
 - E1 9/9, E2 45/45, E3 30/30, E4 20/20, 0 failures; scored spend $0.842 of $2.60 (total $1.758 of $6.00). Results and ledger committed per phase.
