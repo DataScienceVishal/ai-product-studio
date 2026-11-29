@@ -45,6 +45,9 @@ MAX_PER_TASK = 40
 DRAFT_PACK_STATES = ("drafting", "checking", "ready")  # the routes use the same set
 
 from . import cite as _cite
+# Legacy single-id pattern, kept ONLY because eval/score.py imports it (the pre-registered scorer; changing the scorer is a
+# separate dated EVAL.md amendment, T-229). App code must use cite.cited_ids / cite.CITE, never this.
+_CITE = re.compile(r"\[E-(\d+)\]")
 _GAP = re.compile(r"\[NEEDS FIRM INPUT:[^\]]*\]")
 
 
@@ -133,8 +136,7 @@ def count_words(text_: str) -> int:
     return sum(1 for w in _cite.strip_cites(text_).split() if any(c.isalnum() for c in w))
 
 
-_ABBREV = re.compile(r"(?:\b(?:Ltd|Plc|Inc|Co|Corp|No|Nos|Mr|Mrs|Ms|Dr|St|Ref|Approx|Est|vs|etc|incl|min|max)|\b(?:e\.g|eg|i\.e))\.$", re.I)
-_EXAMPLE = re.compile(r"\b(?:e\.g|eg|i\.e)\.$", re.I)  # "e.g. PPE", "eg. Ofsted": the word after it is never a new sentence (T-229)
+_ABBREV = re.compile(r"(?:\b(?:Ltd|Plc|Inc|Co|Corp|No|Nos|Mr|Mrs|Ms|Dr|St|Ref|Approx|Est|vs|etc|incl|min|max)|\b(?:e\.g|i\.e))\.$", re.I)
 
 
 def split_sentences(text_: str) -> list[str]:
@@ -144,9 +146,6 @@ def split_sentences(text_: str) -> list[str]:
         if not seg:
             continue
         if out and out[-1].count("[") > out[-1].count("]"):  # inside a [NEEDS FIRM INPUT: ...] marker
-            out[-1] += " " + seg
-            continue
-        if out and _EXAMPLE.search(out[-1]) and seg[:1].isalnum():  # "(e.g. PPE", "eg. cleaning"
             out[-1] += " " + seg
             continue
         if out and _ABBREV.search(out[-1]) and seg[:1].isalnum() and not seg[:1].isupper():  # "Ltd. and", "e.g. cleaning" (T-189 nit 10)
