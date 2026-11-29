@@ -1,6 +1,6 @@
 # T-239: claim-checker rule 3b (added purpose, mechanism, trigger, judgement), probe and offline replay
 
-Offline. No model call, no spend. `eval/results/**`, `eval/ledger.jsonl` and `eval/budget.json` are untouched. Code: `app/backend/app/tender/claimcheck.py` only (`added_purpose_missing`, one `elif` in `apply_rules`). Tests: `app/backend/tests/test_tender_claimcheck_t239.py` (16 positive/negative cases, all passing). Method as T-235: `eval/replay_checker.py` (`e4`, `e2`) with `RESULTS` pointed at `eval/results/L3`, new `apply_rules` against the recorded model claims and the full library passages; the L3 rows keep `model_verdict` and `model_quote`, so the rule side is exact.
+Offline. No model call, no spend. `eval/results/**`, `eval/ledger.jsonl` and `eval/budget.json` are untouched. Code: `app/backend/app/tender/claimcheck.py` only (`added_purpose_missing`, one `elif` in `apply_rules`). Tests: `app/backend/tests/test_tender_claimcheck_t239.py` (27 tests: 6 probes, 17 backed-cue negatives incl. inflected verbs, "not met" and "failure", 3 other positives and untouched cases, 1 timing bound; all passing). Review fixes (24ab8e0): stemmer made symmetric (ensures/ensure), trigger compared on its own outcome word, trigger regex linear; replay numbers unchanged. Method as T-235: `eval/replay_checker.py` (`e4`, `e2`) with `RESULTS` pointed at `eval/results/L3`, new `apply_rules` against the recorded model claims and the full library passages; the L3 rows keep `model_verdict` and `model_quote`, so the rule side is exact.
 
 ## Why this lever
 
@@ -43,7 +43,7 @@ Negative tests: each cue with the purpose in the passage ("to comply with COSHH 
 | False-flag rate, L3 E4 replay (bar 0.15) | 10/130 = 0.0769 | 10/130 = 0.0769 |
 | Flags, L3 E2 drafts (505 claims, 45 drafts) | 45 | 47 |
 | Drafts with zero flags, L3 E2 | 22 | 21 |
-| New flags among the 94 qa-yes rows of the L3 E2 sheet | n/a | 0 of 94 |
+| New flags among the 94 qa-yes cited rows (rows 1-100 of the sheet; the sheet has 111 yes in all, the other 17 are gap-marker rows that assert nothing) | n/a | 0 of 94 |
 
 The two new flags on L3 E2 drafts (a new rule 3b flag on a claim the model called supported):
 

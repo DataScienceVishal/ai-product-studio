@@ -393,24 +393,26 @@ _ADDED_CUES = (
     ("cue", re.compile(r"(?i)\b(?:feed|feeds|fed|feeding)\s+(?:in)?to\b")),
     ("cue", re.compile(r"(?i)\b(?:can|could|may|will|you\s+can|clients?\s+can)\s+(?:safely\s+|fully\s+)?(?:rely|depend|count)\s+(?:up)?on\b")),
     ("cue", re.compile(r"(?i)\b(?:key|main|principal|biggest|major)\s+risks?\b")),
-    ("cue", re.compile(r"(?i)\b(?:if|whenever|should)\s+(?:a|an|the|any)\s+(?:\w+\s+){0,2}?(?:target|kpi|sla|standard|deadline|threshold)s?"
-                       r"\s+(?:is|are|was|were|has\s+been|have\s+been)?\s*(?:missed|not\s+met|breached|exceeded|failed|fails)\b")),
+    ("cue", re.compile(r"(?i)\b(?:if|whenever|should)\s+(?:a|an|the|any)\s+(?:\w+\s+){0,2}?(?P<subj>target|kpi|sla|standard|deadline|threshold)s?"
+                       r"\s+(?:(?:is|are|was|were|has\s+been|have\s+been)\s+)?(?P<out>missed|not\s+met|breached|exceeded|failed|fails)\b")),
     ("passive", re.compile(r"(?i)\b(?P<s>(?:[\w'-]+\s+){1,3}?)(?:are|is|get|gets|be|then)\s+(?:then\s+)?reviewed\b")),
 )
 _SYNONYMS = {"rely": {"rely", "reliance", "reliant", "reliable", "depend", "dependable"},
              "feed": {"feed", "fed", "inform"},
              "risk": {"risk", "hazard", "threat"},
-             "miss": {"miss", "breach", "fail", "exceed"}}
+             "miss": {"miss"}, "breach": {"breach"}, "exceed": {"exceed"}, "fail": {"fail", "failure"}, "met": {"met", "meet"}}
+_OUTCOME_STEM = {"missed": "miss", "not met": "met", "breached": "breach", "exceeded": "exceed", "failed": "fail", "fails": "fail"}
 REVIEW_WINDOW = 30   # "<subject> is reviewed": the subject must stand within this many words before a form of "review" (T-239)
-_TRIGGER_SUBJECT = re.compile(r"(?i)target|kpi|sla|standard|deadline|threshold")
 
 
 def _stem(w: str) -> str:
+    """Light stemmer, the same on both sides: ensure, ensures, ensured, ensuring all give "ensur"; reduces and reduce give "reduc"."""
     w = w.casefold().replace("'s", "")
-    for suf in ("ing", "ied", "ies", "ed", "es", "s"):
-        if w.endswith(suf) and len(w) - len(suf) >= 3:
-            return w[:-len(suf)] + ("y" if suf in ("ied", "ies") else "")
-    return w
+    for suf in ("ing", "ied", "ies", "ed", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3 and not (suf == "s" and w.endswith("ss")):
+            w = w[:-len(suf)] + ("y" if suf in ("ied", "ies") else "")
+            break
+    return w[:-1] if w.endswith("e") and len(w) > 3 else w
 
 
 def _content_stems(text: str) -> list[str]:
@@ -428,11 +430,12 @@ def _cue_stems(match: re.Match, kind: str) -> list[str]:
         return ["rely"]
     if re.search(r"(?i)risk", m):
         return ["risk"]
-    return ["miss"] + [_stem(w) for w in _TRIGGER_SUBJECT.findall(m)]
+    g = match.groupdict()
+    return [_OUTCOME_STEM[re.sub(r"\s+", " ", g["out"].casefold())], _stem(g["subj"])]
 
 
 def _present(stem: str, have: set[str]) -> bool:
-    return stem in have or bool(_SYNONYMS.get(stem, set()) & have)
+    return stem in have or bool({_stem(x) for x in _SYNONYMS.get(stem, ())} & have)
 
 
 def added_purpose_missing(span: str, evidence: str) -> list[str]:

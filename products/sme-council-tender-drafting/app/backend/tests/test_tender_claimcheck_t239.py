@@ -112,3 +112,32 @@ def test_the_cue_words_alone_in_a_different_passage_do_not_back_the_claim():
     span = "Clients can rely on our key-holder response."
     out = run(f"{span} [E-18].", [claim(span, [18], "key-holders attend alarm activations within 30 minutes")], {18: E18})
     assert cc.blocking(out)
+
+
+# ---- review fixes (T-239 review CHANGES): inflected verbs, "not met", "failure", linear trigger regex ----
+INFLECTED = [
+    ("ensures", "Supervisors inspect weekly to ensure the specification is met.", "Supervisors inspect weekly, which ensures the specification is met."),
+    ("reduces", "We recycle to reduce waste.", "Recycling reduces waste."),
+    ("guarantees", "Our rota is built to guarantee cover.", "The rota guarantees cover on every shift."),
+    ("demonstrates", "Records are kept to demonstrate compliance.", "Our record demonstrates compliance."),
+    ("not-met", "If a KPI is not met we raise a corrective action.", "Where a KPI is not met we raise a corrective action."),
+    ("failure", "If a target fails we raise a corrective action.", "A target failure triggers a corrective action."),
+    ("breach", "If a deadline is breached we escalate.", "A deadline breach is escalated to the director."),
+]
+
+
+@pytest.mark.parametrize("iid,span,passage", INFLECTED, ids=[i[0] for i in INFLECTED])
+def test_inflected_forms_of_a_backed_cue_are_not_flagged(iid, span, passage):
+    assert cc.added_purpose_missing(span, passage) == []
+
+
+def test_not_met_against_a_passage_without_it_is_still_flagged():
+    assert cc.added_purpose_missing("If a KPI is not met we raise a corrective action.", "We raise a corrective action each quarter for any KPI.")
+
+
+def test_the_trigger_regex_is_linear_on_long_whitespace():
+    import time
+    span = "If the target" + " " * 20000 + "x"
+    t0 = time.perf_counter()
+    cc.added_purpose_missing(span, "target")
+    assert time.perf_counter() - t0 < 0.5
