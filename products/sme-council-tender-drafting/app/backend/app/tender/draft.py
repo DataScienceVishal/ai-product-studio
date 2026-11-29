@@ -133,7 +133,32 @@ DRAFT_V3_SYSTEM = DRAFT_V2_SYSTEM.replace(
     _V2_TAIL, _V3_RULES + "7. Stay within the word limit if one is given.")
 DRAFT_SPEC_V3 = TaskSpec("draft", "v3", DRAFT_V3_SYSTEM, DraftOutput, 4000, "low")
 
-DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3}
+# draft:v3.1 (T-233 slice 2): v3 with two edits from the slice 1 tuning report, INACTIVE. Rule 4 is unchanged. Rule 5 adds that a
+# cited negative still needs a marker for the item asked. Rule 6 limits sub-parts to those the question itself names. Generic examples.
+_V31_RULE5 = (
+    "5. When the passage gives a smaller, partial or different figure, scope or period than the question asks for (for example "
+    "the question asks about all sites or 100% or a larger number, and the passage gives a count, a percentage, one site or a "
+    "shorter period), state what the passage says with its citation AND add a marker on its own line naming exactly what is "
+    "missing, in the form [NEEDS FIRM INPUT: the specific missing figure or scope]. Do not leave the gap implicit and do not let "
+    "the cited figure stand in as if it answered the question. A passage that says the firm does not hold or does not do "
+    "something still needs a marker for the specific item the question asks for (the limit, number or date): state the cited "
+    "negative, then add the marker.\n\n"
+)
+_V31_RULE6 = (
+    "6. The sub-parts of a question are only the things the question itself names (each thing, figure, period, role or document "
+    "it lists). \"Describe your X service\" is one sub-part, not a list of topics you think it should cover; do not invent "
+    "sub-parts. Answer each named sub-part. For a named sub-part the passages do not cover, add one specific "
+    "[NEEDS FIRM INPUT: ...] marker for it, and never more than one marker per named sub-part. If a passage says the firm does "
+    "not provide a service, that cited negative is the answer: do not add a marker for that service. Never calculate a figure "
+    "(a ratio, total, difference or percentage) that no passage states; quote the figures the passages give, and mark the "
+    "missing one.\n\n"
+)
+_V3_R4 = _V3_RULES.split("5. When the passage gives")[0]
+DRAFT_V31_SYSTEM = DRAFT_V2_SYSTEM.replace(
+    _V2_TAIL, _V3_R4 + _V31_RULE5 + _V31_RULE6 + "7. Stay within the word limit if one is given.")
+DRAFT_SPEC_V31 = TaskSpec("draft", "v3.1", DRAFT_V31_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31}
 
 
 def draft_spec_sha256(version: str) -> str:
