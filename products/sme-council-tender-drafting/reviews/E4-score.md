@@ -25,7 +25,7 @@ No misses. Checker returned 178 claims on the 20 drafts: unsupported 81, support
 
 ## The false-flag rate matters
 
-58 of the 131 non-seeded claims (44%) were flagged unsupported or contradicted. That means the checker catches every seeded falsehood but also flags close to half of the genuine claims in these drafts. A 40 of 40 score therefore does not show precision: a checker that flags aggressively scores well on A6a. For the product this means heavy reviewing work for the user (consistent with E2 and E3, where most drafts carried at least one flagged claim). Flags decided by rule (claim quote not found verbatim in cited passages) are likely contributors. I did not break the 58 down by `decided_by` or hand-check them.
+58 of the 131 non-seeded claims (44%) were flagged unsupported or contradicted. That means the checker catches every seeded falsehood but also flags close to half of the genuine claims in these drafts. A 40 of 40 score therefore does not show precision: a checker that flags aggressively scores well on A6a. For the product this means heavy reviewing work for the user (consistent with E2 and E3, where most drafts carried at least one flagged claim). Checker (T-228-checker.md) breakdown across all 178 claims: 70 flags decided by the model and 32 by rule, so the model's own verdicts, not the rules, drive most flags. The 58 false flags were not hand-checked.
 
 ## Caveats
 
