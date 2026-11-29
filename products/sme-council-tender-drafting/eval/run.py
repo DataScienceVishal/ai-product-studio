@@ -33,6 +33,8 @@ DRY_LEDGER = HERE / "ledger.dry.jsonl"
 LIVE_LEDGER = HERE / "ledger.jsonl"
 DEMO_PACKS = 3
 LIVE_PHASES = frozenset({"T1", "T2", "T3"})       # the only phases that may call the model (T-219); E and R wait for L1
+GATED_PHASES = frozenset({"E1", "E2", "E3", "E4", "R1", "R2"})   # live only once freeze_problems() is empty (EVAL.md "Run configuration")
+EVAL_MD = PRODUCT / "EVAL.md"
 LIVE_ENV = ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT_MINI")
 LIVE_RETRIES = 2                                  # per call; backoff is the client's own (_pause). A 5xx is not billed; a post-send drop is charged worst case
 LIVE_TIMEOUT_SECONDS = 180.0                      # as the app's worker provider
@@ -333,7 +335,9 @@ def run_phase(phase: str, ctx: Context) -> dict:
     if phase not in PHASES:
         raise PhaseNotReady(f"unknown phase {phase!r}; known: {', '.join(PHASES)}")
     if phase not in LIVE_PHASES and (not ctx.dry or getattr(ctx.provider, "name", None) != "fake"):
-        raise PhaseNotReady(live_refusal(phase))        # defence in depth: no scored or recording phase can reach a real model
+        problems = current_freeze_problems() if phase in GATED_PHASES else ["phase is not a live phase"]
+        if problems:
+            raise PhaseNotReady(live_refusal(phase, problems))   # defence in depth: the same gate as main; no scored or recording phase reaches a real model before the freeze
     plan = build_plan(phase, ctx)
     if PHASES[phase].group == "scored":
         preflight_scored(ctx.ledger, phase, [(n, p.worst_usd) for n, p in PHASES.items() if p.group == "scored"])
@@ -420,15 +424,87 @@ def _run_plan(phase: str, ctx: Context, plan: list[Item], path: Path, done: set,
 # ---------- run configuration (EVAL.md) ----------
 
 def run_configuration() -> dict:
-    from app.tender import claimcheck as cc, draft as dr, extract as ex
+    from app.tender import claimcheck as cc, draft as dr, evidence as ev, extract as ex
     specs = [ex.EXTRACT_SPEC, dr.DRAFT_SPEC, dr.SHORTEN_SPEC]
     prompts = {f"{s.name}:{s.prompt_version}": {"sha256": hashlib.sha256(s.system.encode()).hexdigest(), "effort": s.effort,
                                                "output_cap": s.max_output_tokens} for s in specs}
     cfg = load_budget_config()
     return {"model": cfg.model, "approved_by": cfg.approved_by, "total_cap_usd": cfg.total_cap, "group_caps_usd": cfg.group_caps,
-            "reasoning_headroom": cfg.headroom, "prompts": prompts, "claimcheck_prompt": {f"{cc.CLAIMCHECK_SPEC.name}:{cc.CLAIMCHECK_SPEC.prompt_version}": {
+            "reasoning_headroom": cfg.headroom, "chunk_pages": ex.CHUNK_PAGES, "overlap_pages": ex.OVERLAP_PAGES,
+            "retrieval_floor": dr.RETRIEVAL_FLOOR, "prf_enabled": ev.PRF_ENABLED, "prompts": prompts, "claimcheck_prompt": {f"{cc.CLAIMCHECK_SPEC.name}:{cc.CLAIMCHECK_SPEC.prompt_version}": {
                 "sha256": hashlib.sha256(cc.CLAIMCHECK_SPEC.system.encode()).hexdigest(), "effort": cc.CLAIMCHECK_SPEC.effort,
                 "output_cap": cc.CLAIMCHECK_SPEC.max_output_tokens}}}
+
+
+# ---------- L1 freeze gate (T-219 freeze) ----------
+# Live E1-E4, R1, R2 are allowed only when EVAL.md's "Run configuration" table records the code's actual configuration.
+# Machine-readable form: `key=value` tokens inside the value cell of these rows (prose around them is ignored):
+#   Effort and output cap per task | extract:v3=low/<cap> draft:v1=low/<cap> draft:v1-shorten=low/<cap> claimcheck:v2=low/<cap>
+#   Prompt SHA-256                 | extract:v3=<64 hex> draft:v1=<64 hex> draft:v1-shorten=<64 hex> claimcheck:v2=<64 hex>
+#   Retrieval                      | RETRIEVAL_FLOOR=0 PRF_ENABLED=True
+#   Chunk size and overlap         | CHUNK_PAGES=5 OVERLAP_PAGES=1
+# (keys are `<spec name>:<prompt version>` exactly as `python -m eval.run config` prints them). Any cell holding the word TBD fails.
+_TOKEN = re.compile(r"(?<![\w:.-])([A-Za-z_][\w:.-]*)=([^\s`;,|]+)")
+
+
+def _config_rows(eval_md_text: str) -> dict[str, str]:
+    rows: dict[str, str] = {}
+    in_section = False
+    for line in eval_md_text.splitlines():
+        if line.startswith("## "):
+            in_section = line.startswith("## Run configuration")
+            continue
+        if in_section and line.startswith("|"):
+            cells = line.strip().strip("|").split("|", 1)
+            if len(cells) == 2:
+                rows[cells[0].strip()] = cells[1].strip()
+    return rows
+
+
+def freeze_problems(eval_md_text: str, config: dict | None = None) -> list[str]:
+    """Why a live E/R run is not allowed yet: [] means the EVAL.md Run configuration matches the code (see the format above)."""
+    config = run_configuration() if config is None else config
+    rows = _config_rows(eval_md_text)
+    if not rows:
+        return ["EVAL.md has no 'Run configuration' table"]
+    problems = [f"row '{k}' still says TBD" for k, v in rows.items() if re.search(r"\bTBD\b", v) or re.search(r"\bTBD\b", k)]
+    specs = {**config["prompts"], **config["claimcheck_prompt"]}
+
+    def tokens(label: str) -> dict[str, str]:
+        cell = next((v for k, v in rows.items() if k == label or k.startswith(label)), None)
+        if cell is None:
+            problems.append(f"row '{label}' is missing")
+            return {}
+        return {m.group(1): m.group(2).rstrip(".") for m in _TOKEN.finditer(cell)}
+
+    def check(label: str, want: dict[str, str], eq: Callable[[str, str], bool] = lambda a, b: a == b) -> None:
+        got = tokens(label)
+        for key, val in want.items():
+            if key not in got:
+                problems.append(f"row '{label}': {key}=... not recorded (expected {key}={val})")
+            elif got[key].upper() != "TBD" and not eq(got[key], val):
+                problems.append(f"row '{label}': {key}={got[key]} but the code has {val}")
+
+    check("Prompt SHA-256", {k: v["sha256"] for k, v in specs.items()}, lambda a, b: a.lower() == b)
+    check("Effort and output cap per task", {k: f"{v['effort']}/{v['output_cap']}" for k, v in specs.items()})
+    check("Retrieval", {"RETRIEVAL_FLOOR": str(config["retrieval_floor"]), "PRF_ENABLED": str(config["prf_enabled"])},
+          lambda a, b: (a.lower() == b.lower()) if b in ("True", "False") else _same_float(a, b))
+    check("Chunk size and overlap", {"CHUNK_PAGES": str(config["chunk_pages"]), "OVERLAP_PAGES": str(config["overlap_pages"])})
+    return problems
+
+
+def _same_float(a: str, b: str) -> bool:
+    try:
+        return float(a) == float(b)
+    except ValueError:
+        return False
+
+
+def current_freeze_problems() -> list[str]:
+    try:
+        return freeze_problems(EVAL_MD.read_text(encoding="utf-8"))
+    except OSError as e:
+        return [f"cannot read {EVAL_MD}: {e}"]
 
 
 def retrieval_diagnostic(sessions, tenant_id, labels: dict, k: int = 8, labels_sha256: str | None = None) -> dict:
@@ -457,11 +533,33 @@ def retrieval_diagnostic(sessions, tenant_id, labels: dict, k: int = 8, labels_s
     return res
 
 
+def retrieval_by_prf(sessions, tenant_id, labels: dict, prf: str, labels_sha256: str, k: int = 8) -> dict:
+    """prf 'current' keeps evidence.PRF_ENABLED as coded (the plain diagnostic block); 'on'/'off' force it for one block; 'both'
+    returns {labels_sha256, prf_on, prf_off}. The module flag is restored afterwards. No model call."""
+    from app.tender import evidence as ev
+    if prf == "current":
+        return retrieval_diagnostic(sessions, tenant_id, labels, k=k, labels_sha256=labels_sha256)
+    saved = ev.PRF_ENABLED
+    blocks: dict[str, dict] = {}
+    try:
+        for name, flag in (("prf_on", True), ("prf_off", False)):
+            if prf == "both" or prf == name[4:]:
+                ev.PRF_ENABLED = flag
+                blocks[name] = retrieval_diagnostic(sessions, tenant_id, labels, k=k, labels_sha256=labels_sha256)
+                blocks[name]["prf_enabled"] = flag
+    finally:
+        ev.PRF_ENABLED = saved
+    return {"labels_sha256": labels_sha256, **blocks}
+
+
 # ---------- live mode (T-219: tuning phases only) ----------
 
-def live_refusal(phase: str) -> str:
-    return (f"phase {phase} may not run live: only {', '.join(sorted(LIVE_PHASES))} (tuning) may call the model now. "
-            f"E1-E4, R1 and R2 wait for the L1 configuration freeze (EVAL.md TBD rows filled and committed).")
+def live_refusal(phase: str, problems: list[str] | None = None) -> str:
+    msg = (f"phase {phase} may not run live: only {', '.join(sorted(LIVE_PHASES))} (tuning) may call the model until the L1 "
+           f"configuration freeze (EVAL.md Run configuration filled, matching `python -m eval.run config`, and committed).")
+    if problems:
+        msg += " Freeze problems: " + "; ".join(problems)
+    return msg
 
 
 def missing_live_env(env=None) -> list[str]:
@@ -516,10 +614,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("phase", help="E1..E4, T1..T3, R1, R2, 'config', or 'retrieval' (Recall@8 diagnostic, no model call)")
     ap.add_argument("--live", action="store_true", help="call the real model: tuning phases T1-T3 only, through the ledger")
     ap.add_argument("--allow-remote-db", action="store_true", help="allow a DATABASE_URL whose host is not local")
+    ap.add_argument("--labels", help="retrieval only: a label file (format of eval/keys/retrieval_labels.json) to score instead of the default")
+    ap.add_argument("--prf", choices=("current", "on", "off", "both"), default="current",
+                    help="retrieval only: score with PRF_ENABLED as coded, forced on or off, or both in one run (default current)")
+    ap.add_argument("--out", help="retrieval only: results file (default eval/results/retrieval.json, or retrieval_heldout.json with --labels)")
     args = ap.parse_args(argv)
     if args.live and args.phase not in LIVE_PHASES:
-        print(f"eval.run: {live_refusal(args.phase)}", file=sys.stderr)
-        return 3
+        problems = current_freeze_problems() if args.phase in GATED_PHASES else ["phase is not a live phase"]
+        if problems:
+            print(f"eval.run: {live_refusal(args.phase, problems)}", file=sys.stderr)
+            return 3
     if args.live:
         missing = missing_live_env()
         if missing:
@@ -528,7 +632,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.phase == "config":
         print(json.dumps(run_configuration(), indent=2))
         return 0
-    labels_path = KEYS_DIR / "retrieval_labels.json"
+    labels_path = Path(args.labels) if args.labels else KEYS_DIR / "retrieval_labels.json"
     if args.phase == "retrieval" and not labels_path.is_file():
         print(f"eval.run: not ready: retrieval labels not found at {labels_path} (written by qa)", file=sys.stderr)
         return 4
@@ -554,10 +658,11 @@ def main(argv: list[str] | None = None) -> int:
         return 4
     if args.phase == "retrieval":
         raw = labels_path.read_bytes()
-        res = retrieval_diagnostic(sessions, tenant_id, json.loads(raw.decode("utf-8")), labels_sha256=hashlib.sha256(raw).hexdigest())
-        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+        res = retrieval_by_prf(sessions, tenant_id, json.loads(raw.decode("utf-8")), args.prf, hashlib.sha256(raw).hexdigest())
+        out = Path(args.out) if args.out else RESULTS_DIR / ("retrieval_heldout.json" if args.labels else "retrieval.json")
+        out.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(res, indent=2, sort_keys=True)
-        (RESULTS_DIR / "retrieval.json").write_text(text + "\n", encoding="utf-8")
+        out.write_text(text + "\n", encoding="utf-8")
         print(text)
         return 0
     provider = build_live_provider() if args.live else ScriptedFakeAI()
