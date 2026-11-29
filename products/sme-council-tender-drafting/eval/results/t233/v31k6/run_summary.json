@@ -1,0 +1,15 @@
+{
+  "phase": "T4",
+  "planned": 19,
+  "ran": 18,
+  "failed": 0,
+  "skipped": 0,
+  "stopped": "T-229 task cap $0.45: $0.4335 used + worst case $0.0184; call refused",
+  "dry_run": false,
+  "wall_seconds": 328.42,
+  "reseed_required": "the demo tenant's ai_cache was cleared (it held the recorded demo cache): re-run `python -m eval.seed` before any demo",
+  "tag": "v31k6",
+  "spec": "v3.1",
+  "k": 6,
+  "spent_this_task_usd": 0.4335
+}
