@@ -702,3 +702,6 @@ scored_l3 cap 1.50 -> 1.25 (its L3 phases are done, $0.583 spent, so $0.667 head
 
 ## 2026-11-29T19:46Z run 6ec2: T-234 keep draft:v2, v3.2 stays inactive
 One live T5 run ($0.1022; tuning_v32 $0.148 left; eval total $3.907 of $6.00): dev markers v2 7/9, v3.1 8/9, v3.2 8/9 (inside noise), flag rate 0.050/0.049/0.071, DT10 (the one partial-figure probe) still answered without a marker. Reviewer PASS on the code and numbers but notes the new rules mostly restate existing text. Merged as a record (prompt inactive, budget re-split, ledger rows). Next try is T-236 (v3.3 rewrite, dev-only probes). The demo gate stays shut on A6c 6 and A8 0.767. Reversible.
+
+## 2026-11-29T20:22Z run e8a6: Q-21 defaulted to A
+Inbox pull at 20:19Z returned 0 new messages; Q-21's 12-hour default fell at 20:05Z. A applies: the A5/A6c sheets stay "qa-judged", relabelled "qa-judged, owner spot-checked" only after Vishal checks 20 rows (still open, ~15 min). Nothing else changes: L2 and L3 results already used the A basis. Reversible if he later picks B or C.
