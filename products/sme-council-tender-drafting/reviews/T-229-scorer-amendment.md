@@ -13,4 +13,4 @@ Bar 0.95: still below it. The diagnosis estimate was 0.869 (438/504); the differ
 
 Changes: shared parser for citations, heading lines (never claim-shaped lines) dropped before splitting, marker-only lines always exempt, `eg.`/`e.g.` no split in `split_sentences`, `draft._CITE` removed. Tests: `app/backend/tests/test_tender_score_t229.py`.
 
-After reviewer C1 (claim-shaped lines are never headings) the replay figure is unchanged: 438/501 = 0.874.
+After reviewer C1 (claim-shaped lines are never headings) the replay figure is unchanged: 438/501 = 0.874. After the re-review C1 widening (lead words we/our/us/all/staff/each/every, we/us anywhere, `fact_triggers`) it is still 438/501 = 0.874 with 55 exempt.

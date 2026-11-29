@@ -48,7 +48,7 @@ def test_scorer_no_longer_uses_the_legacy_single_id_regex():
 
 # fix 2: heading lines
 def test_heading_is_not_merged_with_the_next_bullet():
-    text = "Our approach\n- We clean forty schools [E-1].\n- We hold ISO 9001 [E-2]."
+    text = "Health and safety\n- We clean forty schools [E-1].\n- We hold ISO 9001 [E-2]."
     claims, _ = SC.split_claims(text)
     assert claims == ["- We clean forty schools [E-1].", "- We hold ISO 9001 [E-2]."]
     assert _a4(text)["score"] == 1.0
@@ -80,8 +80,8 @@ def test_not_a_heading(line):
 
 
 def test_a_heading_needs_a_following_line():
-    assert SC._is_heading("Our approach", followed=True)
-    assert not SC._is_heading("Our approach", followed=False)
+    assert SC._is_heading("Health and safety", followed=True)
+    assert not SC._is_heading("Health and safety", followed=False)
     claims, _ = SC.split_claims("We employ 250 staff")      # a single unpunctuated line stays a claim
     assert claims == ["We employ 250 staff"]
 
@@ -151,6 +151,8 @@ def test_a_real_sentence_end_still_splits_and_abbreviations_unchanged():
 @pytest.mark.parametrize("line", [
     "We employ 250 staff", "We hold ISO 9001 and employ", "Our supervisors are DBS checked", "Staff turnover is below 20 percent",
     "No incidents in five years", "All operatives are vetted", "Non-chemical methods we will use",
+    "Our approach", "Our team cleans schools daily", "Staff wear full PPE on every site", "Cyber Essentials Plus holder",
+    "Each site has a supervisor", "Contact us",
 ])
 def test_claim_shaped_line_is_not_a_heading(line):
     assert not SC._is_heading(line, followed=True)
@@ -168,3 +170,20 @@ def test_unpunctuated_fact_before_a_marker_still_fails_a4():
 def test_line_inside_an_open_multi_line_marker_is_not_a_heading():
     claims, exempt = SC.split_claims("We clean schools [E-1].\n[NEEDS FIRM INPUT: insurer\nname and policy]")
     assert claims == ["We clean schools [E-1]."] and len(exempt) == 1
+
+
+# T-229 re-review C1: lead word and fact-trigger rules (any verb, no verb)
+@pytest.mark.parametrize("line", ["Our team cleans schools daily", "Staff wear full PPE on every site", "Cyber Essentials Plus holder"])
+def test_uncited_fact_line_above_a_marker_is_a_failing_claim_not_a_heading(line):
+    text = f"{line}\n- [NEEDS FIRM INPUT: x]"
+    claims, exempt = SC.split_claims(text)
+    assert len(claims) == 1 and line in claims[0], text
+    r = _a4(text)
+    assert r["claims"] >= 1 and r["resolved"] == 0
+
+
+def test_genuine_heading_above_cited_prose_is_still_a_heading():
+    for h in ("Health and safety", "Key personnel", "Social value commitments"):
+        assert SC._is_heading(h, followed=True)
+    claims, _ = SC.split_claims("Health and safety\nOur manager has 20 years experience [E-3].")
+    assert claims == ["Our manager has 20 years experience [E-3]."]

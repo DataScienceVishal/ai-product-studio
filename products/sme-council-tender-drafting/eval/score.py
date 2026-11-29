@@ -250,21 +250,27 @@ _BULLET = re.compile(r"^\s*(?:[-*\u2022\u2013]\s|\d+[.)]\s)")
 _TERMINAL = re.compile(r"[.!?:;]\s*$")
 
 
-# "we", "I", or "our <noun> <verb>" ("Our supervisors are ..."); a bare "Our approach" is a heading.
+# "we", "I", or "our <noun> <verb>" ("Our supervisors are ..."), plus (T-229 re-review C1) any line that opens with a
+# we/our/us/all/staff/each/every lead word or has we/us anywhere, whatever the verb ("Our team cleans schools daily").
 _FIRST_PERSON = re.compile(r"\b(?:we|i)\b|\b(?:our|my)\s+\w+(?:\s+\w+)?\s+(?:are|is|have|has|hold|holds|will|do|does|never|always|can|must)\b", re.I)
+_LEAD_WORD = re.compile(r"^\s*(?:we|our|us|all|staff|each|every)\b|\b(?:we|us)\b", re.I)
 
 
 def _claim_shaped(t: str) -> bool:
     """A line that states a fact is never a heading, even with no full stop: first person (we, our), a digit, a number word,
-    a negation or a claim word (T-229 review C1). So "We employ 250 staff" stays a claim and still needs its citation."""
+    a negation, a claim word, a lead word (we/our/us/all/staff/each/every at the start, or we/us anywhere) or an app fact
+    trigger (T-229 review C1). So "We employ 250 staff", "Our team cleans schools daily" and "Cyber Essentials Plus holder"
+    stay claims and still need their citation."""
+    from app.tender.claimcheck import fact_triggers
     words = _norm(t).split()
-    return (bool(_FIRST_PERSON.search(t)) or any(ch.isdigit() for ch in t)
+    return (bool(_FIRST_PERSON.search(t)) or bool(_LEAD_WORD.search(t)) or bool(fact_triggers(t, 0, len(t))) or any(ch.isdigit() for ch in t)
             or any(w in NUMBER_WORDS or w in NEGATIONS or w in CLAIM_WORDS for w in words) or bool(_NEG_RAW.search(t)))
 
 
 def _is_heading(line: str, followed: bool) -> bool:
     """T-229 amendment (fix 2): a heading is a line that heads something (a non-blank line follows), is not a bullet, has no
-    terminal punctuation (. ! ? : ;), no citation, no gap marker, and at most HEADING_MAX_WORDS words."""
+    terminal punctuation (. ! ? : ;), no citation, no gap marker, no unclosed "[", at most HEADING_MAX_WORDS words, and is
+    not claim-shaped (see _claim_shaped: first person or lead word, digit, number word, negation, claim word, app fact trigger)."""
     t = line.strip()
     return (followed and bool(t) and not _BULLET.match(t) and not _TERMINAL.search(t) and not _cite.CITE.search(t)
             and not _GAP.search(t) and t.count("[") <= t.count("]") and len(t.split()) <= HEADING_MAX_WORDS
