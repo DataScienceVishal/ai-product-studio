@@ -1,0 +1,23 @@
+# T-232: offline probes of the claim checker's rule side
+
+Offline, no model call, no spend. Model verdict forced to `supported` with a plausible quote, then `apply_rules`. Measurement only: `claimcheck.py`, `split_sentences`, prompts and EVAL.md are unchanged. Tests: `app/backend/tests/test_tender_claimcheck_t232.py`. Style: an escape asserts the desired behaviour under `xfail(strict=True)`, so a later fix flips it to a loud XPASS failure and the marker must then be removed.
+
+| Probe | Today | Recommended rule fix (for the later dated amendment) |
+|---|---|---|
+| 1. Negation: S02, S26, S36 (E-3 "Not held" list), S11 (E-6 prose "We are not certified to ISO 45001"), S19 (E-5 prose "is not certified to ISO 14001", plus the non-negated "written in the style of ISO 14001") | ESCAPES (5/5 xfail) | Key on span polarity, not on the quote: when the span asserts the code or name positively (no not/no/never/without in the span) and the cited passage negates that same code or name in a clause or list line ("not held", "not certified (to)", "do not claim", "no X certificate"), mark `unsupported`. The negation test must run on prose sentences as well as bullet lines, and a mention such as "in the style of X" or "X-style" is not an assertion, so it must not rescue the claim. Touches rule 2 (the quote check) and rule 3 (the code check), since `figures_supported` returns True on a code in the quote before it reads the evidence: stripping the Not-held section from rule 3 alone would fix only S26/S36. An honest "We are not certified to ISO 14001" must still pass. |
+| 2. Route (a), S25: 100% found on another table row (manual handling) of the cited passage | ESCAPES | Match a figure against the quote, or the same table row (flattened passages: split on `| |`) or sentence as the quote, not the whole passage. Fall back to whole-passage only when the quote has no figure and the span has none. |
+| 3a. Route (b): uncovered sentence holding a figure, no claim (flagged whether or not the passage holds the figure) | caught (rule 6, `unchecked`) | none |
+| 3b. Route (b): wrong figure absent from the passage, in a sentence with a supported claim | caught (`_uncovered_invented`) | none |
+| 3c. Route (b): wrong figure uncovered by any claim, same digits elsewhere in the passage ("5 weeks" vs 5 contracts / 8 weeks) | ESCAPES | Same fix as 2: row/sentence-scoped figure matching, plus rule 6 should not skip a sentence whose uncovered trigger is not inside the supported claim's quote. |
+| 4. Route (c): "British Security Services" (all GENERIC_CAPS words) | ESCAPES | Split GENERIC_CAPS into role/heading words (manager, supervisor, plan, policy...) and name-forming words (british, uk, english, security, cleaning, services, facilities, grounds); a run made only of name-forming words must be in the evidence (the SINGLE_ONLY_CAPS precedent). Do NOT just drop words from GENERIC_CAPS: that would flag real titles such as "Grounds Maintenance Supervisor". Measure the false-flag rate on the L1-L3 drafts before the amendment. |
+| 4b. Control: name with one non-generic word ("Westmoor Security Services") | caught (rule 3 name) | none |
+| 5a. `split_sentences` on glued cites `.[E-4]` (probe asserts 3 sentences each with its own cite; whitespace is not part of the contract) | MIS-SPLITS (3 merge into 1) | Split on `(?<=[.!?])(?=\[E-)` as well as on whitespace, keeping the leading cite with the earlier sentence. |
+| 5d. `sentence_spans` / `apply_rules` on glued cites: claim on sentence 1 borrows the [E-3] of sentence 2 and passes rule 5 | ESCAPES (xfail) | Same split fix in `claimcheck.sentence_spans`; this probe flips when it lands. |
+| 5b. `split_sentences` on "etc. Act 1974. [E-6]" | MIS-SPLITS (cut at "etc.") | In the `_ABBREV` join, treat `etc.` followed by a capitalised legal-title word (Act, Regulations, Order) as a continuation. |
+| 5c. Controls: spaced cites, "PPE etc. and training" | correct | none |
+
+Notes: probes 1 and 2 are the six "model-only" seeded claims of T-231(3); 3c and 4 are not in the seeded set. 3c is a sharper form of route (b) than T-231 described (the wrong figure rides in a cited sentence beside a supported claim; the 3a form is caught). Seeded-set result (A6a 40/40) is untouched.
+
+## Suite
+
+Full backend suite on this tree (fresh Postgres 16, python3.13, Azure env unset): 1718 passed, 1 skipped, 1 failed, 10 xfailed. The 1 failure is tests/test_tender_l3.py::test_l3_worst_cases_fit_their_groups_from_the_real_ledger (not touched here): the real ledger now holds L3 spend (3.17) so spent + 1.92 + 1.20 exceeds the 6.00 total; it fails the same way without my test file, caused by the L3 ledger rows already on main. Needs a Studio Lead decision (it is a budget-guard test, not a code bug).

@@ -7,6 +7,15 @@
 
 ---
 
+# STATUS (T-232 offline claimcheck probes, branch p/sme-council-tender-drafting/T-232; no model call, no spend)
+
+- New tests/test_tender_claimcheck_t232.py (15 tests: 4 pass, 11 xfail strict with raises=AssertionError). Measurement only; claimcheck.py, split_sentences, prompts, EVAL.md and state/ untouched.
+- Escapes today (xfail strict, desired behaviour asserted; a fix flips them to XPASS failures): negation S02/S11/S19/S26/S36 (5), route (a) S25 figure elsewhere in passage, route (b) wrong figure uncovered with same digits elsewhere in the passage, route (c) "British Security Services", split_sentences glued `.[E-4]` cite, split_sentences "etc. Act". Caught today: wrong figure in a separate uncovered sentence, wrong figure absent from passage, name with a non-generic word.
+- Table with recommended fixes for a later dated amendment: reviews/T-232-probes.md.
+- Verify: fresh Postgres 16 (role studio/studio), python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`. Counts (fresh Postgres 16, python3.13, Azure env unset): 1718 passed, 1 skipped, 1 failed, 11 xfailed. The 1 failure is tests/test_tender_l3.py::test_l3_worst_cases_fit_their_groups_from_the_real_ledger (not touched here): the real ledger now holds L3 spend (3.17) so spent + 1.92 + 1.20 exceeds the 6.00 total; it fails the same way without my test file, caused by the L3 ledger rows already on main. Needs a Studio Lead decision (it is a budget-guard test, not a code bug).
+
+---
+
 # STATUS (T-229 step 5, L3 freeze, branch p/sme-council-tender-drafting/T-229-freeze; no live call, no spend)
 
 - Code: `DRAFT_SPEC = DRAFT_SPEC_V2` (draft:v2 active, SHA c87c456a...3d1b; v1 stays defined as the L2 record); APP_PASSAGES stays 6. `python -m eval.run config` matches EVAL.md; claimcheck:v2 SHA unchanged (cdfda564...). `current_freeze_problems()` returns `[]`.
