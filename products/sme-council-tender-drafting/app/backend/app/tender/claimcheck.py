@@ -10,6 +10,9 @@ Rules applied by `apply_rules` (pure, no model, no database):
      of the passages this claim cites, not only the quote, T-230), else `unsupported`; every proper name (a run of capitalised
      words) must be there too unless it is a common role title or generic heading, matched case-insensitively; and the quote
      must be big enough (see `quote_big_enough`), else `unsupported`;
+  3b. (T-239) a clause that adds a purpose ("to comply with X", "in order to", "so that", "to ensure"), a mechanism ("feed into"),
+     a trigger ("if a target is missed"), a judgement ("key risks", "can rely on") or a passive review ("incidents are reviewed")
+     is `unsupported` when the words of that clause are not in the cited passages (stems, see `added_purpose_missing`);
   4. a citation outside the retrieved set, or one whose passage is not available (removed), gives `unsupported`;
   5. a factual claim whose own sentence carries no [E-n] marker is `unsupported` (ids the model cites from elsewhere in the
      draft do not count, and a repeated sentence is judged on its own marker, never on another occurrence's verdict);
@@ -375,6 +378,87 @@ def negated_by_evidence(span: str, evidence: str) -> bool:
     return any(_negates(seg, a, b) for kind, key, _ in targets for seg in segs for a, b in _hits(kind, key, seg))
 
 
+# ---- T-239: an added purpose, mechanism, trigger or interpretation. A claim can copy every figure right and still add a reason
+# ("to comply with COSHH requirements"), a mechanism ("feed into management review"), a trigger ("if a target is missed") or a
+# judgement ("key risks", "can rely on") that the cited passage never states. Narrow on purpose: only these cues, only the words
+# of the cue's own clause, and only when a stem of those words is in none of the cited passages. ----
+_PURPOSE_VERB = (r"comply\s+with|ensure|meet|satisfy|demonstrate|guarantee|prevent|reduce|protect|safeguard|assure|"
+                 r"maintain\s+compliance\s+with")
+# (kind, regex). "clause": the cue and the words after it (to the end of the clause) must all be in the evidence; "cue": only
+# the cue's own words; "passive": "<subject> is/are reviewed": the subject must stand before a form of "review".
+_ADDED_CUES = (
+    ("clause", re.compile(r"(?i)\bin\s+order\s+to\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("clause", re.compile(r"(?i)\bso\s+that\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("clause", re.compile(r"(?i)\bto\s+(?P<v>" + _PURPOSE_VERB + r")\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("cue", re.compile(r"(?i)\b(?:feed|feeds|fed|feeding)\s+(?:in)?to\b")),
+    ("cue", re.compile(r"(?i)\b(?:can|could|may|will|you\s+can|clients?\s+can)\s+(?:safely\s+|fully\s+)?(?:rely|depend|count)\s+(?:up)?on\b")),
+    ("cue", re.compile(r"(?i)\b(?:key|main|principal|biggest|major)\s+risks?\b")),
+    ("cue", re.compile(r"(?i)\b(?:if|whenever|should)\s+(?:a|an|the|any)\s+(?:\w+\s+){0,2}?(?P<subj>target|kpi|sla|standard|deadline|threshold)s?"
+                       r"\s+(?:(?:is|are|was|were|has\s+been|have\s+been)\s+)?(?P<out>missed|not\s+met|breached|exceeded|failed|fails)\b")),
+    ("passive", re.compile(r"(?i)\b(?P<s>(?:[\w'-]+\s+){1,3}?)(?:are|is|get|gets|be|then)\s+(?:then\s+)?reviewed\b")),
+)
+_SYNONYMS = {"rely": {"rely", "reliance", "reliant", "reliable", "depend", "dependable"},
+             "feed": {"feed", "fed", "inform"},
+             "risk": {"risk", "hazard", "threat"},
+             "miss": {"miss"}, "breach": {"breach"}, "exceed": {"exceed"}, "fail": {"fail", "failure"}, "met": {"met", "meet"}}
+_OUTCOME_STEM = {"missed": "miss", "not met": "met", "breached": "breach", "exceeded": "exceed", "failed": "fail", "fails": "fail"}
+REVIEW_WINDOW = 30   # "<subject> is reviewed": the subject must stand within this many words before a form of "review" (T-239)
+
+
+def _stem(w: str) -> str:
+    """Light stemmer, the same on both sides: ensure, ensures, ensured, ensuring all give "ensur"; reduces and reduce give "reduc"."""
+    w = w.casefold().replace("'s", "")
+    for suf in ("ing", "ied", "ies", "ed", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3 and not (suf == "s" and w.endswith("ss")):
+            w = w[:-len(suf)] + ("y" if suf in ("ied", "ies") else "")
+            break
+    return w[:-1] if w.endswith("e") and len(w) > 3 else w
+
+
+def _content_stems(text: str) -> list[str]:
+    return [_stem(w) for w in match_tokens(text) if w.casefold() not in _STOP and len(w) > 1 and not re.fullmatch(r"[\d£%.,]+", w)]
+
+
+def _cue_stems(match: re.Match, kind: str) -> list[str]:
+    """The stems that must be in the evidence for the cue to be backed."""
+    if kind == "clause":
+        return _content_stems((match.groupdict().get("v") or "") + " " + (match.group("c") or ""))
+    m = match.group(0)
+    if re.search(r"(?i)feed|fed", m):
+        return ["feed"]
+    if re.search(r"(?i)rely|depend|count", m):
+        return ["rely"]
+    if re.search(r"(?i)risk", m):
+        return ["risk"]
+    g = match.groupdict()
+    return [_OUTCOME_STEM[re.sub(r"\s+", " ", g["out"].casefold())], _stem(g["subj"])]
+
+
+def _present(stem: str, have: set[str]) -> bool:
+    return stem in have or bool({_stem(x) for x in _SYNONYMS.get(stem, ())} & have)
+
+
+def added_purpose_missing(span: str, evidence: str) -> list[str]:
+    """Cues of the span (purpose, mechanism, trigger, interpretation) whose words the evidence does not hold. Empty when every
+    cue is backed. `evidence` is the joined cited passages."""
+    text = _cite.strip_cites(strip_marks(span)).replace("*", "").replace("_", " ")
+    toks = [_stem(w) for w in match_tokens(evidence)]
+    have = set(toks)
+    out = []
+    for kind, rx in _ADDED_CUES:
+        for m in rx.finditer(text):
+            if kind == "passive":
+                subj = [s for s in _content_stems(m.group("s"))][-1:]
+                pos = [i for i, t in enumerate(toks) if t == "review"]
+                if subj and not any(subj[0] in toks[max(0, i - REVIEW_WINDOW):i] for i in pos):
+                    out.append(m.group(0).strip())
+                continue
+            missing = [s for s in _cue_stems(m, kind) if not _present(s, have)]
+            if missing:
+                out.append(m.group(0).strip())
+    return out
+
+
 def sentence_spans(text: str) -> list[tuple[int, int]]:
     """(start, end) of each sentence in `text`. A [NEEDS FIRM INPUT: ...] marker stays whole, and a citation that follows a
     full stop stays with the sentence before it."""
@@ -506,6 +590,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):
                 verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
+            elif added_purpose_missing(span, evidence):
+                verdict, reason, by = "unsupported", "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state.", "rule"  # 3b (T-239)
             elif not quote_big_enough(span, quote):
                 verdict, reason, by = "unsupported", "The quoted evidence is too short to support the claim.", "rule"  # 3
         elif not cited and factual and verdict != "contradicted":
