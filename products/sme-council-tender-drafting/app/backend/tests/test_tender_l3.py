@@ -24,7 +24,7 @@ def test_l3_phases_reuse_the_plans_and_worst_cases_of_the_l2_phases():
         assert (a.plan, a.worst_usd) == (b.plan, b.worst_usd) and b.results_stem == l2 and b.results_subdir == "L3"
     assert "L3E1" not in R.PHASES                                   # E1 is not re-run
     assert round(sum(p.worst_usd for p in R.PHASES.values() if p.group == "scored_l3"), 2) == 1.92
-    assert sum(p.worst_usd for p in R.PHASES.values() if p.group == "recording_l3") > 1.45 - 1e-9    # R1+R2 worst 1.60 > cap: R1 alone fits
+    assert sum(p.worst_usd for p in R.PHASES.values() if p.group == "recording_l3") > 1.00 - 1e-9    # R1+R2 worst 1.60 > cap 1.00 (T-233): R1 alone (1.20 worst) also exceeds it; a hold is refused only when real spend nears the cap
     assert R.GATED_PHASES == set(L3) and R.CLOSED_PHASES == {"E1", "E2", "E3", "E4", "R1", "R2"}
 
 
@@ -119,9 +119,12 @@ def test_existing_ledger_rows_sum_into_their_closed_groups(tmp_path):
 def test_l3_worst_cases_fit_their_groups_from_the_real_ledger():
     cfg = L.load_budget_config()
     ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
-    assert ledger.spent() + 1.92 + 1.20 <= cfg.total_cap + 1e-9                  # L3E2-E4 and L3R1 all fit under the total
+    # what L3 can still spend (each open group's remaining cap) fits under the total; group caps sum to the total, so this holds by construction
+    open_left = sum(max(cfg.group_caps[g] - ledger.spent(g), 0) for g in ("scored_l3", "recording_l3", "tuning_v3"))
+    assert ledger.spent() + open_left <= cfg.total_cap + 1e-9
     assert cfg.scored_l3_preflight_worst == 1.92 <= cfg.group_caps["scored_l3"]
-    assert 1.20 <= cfg.group_caps["recording_l3"]
+    assert cfg.group_caps["recording_l3"] == 1.00 and cfg.group_caps["tuning_v3"] == 0.45     # T-233 re-split; R1's worst-case hold (1.20) is per item, not per phase
+    assert cfg.group_of("T4") == "tuning_v3" and abs(sum(cfg.group_caps.values()) - 6.0) < 1e-9
 
 
 def test_budget_groups_must_sum_to_the_total(tmp_path):

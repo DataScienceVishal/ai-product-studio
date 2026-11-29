@@ -110,7 +110,30 @@ DRAFT_V2_SYSTEM = (
 
 DRAFT_SPEC_V2 = TaskSpec("draft", "v2", DRAFT_V2_SYSTEM, DraftOutput, 4000, "low")
 
-DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2}
+# draft:v3 (T-233 slice 1): v2 plus three rules, INACTIVE (DRAFT_SPEC stays v2, the freeze gate is unchanged). Built from the
+# unchanged v2 text so v2's SHA is untouched; the examples are generic and invented (tuning sees only demo packs and DT01-DT10).
+_V3_RULES = (
+    "4. Say only what the cited passage says. Before you write a sentence, find the words in the passage that support it. Never "
+    "add a purpose, reason, mechanism, frequency, role or absolute (\"always\", \"every\", \"no ... ever\", \"all\") that the "
+    "passage does not state, and do not explain how or why something is done unless the passage does. A short, plain, cited "
+    "sentence is better than a fuller sentence that adds anything.\n\n"
+    "5. When the passage gives a smaller, partial or different figure, scope or period than the question asks for (for example "
+    "the question asks about all sites or 100% or a larger number, and the passage gives a count, a percentage, one site or a "
+    "shorter period), state what the passage says with its citation AND add a marker on its own line naming exactly what is "
+    "missing, in the form [NEEDS FIRM INPUT: the specific missing figure or scope]. Do not leave the gap implicit and do not let "
+    "the cited figure stand in as if it answered the question.\n\n"
+    "6. Before you write, list to yourself every sub-part the question asks (each thing, figure, period, role or document it "
+    "names), and answer each one. For any sub-part the passages do not cover, add a specific [NEEDS FIRM INPUT: ...] marker for "
+    "it instead of leaving it out. Never calculate a figure (a ratio, total, difference or percentage) that no passage states; "
+    "quote the figures the passages give, and mark the missing one.\n\n"
+)
+_V2_TAIL = "4. Stay within the word limit if one is given."
+assert DRAFT_V2_SYSTEM.count(_V2_TAIL) == 1
+DRAFT_V3_SYSTEM = DRAFT_V2_SYSTEM.replace(
+    _V2_TAIL, _V3_RULES + "7. Stay within the word limit if one is given.")
+DRAFT_SPEC_V3 = TaskSpec("draft", "v3", DRAFT_V3_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3}
 
 
 def draft_spec_sha256(version: str) -> str:
