@@ -92,7 +92,7 @@ def test_heading_over_uncited_content_still_fails():
 
 
 def test_the_last_unpunctuated_line_is_kept_as_a_claim():
-    claims, _ = SC.split_claims("Heading one\n\nWe employ 250 staff")
+    claims, _ = SC.split_claims("Heading\n\nWe employ 250 staff")
     assert claims == ["We employ 250 staff"]
 
 
@@ -145,3 +145,26 @@ def test_a_real_sentence_end_still_splits_and_abbreviations_unchanged():
     assert dr.split_sentences("We are Acme Ltd. and we clean [E-1].") == ["We are Acme Ltd. and we clean [E-1]."]
     assert len(dr.split_sentences("We use veg. Staff are vetted.")) == 2   # "veg." is not eg.
     assert len(dr.split_sentences("We keep a log. Eg is not here. Fine.")) == 3
+
+
+# reviewer C1 / S1: a claim-shaped line is never a heading
+@pytest.mark.parametrize("line", [
+    "We employ 250 staff", "We hold ISO 9001 and employ", "Our supervisors are DBS checked", "Staff turnover is below 20 percent",
+    "No incidents in five years", "All operatives are vetted", "Non-chemical methods we will use",
+])
+def test_claim_shaped_line_is_not_a_heading(line):
+    assert not SC._is_heading(line, followed=True)
+
+
+def test_unpunctuated_fact_before_a_marker_still_fails_a4():
+    for text in ("We employ 250 staff\n- [NEEDS FIRM INPUT: x]",
+                 "We hold ISO 9001 and employ 250 staff\n\nOur approach\n- [NEEDS FIRM INPUT: x]",
+                 "We employ 250 staff\nWe hold [NEEDS FIRM INPUT: insurer]."):
+        claims, _ = SC.split_claims(text)
+        assert len(claims) == 1 and "250" in claims[0], text
+        assert _a4(text)["resolved"] == 0
+
+
+def test_line_inside_an_open_multi_line_marker_is_not_a_heading():
+    claims, exempt = SC.split_claims("We clean schools [E-1].\n[NEEDS FIRM INPUT: insurer\nname and policy]")
+    assert claims == ["We clean schools [E-1]."] and len(exempt) == 1

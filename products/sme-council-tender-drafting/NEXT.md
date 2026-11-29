@@ -4,6 +4,7 @@
 - Dated EVAL.md amendment (2026-11-29, T-229 step 1): applies only to the next run under a new freeze; recorded L2 A4 0.816 stands. Frozen config rows and prompt SHAs untouched. Freeze gate `current_freeze_problems()` still returns only `["row 'Retrieval': APP_PASSAGES=8 but the code has 6"]` (the T-230 known row, cleared at the refreeze).
 - Informational replay of L2 E2 drafts through the new scorer: A4 0.874 (438/501, 55 exempt), still FAIL vs 0.95; reviews/T-229-scorer-amendment.md. Not a result.
 - Tests: tests/test_tender_score_t229.py (new). Full backend suite on the final tree (fresh Postgres 16, python3.13 venv, Azure env unset): **1629 passed, 1 skipped, 0 failed**.
+- Review C1/C2 fixed: claim-shaped lines (we/I, our-noun-verb, digit, number word, negation, claim word, unclosed `[`) are never headings; amendment notes the A6a split_sentences effect. Replay unchanged 0.874.
 - Heading rule caveat: a hard-wrapped prose line with no punctuation and under 15 words followed by another line would be dropped as a heading; LLM drafts do not hard-wrap.
 - Next: prompt v2, refreeze (Retrieval row), new scored run.
 

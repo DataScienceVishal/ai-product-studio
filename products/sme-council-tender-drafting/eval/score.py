@@ -250,12 +250,25 @@ _BULLET = re.compile(r"^\s*(?:[-*\u2022\u2013]\s|\d+[.)]\s)")
 _TERMINAL = re.compile(r"[.!?:;]\s*$")
 
 
+# "we", "I", or "our <noun> <verb>" ("Our supervisors are ..."); a bare "Our approach" is a heading.
+_FIRST_PERSON = re.compile(r"\b(?:we|i)\b|\b(?:our|my)\s+\w+(?:\s+\w+)?\s+(?:are|is|have|has|hold|holds|will|do|does|never|always|can|must)\b", re.I)
+
+
+def _claim_shaped(t: str) -> bool:
+    """A line that states a fact is never a heading, even with no full stop: first person (we, our), a digit, a number word,
+    a negation or a claim word (T-229 review C1). So "We employ 250 staff" stays a claim and still needs its citation."""
+    words = _norm(t).split()
+    return (bool(_FIRST_PERSON.search(t)) or any(ch.isdigit() for ch in t)
+            or any(w in NUMBER_WORDS or w in NEGATIONS or w in CLAIM_WORDS for w in words) or bool(_NEG_RAW.search(t)))
+
+
 def _is_heading(line: str, followed: bool) -> bool:
     """T-229 amendment (fix 2): a heading is a line that heads something (a non-blank line follows), is not a bullet, has no
     terminal punctuation (. ! ? : ;), no citation, no gap marker, and at most HEADING_MAX_WORDS words."""
     t = line.strip()
     return (followed and bool(t) and not _BULLET.match(t) and not _TERMINAL.search(t) and not _cite.CITE.search(t)
-            and not _GAP.search(t) and len(t.split()) <= HEADING_MAX_WORDS)
+            and not _GAP.search(t) and t.count("[") <= t.count("]") and len(t.split()) <= HEADING_MAX_WORDS
+            and not _claim_shaped(t))
 
 
 def _prepare_lines(text: str) -> tuple[str, list[str]]:

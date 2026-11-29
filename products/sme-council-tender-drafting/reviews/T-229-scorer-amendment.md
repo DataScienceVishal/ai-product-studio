@@ -11,4 +11,6 @@ Replay, offline, no model call: the 45 L2 E2 drafts (`eval/results/E2.drafts.jso
 
 Bar 0.95: still below it. The diagnosis estimate was 0.869 (438/504); the difference is the marker-only-line exemption and line-level handling. The remaining misses are real uncited prose, which is for prompt v2. Do not cite 0.874 as an A4 result.
 
-Changes: shared parser for citations, heading lines dropped before splitting, marker-only lines always exempt, `eg.`/`e.g.` no split in `split_sentences`, `draft._CITE` removed. Tests: `app/backend/tests/test_tender_score_t229.py`.
+Changes: shared parser for citations, heading lines (never claim-shaped lines) dropped before splitting, marker-only lines always exempt, `eg.`/`e.g.` no split in `split_sentences`, `draft._CITE` removed. Tests: `app/backend/tests/test_tender_score_t229.py`.
+
+After reviewer C1 (claim-shaped lines are never headings) the replay figure is unchanged: 438/501 = 0.874.
