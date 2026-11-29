@@ -169,3 +169,10 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Options: A) You download the attachments for P01-P12 in a browser (about 20 minutes) and commit them to demo-data/packs/ or send them via Telegram (recommended) B) Studio writes 12 realistic made-up tender packs in the style of real council ones, clearly labelled synthetic; weaker demo, but no wait C) Wait and let a later run retry the downloads
 - Recommended: A, because real council packs are what make the demo credible to a buyer.
 - If no answer: B after 12 hours; real packs can replace the synthetic ones later.
+
+## Q-21 (status: queued by run b342 2026-11-29T03:06Z; reversible; default A 12h after sending)
+- Decision: Who judges the tender demo's A5/A6c review sheet (120 sampled claims: is each claim really supported by its cited passage)?
+- Context: The scored evaluation ran live (spend $0.84 of the $2.60 scored budget). EVAL.md says "a human" judges these rows; nothing assigns it. Sheet: products/sme-council-tender-drafting/eval/results/E2.review_sheet.csv (100 cited claims + 20 gap rows). A4 (citations present) already failed, 0.82 against 0.95, so the demo is not at its bar yet regardless.
+- Options: A) qa pre-fills a judgement per row with a one-line reason; you spot-check 20 rows in about 15 minutes; results labelled "qa-judged, owner spot-checked" (recommended) B) You judge all 120 rows yourself (about 1.5 hours) C) qa judges alone, reported with a "model judging model" caveat
+- Recommended: A, because it keeps a human check on the result without eating your limited review time.
+- If no answer: A after 12 hours; your spot-check stays open until you do it.
