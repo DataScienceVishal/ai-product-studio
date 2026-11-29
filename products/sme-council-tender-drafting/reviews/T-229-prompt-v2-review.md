@@ -81,3 +81,75 @@ Fix: add these numbers to the tuning note and the freeze recommendation. In the 
 4. Add the answer-length drop to the note and the freeze recommendation (C3).
 
 The prompt text, `draft.py` and `test_tender_draft_v2.py` need no change.
+
+## Re-review (run 2c18)
+
+Tree `7a436b5`: the review fixes in `55ac7fa`, then main `00e01d5` (T-229 scorer amendment) merged in. Checked in a fresh worktree `/tmp/claude-0/wt-v2b`, `git status` clean before and after.
+
+**Verdict: PASS.** The fixes for C1, C2 and C3 are correct. The `fit_to_limit` change is a real improvement and is safe. The doc nits below can go in with the freeze amendment and do not block the merge.
+
+### Suite
+
+Fresh Postgres 16 (studio/studio), Python 3.13, Azure env vars unset, `cd app/backend && pytest -o addopts= -q --tb=short`:
+
+`1689 passed, 1 skipped, 1 warning in 294.46s` (0 failed). The 1689 includes the scorer tests merged from main and the new `tests/test_tender_tune_v2.py` (5).
+
+### C1: Limits override. Fixed.
+
+- `override_passages` rebuilds the subclass as a real `@dataclass`. Tests check that `Limits().passages == 8`, that `passage_block` shows 8 lines, that the override resets to 6, and they keep the old bug as a regression check.
+- `check_passage_counts` runs after `_run_plan` and raises if any non-error row shows a passage count other than k. A retrieval that returns fewer than k hits would now raise. That is the right failure for a tuning driver: a run at less than k is not the configuration it claims to be.
+- `v2a_k8` is renamed `v2a_k6_rep2`. Its `run_summary.json` has `k: 6`, `requested_k: 8` and a note. `report.json` changes only the key and the tag. Spend is unchanged.
+- The note and NEXT.md say there is no k=8 evidence. APP_PASSAGES=6 rests on the DESIGN 4.3 budget rule, a Studio Lead decision that closes T-231 item 1. That is acceptable.
+- A `TaskCapLedger` refusal test was added.
+
+### C2: results as a range. Fixed.
+
+The note and NEXT.md now report markers 7-9/10, flag rate 0.04-0.10, uncited 0.000 in both replicates, and call the difference between replicates noise.
+
+### C3: answer length. Recorded.
+
+On the median word counts the coordinator raised, both are correct; they measure different things:
+
+| Basis | v1 | v2 run 1 | v2 run 2 |
+|---|---|---|---|
+| Review: the 9 demo drafts, app `count_words` (the A7 count, citation markers excluded) | 488 | 195 | 159 |
+| Builder: all 19 drafts (demo + 10 dev traps), `str.split()` (raw tokens, markers included) | 108 | 73 | 66 |
+| For reference: all 19, `count_words` | 104 | 67 | 62 |
+
+The note should use the demo-only `count_words` basis. Dev traps are short by design (median 41, 20 and 18 words), so including them hides the drop on real answers, and `count_words` is the count the product checks against limits. The note already uses 488/195 but does not name the basis, and "the replicate is similar" hides 159.
+
+Nit, to fix with the freeze amendment: change the sentence to "Demo drafts (9 items, app `count_words`): median 488 words for v1, 195 and 159 for the two v2 replicates". This is a wording fix, not a blocker.
+
+### fit_to_limit (production code; v1 behaviour on main changes too)
+
+This was read and tested beyond the single unit test.
+
+- **Logic.** If there are 2 or more sentences and the last one holds a gap marker, it is held aside. If the marker alone is longer than the limit, the function falls back to the old behaviour. Otherwise leading sentences are dropped until the cited sentences plus the marker fit. Order is kept, the result never exceeds the limit, and the word-cut fallback with `_balance` is unchanged.
+- **Replay on the 35 recorded tuning drafts that carry a marker** (v1 and both v2 runs), each trimmed to 90%, 70% and 50% of its length: the marker survives in **90/105 cases with the new code against 15/105 with the old**, and 0 results exceed the limit.
+- **The 15 remaining losses:**
+  - (a) The marker alone is longer than the limit (only at 50%). This cannot be helped.
+  - (b) v2 wrote `certification.[E-13]\n[NEEDS ...]` with no space after the full stop. `split_sentences` splits only on `[.!?]\s+`, so the whole draft is one sentence and no trailing marker is detected. This happens in 2 of 21 v2 drafts with a marker (DT01 run 1, DT09 run 2). It is a pre-existing splitter gap, not a regression.
+  - (c) The v1 `what is missing` style.
+- **Edge cases checked:**
+  - Two markers on separate lines without full stops merge into one sentence and are both kept.
+  - A marker in the middle of the text is dropped with its sentence, as before.
+  - A marker containing full stops (`cert. no.`) is kept whole.
+  - A lone oversize marker gives `""` through `_balance`, the same as before.
+- **Behaviour change.** The function is shared, so the active v1 path on main changes too, only on the `trimmed` path (after shortening fails). Removing a marker silently was a data-integrity bug: the user would never see the gap. Changing v1 here is therefore acceptable, but the freeze amendment should list it beside the prompt switch.
+
+### Merge with main
+
+- `eval/score.py` and `EVAL.md` are identical to `origin/main`.
+- The NEXT.md resolution keeps both STATUS sections, with the scorer section marked MERGED 00e01d5.
+- The branch's only differences from main are the T-229 v2 files listed in `git diff --stat origin/main`.
+
+### Follow-ups for the freeze amendment (non-blocking)
+
+1. **Scorer basis of the tuning table.** It was computed with the pre-amendment A4 scorer. Re-scoring the same result files with the merged scorer (run `eval.tune_v2 report`, then the change was reverted) gives:
+   - v1 uncited share **0.231 (36/156)** instead of 0.266 (42/158); demo 0.218, dev 0.304.
+   - v2 stays 0.000 (0/115) in both runs. Markers and flag rates are unchanged.
+   - The note's line "current scorer eval/score.py A4, unchanged" is now stale. State which scorer was used and add the amended baseline. Do not re-commit `report.json` without saying so. The conclusion does not change.
+2. **Splitter gap (b).** Add an offline-tested `split_sentences` rule that splits after `.[E-n]` when a newline follows, or have `fit_to_limit` detect a trailing marker line before splitting. No spend.
+3. **Several trailing markers.** If they each end with a full stop (`[NEEDS ...: a].\n[NEEDS ...: b].`), only the last survives a trim. Keep every trailing marker sentence.
+4. **Earlier freeze caveats.** F1 (held-out-informed design disclosure), F2 (DT08) and F3 (shorten prompt not re-tuned) are listed in NEXT.md and the note. That is fine.
+5. **Suggestions still open.** The `TaskCapLedger` task-cap check is still outside the file lock, and `metrics()` still uses inline `__import__` calls.
