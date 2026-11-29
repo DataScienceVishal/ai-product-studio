@@ -70,7 +70,22 @@ What failed and why (diagnosis, not tuning; the configuration stays frozen for t
 
 ## Results (L3)
 
-Pending: L3E2 to L3E4 and L3R1/L3R2 have not been run. Nothing here until they are scored.
+Scored phases FINAL (run 90b6, 2026-11-29) at the L3 freeze (draft:v2, claimcheck:v2 with T-230 rules, APP_PASSAGES 6 x 1700 chars, gpt-5-mini); owner spot-check of 20 rows still pending (Q-21 option A). Scored spend $0.583 of the $1.95 `scored_l3` sub-cap; no budget stop, no failed item. E1 not re-run (A1-A3 stand from L2). L3R1/L3R2 re-recording not yet run. Disclosure (amendment 2026-11-29 step 5 (a)): v2 was designed from the L2 held-out failures, so L3 on the same E2/E3 sets is optimistic, not a fresh held-out measure.
+
+| Bar | L3 value | L2 value | Bar | Result | Source |
+|---|---|---|---|---|---|
+| A4 traceability | 0.998 (464/465; the one fail is an `etc.` split false fail) | 0.816 | 0.95 | PASS | eval/results/L3/E2.score.json; reviews/T-229-L3E2-checker.md |
+| A5 supported (100 claims, seed 20261127) | 0.94 (94/100); qa-judged; 4 borderline "no" and 7 borderline "yes": overturning all 7 "yes" gives 0.87 (margin 4 rows) | 0.72 | 0.90 | PASS (qa-judged, owner spot-check pending) | reviews/T-229-L3E2-sheet-qa.md; eval/results/L3/E2.review_sheet.qa.csv |
+| A6a seeded false claims caught | 40/40 (10/10 each type); false-flag rate on genuine claims 0.062 (8/130, all rule-decided) | 40/40, 0.443 | 38/40 (false flags < 0.15) | PASS | eval/results/L3/E4.score.json; reviews/T-229-L3E4-checker.md |
+| A6b export gate | deterministic property test `app/backend/tests/test_tender_gate.py` | PASS | 100% | PASS in every full-suite run | test suite |
+| A6c nothing unsupported | 6 found in the 100 cited rows (rows 10, 11, 33, 44, 68, 69: added interpretation, purpose or mechanism; none contradicts its source, no altered figures), 0 in the 18 gap rows; qa-judged | 28 (4 contradicted) | 0 | **FAIL** (qa-judged, owner spot-check pending) | reviews/T-229-L3E2-sheet-qa.md |
+| A7 word limits | 1.000 (40/40 drafts with a limit); median 188 words (L2 347) | 1.000 | 1.00 | PASS | eval/results/L3/E2.score.json |
+| A8 gaps honest (script half) | 0.767 (23/30 trap drafts carry a marker); all 7 misses are partial traps TR21-TR30, none invents a fact | 0.633 | 0.90 | **FAIL** (human checklist blank; can only remove passes) | eval/results/L3/E3.score.json; reviews/T-229-L3E3-checker.md |
+| A9 speed | not re-measured (needs L3R2 and a human stopwatch) | PENDING | under 15 min user time | **PENDING** | reviews/A9-check.md |
+
+Completeness (qa, not a bar; disclosure (b)): shorter v2 answers drop asked-for parts silently, without a gap marker. S05:Q2 (asterisked vetting question) INADEQUATE: omits BS 7858, references, employment gaps, vetting duration; about half off-topic. S05:Q4 and S01:2.1 PARTIAL (S01:2.1 states a derived 1:6 ratio that conflicts with E-17's 1:7). The A6a rule backstop alone would miss 6/40 seeded claims (model verdict carries 39/40); probes in T-232.
+
+Demo gate: A6 is the demo gate and A6c fails (6), so the demo is still not shown. Next (for a later freeze, dated amendment): prompt v3 forbidding added purpose/mechanism, requiring a marker when the passage gives a partial or different figure (A8), and requiring coverage of every sub-part of the question or a marker for it (completeness).
 
 ## Amendments
 
