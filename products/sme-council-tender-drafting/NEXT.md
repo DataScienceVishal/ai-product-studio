@@ -1,3 +1,12 @@
+# STATUS (T-238, prompt v3.5 + repeat runs, branch p/sme-council-tender-drafting/T-238; live spend $0.3743 of tuning_v35 $0.40)
+
+- `draft:v3.5` (SHA dfc232c7...05c5) = `DRAFT_SPEC_V35`, INACTIVE (DRAFT_SPEC stays v2; v2..v3.4 SHAs pinned; freeze gate []). v3.4 with only rule 5 tightened. Tests: tests/test_tender_draft_v35.py. Budget: scored_l3 0.70, tuning_v35 0.40 (phase T7), total 6.00. `eval.tune_v3 run --spec v3.5` and `--spec v2 --phase-config v3.5` write to eval/results/t238 with one shared baseline.
+- Three live runs (v35k6, v35k6_rep2, v2k6_rep2), 23/23 items each, 0 errors. Verdict: v3.5 does NOT meet the freeze rule (dev markers 9/9 and 7/9 vs v2 7/9 and 7/9; flag rate 0.053 and 0.034 vs 0.050 and 0.056). Keep v2. DT02 fixed, DT04 not, DT05 partly. Report: reviews/T-238-v35-tuning.md.
+- Full backend suite before the live calls (fresh Postgres 16, python3.13, Azure env unset): 1956 passed, 1 skipped, 0 failed.
+- The runs cleared the demo ai_cache: reseed (`python -m eval.seed`) before a demo.
+
+---
+
 # STATUS (T-236, prompt v3.3, and T-237 note)
 
 - Contamination note: results/t236/v33k6 DP01/DP02/DP04 rows are withdrawn probes (DP01 = held-out TR28 reworded); do not reuse them. The cleaned probes are DP05-DP08, run only into results/t237. See reviews/T-236-v33-tuning.md and reviews/T-237-v34-tuning.md.
