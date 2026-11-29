@@ -205,3 +205,53 @@ def test_runner_refuses_when_labels_missing(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(R, "KEYS_DIR", tmp_path)
     assert R.main(["retrieval"]) == 4
     assert "retrieval labels not found" in capsys.readouterr().err
+
+
+# ---------- T-219 freeze: held-out label file, PRF on and off in one run ----------
+
+def test_retrieval_by_prf_both_scores_each_setting_and_restores_the_flag(app, new_client, tmp_path):
+    import app.tender.evidence as ev
+    sessions, tenant_id = _seeded(app, new_client, tmp_path, {
+        "01-accreditation-summary.md": "# Accreditation\nWe hold ISO 9001 certificate CERT-DEMO-0001 for quality management.\n",
+        "02-environmental-policy.md": "# Environment\nWe recycle waste and cut energy use with electric vans.\n"})
+    labels = {"packs": {"H.docx": [{"ref": "1", "text": "Which ISO 9001 quality certificate do you hold?", "relevant": [1], "primary": [1]}]}}
+    assert ev.PRF_ENABLED is True
+    res = R.retrieval_by_prf(sessions, tenant_id, labels, "both", "ab" * 32)
+    assert ev.PRF_ENABLED is True                                   # restored
+    assert res["labels_sha256"] == "ab" * 32 and set(res) == {"labels_sha256", "prf_on", "prf_off"}
+    assert res["prf_on"]["prf_enabled"] is True and res["prf_off"]["prf_enabled"] is False
+    for blk in ("prf_on", "prf_off"):
+        assert res[blk]["retrieved"]["H.docx"]["1"][0] == 1 and res[blk]["pooled"]["recall"] == 1.0
+    # each block really ran with its own flag: the off block equals a plain run with the flag set off
+    try:
+        ev.PRF_ENABLED = False
+        plain_off = R.retrieval_diagnostic(sessions, tenant_id, labels, labels_sha256="ab" * 32)
+    finally:
+        ev.PRF_ENABLED = True
+    assert {k: v for k, v in res["prf_off"].items() if k != "prf_enabled"} == plain_off
+    assert set(R.retrieval_by_prf(sessions, tenant_id, labels, "off", "x")) == {"labels_sha256", "prf_off"}
+
+
+def test_retrieval_by_prf_restores_the_flag_when_scoring_raises(app, new_client, tmp_path, monkeypatch):
+    import app.tender.evidence as ev
+    sessions, tenant_id = _seeded(app, new_client, tmp_path, {"01-a.md": "# A\nWe hold ISO 9001 certificate for quality management.\n"})
+    monkeypatch.setattr(R, "retrieval_diagnostic", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError):
+        R.retrieval_by_prf(sessions, tenant_id, {"packs": {}}, "both", "x")
+    assert ev.PRF_ENABLED is True
+
+
+def test_main_scores_an_arbitrary_labels_file_with_both_prf_settings(app, new_client, tmp_path, monkeypatch, capsys):
+    import hashlib
+    _seeded(app, new_client, tmp_path, {"01-accreditation-summary.md": "# A\nWe hold ISO 9001 certificate.\n"})
+    labels = tmp_path / "held.json"
+    labels.write_text(json.dumps({"packs": {"H.docx": [{"ref": "1", "text": "ISO 9001 certificate", "relevant": [1], "primary": [1]}]}}))
+    monkeypatch.setattr(R, "RESULTS_DIR", tmp_path / "out")
+    monkeypatch.setenv("DATABASE_URL", app.state.db.engine.url.render_as_string(hide_password=False))
+    assert R.main(["retrieval", "--labels", str(labels), "--prf", "both"]) == 0
+    out = json.loads((tmp_path / "out" / "retrieval_heldout.json").read_text())
+    assert out["labels_sha256"] == hashlib.sha256(labels.read_bytes()).hexdigest()
+    assert out["prf_on"]["pooled"]["recall"] == out["prf_off"]["pooled"]["recall"] == 1.0
+    assert not (tmp_path / "out" / "retrieval.json").exists()      # the tuning-label result file is untouched
+    capsys.readouterr()
+    assert R.main(["retrieval", "--labels", str(tmp_path / "nope.json")]) == 4

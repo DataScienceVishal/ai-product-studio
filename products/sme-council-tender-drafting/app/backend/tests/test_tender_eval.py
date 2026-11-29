@@ -1729,3 +1729,85 @@ def test_extract_item_keeps_items_from_every_chunk(ctx, monkeypatch):
     ctx.load_pack = lambda name: [(n, f"page {n}") for n in range(1, 8)]
     out = R._extract(ctx, "T2", R.Item("extract:P:p0", "extract", {"pack": "P", "pass": 0}))
     assert [i["ref"] for i in out["items"]] == ["1.1", "1.2", "2.1"]
+
+
+# ---------- T-219 freeze gate ----------
+
+def _filled_eval_md(cfg_=None):
+    """The repo EVAL.md with every freeze token filled from the code's own configuration, as the Studio Lead's freeze commit does."""
+    cfg_ = cfg_ or R.run_configuration()
+    text = R.EVAL_MD.read_text(encoding="utf-8")
+    specs = {**cfg_["prompts"], **cfg_["claimcheck_prompt"]}
+    lines = []
+    for line in text.splitlines():
+        if line.startswith("| Prompt SHA-256"):
+            line = "| Prompt SHA-256 | " + " ".join(f"{k}={v['sha256']}" for k, v in specs.items()) + " |"
+        elif line.startswith("| Effort and output cap"):
+            line = "| Effort and output cap per task | " + " ".join(f"{k}={v['effort']}/{v['output_cap']}" for k, v in specs.items()) + " |"
+        elif line.startswith("| Retrieval |"):
+            line = f"| Retrieval | k=8 RETRIEVAL_FLOOR={cfg_['retrieval_floor']} PRF_ENABLED={cfg_['prf_enabled']} |"
+        elif line.startswith("| Chunk size and overlap"):
+            line = f"| Chunk size and overlap | CHUNK_PAGES={cfg_['chunk_pages']} OVERLAP_PAGES={cfg_['overlap_pages']} |"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def test_the_committed_eval_md_fails_the_freeze_gate_today():
+    problems = R.freeze_problems(R.EVAL_MD.read_text(encoding="utf-8"))
+    assert problems and any("TBD" in p for p in problems)
+
+
+def test_a_filled_eval_md_passes_the_freeze_gate():
+    assert R.freeze_problems(_filled_eval_md()) == []
+
+
+@pytest.mark.parametrize("change,needle", [
+    (lambda t: re.sub(r"extract:v3=[0-9a-f]{64}", "extract:v3=" + "0" * 64, t, count=1), "extract:v3"),                       # a prompt hash that is not the code's
+    (lambda t: re.sub(r"claimcheck:v2=low/\d+", "claimcheck:v2=medium/6000", t, count=1), "claimcheck:v2"),   # effort
+    (lambda t: re.sub(r"draft:v1=low/\d+", "draft:v1=low/4001", t, count=1), "draft:v1=low/4001"),  # cap
+    (lambda t: t.replace("PRF_ENABLED=True", "PRF_ENABLED=False"), "PRF_ENABLED"),
+    (lambda t: t.replace("RETRIEVAL_FLOOR=0.0", "RETRIEVAL_FLOOR=0.05"), "RETRIEVAL_FLOOR"),
+    (lambda t: t.replace("CHUNK_PAGES=5", "CHUNK_PAGES=6"), "CHUNK_PAGES"),
+    (lambda t: t.replace("OVERLAP_PAGES=1", "OVERLAP_PAGES=2"), "OVERLAP_PAGES"),
+    (lambda t: t.replace("| Chunk size and overlap | CHUNK_PAGES=5 OVERLAP_PAGES=1 |", "| Chunk size and overlap | TBD |"), "TBD"),
+    (lambda t: re.sub(r"\| Prompt SHA-256 \|.*\n", "| Prompt SHA-256 | draft:v1=x |\n", t), "not recorded"),
+])
+def test_each_freeze_mismatch_is_reported(change, needle):
+    text = _filled_eval_md()
+    changed = change(text)
+    assert changed != text
+    assert any(needle in p for p in R.freeze_problems(changed))
+
+
+def test_the_freeze_gate_reads_the_code_not_a_stale_default():
+    cfg_ = R.run_configuration()
+    other = {**cfg_, "chunk_pages": cfg_["chunk_pages"] + 1}
+    assert any("CHUNK_PAGES" in p for p in R.freeze_problems(_filled_eval_md(), other))
+
+
+@pytest.mark.parametrize("phase", ["E1", "E2", "E3", "E4", "R1", "R2"])
+def test_live_gated_phases_list_the_problems_when_the_freeze_is_missing(phase, capsys, monkeypatch):
+    for k in R.LIVE_ENV:
+        monkeypatch.setenv(k, "x")
+    monkeypatch.setattr(R, "build_live_provider", lambda *a, **k: pytest.fail("a provider was built"))
+    assert R.main([phase, "--live"]) == 3
+    assert "TBD" in capsys.readouterr().err
+
+
+def test_live_gated_phase_proceeds_past_the_gate_when_the_freeze_is_in_place(capsys, monkeypatch):
+    for k in R.LIVE_ENV:
+        monkeypatch.delenv(k, raising=False)                # no env: the next check (exit 6) proves the gate was passed
+    monkeypatch.setattr(R, "current_freeze_problems", lambda: [])
+    assert R.main(["E1", "--live"]) == 6
+    assert "AZURE_OPENAI" in capsys.readouterr().err
+
+
+def test_run_phase_defence_consults_the_same_gate(ctx, cfg, tmp_path, monkeypatch):
+    live_ctx(ctx, cfg, tmp_path)                             # ledger live, provider still the fake
+    monkeypatch.setattr(R, "current_freeze_problems", lambda: [])
+    monkeypatch.setattr(R, "build_plan", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("past the gate")))
+    with pytest.raises(RuntimeError, match="past the gate"):
+        R.run_phase("E1", ctx)
+    monkeypatch.setattr(R, "current_freeze_problems", lambda: ["row 'x' still says TBD"])
+    with pytest.raises(R.PhaseNotReady, match="still says TBD"):
+        R.run_phase("E1", ctx)
