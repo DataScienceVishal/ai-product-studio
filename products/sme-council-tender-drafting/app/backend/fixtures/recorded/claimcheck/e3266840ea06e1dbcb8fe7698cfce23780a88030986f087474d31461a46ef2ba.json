@@ -1,0 +1,122 @@
+{
+  "input_tokens": 2343,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "The cited mobilisation plan describes a 6-week plan led by the Operations Director but gives service start examples (and dates in evidence relate to version dated 10 August 2026) and does not state a service start date of 1 April 2028.",
+        "span": "We will follow our standard 6-week mobilisation plan, led by the Operations Director, beginning at -6 weeks and culminating in service start on 1 April 2028.",
+        "verdict": "contradicted"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": "Our standard plan runs for 6 weeks before service start, led by the Operations Director. | Week | Activity | |---|---| | -6 | Contract kick-off; confirm specification, access, keys, and client contacts; start TUPE information request | | -5 | Site surveys and risk assessments; draft method statements issued for client comment | | -4 | Recruit or confirm staffing; order equipment and chemicals; DBS and licence checks | | -3 | TUPE consultation meetings; uniforms and ID issued | | -2 | Induction and site training; assets and keys logged; client sign-off of method statements | | -1 | Dry-run shifts with supervisors; out-of-hours contact tested | | 0 | Service start; Operations Director on site for first 3 days | | +1 to +4 | Weekly review meeting with client; first monthly audit at week 4 |",
+        "kind": "factual",
+        "reason": "The mobilisation plan document explicitly lists these activities and the Operations Director being on site for the first 3 days.",
+        "span": "Activities will include a contract kick-off to confirm specification, access, keys and client contacts; site surveys and risk assessments; recruitment/confirmation of staff; DBS and licence checks; induction and site training; a dry-run shift and Operations Director on site for the first three days of service [E-16].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16,
+          20
+        ],
+        "evidence_quote": "Our standard plan runs for 6 weeks before service start, led by the Operations Director. ## Evidence - **Eastvale Borough Council (fictional) offices and libraries:** mobilised in 5 weeks",
+        "kind": "factual",
+        "reason": "The mobilisation plan document states the plan length and cites the Eastvale case study mobilised in 5 weeks; the case study describes the larger Eastvale contract.",
+        "span": "We have previously mobilised contracts within this timescale and used this plan successfully on a larger contract [E-16][E-20].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "## Process (8 weeks before service start where the timetable allows) 1. Request employee liability information (ELI) from the client or outgoing contractor at least 28 days before transfer. 2. Meet the outgoing contractor and client within 5 working days of ELI. 3. Hold a group briefing and 1-to-1 meetings for every transferring employee, by the Operations Director and Finance and HR Manager. 4. Confirm pensions, holiday and sickness records, and any disciplinary matters. 5. Issue a welcome pack and new contract on day one. 6. Check pay is correct in the first payroll run.",
+        "kind": "factual",
+        "reason": "The TUPE approach document sets out the process that the draft says it will implement.",
+        "span": "TUPE transfer management (two staff): We will implement the TUPE process set out in our TUPE approach.",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "1. Request employee liability information (ELI) from the client or outgoing contractor at least 28 days before transfer. 2. Meet the outgoing contractor and client within 5 working days of ELI.",
+        "kind": "factual",
+        "reason": "The TUPE approach explicitly prescribes requesting ELI at least 28 days before transfer and meeting within 5 working days.",
+        "span": "We will request Employee Liability Information (ELI) from the client or outgoing contractor at least 28 days before transfer and meet the outgoing contractor and client within five working days of receiving the ELI [E-15].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15,
+          32
+        ],
+        "evidence_quote": "3. Hold a group briefing and 1-to-1 meetings for every transferring employee, by the Operations Director and Finance and HR Manager.",
+        "kind": "factual",
+        "reason": "The TUPE process states the Operations Director and Finance and HR Manager will hold group briefings and 1-to-1 meetings for transferring employees.",
+        "span": "We will hold a group briefing and individual 1-to-1 meetings for every transferring employee, led by the Operations Director together with the Finance and HR Manager, to explain terms, continuity of service and pension arrangements [E-15][E-32].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15,
+          9,
+          32
+        ],
+        "evidence_quote": "4. Confirm pensions, holiday and sickness records, and any disciplinary matters. ... | Finance and HR Manager | 8 | Part-qualified accountant | Payroll, right-to-work, TUPE administration, insurance |",
+        "kind": "factual",
+        "reason": "The TUPE process includes confirming records and the Key Personnel doc attributes right-to-work and TUPE responsibilities to the Finance and HR Manager; the modern slavery statement also notes right-to-work checks are done on day one.",
+        "span": "The Finance and HR Manager will confirm pensions, holiday and sickness records and any disciplinary matters, and perform right-to-work checks on day one [E-15][E-9][E-32].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          15
+        ],
+        "evidence_quote": "5. Issue a welcome pack and new contract on day one. 6. Check pay is correct in the first payroll run.",
+        "kind": "factual",
+        "reason": "The TUPE approach lists issuing welcome packs and new contracts on day one and checking pay in the first payroll run.",
+        "span": "Transferring staff will receive a welcome pack and new contract on day one, with pay checked in the first payroll run to ensure accuracy [E-15].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          28
+        ],
+        "evidence_quote": "- **Pay:** hourly floor £13.10 for operatives from 1 April 2026; supervisors from £14.60; enhanced pay for night security shifts (+£1.20 an hour). - **Benefits:** workplace pension at 5% employer contribution (above the 3% statutory minimum);",
+        "kind": "factual",
+        "reason": "The workforce document states the published hourly floor and employer pension contribution that the draft refers to.",
+        "span": "Our published pay and benefits (hourly floor and employer pension contribution) will apply where relevant and will be confirmed during the TUPE process [E-28].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": "| +1 to +4 | Weekly review meeting with client; first monthly audit at week 4 |",
+        "kind": "factual",
+        "reason": "The mobilisation plan specifies weekly review meetings in weeks +1 to +4 and the first monthly audit at week 4.",
+        "span": "The Operations Director and Finance and HR Manager will run weekly review meetings during the first month and record outcomes; a first monthly audit will be carried out at week 4 as part of mobilisation follow-up [E-16].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          28
+        ],
+        "evidence_quote": "- **Retention:** company turnover 25% in 2025/26 (25 leavers, average headcount 100); 16% on the Eastvale contract; 12 of the 17 staff who transferred in 2022 remain.",
+        "kind": "factual",
+        "reason": "The workforce document explicitly states that 12 of the 17 staff who transferred in 2022 remain.",
+        "span": "Our retention record for transferred staff demonstrates our ability to retain TUPE transferees (12 of 17 who transferred in 2022 remain) which evidences our approach to integration and retention [E-28].",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 2352
+}

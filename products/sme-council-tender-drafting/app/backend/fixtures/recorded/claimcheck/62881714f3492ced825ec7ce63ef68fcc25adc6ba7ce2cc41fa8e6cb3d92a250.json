@@ -1,0 +1,160 @@
+{
+  "input_tokens": 3181,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          27
+        ],
+        "evidence_quote": "- **Subcontracting:** limited to alarm receiving (Demo ARC Ltd), tree work above 3 metres (Demo Arborists Ltd), and high-level window cleaning above 3 metres (Demo Access Ltd). We would tell the client before any subcontracting begins and remain responsible for the work.",
+        "kind": "factual",
+        "reason": "E-27 explicitly states subcontracting is limited to alarm receiving via Demo ARC Ltd and that the client would be told and the company remains responsible.",
+        "span": "Alarm receiving is subcontracted to our nominated alarm-receiving centre (Demo ARC Ltd) as permitted in our supply-chain policy [E-27].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Static guarding of council buildings, depots and leisure sites, mobile key-holding and alarm response (via a partner alarm receiving centre).",
+        "kind": "factual",
+        "reason": "E-18 lists mobile key-holding and alarm response as part of the scope.",
+        "span": "The security service scope includes mobile key-holding and alarm response;",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-18 states key-holders attend within 30 minutes in the Fenborough area and gives the 22-minute average across 64 call-outs, but it does not mention 'Marlowe' alongside Fenborough and the draft conflates areas.",
+        "span": "key-holders attend alarm activations in the Fenborough/Marlowe area, with contractual attendance target of 30 minutes and an actual 2025/26 average attendance of 22 minutes across 64 call-outs [E-18].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          26
+        ],
+        "evidence_quote": "| Marlowe Fen depot (security) | 90.5% | 0 | 64 call-outs, 22 min average | £58,000 |",
+        "kind": "factual",
+        "reason": "E-26's contract performance table records Marlowe Fen depot with 64 call-outs and a 22-minute average.",
+        "span": "The Marlowe Fen depot security contract recorded 64 call-outs with a 22-minute average response in 2025/26, demonstrating established alarm handling and mobilisation processes [E-26].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          27
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-27 confirms alarm receiving is subcontracted to Demo ARC Ltd but does not state that it is the 'primary point for first receipt and verification of electronic alarm signals.'",
+        "span": "The alarm-receiving centre (Demo ARC Ltd) is the primary point for first receipt and verification of electronic alarm signals, as described in our subcontracting arrangements [E-27].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-18 describes response times and alarm response via a partner ARC but does not detail that the ARC will follow agreed verification procedures and notify on-duty key-holders as described.",
+        "span": "Following alarm receipt they will follow agreed verification procedures and, where verification indicates a genuine activation, notify our on-duty key-holder(s) or security officers for attendance [E-18].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Patrols: electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states the use of electronic checkpoint tags, 24-hour availability of patrol logs to the client, and that missed checkpoints are reported the same shift.",
+        "span": "Where site patrols are in place, electronic checkpoint tags and patrol logs (available to the client within 24 hours) provide timestamped evidence of officer presence; missed checkpoints are reported the same shift, supporting post-incident verification and audit trails [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29,
+          13
+        ],
+        "evidence_quote": "Each contract has a named Contracts Manager (a role) and a supervisor on site.",
+        "kind": "factual",
+        "reason": "E-29 states each contract has a named Contracts Manager and a supervisor, and E-13 confirms a 24-hour duty manager mobile number is given to each client, together supporting the claim.",
+        "span": "Each contract is managed by a named Contracts Manager and supervised on site; we provide a 24-hour duty manager and give each client the duty manager mobile number for out-of-hours contact and call-out coordination [E-29][E-13].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29,
+          16
+        ],
+        "evidence_quote": "The Operations Director attends quarterly review meetings.",
+        "kind": "factual",
+        "reason": "E-29 explicitly states the Operations Director attends quarterly review meetings and E-16 describes the mobilisation review cadence (weekly then monthly).",
+        "span": "The Operations Director attends quarterly review meetings and the contracts team run weekly/monthly review cadences during mobilisation and after [E-29][E-16].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "- **Staff cover:** a bank of 9 pre-vetted relief cleaners and 4 relief security officers, available at 4 hours' notice.",
+        "kind": "factual",
+        "reason": "E-13 lists scenarios covered and the staff cover details including 9 relief cleaners and 4 relief security officers available at 4 hours' notice.",
+        "span": "Our business continuity arrangements cover scenarios including supplier failure and mass staff absence and maintain a bank of relief operatives: specifically 4 relief security officers available at 4 hours' notice and 9 pre-vetted relief cleaners, which we deploy to maintain critical security posts during disruption [E-13].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "In winter 2025/26 this covered 100% of shifts during a 3-day snow period at Tarn Valley Council (fictional).",
+        "kind": "factual",
+        "reason": "E-13 explicitly states the 2025/26 snow-period coverage and that 100% of security posts were staffed during 2020–21.",
+        "span": "In winter 2025/26 these arrangements covered 100% of shifts during a 3-day snow period at Tarn Valley Council; historically during the 2020–21 pandemic we kept 100% of security posts staffed [E-13].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          27
+        ],
+        "evidence_quote": "We would tell the client before any subcontracting begins and remain responsible for the work.",
+        "kind": "factual",
+        "reason": "E-27 explicitly states the company would notify the client before subcontracting and remains responsible; it also details subcontractor payment terms.",
+        "span": "We remain contractually responsible for any subcontracted work and will notify the client before using subcontractors; subcontractor payment and management procedures are in place to ensure continuity of service [E-27].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": "1. Log the complaint on the day received. 2. Acknowledge within 1 working day. 3. Investigate and respond within 5 working days (10 for complex issues). 4. Record cause and corrective action; the Quality, Health and Safety Manager reviews every complaint monthly.",
+        "kind": "factual",
+        "reason": "E-29 sets out the complaints logging, acknowledgement, response times and monthly review by the Quality, Health and Safety Manager.",
+        "span": "All activations, responses and any complaints are logged and reported under our account-management and complaints procedure: complaints are logged the day received, acknowledged within 1 working day, investigated and responded to within 5 working days (10 for complex issues), and causes and corrective actions are recorded and reviewed monthly by the Quality, Health and Safety Manager [E-29].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": "a monthly performance report (audit scores, complaints, attendance, incidents, stock) sent within 5 working days of month end.",
+        "kind": "factual",
+        "reason": "E-29 states monthly performance reports covering incidents and attendance are sent within 5 working days of month end.",
+        "span": "Monthly performance reports (including incidents and attendance) are sent within 5 working days of month end [E-29].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          4
+        ],
+        "evidence_quote": "Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029).",
+        "kind": "factual",
+        "reason": "E-4 confirms ISO 9001-style certification and describes a documented corrective-action process and scheduled audits.",
+        "span": "Our quality management system is certified to an ISO 9001-style standard and we run a documented corrective-action process with monthly/quarterly audits, supporting consistent monitoring of alarm handling performance [E-4].",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 4806
+}

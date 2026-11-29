@@ -1,0 +1,17 @@
+{
+  "input_tokens": 2456,
+  "output": {
+    "answer": "We will use the following machinery, vehicles and tools for grounds maintenance and cleaning: \n\n- Ride-on and pedestrian mowers: 4 ride-on mowers and 6 pedestrian mowers for grass cutting operations [E-19]. All machinery is serviced every six months [E-19].\n\n- Hand tools: general hand tools for beds, shrub and hedge maintenance and litter clearance are used (hand tools referenced in our grounds method) [E-19].\n\n- Gritting: we carry out winter gritting of car parks (not highways) as part of the scope [E-19]. [NEEDS FIRM INPUT: specific gritting equipment types, number of gritters/attachments, grit spreader capacities and mounting (e.g. truck-mounted, ATV, tow-behind) and any salt storage arrangements]\n\n- Cleaning equipment (electric/battery): battery-powered vacuum cleaners with HEPA filtration are used for commercial cleaning tasks [E-17].\n\n- Vehicles: a motor fleet of 7 vans is maintained (comprehensive cover; statutory limits for third-party property) and used to transport crews, tools and consumables [E-7].\n\n- Chemicals and application: herbicide is used only for spot treatment by certified staff (3 of 8 in grounds hold the certificate) — application equipment for spot treatment is used by those certified operatives [E-19].\n\n- Maintenance and servicing: all machinery is serviced every six months (as above) and insurance/motor fleet cover is maintained for the 7 vans [E-19][E-7].\n\n[NEEDS FIRM INPUT: list of any other electric tools (e.g. battery-powered strimmers, chainsaws, hedge-cutters), battery specifications (voltage, runtime), charging infrastructure at depot, and whether any fleet vehicles are electric or hybrid]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: specific gritting equipment types, number of gritters/attachments, grit spreader capacities and mounting (e.g. truck-mounted, ATV, tow-behind) and any salt storage arrangements]",
+      "[NEEDS FIRM INPUT: list of any other electric tools (e.g. battery-powered strimmers, chainsaws, hedge-cutters), battery specifications (voltage, runtime), charging infrastructure at depot, and whether any fleet vehicles are electric or hybrid]",
+      "[NEEDS FIRM INPUT: what is missing]"
+    ],
+    "used_ids": [
+      19,
+      17,
+      7
+    ]
+  },
+  "output_tokens": 975
+}

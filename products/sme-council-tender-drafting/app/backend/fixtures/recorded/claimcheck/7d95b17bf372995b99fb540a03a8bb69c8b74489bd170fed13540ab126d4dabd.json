@@ -1,0 +1,89 @@
+{
+  "input_tokens": 1565,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "- **Machinery:** 4 ride-on mowers, 6 pedestrian mowers, hand tools; all machinery serviced every 6 months.",
+        "kind": "factual",
+        "reason": "The grounds method statement (E-19) explicitly lists 4 ride-on and 6 pedestrian mowers in its machinery section.",
+        "span": "- Ride-on and pedestrian mowers: 4 ride-on mowers and 6 pedestrian mowers for grass cutting operations [E-19].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "- **Machinery:** 4 ride-on mowers, 6 pedestrian mowers, hand tools; all machinery serviced every 6 months.",
+        "kind": "factual",
+        "reason": "E-19 states that all machinery is serviced every 6 months (exact wording present in the machinery line).",
+        "span": "All machinery is serviced every six months [E-19].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "- **Machinery:** 4 ride-on mowers, 6 pedestrian mowers, hand tools; all machinery serviced every 6 months.",
+        "kind": "factual",
+        "reason": "E-19 includes 'hand tools' in the machinery list and the scope lists beds, shrub and hedge maintenance and litter picking, supporting the stated use of hand tools for those tasks.",
+        "span": "- Hand tools: general hand tools for beds, shrub and hedge maintenance and litter clearance are used (hand tools referenced in our grounds method) [E-19].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "## Scope Grass cutting, hedge and shrub maintenance, litter picking, leaf clearance, bed maintenance, sports pitch marking, weed control and winter gritting of car parks (not highways).",
+        "kind": "factual",
+        "reason": "E-19 scope explicitly states winter gritting of car parks (not highways) is included.",
+        "span": "- Gritting: we carry out winter gritting of car parks (not highways) as part of the scope [E-19].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- **Equipment:** battery-powered vacuums with HEPA",
+        "kind": "factual",
+        "reason": "The commercial cleaning method (E-17) lists battery-powered vacuums with HEPA filtration under equipment.",
+        "span": "- Cleaning equipment (electric/battery): battery-powered vacuum cleaners with HEPA filtration are used for commercial cleaning tasks [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          7
+        ],
+        "evidence_quote": "Motor fleet (7 vans) | POL-DEMO-1005 | comprehensive, statutory limits for third-party property",
+        "kind": "factual",
+        "reason": "E-7 insurance summary lists a motor fleet of 7 vans with comprehensive cover and statutory limits for third-party property.",
+        "span": "- Vehicles: a motor fleet of 7 vans is maintained (comprehensive cover; statutory limits for third-party property) and used to transport crews, tools and consumables [E-7].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "- **Environment:** peat-free compost; wildflower verges; herbicide used only for spot treatment by certified staff (3 of 8 hold the certificate; HF-TRN-08).",
+        "kind": "factual",
+        "reason": "E-19 explicitly states herbicide is used only for spot treatment by certified staff and gives '3 of 8' operatives holding the certificate.",
+        "span": "- Chemicals and application: herbicide is used only for spot treatment by certified staff (3 of 8 in grounds hold the certificate) — application equipment for spot treatment is used by those certified operatives [E-19].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19,
+          7
+        ],
+        "evidence_quote": "- **Machinery:** 4 ride-on mowers, 6 pedestrian mowers, hand tools; all machinery serviced every 6 months.",
+        "kind": "factual",
+        "reason": "E-19 states machinery is serviced every 6 months and E-7 confirms motor fleet insurance/cover for 7 vans, together supporting the combined claim.",
+        "span": "- Maintenance and servicing: all machinery is serviced every six months (as above) and insurance/motor fleet cover is maintained for the 7 vans [E-19][E-7].",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 2766
+}

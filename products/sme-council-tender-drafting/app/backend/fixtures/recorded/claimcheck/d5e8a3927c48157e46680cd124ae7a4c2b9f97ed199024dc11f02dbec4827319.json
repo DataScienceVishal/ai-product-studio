@@ -1,0 +1,140 @@
+{
+  "input_tokens": 2796,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "No cited passage states that the company will apply these methods specifically to \"the four public toilets\" as asserted; supporting passages describe methods and experience but not this specific commitment or the number four.",
+        "span": "We will apply our established commercial-cleaning methods and quality assurance to the four public toilets, drawing on our colour-coded systems, supervised inspection regime and emergency mobilisation experience.",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "Daily: vacuum, damp-dust, empty bins, clean washrooms, refill consumables, wipe touch points twice daily in public buildings.",
+        "kind": "factual",
+        "reason": "E-17 contains the same list of daily tasks and the same wording about twice-daily wiping of touch points in public buildings.",
+        "span": "Daily tasks: vacuum/damp-dust where applicable, empty bins, clean washrooms, refill consumables and wipe touch points twice daily in public buildings [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "Colour-coded system: red (washrooms floors), blue (general), green (kitchens), yellow (sanitary fittings); microfibre cloths laundered at 60 degrees.",
+        "kind": "factual",
+        "reason": "E-17 explicitly defines yellow for sanitary fittings and specifies microfibre laundering at 60 degrees.",
+        "span": "Colour coding: use the yellow-coded kit for sanitary fittings to prevent cross-contamination; microfibre cloths will be laundered at 60°C [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "Supervision: one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 states the same supervisor:operative ratio, the weekly 20-point inspection and monthly joint inspections.",
+        "span": "Supervision and quality checks: each site will be covered by our supervisory regime (one working supervisor per seven operatives) with weekly inspections scored on a 20-point sheet and monthly joint inspections with the client’s contract manager [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          20,
+          17
+        ],
+        "evidence_quote": "switched to concentrated eco-label chemicals and HEPA vacuums.",
+        "kind": "factual",
+        "reason": "E-20 documents switching to eco-label chemicals and HEPA vacuums, and E-17 references HEPA vacuums in equipment.",
+        "span": "Equipment and materials: we will use the same approved chemicals and HEPA-capable vacuums used across our contracts (eco-labelled concentrates and HEPA vacuums as standard) [E-20] [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-17 describes periodic deep cleans and inspection sheets but does not state that a deep clean will be performed weekly for each toilet or that weekly deep cleans are recorded in the stated manner.",
+        "span": "We will perform a scheduled deep clean of each toilet once per week. This will be conducted as a planned periodic clean under our periodic-deep-clean approach and recorded on the inspection sheet [E-17].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-17 supports the colour-coding and 60°C laundering but does not explicitly state that deep-clean activities will be recorded and audited against the inspection process as described.",
+        "span": "Deep-clean scope and standards: deep-clean activities will be recorded and audited against our inspection process; all cleaning cloths used will follow the colour-coded system and laundering at 60°C [E-17].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          25
+        ],
+        "evidence_quote": "Duty manager called out at 23:10; 6 operatives on site by 01:30.",
+        "kind": "factual",
+        "reason": "E-25 documents the duty manager call-out at 23:10 (about 30 minutes after the 22:40 event) and operatives on site by 01:30, matching the claimed rapid mobilisation.",
+        "span": "Immediate response and mobilisation: we have delivered rapid emergency mobilisations previously (a duty manager called out within 30 minutes and operatives on site in a matter of hours for a library flood incident), demonstrating our ability to respond to urgent incidents outside normal hours [E-25].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          26
+        ],
+        "evidence_quote": "35 (94%) resolved within 5 working days.",
+        "kind": "factual",
+        "reason": "E-26 states that 35 complaints (94%) were resolved within 5 working days in 2025/26.",
+        "span": "Reporting and complaint resolution: complaints and incidents are logged and managed through our complaints process; across our contracts 94% of complaints in 2025/26 were resolved within 5 working days, demonstrating our commitment to timely resolution [E-26].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          25
+        ],
+        "evidence_quote": "We are not a restoration or fire-and-flood specialist; this was a clean-up and drying support job.",
+        "kind": "factual",
+        "reason": "E-25 explicitly states the company is not a restoration or fire-and-flood specialist and describes the limits of the documented job.",
+        "span": "Limits and escalation: for serious damage or specialist restoration beyond our scope we will liaise with the client and, where necessary, arrange specialist contractors — we are not a restoration or fire-and-flood specialist for major restoration works [E-25].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17,
+          26
+        ],
+        "evidence_quote": "weekly inspection scored on a 20-point sheet",
+        "kind": "factual",
+        "reason": "E-17 specifies weekly inspections scored on a 20-point sheet and E-26 documents that audit scores are recorded and reported on council contracts.",
+        "span": "Audit and KPIs: the toilets will be inspected weekly on the 20-point inspection sheet and performance reported through our contract performance processes; we operate under the same KPI and complaint-management approach used on our council contracts where average audit scores are recorded and reported [E-17] [E-26].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          7
+        ],
+        "evidence_quote": "Public liability | POL-DEMO-1002 | £5,000,000 any one occurrence\n\n... \n\nNotes - Public liability is £5m. We do not hold £10m public liability.",
+        "kind": "factual",
+        "reason": "E-7 explicitly lists public liability cover as £5,000,000 and notes that £10m cover is not held.",
+        "span": "We carry public liability insurance of £5,000,000 (we do not hold £10m public liability cover) which applies to our operational activities [E-7].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          1,
+          20,
+          25
+        ],
+        "evidence_quote": "We provide three services: commercial cleaning, static security guarding and key-holding, and grounds maintenance.",
+        "kind": "factual",
+        "reason": "E-1 identifies the company's services (cleaning, security, grounds) and the cited case studies (E-20, E-25) document council contracts and emergency responses consistent with the claim.",
+        "span": "Harrowmere Facilities Ltd is an established cleaning, security and grounds company with experience delivering council cleaning contracts and emergency cleaning responses, and uses the same methods described above across our public-sector contracts [E-1] [E-20] [E-25].",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 3590
+}

@@ -1,0 +1,160 @@
+{
+  "input_tokens": 2804,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- Colour-coded system: red (washrooms floors), blue (general), green (kitchens), yellow (sanitary fittings); microfibre cloths laundered at 60 degrees.\n- Daily: vacuum, damp-dust, empty bins, clean washrooms, refill consumables, wipe touch points twice daily in public buildings.",
+        "kind": "factual",
+        "reason": "E-17 explicitly describes the colour-coded system, microfibre laundering at 60 degrees and the listed daily actions including vacuuming, damp-dusting, emptying bins and washroom cleaning.",
+        "span": "We will apply our standard commercial-cleaning methods: colour-coded equipment, microfibre cloths laundered at 60°C, daily vacuuming and damp-dusting, emptying bins and washroom servicing as set out in our method statement [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-17 supports vacuuming, damp-dusting, wiping touch points and emptying bins but does not mention damp-mopping hard floors or inspecting/cleaning entrances and circulation areas as daily actions.",
+        "span": "Daily/turnaround tasks: vacuum all floors, damp-mop hard floors, wipe and disinfect touch points, empty and replace bin liners, inspect and clean entrances and circulation areas; these are standard daily actions in our method statement [E-17].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- Daily: vacuum, damp-dust, empty bins, clean washrooms, refill consumables, wipe touch points twice daily in public buildings.\n- Supervision: one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 specifies vacuuming, damp-dusting, wiping touch points, and the use of a weekly 20-point inspection sheet and on-site supervision.",
+        "span": "Between-hire changeovers: we will perform a full turnover clean comprising vacuuming, damp-dusting of all surfaces, wipe-down/disinfection of touch points, removal of waste and replacement of liners, and a visual inspection recorded on a weekly 20‑point inspection sheet (used for routine inspections) and by the on-site supervisor [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17,
+          27
+        ],
+        "evidence_quote": "- Equipment: battery-powered vacuums with HEPA \n\n[from E-17]\n\n- Chemicals: safety data sheets held in a site folder for every product; 92% of cleaning chemicals by volume are independently eco-labelled; no products classified as very toxic to aquatic life are used.\n\n[from E-27]",
+        "kind": "factual",
+        "reason": "E-17 notes battery-powered HEPA vacuums and microfibre cloths; E-27 confirms SDS are held and that 92% of chemicals by volume are eco-labelled.",
+        "span": "Equipment and consumables: we will use battery-powered vacuums with HEPA filtration and microfibre cloths; where chemicals are required we use concentrated eco-labelled products (92% of our chemicals by volume are independently eco‑labelled) and hold SDS for every product in the site folder [E-17][E-27].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- Supervision: one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 explicitly states the supervisor ratio, weekly 20-point inspections and monthly joint inspections.",
+        "span": "Supervision and quality checks: one working supervisor is provided per seven operatives and weekly inspections scored on the 20‑point sheet; we also carry out monthly joint inspections with the client’s contract manager as standard [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- Colour-coded system: red (washrooms floors), blue (general), green (kitchens), yellow (sanitary fittings); microfibre cloths laundered at 60 degrees.",
+        "kind": "factual",
+        "reason": "E-17 lists green as the code for kitchens within the colour-coded system.",
+        "span": "Colour coding: kitchen areas will be cleaned with the green-coded cloths/equipment to avoid cross-contamination with washrooms and other areas, as per our colour-coded system [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17,
+          27
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-17 covers damp-dusting, emptying bins and refilling consumables but does not specifically state disinfecting food-prep surfaces or cleaning sinks/taps in kitchens; E-27 supports recycled bin liners and eco-labelled chemicals but does not confirm all the specific kitchen actions.",
+        "span": "Daily tasks: damp-dusting, wipe and disinfect food‑prep surfaces/worksurfaces with eco‑labelled chemicals, empty bins and replace liners (100% recycled-content bin liners in use), clean sinks and taps, and refill any client-supplied consumables where required [E-17][E-27].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- Periodic: carpet extraction every 6 months; hard floor machine scrub and seal quarterly; high-level dusting every 3 months; windows every 8 weeks.",
+        "kind": "factual",
+        "reason": "E-17 specifies quarterly hard-floor scrub and seal and high-level dusting every 3 months.",
+        "span": "Periodic tasks: hard-floor machine scrub and seal is carried out quarterly and high-level dusting every 3 months, which will apply to kitchen surrounds as scheduled [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- Daily: vacuum, damp-dust, empty bins, clean washrooms, refill consumables, wipe touch points twice daily in public buildings.",
+        "kind": "factual",
+        "reason": "E-17 describes the daily activities including vacuuming, damp-dusting and wiping touch points that the draft refers to.",
+        "span": "Routine cleaning: we will apply daily vacuuming, damp-dusting and wipe-down of touch points and low-level surfaces in the nursery as described in our daily cleaning method [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          20
+        ],
+        "evidence_quote": "Mobilised in 5 weeks (HF-MOB-16); introduced colour coding and a weekly 20-point inspection; moved library cleaning to before opening; switched to concentrated eco-label chemicals and HEPA vacuums.",
+        "kind": "factual",
+        "reason": "E-20 states the contractor moved library cleaning to before opening as part of the case study, supporting the claimed experience.",
+        "span": "We will schedule library/hall cleaning outside public hours where required (we have experience moving cleaning to before opening to reduce disruption) and can adjust timings to meet Hollin Green’s hirings [E-20].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          25
+        ],
+        "evidence_quote": "Duty manager called out at 23:10; 6 operatives on site by 01:30.\n- Wet extraction and drying equipment hired in within 5 hours; water removed from about 900 square metres by 20:00 the same day.\n- Specialist dehumidifiers run for 6 days; carpets removed and disposed of as general waste.",
+        "kind": "factual",
+        "reason": "E-25 records the duty manager call time and the arrival of six operatives, and describes hiring extraction/drying equipment and using specialist dehumidifiers.",
+        "span": "For rapid additional or emergency cleans we can mobilise quickly; for example we mobilised for an emergency flood clean-up with operatives on site within a few hours in a previous job (duty manager call‑out at 23:10; six operatives on site by 01:30) and hired specialist extraction/dehumidification equipment as needed [E-25].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          27
+        ],
+        "evidence_quote": "- Chemicals: safety data sheets held in a site folder for every product; 92% of cleaning chemicals by volume are independently eco-labelled; no products classified as very toxic to aquatic life are used.",
+        "kind": "factual",
+        "reason": "E-27 explicitly states SDS are held, 92% of chemicals are eco-labelled and that no products classified as very toxic to aquatic life are used.",
+        "span": "Chemicals and SDS: safety data sheets are held on site for every product we use and 92% of our cleaning chemicals by volume are independently eco-labelled; we do not use products classified as very toxic to aquatic life [E-27].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          27
+        ],
+        "evidence_quote": "- Plastics: bin liners in 100% recycled content since 2025; no single-use plastic sprays.",
+        "kind": "factual",
+        "reason": "E-27 states that bin liners have been 100% recycled content since 2025.",
+        "span": "Plastics and liners: bin liners in our service are 100% recycled content since 2025 [E-27].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "- Supervision: one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 describes the same supervision and inspection arrangements.",
+        "span": "We will use the weekly 20‑point inspection sheet and on-site supervision (one supervisor per seven operatives) for quality control, and offer monthly joint inspections with the client’s contract manager in line with our method statement [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          26
+        ],
+        "evidence_quote": "- Average audit score on the five council contracts above: 90.9%.\n- All complaints in 2025/26: 37 across all contracts (including 12 on smaller contracts not listed); 35 (94%) resolved within 5 working days.",
+        "kind": "factual",
+        "reason": "E-26 provides the 90.9% average audit score for the five council contracts and states that 94% (35 of 37) of complaints were resolved within 5 working days.",
+        "span": "Our typical contract audit performance demonstrates delivery standards on council contracts (average audit score 90.9% across five council contracts in 2025/26) and we regularly resolve the majority of complaints within 5 working days [E-26].",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 4323
+}

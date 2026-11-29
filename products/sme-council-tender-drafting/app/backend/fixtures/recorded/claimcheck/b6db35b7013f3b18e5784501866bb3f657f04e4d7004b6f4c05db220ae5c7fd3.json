@@ -1,0 +1,108 @@
+{
+  "input_tokens": 1754,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-19 describes programme, crews and equipment but does not state the company will 'keep Market Square and Hub Gardens clean and presentable on market days' or commit specifically to those sites.",
+        "span": "We will keep Market Square and Hub Gardens clean and presentable on market days by incorporating market-day litter-picking into our agreed grounds-maintenance programme, using supervised crews with hand tools to clear litter and maintain presentation.",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "an annual schedule agreed with the client in March.",
+        "kind": "factual",
+        "reason": "E-19 explicitly states the programme is an annual schedule agreed with the client in March.",
+        "span": "market-day cleaning would be scheduled into the annual programme we agree with the client in March, ensuring planned rounds and timings are integrated with other maintenance tasks [E-19].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "two 3-person crews, each with a working crew leader, plus 2 operatives on smaller contracts; 8 operatives in total.",
+        "kind": "factual",
+        "reason": "E-19 confirms two 3-person crews with working crew leaders and additional operatives, but it does not state that a named on-site leader will supervise market-day activity; the draft adds a specific supervisory commitment for market days not present in E-19.",
+        "span": "litter-picking and general presentation tasks are carried out by our grounds crews; work is delivered by crews with a working crew leader (we operate two 3-person crews plus additional operatives on smaller contracts) so a named on-site leader will supervise market-day activity [E-19].",
+        "verdict": "contradicted"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "Grass cutting, hedge and shrub maintenance, litter picking, leaf clearance, bed maintenance, sports pitch marking, weed control and winter gritting of car parks (not highways).",
+        "kind": "factual",
+        "reason": "E-19's scope explicitly lists litter picking alongside grass cutting, hedge maintenance and leaf clearance; machinery list includes 'hand tools'.",
+        "span": "litter picking is included in our grounds-maintenance scope alongside grass cutting, hedge maintenance and leaf clearance, and is undertaken using hand tools and appropriate machinery where needed (hand tools are part of our listed equipment) [E-19].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "Machinery: 4 ride-on mowers, 6 pedestrian mowers, hand tools; all machinery serviced every 6 months.",
+        "kind": "factual",
+        "reason": "E-19 explicitly lists 'hand tools' in the machinery/equipment section.",
+        "span": "hand tools are part of our listed equipment",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          22
+        ],
+        "evidence_quote": "100% of scheduled cuts completed in 2025/26 (24 formal and 18 amenity cuts per site).",
+        "kind": "factual",
+        "reason": "E-22 records 100% of scheduled cuts completed in 2025/26 and describes biodiversity measures and reduced herbicide use in the case study.",
+        "span": "our approach to keeping areas presentable is consistent with the delivery standards we apply on other contracts — for example, on the Tarn Valley parks contract we completed 100% of scheduled cuts and implemented biodiversity and presentation measures while reducing herbicide use, demonstrating our ability to meet schedule and quality targets across public open spaces [E-22].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          22
+        ],
+        "evidence_quote": "Herbicide use down 64% by volume between 2022 and 2025.",
+        "kind": "factual",
+        "reason": "E-22 shows a quantified reduction in herbicide use, supporting the claim of reduced herbicide use.",
+        "span": "reducing herbicide use",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          26
+        ],
+        "evidence_quote": "100% of scheduled shifts",
+        "kind": "factual",
+        "reason": "E-26's performance table shows '100% of scheduled shifts' and '100% of cuts' for listed contracts, supporting the claim of consistently delivering scheduled tasks.",
+        "span": "Our contract performance reporting shows we consistently deliver scheduled tasks on council contracts (100% of scheduled cuts/shifts on listed contracts) which underpins reliable delivery on recurring events such as market days [E-26].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-19 confirms working crew leaders exist but does not state they will carry out inspections for market activity or record completion against a market-day schedule.",
+        "span": "the on-site crew leader will carry out inspections and task the crew to clear litter before, during and/or after market activity as agreed with the client, and will record completion against the agreed schedule [E-19].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          19
+        ],
+        "evidence_quote": "two 3-person crews, each with a working crew leader, plus 2 operatives on smaller contracts; 8 operatives in total.",
+        "kind": "factual",
+        "reason": "E-19 explicitly states the crew composition and additional operatives on smaller contracts.",
+        "span": "we operate two 3-person crews plus additional operatives on smaller contracts",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 2383
+}
