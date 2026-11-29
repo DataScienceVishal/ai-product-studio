@@ -53,3 +53,62 @@ Answer to the question in the brief: yes, an unpunctuated short prose line can b
 - Amendment dated 2026-11-29. It applies only to the next scored run under a new freeze. The recorded L2 A4 0.816 (417/511) stands, and the 0.874 replay is clearly labelled informational: OK.
 - No frozen Run-configuration row, prompt or prompt SHA changed (no prompt files in the diff). The freeze gate output is unchanged: OK.
 - `draft._CITE` is removed and nothing references it (grep): OK.
+
+## Re-review 2026-11-29 (run 2c18), head 93650f4
+
+Reviewer, 2026-11-29. Scope: commit 93650f4 (C1, C2 fixes) plus a regression check of the whole scorer diff against main. f52dd66 (board state) ignored.
+
+### Verdict: CHANGES
+
+C2 is fixed. C1 is only partly fixed: the exact example from the first review now fails A4 as it should, but the class it stood for (an uncited fact on its own unpunctuated line, directly above a marker line) still drops out of A4 whenever the line does not use one of a short list of verbs. The EVAL.md amendment text also says more than the code does. One small change and one test are needed. Neither changes the replay figure.
+
+### Evidence
+
+- Worktree `/tmp/claude-0/wt-scorer` at `origin/p/sme-council-tender-drafting/T-229-scorer` (93650f4).
+- Full backend suite on that tree (Postgres 16 on localhost, role studio, python3.13 venv from `requirements-dev.txt`, `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY` unset):
+  `TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localhost:5432/t229rr python -m pytest -q -p no:cacheprovider` in `app/backend`, exit 0: **1638 passed, 1 skipped, 0 failed**. That is the earlier 1629 plus the 9 new tests. `tests/test_tender_score_t229.py` alone: 46 passed.
+- `eval.run.current_freeze_problems()` returns `["row 'Retrieval': APP_PASSAGES=8 but the code has 6"]` (the known T-230 row only). There are no prompt files in the diff.
+- Replay of the 45 L2 E2 drafts (`eval/results/E2.drafts.jsonl`, live ids 1-32, recorded retrieved sets) through the 93650f4 scorer: **438/501 = 0.874, exempt 55**, unchanged. The 16 lines dropped as headings right above an uncited gap line are all real section headings ("Gaps", "Day porter service", "Control of noise and vibration", ...).
+
+### C2: fixed
+
+The EVAL.md T-229 step 1 line now says: "This also feeds the A6a same-sentence arm; the recorded E4 A6a is unchanged (40/40, false-flag rate 0.443 either way)." The amendment is dated 2026-11-29. It applies ONLY to the next scored run under a NEW freeze. The recorded L2 A4 0.816 (417/511) stands and is not restated. The 0.874 is labelled informational and "must not be reported as one". Frozen rows and prompt SHAs are untouched. OK.
+
+### C1: partly fixed. Still required: `eval/score.py:253-263` (`_FIRST_PERSON`, `_claim_shaped`)
+
+Adversarial cases, each shaped `"<line>\n- [NEEDS FIRM INPUT: x]"`, run through `SC.split_claims` on 93650f4:
+
+| Line | Result | Before the amendment |
+|---|---|---|
+| We employ 250 staff | claim (fails A4) | claim |
+| Our cleaners hold DBS clearance | claim | claim |
+| Fully insured with Zurich | claim | claim |
+| ISO accredited cleaning contractor | claim | claim |
+| **Our team cleans schools daily** | **dropped, 0 claims** | claim (residual has more than 2 words) |
+| **Staff wear full PPE on every site** | **dropped, 0 claims** | claim |
+| **Cyber Essentials Plus holder** | **dropped, 0 claims** | claim (fact_triggers, capitalised run) |
+| Our approach / Health and safety / Social value commitments / Contact us | dropped (correct) | merged with the marker |
+| Method statement for Lot 2 | claim (stricter, because of the digit; acceptable) | claim |
+
+Why it matters: these are the same leniency creep that C1 was about. Before the amendment, each of these lines merged with the marker and `carries_other_content` kept it a failing claim. Now the draft scores as clean. The cause is that `_FIRST_PERSON` matches `our <noun> <verb>` only for a closed list of 13 verbs (are, is, have, hold, ...), so "Our team cleans" or "Our staff deliver" is not caught. "Staff ..." and "All ..." are also not caught, although the first review's suggested pattern included them. The EVAL.md amendment line says that "a line with `we`/`I`, `our <noun> <verb>` ... is never a heading". That describes any verb, so the frozen text and the code disagree. Prompt v2 is the next piece of work, and short label-and-fact lines are a common LLM style.
+
+Fix (checked offline, replay unchanged):
+1. In `_claim_shaped`, also return True for `re.compile(r"^\s*(?:we|our|us|all|staff|each|every)\b|\b(?:we|us)\b", re.I)`. "Our approach" then stays a claim line, but it merges with the next line exactly as it did before the amendment, so nothing is lost.
+2. Also return True when `fact_triggers(t, 0, len(t))` fires. That is the same trigger `carries_other_content` already uses, and it catches "Cyber Essentials Plus holder", ISO and pound/percent lines.
+
+With 1 and 2 applied as a monkeypatch, the L2 replay is still **438/501 = 0.874, exempt 55**, so the informational figure and the amendment note need no change.
+3. Make the EVAL.md bracket describe the rule the code actually applies (for example "a line that starts with we/our/us/all/staff/each/every or contains we/us/I, a digit, a number word, a negation, a claim word, an app fact trigger or an unclosed `[`").
+4. Add the three bold lines above to `test_claim_shaped_line_is_not_a_heading` and/or `test_unpunctuated_fact_before_a_marker_still_fails_a4`.
+
+### Other checks (no change needed)
+
+- Marker-only lines: `[NEEDS FIRM INPUT: x]` and `- [NEEDS FIRM INPUT: x].` are exempt, 0 claims. OK.
+- S1 (multi-line open marker): `"We clean schools [E-1].\n[NEEDS FIRM INPUT: insurer\nname and policy]"` gives 1 cited claim and 1 exempt (unclosed `[` guard plus test). Fixed.
+- e.g.: `"We use kit (e.g. PPE) on site [E-1]."` stays one sentence. `"..., e.g. Mops. Staff are vetted [E-2]."` splits after "Mops." as intended (S2 trade-off).
+- Multi-id: `[E-17,E-4]` resolves when both ids are live and retrieved. With only 17 retrieved it does not resolve (0/1). `[E-17, E-4]` parses. OK.
+- A heading above cited prose (`"Key personnel\nOur manager has 20 years experience [E-3]."`) gives 1 cited claim. OK.
+
+### Suggestions (carried, not blocking)
+
+- S3 (the O(n^2) `followed`) and S4 (the `state/BOARD.md` hunk on a product branch; drop it at merge) still apply.
+- The `_is_heading` docstring does not mention the claim-shape and unclosed-bracket conditions. Update it with the fix.
