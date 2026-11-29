@@ -1,3 +1,12 @@
+# STATUS (T-235 slice 1, sentence-split fixes, branch p/sme-council-tender-drafting/T-235)
+
+- Done: glued-cite split (`.[E-4]`, multi-id too) in `draft.split_sentences` and `claimcheck.sentence_spans` (probes 5a, 5d); `etc.` + Act/Regulations/Order joins in `split_sentences` (5b). Strict xfail removed on those 3 probes; 7 new unit tests in tests/test_tender_claimcheck_t232.py.
+- Suite (Postgres 16, Azure env unset): 1794 passed, 1 skipped, 8 xfailed (before: 1784 / 1 / 11). One new test was corrected after the full run; that file (14 passed, 8 xfailed) re-run green.
+- Offline replay L3 (score files restored): A4 0.9978 (464/465) -> 1.0000 (499/499); A6a 40/40 -> 40/40; false-flag 8/130 -> 8/130. EVAL.md amendment added.
+- Left: negation escape, figure scoping, generic-word client names (still xfail); `sentence_spans` does not yet apply the `etc.` Act join.
+
+---
+
 # STATUS (T-233 slice 2, prompt v3.1, branch p/sme-council-tender-drafting/T-233-v31; live spend $0.106, tuning_v3 left $0.0165)
 
 - `draft:v3.1` (SHA 294d87b87969a02fbec8184f8ac9be1318071c81d2b66c88c00394ca775f50cf) = `DRAFT_SPEC_V31` in app/tender/draft.py, INACTIVE (DRAFT_SPEC stays v2, v2 and v3 SHAs unchanged, freeze gate []). `eval/tune_v3.py --spec v3.1`; unused SOFT_STOP_USD removed. Tests in tests/test_tender_draft_v3.py (65 in file).
