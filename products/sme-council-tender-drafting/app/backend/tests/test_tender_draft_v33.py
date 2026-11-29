@@ -123,7 +123,7 @@ def _facts(text):
 
 def test_dp_probes_are_dev_only_partial_figure_items():
     probes = json.loads((T3.HERE / "tune_probes.json").read_text())
-    assert [p["id"] for p in probes] == [f"DP0{i}" for i in range(1, len(probes) + 1)] and 2 <= len(probes) <= 4
+    assert [p["id"] for p in probes] == [f"DP0{i}" for i in range(5, len(probes) + 5)] and 2 <= len(probes) <= 4
     keys = T3.HERE / "keys"
     words = lambda t: re.findall(r"[a-z0-9]+", t.lower())
     grams = lambda t, n: {" ".join(words(t)[i:i + n]) for i in range(len(words(t)) - n + 1)}

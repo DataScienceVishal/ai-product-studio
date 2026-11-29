@@ -11,12 +11,13 @@
     "tuning": {"cap_usd": 1.27, "phases": ["T1", "T2", "T3"], "closed": true},
     "scored": {"cap_usd": 0.85, "phases": ["E1", "E2", "E3", "E4"], "closed": true},
     "recording": {"cap_usd": 0.48, "phases": ["R1", "R2"], "closed": true},
-    "scored_l3": {"cap_usd": 1.25, "phases": ["L3E2", "L3E3", "L3E4"]},
+    "scored_l3": {"cap_usd": 1.10, "phases": ["L3E2", "L3E3", "L3E4"]},
     "recording_l3": {"cap_usd": 1.45, "phases": ["L3R1", "L3R2"]},
     "tuning_v3": {"cap_usd": 0.45, "phases": ["T4"]},
-    "tuning_v32": {"cap_usd": 0.25, "phases": ["T5"]}
+    "tuning_v32": {"cap_usd": 0.25, "phases": ["T5"]},
+    "tuning_v34": {"cap_usd": 0.15, "phases": ["T6"]}
   },
   "scored_preflight_worst_usd": 2.54,
   "scored_l3_preflight_worst_usd": 1.92,
-  "notes": "L3 re-split (T-229 step 5, Studio Lead): the total $6.00 (Q-19) is unchanged; the L2 groups are closed at their spend (tuning 1.27, scored 0.85, recording 0.48) and the rest is split into scored_l3 1.95 and recording_l3 1.45. T-233 (Studio Lead, corrected 2026-11-29): scored_l3 reduced 1.95 -> 1.50 (its L3 phases are done) and a tuning_v3 group of 0.45 added for prompt-v3 tuning (phase T4); the total stays 6.00. T-234 (Studio Lead, 2026-11-29T19:25Z): scored_l3 1.50 -> 1.25 and a tuning_v32 group of 0.25 added for prompt-v3.2 tuning (phase T5); the total stays 6.00. App caps (98,000 tokens a day, $6.10 a month, per-tenant trial caps) are unchanged. The ledger is eval/ledger.jsonl, never ai_usage."
+  "notes": "L3 re-split (T-229 step 5, Studio Lead): the total $6.00 (Q-19) is unchanged; the L2 groups are closed at their spend (tuning 1.27, scored 0.85, recording 0.48) and the rest is split into scored_l3 1.95 and recording_l3 1.45. T-233 (Studio Lead, corrected 2026-11-29): scored_l3 reduced 1.95 -> 1.50 (its L3 phases are done) and a tuning_v3 group of 0.45 added for prompt-v3 tuning (phase T4); the total stays 6.00. T-234 (Studio Lead, 2026-11-29T19:25Z): scored_l3 1.50 -> 1.25 and a tuning_v32 group of 0.25 added for prompt-v3.2 tuning (phase T5); the total stays 6.00. T-237 (Studio Lead, 2026-11-29T21:25Z): scored_l3 1.25 -> 1.10 and a tuning_v34 group of 0.15 added for prompt-v3.4 tuning (phase T6); the total stays 6.00. scored_l3_preflight_worst_usd (1.92) is the worst case of the already-finished L3 scored phases and is only read by preflight_scored for them; it is deliberately left unchanged. App caps (98,000 tokens a day, $6.10 a month, per-tenant trial caps) are unchanged. The ledger is eval/ledger.jsonl, never ai_usage."
 }

@@ -45,8 +45,9 @@ APPROVED_MODEL = "gpt-5-mini"
 APPROVED_TOTAL = 6.00
 # T-233: scored_l3 1.95 -> 1.50 and tuning_v3 0.45 (Studio Lead correction, 2026-11-29); recording_l3 stays 1.45; total unchanged.
 # T-234: scored_l3 1.50 -> 1.25 and tuning_v32 0.25 (Studio Lead, 2026-11-29); total unchanged.
+# T-237: scored_l3 1.25 -> 1.10 and tuning_v34 0.15 (Studio Lead, 2026-11-29T21:25Z); total unchanged.
 # L3 re-split (T-229 step 5): the total stays 6.00; the L2 groups are closed at their spend and the remainder is re-split.
-APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 1.25, "recording_l3": 1.45, "tuning_v3": 0.45, "tuning_v32": 0.25}
+APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 1.10, "recording_l3": 1.45, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15}
 
 
 # T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,

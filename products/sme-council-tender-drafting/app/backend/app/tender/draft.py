@@ -206,7 +206,25 @@ _V33_RULES = (
 DRAFT_V33_SYSTEM = DRAFT_V2_SYSTEM.replace(_V2_TAIL, _V33_RULES + "7. Stay within the word limit if one is given.")
 DRAFT_SPEC_V33 = TaskSpec("draft", "v3.3", DRAFT_V33_SYSTEM, DraftOutput, 4000, "low")
 
-DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33}
+# draft:v3.4 (T-237): v3.3 with rule 6 verbatim and rule 5 rewritten. In v3.3 the "exactly ONE ... never two" wording was read as "the
+# cited negative is the answer" and the marker was dropped (DT01/03/05/07). Here the marker is the first obligation for a named
+# sub-part the passages do not answer, and stating a cited negative is optional and secondary. INACTIVE. Generic wording only.
+_V34_RULE5 = (
+    "5. The sub-parts of a question are only the things it names (each thing, figure, period, role or document it lists); "
+    "\"Describe your X service\" is one sub-part, and you must not invent others. Answer each named sub-part from the passages. "
+    "When the question asks for a fact the passages do not give, your first duty is to write a [NEEDS FIRM INPUT: ...] marker that "
+    "says what the firm must supply. This holds even when a passage says the firm does not do or hold the thing: the marker still "
+    "comes first, and you may add that cited negative after it, but the negative never replaces the marker. Write one marker for "
+    "each named sub-part that lacks an answer (one marker, not a repeat of the same request), and no marker for a topic the "
+    "question does not name.\n\n"
+)
+_V34_R6 = _V33_RULES[_V33_RULES.index("6. Compare the figures"):]
+assert _V34_R6.startswith("6. Compare") and _V34_R6.endswith("states.\n\n")
+DRAFT_V34_SYSTEM = DRAFT_V2_SYSTEM.replace(
+    _V2_TAIL, _V33_RULES[:_V33_RULES.index("5. The sub-parts")] + _V34_RULE5 + _V34_R6 + "7. Stay within the word limit if one is given.")
+DRAFT_SPEC_V34 = TaskSpec("draft", "v3.4", DRAFT_V34_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33, "v3.4": DRAFT_SPEC_V34}
 
 
 def draft_spec_sha256(version: str) -> str:
