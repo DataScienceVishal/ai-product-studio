@@ -535,8 +535,8 @@ export function AnswerText({ text, claims }: { text: string; claims: Claim[] }) 
   }
   marks.sort((x, y) => x.a - y.a);
   const parts: ReactNode[] = [];
-  const chips = (s: string, key: string) => s.split(/(\[E-\d+\])/).map((piece, i) =>
-    /^\[E-\d+\]$/.test(piece) ? <span key={`${key}-${i}`} className="rounded bg-blue-100 px-1 text-xs font-semibold text-blue-900">{piece}</span> : piece);
+  const chips = (s: string, key: string) => s.split(/(\[\s*E-[0-9]+(?:\s*[,;]\s*(?:E-)?[0-9]+)*\s*\])/).map((piece, i) =>
+    /^\[\s*E-[0-9]+(?:\s*[,;]\s*(?:E-)?[0-9]+)*\s*\]$/.test(piece) ? <span key={`${key}-${i}`} className="rounded bg-blue-100 px-1 text-xs font-semibold text-blue-900">{piece}</span> : piece);
   let at = 0;
   marks.forEach((m, i) => {
     if (m.a > at) parts.push(<span key={`p${i}`}>{chips(text.slice(at, m.a), `p${i}`)}</span>);

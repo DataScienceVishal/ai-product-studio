@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import re
 
-_ID = r"\d+"
+_ID = r"[0-9]+"
 _SEP = r"\s*[,;]\s*"
 # [E-1] | [E-1,E-2] | [ E-1 ; 2 ]
 CITE = re.compile(rf"\[\s*E-{_ID}(?:{_SEP}(?:E-)?{_ID})*\s*\]")
 # A run of citations at the start of a segment (a citation that follows the full stop belongs to the sentence before it).
 LEAD = re.compile(rf"(?:{CITE.pattern}\s*)+")
 _NUM = re.compile(_ID)
+_ANY = re.compile(r"E-([0-9]{1,12})")
 
 
 def cited_ids(text: str) -> list[int]:
@@ -32,3 +33,9 @@ def cited_ids(text: str) -> list[int]:
 
 def strip_cites(text: str, repl: str = " ") -> str:
     return CITE.sub(repl, text)
+
+
+def mentioned_ids(text: str) -> set[int]:
+    """Fail-closed superset for the gate and the purge: every `E-<digits>` token anywhere in the text, well-formed bracket or
+    not (`[E-1, junk]`, `[E-1,E-2,]`, `[E-99, [E-2]]`). An id found here that is not live blocks the export."""
+    return {int(n) for n in _ANY.findall(text)} | set(cited_ids(text))

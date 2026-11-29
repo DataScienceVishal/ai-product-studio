@@ -132,3 +132,21 @@ def test_unchecked_sentence_carries_every_id_of_a_multi_id_bracket():
 def test_fact_triggers_ignore_the_ids_of_a_multi_id_bracket():
     text = "Plain words [E-12, E-34]."
     assert cc.fact_triggers(text, 0, len(text)) == []
+
+
+@pytest.mark.parametrize("form", ["[E-99, junk]", "[E-3,E-99,]", "[E-3, E-4, and E-99]", "[E-99, [E-3]]", "[E-3, E-99", "E-99"])
+def test_gate_blocks_malformed_or_nested_brackets_with_an_unknown_id(monkeypatch, form):
+    """T-229 C1: fail closed. Any E-<digits> token in the text must be live, even when the bracket is not well formed."""
+    ok, codes = gate_result(monkeypatch, f"Our teams are trained {form}. Our staff are friendly.", {3, 4})
+    assert not ok and "evidence_removed" in codes
+
+
+@pytest.mark.parametrize("form", ["[E-3, junk]", "[E-3,E-4,]", "[E-3, E-4, and E-4]", "[E-4, [E-3]]"])
+def test_gate_passes_malformed_brackets_whose_ids_are_all_live(monkeypatch, form):
+    ok, codes = gate_result(monkeypatch, f"Our teams are trained {form}. Our staff are friendly.", {3, 4})
+    assert ok, codes
+
+
+def test_ids_are_ascii_digits_only():
+    assert cite.mentioned_ids("[E-\u0663] [E-12] E-7") == {12, 7}
+    assert cite.cited_ids("[E-\u0663]") == []

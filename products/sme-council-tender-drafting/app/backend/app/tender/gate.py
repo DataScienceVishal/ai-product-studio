@@ -114,7 +114,7 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
         bad = [c for c in mine if c.verdict != "supported"]  # unsupported, contradicted, unchecked or anything unknown
         if bad:
             reasons.append(f"claims_blocked: {len(bad)} claim(s) in question {r.id} are not supported by evidence")
-        cited = set(_cite.cited_ids(d.text)) | {int(n) for c in mine for n in c.cited_ids}
+        cited = _cite.mentioned_ids(d.text) | {int(n) for c in mine for n in c.cited_ids}
         gone = sorted(cited - live)
         if gone:
             reasons.append("evidence_removed: evidence "

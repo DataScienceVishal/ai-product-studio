@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import func, select
 
 from app.maintenance import purge
@@ -221,3 +222,22 @@ def test_a_failed_shorten_retry_keeps_the_draft_and_counts_its_tokens(client, ap
     db.expire_all()
     t = db.scalar(select(AITask).where(AITask.kind == "draft").order_by(AITask.created_at.desc()))
     assert t.status == "done" and (t.input_tokens, t.output_tokens) == (100 + 14, 50 + 6)  # the shorten step makes a call and one repair call, 7 in and 3 out each
+
+
+@pytest.mark.parametrize("form", ["[E-9999, E-{n}]", "[E-{n},E-9999]", "[E-9999; {n}]", "[E-{n}, junk]", "[E-9999,E-{n},]", "[E-9999, [E-{n}]]"])
+def test_purge_keeps_evidence_cited_in_a_multi_id_or_malformed_bracket(client, app, db, form):
+    """T-229 C1: the appendix prints the draft text, so any E-n token in it protects the passage (fail closed)."""
+    pid, _ = signed_pack(client, app)
+    assert client.get(f"/api/packs/{pid}/export", headers={"X-Requested-With": "fetch"}).status_code == 200
+    no = db.scalar(select(EvidenceItem.display_no).order_by(EvidenceItem.display_no).limit(1))
+    for d in db.scalars(select(Draft)):
+        d.cited_ids, d.outside_ids, d.text = [], [], "We take quality seriously " + form.format(n=no) + "."
+    for c in db.scalars(select(Claim)):
+        c.cited_ids = []
+    db.commit()
+    _soft_delete(client, db, 200)
+    assert purge(db)["soft_deleted_evidence"] == 0
+    for d in db.scalars(select(Draft)):
+        d.text = "No marker here."
+    db.commit()
+    assert purge(db)["soft_deleted_evidence"] == 1
