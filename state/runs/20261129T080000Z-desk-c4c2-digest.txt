@@ -1,0 +1,24 @@
+🧪 <b>Studio update</b> · Sun 29 Nov, 08:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $17–22 of $80 used
+
+<b>✨ What's new</b>
+• Tender writer's first full test: finds 99% of questions and must-meet rules
+• Catches all 40 planted false claims; first drafts in about 3 minutes
+• Fixed a bug that marked answers citing two sources as uncited
+
+<b>🙋 Need your call</b>
+<b>1. Who checks 120 draft claims against their sources?</b>
+A You spot-check 20, ~15 min ⭐ · B You check all 120 · C Studio alone
+<i>Studio's pass is done. No reply → A at 20:05.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>⚠️ One problem</b>
+• Drafts miss citations and add unsupported facts; demo waits for fixes
+
+<b>📌 Also</b>
+• Azure cleanup nearly done: delete the old key and its GitHub copy
+
+<b>🧭 Next</b>
+• Stricter drafting rules and a quieter fact-checker, then a re-test
+• Re-test fits the $6 you approved; $2.23 used so far
