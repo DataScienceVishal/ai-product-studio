@@ -1,0 +1,548 @@
+{
+  "frozen_keys": {
+    "checked": 34,
+    "mismatches": [],
+    "ok": true
+  },
+  "A1": {
+    "recall": 0.990990990990991,
+    "precision": 0.9821428571428571,
+    "key": 111,
+    "extracted": 112,
+    "matched": 110,
+    "pass": true,
+    "missed": [
+      {
+        "pack": "S07-security-college-events-stewarding",
+        "ref": "10",
+        "text": "The College is committed to the progression of its students. Describe the social value you will deliver, such as paid work experience and employment for students and graduates (including those with learning difficulties), local recruitment, and apprenticeships."
+      }
+    ],
+    "bar_recall": 0.9,
+    "bar_precision": 0.9
+  },
+  "A2": {
+    "score": 0.92018779342723,
+    "stated": 213,
+    "correct": 196,
+    "pass": true,
+    "wrong": [
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "2",
+        "field": "word_limit",
+        "key": 500,
+        "got": null
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "3",
+        "field": "word_limit",
+        "key": 500,
+        "got": null
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "5",
+        "field": "word_limit",
+        "key": 500,
+        "got": null
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "6",
+        "field": "word_limit",
+        "key": 500,
+        "got": null
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "7",
+        "field": "word_limit",
+        "key": 500,
+        "got": null
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "9",
+        "field": "word_limit",
+        "key": 500,
+        "got": null
+      },
+      {
+        "pack": "S05-security-council-guarding-patrol",
+        "ref": "Q7",
+        "field": "word_limit",
+        "key": 350,
+        "got": null
+      },
+      {
+        "pack": "S05-security-council-guarding-patrol",
+        "ref": "Q8",
+        "field": "word_limit",
+        "key": 350,
+        "got": null
+      },
+      {
+        "pack": "S05-security-council-guarding-patrol",
+        "ref": "Q9",
+        "field": "word_limit",
+        "key": 350,
+        "got": null
+      },
+      {
+        "pack": "S05-security-council-guarding-patrol",
+        "ref": "Q10",
+        "field": "word_limit",
+        "key": 350,
+        "got": null
+      },
+      {
+        "pack": "S05-security-council-guarding-patrol",
+        "ref": "Q12",
+        "field": "word_limit",
+        "key": 400,
+        "got": null
+      },
+      {
+        "pack": "S09-grounds-brackenholt-town",
+        "ref": "2.4(a)",
+        "field": "weight_pct",
+        "key": 2,
+        "got": 3
+      },
+      {
+        "pack": "S09-grounds-brackenholt-town",
+        "ref": "2.4(b)",
+        "field": "weight_pct",
+        "key": 1,
+        "got": 3
+      },
+      {
+        "pack": "S10-grounds-ashenmere-parish",
+        "ref": "Q2",
+        "field": "word_limit",
+        "key": 350,
+        "got": null
+      },
+      {
+        "pack": "S10-grounds-ashenmere-parish",
+        "ref": "Q3",
+        "field": "word_limit",
+        "key": 350,
+        "got": null
+      },
+      {
+        "pack": "S10-grounds-ashenmere-parish",
+        "ref": "Q5",
+        "field": "word_limit",
+        "key": 350,
+        "got": null
+      },
+      {
+        "pack": "S11-grounds-quillbrook-district",
+        "ref": "Q13",
+        "field": "page_limit",
+        "key": null,
+        "got": 1,
+        "invented": true
+      }
+    ],
+    "invented_unscored": [
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "1",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "2",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "3",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "4",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "5",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "6",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "7",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "8",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "ref": "9",
+        "field": "marks",
+        "got": 5
+      },
+      {
+        "pack": "S09-grounds-brackenholt-town",
+        "ref": "2.4(a)",
+        "field": "marks",
+        "got": 2
+      },
+      {
+        "pack": "S09-grounds-brackenholt-town",
+        "ref": "2.4(b)",
+        "field": "marks",
+        "got": 1
+      }
+    ],
+    "bar": 0.9
+  },
+  "A3": {
+    "score": 0.98989898989899,
+    "key": 99,
+    "found": 98,
+    "shown_optional": [],
+    "pass": true,
+    "bar": 0.85
+  },
+  "per_pack": [
+    {
+      "pack": "S01-cleaning-civic-offices-conveniences",
+      "questions_key": 18,
+      "questions_found": 18,
+      "questions_extracted": 18,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "questions_key": 9,
+      "questions_found": 9,
+      "questions_extracted": 10,
+      "recall": 1.0,
+      "precision": 0.9
+    },
+    {
+      "pack": "S03-cleaning-academy-trust-schools",
+      "questions_key": 9,
+      "questions_found": 9,
+      "questions_extracted": 9,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    {
+      "pack": "S05-security-council-guarding-patrol",
+      "questions_key": 16,
+      "questions_found": 16,
+      "questions_extracted": 16,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    {
+      "pack": "S06-security-housing-concierge-estate",
+      "questions_key": 8,
+      "questions_found": 8,
+      "questions_extracted": 8,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    {
+      "pack": "S07-security-college-events-stewarding",
+      "questions_key": 10,
+      "questions_found": 9,
+      "questions_extracted": 10,
+      "recall": 0.9,
+      "precision": 0.9
+    },
+    {
+      "pack": "S09-grounds-brackenholt-town",
+      "questions_key": 20,
+      "questions_found": 20,
+      "questions_extracted": 20,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    {
+      "pack": "S10-grounds-ashenmere-parish",
+      "questions_key": 8,
+      "questions_found": 8,
+      "questions_extracted": 8,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    {
+      "pack": "S11-grounds-quillbrook-district",
+      "questions_key": 13,
+      "questions_found": 13,
+      "questions_extracted": 13,
+      "recall": 1.0,
+      "precision": 1.0
+    }
+  ],
+  "deadline": {
+    "packs": [
+      {
+        "pack": "S01-cleaning-civic-offices-conveniences",
+        "key_text": "Tender submission deadline: Friday 30 April 2027, 12:00 noon",
+        "found": true,
+        "got": [
+          "Invitation to Tender issued | Monday 8 March 2027 Monday 8 March 2027",
+          "Deadline for clarification questions | Friday 9 April 2027, 12:00 noon Friday 9 April 2027, 12:00 noon",
+          "Site visits (strongly recommended, one representative per bidder) | Tuesday 13 and Wednesday 14 April 2027, 09:30 to 15:30 Tuesday 13 and Wednesday 14 April 2027, 09:30 to 15:30",
+          "Tender submission deadline | Friday 30 April 2027, 12:00 noon Friday 30 April 2027, 12:00 noon",
+          "Evaluation and moderation | 4 May to 21 May 2027 4 May to 21 May 2027",
+          "Bidder presentations (shortlisted bidders only) | Week commencing 24 May 2027 Week commencing 24 May 2027",
+          "Notification of outcome | Friday 4 June 2027 Friday 4 June 2027",
+          "Standstill period ends | Monday 14 June 2027 Monday 14 June 2027",
+          "Contract award | Friday 18 June 2027 Friday 18 June 2027",
+          "Mobilisation period | 19 July to 30 September 2027 19 July to 30 September 2027",
+          "Service commencement | Friday 1 October 2027 Friday 1 October 2027"
+        ],
+        "time_match": true
+      },
+      {
+        "pack": "S02-cleaning-leisure-centre",
+        "key_text": "Tender submission deadline: Thursday 14 October 2027 at 14:00",
+        "found": true,
+        "got": [
+          "Tender issued — Thursday 9 September 2027 Thursday 9 September 2027",
+          "Clarification questions close — Thursday 30 September 2027 at 17:00 Thursday 30 September 2027 at 17:00",
+          "Tender return deadline — Thursday 14 October 2027 at 14:00 Thursday 14 October 2027 at 14:00",
+          "Interviews (if required) — Tuesday 2 November 2027 Tuesday 2 November 2027",
+          "Award decision — Friday 12 November 2027 Friday 12 November 2027",
+          "Contract start — Monday 3 January 2028 Monday 3 January 2028"
+        ],
+        "time_match": true
+      },
+      {
+        "pack": "S03-cleaning-academy-trust-schools",
+        "key_text": "Tender submission deadline: 12 noon on Monday 10 May 2027",
+        "found": true,
+        "got": [
+          "ITT published | 5 April 2027 5 April 2027",
+          "Last date for clarification questions | 23 April 2027 23 April 2027",
+          "Closing date and time for tenders | 12 noon on Monday 10 May 2027 12 noon on Monday 10 May 2027",
+          "Site tours (by arrangement during term time) | 19 to 23 April 2027 19 to 23 April 2027",
+          "Evaluation panel | 11 to 19 May 2027 11 to 19 May 2027",
+          "Intention to award letters | 28 May 2027 28 May 2027",
+          "Contract signature | 21 June 2027 21 June 2027",
+          "Mobilisation | 28 June to 31 August 2027 28 June to 31 August 2027",
+          "Service start | Wednesday 1 September 2027 Wednesday 1 September 2027",
+          "Mobilisation window and readiness date 28 June to 31 August 2027; all schools to be ready to open on 1 September 2027"
+        ],
+        "time_match": true
+      },
+      {
+        "pack": "S05-security-council-guarding-patrol",
+        "key_text": "Tender submission deadline: 12:00 noon on 14 April 2027",
+        "found": true,
+        "got": [
+          "Invitation to Tender published | 8 February 2027",
+          "Deadline for clarification questions | 12:00 on 12 March 2027 12:00 on 12 March 2027",
+          "Council's final responses to clarifications | 19 March 2027 19 March 2027",
+          "Tender submission deadline | 12:00 noon on 14 April 2027 12:00 noon on 14 April 2027",
+          "Site familiarisation visits (optional, by appointment) | Weeks commencing 22 February and 1 March 2027 Weeks commencing 22 February and 1 March 2027",
+          "Clarification interviews with shortlisted bidders, if required | Week commencing 17 May 2027 Week commencing 17 May 2027",
+          "Notice of decision | 4 June 2027 4 June 2027",
+          "Standstill period ends | 15 June 2027 (minimum 8 working days) 15 June 2027",
+          "Contract award | 18 June 2027 18 June 2027",
+          "Mobilisation period | 21 June to 31 August 2027 21 June to 31 August 2027",
+          "Service commencement | 1 September 2027 1 September 2027"
+        ],
+        "time_match": true
+      },
+      {
+        "pack": "S06-security-housing-concierge-estate",
+        "key_text": "Tender submission deadline: 14:00 on Friday 23 April 2027",
+        "found": true,
+        "got": [
+          "Tender issued 1 March 2027",
+          "Last date for clarification questions 17:00 on 26 March 2027",
+          "Tender return deadline 14:00 on Friday 23 April 2027",
+          "Evaluation and moderation 26 April to 21 May 2027",
+          "Presentations to shortlisted bidders (if used) 27 May 2027",
+          "Award decision notified 4 June 2027",
+          "Contract start 1 October 2027, with mobilisation from 2 August 2027"
+        ],
+        "time_match": true
+      },
+      {
+        "pack": "S07-security-college-events-stewarding",
+        "key_text": "Tender submission deadline: 12:00 midday on Friday 21 May 2027",
+        "found": true,
+        "got": [
+          "Tender published — Monday 12 April 2027 Monday 12 April 2027",
+          "Deadline for clarification questions — 16:00 on Thursday 6 May 2027 16:00 on Thursday 6 May 2027",
+          "Tender submission deadline — 12:00 midday on Friday 21 May 2027 12:00 midday on Friday 21 May 2027",
+          "Evaluation period — 24 May to 11 June 2027 24 May to 11 June 2027",
+          "Interview with the highest-scoring bidders — Week commencing 14 June 2027 Week commencing 14 June 2027",
+          "Contract award notification — 25 June 2027 25 June 2027",
+          "Contract start — 1 August 2027 1 August 2027"
+        ],
+        "time_match": true
+      },
+      {
+        "pack": "S09-grounds-brackenholt-town",
+        "key_text": "Tender submission deadline: 12:00 noon on Friday 19 March 2027",
+        "found": true,
+        "got": [
+          "Invitation to tender issued | Monday 8 February 2027 Monday 8 February 2027",
+          "Deadline for clarification questions | 12:00 on Friday 26 February 2027 12:00 on Friday 26 February 2027",
+          "Clarification answers published to all bidders | Friday 5 March 2027 Friday 5 March 2027",
+          "Tender submission deadline | 12:00 noon on Friday 19 March 2027 12:00 noon on Friday 19 March 2027",
+          "Site familiarisation visits (optional) | Weeks commencing 15 and 22 February 2027, by appointment Weeks commencing 15 and 22 February 2027",
+          "Evaluation and moderation | 22 March to 9 April 2027 22 March to 9 April 2027",
+          "Presentation / clarification interviews (shortlisted bidders only) | Week commencing 12 April 2027 Week commencing 12 April 2027",
+          "Award decision by Full Council | Tuesday 27 April 2027 Tuesday 27 April 2027",
+          "Standstill and contract signature | 28 April to 14 May 2027 28 April to 14 May 2027",
+          "Mobilisation | 17 May to 31 May 2027 17 May to 31 May 2027",
+          "Contract start date | Tuesday 1 June 2027 Tuesday 1 June 2027",
+          "Quarterly operational inspection and an annual inspection by a qualified inspector, following BS EN 1176 and BS EN 1177, reported within 5 working days.",
+          "Any hazard presenting a risk of serious injury must be made safe or taped off within 2 hours and reported to the Town Clerk by phone.",
+          "Any damage to a memorial must be reported the same day.",
+          "The contractor must make the site tidy within 24 hours of notice (grave preparation and backfilling outside this contract).",
+          "Contractor must record each herbicide application and send the record to the Council within 7 days.",
+          "Pre-treat before 07:00 on forecast days (winter gritting).",
+          "Maximum response time on notice for gritting is 3 hours, 7 days a week.",
+          "Biodiversity areas: cut and collect once a year after 15 August.",
+          "Green waste must be taken to a permitted site and weighed; tonnage reports must be provided quarterly.",
+          "Fly-tipping found on Council land must be reported the same day and removed up to one cubic metre without extra cost.",
+          "The contractor must provide a monthly report of work done, issues and any incidents.",
+          "Council will inspect at least monthly; failures to meet the standards must be corrected within 5 working days or 24 hours where a safety risk.",
+          "The Council will pay valid monthly invoices within 30 days. Invoices must be accompanied by the monthly report and a log of work done at each site.",
+          "Produce a site-specific risk assessment and method statement for each site before work starts, and review it annually.",
+          "Operatives working at sites used by children during school hours or at weekends must hold a current enhanced DBS check.",
+          "Noisy machinery must not be used within 25 metres of the school boundary between 08:30 and 09:15 or between 15:00 and 15:30 on school days.",
+          "The contractor must report any accident or near miss that involves a member of the public to the Town Clerk within 24 hours.",
+          "The contractor must report any breach of confidentiality (data protection) to the Council within 24 hours.",
+          "At the end of the contract supply staff information within 6 months of the contract end for TUPE purposes."
+        ],
+        "time_match": true
+      },
+      {
+        "pack": "S10-grounds-ashenmere-parish",
+        "key_text": "Tender submission deadline: 14:00 on Thursday 11 February 2027",
+        "found": true,
+        "got": [
+          "Tender published | Wednesday 6 January 2027 Wednesday 6 January 2027",
+          "Last date for questions | 17:00 on Wednesday 20 January 2027 17:00 on Wednesday 20 January 2027",
+          "Site walk (optional) | Saturday 23 January 2027, 10:00, meeting at the village hall car park Saturday 23 January 2027, 10:00",
+          "Return of tenders | 14:00 on Thursday 11 February 2027 14:00 on Thursday 11 February 2027",
+          "Interviews, if required | Tuesday 23 February 2027 Tuesday 23 February 2027",
+          "Decision at Parish Council meeting | Monday 1 March 2027 Monday 1 March 2027",
+          "Contract start | Thursday 1 April 2027 Thursday 1 April 2027"
+        ],
+        "time_match": true
+      },
+      {
+        "pack": "S11-grounds-quillbrook-district",
+        "key_text": "Tender submission deadline: 12:00 on Friday 30 April 2027",
+        "found": true,
+        "got": [
+          "Notice published | 15 March 2027 15 March 2027",
+          "Clarification deadline | 12:00 on 9 April 2027 12:00 on 9 April 2027",
+          "Mandatory pitch briefing at Lowmere Sports Hub (fictional) | 14:00 on 14 April 2027 14:00 on 14 April 2027",
+          "Tender submission deadline | 12:00 on Friday 30 April 2027 12:00 on Friday 30 April 2027",
+          "Evaluation | 4 to 28 May 2027 4 to 28 May 2027",
+          "Intention to award notice | 7 June 2027 7 June 2027",
+          "Contract signature | 25 June 2027 25 June 2027",
+          "Start of service | 1 September 2027 1 September 2027"
+        ],
+        "time_match": true
+      }
+    ],
+    "found": 9,
+    "total": 9
+  },
+  "invented_unscored": [
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "1",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "2",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "3",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "4",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "5",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "6",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "7",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "8",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S02-cleaning-leisure-centre",
+      "ref": "9",
+      "field": "marks",
+      "got": 5
+    },
+    {
+      "pack": "S09-grounds-brackenholt-town",
+      "ref": "2.4(a)",
+      "field": "marks",
+      "got": 2
+    },
+    {
+      "pack": "S09-grounds-brackenholt-town",
+      "ref": "2.4(b)",
+      "field": "marks",
+      "got": 1
+    }
+  ],
+  "overall_pass": true,
+  "pooling": "one E1 row per pack (pass 0), chunks already merged by eval.run._extract via app merge_items"
+}
