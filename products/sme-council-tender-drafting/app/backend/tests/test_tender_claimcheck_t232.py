@@ -195,3 +195,19 @@ def test_sentence_spans_glued_multi_id_cite_keeps_cite_with_its_sentence():
     d = "We audit monthly.[E-1,E-2] We hold CHAS.[E-3]"
     spans = cc.sentence_spans(d)
     assert [d[a:b] for a, b in spans] == ["We audit monthly.[E-1,E-2]", "We hold CHAS.[E-3]"]
+
+
+def test_t235_review_spaced_glued_cite_splits():
+    """Review nit: '.[ E-4]' (space inside the bracket) splits like '.[E-4]'."""
+    from app.tender.draft import split_sentences
+    from app.tender.claimcheck import sentence_spans
+    text = "We clean daily.[ E-4] We audit weekly.[E-5]"
+    assert len(split_sentences(text)) == 2
+    assert len(sentence_spans(text)) == 2
+
+
+def test_t235_review_etc_before_capitalised_non_title_still_splits():
+    """Review nit: 'etc. Order forms are kept' is two sentences; only a title followed by a year or '(' joins."""
+    from app.tender.draft import split_sentences
+    assert len(split_sentences("We supply PPE etc. Order forms are kept on site.")) == 2
+    assert len(split_sentences("We follow the Health and Safety at Work etc. Act 1974. [E-6]")) == 1

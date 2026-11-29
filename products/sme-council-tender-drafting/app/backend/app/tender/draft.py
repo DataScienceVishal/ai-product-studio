@@ -186,9 +186,9 @@ _ABBREV = re.compile(r"(?:\b(?:Ltd|Plc|Inc|Co|Corp|No|Nos|Mr|Mrs|Ms|Dr|St|Ref|Ap
 _EXAMPLE = re.compile(r"\b(?:e\.g|eg|i\.e)\.$", re.I)  # "e.g. PPE", "eg. Ofsted": the word after it is never a new sentence (T-229)
 
 
-_ETC_TITLE = re.compile(r"(?:Act|Acts|Regulations|Order|Orders)\b")  # "Work etc. Act 1974": a legal title, not a new sentence (T-235)
+_ETC_TITLE = re.compile(r"(?:Act|Acts|Regulations|Order|Orders)\b(?=\s*(?:\d{4}|\())")  # "Work etc. Act 1974": a legal title, not a new sentence (T-235)
 _ETC_END = re.compile(r"\betc\.$", re.I)
-SENT_BREAK = r"(?<=[.!?])(?:\s+|(?=\[E-))"   # a stop then whitespace, or then a glued cite ".[E-4]" (T-235)
+SENT_BREAK = r"(?<=[.!?])(?:\s+|(?=\[\s*E-))"   # a stop then whitespace, or then a glued cite ".[E-4]" (T-235)
 
 
 def split_sentences(text_: str) -> list[str]:
