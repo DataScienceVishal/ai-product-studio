@@ -108,10 +108,11 @@ def test_existing_ledger_rows_sum_into_their_closed_groups(tmp_path):
     ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
     by = {g: round(ledger.spent(g), 3) for g in cfg.group_caps}
     assert by["tuning"] == pytest.approx(1.266, abs=0.002) and by["scored"] == pytest.approx(0.842, abs=0.002)
-    assert by["recording"] == pytest.approx(0.477, abs=0.002) and by["scored_l3"] == 0 and by["recording_l3"] == 0
+    assert by["recording"] == pytest.approx(0.477, abs=0.002) and by["recording_l3"] == 0
+    assert 0 <= by["scored_l3"] <= cfg.group_caps["scored_l3"]     # L3 scored phases are spending live now (L3E4 first, T-229); only the cap is fixed
     for g in ("tuning", "scored", "recording"):
         assert ledger.spent(g) <= cfg.group_caps[g] + 1e-9, g
-    assert ledger.spent() == pytest.approx(2.584, abs=0.003) and cfg.total_cap == 6.0
+    assert 2.584 - 0.003 <= ledger.spent() <= cfg.total_cap and cfg.total_cap == 6.0
     assert all(cfg.phase_group.get(r["phase"]) for r in ledger.rows())          # every recorded phase is in some group
 
 
@@ -151,3 +152,58 @@ def test_draft_v2_is_the_active_drafter():
     from app.tender import draft as dr
     assert dr.DRAFT_SPEC is dr.DRAFT_SPEC_V2 and dr.DRAFT_SPEC.prompt_version == "v2" and dr.APP_PASSAGES == 6
     assert dr.DRAFT_SPEC_V1.prompt_version == "v1"                  # the L2 record stays defined
+
+
+def _spend(ledger, phase, usd):
+    ledger.append({"phase": phase, "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": int(usd * 500_000)})
+
+
+WORST = [("L3E2", 1.0), ("L3E3", 0.66), ("L3E4", 0.26)]
+
+
+def test_preflight_complete_later_phase_counts_zero(cfg, tmp_path):
+    """T-229: a later phase that already finished adds nothing; the same phase not marked complete still counts."""
+    ledger = led(tmp_path, cfg)
+    _spend(ledger, "L3E3", 0.20)             # E3 residual 0.46
+    _spend(ledger, "L3E4", 0.50)             # E4 overspent its worst case: residual clamps to 0; reserve 1.95 - 0.70 = 1.25
+    with pytest.raises(L.BudgetExceeded):    # E2 1.00 + E3 0.46 = 1.46 > 1.25
+        L.preflight_scored(ledger, "L3E2", WORST, set())
+    L.preflight_scored(ledger, "L3E2", WORST, {"L3E3", "L3E4"})    # E3 complete: needed 1.00 <= 1.25
+    L.preflight_scored(ledger, "L3E2", WORST, frozenset({"L3E3"}))
+
+
+def test_preflight_partial_later_phase_counts_worst_minus_spent(cfg, tmp_path):
+    ledger = led(tmp_path, cfg)
+    _spend(ledger, "L3E3", 0.60)             # residual 0.06
+    _spend(ledger, "L3E4", 0.10)             # residual 0.16; reserve 1.25
+    L.preflight_scored(ledger, "L3E2", WORST, set())              # needed 1.22 <= 1.25
+    _spend(ledger, "L3E2", 0.05)             # own residual 0.95; reserve 1.20; needed 0.95 + 0.06 + 0.16 = 1.17
+    L.preflight_scored(ledger, "L3E2", WORST, set())
+    _spend(ledger, "L3E4", 0.30)             # E4 over its worst: residual 0; reserve 0.90 < needed 0.95 + 0.06
+    with pytest.raises(L.BudgetExceeded, match="L3E2"):
+        L.preflight_scored(ledger, "L3E2", WORST, set())
+
+
+def test_preflight_refuses_when_residual_exceeds_reserve(cfg, tmp_path):
+    ledger = led(tmp_path, cfg)
+    _spend(ledger, "L3E2", 0.10)
+    _spend(ledger, "L3E3", 0.90)             # over its worst case: residual 0; reserve 0.95
+    with pytest.raises(L.BudgetExceeded, match="L3E2"):           # needed 0.90 + 0 + 0.26 = 1.16 > 0.95
+        L.preflight_scored(ledger, "L3E2", WORST, set())
+    L.preflight_scored(ledger, "L3E2", WORST, {"L3E4"})           # E4 complete: needed 0.90 <= 0.95
+    _spend(ledger, "L3E2", 0.10)                                  # reserve 0.85 < needed 0.80 + 0.26: refused; E4 complete: 0.80 passes
+    with pytest.raises(L.BudgetExceeded, match="L3E2"):
+        L.preflight_scored(ledger, "L3E2", WORST, set())
+    L.preflight_scored(ledger, "L3E2", WORST, {"L3E4"})
+
+
+def test_preflight_l3e2_scenario_e4_done_e3_running(cfg, tmp_path):
+    """The live case: E4 done (0.082), E3 running. The old rule needed 1.92 against 1.868 free and refused L3E2."""
+    ledger = led(tmp_path, cfg)
+    sc3 = [(n, p.worst_usd) for n, p in R.PHASES.items() if p.group == "scored_l3"]
+    assert sc3 == WORST
+    _spend(ledger, "L3E4", 0.082)
+    L.preflight_scored(ledger, "L3E2", sc3, {"L3E4"})             # needed 1.66 <= 1.868
+    L.preflight_scored(ledger, "L3E2", sc3, set())                # residual rule alone also passes (1.838 <= 1.868)
+    _spend(ledger, "L3E3", 0.15)                                  # E3 finishes: reserve about 1.72
+    L.preflight_scored(ledger, "L3E2", sc3, {"L3E3", "L3E4"})     # needed 1.00

@@ -357,6 +357,20 @@ def _phase_rows(ctx: Context, phase: str) -> bool:
     return any(r["phase"] == phase for r in ctx.ledger.rows())
 
 
+def _phase_complete(ctx: Context, phase: str) -> bool:
+    """True when the phase's results file holds every planned item (the same resume logic run_phase uses). Fail-closed: any
+    problem building the plan or reading the file means not complete."""
+    try:
+        path = results_file(ctx, phase)
+        if not path.exists():
+            return False
+        done = {json.loads(l)["item"] for l in path.read_text(encoding="utf-8").splitlines() if l.strip()}
+        plan = build_plan(phase, ctx)
+        return bool(plan) and all(i.id in done for i in plan)
+    except Exception:
+        return False
+
+
 def run_phase(phase: str, ctx: Context) -> dict:
     """Run a phase's plan. Finished items (in results/<phase>.jsonl) are skipped. A refused hold stops the phase cleanly.
     A failed item (the model's answer was invalid or truncated) is recorded with its error code and counts against the bar."""
@@ -371,7 +385,9 @@ def run_phase(phase: str, ctx: Context) -> dict:
             raise PhaseNotReady(live_refusal(phase, problems))   # defence in depth: the same gate as main; no scored or recording phase reaches a real model before the freeze
     plan = build_plan(phase, ctx)
     if PHASES[phase].group in ("scored", "scored_l3"):     # only the phase's own group is counted (L3 phases: the scored_l3 cap)
-        preflight_scored(ctx.ledger, phase, [(n, p.worst_usd) for n, p in PHASES.items() if p.group == PHASES[phase].group])
+        group_phases = [(n, p.worst_usd) for n, p in PHASES.items() if p.group == PHASES[phase].group]
+        later = [n for n, _ in group_phases][[n for n, _ in group_phases].index(phase) + 1:]
+        preflight_scored(ctx.ledger, phase, group_phases, {n for n in later if _phase_complete(ctx, n)})
     path = results_file(ctx, phase)
     if not ctx.dry and not path.exists() and _phase_rows(ctx, phase):
         raise PhaseNotReady(f"the ledger has {phase} rows but {path} is missing: results are committed after every phase, so "

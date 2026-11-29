@@ -280,10 +280,13 @@ class LedgerBudget:
             raise ModelMismatch(f"provider reported model {model!r}; only {self.cfg.model!r} is approved: run stopped")
 
 
-def preflight_scored(ledger: Ledger, phase: str, scored_phases: list[tuple[str, float]]) -> None:
-    """DESIGN 8.5: the remaining scored reserve must cover the worst case of the work still to do: this phase and the later
-    scored phases (`scored_phases`: [(name, worst_usd)] in run order), less what this phase has already spent. Before E1,
-    with nothing spent, that is the whole scored worst case; it no longer blocks E2 to E4 or a resume of E1."""
+def preflight_scored(ledger: Ledger, phase: str, scored_phases: list[tuple[str, float]],
+                     complete: frozenset[str] | set[str] = frozenset()) -> None:
+    """DESIGN 8.5: the remaining scored reserve must cover the residual risk of the work still to do: this phase and the later
+    scored phases (`scored_phases`: [(name, worst_usd)] in run order). Each counts its worst case less what it has already spent
+    (never below 0). A later phase named in `complete` (the caller has checked its results file holds every planned item) counts
+    0, since it will not run again (T-229: L3E4 ran first and its unspent worst case blocked L3E2). Fail-closed: a phase not named
+    in `complete` keeps a residual risk. Before E1, with nothing spent, that is the whole scored worst case. Scoring is unaffected."""
     if ledger.dry_run:
         return
     names = [n for n, _ in scored_phases]
@@ -293,8 +296,11 @@ def preflight_scored(ledger: Ledger, phase: str, scored_phases: list[tuple[str, 
     group = cfg.group_of(phase)          # "scored" (L2, closed) or "scored_l3": only this group's cap is counted
     if any(cfg.group_of(n) != group for n in names):
         raise BudgetConfigError("scored_phases must all belong to the group of the phase")
-    todo = sum(w for _, w in scored_phases[names.index(phase):])
-    needed = max(todo - min(ledger.spent(phase=phase), dict(scored_phases)[phase]), 0.0)
+    worst = dict(scored_phases)
+    needed = max(worst[phase] - ledger.spent(phase=phase), 0.0)
+    for n in names[names.index(phase) + 1:]:
+        if n not in complete:
+            needed += max(worst[n] - ledger.spent(phase=n), 0.0)
     remaining = cfg.group_caps[group] - ledger.spent(group)
     if remaining + 1e-9 < needed:
         raise BudgetExceeded(f"{group} reserve ${remaining:.2f} is below the worst case still to run from {phase}: ${needed:.2f}")
