@@ -38,3 +38,13 @@ The code, ledger, freeze gate and numbers all check out. The problem is the prom
 - S2. The dev-marker metric is a presence check. DT08 has 2 markers and DT04 has 1 marker for a service that is not provided. Reporting the marker count per dev item next to presence would make over-marking and under-marking visible in report.json, instead of only in the prose.
 - S3. The "a ratio" wording (from v3) could be generalised to "a derived figure" to keep the prompt further from the S01 failure class. This is minor, because it was already accepted in v3.
 - S4. DT10 is untested under v3.1. Any freeze decision should state that, as the report already does.
+
+## Re-review: 8908228..b6d2899 (Studio Lead amendment), 2026-11-29
+
+Scope: the diff only (NEXT.md and reviews/T-233-v31-tuning.md, 8 lines added, 3 removed). No code, ledger or results changes. The suite count is unaffected.
+
+**Verdict: CHANGES (one-line fix).**
+
+- Decision: OK. The amendment keeps v2, does not freeze v3.1, leaves it INACTIVE as a record, and requires v3.2 to delete the rule 6 sentence and add a test. That resolves C1.
+- **The new dev marker count is wrong.** The amendment changes "8/9" to "7/9" in the tuning table (line 16), the amended recommendation, and NEXT.md line 4. But DT05 was already the one miss inside 8/9. Recomputed from `eval/results/t233/v31k6/T4.jsonl`: 8 of 9 dev drafts carry a marker (DT01-04 and DT06-09), and only DT05 has none. Counting DT05 as a miss leaves the figure at **8/9**, the same as report.json (`dev.with_marker: 8`, `drafts: 9`). 7/9 understates v3.1 and contradicts the results file and the unchanged caveat line ("8/9 for v3.1 is inside the v2 range").
+- Fix: restore 8/9 in all three places, with "(DT05 miss: cited negative without marker; DT10 not run)". The keep-v2 decision does not depend on this figure.
