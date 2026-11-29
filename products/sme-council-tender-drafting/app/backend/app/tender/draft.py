@@ -68,7 +68,8 @@ DRAFT_SPEC_V1 = TaskSpec(
 
 # draft:v2 (T-229 prompt v2). Examples are generic and invented: tuning may use only the 3 demo packs and the 10-question dev trap
 # set, so nothing here is copied from the held-out packs S01/S05/S09, the trap set TR01-TR30 or the E2 review sheet. NOT the active
-# prompt until the dated EVAL.md amendment and new freeze: DRAFT_SPEC below stays v1 (the frozen L2 configuration).
+# prompt until the dated EVAL.md amendment and new freeze. ACTIVE since the L3 freeze (T-229 step 5): DRAFT_SPEC below is v2;
+# v1 stays defined as the frozen L2 configuration (its SHA is the L2 record).
 DRAFT_V2_SYSTEM = (
     "You draft one answer to a UK public-sector tender question for a small firm, using ONLY the numbered passages provided "
     "(each starts [E-n]). Follow these rules exactly.\n\n"
@@ -117,7 +118,7 @@ def draft_spec_sha256(version: str) -> str:
     return hashlib.sha256(DRAFT_SPECS[version].system.encode()).hexdigest()
 
 
-DRAFT_SPEC = DRAFT_SPEC_V1     # the ACTIVE drafter. Flipping it to v2 is the freeze step (EVAL.md amendment), not part of tuning.
+DRAFT_SPEC = DRAFT_SPEC_V2     # the ACTIVE drafter (L3 freeze, T-229 step 5; EVAL.md amendment 2026-11-29). L2 ran v1 (DRAFT_SPEC_V1, kept as the record).
 
 
 SHORTEN_SPEC = TaskSpec(

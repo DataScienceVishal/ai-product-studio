@@ -43,7 +43,8 @@ class BudgetConfigError(ValueError):
 # Q-19 answer A, pinned in code so an edited budget.json cannot loosen it (reviewer S2).
 APPROVED_MODEL = "gpt-5-mini"
 APPROVED_TOTAL = 6.00
-APPROVED_GROUPS = {"tuning": 2.00, "scored": 2.60, "recording": 1.40}
+# L3 re-split (T-229 step 5): the total stays 6.00; the L2 groups are closed at their spend and the remainder is re-split.
+APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 1.95, "recording_l3": 1.45}
 
 
 # T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,
@@ -66,6 +67,7 @@ class BudgetConfig:
     phase_group: dict
     scored_preflight_worst: float
     headroom: int
+    scored_l3_preflight_worst: float = 0.0
 
     def group_of(self, phase: str) -> str:
         if phase not in self.phase_group:
@@ -124,13 +126,14 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
             phase_group[phase] = name
     if set(groups) != set(APPROVED_GROUPS) or any(abs(groups[n] - c) > 1e-9 for n, c in APPROVED_GROUPS.items()):
         raise BudgetConfigError(f"group caps must be {APPROVED_GROUPS} (Q-19 A)")
-    if sum(groups.values()) > total + 1e-9:
+    if abs(sum(groups.values()) - total) > 1e-9:
         raise BudgetConfigError("group caps add up to more than the total cap")
     headroom = int(raw.get("reasoning_headroom", 0))
     if headroom != 0:
         raise BudgetConfigError("reasoning_headroom must be 0 in the harness (the worst case is the cap sent)")
     return BudgetConfig(qid, model, float(price["input"]), float(price["output"]), total, groups, phase_group,
-                        float(raw["scored_preflight_worst_usd"]), headroom)
+                        float(raw["scored_preflight_worst_usd"]), headroom,
+                        float(raw.get("scored_l3_preflight_worst_usd", 0.0)))
 
 
 class Ledger:
@@ -287,8 +290,11 @@ def preflight_scored(ledger: Ledger, phase: str, scored_phases: list[tuple[str, 
     if phase not in names:
         raise BudgetConfigError(f"{phase!r} is not a scored phase")
     cfg = ledger.cfg
+    group = cfg.group_of(phase)          # "scored" (L2, closed) or "scored_l3": only this group's cap is counted
+    if any(cfg.group_of(n) != group for n in names):
+        raise BudgetConfigError("scored_phases must all belong to the group of the phase")
     todo = sum(w for _, w in scored_phases[names.index(phase):])
     needed = max(todo - min(ledger.spent(phase=phase), dict(scored_phases)[phase]), 0.0)
-    remaining = cfg.group_caps["scored"] - ledger.spent("scored")
+    remaining = cfg.group_caps[group] - ledger.spent(group)
     if remaining + 1e-9 < needed:
-        raise BudgetExceeded(f"scored reserve ${remaining:.2f} is below the worst case still to run from {phase}: ${needed:.2f}")
+        raise BudgetExceeded(f"{group} reserve ${remaining:.2f} is below the worst case still to run from {phase}: ${needed:.2f}")
