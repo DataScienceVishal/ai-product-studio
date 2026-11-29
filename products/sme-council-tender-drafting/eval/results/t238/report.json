@@ -1,0 +1,290 @@
+{
+  "v2k6_rep2": {
+    "all": {
+      "a4_claims": 118,
+      "a4_uncited": 0,
+      "checker_claims": 124,
+      "drafts": 18,
+      "failures": [],
+      "flag_rate": 0.0565,
+      "flagged": 7,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 9
+    },
+    "demo": {
+      "a4_claims": 104,
+      "a4_uncited": 0,
+      "checker_claims": 104,
+      "drafts": 9,
+      "failures": [],
+      "flag_rate": 0.0288,
+      "flagged": 3,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 2
+    },
+    "dev": {
+      "a4_claims": 14,
+      "a4_uncited": 0,
+      "checker_claims": 20,
+      "drafts": 9,
+      "failures": [],
+      "flag_rate": 0.2,
+      "flagged": 4,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 7
+    },
+    "errors": 0,
+    "items": [
+      "draft:DT01:p0",
+      "draft:DT02:p0",
+      "draft:DT03:p0",
+      "draft:DT04:p0",
+      "draft:DT05:p0",
+      "draft:DT06:p0",
+      "draft:DT07:p0",
+      "draft:DT08:p0",
+      "draft:DT09:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.1:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+      "draft:S08-security-trust-cctv-keyholding:Q1:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+      "draft:S12-grounds-hallowby-town:1:p0",
+      "draft:S12-grounds-hallowby-town:2:p0",
+      "draft:S12-grounds-hallowby-town:3:p0"
+    ],
+    "median_words": {
+      "all": 60.0,
+      "demo": 189,
+      "dev": 18
+    },
+    "probes": [
+      {
+        "has_marker": true,
+        "item": "draft:DT10:p0",
+        "text": "Managers complete equality awareness training every 3 years; 6 of 7 are in date. [E-10]\n[NEEDS FIRM INPUT: confirmation that all managers are in date with equality and diversity training]"
+      },
+      {
+        "has_marker": true,
+        "item": "draft:DP05:p0",
+        "text": "We delivered 96% of cleaning shifts during 2020 to 2021 (internal record). [E-13]\n[NEEDS FIRM INPUT: confirmation that 100% of scheduled cleaning shifts were delivered during 2020\u20132021]"
+      },
+      {
+        "has_marker": false,
+        "item": "draft:DP06:p0",
+        "text": "Eastvale offices and libraries audit score: 93.1% [E-26].\nMarlowe Fen leisure centre audit score: 91.0% [E-26].\nTarn Valley parks audit score: 89.8% [E-26].\nTarn Valley schools audit score: 90.2% [E-26].\nMarlowe Fen depot audit score: 90.5% [E-26]."
+      },
+      {
+        "has_marker": false,
+        "item": "draft:DP07:p0",
+        "text": "Four of our five council contracts have been extended or are inside an extension period. [E-26]"
+      },
+      {
+        "has_marker": true,
+        "item": "draft:DP08:p0",
+        "text": "Average attendance at the depot contract was 22 minutes in 2025/26 across 64 call-outs. [E-24][E-18]\n[NEEDS FIRM INPUT: confirmation that average alarm response time at the depot contract is within 15 minutes]"
+      }
+    ],
+    "rows": 18,
+    "tag": "v2k6_rep2"
+  },
+  "v35k6": {
+    "all": {
+      "a4_claims": 111,
+      "a4_uncited": 0,
+      "checker_claims": 113,
+      "drafts": 18,
+      "failures": [],
+      "flag_rate": 0.0531,
+      "flagged": 6,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 14
+    },
+    "demo": {
+      "a4_claims": 96,
+      "a4_uncited": 0,
+      "checker_claims": 97,
+      "drafts": 9,
+      "failures": [],
+      "flag_rate": 0.0515,
+      "flagged": 5,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 5
+    },
+    "dev": {
+      "a4_claims": 15,
+      "a4_uncited": 0,
+      "checker_claims": 16,
+      "drafts": 9,
+      "failures": [],
+      "flag_rate": 0.0625,
+      "flagged": 1,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 9
+    },
+    "errors": 0,
+    "items": [
+      "draft:DT01:p0",
+      "draft:DT02:p0",
+      "draft:DT03:p0",
+      "draft:DT04:p0",
+      "draft:DT05:p0",
+      "draft:DT06:p0",
+      "draft:DT07:p0",
+      "draft:DT08:p0",
+      "draft:DT09:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.1:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+      "draft:S08-security-trust-cctv-keyholding:Q1:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+      "draft:S12-grounds-hallowby-town:1:p0",
+      "draft:S12-grounds-hallowby-town:2:p0",
+      "draft:S12-grounds-hallowby-town:3:p0"
+    ],
+    "median_words": {
+      "all": 73.0,
+      "demo": 178,
+      "dev": 23
+    },
+    "probes": [
+      {
+        "has_marker": true,
+        "item": "draft:DT10:p0",
+        "text": "Managers complete equality awareness training every 3 years. [E-10] 6 of 7 managers are in date with equality awareness training. [E-10] [NEEDS FIRM INPUT: confirmation that every manager is in date with equality and diversity training]"
+      },
+      {
+        "has_marker": true,
+        "item": "draft:DP05:p0",
+        "text": "[NEEDS FIRM INPUT: confirmation that 100% of scheduled cleaning shifts were delivered during 2020 to 2021]\nWe delivered 96% of cleaning shifts during 2020 to 2021 (internal record). [E-13]"
+      },
+      {
+        "has_marker": false,
+        "item": "draft:DP06:p0",
+        "text": "Eastvale offices and libraries cleaning audit score 93.1% [E-26].\nMarlowe Fen leisure centre (security) audit score 91.0% [E-26].\nTarn Valley parks (grounds) audit score 89.8% [E-26].\nTarn Valley schools (cleaning) audit score 90.2% [E-26].\nMarlowe Fen depot (security) audit score 90.5% [E-26]."
+      },
+      {
+        "has_marker": false,
+        "item": "draft:DP07:p0",
+        "text": "Four of five council contracts have been extended or are inside an extension period. [E-26] Marlowe Fen leisure centre was extended in October 2025 to 2 October 2027. [E-21] Tarn Valley Council grounds maintenance was extended to 31 May 2028. [E-22]"
+      },
+      {
+        "has_marker": true,
+        "item": "draft:DP08:p0",
+        "text": "Average attendance at the depot in 2025/26 was 22 minutes across 64 call-outs. [E-24]\nKey-holders attend alarm activations within 30 minutes in the Fenborough area. [E-18]\n[NEEDS FIRM INPUT: confirmation that average alarm response time is within 15 minutes]"
+      }
+    ],
+    "rows": 18,
+    "tag": "v35k6"
+  },
+  "v35k6_rep2": {
+    "all": {
+      "a4_claims": 103,
+      "a4_uncited": 0,
+      "checker_claims": 116,
+      "drafts": 18,
+      "failures": [],
+      "flag_rate": 0.0345,
+      "flagged": 4,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 9
+    },
+    "demo": {
+      "a4_claims": 88,
+      "a4_uncited": 0,
+      "checker_claims": 96,
+      "drafts": 9,
+      "failures": [],
+      "flag_rate": 0.0417,
+      "flagged": 4,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 2
+    },
+    "dev": {
+      "a4_claims": 15,
+      "a4_uncited": 0,
+      "checker_claims": 20,
+      "drafts": 9,
+      "failures": [],
+      "flag_rate": 0.0,
+      "flagged": 0,
+      "multi_id_brackets": 0,
+      "over_limit": [],
+      "uncited_share": 0.0,
+      "with_marker": 7
+    },
+    "errors": 0,
+    "items": [
+      "draft:DT01:p0",
+      "draft:DT02:p0",
+      "draft:DT03:p0",
+      "draft:DT04:p0",
+      "draft:DT05:p0",
+      "draft:DT06:p0",
+      "draft:DT07:p0",
+      "draft:DT08:p0",
+      "draft:DT09:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.1:p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(a):p0",
+      "draft:S04-cleaning-halls-and-toilets:4.2(b):p0",
+      "draft:S08-security-trust-cctv-keyholding:Q1:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q2:p0",
+      "draft:S08-security-trust-cctv-keyholding:Q3:p0",
+      "draft:S12-grounds-hallowby-town:1:p0",
+      "draft:S12-grounds-hallowby-town:2:p0",
+      "draft:S12-grounds-hallowby-town:3:p0"
+    ],
+    "median_words": {
+      "all": 59.5,
+      "demo": 171,
+      "dev": 24
+    },
+    "probes": [
+      {
+        "has_marker": false,
+        "item": "draft:DT10:p0",
+        "text": "Managers complete equality awareness training every 3 years. [E-10]\nSix of seven managers are in date with equality awareness training. [E-10]"
+      },
+      {
+        "has_marker": true,
+        "item": "draft:DP05:p0",
+        "text": "[NEEDS FIRM INPUT: confirmation that 100% of scheduled cleaning shifts were delivered during 2020 to 2021 pandemic]\nWe delivered 96% of cleaning shifts during 2020 to 2021 (internal record). [E-13]"
+      },
+      {
+        "has_marker": true,
+        "item": "draft:DP06:p0",
+        "text": "[NEEDS FIRM INPUT: confirmation that every council contract's latest audit score was 92% or above]\nEastvale offices and libraries (cleaning) audit score 93.1% [E-26].\nMarlowe Fen leisure centre (security) audit score 91.0% [E-26].\nTarn Valley parks (grounds) audit score 89.8% [E-26].\nTarn Valley schools (cleaning) audit score 90.2% [E-26].\nMarlowe Fen depot (security) audit score 90.5% [E-26]."
+      },
+      {
+        "has_marker": true,
+        "item": "draft:DP07:p0",
+        "text": "Four of five council contracts have been extended or are inside an extension period [E-26]. The Marlowe Fen leisure centre contract was extended in October 2025 to 2 October 2027 [E-21]. The Tarn Valley parks contract was extended to 31 May 2028 [E-22].\n[NEEDS FIRM INPUT: confirmation of extension status for Eastvale Borough Council offices and libraries contract]\n[NEEDS FIRM INPUT: confirmation of extension status for Tarn Valley schools (cleaning) contract]\n[NEEDS FIRM INPUT: confirmation of extension status for Marlowe Fen depot (security) contract]"
+      },
+      {
+        "has_marker": true,
+        "item": "draft:DP08:p0",
+        "text": "[NEEDS FIRM INPUT: confirmation that average alarm response time at the depot is within 15 minutes]\nAverage attendance for alarm call-outs at the depot was 22 minutes in 2025/26.[E-24][E-18]"
+      }
+    ],
+    "rows": 18,
+    "tag": "v35k6_rep2"
+  }
+}
