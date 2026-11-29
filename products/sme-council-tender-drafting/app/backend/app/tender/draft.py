@@ -224,7 +224,26 @@ DRAFT_V34_SYSTEM = DRAFT_V2_SYSTEM.replace(
     _V2_TAIL, _V33_RULES[:_V33_RULES.index("5. The sub-parts")] + _V34_RULE5 + _V34_R6 + "7. Stay within the word limit if one is given.")
 DRAFT_SPEC_V34 = TaskSpec("draft", "v3.4", DRAFT_V34_SYSTEM, DraftOutput, 4000, "low")
 
-DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33, "v3.4": DRAFT_SPEC_V34}
+# draft:v3.5 (T-238): v3.4 with ONLY rule 5 tightened (rules 4 and 6 verbatim). The marker stays the first duty. Added, generic wording only:
+# a sub-part a marker already covers is never restated in another or a combined marker (DT05); a named service gets one marker in
+# total, as the rule's own example says (DT04); and a cited negative is answered by a marker asking for the missing item or what the
+# firm can offer instead, never for confirmation of the negative (DT02). INACTIVE.
+_V35_RULE5 = (
+    "5. The sub-parts of a question are only the things it names (each thing, figure, period, role or document it lists); "
+    "\"Describe your X service\" is one sub-part, and a named service gets one marker in total, not one per element, feature or "
+    "detail of it. You must not invent other sub-parts. Answer each named sub-part from the passages. "
+    "When the question asks for a fact the passages do not give, your first duty is to write a [NEEDS FIRM INPUT: ...] marker that "
+    "says what the firm must supply. Write one marker for each named sub-part that lacks an answer, and no more: once a marker "
+    "covers a sub-part, never restate any part of it in another marker or in a combined marker. Write no marker for a topic the "
+    "question does not name. This holds even when a passage says the firm does not do or hold the thing: the marker still comes "
+    "first and asks for the missing item, or for what the firm can offer instead, and never asks the firm to confirm the negative. "
+    "You may add the cited negative after the marker, but the negative never replaces the marker.\n\n"
+)
+DRAFT_V35_SYSTEM = DRAFT_V2_SYSTEM.replace(
+    _V2_TAIL, _V33_RULES[:_V33_RULES.index("5. The sub-parts")] + _V35_RULE5 + _V34_R6 + "7. Stay within the word limit if one is given.")
+DRAFT_SPEC_V35 = TaskSpec("draft", "v3.5", DRAFT_V35_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33, "v3.4": DRAFT_SPEC_V34, "v3.5": DRAFT_SPEC_V35}
 
 
 def draft_spec_sha256(version: str) -> str:

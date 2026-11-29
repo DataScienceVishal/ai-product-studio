@@ -52,7 +52,7 @@ def led(tmp_path, cfg, dry=False):
 def test_committed_budget_matches_q19(cfg):
     assert (cfg.approved_by, cfg.model, cfg.total_cap, cfg.headroom) == ("Q-19", "gpt-5-mini", 6.0, 0)
     # L3 re-split (T-229 step 5): L2 groups closed at their spend, the remainder re-split; the sum is the Q-19 total
-    assert cfg.group_caps == {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 1.10, "recording_l3": 1.45, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15}
+    assert cfg.group_caps == {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.70, "recording_l3": 1.45, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40}
     assert round(sum(cfg.group_caps.values()), 9) == 6.0
     assert [cfg.group_of(p) for p in ("T1", "E3", "R2", "L3E3", "L3R2")] == ["tuning", "scored", "recording", "scored_l3", "recording_l3"]
     assert cfg.scored_preflight_worst == 2.54 and cfg.scored_l3_preflight_worst == 1.92
@@ -645,7 +645,7 @@ def ctx(app, cfg, tmp_path):
 
 
 def test_phase_table_matches_the_budget_groups(cfg):
-    assert set(R.PHASES) == set(cfg.phase_group) - {"T4", "T5", "T6"}      # T4 (tuning_v3, T-233) is run only by eval/tune_v3.py, never as a harness phase
+    assert set(R.PHASES) == set(cfg.phase_group) - {"T4", "T5", "T6", "T7"}      # T4 (tuning_v3, T-233) is run only by eval/tune_v3.py, never as a harness phase
     assert all(cfg.phase_group[n] == p.group for n, p in R.PHASES.items())
     assert round(sum(p.worst_usd for p in R.PHASES.values() if p.group == "scored"), 2) == 2.54
 
