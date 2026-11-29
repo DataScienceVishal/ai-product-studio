@@ -120,9 +120,11 @@ def test_marker_with_other_words_on_the_line_still_goes_through_the_old_rule():
     assert claims == [] and len(exempt) == 1
 
 
-def test_marker_line_that_cites_is_scored():
-    claims, exempt = SC.split_claims(f"{GAP} [E-1]")
+def test_marker_line_that_cites_is_not_exempt():
+    """Unchanged rule: a gap sentence that cites is scored as a claim when it says more than the marker, never exempted."""
+    claims, exempt = SC.split_claims(f"We hold cover {GAP} [E-1].")
     assert len(claims) == 1 and exempt == []
+    assert SC.split_claims(f"{GAP} [E-1]") == ([], [])   # nothing but a marker and a cite: no claim, and not exempt either
 
 
 # app split_sentences: e.g. / eg. do not end a sentence
