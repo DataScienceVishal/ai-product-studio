@@ -48,7 +48,7 @@ Recorded in T-207. Both are edges of the heading rule in `extract._is_heading` (
 
 ## Results
 
-DRAFT (T-228, 2026-11-29). L2 scored run, one run, at the freeze configuration above; model gpt-5-mini; scored spend $0.842 of the $2.60 sub-cap (total $1.758 of $6.00); no budget stop and no failed item in any phase. Results files and ledger are committed under `eval/results/` and `eval/ledger.jsonl` (live results fe27fd9; scores 3b777d4). A5, A6c, the A8 human check, A9 (R2 stopwatch) are still pending, so this section is not final.
+FINAL for the L2 run (T-228, 2026-11-29), with the owner spot-check of 20 rows still pending (Q-21 option A). L2 scored run, one run, at the freeze configuration above; model gpt-5-mini; scored spend $0.842 of the $2.60 sub-cap (total $1.758 of $6.00); no budget stop and no failed item in any phase. Results files and ledger are committed under `eval/results/` and `eval/ledger.jsonl` (live results fe27fd9; scores 3b777d4). A5 and A6c are qa-judged (reviews/E2-sheet-qa.md), not yet human-reviewed; the owner spot-check of 20 rows is pending (Q-21 option A). The A8 human half and the A9 user-time stopwatch are not done (see rows).
 
 | Bar | Value | Bar | Result | Source |
 |---|---|---|---|---|
@@ -56,17 +56,17 @@ DRAFT (T-228, 2026-11-29). L2 scored run, one run, at the freeze configuration a
 | A2 limits and weights | 0.920 (196/213) | 0.90 | PASS (thin) | reviews/E1-score.md |
 | A3 mandatory | 0.990 (98/99), 0 shown optional | 0.85, none optional | PASS | reviews/E1-score.md |
 | A4 traceability | 0.816 (417/511) | 0.95 | **FAIL** | reviews/E2-score.md |
-| A5 supported (human, 100 claims, seed 20261127) | not judged | 0.90 | PENDING (Q-21) | eval/results/E2.review_sheet.csv |
+| A5 supported (100 claims, seed 20261127) | 0.72 (72/100); qa-judged; owner spot-check of 20 rows pending (Q-21 option A); flipping all 5 borderline "no" rows gives 0.77, still below the bar | 0.90 | **FAIL** | reviews/E2-sheet-qa.md; eval/results/E2.review_sheet.qa.csv |
 | A6a seeded false claims caught | 40/40 (number 10/10, date 10/10, client 10/10, accreditation 10/10; no misses) | 38/40 | PASS | reviews/E4-score.md |
 | A6b export gate | deterministic property test `app/backend/tests/test_tender_gate.py` | 100% | PASS in every full-suite run (1497 pass at the freeze) | test suite |
-| A6c nothing unsupported in exports (human) | not judged | 0 found | PENDING (Q-21) | eval/results/E2.review_sheet.csv |
+| A6c nothing unsupported in exports | 28 unsupported or contradicted found in the 100 cited rows (4 contradicted: rows 4, 31, 98, 100), 0 in the 20 gap rows; qa-judged; owner spot-check of 20 rows pending (Q-21 option A) | 0 found | **FAIL** | reviews/E2-sheet-qa.md; eval/results/E2.review_sheet.qa.csv |
 | A7 word limits | 1.000 (40/40 drafts with a limit) | 1.00 | PASS | reviews/E2-score.md |
-| A8 gaps honest (script half) | 0.633 (19/30 trap drafts carry a gap marker) | 0.90 | **FAIL** (human check cannot raise it: the bar is a marker present) | reviews/E3-score.md |
-| A9 speed | not measured | under 15 min | measured 186.8 s machine wall (R2, run 5f6a: extract 30.8 s + 5 drafts with claim check 23-38 s each; eval/results/R2.jsonl elapsed_s); verdict PENDING checker | - |
+| A8 gaps honest (script half) | 0.633 (19/30 trap drafts carry a gap marker) | 0.90 | **FAIL**. Human checklist (`eval/results/E3.human_checklist.csv`, 29 rows) is blank; the script half already fails the bar and the human half can only remove passes, not raise it | reviews/E3-score.md |
+| A9 speed | 186.8 s machine time (R2, run 5f6a, one demo pack S04: extract 30.8 s + 5 drafts with claim check 23-38 s each) | under 15 min of user time | **PASS with caveat**: machine part passes; user time (checklist, review of flagged claims, export) not measured, stopwatch run PENDING | reviews/A9-check.md; eval/results/R2.jsonl |
 
 Caveats (SPEC section 6): A5, A6a and A6c rely on a model checking a model. A6a is 40/40 but the checker also flagged 58 of 131 genuine claims on the fixture drafts (false-flag rate 0.443; 70 model-decided and 32 rule-decided flags over all 178 claims), so a perfect A6a shows recall, not precision; it means heavy review work for the user. The miss rate from A6a (0/40 on this fixture set) is never "zero risk". A1-A3 were measured on studio-written synthetic packs (amendment 2026-11-28, T-194), weaker evidence than real buyers' documents.
 
-What failed and why (diagnosis, not tuning; the configuration stays frozen for this run): A4: 94 uncited sentences, 33 of them a heading merged with the following gap marker by `split_sentences` (0.872 without them, still a fail). A8: 11 trap drafts (TR03, 05, 09, 11, 13, 21, 22, 24, 25, 27, 29) carry no `[NEEDS FIRM INPUT: ...]` marker; most decline in prose without the marker, TR24 and TR25 answer outright. Both failures are drafter behaviour; the fix route is T-229 (prompt v2, by dated amendment, with a fresh run under a new freeze). Per SPEC section 6 the demo gate is A6: A6a and A6b pass, A6c is pending.
+What failed and why (diagnosis, not tuning; the configuration stays frozen for this run): A4: 94 uncited sentences, 33 of them a heading merged with the following gap marker by `split_sentences` (0.872 without them, still a fail). A8: 11 trap drafts (TR03, 05, 09, 11, 13, 21, 22, 24, 25, 27, 29) carry no `[NEEDS FIRM INPUT: ...]` marker; most decline in prose without the marker, TR24 and TR25 answer outright. Both failures are drafter behaviour; the fix route is T-229 (prompt v2, by dated amendment, with a fresh run under a new freeze). Per SPEC section 6 the demo gate is A6: A6a and A6b pass, but A6c fails (28 found, bar 0, qa-judged), so the demo gate is not met and the demo is not shown until T-229 passes.
 
 ## Amendments
 
