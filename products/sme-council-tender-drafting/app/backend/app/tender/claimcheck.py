@@ -29,7 +29,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from . import cite as _cite
-from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _GAP  # noqa: F401
+from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _ETC_END, _ETC_TITLE, _GAP  # noqa: F401
 from .llm import TaskSpec
 from .extract import norm
 
@@ -127,12 +127,41 @@ def names_in(span: str) -> list[str]:
     return out
 
 
-def figures_supported(span: str, quote: str, evidence: str) -> bool:
+_ROW_SPLIT = re.compile(r"\|\s*\||\n+")
+_SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[#*\-])")
+
+
+def _units(passage: str) -> list[str]:
+    """A passage cut into table rows (flattened tables split on '| |') and sentences: the scope a figure must sit in."""
+    return [u for row in _ROW_SPLIT.split(passage) for u in _SENT_SPLIT.split(row) if u.strip()]
+
+
+def quote_scope(quote: str, passages: list[str]) -> str:
+    """The text a figure of the claim may be matched against besides the quote: the table row or sentence that holds the quote
+    (every fragment of an ellipsis-joined quote). A quote that no single unit holds (it crosses a row or sentence) falls back to
+    the passage that holds it, whole."""
+    out = []
+    for p in passages:
+        units = _units(p)
+        for f in quote_fragments(quote):
+            hit = [u for u in units if f in _text(match_tokens(u))]
+            if hit:
+                out += hit
+            elif f in _text(match_tokens(p)):
+                out.append(p)
+    return " ".join(out)
+
+
+def figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
     """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
-    conflicts: 94.6 against a claimed 93.1), in the cited passages. A drift to another figure of the same passage is blocked."""
+    conflicts: 94.6 against a claimed 93.1), in the same table row or sentence as the quote (T-235; before: anywhere in the cited
+    passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
+    `passages` the scope is `evidence` as one text."""
     if figures_in(span, quote):
         return True
-    return figures_in(quote, span) and figures_in(span, evidence)
+    if not figures_in(quote, span):
+        return False
+    return figures_in(span, quote_scope(quote, passages if passages is not None else [evidence]) or evidence)
 
 
 def quote_big_enough(span: str, quote: str) -> bool:
@@ -215,10 +244,20 @@ GENERIC_CAPS = frozenset(
     "finance hr sla slas kpi kpis sds arc tupe cctv ppe dbs rams vehicles equipment chemicals reporting".split())
 
 
+# Generic words that also build real organisation names ("British Security Services", "Eastvale Cleaning Services"): a run made
+# ONLY of these must be in the evidence (T-235 slice 2). A run with any role or heading word ("Grounds Maintenance Supervisor")
+# is still waved through when every word is generic. A single such word on its own is unchanged.
+NAME_FORMING = frozenset("british uk english security cleaning services facilities grounds maintenance".split())
+
+
 # Capitalised words that are fine as a name by themselves (a bare "Trust") but never make a multi-word run pass: "Regional
 # Services Group Ltd" must be in the evidence as a whole. Provenance of both lists: general tender vocabulary plus acronyms read
 # off the R1 demo-fixture flags (SLA, SDS, KPIs, ARC, TUPE, HR); nothing was read off E2 or the held-out packs.
 SINGLE_ONLY_CAPS = frozenset("council councils city borough district county trust ltd limited plc group".split())
+
+
+def _name_forming(w: str) -> bool:
+    return w in NAME_FORMING or w.removesuffix("'s") in NAME_FORMING or w.removesuffix("s") in NAME_FORMING
 
 
 def names_missing(span: str, evidence: str) -> list[str]:
@@ -237,7 +276,7 @@ def names_missing(span: str, evidence: str) -> list[str]:
         if not words or (len(words) > 1 and f" {_text(words)} " in f" {hay} "):
             continue                       # the whole run is in the evidence
         if len(words) > 1:                 # a run is never assembled from words found separately ("Sarah Jones")
-            ok = all(generic(w) for w in words)
+            ok = all(generic(w) for w in words) and not all(_name_forming(w) for w in words)
         else:
             w = words[0]
             ok = w in have or w.removesuffix("'s") in have or generic(w) or w in SINGLE_ONLY_CAPS
@@ -250,10 +289,93 @@ def names_in_quote(span: str, quote: str) -> bool:
     return not names_missing(span, quote)
 
 
+# ---- T-235 slice 2: polarity. A claim that asserts a code or name the cited passage negates is unsupported. ----
+_NEG_CUE = re.compile(
+    r"\bnot\s+(?:\w+ly\s+)?(?:currently\s+|yet\s+)?(?:held|certified|certificated|accredited|registered|audited|assessed|achieved|awarded|"
+    r"a\s+member|hold|holding)\b|\bnot\s+been\s+(?:\w+ly\s+)?(?:audited|certified|accredited|assessed|awarded)\b|"
+    r"\bno\s+(?:\w+\s+){0,3}(?:certificate|certification|accreditation|status|award)\b|"
+    r"\b(?:do|does)\s+not\s+(?:claim|hold|have|possess)\b|\bnever\s+been\s+(?:\w+ly\s+)?(?:audited|certified|accredited|assessed)\b",
+    re.I)
+_ANY_NEG = re.compile(r"\b(?:not|no|never|none|without|neither|nor|cannot)\b|n't", re.I)
+_ASSERT_WORD = re.compile(r"(?i)\b(?:certified|certification|accredited|accreditation|hold|holds|held|holding|status|awarded|award|member|"
+                          r"registered|achieved|gold|silver|bronze)\b")
+_POSITIVE = re.compile(r"(?i)\b(?:certified|certificated|accredited|held|holds?|achieved|awarded)\b")
+_SEG_SPLIT = re.compile(r"\n|\|\s*\||(?<=[.!?])\s+|\s[-\u2022]\s|##|;|\bbut\b|\bwhile\b|,(?=\s*(?:and\s+)?(?:we|our|they|it|this|these)\b)", re.I)
+_NAMEISH = re.compile(r"\b[A-Z][A-Za-z]+(?:\s+(?:(?:in|of|for|and|the)\s+)?[A-Z][A-Za-z]+)+")
+_STYLE_BEFORE = re.compile(r"(?i)\bstyle\s+of\s+$")
+_STYLE_AFTER = re.compile(r"(?i)^\s*[- ]?style\b")
+
+
+def _segments(text: str) -> list[str]:
+    text = _cite.strip_cites(strip_marks(text)).replace("*", "").replace("_", " ")
+    return [x.strip() for x in _SEG_SPLIT.split(text) if x and x.strip()]
+
+
+def _claimed_targets(segs: list[str]) -> list[tuple[str, str, str]]:
+    """(kind, key, segment) of each code and each multi-word name a span segment asserts. A name counts only when the segment
+    has an assertion word (certified, hold, status ...) and the name is not its subject; "in the style of X" / "X-style" is
+    never an assertion."""
+    out = []
+    for seg in segs:
+        if _ANY_NEG.search(seg):
+            continue                         # an honest negative span ("We are not certified to ISO 14001")
+        for m in _CODE.finditer(seg):
+            if _STYLE_BEFORE.search(seg[:m.start()]) or _STYLE_AFTER.match(seg[m.end():]):
+                continue
+            out.append(("code", re.sub(r"[\s-]+", "", m.group(0)).lower(), seg))
+        if not _ASSERT_WORD.search(seg):
+            continue
+        for m in _NAMEISH.finditer(seg):
+            words = m.group(0).split()
+            if m.start() == 0 or _starts_unit(seg[:m.start()]):
+                while words and words[0].casefold() in _COMMON_FIRST:
+                    words.pop(0)
+                if len(words) == len(m.group(0).split()) and m.start() == 0:
+                    continue                 # the subject of the segment ("Harrowmere Facilities Ltd holds ...")
+            if len(words) < 2 or _STYLE_BEFORE.search(seg[:m.start()]) or _STYLE_AFTER.match(seg[m.end():]):
+                continue
+            if all(w.casefold() in GENERIC_CAPS or w.casefold().removesuffix("s") in GENERIC_CAPS for w in words):
+                continue
+            out.append(("name", " ".join(words).casefold(), seg))
+    return out
+
+
+def _hits(kind: str, key: str, seg: str) -> list[tuple[int, int]]:
+    if kind == "code":
+        return [m.span() for m in _CODE.finditer(seg) if re.sub(r"[\s-]+", "", m.group(0)).lower() == key]
+    rx = r"\b" + r"[\W_]+".join(re.escape(w) for w in key.split()) + r"\b"
+    return [m.span() for m in re.finditer(rx, seg, re.I)]
+
+
+def _negates(seg: str, a: int, b: int) -> bool:
+    """A negation cue in `seg` that is about the target at seg[a:b]: right after it joined by a colon (a list line "X, Y: not held"),
+    or near it with no comma and no positive word between (so "ISO 9001 certified, ISO 14001 not certified" does not negate 9001)."""
+    for m in _NEG_CUE.finditer(seg):
+        between = seg[b:m.start()] if m.start() >= b else seg[m.end():a] if m.end() <= a else None
+        if between is None:
+            continue
+        if m.start() >= b and seg[b:m.start()].rstrip().endswith(":"):
+            return True
+        if "," not in between and not _POSITIVE.search(between):
+            return True
+    return False
+
+
+def negated_by_evidence(span: str, evidence: str) -> bool:
+    """True when the span asserts a code or name that a clause of the evidence names together with a negation ("not held", "not
+    certified to", "do not claim", "no X certificate"). Works on prose and list lines; "in the style of X" asserts nothing."""
+    targets = _claimed_targets(_segments(span))
+    if not targets:
+        return False
+    segs = _segments(evidence)
+    return any(_negates(seg, a, b) for kind, key, _ in targets for seg in segs for a, b in _hits(kind, key, seg))
+
+
 def sentence_spans(text: str) -> list[tuple[int, int]]:
     """(start, end) of each sentence in `text`. A [NEEDS FIRM INPUT: ...] marker stays whole, and a citation that follows a
     full stop stays with the sentence before it."""
-    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?])(?:\s+|(?=\[\s*E-))", text)] + [len(text) + 1]
+    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?])(?:\s+|(?=\[\s*E-))", text)
+                  if not (_ETC_END.search(text[:m.start()]) and _ETC_TITLE.match(text[m.end():]))] + [len(text) + 1]
     segs: list[list[int]] = []
     for a, b in zip(cuts, cuts[1:]):
         b = min(b, len(text))
@@ -311,14 +433,30 @@ class CheckedClaim:
     model_quote: str | None = None     # the quote the model gave, even when a rule rejected it
 
 
-def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str) -> bool:
-    """True when an uncovered trigger in draft[a:b] is a figure, code or name that `evidence` does not hold."""
+def _num_in_context(masked: str, m: re.Match, evidence: str) -> bool:
+    """The figure of `m` is in `evidence` and keeps a neighbouring word: "5 weeks" is not vouched for by "5 contracts" (T-235)."""
+    if not figures_in(m.group(0), evidence):
+        return False
+    prev = re.search(r"([^\W\d_]+)\W*$", masked[:m.start()])
+    nxt = re.match(r"\W*([^\W\d_]+)", masked[m.end():])
+    ev = _text(match_tokens(evidence))
+    num = _text(match_tokens(m.group(0)))
+    if not (prev or nxt):
+        return True
+    return bool((prev and f"{prev.group(1).casefold()} {num}" in ev) or (nxt and f"{num} {nxt.group(1).casefold()}" in ev))
+
+
+def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scope: str | None = None) -> bool:
+    """True when an uncovered trigger in draft[a:b] is a figure, code or name that `evidence` does not hold. A number must also
+    be in `scope` (the quote and the row or sentence of the quote) with a word next to it that matches (T-235)."""
     masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
     miss = [(s - a, e - a) for s, e in missing]
     hit = lambda m: any(s < m.end() and m.start() < e for s, e in miss)  # noqa: E731
-    for rx in (_NUM, _CODE):
-        if any(hit(m) and not figures_in(m.group(0), evidence) for m in rx.finditer(masked)):
-            return True
+    if any(hit(m) and not figures_in(m.group(0), evidence) for m in _CODE.finditer(masked)):
+        return True
+    if any(hit(m) and not (figures_in(m.group(0), evidence) if scope is None else _num_in_context(masked, m, scope))
+           for m in _NUM.finditer(masked)):
+        return True
     return any(hit(m) and names_missing(m.group(0), evidence) for m in _CAPS_RUN.finditer(masked))
 
 
@@ -358,7 +496,9 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A cited passage is not available (removed or never retrieved).", "rule"  # 4
             elif not quote or not quote_in_any(quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted evidence is not in the cited passages.", "rule"   # 2
-            elif not figures_supported(span, quote, evidence := " ".join(passages[n] for n in cited)):
+            elif negated_by_evidence(span, evidence := " ".join(passages[n] for n in cited)):
+                verdict, reason, by = "unsupported", "A cited passage says the organisation does not hold what the claim asserts.", "rule"  # 3
+            elif not figures_supported(span, quote, evidence, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):
                 verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
@@ -382,8 +522,13 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if missing and any(c.verdict == "supported" for c in inside):
             # a supported claim sits here: week numbers and years that the cited passages hold are fine; a figure, code or
             # name that is in no cited passage is not (T-230 review C2)
+            # T-235: a number must be in the quote or the row/sentence of the quote, with a matching neighbour word ("5 weeks"
+            # is not vouched for by "5 contracts" elsewhere in the passage); codes and names stay passage-wide
             ev = " ".join(passages[n] for n in ids if n in passages and n not in outside_ids)
-            if not _uncovered_invented(draft, a, b, missing, ev):
+            quotes = [c.evidence_quote for c in inside if c.verdict == "supported" and c.evidence_quote]
+            scope = " ".join(quotes + [quote_scope(q, [passages[n] for n in ids if n in passages and n not in outside_ids])
+                                       for q in quotes])
+            if not _uncovered_invented(draft, a, b, missing, ev, scope):
                 continue
         if missing:
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,

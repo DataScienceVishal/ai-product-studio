@@ -36,7 +36,7 @@ def test_the_app_passage_cap_covers_the_longest_library_passage():
     "Supervisors inspect weekly and score a 20-point sheet | the Contracts Manager audits monthly",  # table separator
     "Supervisors  inspect\nweekly and score a 20‑point sheet",              # whitespace and a non-breaking hyphen
     "“Supervisors inspect weekly” and score a 20–point sheet",    # curly quotes, en dash
-    "the Quality, Health and Safety Manager audits each contract quar",         # cut mid-word like a truncated passage
+    "Supervisors inspect weekly and score a 20-point sheet | the Contracts Manager audits mont",  # cut mid-word like a truncated passage (T-235: the figure must sit in the quote's own row or sentence)
 ])
 def test_formatting_differences_do_not_make_a_real_quote_unsupported(quote):
     out = one("Supervisors inspect weekly and score a 20-point sheet", quote, PASS)

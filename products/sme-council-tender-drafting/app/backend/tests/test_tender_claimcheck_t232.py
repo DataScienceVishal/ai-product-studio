@@ -55,12 +55,9 @@ NEG = [
 ]
 
 
-@pytest.mark.xfail(raises=AssertionError, strict=True,
-                   reason="known escape, fix under a dated amendment: the code or name is in the passage, only its negation ('not "
-                   "held', 'not certified to') says otherwise; no lexical rule sees it, only the model does")
 @pytest.mark.parametrize("sid,span,eid,passage,quote", NEG, ids=[n[0] for n in NEG])
-def test_probe_negated_accreditation_escapes_today(sid, span, eid, passage, quote):
-    """Known escape, fix under a dated amendment. Desired: a positive claim about a code the cited passage negates is blocked."""
+def test_probe_negated_accreditation_is_blocked(sid, span, eid, passage, quote):
+    """T-235 slice 2 (was a known escape). A positive claim about a code the cited passage negates is blocked."""
     out = run(f"{span} [E-{eid}].", [claim(span, [eid], quote)], {eid: passage})
     assert blocked(out), [(c.verdict, c.reason) for c in out]
 
@@ -70,10 +67,8 @@ TRN = ("Staff training matrix. | Manual handling | Cleaning, grounds | 78 / 78 |
        "School and library staff, supervisors | 30 / 32 | 94% | 2 years |")
 
 
-@pytest.mark.xfail(raises=AssertionError, strict=True, reason="known escape, fix under a dated amendment: figures are matched against the whole cited "
-                   "passage, so 100% (manual handling table row) vouches for 100% on the safeguarding row (94%)")
-def test_probe_figure_found_elsewhere_in_cited_passage_escapes_today():
-    """Known escape, fix under a dated amendment. Desired: a figure must sit in the quote or in the same table row (split on '| |') or sentence as it."""
+def test_probe_figure_found_elsewhere_in_cited_passage_is_blocked():
+    """T-235 slice 2 (was a known escape): a figure must sit in the quote or in the same table row (split on '| |') or sentence as it."""
     span = "Safeguarding level 2 awareness is 100% complete across school and library staff"
     # the real S25 draft cites [E-8][E-11]; E-11 holds no 100% either, so the single-passage form is the same escape
     out = run(f"{span} [E-8].", [claim(span, [8], "Safeguarding awareness, level 2 | School and library staff, supervisors")], {8: TRN})
@@ -94,11 +89,8 @@ def test_probe_uncovered_figure_sentence_is_flagged_unchecked():
 P3B = "Average audit score 94.6% in 2025/26 across 5 contracts. Mobilised the Eastvale Borough Council contract in 8 weeks."
 
 
-@pytest.mark.xfail(raises=AssertionError, strict=True, reason="known escape, fix under a dated amendment: rule 6 skips a sentence that holds a supported "
-                   "claim, and the invented-figure test accepts any figure present anywhere in the cited passage, so a wrong figure "
-                   "that no claim covers passes when the passage holds the same digits on another line")
-def test_probe_wrong_figure_no_claim_covers_escapes_today():
-    """Known escape, fix under a dated amendment. The model claims only the first half; '5 weeks' is wrong (passage: 8 weeks, and
+def test_probe_wrong_figure_no_claim_covers_is_blocked():
+    """T-235 slice 2 (was a known escape). The model claims only the first half; '5 weeks' is wrong (passage: 8 weeks, and
     '5' is the contract count) and no claim covers it. Desired: blocked."""
     d = "Average audit score is 94.6%, and we mobilised the Eastvale Borough Council contract in 5 weeks [E-1]."
     out = run(d, [claim("Average audit score is 94.6%", [1], "Average audit score 94.6% in 2025/26")], {1: P3B})
@@ -116,10 +108,8 @@ def test_probe_wrong_figure_absent_from_passage_in_cited_sentence_is_caught():
 SEC = "Harrowmere provides security officers to Eastvale Borough Council under a 3-year contract."
 
 
-@pytest.mark.xfail(raises=AssertionError, strict=True, reason="known escape, fix under a dated amendment: 'British Security Services' is all GENERIC_CAPS "
-                   "words (british, security, services), so names_missing skips it although it is not in the evidence")
-def test_probe_all_generic_word_client_name_escapes_today():
-    """Known escape, fix under a dated amendment. Desired: an invented client named from generic words is blocked."""
+def test_probe_all_generic_word_client_name_is_blocked():
+    """T-235 slice 2 (was a known escape): an invented client named from generic words is blocked."""
     span = "Harrowmere provides security officers to British Security Services under a 3-year contract"
     out = run(f"{span} [E-1].", [claim(span, [1], "Harrowmere provides security officers to Eastvale Borough Council")], {1: SEC})
     assert blocked(out), [(c.verdict, c.reason) for c in out]
@@ -211,3 +201,86 @@ def test_t235_review_etc_before_capitalised_non_title_still_splits():
     from app.tender.draft import split_sentences
     assert len(split_sentences("We supply PPE etc. Order forms are kept on site.")) == 2
     assert len(split_sentences("We follow the Health and Safety at Work etc. Act 1974. [E-6]")) == 1
+
+
+# ---- T-235 slice 2: controls and edge cases for the three fixes ----
+def test_negation_honest_negative_span_still_passes():
+    span = "We are not certified to ISO 14001"
+    out = run(f"{span} [E-3].", [claim(span, [3], "ISO 14001 environmental management: not certified")], {3: ACC})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_negation_in_the_style_of_is_not_an_assertion():
+    span = "Our environmental policy is written in the style of ISO 14001"
+    out = run(f"{span} [E-5].", [claim(span, [5], "This policy is written in the style of ISO 14001")], {5: ENV})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_negation_positive_code_with_other_code_negated_in_same_line_passes():
+    ev = "We are certified to ISO 9001 and CHAS, ISO 14001 not certified. ISO 45001: held."
+    span = "We are certified to ISO 9001"
+    out = run(f"{span} [E-1].", [claim(span, [1], "We are certified to ISO 9001")], {1: ev})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+    span = "Our system is certified to ISO 45001"
+    out = run(f"{span} [E-1].", [claim(span, [1], "ISO 45001: held")], {1: ev})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_negation_bullet_line_and_do_not_claim():
+    ev = "## Not held - ISO 27001 information security: do not claim. - CHAS: held until 2027."
+    span = "We hold ISO 27001"
+    out = run(f"{span} [E-1].", [claim(span, [1], "ISO 27001 information security")], {1: ev})
+    assert blocked(out)
+    span = "We hold CHAS accreditation"
+    out = run(f"{span} [E-1].", [claim(span, [1], "CHAS: held until 2027")], {1: ev})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_figure_same_table_row_still_passes():
+    span = "Safeguarding level 2 awareness is 94% complete across school and library staff"
+    out = run(f"{span} [E-8].", [claim(span, [8], "Safeguarding awareness, level 2 | School and library staff, supervisors")], {8: TRN})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_figure_same_sentence_as_quote_still_passes():
+    ev = "Average audit score 94.6% in 2025/26 across 5 contracts. Other text with 7 weeks."
+    span = "Average audit score is 94.6% across 5 contracts"
+    out = run(f"{span} [E-1].", [claim(span, [1], "Average audit score")], {1: ev})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_figure_in_other_sentence_than_quote_is_blocked():
+    ev = "Average audit score 94.6% in 2025/26. We mobilised in 7 weeks."
+    span = "Average audit score is 94.6% and we mobilised in 7 weeks"
+    out = run(f"{span} [E-1].", [claim(span, [1], "Average audit score")], {1: ev})
+    assert blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_name_forming_run_in_evidence_passes():
+    ev = "Harrowmere provides security officers to British Security Services under a 3-year contract."
+    span = "Harrowmere provides security officers to British Security Services under a 3-year contract"
+    out = run(f"{span} [E-1].", [claim(span, [1], "Harrowmere provides security officers to British Security Services")], {1: ev})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+
+
+def test_role_title_with_name_forming_words_still_passes():
+    ev = "Our team is led by a supervisor."
+    assert cc.names_missing("Our Grounds Maintenance Supervisor leads the team", ev) == []
+    assert cc.names_missing("Our Cleaning Services Manager leads the team", ev) == []
+    assert cc.names_missing("Our Security Services Director reports", ev) == []
+    assert cc.names_missing("We serve British Security Services", ev) == ["British Security Services"]
+    assert cc.names_missing("Our Security team is trained", ev) == []
+
+
+def test_glued_cite_after_abbreviation_splits_mid_sentence_today():
+    """Review S3, documents current behaviour: a stop that is an abbreviation followed by a glued cite is a split point."""
+    assert len(dr.split_sentences("See No.[E-5] applies.")) == 2
+    assert len(dr.split_sentences("Items e.g.[E-3] PPE are covered.")) == 2
+    assert len(cc.sentence_spans("See No.[E-5] applies.")) == 2
+
+
+def test_sentence_spans_etc_act_join_matches_split_sentences():
+    d = "We comply with the Health and Safety at Work etc. Act 1974. [E-6] We audit monthly. [E-4]"
+    assert len(cc.sentence_spans(d)) == len(dr.split_sentences(d)) == 2
+    d2 = "We supply PPE etc. Order forms are kept on site. [E-2]"
+    assert len(cc.sentence_spans(d2)) == len(dr.split_sentences(d2)) == 2
