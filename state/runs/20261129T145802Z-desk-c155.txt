@@ -1,0 +1,3 @@
+kind=desk
+started=2026-11-29T14:58:02Z
+session=cse_01LStgwVn7DKPnohiku3nbQ9
