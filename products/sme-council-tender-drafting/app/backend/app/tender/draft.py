@@ -158,7 +158,32 @@ DRAFT_V31_SYSTEM = DRAFT_V2_SYSTEM.replace(
     _V2_TAIL, _V3_R4 + _V31_RULE5 + _V31_RULE6 + "7. Stay within the word limit if one is given.")
 DRAFT_SPEC_V31 = TaskSpec("draft", "v3.1", DRAFT_V31_SYSTEM, DraftOutput, 4000, "low")
 
-DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31}
+# draft:v3.2 (T-234): v3.1 with (1) the rule 6 "cited negative needs no marker" sentence deleted (it contradicted rules 2/5 and A8),
+# (2) rule 5 extended: a smaller, partial, older or different figure/level/certificate/commitment gets its cited text AND one marker for
+# the gap, never presented as meeting the asked one, (3) rule 4 extended: no added purposes, benefits, mechanisms, reasons or
+# absolutes. INACTIVE. Generic wording only (tuning sees demo packs and DT01-DT10).
+_V32_RULE4_ADD = (
+    "Do not add purposes, benefits, mechanisms, reasons or absolutes (\"always\", \"all\", \"ensures\") that the cited passage "
+    "does not state. ")
+_V32_RULE5_ADD = (
+    "When the question asks for a figure, level, certificate or commitment and the cited passage gives a smaller, partial, older or "
+    "different one, write what the passage supports with its citation AND add one [NEEDS FIRM INPUT: ...] marker for the gap. Never "
+    "present the passage's figure as meeting the asked one. ")
+_V32_RULE6_OLD = (
+    "If a passage says the firm does "
+    "not provide a service, that cited negative is the answer: do not add a marker for that service. ")
+assert DRAFT_V31_SYSTEM.count(_V32_RULE6_OLD) == 1
+_V32_R4 = _V3_R4.replace(
+    "A short, plain, cited sentence is better", _V32_RULE4_ADD + "A short, plain, cited sentence is better")
+assert _V32_R4 != _V3_R4
+_V32_R5 = _V31_RULE5.replace("\n\n", " ") + _V32_RULE5_ADD.rstrip() + "\n\n"
+_V32_R6 = _V31_RULE6.replace(_V32_RULE6_OLD, "")
+assert _V32_R6 != _V31_RULE6
+DRAFT_V32_SYSTEM = DRAFT_V2_SYSTEM.replace(
+    _V2_TAIL, _V32_R4 + _V32_R5 + _V32_R6 + "7. Stay within the word limit if one is given.")
+DRAFT_SPEC_V32 = TaskSpec("draft", "v3.2", DRAFT_V32_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32}
 
 
 def draft_spec_sha256(version: str) -> str:
