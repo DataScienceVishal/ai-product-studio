@@ -284,3 +284,15 @@ def test_sentence_spans_etc_act_join_matches_split_sentences():
     assert len(cc.sentence_spans(d)) == len(dr.split_sentences(d)) == 2
     d2 = "We supply PPE etc. Order forms are kept on site. [E-2]"
     assert len(cc.sentence_spans(d2)) == len(dr.split_sentences(d2)) == 2
+
+
+def test_negation_does_not_confuse_a_code_with_its_longer_sibling():
+    """Found in the L3 E2 replay (S05:Q14): 'Cyber Essentials (basic)' is held, 'Cyber Essentials Plus' is not."""
+    ev = ("- Cyber Essentials (basic) certified, CERT-DEMO-0002, valid to 3 September 2027. **We do not hold ISO 27001 or "
+          "Cyber Essentials Plus.**")
+    span = "We hold Cyber Essentials (basic) certification valid to 3 September 2027"
+    out = run(f"{span} [E-12].", [claim(span, [12], "Cyber Essentials (basic) certified, CERT-DEMO-0002, valid to 3 September 2027")], {12: ev})
+    assert not blocked(out), [(c.verdict, c.reason) for c in out]
+    span = "We hold Cyber Essentials Plus certification"
+    out = run(f"{span} [E-12].", [claim(span, [12], "We do not hold ISO 27001 or Cyber Essentials Plus")], {12: ev})
+    assert blocked(out)

@@ -332,7 +332,7 @@ def _claimed_targets(segs: list[str]) -> list[tuple[str, str, str]]:
                     words.pop(0)
                 if len(words) == len(m.group(0).split()) and m.start() == 0:
                     continue                 # the subject of the segment ("Harrowmere Facilities Ltd holds ...")
-            if len(words) < 2 or _STYLE_BEFORE.search(seg[:m.start()]) or _STYLE_AFTER.match(seg[m.end():]):
+            if len(words) < 2 or _CODE.search(m.group(0)) or _STYLE_BEFORE.search(seg[:m.start()]) or _STYLE_AFTER.match(seg[m.end():]):
                 continue
             if all(w.casefold() in GENERIC_CAPS or w.casefold().removesuffix("s") in GENERIC_CAPS for w in words):
                 continue
@@ -344,7 +344,8 @@ def _hits(kind: str, key: str, seg: str) -> list[tuple[int, int]]:
     if kind == "code":
         return [m.span() for m in _CODE.finditer(seg) if re.sub(r"[\s-]+", "", m.group(0)).lower() == key]
     rx = r"\b" + r"[\W_]+".join(re.escape(w) for w in key.split()) + r"\b"
-    return [m.span() for m in re.finditer(rx, seg, re.I)]
+    # a name that is only the front of a longer one ("Cyber Essentials" in "Cyber Essentials Plus") is a different thing
+    return [m.span() for m in re.finditer(rx, seg, re.I) if not re.match(r"\s+[A-Z]", seg[m.end():])]
 
 
 def _negates(seg: str, a: int, b: int) -> bool:
