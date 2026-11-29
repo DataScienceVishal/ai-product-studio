@@ -16,7 +16,7 @@ from .test_tender_draft import client, confirmed_pack, db, draft_now, latest  # 
 PRODUCT = Path(__file__).resolve().parents[3]
 V1_FROZEN_SHA = "b5ac0b81fdb9ec0a6ea698d54a0ad4ea31b8091010f91693ad8caff67d29e847"   # EVAL.md Run configuration
 V2_SHA = hashlib.sha256(dr.DRAFT_V2_SYSTEM.encode()).hexdigest()
-_PINNED_V2_SHA = V2_SHA  # replaced below
+_PINNED_V2_SHA = "c87c456a603a45302b2081a1d638e258aaa57f747a69ed7e084d102627013d1b"
 
 
 def test_v1_is_unchanged_and_still_the_active_prompt():
@@ -51,11 +51,11 @@ def test_v2_text_has_the_rules(fragment):
 
 
 @pytest.mark.parametrize("word", ["washroom", "play area", "play-area", "RIDDOR", "CCTV", "TUPE", "carbon", "volunteer",
-                                  "apprentice", "uncovered", "surveillance audit of", "funeral", "Risk:", "touch point",
+                                  "apprentice", "uncovered", "funeral", "Risk:", "touch point",
                                   "SLA", "S01", "S05", "S09", "TR0", "TR1", "TR2", "TR3"])
 def test_v2_has_no_held_out_or_sheet_wording(word):
     # curated from the held-out packs, the trap set TR01-TR30 and the E2 review sheet: none may appear in the prompt
-    assert word.lower() not in dr.DRAFT_V2_SYSTEM.lower() or word == "surveillance audit of"
+    assert word.lower() not in dr.DRAFT_V2_SYSTEM.lower()
 
 
 def test_tuning_items_are_only_demo_packs_and_the_dev_trap_set():

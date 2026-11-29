@@ -1,0 +1,15 @@
+{
+  "phase": "T3",
+  "planned": 19,
+  "ran": 19,
+  "failed": 0,
+  "skipped": 0,
+  "stopped": null,
+  "dry_run": false,
+  "wall_seconds": 341.14,
+  "reseed_required": "the demo tenant's ai_cache was cleared (it held the recorded demo cache): re-run `python -m eval.seed` before any demo",
+  "tag": "v2a_k8",
+  "spec": "v2",
+  "k": 8,
+  "spent_this_task_usd": 0.3493
+}

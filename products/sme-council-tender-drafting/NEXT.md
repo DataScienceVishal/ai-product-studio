@@ -1,3 +1,12 @@
+# STATUS (T-229 prompt v2 tuning, branch p/sme-council-tender-drafting/T-229-prompt-v2; live spend $0.349)
+
+- `draft:v2` added in app/tender/draft.py (`DRAFT_SPEC_V1`, `DRAFT_SPEC_V2`, `DRAFT_SPECS`, `draft_spec_sha256`); `DRAFT_SPEC` is still v1 (freeze gate unchanged). v2 SHA c87c456a603a45302b2081a1d638e258aaa57f747a69ed7e084d102627013d1b
+- Tuning on demo (S04/S08/S12, 9 q) + dev traps (DT01-DT10), driver `python -m eval.tune_v2` (T3 ledger label, task cap $0.45). v1 k6 -> v2 k6: uncited share 0.266 -> 0.000, dev markers 6/10 -> 9/10, flag rate 0.39 -> 0.04. k8 no better (0.10 flags, 7/10 markers). Recommend v2 + APP_PASSAGES=6. Details: reviews/T-229-prompt-v2-tuning.md.
+- Freeze (not done here): set DRAFT_SPEC = DRAFT_SPEC_V2, add draft:v2 to run_configuration and EVAL.md rows, update Retrieval row APP_PASSAGES=6.
+- Verify: fresh Postgres 16 role studio/studio, python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`; new tests tests/test_tender_draft_v2.py (35).
+
+---
+
 # STATUS (T-230 claim-checker false flags, branch p/sme-council-tender-drafting/T-230-checker; no live call, no spend)
 
 - Rule side only; prompts and prompt SHAs untouched. `app/tender/claimcheck.py`: rule 2 normalises both sides and accepts ellipsis-joined quotes (fragments of 3+ words, in order); rule 3 checks figures, codes and names against the union of the cited passages (names case-insensitive, role titles and generic headings in `GENERIC_CAPS` ignored; a figure or name in no cited passage is still unsupported); rule 5 already used `cite.py`; rule 6 skips sentences that hold a supported claim and, for cited sentences, fires only when the model made no claim about them. `CheckedClaim` has `model_verdict` and `model_quote` (harness rows via `asdict`; the app `claims` table and routes unchanged, no migration).
