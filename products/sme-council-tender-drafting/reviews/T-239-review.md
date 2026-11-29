@@ -39,3 +39,33 @@ Branch `p/sme-council-tender-drafting/T-239`, head reviewed 0096104, against ori
 ## What must change for PASS
 
 Fix issues 1 and 2, add negative tests for inflected cue verbs and for "not met", re-run the L3 replay (A6a, E4 false-flag, E2 flags, qa-yes) and the full suite, and correct the 16/94 figures in the report.
+
+---
+
+## Re-review of head b5ec9de (review fixes)
+
+**Verdict: PASS.**
+
+### How I checked it
+
+- **Suite:** fresh Postgres 16, python3.13, Azure env unset, run on b5ec9de. Result: **1983 passed, 1 skipped, 0 failed**. The T-239 file holds 27 tests.
+- **Replay** (offline, same harness as before):
+  - E4: A6a 40/40, false-flag 10/130.
+  - E2: 47 flags. The set of flagged claims is identical to 0096104: 2 new against main, 0 removed.
+  - All six rows (10, 11, 33, 44, 68, 69) are still caught. 0 of the 111 qa-yes rows on the sheet are newly flagged.
+  - The report now explains the 94: these are the cited yes rows among sheet rows 1-100, and the gap-marker rows are excluded.
+- **Frozen results:** `eval/` still has no diff against main.
+
+### The two issues from the first review
+
+1. **Stemmer, fixed.** "ensures/ensure", "reduces/reduce", "guarantees" and "demonstrates" all now reduce to the same stem on both sides. `_present` now stems the synonyms as well. Unchanged cases still behave: "logged/log", processes, "to comply with COSHH" (still flagged when the passage lacks it), and the passive cases.
+2. **Trigger cue, fixed.** The required word now follows the claim's own outcome word: "not met" needs met/meet, and "fails" is satisfied by "failure". A claim saying "not met" against a passage that never states it is still flagged. "Missed" is still not backed by "failure", which is correct because the outcome is different.
+
+### Regex timing
+
+The trigger regex is now linear: 0.03 s at 20k spaces and 0.13 s at 100k.
+
+### Residual (not blocking)
+
+- **Single-s words:** a word ending in a single "s" that takes "-es" in the plural still splits. For example, "Statuses are reviewed" against "Status reviewed" is flagged ("status" becomes `status`, but "status" itself becomes `statu`). The same applies to bus, gas and bonus. This is rare in this domain.
+- **Timing test:** the 0.5 s bound could be flaky on a very slow CI runner. Loosen it if it ever trips.
