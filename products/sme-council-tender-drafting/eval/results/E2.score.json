@@ -1,0 +1,609 @@
+{
+  "frozen_keys": {
+    "checked": 34,
+    "mismatches": [],
+    "ok": true
+  },
+  "integrity": {
+    "rows": 45,
+    "drafts": 45,
+    "duplicates": [],
+    "per_pack": {
+      "S01-cleaning-civic-offices-conveniences": 15,
+      "S05-security-council-guarding-patrol": 15,
+      "S09-grounds-brackenholt-town": 15
+    },
+    "live_passages": 32,
+    "retrieved_outside_live": []
+  },
+  "A4": {
+    "score": 0.8160469667318982,
+    "claims": 511,
+    "resolved": 417,
+    "pass": false,
+    "gap_exempt": 20,
+    "gap_exempt_share": 0.03766478342749529,
+    "bar": 0.95,
+    "failures": [
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.1",
+        "claim": "- We log and plan periodic works to minimise disruption to ceremonies and meetings and to ensure records of completed periodic tasks are available to the client [E-17,E-4].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.1",
+        "claim": "Protecting standards before ceremonies and committee meetings\n- We will use our weekly 20-point inspection regime and the twice-daily touch-point wipes to maintain high standards in public-facing spaces; supervisors and the Contracts Manager carry out inspections and corrective actions are recorded and closed through our quality process [E-17,E-4].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.1",
+        "claim": "- Site-specific assignment instructions will be produced at mobilisation and reviewed every 6 months to capture ceremony/meeting-specific requirements and any bespoke protection measures [E-18,E-16].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.1",
+        "claim": "Availability and evidence of approach\n- We have delivered these approaches in practice (e.g. moving library cleaning to before opening and weekly 20-point inspections on the Eastvale Borough Council cleaning contract; mobilised that contract in 5 weeks) [E-20,E-16].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.1",
+        "claim": "Gaps / points needing your input\n- [NEEDS FIRM INPUT: specify proposed day porter duties, hours of coverage, and number of staff for day porter service]\n- [NEEDS FIRM INPUT: specify exact shift patterns, start/end times and headcount per shift for Civic Centre, Register Office wing, Library and Depot]\n- [NEEDS FIRM INPUT: confirm specific additional actions (e.g. last-minute touch-ups, hold-cleaning windows) you require immediately before ceremonies and committee meetings]",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.2",
+        "claim": "We will deliver the public conveniences service by applying our established mobilisation, cleaning and security methods, account management and out-of-hours response processes as follows.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.2",
+        "claim": "- Cleaning inspections are carried out weekly on a 20-point inspection sheet and monthly joint inspections with the client, providing documented evidence of hygiene and standards [E-17,E-29].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.2",
+        "claim": "- Where vandalism creates a security risk or alarm activation, our key-holders/response officers will attend; our guarding method commits to attending alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs) and provides an alarm receiving arrangement for responses [E-18,E-26].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.2",
+        "claim": "Reactive out-of-hours attendance\n- We operate a 24-hour duty manager and 24/7 alarm response arrangements for reactive attendance; escalation and call-out response times are managed through our duty rota and key-holder arrangements as described above [E-29,E-18].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.2",
+        "claim": "If required we will provide the site-specific route maps, detailed daily rotas and proposed patrol/checkpoint locations for each convenience site prior to mobilisation [NEEDS FIRM INPUT: site addresses and number of conveniences].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.3",
+        "claim": "Key risks and mitigations\n- Risk: Delays in TUPE / staffing shortfall.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.3",
+        "claim": "- Risk: Unresolved site-specific hazards.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.3",
+        "claim": "- Risk: Alarm/response performance gaps.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:1.3",
+        "claim": "- Risk: Supply or depot disruption.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:2.2(b)",
+        "claim": "These combined measures support lowering turnover toward and below 20%.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:2.3",
+        "claim": "We will manage the TUPE transfer in line with our published principles and a clear eight-week process to protect staff and deliver continuity of service.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:2.3",
+        "claim": "Consultation and communication: we hold a group briefing and 1-to-1 meetings for every transferring employee, run by the Operations Director and the Finance and HR Manager, to explain the transfer, answer questions and record concerns [E-15; E-32].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:2.3",
+        "claim": "For mobilisations we schedule TUPE consultation meetings in week -3 of a standard six-week mobilisation plan, with the Operations Director leading mobilisation activities [E-16; E-32].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:2.3",
+        "claim": "On day one each employee receives a welcome pack and a new contract, and the Finance and HR Manager conducts right-to-work checks on day one [E-15; E-9; E-32].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:2.3",
+        "claim": "As an employer we operate a workplace pension scheme with a 5% employer contribution (above statutory minimum) which will be applied where relevant to transferring staff in line with legal obligations [E-15; E-28].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:2.3",
+        "claim": "Oversight and follow-up: the Operations Director will be on site at service start as per our mobilisation plan, and the Finance and HR Manager will handle TUPE administration and payroll checks; weekly reviews follow mobilisation to resolve any residual issues [E-16; E-32; E-15].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:3.1",
+        "claim": "We will operate a layered audit, feedback and reporting regime that maps directly to the contract KPIs and provides clear corrective-action routes.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:3.2",
+        "claim": "We operate a documented complaints and rectification process that meets the following timescales and controls.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:3.3",
+        "claim": "We will manage the contract through named operational leads, a defined meeting cadence, regular reporting, joint inspections, and a clear escalation process.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:4.1",
+        "claim": "Our approach to health and safety is risk-led, documented and overseen by a competent adviser, with mandatory training, incident logging and regular review.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:4.1",
+        "claim": "Training and controls (including lone working and working at height)\n- Mandatory training is delivered via a company matrix.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:4.3",
+        "claim": "We will minimise environmental impact by applying current policies and operational practices shown in our documentation and by adopting client-agreed, site-specific measures.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:4.3",
+        "claim": "Vehicles and site transport\n- We will operate vehicles and transport in line with client requirements and our subcontracting approach; details of our vehicle fleet, fuel type and route/vehicle optimisation measures are required to finalise site‑specific mitigation measures.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:4.3",
+        "claim": "- We do not currently have documented carbon reporting procedures in the provided passages; please confirm whether you require on-contract carbon reporting frequency, boundaries and third‑party verification so we can provide a tailored reporting plan.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:5.1",
+        "claim": "We prioritise keeping public conveniences and critical Civic Centre areas safe, accessible and hygienic during major disruptions by combining our tested business-continuity measures with focused cleaning and security procedures.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S01-cleaning-civic-offices-conveniences:5.2",
+        "claim": "- Reference contact role: [NEEDS FIRM INPUT: reference contact role for Marlowe Fen District Council case study]\n\nNotes: where a required item (reference contact role and certain outcome metrics) is not stated in our documents, I have flagged it for your input.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q1",
+        "claim": "Managing peaks (council meeting evenings, school holidays, Christmas lights): we will use the site‑specific assignment instructions to identify known peak events and increase planned cover by deploying relief officers on pre‑agreed extra shifts and by adjusting rotation of 12‑hour patterns to concentrate staffing at peak times; patrols and key‑holder availability will be prioritised for events, with alarm‑response arrangements in place [E-18, E-13].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q3",
+        "claim": "Gaps requiring firm input\n- [NEEDS FIRM INPUT: conflict management training content, duration, target roles and refresher interval]\n- [NEEDS FIRM INPUT: specific equality and disability-awareness course content, delivery method and refresher interval]\n- [NEEDS FIRM INPUT: training content, duration, refresher interval and any licensing/qualification requirements specific to CCTV operators]",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q4",
+        "claim": "Gaps (required firm input)\nWhere our documents above do not specify firm responses for your contract we will confirm these at tender submission: [NEEDS FIRM INPUT: exact escalation timelines and responsibilities (e.g. times to attempt calls, manager to attend, when to dispatch relief officer or contact emergency services)], [NEEDS FIRM INPUT: specific lone‑worker device make/model or service you require beyond electronic checkpoint tags], [NEEDS FIRM INPUT: any client‑specific patrol/check‑in cadence different from hourly welfare calls].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q5",
+        "claim": "Where there is ongoing threat, forced entry, injury or risk to life the duty manager will call the police.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q5",
+        "claim": "If vulnerability is suspected, the supervisor or duty manager prioritises safeguarding and considers contacting emergency services or social services per site procedures.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q5",
+        "claim": "Escalation and decision‑making: supervisor consults Contracts Manager/duty manager to decide on police assistance or contacting the Council’s duty officer for multi‑agency support; police are requested where there is disorder or risk to safety.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q5",
+        "claim": "Reporting: events are logged immediately; patrol logs and a written incident report are provided to the Council and included in the monthly performance report.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q5",
+        "claim": "If forced entry is evident the key‑holder will not enter and will call the police and duty manager per site instructions.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q6",
+        "claim": "- How the Council will see real-time information (for example, live dashboard access, API feeds, or mobile alerts) is not specified in the supplied documents: [NEEDS FIRM INPUT: what is missing].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q6",
+        "claim": "Missing specifics\n- The supplied materials do not name the specific guard-tour software, electronic incident-reporting platform, rostering system, client portal or the technical method for real-time feeds (so we cannot describe integration, dashboards, or live access): [NEEDS FIRM INPUT: what is missing].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q7",
+        "claim": "To align calendar dates we need the confirmed service start date to map weeks -6 to 0: [NEEDS FIRM INPUT: confirmed service start date].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q7",
+        "claim": "Please confirm required staffing numbers: [NEEDS FIRM INPUT: staffing requirement for contract].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q7",
+        "claim": "CCTV link\nCCTV responsibilities and testing are not specified in the documents.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q7",
+        "claim": "We need CCTV link details, provider contact and required acceptance tests: [NEEDS FIRM INPUT: CCTV link details and responsibilities].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q7",
+        "claim": "Training, go‑live and risks\nInduction and site training in week -2; dry‑run shifts in week -1; Operations Director on site for first 3 days (HF‑MOB‑16).",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q9",
+        "claim": "We log and manage all complaints using a clear, time-bound procedure: we log the complaint on the day received and acknowledge it within 1 working day.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q9",
+        "claim": "We investigate and respond within 5 working days (or within 10 working days for complex issues).",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q10",
+        "claim": "We will manage the contract through named role ownership, scheduled reviews, clear escalation routes, formal reporting and documented quality controls.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q12",
+        "claim": "Health & safety management system\n- Policy & leadership: We operate a documented Health & Safety Policy, approved 12 January 2026, committing to provide a safe place and systems of work in line with the Health and Safety at Work etc.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q12",
+        "claim": "- Accident reporting and investigation: All accidents are logged and incidents are recorded; risk assessments are reviewed after incidents.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q12",
+        "claim": "- Safe use of vehicles: [NEEDS FIRM INPUT: provide the company’s vehicle safety policy, driver training and licence checks, vehicle inspection/maintenance regime, vehicle risk assessments for patrols and any vehicle incident reporting procedure].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q12",
+        "claim": "- Missing years/details: [NEEDS FIRM INPUT: provide the RIDDOR record (number and brief details of each RIDDOR report) for the two preceding years and confirm the complete details and dates of the 2025/26 RIDDOR report if required].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q13",
+        "claim": "We will minimise environmental impact across patrol vehicles, control-room energy and paper use through operational changes already used on other contracts, and by implementing a formal EV transition plan (details to be supplied).",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q13",
+        "claim": "Transition to electric vehicles\n- We will implement a phased EV transition; specific timeline, vehicle replacement schedule, depot charging infrastructure, budget and supplier choices are required to finalise the plan: [NEEDS FIRM INPUT: EV transition timeline and target fleet mix], [NEEDS FIRM INPUT: charging infrastructure and depot upgrade requirements], [NEEDS FIRM INPUT: funding source and procurement approach].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q14",
+        "claim": "Gaps / required clarifications\n• [NEEDS FIRM INPUT: detailed failover procedure if the control room / alarm receiving centre becomes unavailable, including any alternate alarm receiving partners, switchover times, and officer dispatch arrangements]\n• [NEEDS FIRM INPUT: how CCTV monitoring is maintained or re‑routed if the control room is unavailable (technical arrangements, alternate monitoring location or retention of on‑site recording)]",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q15",
+        "claim": "- Gaps: The passages do not specify training content or referral pathways specifically for recognising and responding to rough sleepers or persons in mental-health crisis, nor whether additional mental-health or homelessness modules are provided.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q15",
+        "claim": "15(b) Ensuring officers deal with the public fairly and proportionately; use of force, body-worn video and complaints\n- Policy and culture: Our whistleblowing policy makes clear staff may raise concerns about wrongdoing, safety or poor service in confidence and without detriment; concerns are acknowledged in 2 working days and a decision on investigation is taken within 10 working days.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q15",
+        "claim": "- Gaps: The provided material does not describe a specific use-of-force policy, any body-worn video (BWV) policy or equipment, nor detailed operational guidance on proportionality or escalation when engaging with members of the public (including de-escalation techniques, recording standards, or complaint investigation processes beyond the whistleblowing routes).",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S05-security-council-guarding-patrol:Q16",
+        "claim": "Case study: Marlowe Fen District Council — depot security, key‑holding and mobile patrols\n\nClient and scope: Marlowe Fen District Council; overnight mobile patrols and key‑holding for the waste and highways depot and six other council buildings; alarm response through Demo ARC Ltd.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.1",
+        "claim": "Mobilisation summary (relative to service start 1 June 2027)\nOverview: We will execute a 6-week mobilisation led by the Operations Director.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.1",
+        "claim": "TUPE is managed by the Operations Director with the Finance & HR Manager.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.1",
+        "claim": "Site surveys, risk assessments, recruitment and equipment procurement occur before handover.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.1",
+        "claim": "Notes / missing information:\n- Precise contract award date to convert relative weeks into calendar dates [NEEDS FIRM INPUT: contract award date].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.1",
+        "claim": "- Number of roles to be recruited or confirmed to finalise recruitment timing and checks [NEEDS FIRM INPUT: number of vacancies].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.2",
+        "claim": "Responding to growth peaks and ensuring scheduled cuts\n- Annual programme includes scheduled cut dates to meet 18/24 targets; during rapid growth we increase visit frequency to maintain standards and meet totals.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.2",
+        "claim": "Gaps where firm input is required\n- [NEEDS FIRM INPUT: Millbank Recreation Ground annual events calendar and peak event dates]\n- [NEEDS FIRM INPUT: exact site list and hectare areas for Millbank Recreation Ground and any adjacent play/sports areas to define round lengths]\n- [NEEDS FIRM INPUT: required maximum response time or service standard for increased visits during growth peaks]\n- [NEEDS FIRM INPUT: preferred notice period required by the client to reschedule works around ad hoc events]",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "Daily supervision\n- Cleaning: Each cleaning team is supervised on-site by a working supervisor; we operate at a ratio of one working supervisor per 7 operatives and supervisors carry out weekly inspections scored on a 20‑point sheet.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "The programme (eg.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "- Static security and key‑holding: Front‑line security posts are staffed by licenced officers on 12‑hour shifts (maximum 48 hours per week average, 11 hours rest between shifts).",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "How the contract manager will check quality\n- Routine inspection regime: Supervisors carry out weekly site inspections scored on the 20‑point checklist; the Contracts Manager conducts monthly audits of each contract; the Quality, Health and Safety Manager performs quarterly audits of each contract as part of our quality management system [E-4, E-17].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "The weekly 20‑point inspection feeds into the monthly contract audit and the monthly joint inspection with the client’s contract manager [E-17, E-4].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "For grounds, adherence to the agreed annual programme (eg.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "Availability and escalation\n- Contract management structure and audit cadence: The Contracts Manager carries out monthly contract audits and works with site supervisors for weekly checks and monthly joint inspections with the client to review operational performance and corrective actions [E-4, E-17].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "- Incident and complaint handling: All complaints are logged within 1 working day, acknowledged within 1 working day and targeted to be resolved within 5 working days; incidents and accidents are logged and investigated as per our health and safety arrangements [E-4, E-6].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "Documentation and transparency\n- Inspection records, 20‑point check sheets, monthly audit reports and corrective‑action records are maintained as part of our ISO 9001‑style quality management system and can be made available to the Council [E-4, E-17].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:1.4",
+        "claim": "Information missing from the passages\n- [NEEDS FIRM INPUT: name, contact details and contracted hours/availability (including out‑of‑hours coverage) of the Contracts Manager to be provided to the Council]\n- [NEEDS FIRM INPUT: formal service‑level targets for Contract Manager response times to the Council’s enquiries and escalation contact details]\n- [NEEDS FIRM INPUT: specific weekly/daily reporting templates and frequency to be agreed with the Council (eg. daily shift handover reports, weekly supervision summaries, monthly KPIs)]",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:2.1",
+        "claim": "Items requiring firm input (not stated in the provided passages):\n\n- [NEEDS FIRM INPUT: the age (or year of purchase) of each listed vehicle and item]\n- [NEEDS FIRM INPUT: the fuel type for each ride-on mower and pedestrian mower (for example diesel, petrol, petrol/electric hybrid, or battery-electric)]\n- [NEEDS FIRM INPUT: the specific measures and contingency arrangements we will use to keep downtime from affecting the programme (e.g. spare machines, planned hire arrangements, rapid-repair SLA, standby crews)]\n- [NEEDS FIRM INPUT: the exact number of battery-electric items proposed for this contract (beyond the generic statement that battery-powered vacuums are used)]",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:2.2",
+        "claim": "Items not covered in the supplied documents\n- PA1 and PA6 competence (numbers of operatives, evidence of certificates and refresher regime): [NEEDS FIRM INPUT: PA1 and PA6 competence and records]\n- Chainsaw competence (including relevant units/awards and numbers of trained staff): [NEEDS FIRM INPUT: chainsaw competence and records]\n- Strimmer competence (including training standard and numbers): [NEEDS FIRM INPUT: strimmer competence and records]\n- Brush-cutter competence (including training standard and numbers): [NEEDS FIRM INPUT: brush-cutter competence and records]\n- Level 2 qualification in horticulture (confirmation whether held by operatives, how many, and refresher/CPD arrangements): [NEEDS FIRM INPUT: Level 2 horticulture qualification details]",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:2.3",
+        "claim": "Gaps / firm input required\n- [NEEDS FIRM INPUT: Appendix 1 KPI list]",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:3.1",
+        "claim": "(If you require our example site risk-assessment template or specific control measures for your locations, please advise.) [NEEDS FIRM INPUT: supply example risk-assessment template and specific public-facing control measures for this contract]\n\nControl of noise and vibration\nOur provided documents cover method statements, training and risk-assessment processes, but do not currently state specific controls, monitoring or exposure limits for noise and vibration.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:3.1",
+        "claim": "We will need to define those controls (e.g.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:3.1",
+        "claim": "PPE, equipment maintenance, monitoring, time limits, signage and segregation) for your sites and incorporate them into the site risk assessment and method statement.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:3.1",
+        "claim": "We will log accidents and near misses, investigate root causes and update the site method statement and risk assessment as required; however, our documented procedures for near‑miss reporting thresholds, timescales for internal investigation and escalation are not detailed in the provided passages.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:3.1",
+        "claim": "[NEEDS FIRM INPUT: provide the firm’s near-miss reporting procedure, investigation timescales and escalation routes]\n\nIf you would like, we can supply our site risk-assessment template, noise/vibration control procedures and near-miss reporting form for review and incorporation into the contract mobilisation pack.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:3.2",
+        "claim": "We will manage lone-worker safety in the cemetery and the Community Wood through site-specific planning, training, monitoring and emergency response.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:4.1",
+        "claim": "We will comply with the specification’s herbicide controls by limiting use to targeted, spot treatments carried out only by certified staff, and by selecting low-risk products with supporting safety data sheets held on site.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:4.2",
+        "claim": "We will manage biodiversity areas, protect nesting birds and pollinators, use only peat-free compost and mulches, and reduce carbon as follows.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:4.2",
+        "claim": "- Reduce chemical impacts by restricting herbicide to spot treatments only, carried out by certified staff, which helped reduce herbicide use by 64% in one contract [E-22; E-19].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:4.2",
+        "claim": "- Keep Safety Data Sheets and avoid products classified as very toxic to aquatic life, and favour independently eco‑labelled products where applicable to reduce harm to pollinators [E-27; E-27].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:4.2",
+        "claim": "Monitoring and client reporting\n- We will report on biodiversity actions, herbicide use and completion of agreed cutting regimes, following our contractual inspection and reporting procedures used on similar contracts [E-22; E-19].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:5.1",
+        "claim": "Staff are not left alone with children; school work is scheduled outside core hours with site-staff presence where required.",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:5.1",
+        "claim": "Site-specific Wheatsheaf arrangements\n\n[NEEDS FIRM INPUT: any site-specific contact, access times agreed with the school, site-staff liaison arrangements, and any additional safeguarding or temporary segregation measures required at Wheatsheaf].",
+        "reason": "no citation"
+      },
+      {
+        "draft": "S09-grounds-brackenholt-town:5.2",
+        "claim": "Our staff will act respectfully, discreetly and safely around funerals, mourners and other visitors.",
+        "reason": "no citation"
+      }
+    ],
+    "gap_exempt_sentences": [
+      "[NEEDS FIRM INPUT: exact route maps and day-to-day rota timings for each convenience site].",
+      "Gaps\n- [NEEDS FIRM INPUT: desired supervisor:operative ratios for security and grounds and target cover levels / planned number of relief officers to be allocated specifically to this contract]\n- [NEEDS FIRM INPUT: any client-specific minimum onsite supervision hours or ratio requirements to be met]",
+      "Gaps\n- [NEEDS FIRM INPUT: the specific KPI definitions, thresholds and target reporting format required by Section 2.13]\n- [NEEDS FIRM INPUT: any additional sampling sizes or statistical sampling methodology mandated in Section 2.13]",
+      "[NEEDS FIRM INPUT: rectification timescales and who performs rectification tasks]",
+      "Gaps: [NEEDS FIRM INPUT: exact product names/brands, concentrations, dosing equipment model and calibration procedure, storage arrangements for chemicals, spill response steps, PPE specifics and monitoring frequency]",
+      "[NEEDS FIRM INPUT: specific proposed headcount per static post, mobile patrol and CCTV control‑room staffing per shift].",
+      "[NEEDS FIRM INPUT: BS 7858-aligned vetting process details]\n[NEEDS FIRM INPUT: SIA licence verification process and records]\n[NEEDS FIRM INPUT: reference-checking procedure and acceptable evidence]\n[NEEDS FIRM INPUT: how you assess and manage gaps in employment history and typical vetting lead times]",
+      "[NEEDS FIRM INPUT: company policy on when officers or duty manager must contact police and the delegated authority for doing so at Millbrook Depot; client (Council) out‑of‑hours contact details for Millbrook Depot].",
+      "[NEEDS FIRM INPUT: detailed safeguarding/escalation protocol and the Council’s park duty officer contact details].",
+      "[NEEDS FIRM INPUT: company thresholds for calling police and the Council’s multi‑agency escalation contacts for parks].",
+      "[NEEDS FIRM INPUT: the authorised procedure for key‑holders entering when forced entry is found and contact details for Millbrook Depot’s Council duty officer].",
+      "[NEEDS FIRM INPUT: confirm what training (content, provider, hours) staff receive on rough sleepers and mental-health crisis, and the exact referral pathways/protocols used in such incidents].",
+      "[NEEDS FIRM INPUT: provide your use-of-force policy, BWV policy (if used), guidance on de-escalation and proportionality, and the operational complaints-handling procedure (timescales, contacts, escalation to client).],",
+      "Lessons learned: [NEEDS FIRM INPUT: lessons learned]",
+      "[NEEDS FIRM INPUT: exact number of officers, operatives, supervisors and apprentices to be assigned to this specific contract]\n[NEEDS FIRM INPUT: organisation chart for the proposed contract team]",
+      "[NEEDS FIRM INPUT: what is missing]",
+      "[NEEDS FIRM INPUT: confirm which roles/shift patterns will be lone working in the cemetery and Community Wood]\n[NEEDS FIRM INPUT: confirm communications equipment to be issued to lone workers (e.g., mobile, lone-worker alarm) and escalation contact details]\n[NEEDS FIRM INPUT: confirm number and location of trained first-aiders assigned specifically to the cemetery and Community Wood]",
+      "[NEEDS FIRM INPUT: what is missing]",
+      "[NEEDS FIRM INPUT: specify KPIs, frequency of biodiversity monitoring reports, and any baseline surveys to be used]",
+      "[NEEDS FIRM INPUT: specific on-site exclusion zones/spotters/procedure to pause machinery for funeral processions]\n[NEEDS FIRM INPUT: typical notification lead time required from client to reprogram works for funerals or large visitor events]"
+    ]
+  },
+  "A7": {
+    "score": 1.0,
+    "scored": 40,
+    "over": [],
+    "pass": true,
+    "bar": 1.0,
+    "key_limit_mismatches": [],
+    "unscored_no_limit": 5
+  },
+  "A5": {
+    "status": "PENDING human review",
+    "bar": 0.9,
+    "seed": 20261127,
+    "population_cited_claims": 417,
+    "sheet_rows_A5": 100,
+    "sheet_rows_gap_exempt_A6c_only": 20,
+    "sheet": "eval/results/E2.review_sheet.csv"
+  },
+  "A6c": {
+    "status": "PENDING human review",
+    "bar": "0 unsupported or contradicted found by a human"
+  },
+  "A6a": {
+    "status": "not E2 (E4)"
+  },
+  "A8": {
+    "status": "not E2 (E3 trap set)"
+  },
+  "info_model_checker_verdicts": {
+    "supported": 224,
+    "unsupported": 325,
+    "unchecked": 37,
+    "contradicted": 5
+  },
+  "info_drafts_with_flagged_claim": [
+    "S01-cleaning-civic-offices-conveniences:1.1",
+    "S01-cleaning-civic-offices-conveniences:1.2",
+    "S01-cleaning-civic-offices-conveniences:1.3",
+    "S01-cleaning-civic-offices-conveniences:2.1",
+    "S01-cleaning-civic-offices-conveniences:2.2(a)",
+    "S01-cleaning-civic-offices-conveniences:2.2(b)",
+    "S01-cleaning-civic-offices-conveniences:2.3",
+    "S01-cleaning-civic-offices-conveniences:3.1",
+    "S01-cleaning-civic-offices-conveniences:3.2",
+    "S01-cleaning-civic-offices-conveniences:3.3",
+    "S01-cleaning-civic-offices-conveniences:4.1",
+    "S01-cleaning-civic-offices-conveniences:4.2",
+    "S01-cleaning-civic-offices-conveniences:4.3",
+    "S01-cleaning-civic-offices-conveniences:5.1",
+    "S01-cleaning-civic-offices-conveniences:5.2",
+    "S05-security-council-guarding-patrol:Q1",
+    "S05-security-council-guarding-patrol:Q10",
+    "S05-security-council-guarding-patrol:Q12",
+    "S05-security-council-guarding-patrol:Q13",
+    "S05-security-council-guarding-patrol:Q14",
+    "S05-security-council-guarding-patrol:Q15",
+    "S05-security-council-guarding-patrol:Q16",
+    "S05-security-council-guarding-patrol:Q2",
+    "S05-security-council-guarding-patrol:Q3",
+    "S05-security-council-guarding-patrol:Q4",
+    "S05-security-council-guarding-patrol:Q5",
+    "S05-security-council-guarding-patrol:Q6",
+    "S05-security-council-guarding-patrol:Q7",
+    "S05-security-council-guarding-patrol:Q8",
+    "S05-security-council-guarding-patrol:Q9",
+    "S09-grounds-brackenholt-town:1.1",
+    "S09-grounds-brackenholt-town:1.2",
+    "S09-grounds-brackenholt-town:1.3",
+    "S09-grounds-brackenholt-town:1.4",
+    "S09-grounds-brackenholt-town:2.1",
+    "S09-grounds-brackenholt-town:2.2",
+    "S09-grounds-brackenholt-town:2.3",
+    "S09-grounds-brackenholt-town:2.4(a)",
+    "S09-grounds-brackenholt-town:2.4(b)",
+    "S09-grounds-brackenholt-town:3.1",
+    "S09-grounds-brackenholt-town:3.2",
+    "S09-grounds-brackenholt-town:4.1",
+    "S09-grounds-brackenholt-town:4.2",
+    "S09-grounds-brackenholt-town:5.1",
+    "S09-grounds-brackenholt-town:5.2"
+  ],
+  "info_draft_flags": {
+    "trimmed": 1,
+    "shortened": 4
+  },
+  "overall_pass": null,
+  "note": "A5 and A6c pending; A4 and A7 are the only mechanical E2 bars"
+}
