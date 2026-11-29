@@ -53,3 +53,13 @@ The diff touches only the Results intro paragraph, the A5, A6c, A8 and A9 rows, 
 - The demo-gate conclusion is correct: A6c fails, so the demo is not shown until T-229.
 - The caveats cover a model checking a model, the A6a miss rate never meaning "zero risk", the 0.443 false-flag rate, and synthetic packs for A1-A3 (amendment T-194).
 - A8's blank human half is stated.
+
+## Round 2 (commit 0331f08): PASS
+
+Checked `git diff 25f00a4 0331f08`. Only the Status line, the A6c and A9 rows, A9-check.md line 3 and this review file changed. No Run configuration row, Amendment, Threat note or Known limit was touched, and the freeze gate returns [] (caller).
+- C1 is fixed. A9 is **PENDING (stopwatch not run)** in EVAL.md and in A9-check.md line 3, with the machine part (186.8 s, 20.8% of 900 s) given as context only. The "Honest verdict" section of A9-check.md ("A9 as defined: PENDING") now agrees with the header.
+- S1 is done. The A6c row says the rows come from raw E2 drafts, that about 21 of the 28 were flagged by the checker and that about 5 are escapes. It is worded as approximate and the FAIL stands.
+- S2 is done. The Status line reads "final for L2, owner spot-check of 20 A5/A6c rows pending".
+- S3 (cite E3-score.md:24 in A8) was not taken up. It is optional and does not block.
+
+Every number is unchanged from round 1, which I verified against the sources. Verdict: **PASS**.
