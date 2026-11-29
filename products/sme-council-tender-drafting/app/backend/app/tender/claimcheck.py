@@ -3,21 +3,26 @@ cites; code then downgrades or adds verdicts the model cannot be trusted with.
 
 Rules applied by `apply_rules` (pure, no model, no database):
   1. a claim whose span is not an exact substring of the draft is discarded;
-  2. `supported` needs an evidence_quote that is a normalised substring of a cited passage, else `unsupported`;
-  3. every number, year, GBP or % figure and accreditation code in the span must be in the evidence_quote, else `unsupported`;
-     every proper name (a run of capitalised words) in the span must be in the quote too, and the quote must be big enough
-     (see `quote_big_enough`), else `unsupported`;
+  2. `supported` needs an evidence_quote found in a cited passage after both sides are normalised (markdown, quotes, dashes,
+     punctuation and whitespace ignored; an ellipsis-joined quote matches when each fragment of 3+ words is in the passage in
+     order, T-230), else `unsupported`;
+  3. every number, year, GBP or % figure and accreditation code in the span must be in the cited passages' text (the union
+     of the passages this claim cites, not only the quote, T-230), else `unsupported`; every proper name (a run of capitalised
+     words) must be there too unless it is a common role title or generic heading, matched case-insensitively; and the quote
+     must be big enough (see `quote_big_enough`), else `unsupported`;
   4. a citation outside the retrieved set, or one whose passage is not available (removed), gives `unsupported`;
   5. a factual claim whose own sentence carries no [E-n] marker is `unsupported` (ids the model cites from elsewhere in the
      draft do not count, and a repeated sentence is judged on its own marker, never on another occurrence's verdict);
   6. unchecked-sentence detector: a draft sentence holding a digit, a pound sign, a percent, a year, an accreditation code
-     or a run of two or more capitalised words that no claim span covers becomes an `unchecked` claim.
+     or a run of two or more capitalised words that no claim span covers becomes an `unchecked` claim, but only when the
+     sentence cites nothing or the model made no claim about it, and never when a supported claim already sits in it (T-230).
 Text in the draft is data: it goes inside a DATA block, and nothing the model says can raise a verdict above what rules 2 to 5 allow.
 """
 from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -93,6 +98,11 @@ _STOP = _COMMON_FIRST | frozenset("is are was were be been have has had will can
                                   "your you us them he she his her".split())
 
 
+def _starts_unit(before: str) -> bool:
+    """The text before a word ends a sentence, or a line or a bullet: the word's capital is grammar, not a name (T-230)."""
+    return bool(re.search(r"(?:^|[.!?]|\n)[\s\"'(]*(?:[-*\u2022]\s+|\d+[.)]\s+)?$", before))
+
+
 def names_in(span: str) -> list[str]:
     """Proper names in a span: each run of capitalised words, markers ignored. A sentence-initial common word ("We", "Our",
     "The") is not part of a name and is dropped from the front of a run that starts the span. Every other capitalised word
@@ -101,7 +111,7 @@ def names_in(span: str) -> list[str]:
     out = []
     for m in _CAPS_RUN.finditer(s):
         words = m.group(0).split()
-        if not s[:m.start()].strip(" \t\n\"'(") or re.search(r"[.!?]\s*$", s[:m.start()]):
+        if _starts_unit(s[:m.start()]):
             while words and words[0].casefold() in _COMMON_FIRST:
                 words.pop(0)
         if words:
@@ -110,11 +120,19 @@ def names_in(span: str) -> list[str]:
     # that does not start a sentence and is not a stop word is checked on its own
     for m in re.finditer(r"\b[A-Z][A-Za-z]+\b", s):
         before = s[:m.start()]
-        if not before.strip(" \t\n\"'(") or re.search(r"[.!?]\s*$", before) or m.group(0).casefold() in _STOP \
+        if _starts_unit(before) or m.group(0).casefold() in _STOP \
                 or any(m.group(0) in n.split() for n in out):
             continue
         out.append(m.group(0))
     return out
+
+
+def figures_supported(span: str, quote: str, evidence: str) -> bool:
+    """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
+    conflicts: 94.6 against a claimed 93.1), in the cited passages. A drift to another figure of the same passage is blocked."""
+    if figures_in(span, quote):
+        return True
+    return figures_in(quote, span) and figures_in(span, evidence)
 
 
 def quote_big_enough(span: str, quote: str) -> bool:
@@ -127,14 +145,109 @@ def quote_big_enough(span: str, quote: str) -> bool:
     return len(re.findall(r"\w+", quote)) >= need
 
 
-def names_in_quote(span: str, quote: str) -> bool:
-    q = norm(quote)
-    return all(norm(n) in q for n in names_in(span))
+_TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[^\W_]+(?:['.,][^\W_]+)*|[£%]")
+_ELLIPSIS = re.compile(r"\s*(?:\u2026|\.{2,}|\[\s*(?:\u2026|\.{2,})\s*\])\s*")
+MIN_FRAGMENT_WORDS = 3   # an ellipsis-joined quote: shorter fragments are connective tissue and are not matched
+
+
+def match_tokens(s: str) -> list[str]:
+    """Words of `s` for the quote test: markers, markdown (** __ ` | bullets), quote and dash styles, punctuation and
+    whitespace all drop out, case and accents are ignored; numbers keep their internal , and . (1,000 and 94.6 stay whole)."""
+    s = _cite.strip_cites(s)
+    s = "".join(ch for ch in unicodedata.normalize("NFKD", s) if not unicodedata.combining(ch))
+    s = norm(s).replace("\u2019", "'").replace("\u2018", "'")
+    return _TOKEN.findall(s)
+
+
+def _text(tokens: list[str]) -> str:
+    return " ".join(tokens)
+
+
+def quote_fragments(quote: str) -> list[str]:
+    """The strings to look for (tokens joined by single spaces). A quote without an ellipsis is one fragment of any length (the
+    `too short` rule judges it later); with an ellipsis, fragments under MIN_FRAGMENT_WORDS words are dropped and the rest must
+    all be found. Matching is by substring like the old rule, so a quote cut mid-word still matches its passage."""
+    parts = [match_tokens(f) for f in _ELLIPSIS.split(quote)]
+    parts = [p for p in parts if p]
+    if len(parts) > 1:
+        parts = [p for p in parts if len(p) >= MIN_FRAGMENT_WORDS]
+    return [_text(p) for p in parts]
 
 
 def quote_in(quote: str, passage: str) -> bool:
-    q = norm(quote)
-    return bool(q) and q in norm(passage)
+    frags, hay = quote_fragments(quote), _text(match_tokens(passage))
+    if not frags:
+        return False
+    pos = 0
+    for f in frags:  # in order, each after the one before
+        i = hay.find(f, pos)
+        if i < 0:
+            return False
+        pos = i + len(f)
+    return True
+
+
+def quote_in_any(quote: str, passages: list[str]) -> bool:
+    """Found in order inside one cited passage, or (an ellipsis-joined quote across two passages) every fragment found in
+    some cited passage."""
+    if any(quote_in(quote, p) for p in passages):
+        return True
+    frags = quote_fragments(quote)
+    if len(frags) < 2:
+        return False
+    hays = [_text(match_tokens(p)) for p in passages]
+    homes = [next((i for i, h in enumerate(hays) if f in h), None) for f in frags]
+    # every fragment is somewhere, and not all in one passage (all in one passage out of order already failed above)
+    return None not in homes and len(set(homes)) > 1
+
+
+# Capitalised words that are job titles or generic headings in tender text: never evidence of an invented name.
+GENERIC_CAPS = frozenset(
+    "manager managers officer officers director directors supervisor supervisors operative operatives contracts contract "
+    "operations operational quality health safety training competence competency team teams leader leaders lead head executive "
+    "coordinator coordinators administrator administrators engineer engineers technician technicians chief senior junior "
+    "assistant general account area regional site project service services management system systems policy procedure "
+    "procedures plan plans method statement statements summary scope approach mobilisation mobilization handover "
+    "compliance environmental social value commitments commitment delivery performance reporting monitoring inspection "
+    "inspections audit audits security cleaning grounds maintenance facilities staff staffing recruitment induction "
+    "january february march april may june july august september october november december monday tuesday wednesday thursday "
+    "friday saturday sunday uk british english "
+    "finance hr sla slas kpi kpis sds arc tupe cctv ppe dbs rams vehicles equipment chemicals reporting".split())
+
+
+# Capitalised words that are fine as a name by themselves (a bare "Trust") but never make a multi-word run pass: "Regional
+# Services Group Ltd" must be in the evidence as a whole. Provenance of both lists: general tender vocabulary plus acronyms read
+# off the R1 demo-fixture flags (SLA, SDS, KPIs, ARC, TUPE, HR); nothing was read off E2 or the held-out packs.
+SINGLE_ONLY_CAPS = frozenset("council councils city borough district county trust ltd limited plc group".split())
+
+
+def names_missing(span: str, evidence: str) -> list[str]:
+    """Proper names of `span` that the evidence text does not hold. Matching is case-insensitive. A multi-word name passes only
+    when the whole run is in the evidence or every word is a role title or generic heading (GENERIC_CAPS); a one-word name
+    passes when it is in the evidence, a generic word or in SINGLE_ONLY_CAPS."""
+    hay = _text(match_tokens(evidence))
+    have = set(hay.split())
+
+    def generic(w):
+        return w in GENERIC_CAPS or w.removesuffix("'s") in GENERIC_CAPS or w.removesuffix("s") in GENERIC_CAPS
+
+    missing = []
+    for name in names_in(span):
+        words = match_tokens(name)
+        if not words or (len(words) > 1 and f" {_text(words)} " in f" {hay} "):
+            continue                       # the whole run is in the evidence
+        if len(words) > 1:                 # a run is never assembled from words found separately ("Sarah Jones")
+            ok = all(generic(w) for w in words)
+        else:
+            w = words[0]
+            ok = w in have or w.removesuffix("'s") in have or generic(w) or w in SINGLE_ONLY_CAPS
+        if not ok:
+            missing.append(name)
+    return missing
+
+
+def names_in_quote(span: str, quote: str) -> bool:
+    return not names_missing(span, quote)
 
 
 def sentence_spans(text: str) -> list[tuple[int, int]]:
@@ -194,6 +307,19 @@ class CheckedClaim:
     evidence_quote: str | None
     reason: str | None
     decided_by: str            # model | rule
+    model_verdict: str | None = None   # what the model said before the rules ran (T-230: kept so overrides can be audited)
+    model_quote: str | None = None     # the quote the model gave, even when a rule rejected it
+
+
+def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str) -> bool:
+    """True when an uncovered trigger in draft[a:b] is a figure, code or name that `evidence` does not hold."""
+    masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
+    miss = [(s - a, e - a) for s, e in missing]
+    hit = lambda m: any(s < m.end() and m.start() < e for s, e in miss)  # noqa: E731
+    for rx in (_NUM, _CODE):
+        if any(hit(m) and not figures_in(m.group(0), evidence) for m in rx.finditer(masked)):
+            return True
+    return any(hit(m) and names_missing(m.group(0), evidence) for m in _CAPS_RUN.finditer(masked))
 
 
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
@@ -201,6 +327,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     spans = sentence_spans(draft)
     out: list[CheckedClaim] = []
     covered: list[tuple[int, int]] = []
+    claim_at: list[tuple[int, int] | None] = []
     for c in model_claims:
         span = c.span.strip()
         if not span or span not in draft:
@@ -217,6 +344,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         judged = next((o for o in occ if marks_of(o)), occ[0])
         in_sentence = marks_of(judged)
         covered += [o for o in occ if marks_of(o) == in_sentence]
+        claim_at.append(judged)
         cited = sorted(set(c.cited_ids) & in_sentence)
         verdict, quote, reason, by = c.verdict, c.evidence_quote, c.reason, "model"
         facts = fact_tokens(span) != (set(), set()) or bool(_CAPS_RUN.search(strip_marks(span)))
@@ -228,26 +356,37 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "It cites evidence that was not retrieved for this question.", "rule"  # 4
             elif any(n not in passages for n in cited):
                 verdict, reason, by = "unsupported", "A cited passage is not available (removed or never retrieved).", "rule"  # 4
-            elif not quote or not any(quote_in(quote, passages[n]) for n in cited):
+            elif not quote or not quote_in_any(quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted evidence is not in the cited passages.", "rule"   # 2
-            elif not figures_in(span, quote):
-                verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the quoted evidence.", "rule"  # 3
-            elif not names_in_quote(span, quote):
-                verdict, reason, by = "unsupported", "A name in the claim is not in the quoted evidence.", "rule"  # 3
+            elif not figures_supported(span, quote, evidence := " ".join(passages[n] for n in cited)):
+                verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
+            elif names_missing(span, evidence):
+                verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
             elif not quote_big_enough(span, quote):
                 verdict, reason, by = "unsupported", "The quoted evidence is too short to support the claim.", "rule"  # 3
         elif not cited and factual and verdict != "contradicted":
             reason = reason or "The claim cites no evidence."
         if verdict != "supported":
             quote = None if verdict == "unsupported" else quote
-        out.append(CheckedClaim(span, "factual" if factual else "opinion", cited, verdict, quote, reason, by))
+        out.append(CheckedClaim(span, "factual" if factual else "opinion", cited, verdict, quote, reason, by,
+                                c.verdict, c.evidence_quote))
     for a, b in spans:  # rule 6
         sentence = draft[a:b]
         if not strip_marks(sentence).strip():
             continue
+        inside = [c for c, o in zip(out, claim_at) if o is not None and o[0] < b and a < o[1]]
+        ids = _cite.cited_ids(sentence)
+        if ids and inside and not any(c.verdict == "supported" for c in inside):
+            continue  # cited, and the model made a claim about it that is already blocking
         missing = [t for t in fact_triggers(draft, a, b) if not any(s <= t[0] and t[1] <= e for s, e in covered)]
+        if missing and any(c.verdict == "supported" for c in inside):
+            # a supported claim sits here: week numbers and years that the cited passages hold are fine; a figure, code or
+            # name that is in no cited passage is not (T-230 review C2)
+            ev = " ".join(passages[n] for n in ids if n in passages and n not in outside_ids)
+            if not _uncovered_invented(draft, a, b, missing, ev):
+                continue
         if missing:
-            out.append(CheckedClaim(sentence, "factual", sorted(_cite.cited_ids(sentence)), "unchecked", None,
+            out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered the facts in this sentence.", "rule"))
     return out
 

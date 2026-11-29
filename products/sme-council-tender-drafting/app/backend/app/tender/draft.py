@@ -33,8 +33,8 @@ RETRIEVAL_FLOOR = 0.0          # minimum retrieval rank (a code match passes reg
 # App-path sizing (R3). Trial tenants have 30k tokens a day, and a reservation is input bytes + cap + headroom and is
 # released at settle. So the rule is: the day's settled use (a typical draft, about 6k) plus the re-check's reservation
 # must be at most 30k (APP_PAIR_BUDGET). The harness passes its own, larger limits.
-APP_PASSAGES = 8                # largest k that keeps the worst-case reservations in budget (DESIGN 4.3, test_app_passages_is_the_largest_k_that_fits_the_budget)
-APP_PASSAGE_CHARS = 1000
+APP_PASSAGES = 6                # largest k that keeps the worst-case reservations in budget at APP_PASSAGE_CHARS=1700 (T-230: was 8 at 1000 chars; DESIGN 4.3, test_app_passages_is_the_largest_k_that_fits_the_budget)
+APP_PASSAGE_CHARS = 1700       # T-230: the library's longest passage is 1682 chars; at 1000 the checker never saw the tail of a long passage
 QUESTION_CHARS = 1500
 CHECK_CAP = 6000               # claimcheck output cap (DESIGN 4.4); the check itself is S6
 CHECK_SYSTEM_BYTES = 2000      # upper bound for the claimcheck system prompt

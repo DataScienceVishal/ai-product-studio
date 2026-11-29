@@ -288,7 +288,7 @@ def test_the_shorten_instruction_is_not_inside_a_data_block(client, app):
 def test_app_passages_is_the_largest_k_that_fits_the_budget():
     """DESIGN 4.3 rule, fixed a priori (not tuned on recall): at the real passage cap (APP_PASSAGE_CHARS) and question cap, the
     worst draft reservation is under 21.5k, and a typical settled draft (6k) plus a re-check that cites ALL k passages
-    with a 3,000-character draft reserves at most 30k (APP_PAIR_BUDGET). The whole-flow trial-day test in test_tender_claimcheck.py is the third condition (at least 2 questions). The check's system prompt is the conservative 2,000-byte stand-in (the real one is smaller). Only the pair condition and the cap of 8 can bind here; 21.5k never does."""
+    with a 3,000-character draft reserves at most 30k (APP_PAIR_BUDGET). The whole-flow trial-day test in test_tender_claimcheck.py is the third condition (at least 2 questions). The check's system prompt is the conservative 2,000-byte stand-in (the real one is smaller). At 1,700 characters (T-230) the pair condition binds at k=7 and the 21.5k draft bound also binds at k=8."""
     provider = AzureLike()
 
     def fits(k):
@@ -298,11 +298,11 @@ def test_app_passages_is_the_largest_k_that_fits_the_budget():
         return (dr.draft_reservation(provider, worst) < 21_500
                 and dr.TYPICAL_DRAFT_SETTLED + dr.check_reservation(provider, "w" * 3000, cited) <= dr.APP_PAIR_BUDGET)
     best = max(k for k in range(5, 9) if fits(k))
-    assert dr.APP_PASSAGES == best == 8
+    assert dr.APP_PASSAGES == best == 6  # T-230: at 1,700 chars k=6 pairs at 28.9k, k=7 at 30.6k (over 30k); k=8 also breaks the 21.5k draft bound (21.6k)
 
 
 def test_the_largest_app_path_draft_still_reserves_under_the_daily_cap():
-    worst = dr.draft_payload("q" * 9000, 500, 100, _hits(8, 5000), dr.Limits())
+    worst = dr.draft_payload("q" * 9000, 500, 100, _hits(dr.APP_PASSAGES, 5000), dr.Limits())
     assert len(worst["question"]) == dr.QUESTION_CHARS and worst["passages"].count("[E-") == dr.APP_PASSAGES
     assert dr.draft_reservation(AzureLike(), worst) < 21_500  # DESIGN 4.3: the reservation figure the caps were sized on
     # the harness (S9) may widen the limits
