@@ -1,3 +1,9 @@
+# STATUS (T-219 scored run, run b342, 2026-11-29) - E1-E4 live complete
+
+- E1 9/9, E2 45/45, E3 30/30, E4 20/20, 0 failures; scored spend $0.842 of $2.60 (total $1.758 of $6.00). Results and ledger committed per phase.
+- Scores: reviews/E1-score.md (A1 0.991, A2 0.920, A3 0.990 PASS), reviews/E2-score.md (A4 0.816 FAIL, A7 1.000 PASS, A5/A6c pending sheet eval/results/E2.review_sheet.csv, Q-21).
+- Next: T-228 score E3 (A8) and E4 (A6a); R1/R2 recording (reseed demo tenant first: every live phase cleared its ai_cache); EVAL.md Results. Recipe: fresh Postgres, alembic upgrade head, eval.seed, then `python3.13 -m eval.run <phase> --live`.
+
 # STATUS (T-219 freeze, review fixes and freeze fill, 2026-11-29)
 
 - Review (reviews/T-219-freeze-review.md) fixes done: TBD fails in any case; duplicate keys/row labels fail; the gate now also covers TOP_K, PER_DOC, APP_PASSAGES and the RM3 parameters; `--prf` without `--labels` needs `--out`; PRF tests now fail on broken code.
