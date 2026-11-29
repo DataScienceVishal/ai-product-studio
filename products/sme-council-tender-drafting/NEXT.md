@@ -1,9 +1,9 @@
-# STATUS (T-219 L3, run 5f6a, 2026-11-29) - export merged, R1 + R2 live complete, fixtures branch at review
+# STATUS (T-219 L3, run 5f6a, 2026-11-29) - export merged, R1 + R2 live complete, fixtures merged
 
 - Merged 21e818f: export-recorded, R2 timing, NUL fix (reviewer CHANGES then PASS, reviews/T-219-r1-export-review-2.md; merged tree 1507 pass 1 skip).
 - R1 re-run fresh (partial ef0e R1 archived in eval/results/archive/, empty R1.jsonl created as the harness asks): 18/18 ok, wall 578 s. R2 6/6 ok, wall 186.8 s (A9 measured, verdict pending checker; EVAL.md row updated). Recording spend $0.477 of $1.40 (incl. archived partial); eval total $2.235 of $6.00.
-- export-recorded wrote 38 fixtures (extract 7, draft 16, claimcheck 15) to branch p/sme-council-tender-drafting/T-219-r1-fixtures (7eb2025); reviewer running/see reviews/T-219-r1-fixtures-review.md on the branch. Merge after PASS and green full suite on the merged tree.
-- NEXT: merge fixtures on PASS; qa checker for A9 (bar "under 15 min"); Q-21 owner spot-check of A5/A6c; finalise EVAL.md Results; then T-229 (prompt v2 under a dated amendment and new freeze). R2 cleared the demo cache in DB tender_r1: always `python -m eval.seed` before a demo.
+- export-recorded wrote 38 fixtures (extract 7, draft 16, claimcheck 15); merged to main after reviewer PASS (reviews/T-219-r1-fixtures-review.md), exact merged tree 1507 pass 1 skip.
+- NEXT: qa checker for A9 (bar "under 15 min"); Q-21 owner spot-check of A5/A6c; finalise EVAL.md Results; then T-229 (prompt v2 under a dated amendment and new freeze). R2 cleared the demo cache in DB tender_r1: always `python -m eval.seed` before a demo.
 
 ---
 
