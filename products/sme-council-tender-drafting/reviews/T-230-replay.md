@@ -18,8 +18,8 @@ Script: `eval/replay_checker.py` (`cd products/sme-council-tender-drafting && PY
 | Rules | Seeded caught | Non-seeded flagged / non-seeded claims | False-flag rate |
 |---|---|---|---|
 | old (recorded) | 40/40 | 58/131 | 0.443 |
-| new A (rule-2 flags kept) | 40/40 | 48/130 | 0.369 |
-| new B (rule-2 flags rescued) | 40/40 | 29/130 | 0.223 |
+| new A (rule-2 flags kept) | 40/40 | 49/130 | 0.377 |
+| new B (rule-2 flags rescued) | 40/40 | 30/130 | 0.231 |
 
 Seeded misses: old (recorded): none; new A (rule-2 flags kept): none; new B (rule-2 flags rescued): none
 
@@ -31,13 +31,13 @@ E4 flags by reason:
 | model:unsupported | 49 | 49 | 49 |
 | rule2 quote not in passage | 20 | 20 | 0 |
 | rule3 figure | 10 | 0 | 0 |
-| rule3 name | 2 | 0 | 0 |
+| rule3 name | 2 | 1 | 1 |
 | rule6 unchecked | 1 | 0 | 0 |
 
 Reading it:
 
 - **Seeded catches: 40/40 old, 40/40 new in both scenarios** (bar: at least 38). Scenario B is the stress case: even if every rule-2 flag turned out to be a formatting mismatch, the figure and name rules against the cited passages, plus the model's own verdicts, still catch all 40 (10 number, 10 date, 10 accreditation, 10 client). Altered figures, codes and invented names are not in any cited passage, so they stay flagged. What the replay cannot show is a seeded claim whose altered figure also appears elsewhere in the same cited passage (the diagnosis' 94.6% vs 93.1% worry); none of the 40 is of that kind.
-- **Non-seeded false-flag rate: 0.443 (58/131) old, between 0.369 (A) and 0.223 (B) new.** The rules rescue all 10 figure and 2 name flags and the 1 unchecked flag for certain (they do not depend on the lost quote). The 20 rule-2 flags decide how much further it goes: 0 rescued in A, all 20 in B. The remaining flags are model-decided (the model saw 1,000 characters): the T-229 sample found all 6 sampled model-decided non-seeded E4 flags false, so a live rerun with 1,700-character passages is the only way to reduce those.
+- **Non-seeded false-flag rate: 0.443 (58/131) old, between 0.377 (A) and 0.231 (B) new.** The rules rescue all 10 figure and 2 name flags and the 1 unchecked flag for certain (they do not depend on the lost quote). The 20 rule-2 flags decide how much further it goes: 0 rescued in A, all 20 in B. The remaining flags are model-decided (the model saw 1,000 characters): the T-229 sample found all 6 sampled model-decided non-seeded E4 flags false, so a live rerun with 1,700-character passages is the only way to reduce those.
 - The target (below 0.15) is **not shown by this replay**. It needs the model's verdicts on full passages.
 
 ## E2 (45 drafts, 591 recorded claims)
@@ -45,10 +45,11 @@ Reading it:
 | Rules | Claims | Flags | Drafts with zero flags |
 |---|---|---|---|
 | old (recorded) | 591 | 367 | 0/45 |
-| new A (rule-2 flags kept) | 574 | 292 | 0/45 |
-| new B (rule-2 flags rescued) | 574 | 183 | 1/45 |
+| new A (rule-2 flags kept) | 580 | 299 | 0/45 |
+| new B (rule-2 flags rescued) | 580 | 190 | 1/45 |
 
 E2 flags by reason:
+
 
 | Reason | old (recorded) | new A (rule-2 flags kept) | new B (rule-2 flags rescued) |
 |---|---|---|---|
@@ -56,21 +57,21 @@ E2 flags by reason:
 | model:unsupported | 115 | 115 | 115 |
 | rule2 quote not in passage | 115 | 115 | 0 |
 | rule3 figure | 28 | 2 | 4 |
-| rule3 name | 24 | 3 | 7 |
+| rule3 name | 24 | 4 | 8 |
 | rule3 quote too short | 4 | 4 | 4 |
 | rule5 no citation | 39 | 28 | 28 |
-| rule6 unchecked | 37 | 20 | 20 |
+| rule6 unchecked | 37 | 26 | 26 |
 
 Reading it:
 
-- Flags fall from 367 to between 292 (A) and 183 (B). Certain effects (independent of the lost quotes): figure 28 -> 2 to 4, name 24 -> 3 to 7, no-citation 39 -> 28 (the 11 multi-id brackets), unchecked 37 -> 20. The size of the rule-2 effect (115 flags) is the open number; the fixtures below suggest most are formatting.
+- Flags fall from 367 to between 299 (A) and 190 (B). Certain effects (independent of the lost quotes): figure 28 -> 2 to 4, name 24 -> 4 to 8, no-citation 39 -> 28 (the 11 multi-id brackets), unchecked 37 -> 26. The size of the rule-2 effect (115 flags) is the open number; the fixtures below suggest most are formatting.
 - The 28 remaining rule-5 flags are sentences with no bracket at all (a true uncited factual sentence), not parser misses.
 - Drafts with zero flags: 0/45 old, 0/45 (A), 1/45 (B). Model-decided flags (120) alone keep nearly every E2 draft blocked, so the "majority of drafts with zero flags" expectation in the diagnosis depends on the model verdicts changing with full passages and the v2 prompt, not on rules.
 - E2 claim counts differ (591 vs 574) because the old "unchecked" claims are not model claims and were dropped before replay.
 
 ## Recorded demo fixtures (raw quotes, rule 2 replayed for real)
 
-Claims replayed: 178. Old flags: {'model:contradicted': 2, 'model:unsupported': 35, 'rule2 quote not in passage': 49, 'rule3 figure': 13, 'rule3 name': 18, 'rule3 quote too short': 4, 'rule5 no citation': 7, 'rule6 unchecked': 18}. New flags: {'model:contradicted': 2, 'model:unsupported': 35, 'rule2 quote not in passage': 10, 'rule3 figure': 3, 'rule3 name': 1, 'rule3 quote too short': 13, 'rule5 no citation': 7, 'rule6 unchecked': 14}.
+Claims replayed: 178. Old flags: {'model:contradicted': 2, 'model:unsupported': 35, 'rule2 quote not in passage': 49, 'rule3 figure': 13, 'rule3 name': 18, 'rule3 quote too short': 4, 'rule5 no citation': 7, 'rule6 unchecked': 18}. New flags: {'model:contradicted': 2, 'model:unsupported': 35, 'rule2 quote not in passage': 10, 'rule3 figure': 6, 'rule3 name': 1, 'rule3 quote too short': 12, 'rule5 no citation': 7, 'rule6 unchecked': 14}.
 
 Flags the new rules rescued:
 
@@ -96,10 +97,8 @@ Flags the new rules rescued:
 - rule2 quote not in passage: We provide a 24-hour duty manager contact for clients and a 24-hour alarm response arrange
 - rule2 quote not in passage: A 24-hour duty manager mobile number is provided to each client to support call-out and in
 - rule2 quote not in passage: Night security carries an enhanced pay rate for those shifts (reflecting our staffing poli
-- rule3 figure: The Marlowe Fen depot security contract recorded 64 call-outs with a 22-minute average res
 - rule2 quote not in passage: Where site patrols are in place, electronic checkpoint tags and patrol logs (available to 
 - rule3 figure: Each contract is managed by a named Contracts Manager and supervised on site; we provide a
-- rule3 figure: - Maintenance and servicing: all machinery is serviced every six months (as above) and ins
 - rule3 name: Provide a 24-hour duty manager mobile number to the client for direct escalation, ensuring
 - rule3 name: Before any subcontracting (such as alarm receiving services) begins we will notify the cli
 - rule3 name: Use our partner ARC for alarm receiving while ensuring agreed attendance standards and ver
@@ -131,12 +130,21 @@ Flags the new rules rescued:
 - rule3 name: Our retention record for transferred staff demonstrates our ability to retain TUPE transfe
 - rule2 quote not in passage: Response standard and target: critical services (security posts, school cleaning) are targ
 - rule2 quote not in passage: Business continuity support: we hold four weeks of consumables at the depot, a duplicate s
-
-Reading it: with the model's own quotes, rule 2 flags fall from 49 to 10 of 178 claims, so normalisation (markdown, `|` table rows, bullets, curly quotes, non-breaking hyphens, ellipsis) explains about four fifths of the old rule-2 flags in this sample. Figure flags fall from 13 to 3 and name flags from 18 to 1. "Quote too short" rises from 4 to 13: claims whose quote used to fail rule 2 now reach the size rule, and a claim that joins several facts with a one-fact quote is still blocked there. That is a real remaining flag type (compound claims), not fixed by this task.
+Reading it: with the model's own quotes, rule 2 flags fall from 49 to 10 of 178 claims, so normalisation (markdown, `|` table rows, bullets, curly quotes, non-breaking hyphens, ellipsis) explains about four fifths of the old rule-2 flags in this sample. Figure flags fall from 13 to 6 and name flags from 18 to 1. "Quote too short" rises from 4 to 12: claims whose quote used to fail rule 2 now reach the size rule, and a claim that joins several facts with a one-fact quote is still blocked there. That is a real remaining flag type (compound claims), not fixed by this task.
 
 ## Honest summary
 
 - Seeded recall holds in the worst case this replay can build (40/40, bar 38).
-- The false-flag rate on E4 falls from 0.443 to somewhere in 0.22-0.37 on rule changes alone; the real figure depends on how many of the 20 lost-quote rule-2 flags were formatting (the fixtures suggest most). Not claimed: below 0.15.
+- The false-flag rate on E4 falls from 0.443 to somewhere in 0.23-0.38 on rule changes alone; the real figure depends on how many of the 20 lost-quote rule-2 flags were formatting (the fixtures suggest most). Not claimed: below 0.15.
 - What is not replayable: the model's verdicts with 1,700-character passages, and the quotes of E2/E4 rule-2 flags. A live E4 rerun (about $0.08, owned by T-229's refreeze plan) with the new fields stored gives the real number.
-- Rule 6 now skips a cited sentence that carries a supported claim even if that claim is small. A sentence whose second fact is not under any claim span is then not caught by the rule (the model's claim list is trusted for cited sentences). Seeded claims were not affected in the replay; this is the residual risk to watch in the live E4 rerun.
+- Rule 6's earlier loosening was reverted after review (see the update below).
+
+
+## Update after the review (T-230-review.md C1 to C3)
+
+Changes: figures are checked against the quote first and fall back to the cited passages only when the quote holds no figure the claim lacks (a drift to another figure of the same passage is blocked); a sentence with a supported claim still gets `unchecked` for an uncovered figure, code or name that no cited passage holds; a multi-word name must be whole in the evidence (or all generic words), never assembled word by word, and `council`, `city`, `borough`, `trust`, `group`, `ltd`, `limited`, `plc` pass only as single words. The tables above are the re-run after these changes.
+
+- Seeded catches stay 40/40 in all scenarios. The new bounds are 0.377 (A) to 0.231 (B), slightly worse than before the review (0.369 to 0.223); E2 rule-6 flags 20 -> 26, fixtures figure flags 3 -> 6.
+- **The replay cannot exercise C1 for lost-quote claims** (their quote is unknown, so the conflict test finds no conflicting figure and behaves as before). The E2/E4 figure numbers are therefore optimistic; the fixtures (raw quotes) are the honest signal. Unit tests carry the reviewer's drift probes.
+- GENERIC_CAPS provenance: general tender vocabulary plus acronyms read off the R1 demo-fixture flags; nothing was read off E2 or the held-out packs.
+- Known limit: an ellipsis quote may splice two cited passages (rule 2 was never a semantic check). The T-229 E4 rerun should count rule-2 passes that came through an ellipsis. Re-recording the fixtures (about $0.48) needs its own board task.

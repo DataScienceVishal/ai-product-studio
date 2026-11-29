@@ -171,12 +171,13 @@ def test_unchecked_sentence_detector_triggers():
 
 
 def test_a_tiny_span_does_not_cover_the_facts_of_a_long_sentence():
-    """T-230 (rule 6 narrowed): the sentence is still blocked, now by the tiny claim's own verdict. A cited sentence the model
-    made NO claim about still gets an `unchecked` claim (a model that returns nothing cannot pass a draft)."""
+    """T-230 review C2: a sentence with one SUPPORTED claim still gets `unchecked` for an uncovered figure or code that no cited
+    passage holds (restored with a valid quote)."""
     d = "We are proud of our work and we hold ISO 9001 across 40 sites [E-1]."
-    out = cc.apply_rules(d, [claim("We are proud of our work", [1], quote="x")], {1: "x"}, set())
-    assert [c.verdict for c in out] == ["unsupported"] and cc.blocking(out)   # quote "x" is not evidence
-    assert [c.verdict for c in cc.apply_rules(d, [], {1: "x"}, set())] == ["unchecked"]
+    p = {1: "We take pride in our work."}
+    out = cc.apply_rules(d, [claim("We are proud of our work", [1], quote="We take pride in our work")], p, set())
+    assert [c.verdict for c in out] == ["supported", "unchecked"] and cc.blocking(out)
+    assert [c.verdict for c in cc.apply_rules(d, [], p, set())] == ["unchecked"]
     full = cc.apply_rules(d, [claim("We are proud of our work and we hold ISO 9001 across 40 sites", [1],
                                     quote="we hold ISO 9001 across 40 sites")], {1: "we hold ISO 9001 across 40 sites"}, set())
     assert [c.verdict for c in full] == ["supported"]
@@ -440,7 +441,7 @@ def test_a_name_absent_from_the_cited_passages_is_unsupported_and_one_present_an
     inpassage = rules([claim(span, [4], quote="40 offices in 2023")], draft=d, passages=p)
     assert inpassage[0].verdict == "supported"
     absent = rules([claim(span, [4], quote="40 offices in 2023")], draft=d, passages={4: "We cleaned 40 offices in 2023."})
-    assert absent[0].verdict == "unsupported" and "figure" in absent[0].reason or "name" in absent[0].reason
+    assert absent[0].verdict == "unsupported" and ("figure" in absent[0].reason or "name" in absent[0].reason)
     good = rules([claim(span, [4], quote="We cleaned 40 hospitals for the NHS Trust in 2023")], draft=d, passages=p)
     assert good[0].verdict == "supported"
 

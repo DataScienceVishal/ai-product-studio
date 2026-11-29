@@ -127,6 +127,14 @@ def names_in(span: str) -> list[str]:
     return out
 
 
+def figures_supported(span: str, quote: str, evidence: str) -> bool:
+    """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
+    conflicts: 94.6 against a claimed 93.1), in the cited passages. A drift to another figure of the same passage is blocked."""
+    if figures_in(span, quote):
+        return True
+    return figures_in(quote, span) and figures_in(span, evidence)
+
+
 def quote_big_enough(span: str, quote: str) -> bool:
     """A quote must hold real evidence, not a token like "the". Rule: at least max(3, ceil(c / 2)) words, where c is the
     number of content words in the span (markers and common stop words not counted); a span shorter than that needs the
@@ -203,24 +211,37 @@ GENERIC_CAPS = frozenset(
     "compliance environmental social value commitments commitment delivery performance reporting monitoring inspection "
     "inspections audit audits security cleaning grounds maintenance facilities staff staffing recruitment induction "
     "january february march april may june july august september october november december monday tuesday wednesday thursday "
-    "friday saturday sunday uk british english council councils city borough district county trust ltd limited plc group "
+    "friday saturday sunday uk british english "
     "finance hr sla slas kpi kpis sds arc tupe cctv ppe dbs rams vehicles equipment chemicals reporting".split())
 
 
+# Capitalised words that are fine as a name by themselves (a bare "Trust") but never make a multi-word run pass: "Regional
+# Services Group Ltd" must be in the evidence as a whole. Provenance of both lists: general tender vocabulary plus acronyms read
+# off the R1 demo-fixture flags (SLA, SDS, KPIs, ARC, TUPE, HR); nothing was read off E2 or the held-out packs.
+SINGLE_ONLY_CAPS = frozenset("council councils city borough district county trust ltd limited plc group".split())
+
+
 def names_missing(span: str, evidence: str) -> list[str]:
-    """Proper names of `span` that the evidence text does not hold. Matching is case-insensitive on whole words. A name passes
-    when the whole run is in the evidence, or when each of its words is either in the evidence or a role title or generic
-    heading (GENERIC_CAPS); a name with any other word absent from the evidence is returned."""
+    """Proper names of `span` that the evidence text does not hold. Matching is case-insensitive. A multi-word name passes only
+    when the whole run is in the evidence or every word is a role title or generic heading (GENERIC_CAPS); a one-word name
+    passes when it is in the evidence, a generic word or in SINGLE_ONLY_CAPS."""
     hay = _text(match_tokens(evidence))
     have = set(hay.split())
+
+    def generic(w):
+        return w in GENERIC_CAPS or w.removesuffix("'s") in GENERIC_CAPS or w.removesuffix("s") in GENERIC_CAPS
+
     missing = []
     for name in names_in(span):
         words = match_tokens(name)
         if not words or (len(words) > 1 and f" {_text(words)} " in f" {hay} "):
-            continue
-        absent = [w for w in words if w not in have and w.removesuffix("'s") not in have and w not in GENERIC_CAPS
-                  and w.removesuffix("s") not in GENERIC_CAPS and w.removesuffix("'s") not in GENERIC_CAPS]
-        if absent:
+            continue                       # the whole run is in the evidence
+        if len(words) > 1:                 # a run is never assembled from words found separately ("Sarah Jones")
+            ok = all(generic(w) for w in words)
+        else:
+            w = words[0]
+            ok = w in have or w.removesuffix("'s") in have or generic(w) or w in SINGLE_ONLY_CAPS
+        if not ok:
             missing.append(name)
     return missing
 
@@ -290,6 +311,17 @@ class CheckedClaim:
     model_quote: str | None = None     # the quote the model gave, even when a rule rejected it
 
 
+def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str) -> bool:
+    """True when an uncovered trigger in draft[a:b] is a figure, code or name that `evidence` does not hold."""
+    masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
+    miss = [(s - a, e - a) for s, e in missing]
+    hit = lambda m: any(s < m.end() and m.start() < e for s, e in miss)  # noqa: E731
+    for rx in (_NUM, _CODE):
+        if any(hit(m) and not figures_in(m.group(0), evidence) for m in rx.finditer(masked)):
+            return True
+    return any(hit(m) and names_missing(m.group(0), evidence) for m in _CAPS_RUN.finditer(masked))
+
+
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
     """`passages` holds the text of every cited passage that is available (retrieved and not removed)."""
     spans = sentence_spans(draft)
@@ -326,7 +358,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A cited passage is not available (removed or never retrieved).", "rule"  # 4
             elif not quote or not quote_in_any(quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted evidence is not in the cited passages.", "rule"   # 2
-            elif not figures_in(span, evidence := " ".join(passages[n] for n in cited)):
+            elif not figures_supported(span, quote, evidence := " ".join(passages[n] for n in cited)):
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):
                 verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
@@ -343,12 +375,16 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if not strip_marks(sentence).strip():
             continue
         inside = [c for c, o in zip(out, claim_at) if o is not None and o[0] < b and a < o[1]]
-        if any(c.verdict == "supported" for c in inside):
-            continue  # a supported claim already sits in this sentence
         ids = _cite.cited_ids(sentence)
-        if ids and inside:
+        if ids and inside and not any(c.verdict == "supported" for c in inside):
             continue  # cited, and the model made a claim about it that is already blocking
         missing = [t for t in fact_triggers(draft, a, b) if not any(s <= t[0] and t[1] <= e for s, e in covered)]
+        if missing and any(c.verdict == "supported" for c in inside):
+            # a supported claim sits here: week numbers and years that the cited passages hold are fine; a figure, code or
+            # name that is in no cited passage is not (T-230 review C2)
+            ev = " ".join(passages[n] for n in ids if n in passages and n not in outside_ids)
+            if not _uncovered_invented(draft, a, b, missing, ev):
+                continue
         if missing:
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered the facts in this sentence.", "rule"))

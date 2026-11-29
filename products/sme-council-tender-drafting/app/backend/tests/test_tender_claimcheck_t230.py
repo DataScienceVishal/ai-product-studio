@@ -80,7 +80,7 @@ def test_a_quote_may_span_two_cited_passages_with_an_ellipsis():
 
 # ---- 3. figures against the cited passages; seeded altered figures still caught ----
 def test_a_figure_in_the_passage_but_not_the_quote_passes():
-    out = one("Average audit score 94.6% across 5 contracts", "Average audit score 94.6% in 2025/26", PASS)
+    out = one("Average audit score 94.6% across 5 contracts", "across 5 contracts", PASS)
     assert out.verdict == "supported", out.reason
 
 
@@ -152,7 +152,7 @@ def test_uncited_sentence_with_a_fact_trigger_is_unchecked():
 def test_a_cited_sentence_with_a_supported_claim_is_not_unchecked_for_its_week_numbers():
     d = "Weeks 0 to 4: the Operations Director is on site [E-1]."
     out = cc.apply_rules(d, [claim("the Operations Director is on site", [1], quote="the Operations Director is on site")],
-                         {1: "The Operations Director is on site for the first weeks."}, set())
+                         {1: "The Operations Director is on site for weeks 0 to 4."}, set())
     assert [c.verdict for c in out] == ["supported"]
 
 
@@ -173,3 +173,36 @@ def test_a_rule_override_keeps_the_model_verdict_and_quote_and_the_dict_schema_i
     assert ok.model_verdict == "supported" and ok.model_quote == ok.evidence_quote
     unchecked = cc.apply_rules("We hold 12 offices.", [], {}, set())[0]
     assert unchecked.model_verdict is None and unchecked.model_quote is None
+
+
+# ---- reviewer probes (T-230 review C1 to C3) ----
+def test_c1_a_drifted_figure_of_the_same_passage_is_blocked_when_the_quote_shows_the_right_one():
+    p = "Client satisfaction was 94.6% in 2023, up from 93.1% in 2022."
+    out = one("Client satisfaction was 93.1% in 2023", "Client satisfaction was 94.6% in 2023", p)
+    assert out.verdict == "unsupported" and "figure" in out.reason
+    p2 = "We have held ISO 9001 since 2021. Our 2019 accounts were audited."
+    out2 = one("We have held ISO 9001 since 2019", "We have held ISO 9001 since 2021", p2)
+    assert out2.verdict == "unsupported" and "figure" in out2.reason
+
+
+def test_c1_joined_bullets_still_pass_when_the_quote_has_no_conflicting_figure():
+    p = "Suppliers are paid within 30 days. 95% of suppliers are local."
+    assert one("Suppliers are paid within 30 days and 95% are local suppliers", "paid within 30 days", p).verdict == "supported"
+
+
+def test_c2_a_supported_claim_does_not_hide_an_invented_figure_or_code_in_its_sentence():
+    d = "We are proud of our work and we hold ISO 9001 across 40 sites [E-1]."
+    out = cc.apply_rules(d, [claim("We are proud of our work", [1], quote="We take pride in our work")], {1: "We take pride in our work."}, set())
+    assert [c.verdict for c in out] == ["supported", "unchecked"]
+    d2 = "We hold ISO 9001 [E-1] and employ 500 staff."
+    out2 = cc.apply_rules(d2, [claim("We hold ISO 9001", [1], quote="We hold ISO 9001")], {1: "We hold ISO 9001 certification."}, set())
+    assert cc.blocking(out2) and "unchecked" in [c.verdict for c in out2]
+
+
+def test_c3_a_name_is_not_assembled_from_words_found_separately():
+    ev = "Sarah Patel leads the team. Tom Jones is our driver. We keep green spaces and park areas."
+    assert cc.names_missing("Our lead is Sarah Jones", ev) == ["Sarah Jones"]
+    assert cc.names_missing("We serve Green Park Council", ev)
+    assert cc.names_missing("We work for Regional Services Group Ltd", ev)
+    assert cc.names_missing("Our Contracts Manager and the Operations Director report", "x") == []
+    assert cc.names_missing("Our lead is Sarah Patel", ev) == []
