@@ -1,0 +1,24 @@
+🧪 <b>Studio update</b> · Sun 29 Nov, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $19–24 of $80 used
+
+<b>✨ What's new</b>
+• Tender writer now cites a source for nearly every sentence (was 82%)
+• Fact-checker false alarms down from 44% to 6%; all planted errors caught
+• 94% of sampled claims fully backed by their source (was 72%)
+
+<b>🙋 Need your call</b>
+<b>1. Who checks 120 draft claims against their sources?</b>
+A You spot-check 20, ~15 min ⭐ · B You check all 120 · C Studio alone
+<i>Studio's check is done. No reply → A at 20:05.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>⚠️ One problem</b>
+• Demo not ready: drafts add unstated reasons, don't always flag missing info
+
+<b>📌 Also</b>
+• AI tests used $3.80 of the $6 you approved
+• Still yours: delete the old Azure key and its GitHub copy
+
+<b>🧭 Next</b>
+• Closing gaps where the fact-checker's rules miss wrong claims (no cost)
