@@ -294,9 +294,10 @@ def _contained(it: dict, k: dict) -> bool:
 
 def _kinds_agree(it: dict, k: dict) -> bool:
     """False only when both kinds are known and differ. `kind` is the model's item kind; `row_kind` is a stored row's
-    kind (re-run dedupe), kept under its own key so stored rows still never take part in containment."""
+    kind (re-run dedupe), kept under its own key so stored rows still never take part in containment. pass_fail is
+    passed as on the write path, so "other" + pass_fail is mandatory here too (T-227 review)."""
     a, b = it.get("kind") or it.get("row_kind"), k.get("kind") or k.get("row_kind")
-    return not (a and b) or normalise_kind(a) == normalise_kind(b)
+    return not (a and b) or normalise_kind(a, it.get("pass_fail")) == normalise_kind(b, k.get("pass_fail"))
 
 
 def same_item(it: dict, k: dict) -> bool:
