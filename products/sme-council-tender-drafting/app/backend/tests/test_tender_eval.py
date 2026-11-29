@@ -36,6 +36,13 @@ def cfg(tmp_path):
     return L.load_budget_config(L.DEFAULT_CONFIG, q)
 
 
+@pytest.fixture
+def cfg_pre(cfg):
+    """scored_l3 at its pre-run cap (1.95), for preflight tests written before the T-233 re-split (real cap now 1.50)."""
+    import dataclasses
+    return dataclasses.replace(cfg, group_caps={**cfg.group_caps, "scored_l3": 1.95})
+
+
 def led(tmp_path, cfg, dry=False):
     return L.Ledger(tmp_path / "ledger.jsonl", cfg, dry_run=dry)
 
@@ -45,7 +52,7 @@ def led(tmp_path, cfg, dry=False):
 def test_committed_budget_matches_q19(cfg):
     assert (cfg.approved_by, cfg.model, cfg.total_cap, cfg.headroom) == ("Q-19", "gpt-5-mini", 6.0, 0)
     # L3 re-split (T-229 step 5): L2 groups closed at their spend, the remainder re-split; the sum is the Q-19 total
-    assert cfg.group_caps == {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 1.95, "recording_l3": 1.00, "tuning_v3": 0.45}
+    assert cfg.group_caps == {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 1.50, "recording_l3": 1.45, "tuning_v3": 0.45}
     assert round(sum(cfg.group_caps.values()), 9) == 6.0
     assert [cfg.group_of(p) for p in ("T1", "E3", "R2", "L3E3", "L3R2")] == ["tuning", "scored", "recording", "scored_l3", "recording_l3"]
     assert cfg.scored_preflight_worst == 2.54 and cfg.scored_l3_preflight_worst == 1.92
@@ -162,17 +169,17 @@ def test_other_model_stops_the_run_but_is_still_recorded(cfg, tmp_path):
 SCORED = [(n, p.worst_usd) for n, p in R.PHASES.items() if p.group == "scored_l3"]    # L3 freeze: the live scored group
 
 
-def test_scored_preflight_before_the_first_l3_scored_phase(cfg, tmp_path):
-    ledger = led(tmp_path, cfg)
+def test_scored_preflight_before_the_first_l3_scored_phase(cfg_pre, tmp_path):
+    ledger = led(tmp_path, cfg_pre)
     L.preflight_scored(ledger, "L3E2", SCORED)                     # $1.95 free >= $1.92
     ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 40_000})   # $0.08
     L.preflight_scored(ledger, "L3E2", SCORED)                     # resuming E1: its own spend is credited ($1.84 needed, $1.87 left)
-    L.preflight_scored(led(tmp_path / "dry", cfg, dry=True), "L3E2", SCORED)    # a dry run spends nothing
+    L.preflight_scored(led(tmp_path / "dry", cfg_pre, dry=True), "L3E2", SCORED)    # a dry run spends nothing
 
 
-def test_live_ledger_l3e2_spends_then_the_later_preflights_pass(cfg, tmp_path):
+def test_live_ledger_l3e2_spends_then_the_later_preflights_pass(cfg_pre, tmp_path):
     """M1: after E1 has spent $0.25 the old preflight demanded $2.54 free and refused E2 to E4 and an E1 resume."""
-    ledger = led(tmp_path, cfg)
+    ledger = led(tmp_path, cfg_pre)
     ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 125_000})   # $0.25
     for phase in ("L3E2", "L3E3", "L3E4"):
         L.preflight_scored(ledger, phase, SCORED)

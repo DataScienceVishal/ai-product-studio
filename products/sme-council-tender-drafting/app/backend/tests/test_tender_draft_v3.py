@@ -61,8 +61,8 @@ def test_v3_cache_key_differs_from_v2():
 
 def test_budget_groups_after_the_t233_resplit():
     cfg = L.load_budget_config()
-    assert L.APPROVED_GROUPS["recording_l3"] == 1.00 and L.APPROVED_GROUPS["tuning_v3"] == 0.45
-    assert cfg.group_caps["recording_l3"] == 1.00 and cfg.group_caps["tuning_v3"] == 0.45
+    assert L.APPROVED_GROUPS["scored_l3"] == 1.50 and L.APPROVED_GROUPS["recording_l3"] == 1.45 and L.APPROVED_GROUPS["tuning_v3"] == 0.45
+    assert cfg.group_caps["scored_l3"] == 1.50 and cfg.group_caps["recording_l3"] == 1.45 and cfg.group_caps["tuning_v3"] == 0.45
     assert cfg.group_of("T4") == "tuning_v3" and round(sum(cfg.group_caps.values()), 9) == 6.0
     assert json.loads(L.DEFAULT_CONFIG.read_text())["groups"]["tuning_v3"]["phases"] == ["T4"]
 
@@ -70,7 +70,7 @@ def test_budget_groups_after_the_t233_resplit():
 def test_budget_json_must_match_the_pinned_groups(tmp_path):
     c = json.loads(L.DEFAULT_CONFIG.read_text())
     c["groups"]["tuning_v3"]["cap_usd"] = 0.50
-    c["groups"]["recording_l3"]["cap_usd"] = 0.95
+    c["groups"]["scored_l3"]["cap_usd"] = 1.95
     p = tmp_path / "b.json"
     p.write_text(json.dumps(c))
     with pytest.raises(L.BudgetConfigError):
