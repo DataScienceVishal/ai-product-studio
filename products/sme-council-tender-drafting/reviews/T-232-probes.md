@@ -19,4 +19,4 @@ Notes: probes 1 and 2 are the six "model-only" seeded claims of T-231(3); 3c and
 
 ## Suite
 
-Full backend suite on the final tree, fresh Postgres 16, python3.13, Azure env unset: see the counts in NEXT.md (STATUS T-232).
+Full backend suite on the final tree, fresh Postgres 16, python3.13, Azure env unset: Counts (clean checkout of this branch, fresh Postgres 16, python3.13, Azure env unset): 1718 passed, 1 skipped, 1 failed, 10 xfailed. The 1 failure is tests/test_tender_l3.py::test_l3_worst_cases_fit_their_groups_from_the_real_ledger (not touched here): the real ledger now holds L3 spend (3.17) so spent + 1.92 + 1.20 exceeds the 6.00 total; it fails the same way without my test file, caused by the L3 ledger rows already on main. Needs a Studio Lead decision (it is a budget-guard test, not a code bug).
