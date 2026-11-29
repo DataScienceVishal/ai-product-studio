@@ -14,7 +14,7 @@ from eval.score import BARS, score_seeded_claims
 from eval.score_e1 import frozen_ok
 
 ROOT = Path(__file__).resolve().parents[1]
-KEYS, RESULTS = ROOT / "eval" / "keys", ROOT / "eval" / "results"
+from eval.score_e1 import KEYS, RESULTS   # RESULTS honours EVAL_RESULTS_DIR (L3)
 
 
 def main() -> int:

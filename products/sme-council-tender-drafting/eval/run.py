@@ -4,8 +4,9 @@
     python -m eval.run config            # prints the EVAL.md "Run configuration" facts (prompt hashes, caps)
 
     python -m eval.run T1 --live         # LIVE, tuning phases T1-T3 only (T-219): real Azure OpenAI client, eval/ledger.jsonl
-`--live` is refused for E1-E4, R1, R2 (and config/retrieval) until the L1 configuration freeze (EVAL.md TBD rows filled and
-committed). Live needs AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_DEPLOYMENT_MINI in the environment.
+`--live` is refused for E1-E4, R1, R2: the L2 results are final and their budget groups are closed (T-229 step 5). The live scored
+and recording phases are now L3E2, L3E3, L3E4, L3R1, L3R2 (same plans and worst cases as E2-E4, R1, R2; E1 is not re-run), allowed
+only once EVAL.md matches the code (freeze gate), writing eval/results/L3/<E2|E3|E4|R1|R2>.jsonl (+ .drafts.jsonl). Live needs AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_DEPLOYMENT_MINI in the environment.
 Item results are appended to eval/results/<phase>.jsonl; a re-run skips finished items (the T-56 resume rule).
 """
 from __future__ import annotations
@@ -35,14 +36,18 @@ DRY_LEDGER = HERE / "ledger.dry.jsonl"
 LIVE_LEDGER = HERE / "ledger.jsonl"
 DEMO_PACKS = 3
 LIVE_PHASES = frozenset({"T1", "T2", "T3"})       # the only phases that may call the model (T-219); E and R wait for L1
-GATED_PHASES = frozenset({"E1", "E2", "E3", "E4", "R1", "R2"})   # live only once freeze_problems() is empty (EVAL.md "Run configuration")
+GATED_PHASES = frozenset({"L3E2", "L3E3", "L3E4", "L3R1", "L3R2"})   # live only once freeze_problems() is empty (EVAL.md "Run configuration")
+# L2 (E1-E4, R1, R2) is closed: its results are final and its groups are closed at their spend (EVAL.md amendment 2026-11-29, L3 freeze).
+# The L3 phases reuse the plans and worst cases of E2-E4, R1, R2 (E1 is not re-run) and write to results/L3/<E2|E3|E4|R1|R2>.*.
+CLOSED_PHASES = frozenset({"E1", "E2", "E3", "E4", "R1", "R2"})
+L3_OF = {"E2": "L3E2", "E3": "L3E3", "E4": "L3E4", "R1": "L3R1", "R2": "L3R2"}
 EVAL_MD = PRODUCT / "EVAL.md"
 LIVE_ENV = ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT_MINI")
 LIVE_RETRIES = 2                                  # per call; backoff is the client's own (_pause). A 5xx is not billed; a post-send drop is charged worst case
 LIVE_TIMEOUT_SECONDS = 180.0                      # as the app's worker provider
 DEMO_LIMITS_FILE = HERE / "demo_word_limits.json"   # committed, non-frozen: the demo questions' printed word limits (T-221)
-CACHE_CLEAR_PHASES = {"T2", "T3", "R2"}          # repeat passes and the A9 stopwatch must not be answered from ai_cache
-RECORDING_PHASES = {"R1"}                         # T-222: the recording run's ai_cache IS the demo cache: cleared once at phase start, never per item
+CACHE_CLEAR_PHASES = {"T2", "T3", "R2", "L3R2"}          # repeat passes and the A9 stopwatch must not be answered from ai_cache
+RECORDING_PHASES = {"R1", "L3R1"}                         # T-222: the recording run's ai_cache IS the demo cache: cleared once at phase start, never per item
 
 
 RESEED_NOTE = ("the demo tenant's ai_cache was cleared (it held the recorded demo cache): re-run `python -m eval.seed` "
@@ -60,6 +65,8 @@ class Phase:
     what: str
     worst_usd: float          # DESIGN 8.3
     plan: str                 # builder name in PLANS
+    results_subdir: str = ""  # L3 phases write under results/<subdir>/ ...
+    results_stem: str = ""    # ... as <stem>.jsonl (stem E2 for phase L3E2); empty: the phase name in the results dir itself
 
 
 PHASES = {p.name: p for p in [
@@ -72,7 +79,26 @@ PHASES = {p.name: p for p in [
     Phase("T3", "tuning", "dev trap set x 3 passes", 0.66, "draft_dev_trap_x3"),
     Phase("R1", "recording", "recording: 3 demo packs end to end", 1.20, "end_to_end_3"),
     Phase("R2", "recording", "A9 stopwatch: 1 demo pack, cache cleared", 0.40, "end_to_end_1"),
+    Phase("L3E2", "scored_l3", "L3 A4-A8 drafting and check (draft:v2), 3 held-out packs x 15 questions", 1.00, "draft_heldout", "L3", "E2"),
+    Phase("L3E3", "scored_l3", "L3 A8 trap set, 30 questions, draft and check", 0.66, "draft_trap", "L3", "E3"),
+    Phase("L3E4", "scored_l3", "L3 A6a checker alone on the 20 fixture drafts (stores model_verdict/model_quote)", 0.26, "check_fixtures", "L3", "E4"),
+    Phase("L3R1", "recording_l3", "L3 recording: 3 demo packs end to end", 1.20, "end_to_end_3", "L3", "R1"),
+    Phase("L3R2", "recording_l3", "L3 A9 stopwatch: 1 demo pack, cache cleared", 0.40, "end_to_end_1", "L3", "R2"),
 ]}
+
+
+def results_file(ctx, phase: str, suffix: str = ".jsonl") -> Path:
+    """Where a phase's results (suffix .jsonl) or saved drafts (.drafts.jsonl) live: results/<phase>.jsonl, or
+    results/L3/<E2|E3|E4|R1|R2>.jsonl for an L3 phase (the L2 files are the record and are never written by an L3 phase)."""
+    p = PHASES.get(phase)
+    if p is not None and p.results_stem:
+        return ctx.results_dir / p.results_subdir / f"{p.results_stem}{suffix}"
+    return ctx.results_dir / f"{phase}{suffix}"
+
+
+def closed_refusal(phase: str) -> str:
+    return (f"phase {phase} is closed: the L2 results are final (EVAL.md amendment 2026-11-29, L3 freeze) and its budget group is closed "
+            f"at its spend. Run {L3_OF.get(phase, 'an L3 phase')} instead (L3E2, L3E3, L3E4, L3R1, L3R2; E1 is not re-run).")
 
 
 @dataclass
@@ -246,7 +272,7 @@ def _draft(ctx: Context, phase: str, item: Item) -> dict:
 
 
 def _drafts_path(ctx: Context, phase: str) -> Path:
-    return ctx.results_dir / f"{phase}.drafts.jsonl"
+    return results_file(ctx, phase, ".drafts.jsonl")
 
 
 def _saved_draft(ctx: Context, phase: str, item: Item) -> dict | None:
@@ -273,7 +299,7 @@ def _save_draft(ctx: Context, phase: str, item: Item, draft: dict) -> None:
     """Live only (a dry run costs nothing to redo). Appended and fsynced right after the draft settles, before the claim check."""
     if ctx.dry:
         return
-    ctx.results_dir.mkdir(parents=True, exist_ok=True)
+    _drafts_path(ctx, phase).parent.mkdir(parents=True, exist_ok=True)
     with open(_drafts_path(ctx, phase), "a", encoding="utf-8") as f:
         f.write(json.dumps({"item": item.id, "draft": draft}, sort_keys=True, default=str) + "\n")
         f.flush()
@@ -336,18 +362,21 @@ def run_phase(phase: str, ctx: Context) -> dict:
     A failed item (the model's answer was invalid or truncated) is recorded with its error code and counts against the bar."""
     if phase not in PHASES:
         raise PhaseNotReady(f"unknown phase {phase!r}; known: {', '.join(PHASES)}")
-    if phase not in LIVE_PHASES and (not ctx.dry or getattr(ctx.provider, "name", None) != "fake"):
+    live = not ctx.dry or getattr(ctx.provider, "name", None) != "fake"
+    if live and phase in CLOSED_PHASES:
+        raise PhaseNotReady(closed_refusal(phase))
+    if phase not in LIVE_PHASES and live:
         problems = current_freeze_problems() if phase in GATED_PHASES else ["phase is not a live phase"]
         if problems:
             raise PhaseNotReady(live_refusal(phase, problems))   # defence in depth: the same gate as main; no scored or recording phase reaches a real model before the freeze
     plan = build_plan(phase, ctx)
-    if PHASES[phase].group == "scored":
-        preflight_scored(ctx.ledger, phase, [(n, p.worst_usd) for n, p in PHASES.items() if p.group == "scored"])
-    path = ctx.results_dir / f"{phase}.jsonl"
+    if PHASES[phase].group in ("scored", "scored_l3"):     # only the phase's own group is counted (L3 phases: the scored_l3 cap)
+        preflight_scored(ctx.ledger, phase, [(n, p.worst_usd) for n, p in PHASES.items() if p.group == PHASES[phase].group])
+    path = results_file(ctx, phase)
     if not ctx.dry and not path.exists() and _phase_rows(ctx, phase):
         raise PhaseNotReady(f"the ledger has {phase} rows but {path} is missing: results are committed after every phase, so "
                             f"restore it from git. If the phase truly produced no finished item, create the empty file.")
-    ctx.results_dir.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     fresh = not path.exists()       # a missing results file (with no ledger rows, checked above) is a fresh phase, even if the first item is a draft
     path.touch(exist_ok=True)       # marks the phase as started: a live phase with ledger rows and no file is refused above
     done = {json.loads(l)["item"] for l in path.read_text(encoding="utf-8").splitlines() if l.strip()}
@@ -636,8 +665,8 @@ def retrieval_by_prf(sessions, tenant_id, labels: dict, prf: str, labels_sha256:
 # ---------- live mode (T-219: tuning phases only) ----------
 
 def live_refusal(phase: str, problems: list[str] | None = None) -> str:
-    msg = (f"phase {phase} may not run live: only {', '.join(sorted(LIVE_PHASES))} (tuning) may call the model until the L1 "
-           f"configuration freeze (EVAL.md Run configuration filled and matching `python -m eval.run config`; commit it before a scored run).")
+    msg = (f"phase {phase} may not run live: only {', '.join(sorted(LIVE_PHASES))} (tuning) may call the model until the "
+           f"configuration freeze (L3) (EVAL.md Run configuration filled and matching `python -m eval.run config`; commit it before a scored run).")
     if problems:
         msg += " Freeze problems: " + "; ".join(problems)
     return msg
@@ -692,7 +721,7 @@ def local_database(url: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="eval.run")
-    ap.add_argument("phase", help="E1..E4, T1..T3, R1, R2, 'config', 'retrieval' (Recall@8 diagnostic, no model call) or 'export-recorded' (write the demo tenant's ai_cache to fixtures/recorded, no model call)")
+    ap.add_argument("phase", help="L3E2, L3E3, L3E4, L3R1, L3R2 (live after the L3 freeze; E1-E4, R1, R2 are closed: dry only), T1..T3, 'config', 'retrieval' (Recall@8 diagnostic, no model call) or 'export-recorded' (write the demo tenant's ai_cache to fixtures/recorded, no model call)")
     ap.add_argument("--live", action="store_true", help="call the real model: tuning phases T1-T3 only, through the ledger")
     ap.add_argument("--allow-remote-db", action="store_true", help="allow a DATABASE_URL whose host is not local")
     ap.add_argument("--labels", help="retrieval only: a label file (format of eval/keys/retrieval_labels.json) to score instead of the default")
@@ -701,6 +730,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--replace", action="store_true", help="export-recorded only: also delete recorded files this export does not rewrite")
     ap.add_argument("--out", help="retrieval only: results file (default eval/results/retrieval.json, or retrieval_heldout.json with --labels)")
     args = ap.parse_args(argv)
+    if args.live and args.phase in CLOSED_PHASES:
+        print(f"eval.run: {closed_refusal(args.phase)}", file=sys.stderr)
+        return 3
     if args.live and args.phase not in LIVE_PHASES:
         problems = current_freeze_problems() if args.phase in GATED_PHASES else ["phase is not a live phase"]
         if problems:

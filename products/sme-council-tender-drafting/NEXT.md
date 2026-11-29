@@ -1,3 +1,17 @@
+# STATUS (T-229 step 5, L3 freeze, branch p/sme-council-tender-drafting/T-229-freeze; no live call, no spend)
+
+- Code: `DRAFT_SPEC = DRAFT_SPEC_V2` (draft:v2 active, SHA c87c456a...3d1b; v1 stays defined as the L2 record); APP_PASSAGES stays 6. `python -m eval.run config` matches EVAL.md; claimcheck:v2 SHA unchanged (cdfda564...). `current_freeze_problems()` returns `[]`.
+- Phases: `L3E2`, `L3E3`, `L3E4` (group `scored_l3`, cap $1.95, preflight worst $1.92) and `L3R1`, `L3R2` (group `recording_l3`, cap $1.45). Same plans and worst cases as E2-E4, R1, R2; E1 is not re-run. Results go to `eval/results/L3/<E2|E3|E4|R1|R2>.jsonl` (+ `.drafts.jsonl`); resume rule and "ledger rows but no results file" refusal work on those files. Old E1-E4/R1/R2 are refused live (exit 3 from main, `PhaseNotReady` from run_phase) with a message naming the L3 phase; dry runs of them still work. `preflight_scored` counts only the phase's own group.
+- Budget (Studio Lead): Q-19 total $6.00 unchanged; closed groups tuning $1.27, scored $0.85, recording $0.48 (existing ledger rows sum into them: 1.266 / 0.842 / 0.477, total 2.584); new groups sum to $6.00 (`ledger.APPROVED_GROUPS` and `eval/budget.json`, `scored_l3_preflight_worst_usd` 1.92). L2 results files and ledger.jsonl are untouched.
+- Scorers: `EVAL_RESULTS_DIR=eval/results/L3` (relative to the product root, or absolute) points score_e1..e4 (and the E2 review sheet, E3 checklist) at the L3 dir; default is the L2 record. Scoring rules unchanged.
+- EVAL.md: Run configuration rows updated (draft:v2, APP_PASSAGES=6 with reason, budget re-split), Status line, "Results (L3)" placeholder, one dated amendment 2026-11-29 (T-229 step 5) with the disclosures. Freeze commit is recorded in the next main commit.
+- Tests: new tests/test_tender_l3.py (15); updated test_tender_eval.py (L3 names, new caps, freeze gate must be exactly []) and test_tender_draft_v2.py (v2 active). Full backend suite on the tree before this doc-only line (fresh Postgres 16, python3.13, Azure env unset): 1711 passed, 1 skipped, 0 failed.
+- Dry run proof: `python -m eval.run L3E4` (default dry) planned 20, ran 20, failed 0, no spend.
+- Live commands (after the merge to main and a fresh seeded local DB: `alembic upgrade head`, `UPLOADS_PER_HOUR=1000 UPLOAD_PAGES_PER_DAY=100000 python -m eval.seed`; Azure env set; run from the product dir with `PYTHONPATH=$PWD:$PWD/app/backend`). Order: `python -m eval.run L3E2 --live`, `L3E3 --live`, `L3E4 --live`, then `L3R1 --live`, `python -m eval.run export-recorded`, `L3R2 --live`. Commit results and ledger after each phase. Score: `EVAL_RESULTS_DIR=eval/results/L3 python -m eval.score_e2` (then e3, e4; e1 is not re-run).
+- Next: Studio Lead merges, runs L3 (about $1.92 worst scored, $1.60 worst recording against a $1.45 cap: R1 worst 1.20 fits, R2 worst 0.40 may be refused if R1 runs near worst; check the ledger before L3R2), L3E4 must store model_verdict/model_quote and be measured against the 0.15 false-flag rate and T-231 item 3 routes; then score and fill "Results (L3)".
+
+---
+
 # STATUS (T-229 prompt v2 tuning, branch p/sme-council-tender-drafting/T-229-prompt-v2; live spend $0.349)
 
 - `draft:v2` added in app/tender/draft.py (`DRAFT_SPEC_V1`, `DRAFT_SPEC_V2`, `DRAFT_SPECS`, `draft_spec_sha256`); `DRAFT_SPEC` is still v1 (freeze gate unchanged). v2 SHA c87c456a603a45302b2081a1d638e258aaa57f747a69ed7e084d102627013d1b

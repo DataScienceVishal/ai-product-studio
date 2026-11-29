@@ -9,12 +9,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from eval.score import BARS, score_extraction
 
 ROOT = Path(__file__).resolve().parents[1]
-KEYS, RESULTS = ROOT / "eval" / "keys", ROOT / "eval" / "results"
+KEYS = ROOT / "eval" / "keys"
+# L3 (T-229 step 5): point every scorer at the L3 results with EVAL_RESULTS_DIR=eval/results/L3 (relative to the product root, or
+# absolute). Default is the L2 record, unchanged. Scoring rules are not affected.
+RESULTS = ROOT / os.environ.get("EVAL_RESULTS_DIR", "eval/results")
 
 
 def frozen_ok() -> dict:
