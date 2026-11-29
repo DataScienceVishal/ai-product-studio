@@ -1,3 +1,12 @@
+# STATUS (T-233 slice 1, prompt v3, branch p/sme-council-tender-drafting/T-233; live spend $0.328 of $0.45)
+
+- `draft:v3` (SHA 201f14d3...51cc) added in app/tender/draft.py as `DRAFT_SPEC_V3`, INACTIVE: `DRAFT_SPEC` stays v2, v2 SHA unchanged, freeze gate returns [] (test passes). Driver `eval/tune_v3.py` (phase T4, group tuning_v3). Results and the v2 vs v3 table: reviews/T-233-prompt-v3-tuning.md. Outcome: v3 is not better than v2 on 19 demo+dev items (dev markers 8 and 5 vs 8; flag rate 0.13/0.11 vs 0.05, driven by rule 6 inventing sub-part markers). Recommendation: iterate (v3.1), do not freeze.
+- Budget (Studio Lead correction): scored_l3 1.95 -> 1.50 (its L3 phases are done, 0.583 spent), tuning_v3 0.45 added, recording_l3 stays 1.45 (L3R1 worst case 1.20 must fit), total 6.00. Updated eval/budget.json, ledger.APPROVED_GROUPS, tests. EVAL.md budget row NOT edited (needs the freeze amendment); EVAL.md frozen rows untouched.
+- Tests: test_tender_l3.py::test_l3_worst_cases_fit_their_groups_from_the_real_ledger was already failing on main (pre-run check: spent + 1.92 + 1.20 > 6.00); rewritten for the post-run state (each group spend <= cap; spent + L3R1 1.20 + tuning_v3 0.45 <= total; 1.20 <= recording_l3). Preflight unit tests written for the pre-run scored_l3 cap use a new `cfg_pre` fixture (cap 1.95) in test_tender_eval.py. New tests/test_tender_draft_v3.py. Full backend suite on the final tree (fresh Postgres 16, python3.13, Azure env unset): 1746 passed, 1 skipped, 0 failed (docs-only changes after the run).
+- Local tender_r1 ai_cache was cleared by the live runs (reseed before a demo). Remaining tuning_v3 budget $0.122.
+
+---
+
 # STATUS (T-229 step 5, L3 freeze, branch p/sme-council-tender-drafting/T-229-freeze; no live call, no spend)
 
 - Code: `DRAFT_SPEC = DRAFT_SPEC_V2` (draft:v2 active, SHA c87c456a...3d1b; v1 stays defined as the L2 record); APP_PASSAGES stays 6. `python -m eval.run config` matches EVAL.md; claimcheck:v2 SHA unchanged (cdfda564...). `current_freeze_problems()` returns `[]`.
