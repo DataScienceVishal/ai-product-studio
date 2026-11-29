@@ -1,0 +1,114 @@
+{
+  "frozen_keys": {
+    "checked": 34,
+    "mismatches": [],
+    "ok": true
+  },
+  "integrity": {
+    "rows": 45,
+    "drafts": 45,
+    "duplicates": [],
+    "per_pack": {
+      "S01-cleaning-civic-offices-conveniences": 15,
+      "S05-security-council-guarding-patrol": 15,
+      "S09-grounds-brackenholt-town": 15
+    },
+    "live_passages": 32,
+    "retrieved_outside_live": []
+  },
+  "A4": {
+    "score": 0.9978494623655914,
+    "claims": 465,
+    "resolved": 464,
+    "pass": true,
+    "gap_exempt": 18,
+    "gap_exempt_share": 0.037267080745341616,
+    "bar": 0.95,
+    "failures": [
+      {
+        "draft": "S09-grounds-brackenholt-town:3.1",
+        "claim": "We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc.",
+        "reason": "no citation"
+      }
+    ],
+    "gap_exempt_sentences": [
+      "[NEEDS FIRM INPUT: detailed shift patterns and roster (hours, start/finish times) for Civic Centre, Register Office wing, Library and Depot]",
+      "[NEEDS FIRM INPUT: specification of the day porter service (duties, hours of coverage, frequency of visits) for the Civic Centre, Register Office wing, Library and Depot]",
+      "[NEEDS FIRM INPUT: staffing numbers allocated specifically to the Register Office wing and to the Depot]",
+      "[NEEDS FIRM INPUT: specific procedures and timing for protecting standards before ceremonies and committee meetings (for example pre-event inspections, enhanced cleaning tasks and who performs them)]",
+      "[NEEDS FIRM INPUT: frequency and timing of pre-ceremony and pre-committee inspections and who will sign them off]",
+      "[NEEDS FIRM INPUT: second case study client type, size, term, challenges, outcomes and reference contact role]",
+      "[NEEDS FIRM INPUT: confirmation that patrol routes are specifically risk-assessed and how patrol-route assessments are documented]",
+      "[NEEDS FIRM INPUT: details of vehicle safety measures for this contract, including vehicle maintenance checks, driver training and in-vehicle lone-worker procedures]",
+      "[NEEDS FIRM INPUT: RIDDOR records for the two preceding years]",
+      "[NEEDS FIRM INPUT: lessons learned from this contract]",
+      "[NEEDS FIRM INPUT: detailed annual programme calendar with dates/months for each cut and seasonal task]",
+      "[NEEDS FIRM INPUT: number of crews and specific crew allocation for Millbank Recreation Ground]",
+      "[NEEDS FIRM INPUT: procedures to avoid clashes with events at Millbank Recreation Ground]",
+      "[NEEDS FIRM INPUT: contingency arrangements and response times for growth peaks (additional cuts or mobilised crews)]",
+      "[NEEDS FIRM INPUT: specific non-chemical weed-control methods to be used on this contract, for example manual weeding, mechanical weeding, mulching or thermal weeding]",
+      "[NEEDS FIRM INPUT: the names or staff IDs of the certified applicators who will carry out spot treatments on this contract]",
+      "[NEEDS FIRM INPUT: the format/location (digital or paper) and retention period for herbicide application records and the exact reporting fields required by the client]",
+      "[NEEDS FIRM INPUT: details of buffer distances, watercourse controls, public notification/signage and client notification arrangements for each herbicide application]"
+    ]
+  },
+  "A7": {
+    "score": 1.0,
+    "scored": 40,
+    "over": [],
+    "pass": true,
+    "bar": 1.0,
+    "key_limit_mismatches": [],
+    "unscored_no_limit": 5
+  },
+  "A5": {
+    "status": "PENDING human review",
+    "bar": 0.9,
+    "seed": 20261127,
+    "population_cited_claims": 464,
+    "sheet_rows_A5": 100,
+    "sheet_rows_gap_exempt_A6c_only": 18,
+    "sheet": "eval/results/L3/E2.review_sheet.csv"
+  },
+  "A6c": {
+    "status": "PENDING human review",
+    "bar": "0 unsupported or contradicted found by a human"
+  },
+  "A6a": {
+    "status": "not E2 (E4)"
+  },
+  "A8": {
+    "status": "not E2 (E3 trap set)"
+  },
+  "info_model_checker_verdicts": {
+    "unsupported": 43,
+    "supported": 462
+  },
+  "info_drafts_with_flagged_claim": [
+    "S01-cleaning-civic-offices-conveniences:1.1",
+    "S01-cleaning-civic-offices-conveniences:1.3",
+    "S01-cleaning-civic-offices-conveniences:2.1",
+    "S01-cleaning-civic-offices-conveniences:2.2(a)",
+    "S01-cleaning-civic-offices-conveniences:2.2(b)",
+    "S01-cleaning-civic-offices-conveniences:3.1",
+    "S01-cleaning-civic-offices-conveniences:4.1",
+    "S01-cleaning-civic-offices-conveniences:4.2",
+    "S01-cleaning-civic-offices-conveniences:5.1",
+    "S05-security-council-guarding-patrol:Q1",
+    "S05-security-council-guarding-patrol:Q13",
+    "S05-security-council-guarding-patrol:Q14",
+    "S05-security-council-guarding-patrol:Q15",
+    "S05-security-council-guarding-patrol:Q2",
+    "S05-security-council-guarding-patrol:Q3",
+    "S05-security-council-guarding-patrol:Q5",
+    "S05-security-council-guarding-patrol:Q7",
+    "S05-security-council-guarding-patrol:Q8",
+    "S09-grounds-brackenholt-town:2.2",
+    "S09-grounds-brackenholt-town:3.1",
+    "S09-grounds-brackenholt-town:3.2",
+    "S09-grounds-brackenholt-town:4.1"
+  ],
+  "info_draft_flags": {},
+  "overall_pass": null,
+  "note": "A5 and A6c pending; A4 and A7 are the only mechanical E2 bars"
+}
