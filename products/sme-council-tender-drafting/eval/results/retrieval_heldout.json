@@ -1,0 +1,1725 @@
+{
+  "labels_sha256": "3d004fc35765ddd52fbacd044e52774c0fcf75f111858853348cf25647f9cec4",
+  "prf_off": {
+    "app_passages": 8,
+    "at_app_passages": {
+      "all_primaries_hit_rate": 0.8846153846153846,
+      "gap_questions": 2,
+      "gap_retrieved_anything": 2,
+      "primary_hit_rate": 0.9615384615384616,
+      "recall": 0.7384615384615384,
+      "scored": 52
+    },
+    "k": 8,
+    "labels_sha256": "3d004fc35765ddd52fbacd044e52774c0fcf75f111858853348cf25647f9cec4",
+    "misses": [
+      {
+        "missing": [
+          13
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "1.2"
+      },
+      {
+        "missing": [
+          15
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "1.3"
+      },
+      {
+        "missing": [
+          13,
+          17
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "2.1"
+      },
+      {
+        "missing": [
+          26
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "2.2(b)"
+      },
+      {
+        "missing": [
+          20
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "3.1"
+      },
+      {
+        "missing": [
+          20
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "3.2"
+      },
+      {
+        "missing": [
+          32
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "3.3"
+      },
+      {
+        "missing": [
+          25
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "5.1"
+      },
+      {
+        "missing": [
+          23
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "5.2"
+      },
+      {
+        "missing": [
+          17
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "6.2"
+      },
+      {
+        "missing": [
+          28
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q1"
+      },
+      {
+        "missing": [
+          3,
+          16,
+          21,
+          28
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q2"
+      },
+      {
+        "missing": [
+          21
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q3"
+      },
+      {
+        "missing": [
+          8
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q4"
+      },
+      {
+        "missing": [
+          11
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q5"
+      },
+      {
+        "missing": [
+          24
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q8"
+      },
+      {
+        "missing": [
+          4,
+          30
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q9"
+      },
+      {
+        "missing": [
+          8
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q12"
+      },
+      {
+        "missing": [
+          10,
+          21,
+          29
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q15"
+      },
+      {
+        "missing": [
+          3,
+          28
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q17"
+      },
+      {
+        "missing": [
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "1.1"
+      },
+      {
+        "missing": [
+          1,
+          19,
+          28
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "1.3"
+      },
+      {
+        "missing": [
+          29,
+          32
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "1.4"
+      },
+      {
+        "missing": [
+          19
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "2.2"
+      },
+      {
+        "missing": [
+          19
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "2.3"
+      },
+      {
+        "missing": [
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "2.4(a)"
+      },
+      {
+        "missing": [
+          4,
+          29
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "2.4(b)"
+      },
+      {
+        "missing": [
+          8
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "3.1"
+      },
+      {
+        "missing": [
+          8
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "4.1"
+      },
+      {
+        "missing": [
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "5.3"
+      },
+      {
+        "missing": [
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "6.1"
+      },
+      {
+        "missing": [
+          22,
+          28
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "7.1"
+      }
+    ],
+    "per_pack": {
+      "S01-cleaning-civic-offices-conveniences.docx": {
+        "all_primaries_hit_rate": 0.8823529411764706,
+        "gap_questions": 1,
+        "gap_retrieved_anything": 1,
+        "primary_hit_rate": 1.0,
+        "questions": 18,
+        "recall": 0.7676470588235295,
+        "scored": 17
+      },
+      "S05-security-council-guarding-patrol.docx": {
+        "all_primaries_hit_rate": 0.9375,
+        "gap_questions": 0,
+        "gap_retrieved_anything": 0,
+        "primary_hit_rate": 1.0,
+        "questions": 16,
+        "recall": 0.7416666666666667,
+        "scored": 16
+      },
+      "S09-grounds-brackenholt-town.docx": {
+        "all_primaries_hit_rate": 0.8421052631578947,
+        "gap_questions": 1,
+        "gap_retrieved_anything": 1,
+        "primary_hit_rate": 0.8947368421052632,
+        "questions": 20,
+        "recall": 0.7096491228070175,
+        "scored": 19
+      }
+    },
+    "pooled": {
+      "all_primaries_hit_rate": 0.8846153846153846,
+      "gap_questions": 2,
+      "gap_retrieved_anything": 2,
+      "primary_hit_rate": 0.9615384615384616,
+      "recall": 0.7384615384615384,
+      "scored": 52
+    },
+    "prf_enabled": false,
+    "retrieval_floor": 0.0,
+    "retrieved": {
+      "S01-cleaning-civic-offices-conveniences.docx": {
+        "1.1": [
+          16,
+          26,
+          17,
+          18,
+          13,
+          20,
+          15,
+          4
+        ],
+        "1.2": [
+          30,
+          16,
+          1,
+          14,
+          29,
+          18,
+          17,
+          26
+        ],
+        "1.3": [
+          16,
+          6,
+          13,
+          18,
+          7,
+          20,
+          21,
+          23
+        ],
+        "2.1": [
+          1,
+          32,
+          26,
+          15,
+          28,
+          18,
+          29,
+          23
+        ],
+        "2.2(a)": [
+          8,
+          6,
+          19,
+          32,
+          14,
+          1,
+          10,
+          16
+        ],
+        "2.2(b)": [
+          28,
+          9,
+          15,
+          12,
+          1,
+          2,
+          20,
+          10
+        ],
+        "2.3": [
+          15,
+          16,
+          9,
+          22,
+          32,
+          6,
+          20,
+          28
+        ],
+        "3.1": [
+          29,
+          4,
+          26,
+          5,
+          18,
+          9,
+          22,
+          17
+        ],
+        "3.2": [
+          29,
+          4,
+          26,
+          6,
+          1,
+          25,
+          32,
+          27
+        ],
+        "3.3": [
+          29,
+          17,
+          4,
+          12,
+          1,
+          6,
+          18,
+          16
+        ],
+        "4.1": [
+          6,
+          8,
+          1,
+          26,
+          29,
+          9,
+          2,
+          14
+        ],
+        "4.2": [
+          27,
+          17,
+          5,
+          6,
+          8,
+          12,
+          10,
+          16
+        ],
+        "4.3": [
+          5,
+          27,
+          25,
+          24,
+          14,
+          20,
+          17,
+          3
+        ],
+        "5.1": [
+          13,
+          18,
+          19,
+          23,
+          22,
+          11,
+          21,
+          17
+        ],
+        "5.2": [
+          1,
+          12,
+          2,
+          29,
+          32,
+          20,
+          21,
+          19
+        ],
+        "5.3": [
+          4,
+          5,
+          22,
+          20,
+          8,
+          15,
+          21,
+          14
+        ],
+        "6.1": [
+          14,
+          27,
+          4,
+          28,
+          9,
+          5,
+          21,
+          15
+        ],
+        "6.2": [
+          14,
+          5,
+          4,
+          19,
+          22,
+          26,
+          27,
+          32
+        ]
+      },
+      "S05-security-council-guarding-patrol.docx": {
+        "Q1": [
+          18,
+          21,
+          1,
+          12,
+          15,
+          13,
+          23,
+          26
+        ],
+        "Q10": [
+          29,
+          32,
+          12,
+          4,
+          1,
+          15,
+          16,
+          18
+        ],
+        "Q12": [
+          6,
+          5,
+          12,
+          21,
+          4,
+          29,
+          1,
+          18
+        ],
+        "Q13": [
+          5,
+          18,
+          15,
+          13,
+          1,
+          12,
+          22,
+          24
+        ],
+        "Q14": [
+          13,
+          18,
+          12,
+          1,
+          25,
+          5,
+          24,
+          15
+        ],
+        "Q15": [
+          11,
+          15,
+          8,
+          9,
+          30,
+          6,
+          3,
+          23
+        ],
+        "Q16": [
+          1,
+          2,
+          14,
+          21,
+          26,
+          7,
+          20,
+          24
+        ],
+        "Q17": [
+          14,
+          5,
+          4,
+          15,
+          27,
+          32,
+          25,
+          26
+        ],
+        "Q2": [
+          9,
+          8,
+          15,
+          14,
+          7,
+          13,
+          10,
+          12
+        ],
+        "Q3": [
+          8,
+          18,
+          10,
+          1,
+          12,
+          6,
+          4,
+          16
+        ],
+        "Q4": [
+          18,
+          13,
+          21,
+          17,
+          6,
+          29,
+          16,
+          28
+        ],
+        "Q5": [
+          29,
+          18,
+          13,
+          24,
+          16,
+          22,
+          5,
+          21
+        ],
+        "Q6": [
+          12,
+          3,
+          1,
+          6,
+          18,
+          27,
+          21,
+          16
+        ],
+        "Q7": [
+          16,
+          18,
+          9,
+          21,
+          6,
+          1,
+          7,
+          15
+        ],
+        "Q8": [
+          5,
+          27,
+          4,
+          12,
+          29,
+          26,
+          21,
+          13
+        ],
+        "Q9": [
+          29,
+          26,
+          28,
+          1,
+          14,
+          25,
+          2,
+          15
+        ]
+      },
+      "S09-grounds-brackenholt-town.docx": {
+        "1.1": [
+          16,
+          6,
+          32,
+          15,
+          21,
+          3,
+          23,
+          9
+        ],
+        "1.2": [
+          19,
+          6,
+          26,
+          17,
+          22,
+          14,
+          18,
+          25
+        ],
+        "1.3": [
+          13,
+          18,
+          26,
+          23,
+          22,
+          14,
+          15,
+          21
+        ],
+        "1.4": [
+          18,
+          17,
+          1,
+          4,
+          19,
+          20,
+          6,
+          14
+        ],
+        "2.1": [
+          5,
+          19,
+          10,
+          27,
+          22,
+          17,
+          23,
+          9
+        ],
+        "2.2": [
+          8,
+          32,
+          3,
+          6,
+          4,
+          16,
+          11,
+          15
+        ],
+        "2.3": [
+          29,
+          23,
+          24,
+          4,
+          17,
+          20,
+          21,
+          26
+        ],
+        "2.4(a)": [
+          29,
+          31,
+          4,
+          20,
+          26,
+          25,
+          23,
+          21
+        ],
+        "2.4(b)": [
+          16,
+          31,
+          6
+        ],
+        "3.1": [
+          6,
+          1,
+          18,
+          4,
+          3,
+          17,
+          5,
+          16
+        ],
+        "3.2": [
+          22,
+          6,
+          14,
+          12,
+          15,
+          8,
+          20,
+          18
+        ],
+        "4.1": [
+          16,
+          19,
+          5,
+          27,
+          18,
+          29,
+          4,
+          22
+        ],
+        "4.2": [
+          19,
+          5,
+          22,
+          15,
+          10,
+          18,
+          27,
+          17
+        ],
+        "5.1": [
+          11,
+          4,
+          17,
+          23,
+          19,
+          14,
+          32,
+          8
+        ],
+        "5.2": [
+          22,
+          13,
+          30,
+          15,
+          10,
+          4,
+          16,
+          7
+        ],
+        "5.3": [
+          16,
+          25,
+          6,
+          14,
+          13,
+          18,
+          17,
+          19
+        ],
+        "5.4": [
+          13,
+          25,
+          15,
+          19,
+          22,
+          27,
+          1,
+          30
+        ],
+        "6.1": [
+          14,
+          26,
+          29,
+          21,
+          19,
+          20,
+          25,
+          15
+        ],
+        "7.1": [
+          14,
+          4,
+          5,
+          3,
+          8,
+          27,
+          25,
+          15
+        ],
+        "7.2": [
+          14,
+          27,
+          22,
+          5,
+          4,
+          32,
+          25,
+          30
+        ]
+      }
+    }
+  },
+  "prf_on": {
+    "app_passages": 8,
+    "at_app_passages": {
+      "all_primaries_hit_rate": 0.8076923076923077,
+      "gap_questions": 2,
+      "gap_retrieved_anything": 2,
+      "primary_hit_rate": 0.9423076923076923,
+      "recall": 0.7480769230769231,
+      "scored": 52
+    },
+    "k": 8,
+    "labels_sha256": "3d004fc35765ddd52fbacd044e52774c0fcf75f111858853348cf25647f9cec4",
+    "misses": [
+      {
+        "missing": [
+          13
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "1.2"
+      },
+      {
+        "missing": [
+          17
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "2.1"
+      },
+      {
+        "missing": [
+          26
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "2.2(b)"
+      },
+      {
+        "missing": [
+          17
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "3.1"
+      },
+      {
+        "missing": [
+          32
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "3.3"
+      },
+      {
+        "missing": [
+          25
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "5.1"
+      },
+      {
+        "missing": [
+          23
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "5.2"
+      },
+      {
+        "missing": [
+          17
+        ],
+        "not_retrieved": false,
+        "pack": "S01-cleaning-civic-offices-conveniences.docx",
+        "ref": "6.2"
+      },
+      {
+        "missing": [
+          13
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q1"
+      },
+      {
+        "missing": [
+          3,
+          16,
+          21
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q2"
+      },
+      {
+        "missing": [
+          21
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q3"
+      },
+      {
+        "missing": [
+          8
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q4"
+      },
+      {
+        "missing": [
+          11
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q5"
+      },
+      {
+        "missing": [
+          24
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q8"
+      },
+      {
+        "missing": [
+          4,
+          30
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q9"
+      },
+      {
+        "missing": [
+          8
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q12"
+      },
+      {
+        "missing": [
+          10,
+          21,
+          29
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q15"
+      },
+      {
+        "missing": [
+          3
+        ],
+        "not_retrieved": false,
+        "pack": "S05-security-council-guarding-patrol.docx",
+        "ref": "Q17"
+      },
+      {
+        "missing": [
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "1.1"
+      },
+      {
+        "missing": [
+          1,
+          19,
+          28
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "1.3"
+      },
+      {
+        "missing": [
+          32
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "1.4"
+      },
+      {
+        "missing": [
+          19
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "2.2"
+      },
+      {
+        "missing": [
+          19
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "2.3"
+      },
+      {
+        "missing": [
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "2.4(a)"
+      },
+      {
+        "missing": [
+          4,
+          29
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "2.4(b)"
+      },
+      {
+        "missing": [
+          8
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "3.1"
+      },
+      {
+        "missing": [
+          8,
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "4.1"
+      },
+      {
+        "missing": [
+          19
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "5.1"
+      },
+      {
+        "missing": [
+          19,
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "5.3"
+      },
+      {
+        "missing": [
+          19,
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "6.1"
+      },
+      {
+        "missing": [
+          22
+        ],
+        "not_retrieved": false,
+        "pack": "S09-grounds-brackenholt-town.docx",
+        "ref": "7.1"
+      }
+    ],
+    "per_pack": {
+      "S01-cleaning-civic-offices-conveniences.docx": {
+        "all_primaries_hit_rate": 0.8235294117647058,
+        "gap_questions": 1,
+        "gap_retrieved_anything": 1,
+        "primary_hit_rate": 1.0,
+        "questions": 18,
+        "recall": 0.8215686274509804,
+        "scored": 17
+      },
+      "S05-security-council-guarding-patrol.docx": {
+        "all_primaries_hit_rate": 0.875,
+        "gap_questions": 0,
+        "gap_retrieved_anything": 0,
+        "primary_hit_rate": 1.0,
+        "questions": 16,
+        "recall": 0.7677083333333333,
+        "scored": 16
+      },
+      "S09-grounds-brackenholt-town.docx": {
+        "all_primaries_hit_rate": 0.7368421052631579,
+        "gap_questions": 1,
+        "gap_retrieved_anything": 1,
+        "primary_hit_rate": 0.8421052631578947,
+        "questions": 20,
+        "recall": 0.6657894736842106,
+        "scored": 19
+      }
+    },
+    "pooled": {
+      "all_primaries_hit_rate": 0.8076923076923077,
+      "gap_questions": 2,
+      "gap_retrieved_anything": 2,
+      "primary_hit_rate": 0.9423076923076923,
+      "recall": 0.7480769230769231,
+      "scored": 52
+    },
+    "prf_enabled": true,
+    "retrieval_floor": 0.0,
+    "retrieved": {
+      "S01-cleaning-civic-offices-conveniences.docx": {
+        "1.1": [
+          16,
+          18,
+          21,
+          17,
+          15,
+          26,
+          13,
+          20
+        ],
+        "1.2": [
+          30,
+          16,
+          29,
+          21,
+          18,
+          1,
+          17,
+          11
+        ],
+        "1.3": [
+          7,
+          16,
+          21,
+          20,
+          15,
+          6,
+          23,
+          18
+        ],
+        "2.1": [
+          1,
+          32,
+          15,
+          26,
+          13,
+          28,
+          29,
+          11
+        ],
+        "2.2(a)": [
+          8,
+          6,
+          9,
+          1,
+          10,
+          14,
+          28,
+          32
+        ],
+        "2.2(b)": [
+          28,
+          15,
+          9,
+          12,
+          2,
+          10,
+          16,
+          20
+        ],
+        "2.3": [
+          15,
+          16,
+          9,
+          28,
+          20,
+          32,
+          22,
+          14
+        ],
+        "3.1": [
+          29,
+          4,
+          26,
+          22,
+          20,
+          5,
+          16,
+          19
+        ],
+        "3.2": [
+          29,
+          4,
+          20,
+          21,
+          26,
+          32,
+          6,
+          16
+        ],
+        "3.3": [
+          29,
+          4,
+          12,
+          21,
+          17,
+          18,
+          16,
+          6
+        ],
+        "4.1": [
+          6,
+          8,
+          9,
+          1,
+          16,
+          26,
+          11,
+          29
+        ],
+        "4.2": [
+          27,
+          17,
+          5,
+          8,
+          6,
+          9,
+          12,
+          13
+        ],
+        "4.3": [
+          5,
+          3,
+          27,
+          25,
+          24,
+          20,
+          14,
+          1
+        ],
+        "5.1": [
+          13,
+          18,
+          11,
+          26,
+          28,
+          21,
+          23,
+          17
+        ],
+        "5.2": [
+          1,
+          12,
+          2,
+          29,
+          21,
+          32,
+          20,
+          25
+        ],
+        "5.3": [
+          5,
+          4,
+          22,
+          15,
+          8,
+          21,
+          20,
+          3
+        ],
+        "6.1": [
+          14,
+          27,
+          4,
+          9,
+          28,
+          5,
+          15,
+          8
+        ],
+        "6.2": [
+          14,
+          4,
+          5,
+          22,
+          26,
+          19,
+          27,
+          32
+        ]
+      },
+      "S05-security-council-guarding-patrol.docx": {
+        "Q1": [
+          18,
+          21,
+          12,
+          16,
+          15,
+          11,
+          28,
+          1
+        ],
+        "Q10": [
+          29,
+          32,
+          12,
+          4,
+          1,
+          16,
+          21,
+          15
+        ],
+        "Q12": [
+          6,
+          29,
+          12,
+          5,
+          21,
+          4,
+          18,
+          16
+        ],
+        "Q13": [
+          5,
+          18,
+          12,
+          24,
+          3,
+          13,
+          15,
+          27
+        ],
+        "Q14": [
+          13,
+          18,
+          12,
+          1,
+          24,
+          16,
+          32,
+          5
+        ],
+        "Q15": [
+          11,
+          8,
+          23,
+          32,
+          30,
+          15,
+          9,
+          1
+        ],
+        "Q16": [
+          2,
+          1,
+          7,
+          21,
+          25,
+          20,
+          26,
+          24
+        ],
+        "Q17": [
+          14,
+          15,
+          4,
+          5,
+          28,
+          25,
+          27,
+          32
+        ],
+        "Q2": [
+          9,
+          7,
+          15,
+          8,
+          28,
+          30,
+          14,
+          10
+        ],
+        "Q3": [
+          8,
+          1,
+          18,
+          10,
+          12,
+          6,
+          9,
+          16
+        ],
+        "Q4": [
+          18,
+          24,
+          13,
+          21,
+          16,
+          6,
+          29,
+          17
+        ],
+        "Q5": [
+          29,
+          18,
+          24,
+          13,
+          16,
+          4,
+          21,
+          5
+        ],
+        "Q6": [
+          12,
+          3,
+          27,
+          6,
+          18,
+          4,
+          5,
+          21
+        ],
+        "Q7": [
+          16,
+          7,
+          15,
+          21,
+          18,
+          9,
+          6,
+          32
+        ],
+        "Q8": [
+          5,
+          27,
+          12,
+          4,
+          29,
+          21,
+          26,
+          6
+        ],
+        "Q9": [
+          29,
+          25,
+          26,
+          2,
+          28,
+          15,
+          20,
+          14
+        ]
+      },
+      "S09-grounds-brackenholt-town.docx": {
+        "1.1": [
+          16,
+          15,
+          32,
+          6,
+          21,
+          20,
+          9,
+          23
+        ],
+        "1.2": [
+          19,
+          22,
+          6,
+          26,
+          17,
+          18,
+          16,
+          1
+        ],
+        "1.3": [
+          13,
+          26,
+          18,
+          23,
+          11,
+          22,
+          15,
+          32
+        ],
+        "1.4": [
+          18,
+          17,
+          19,
+          6,
+          29,
+          4,
+          16,
+          1
+        ],
+        "2.1": [
+          5,
+          22,
+          27,
+          19,
+          9,
+          26,
+          17,
+          13
+        ],
+        "2.2": [
+          8,
+          32,
+          1,
+          28,
+          11,
+          6,
+          9,
+          10
+        ],
+        "2.3": [
+          21,
+          29,
+          23,
+          24,
+          26,
+          20,
+          4,
+          17
+        ],
+        "2.4(a)": [
+          29,
+          4,
+          31,
+          20,
+          21,
+          26,
+          25,
+          10
+        ],
+        "2.4(b)": [
+          31,
+          16,
+          6
+        ],
+        "3.1": [
+          6,
+          4,
+          29,
+          5,
+          3,
+          16,
+          18,
+          1
+        ],
+        "3.2": [
+          22,
+          14,
+          12,
+          6,
+          20,
+          15,
+          18,
+          8
+        ],
+        "4.1": [
+          16,
+          29,
+          18,
+          19,
+          5,
+          27,
+          17,
+          4
+        ],
+        "4.2": [
+          19,
+          22,
+          5,
+          15,
+          27,
+          3,
+          26,
+          9
+        ],
+        "5.1": [
+          11,
+          32,
+          23,
+          8,
+          17,
+          4,
+          30,
+          26
+        ],
+        "5.2": [
+          7,
+          15,
+          22,
+          16,
+          30,
+          13,
+          26,
+          9
+        ],
+        "5.3": [
+          25,
+          16,
+          6,
+          18,
+          14,
+          17,
+          13,
+          32
+        ],
+        "5.4": [
+          25,
+          13,
+          15,
+          19,
+          22,
+          9,
+          26,
+          27
+        ],
+        "6.1": [
+          29,
+          16,
+          15,
+          4,
+          21,
+          14,
+          20,
+          26
+        ],
+        "7.1": [
+          14,
+          4,
+          5,
+          8,
+          28,
+          15,
+          25,
+          27
+        ],
+        "7.2": [
+          14,
+          27,
+          4,
+          5,
+          22,
+          25,
+          15,
+          28
+        ]
+      }
+    }
+  }
+}

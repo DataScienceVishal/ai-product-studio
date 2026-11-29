@@ -1,3 +1,9 @@
+# STATUS (T-219 freeze, review fixes and freeze fill, 2026-11-29)
+
+- Review (reviews/T-219-freeze-review.md) fixes done: TBD fails in any case; duplicate keys/row labels fail; the gate now also covers TOP_K, PER_DOC, APP_PASSAGES and the RM3 parameters; `--prf` without `--labels` needs `--out`; PRF tests now fail on broken code.
+- PRF decision: `PRF_ENABLED = False` (held-out primary hit 0.942 on vs 0.962 off; recall 0.748 vs 0.738). Result in eval/results/retrieval_heldout.json. DESIGN 4.2 and EVAL.md amended.
+- EVAL.md Run configuration is filled; `python -m eval.run` freeze gate returns [] on it. Retrieval row now: `TOP_K=8 PER_DOC=3 APP_PASSAGES=8 RETRIEVAL_FLOOR=0.0 PRF_ENABLED=False PRF_FB_DOCS=10 PRF_FB_TERMS=10 PRF_ORIG_WEIGHT=0.5`.
+
 # STATUS (T-219 freeze gate + held-out PRF diagnostic, branch p/sme-council-tender-drafting/T-219-freeze; no live call, no spend)
 
 - Freeze gate: `eval.run.freeze_problems(eval_md_text, config=None)` reads EVAL.md "Run configuration" and returns problems. `--live` on E1-E4/R1/R2 exits 3 listing them; `run_phase`'s non-fake-provider defence consults the same gate. T1-T3 unchanged. EVAL.md today fails it (four rows hold `=TBD` tokens). The Studio Lead's freeze commit replaces each `=TBD` with the value from `python -m eval.run config` (the prose "TBD" in the effort row must also go: any cell containing the word TBD fails).
