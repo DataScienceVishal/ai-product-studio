@@ -1,8 +1,8 @@
 """T-233 prompt-v3 tuning driver. Reuses eval.tune_v2 (same execution path, items and scorer) with its own ledger phase (T4, group
 tuning_v3, cap $0.45), its own baseline and results directory.
 
-    python -m eval.tune_v3 run --tag v3k6 [--spec v3|v3.1|v3.2|v3.3] [--k 6] [--no-check]
-    python -m eval.tune_v3 report [--spec v3|v3.1|v3.2|v3.3] TAG [TAG ...]     (--v32 is the old alias of --spec v3.2)
+    python -m eval.tune_v3 run --tag v3k6 [--spec v3|v3.1|v3.2|v3.3|v3.4] [--k 6] [--no-check]
+    python -m eval.tune_v3 report [--spec v3|v3.1|v3.2|v3.3|v3.4] TAG [TAG ...]     (--v32 is the old alias of --spec v3.2)
 
 Items: the 3 demo packs (S04, S08, S12; 3 questions each) and the dev traps DT01-DT10 ONLY. Never S01/S05/S09 or TR01-TR30.
 DRAFT_SPEC in the code is not changed: the spec is set for this process only. Hard stop: TASK_CAP_USD, checked before every call."""
@@ -27,7 +27,11 @@ V3 = {"out": OUT, "cap": TASK_CAP_USD, "phase": PHASE}
 # results/t236, with the DP probes added. Its baseline is the T-234 start (copied into t236/start.json), so the $0.25 task cap
 # counts the T-234 spend too, and the ledger's own group cap is never exceeded.
 V33 = {"out": HERE / "results" / "t236", "cap": 0.25, "phase": "T5", "baseline_from": V32["out"], "probes": HERE / "tune_probes.json"}
-CONFIGS = {"v3": V3, "v3.1": V3, "v3.2": V32, "v3.3": V33}   # --spec v2 keeps T-233's T4 settings (tuning_v3 is nearly spent: the ledger refuses)
+# T-237: --spec v3.4 runs in phase T6 (group tuning_v34, cap $0.15), results in results/t237 (a fresh directory, so the withdrawn
+# t236 probe rows can never mix in), probes DP05-DP08. Its baseline is the ledger total at the start of the run, so the $0.15 task
+# cap counts only T6 spend.
+V34 = {"out": HERE / "results" / "t237", "cap": 0.15, "phase": "T6", "probes": HERE / "tune_probes.json"}
+CONFIGS = {"v3": V3, "v3.1": V3, "v3.2": V32, "v3.3": V33, "v3.4": V34}   # --spec v2 keeps T-233's T4 settings (tuning_v3 is nearly spent: the ledger refuses)
 
 
 def configure(spec: str = "v3") -> None:
@@ -92,15 +96,15 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--tag", required=True)
-    r.add_argument("--spec", choices=("v2", "v3", "v3.1", "v3.2", "v3.3"), default="v3")
+    r.add_argument("--spec", choices=("v2", "v3", "v3.1", "v3.2", "v3.3", "v3.4"), default="v3")
     r.add_argument("--k", type=int, default=6)
     r.add_argument("--no-check", action="store_true")
     r.add_argument("--demo-per-pack", type=int, default=3)
     p = sub.add_parser("report")
     p.add_argument("tags", nargs="+")
     g = p.add_mutually_exclusive_group()
-    g.add_argument("--spec", choices=("v3", "v3.1", "v3.2", "v3.3"), default="v3",
-                   help="which results directory to read (v3 and v3.1: t233, v3.2: t234, v3.3: t236)")
+    g.add_argument("--spec", choices=("v3", "v3.1", "v3.2", "v3.3", "v3.4"), default="v3",
+                   help="which results directory to read (v3 and v3.1: t233, v3.2: t234, v3.3: t236, v3.4: t237)")
     g.add_argument("--v32", action="store_true", help="alias of --spec v3.2 (kept for old command lines; not with --spec)")
     a = ap.parse_args(argv)
     if a.cmd == "report":

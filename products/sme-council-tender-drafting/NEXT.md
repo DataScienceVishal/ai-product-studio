@@ -1,3 +1,9 @@
+# STATUS (T-236, prompt v3.3, and T-237 note)
+
+- Contamination note: results/t236/v33k6 DP01/DP02/DP04 rows are withdrawn probes (DP01 = held-out TR28 reworded); do not reuse them. The cleaned probes are DP05-DP08, run only into results/t237. See reviews/T-236-v33-tuning.md and reviews/T-237-v34-tuning.md.
+
+---
+
 # STATUS (T-234, prompt v3.2, branch p/sme-council-tender-drafting/T-234; live spend $0.1022, tuning_v32 left $0.1478)
 
 - `draft:v3.2` (SHA 9ccb640abaf30f6fb64b8766d7b48f6d2685cd6501a0edb441c7e2b50c23cfa7) = `DRAFT_SPEC_V32`, INACTIVE (DRAFT_SPEC stays v2; v2/v3/v3.1 SHAs unchanged and pinned; freeze gate []). v3.1 minus the 'cited negative needs no marker' sentence, plus partial-figure marker rule and no-added-purposes rule. Tests in tests/test_tender_draft_v3.py.
