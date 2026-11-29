@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -23,6 +24,7 @@ from typing import Callable
 PRODUCT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PRODUCT / "app" / "backend"))
 
+from .seed import RECORDED_DIR
 from .ledger import (DEFAULT_CONFIG, HERE, BudgetExceeded, Ledger, LedgerBudget, ModelMismatch, load_budget_config,
                      preflight_scored)
 
@@ -370,6 +372,7 @@ def _run_plan(phase: str, ctx: Context, plan: list[Item], path: Path, done: set,
     from app.errors import AppError
     ran = skipped = failed = 0
     stopped = None
+    phase_t0 = time.monotonic()
     cache_cleared = False
     model_mismatch = False
     # T-222: the recording group's cache is the demo cache, so a per-item clear would delete it. Clear once at phase start, and only on
@@ -385,6 +388,7 @@ def _run_plan(phase: str, ctx: Context, plan: list[Item], path: Path, done: set,
         if per_item_clear or (phase in CACHE_CLEAR_PHASES and was_cacheable):    # a live read of ai_cache happens whatever `cacheable` says
             clear_ai_cache(ctx)
             cache_cleared = True
+        t0 = time.monotonic()                       # A9 stopwatch: harness bookkeeping only, never sent to the model
         try:
             result = _run_item(ctx, phase, item)
         except BudgetExceeded as e:
@@ -409,16 +413,79 @@ def _run_plan(phase: str, ctx: Context, plan: list[Item], path: Path, done: set,
             stopped = f"AI error {e.code}: {e.message}"
             break
         with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"item": item.id, "result": result}, sort_keys=True, default=str) + "\n")
+            f.write(json.dumps({"elapsed_s": round(time.monotonic() - t0, 2), "item": item.id, "result": result},
+                               sort_keys=True, default=str) + "\n")
         ran += 1
     res = {"phase": phase, "planned": len(plan), "ran": ran, "failed": failed, "skipped": skipped, "stopped": stopped,
-           "dry_run": ctx.dry}
+           "dry_run": ctx.dry, "wall_seconds": round(time.monotonic() - phase_t0, 2)}
     if model_mismatch:
         res["model_mismatch"] = True
     if cache_cleared:
         res["reseed_required"] = RESEED_NOTE
         print(f"eval.run: {RESEED_NOTE}", file=sys.stderr)
     return res
+
+
+# ---------- export of the recording run's cache (T-219 R1) ----------
+
+def _task_of_output(output) -> str:
+    """ai_cache stores no task name (key = sha256 of the request, one-way). The task is the fixture directory ScriptedFakeAI
+    looks in (spec.name). Each task has its own output model with a distinct top-level key set (extract: items, draft and its
+    shorten pass: answer/gaps/used_ids, claimcheck: claims), so the output shape decides it. Anything that fits none, or an
+    output that no longer validates, raises ExportError: nothing is guessed."""
+    from app.tender.claimcheck import ClaimcheckOutput
+    from app.tender.draft import DraftOutput
+    from app.tender.extract import ExtractOutput
+    from pydantic import ValidationError
+    if not isinstance(output, dict):
+        raise ExportError("cache output is not a JSON object")
+    shapes = (("extract", ExtractOutput), ("draft", DraftOutput), ("claimcheck", ClaimcheckOutput))
+    for task, model in shapes:
+        if set(output) == set(model.model_fields):
+            try:
+                model.model_validate(output)
+            except ValidationError as e:
+                raise ExportError(f"cache output looks like {task} but does not validate: {e.error_count()} error(s)") from None
+            return task
+    raise ExportError(f"cache output with keys {sorted(output)} matches no task")
+
+
+class ExportError(RuntimeError):
+    pass
+
+
+def export_recorded(sessions, tenant_id, recorded_dir: Path | None = None, *, replace: bool = False) -> dict:
+    """Write every ai_cache row of the tenant to <recorded_dir>/<task>/<key>.json as {"input_tokens", "output", "output_tokens"}
+    (what seed.load_cache and ScriptedFakeAI.recorded_answer read). Deterministic bytes: sorted keys, indent 2, final newline.
+    Refuses an empty cache. Existing files are never deleted unless `replace`, which removes the files this export does not
+    rewrite. All rows are classified before anything is written. Returns {"counts": {task: n}, "written": n, "removed": n}."""
+    from sqlalchemy import select
+    from app.tender_models import AICache
+    recorded_dir = RECORDED_DIR if recorded_dir is None else Path(recorded_dir)
+    with sessions() as db:
+        rows = [(r.key, r.output_json, r.input_tokens, r.output_tokens) for r in
+                db.execute(select(AICache).where(AICache.tenant_id == tenant_id).order_by(AICache.key)).scalars()]
+    if not rows:
+        raise ExportError("ai_cache is empty for the demo tenant: nothing to export (run R1 first; it fills the cache)")
+    planned: dict[Path, str] = {}
+    counts: dict[str, int] = {}
+    for key, output, tin, tout in rows:
+        if not re.fullmatch(r"[0-9a-f]{64}", key):
+            raise ExportError(f"cache key {key!r} is not a sha256 hex digest")
+        task = _task_of_output(output)
+        planned[recorded_dir / task / f"{key}.json"] = json.dumps(
+            {"input_tokens": tin, "output": output, "output_tokens": tout}, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        counts[task] = counts.get(task, 0) + 1
+    for path, text in planned.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    removed = 0
+    if replace:
+        for f in sorted(recorded_dir.glob("*/*.json")):
+            if f not in planned:
+                f.unlink()
+                removed += 1
+    return {"counts": dict(sorted(counts.items())), "written": len(planned), "removed": removed, "dir": str(recorded_dir)}
 
 
 # ---------- run configuration (EVAL.md) ----------
@@ -625,12 +692,13 @@ def local_database(url: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="eval.run")
-    ap.add_argument("phase", help="E1..E4, T1..T3, R1, R2, 'config', or 'retrieval' (Recall@8 diagnostic, no model call)")
+    ap.add_argument("phase", help="E1..E4, T1..T3, R1, R2, 'config', 'retrieval' (Recall@8 diagnostic, no model call) or 'export-recorded' (write the demo tenant's ai_cache to fixtures/recorded, no model call)")
     ap.add_argument("--live", action="store_true", help="call the real model: tuning phases T1-T3 only, through the ledger")
     ap.add_argument("--allow-remote-db", action="store_true", help="allow a DATABASE_URL whose host is not local")
     ap.add_argument("--labels", help="retrieval only: a label file (format of eval/keys/retrieval_labels.json) to score instead of the default")
     ap.add_argument("--prf", choices=("current", "on", "off", "both"), default="current",
                     help="retrieval only: score with PRF_ENABLED as coded, forced on or off, or both in one run (default current)")
+    ap.add_argument("--replace", action="store_true", help="export-recorded only: also delete recorded files this export does not rewrite")
     ap.add_argument("--out", help="retrieval only: results file (default eval/results/retrieval.json, or retrieval_heldout.json with --labels)")
     args = ap.parse_args(argv)
     if args.live and args.phase not in LIVE_PHASES:
@@ -654,7 +722,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.phase == "retrieval" and not labels_path.is_file():
         print(f"eval.run: not ready: retrieval labels not found at {labels_path} (written by qa)", file=sys.stderr)
         return 4
-    if args.phase != "retrieval":
+    if args.phase not in ("retrieval", "export-recorded"):
         from app.tender.scripted_ai import ScriptedFakeAI
         cfg = load_budget_config()
         ledger = Ledger(LIVE_LEDGER if args.live else DRY_LEDGER, cfg, dry_run=not args.live)
@@ -682,6 +750,13 @@ def main(argv: list[str] | None = None) -> int:
         text = json.dumps(res, indent=2, sort_keys=True)
         out.write_text(text + "\n", encoding="utf-8")
         print(text)
+        return 0
+    if args.phase == "export-recorded":
+        try:
+            print(json.dumps(export_recorded(sessions, tenant_id, replace=args.replace), indent=2))
+        except ExportError as e:
+            print(f"eval.run: export-recorded: {e}", file=sys.stderr)
+            return 4
         return 0
     provider = build_live_provider() if args.live else ScriptedFakeAI()
     ctx = Context(provider, ledger, sessions, tenant_id, retrieve=retriever(sessions, tenant_id),

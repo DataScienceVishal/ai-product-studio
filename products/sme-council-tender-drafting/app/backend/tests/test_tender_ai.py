@@ -498,3 +498,29 @@ def test_reasoning_only_cutoff_is_truncated_in_the_app_and_doubles_in_the_harnes
     harness = CountingAI([cut, json.dumps({"answer": "ok"})])
     run_task(SPEC, {"q": "t224b"}, tenant, MemBudget(), provider=harness, sessions=database.sessions, allow_double_cap=True)
     assert [c["cap"] for c in harness.calls] == [500, 1000]
+
+
+def test_nul_in_a_model_answer_is_stripped_before_cache_and_return(database, tenant):
+    bad = json.dumps({"answer": "a\u0000b", "n": 1})                     # JSON escape "\u0000" inside the string
+    provider = CountingAI([bad])
+    res = run_task(SPEC, {"q": "nul"}, tenant, MemBudget(), provider=provider, sessions=database.sessions)
+    assert res.output.answer == "ab"
+    key = canonical_key(SPEC, {"q": "nul"})
+    with database.sessions() as db:                                     # a real JSONB insert happened and holds no NUL
+        row = db.scalar(select(AICache).where(AICache.tenant_id == tenant, AICache.key == key))
+        assert row is not None and row.output_json == {"answer": "ab", "n": 1}
+    again = run_task(SPEC, {"q": "nul"}, tenant, MemBudget(), provider=provider, sessions=database.sessions)
+    assert again.cached and again.output.answer == "ab" and len(provider.calls) == 1
+
+
+def test_strip_nul_is_recursive():
+    from app.tender.llm import strip_nul
+    assert strip_nul({"a\u0000": ["x\u0000", {"y": "\u0000z"}, 3, None]}) == {"a": ["x", {"y": "z"}, 3, None]}
+
+
+def test_a_recorded_fixture_with_a_nul_is_cleaned_too(database, tenant, tmp_path):
+    key = canonical_key(SPEC, {"q": "recnul"})
+    (tmp_path / "draft").mkdir()
+    (tmp_path / "draft" / f"{key}.json").write_text(json.dumps({"output": {"answer": "a\u0000b", "n": 1}}))
+    res = run_task(SPEC, {"q": "recnul"}, tenant, MemBudget(), provider=ScriptedFakeAI(tmp_path), sessions=database.sessions)
+    assert res.output.answer == "ab"

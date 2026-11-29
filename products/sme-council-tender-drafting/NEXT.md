@@ -1,3 +1,14 @@
+# STATUS (T-219 R1 export + R2 timing, 2026-11-29; no live call, no spend)
+
+- `python -m eval.run export-recorded [--replace]` (no model; local-DB guard; run after R1, from the product dir with DATABASE_URL as for the app) writes every demo-tenant ai_cache row to `app/backend/fixtures/recorded/<task>/<key>.json` as `{"input_tokens", "output", "output_tokens"}` (sorted keys, indent 2, final newline), the format `seed.load_cache` and `ScriptedFakeAI.recorded_answer` read. Prints counts per task. Refuses an empty cache (exit 4) and any row whose shape matches no task; nothing is written until all rows classify. Existing files are kept; `--replace` also deletes recorded files it did not rewrite. `--live` is refused.
+- Task is derived from the output shape, because ai_cache stores only the one-way key: extract = {items}, draft (incl. v1-shorten, same fixture dir as run_task uses) = {answer, gaps, used_ids}, claimcheck = {claims}, each also validated against its pydantic model. No schema change, no R1 change needed.
+- R2 (A9): each results row now has top-level `elapsed_s` (time.monotonic, 2 dp) beside item/result; phase summary has `wall_seconds`. Scorers read only row["item"]/row["result"], so they are unaffected.
+- NUL fix (coordinator item): `llm.strip_nul` + `_clean_output` in run_task strips U+0000 from every string of the validated answer before the cache write and return (a live gpt-5-mini claim-check reply had one and crashed R1 at `_cache_put`). Cache keys unchanged. DESIGN 4.3 step 8 notes it. 3 tests in test_tender_ai.py (real JSONB insert).
+- Suite status at commit: test_tender_eval.py and test_tender_ai.py (with the new tests) passed; a full-suite run before the NUL fix passed (exit 0, counts not captured); the post-NUL-fix full suite (fresh Postgres 16, Azure env unset) finished exit 0: 1506 passed, 1 skipped, 0 failed (counted from progress dots; pytest printed no summary line). Tests: 6 new in test_tender_eval.py (round trip through load_cache and ScriptedFakeAI, empty/unknown refusal, replace, CLI guards, timing fields). Freeze gate `current_freeze_problems()` still [].
+- Review fixes (T-219 r1): `eval/run.py` imports `RECORDED_DIR` from `eval/seed.py` (the path `load_cache` reads); CLI happy-path and empty-cache (exit 4) tests added; `run_task` also cleans NUL on the recorded-fixture path; the elapsed_s scorer test is now behavioural (runs score_e1.main on rows with and without elapsed_s); the self-comparing cache-key test was replaced by a recorded-fixture NUL test. Earlier STATUS blocks restored below.
+
+---
+
 # STATUS (T-219 L3, run ef0e, 2026-11-29) - R1 partial, export branch at review CHANGES, Q-21 sheet pre-filled
 
 - Q-21 (default A): qa pre-filled eval/results/E2.review_sheet.qa.csv; reviews/E2-sheet-qa.md: A5 0.72 vs 0.90 FAIL, A6c 28 vs 0 FAIL (qa-judged, owner spot-check of 20 rows pending). Folded into T-229 (f).
