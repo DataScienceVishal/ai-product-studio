@@ -1,3 +1,12 @@
+# STATUS (T-235 slice 2, claim-checker escapes, branch p/sme-council-tender-drafting/T-235-s2; no model call, no spend)
+
+- Done: all 8 T-232 strict xfail probes fixed and now plain tests: negation (S02, S11, S19, S26, S36), figure scoped to the quote's row/sentence (S25 route a, 3c), name-forming generic words ("British Security Services"). Also: `sentence_spans` `etc.` Act join, tests for a cite glued after "No." / "e.g.". Code: `app/backend/app/tender/claimcheck.py` only.
+- Replay (L3 recorded results, offline): A6a 40/40 -> 40/40; false-flag 8/130 (0.0615) -> 10/130 (0.0769, bar 0.15); L3 E2 flags 44 -> 45. Report: reviews/T-235-slice2-replay.md. EVAL.md amendment added (applies to the next freeze; L3 results stand). `eval/results/**`, ledger, budget untouched.
+- Residual: a claim joining several table rows with a one-fact quote per claim is now flagged (F15 "week -5 ... week -4"); a fix would pool the quotes of claims with the same span. Negation outside the cue list and comma-split "both not certified" lists can still escape.
+- Verify: fresh Postgres 16 (role studio/studio), python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`.
+
+---
+
 # STATUS (T-235 slice 1, sentence-split fixes, branch p/sme-council-tender-drafting/T-235)
 
 - Done: glued-cite split (`.[E-4]`, multi-id too) in `draft.split_sentences` and `claimcheck.sentence_spans` (probes 5a, 5d); `etc.` + Act/Regulations/Order joins in `split_sentences` (5b). Strict xfail removed on those 3 probes; 7 new unit tests in tests/test_tender_claimcheck_t232.py.
