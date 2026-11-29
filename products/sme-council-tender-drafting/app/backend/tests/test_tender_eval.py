@@ -1938,7 +1938,32 @@ def test_run_rows_carry_elapsed_and_summary_wall_seconds(ctx):
                         for r in rows)
 
 
-def test_scorers_ignore_the_extra_elapsed_field(tmp_path):
-    import eval.score_e4 as e4, eval.score_e3 as e3, eval.score_e2 as e2  # noqa: F401  (import must not need the field)
-    src = "\n".join(Path(m.__file__).read_text() for m in (e2, e3, e4))
-    assert "elapsed_s" not in src and 'r.items()' not in src and 'row.items()' not in src
+def test_scorers_ignore_the_extra_elapsed_field(tmp_path, monkeypatch, capsys):
+    import eval.score_e1 as e1
+    real = (e1.RESULTS / "E1.jsonl").read_text(encoding="utf-8").splitlines()[:2]
+    rows = [json.loads(l) for l in real]
+
+    def score(name, with_elapsed):
+        d = tmp_path / name
+        d.mkdir()
+        body = [dict(r, elapsed_s=1.25) if with_elapsed else r for r in rows]
+        (d / "E1.jsonl").write_text("\n".join(json.dumps(r) for r in body) + "\n", encoding="utf-8")
+        monkeypatch.setattr(e1, "RESULTS", d)
+        assert e1.main() == 0
+        capsys.readouterr()
+        return json.loads((d / "E1.score.json").read_text(encoding="utf-8"))
+    assert score("with", True) == score("without", False)
+
+
+def test_export_recorded_cli_happy_path_and_empty_cache(ctx, app, monkeypatch, tmp_path, capsys):
+    from app.config import Settings
+    monkeypatch.setenv("DATABASE_URL", app.state.db.engine.url.render_as_string(hide_password=False))
+    monkeypatch.setattr(R, "RECORDED_DIR", tmp_path / "rec")
+    with ctx.sessions() as db:
+        t = Tenant(name=SD.FIRM); db.add(t); db.commit(); firm = t.id
+    assert R.main(["export-recorded"]) == 4                           # demo tenant seeded but cache empty
+    assert "empty" in capsys.readouterr().err and not (tmp_path / "rec").exists()
+    _put_cache(ctx.sessions, firm, CACHE_ROWS)
+    assert R.main(["export-recorded"]) == 0
+    assert {p.name for p in (tmp_path / "rec").glob("*/*.json")} == {f"{KEY_X}.json", f"{KEY_D}.json", f"{KEY_C}.json"}
+    assert json.loads(capsys.readouterr().out)["written"] == 3

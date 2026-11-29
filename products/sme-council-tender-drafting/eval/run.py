@@ -24,6 +24,7 @@ from typing import Callable
 PRODUCT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PRODUCT / "app" / "backend"))
 
+from .seed import RECORDED_DIR
 from .ledger import (DEFAULT_CONFIG, HERE, BudgetExceeded, Ledger, LedgerBudget, ModelMismatch, load_budget_config,
                      preflight_scored)
 

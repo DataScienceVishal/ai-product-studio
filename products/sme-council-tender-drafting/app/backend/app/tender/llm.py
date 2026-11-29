@@ -212,7 +212,7 @@ def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget
             raise TaskFailed("ai_invalid_output", "The saved answer for this task is not valid.") from None
         if data is not None:
             try:
-                return TaskResult(spec.output_model.model_validate(data), False, 0, 0, spec.model)
+                return TaskResult(_clean_output(spec.output_model.model_validate(data)), False, 0, 0, spec.model)
             except ValidationError:
                 raise TaskFailed("ai_invalid_output", "The saved answer for this task is not valid.") from None
     ensure_ai_enabled(provider)

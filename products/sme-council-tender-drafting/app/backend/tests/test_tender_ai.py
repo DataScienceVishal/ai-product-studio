@@ -518,6 +518,9 @@ def test_strip_nul_is_recursive():
     assert strip_nul({"a\u0000": ["x\u0000", {"y": "\u0000z"}, 3, None]}) == {"a": ["x", {"y": "z"}, 3, None]}
 
 
-def test_nul_stripping_leaves_the_cache_key_alone():
-    payload = {"q": "same"}
-    assert canonical_key(SPEC, payload) == canonical_key(SPEC, dict(payload))
+def test_a_recorded_fixture_with_a_nul_is_cleaned_too(database, tenant, tmp_path):
+    key = canonical_key(SPEC, {"q": "recnul"})
+    (tmp_path / "draft").mkdir()
+    (tmp_path / "draft" / f"{key}.json").write_text(json.dumps({"output": {"answer": "a\u0000b", "n": 1}}))
+    res = run_task(SPEC, {"q": "recnul"}, tenant, MemBudget(), provider=ScriptedFakeAI(tmp_path), sessions=database.sessions)
+    assert res.output.answer == "ab"
