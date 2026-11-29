@@ -48,3 +48,9 @@ Scope: the diff only (NEXT.md and reviews/T-233-v31-tuning.md, 8 lines added, 3 
 - Decision: OK. The amendment keeps v2, does not freeze v3.1, leaves it INACTIVE as a record, and requires v3.2 to delete the rule 6 sentence and add a test. That resolves C1.
 - **The new dev marker count is wrong.** The amendment changes "8/9" to "7/9" in the tuning table (line 16), the amended recommendation, and NEXT.md line 4. But DT05 was already the one miss inside 8/9. Recomputed from `eval/results/t233/v31k6/T4.jsonl`: 8 of 9 dev drafts carry a marker (DT01-04 and DT06-09), and only DT05 has none. Counting DT05 as a miss leaves the figure at **8/9**, the same as report.json (`dev.with_marker: 8`, `drafts: 9`). 7/9 understates v3.1 and contradicts the results file and the unchanged caveat line ("8/9 for v3.1 is inside the v2 range").
 - Fix: restore 8/9 in all three places, with "(DT05 miss: cited negative without marker; DT10 not run)". The keep-v2 decision does not depend on this figure.
+
+## Re-review 2: aaabaf7..e34f489, 2026-11-29
+
+Scope: docs only (NEXT.md, reviews/T-233-v31-tuning.md; 3 lines changed). There are no 7/9 figures left. The tuning table, the amended recommendation and NEXT.md all say 8/9 with DT05 as the one miss. That matches `eval/results/t233/v31k6/T4.jsonl` and report.json (dev `with_marker` 8 of 9), and it agrees with the caveat line. The keep-v2 decision and the v3.2 requirements are unchanged.
+
+**Verdict: PASS.** C1 and the count error are both resolved. Suite on the unchanged code: 1784 passed, 1 skipped, 11 xfailed, 0 failed.
