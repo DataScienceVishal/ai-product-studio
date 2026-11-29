@@ -11,6 +11,7 @@ eval/results/t229/<tag>/. `report` scores them offline with the unchanged eval/s
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -54,6 +55,26 @@ def plan(ctx: R.Context, demo_per_pack: int) -> list[R.Item]:
     return R._draft_items(qs)
 
 
+def override_passages(dr, k: int) -> None:
+    """Make the drafter show k passages. `Limits()` captures its default at import, so the class is rebuilt as a real
+    dataclass (a bare subclass keeps the parent's generated __init__ and silently stays at 6: the T-229 "k=8" bug)."""
+    dr.APP_PASSAGES = k
+    base = dr.Limits
+
+    @dataclasses.dataclass
+    class Limits(base):
+        passages: int = k
+    dr.Limits = Limits
+
+
+def check_passage_counts(rows: list[dict], k: int) -> None:
+    """Every drafted row must have shown exactly k passages, or the run is not the configuration it claims to be."""
+    bad = {r["item"]: len(r["result"].get("retrieved_ids", [])) for r in rows
+           if "error" not in r["result"] and len(r["result"].get("retrieved_ids", [])) != k}
+    if bad:
+        raise AssertionError(f"tune_v2: passage count != k={k} on {len(bad)} rows: {bad}")
+
+
 def cmd_run(a) -> int:
     from sqlalchemy import select
     from app.config import Settings
@@ -76,11 +97,7 @@ def cmd_run(a) -> int:
         return 4
     # process-local configuration only
     dr.DRAFT_SPEC = dr.DRAFT_SPECS[a.spec]
-    dr.APP_PASSAGES = a.k
-
-    class Limits(dr.Limits):          # Limits() is built with defaults captured at import, so rebuild it for this k
-        passages: int = a.k
-    dr.Limits = Limits
+    override_passages(dr, a.k)
     ledger = TaskCapLedger(R.LIVE_LEDGER, load_budget_config(), dry_run=False)
     TaskCapLedger.baseline = _baseline(ledger)
     provider = R.build_live_provider()
@@ -95,6 +112,7 @@ def cmd_run(a) -> int:
     done = {json.loads(l)["item"] for l in path.read_text().splitlines() if l.strip()}
     provider.cacheable = False
     res = R._run_plan(PHASE, ctx, items, path, done, True, True)
+    check_passage_counts(_rows(a.tag), a.k)
     res.update(tag=a.tag, spec=a.spec, k=a.k, spent_this_task_usd=round(ledger.spent() - ledger.baseline, 4))
     (ctx.results_dir / "run_summary.json").write_text(json.dumps(res, indent=2) + "\n")
     print(json.dumps(res, indent=2))

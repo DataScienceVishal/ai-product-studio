@@ -552,7 +552,7 @@
     "rows": 19,
     "tag": "v2a_k6"
   },
-  "v2a_k8": {
+  "v2a_k6_rep2": {
     "all": {
       "a4_claims": 115,
       "a4_uncited": 0,
@@ -615,6 +615,6 @@
       "draft:S12-grounds-hallowby-town:3:p0"
     ],
     "rows": 19,
-    "tag": "v2a_k8"
+    "tag": "v2a_k6_rep2"
   }
 }

@@ -83,3 +83,14 @@ def test_default_draft_path_still_records_v1(client, app, db):
     pid, rid = confirmed_pack(client, app)
     draft_now(client, app, pid)
     assert db.scalars(select(Draft).where(Draft.requirement_id == rid)).first().prompt_version == "v1"
+
+
+def test_fit_to_limit_keeps_trailing_needs_firm_input_marker():
+    """v2-style answer: cited sentences, then a trailing gap marker. Shortening must not drop the marker."""
+    from app.tender.draft import _GAP, count_words, fit_to_limit
+    answer = ("We hold ISO 9001 certification [E-1]. We clean daily [E-2]. Supervisors inspect weekly [E-3]. "
+              "Records are kept for a year [E-4]. [NEEDS FIRM INPUT: Gold membership number]")
+    out = fit_to_limit(answer, 14)
+    assert _GAP.search(out), out
+    assert count_words(out) <= 14
+    assert out.rstrip().endswith("]")

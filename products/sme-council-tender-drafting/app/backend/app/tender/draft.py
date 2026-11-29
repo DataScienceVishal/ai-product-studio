@@ -161,12 +161,17 @@ def split_sentences(text_: str) -> list[str]:
 
 
 def fit_to_limit(answer: str, limit: int) -> str:
-    """Drop trailing sentences until the answer is at or under `limit` words (a single oversize sentence is cut)."""
+    """Drop trailing sentences (but not a final [NEEDS FIRM INPUT] sentence) until the answer is at or under `limit` words (a single oversize sentence is cut)."""
     sentences = split_sentences(answer)
-    while sentences and count_words(" ".join(sentences)) > limit:
+    keep = sentences.pop() if len(sentences) > 1 and _GAP.search(sentences[-1]) else None   # v2 ends with its gap marker: keep it
+    if keep is not None and count_words(keep) > limit:
+        sentences.append(keep)
+        keep = None
+    tail = [keep] if keep else []
+    while sentences and count_words(" ".join(sentences + tail)) > limit:
         sentences.pop()
-    if sentences:
-        return " ".join(sentences)
+    if sentences + tail:
+        return " ".join(sentences + tail)
     words = answer.split()
     cut = []
     for w in words:
