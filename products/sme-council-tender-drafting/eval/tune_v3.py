@@ -1,7 +1,7 @@
 """T-233 prompt-v3 tuning driver. Reuses eval.tune_v2 (same execution path, items and scorer) with its own ledger phase (T4, group
 tuning_v3, cap $0.45), its own baseline and results directory.
 
-    python -m eval.tune_v3 run --tag v3k6 [--spec v3] [--k 6] [--no-check]
+    python -m eval.tune_v3 run --tag v3k6 [--spec v3|v3.1] [--k 6] [--no-check]
     python -m eval.tune_v3 report TAG [TAG ...]
 
 Items: the 3 demo packs (S04, S08, S12; 3 questions each) and the dev traps DT01-DT10 ONLY. Never S01/S05/S09 or TR01-TR30.
@@ -20,7 +20,6 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "results" / "t233"
 TASK_CAP_USD = 0.45
 PHASE = "T4"
-SOFT_STOP_USD = 0.40            # do not start another replicate when spend this task is at or above this
 
 
 def configure() -> None:
@@ -57,7 +56,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--tag", required=True)
-    r.add_argument("--spec", choices=("v2", "v3"), default="v3")
+    r.add_argument("--spec", choices=("v2", "v3", "v3.1"), default="v3")
     r.add_argument("--k", type=int, default=6)
     r.add_argument("--no-check", action="store_true")
     r.add_argument("--demo-per-pack", type=int, default=3)

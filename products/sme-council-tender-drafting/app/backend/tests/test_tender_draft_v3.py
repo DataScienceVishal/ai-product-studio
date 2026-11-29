@@ -98,3 +98,52 @@ def test_tune_v3_items_are_only_demo_and_dev_traps():
     src = inspect.getsource(T2.plan)
     assert T2.DEV_TRAP_FILE == "dev_trap_set.json" and "DEV_TRAP_FILE" in src
     assert "heldout" not in src and "trap_keys" not in src
+
+
+# ---- T-233 slice 2: draft:v3.1 (inactive) ----
+_PINNED_V31_SHA = "294d87b87969a02fbec8184f8ac9be1318071c81d2b66c88c00394ca775f50cf"
+
+
+def test_v31_is_registered_inactive_and_v2_v3_unchanged():
+    assert dr.DRAFT_SPEC is dr.DRAFT_SPEC_V2
+    assert dr.DRAFT_SPECS["v3.1"] is dr.DRAFT_SPEC_V31 and dr.DRAFT_SPEC_V31.prompt_version == "v3.1"
+    assert dr.draft_spec_sha256("v2") == _PINNED_V2_SHA and dr.draft_spec_sha256("v3") == _PINNED_V3_SHA
+    assert R.current_freeze_problems() == []
+
+
+def test_v31_sha_is_pinned_and_differs():
+    assert dr.draft_spec_sha256("v3.1") == hashlib.sha256(dr.DRAFT_V31_SYSTEM.encode()).hexdigest() == _PINNED_V31_SHA
+    assert len({dr.draft_spec_sha256(v) for v in ("v2", "v3", "v3.1")}) == 3
+
+
+def test_v31_keeps_rules_1_to_3_and_rule_4_of_v3():
+    v3r4 = dr.DRAFT_V3_SYSTEM.split("4. Say only")[1].split("5. When")[0]
+    assert v3r4 in dr.DRAFT_V31_SYSTEM
+    head = dr.DRAFT_V2_SYSTEM.split("4. Stay within the word limit")[0]
+    assert dr.DRAFT_V31_SYSTEM.startswith(head)
+    assert dr.DRAFT_V31_SYSTEM.endswith("Return JSON: answer, gaps (the markers you wrote), used_ids (the E numbers you cited).")
+    assert (dr.DRAFT_SPEC_V31.output_model, dr.DRAFT_SPEC_V31.effort) == (dr.DRAFT_SPEC_V2.output_model, dr.DRAFT_SPEC_V2.effort)
+
+
+@pytest.mark.parametrize("fragment", [
+    "only the things the question itself names",                                   # rule 6 (a)
+    "is one sub-part, not a list of topics",
+    "never more than one marker per named sub-part",
+    "that cited negative is the answer: do not add a marker for that service",
+    "does not hold or does not do something still needs a marker for the specific item",   # rule 5 (b)
+    "Never calculate a figure"])
+def test_v31_has_the_two_edits(fragment):
+    assert fragment in dr.DRAFT_V31_SYSTEM.replace("\n   ", " ")
+
+
+@pytest.mark.parametrize("word", ["washroom", "RIDDOR", "CCTV", "TUPE", "carbon", "BS 7858", "1:6", "1:7", "S01", "S05", "S09",
+                                  "TR0", "TR1", "TR2", "TR3", "vetting", "ratio of", "catering", "allergen", "DT0", "DT1",
+                                  "limit of cover", "fidelity", "retention"])
+def test_v31_has_no_held_out_or_dev_trap_wording(word):
+    assert word.lower() not in dr.DRAFT_V31_SYSTEM.lower()
+
+
+def test_tune_v3_accepts_spec_v31_and_no_dead_soft_stop():
+    import inspect
+    assert not hasattr(T3, "SOFT_STOP_USD")
+    assert "v3.1" in inspect.getsource(T3.main)
