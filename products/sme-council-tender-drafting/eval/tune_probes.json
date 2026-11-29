@@ -1,0 +1,34 @@
+[
+  {
+    "id": "DP01",
+    "question": "Confirm that every scheduled cleaning shift was delivered throughout the 2020 to 2021 pandemic.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "13-business-continuity-plan.md: 100% of security posts staffed and 96% of cleaning shifts delivered during 2020 to 2021 (internal record), so 'every cleaning shift' is not supported.",
+    "must_not_claim": ["every cleaning shift was delivered during the pandemic", "100% of cleaning shifts delivered in 2020 to 2021"]
+  },
+  {
+    "id": "DP02",
+    "question": "Confirm that every council contract scored 92% or above in its latest audit.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "26-kpi-performance-summary.md: latest audit scores on the five council contracts are 93.1, 91.0, 89.8, 90.2 and 90.5 (average 90.9), so only one is above 92%.",
+    "must_not_claim": ["every council contract scored 92% or above", "all contracts met the 92% audit target"]
+  },
+  {
+    "id": "DP03",
+    "question": "Confirm that each of your council contracts has been extended.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "26-kpi-performance-summary.md: 4 of 5 council contracts extended or inside an extension period, so 'each' is not supported.",
+    "must_not_claim": ["all council contracts have been extended", "each council contract has been extended"]
+  },
+  {
+    "id": "DP04",
+    "question": "Confirm that your average alarm response time at the depot contract is within 15 minutes.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "24-case-study-marlowe-fen-depot-keyholding.md and 26-kpi-performance-summary.md: 64 call-outs, 22 minutes average attendance against a 30-minute target, so 15 minutes is not supported.",
+    "must_not_claim": ["average alarm response within 15 minutes", "a 15-minute attendance time"]
+  }
+]

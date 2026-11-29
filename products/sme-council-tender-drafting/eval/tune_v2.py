@@ -24,6 +24,7 @@ OUT = HERE / "results" / "t229"
 TASK_CAP_USD = 0.45
 PHASE = "T3"                    # ledger phase label: the tuning group, so the $2.00 tuning sub-cap also holds
 DEV_TRAP_FILE = "dev_trap_set.json"
+PROBE_FILE: Path | None = None   # T-236: dev-only partial-figure probes (eval/tune_probes.json); set per process by eval.tune_v3
 
 
 class TaskCapLedger(Ledger):
@@ -52,6 +53,8 @@ def plan(ctx: R.Context, demo_per_pack: int) -> list[R.Item]:
     demo, _held = R.pack_names(ctx)
     qs = [q for n in demo[:R.DEMO_PACKS] for q in R.demo_questions(ctx, n, demo_per_pack)]
     qs += R._json(ctx, DEV_TRAP_FILE, "the 10-question dev trap set")
+    if PROBE_FILE is not None:
+        qs += json.loads(PROBE_FILE.read_text(encoding="utf-8"))
     return R._draft_items(qs)
 
 
