@@ -253,7 +253,7 @@ def names_in_quote(span: str, quote: str) -> bool:
 def sentence_spans(text: str) -> list[tuple[int, int]]:
     """(start, end) of each sentence in `text`. A [NEEDS FIRM INPUT: ...] marker stays whole, and a citation that follows a
     full stop stays with the sentence before it."""
-    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?])\s+", text)] + [len(text) + 1]
+    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?])(?:\s+|(?=\[E-))", text)] + [len(text) + 1]
     segs: list[list[int]] = []
     for a, b in zip(cuts, cuts[1:]):
         b = min(b, len(text))

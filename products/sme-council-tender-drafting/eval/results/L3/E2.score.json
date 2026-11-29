@@ -17,20 +17,14 @@
     "retrieved_outside_live": []
   },
   "A4": {
-    "score": 0.9978494623655914,
-    "claims": 465,
-    "resolved": 464,
+    "score": 1.0,
+    "claims": 499,
+    "resolved": 499,
     "pass": true,
     "gap_exempt": 18,
-    "gap_exempt_share": 0.037267080745341616,
+    "gap_exempt_share": 0.03481624758220503,
     "bar": 0.95,
-    "failures": [
-      {
-        "draft": "S09-grounds-brackenholt-town:3.1",
-        "claim": "We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc.",
-        "reason": "no citation"
-      }
-    ],
+    "failures": [],
     "gap_exempt_sentences": [
       "[NEEDS FIRM INPUT: detailed shift patterns and roster (hours, start/finish times) for Civic Centre, Register Office wing, Library and Depot]",
       "[NEEDS FIRM INPUT: specification of the day porter service (duties, hours of coverage, frequency of visits) for the Civic Centre, Register Office wing, Library and Depot]",
@@ -65,7 +59,7 @@
     "status": "PENDING human review",
     "bar": 0.9,
     "seed": 20261127,
-    "population_cited_claims": 464,
+    "population_cited_claims": 499,
     "sheet_rows_A5": 100,
     "sheet_rows_gap_exempt_A6c_only": 18,
     "sheet": "eval/results/L3/E2.review_sheet.csv"
