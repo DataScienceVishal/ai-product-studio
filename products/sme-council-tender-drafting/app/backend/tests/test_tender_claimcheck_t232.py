@@ -132,17 +132,12 @@ def test_probe_name_with_one_non_generic_word_is_caught():
 
 
 # ---- probe 5: split_sentences ----
-@pytest.mark.xfail(raises=AssertionError, strict=True, reason="known defect, fix under a dated amendment: split only on full stop plus whitespace, so a "
-                   "cite glued to the stop ('.[E-4]') merges sentences into one (T-229 L3E2 caveat)")
 def test_probe_split_sentences_glued_cite_merges_today():
     """Desired: three sentences, each ending in its own cite (whitespace between stop and cite is not part of the contract)."""
     out = dr.split_sentences("We audit monthly.[E-4] We train staff yearly.[E-8] We hold CHAS.[E-3]")
     assert len(out) == 3 and [_cite.cited_ids(x) for x in out] == [[4], [8], [3]], out
 
 
-@pytest.mark.xfail(raises=AssertionError, strict=True,
-                   reason="known escape, fix under a dated amendment: sentence_spans shares the split, so with glued cites a claim "
-                   "on sentence 1 borrows the [E-3] of sentence 2 and passes rule 5 as supported")
 def test_probe_glued_cite_borrowed_in_sentence_spans_escapes_today():
     """Known escape, fix under a dated amendment. The claim cites [E-3] in the model's list but its own sentence carries [E-4]."""
     d = "We hold ISO 27001.[E-4] We audit monthly.[E-3]"
@@ -151,8 +146,6 @@ def test_probe_glued_cite_borrowed_in_sentence_spans_escapes_today():
     assert blocked(out), [(c.verdict, c.reason) for c in out]
 
 
-@pytest.mark.xfail(raises=AssertionError, strict=True, reason="known defect, fix under a dated amendment: 'etc.' is in _ABBREV but only joins a lower-case "
-                   "next word; 'etc. Act 1974' starts upper-case so the sentence is cut mid-title (T-229 L3E2, S09:3.1)")
 def test_probe_split_sentences_etc_mid_sentence_cut_today():
     """Desired: one sentence for 'Health and Safety at Work etc. Act 1974. [E-6]'."""
     out = dr.split_sentences("We comply with the Health and Safety at Work etc. Act 1974. [E-6] We audit monthly. [E-4]")
@@ -163,3 +156,58 @@ def test_split_sentences_baseline_spaced_cite_and_lowercase_etc():
     """Control: the shapes the splitter does handle today."""
     assert dr.split_sentences("We audit monthly. [E-4] We hold CHAS. [E-3]") == ["We audit monthly. [E-4]", "We hold CHAS. [E-3]"]
     assert dr.split_sentences("Chemicals, PPE etc. and training are covered. [E-3]") == ["Chemicals, PPE etc. and training are covered. [E-3]"]
+
+
+# ---- T-235 slice 1: sentence-split edge cases ----
+def test_split_glued_multi_id_cite():
+    out = dr.split_sentences("We audit monthly.[E-1,E-2] We hold CHAS.[E-3]")
+    assert [_cite.cited_ids(x) for x in out] == [[1, 2], [3]], out
+
+
+def test_split_glued_cite_then_marker_line_stays_whole():
+    out = dr.split_sentences("We audit monthly.[E-1] [NEEDS FIRM INPUT: turnover figure. Please supply.] We hold CHAS.[E-3]")
+    assert len(out) == 2 and _cite.cited_ids(out[0]) == [1], out   # same shape as the spaced-cite form (marker leads the next sentence)
+    assert out[1].startswith("[NEEDS FIRM INPUT: turnover figure. Please supply.]") and _cite.cited_ids(out[1]) == [3], out
+
+
+def test_split_marker_only_line_after_glued_cite_not_merged_into_cite():
+    out = dr.split_sentences("We hold CHAS.[E-3]\n[NEEDS FIRM INPUT: insurance limit]")
+    assert len(out) == 2 and _cite.cited_ids(out[0]) == [3], out
+
+
+def test_split_etc_followed_by_legal_title_words():
+    for title in ("Act 1974", "Regulations 2015", "Order 2005"):
+        out = dr.split_sentences(f"We follow the rules etc. {title}. [E-6] We audit. [E-4]")
+        assert len(out) == 2 and title in out[0], out
+
+
+def test_split_etc_followed_by_other_capital_still_splits():
+    assert len(dr.split_sentences("We supply PPE etc. Staff are trained. [E-2]")) == 2
+
+
+def test_split_controls_unchanged():
+    assert dr.split_sentences("We audit monthly. [E-4] We hold CHAS. [E-3]") == ["We audit monthly. [E-4]", "We hold CHAS. [E-3]"]
+    assert dr.split_sentences("Chemicals, PPE etc. and training are covered. [E-3]") == ["Chemicals, PPE etc. and training are covered. [E-3]"]
+    assert dr.split_sentences("Costs are 3.5% (e.g. PPE). [E-1]") == ["Costs are 3.5% (e.g. PPE). [E-1]"]
+
+
+def test_sentence_spans_glued_multi_id_cite_keeps_cite_with_its_sentence():
+    d = "We audit monthly.[E-1,E-2] We hold CHAS.[E-3]"
+    spans = cc.sentence_spans(d)
+    assert [d[a:b] for a, b in spans] == ["We audit monthly.[E-1,E-2]", "We hold CHAS.[E-3]"]
+
+
+def test_t235_review_spaced_glued_cite_splits():
+    """Review nit: '.[ E-4]' (space inside the bracket) splits like '.[E-4]'."""
+    from app.tender.draft import split_sentences
+    from app.tender.claimcheck import sentence_spans
+    text = "We clean daily.[ E-4] We audit weekly.[E-5]"
+    assert len(split_sentences(text)) == 2
+    assert len(sentence_spans(text)) == 2
+
+
+def test_t235_review_etc_before_capitalised_non_title_still_splits():
+    """Review nit: 'etc. Order forms are kept' is two sentences; only a title followed by a year or '(' joins."""
+    from app.tender.draft import split_sentences
+    assert len(split_sentences("We supply PPE etc. Order forms are kept on site.")) == 2
+    assert len(split_sentences("We follow the Health and Safety at Work etc. Act 1974. [E-6]")) == 1

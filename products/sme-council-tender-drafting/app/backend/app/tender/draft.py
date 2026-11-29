@@ -186,10 +186,15 @@ _ABBREV = re.compile(r"(?:\b(?:Ltd|Plc|Inc|Co|Corp|No|Nos|Mr|Mrs|Ms|Dr|St|Ref|Ap
 _EXAMPLE = re.compile(r"\b(?:e\.g|eg|i\.e)\.$", re.I)  # "e.g. PPE", "eg. Ofsted": the word after it is never a new sentence (T-229)
 
 
+_ETC_TITLE = re.compile(r"(?:Act|Acts|Regulations|Order|Orders)\b(?=\s*(?:\d{4}|\())")  # "Work etc. Act 1974": a legal title, not a new sentence (T-235)
+_ETC_END = re.compile(r"\betc\.$", re.I)
+SENT_BREAK = r"(?<=[.!?])(?:\s+|(?=\[\s*E-))"   # a stop then whitespace, or then a glued cite ".[E-4]" (T-235)
+
+
 def split_sentences(text_: str) -> list[str]:
     """Sentences, keeping a trailing [E-n] with its sentence and a [NEEDS FIRM INPUT: ...] marker whole."""
     out: list[str] = []
-    for seg in re.split(r"(?<=[.!?])\s+", text_.strip()):
+    for seg in re.split(SENT_BREAK, text_.strip()):
         if not seg:
             continue
         if out and out[-1].count("[") > out[-1].count("]"):  # inside a [NEEDS FIRM INPUT: ...] marker
@@ -199,6 +204,9 @@ def split_sentences(text_: str) -> list[str]:
             out[-1] += " " + seg
             continue
         if out and _ABBREV.search(out[-1]) and seg[:1].isalnum() and not seg[:1].isupper():  # "Ltd. and", "e.g. cleaning" (T-189 nit 10)
+            out[-1] += " " + seg
+            continue
+        if out and _ETC_END.search(out[-1]) and _ETC_TITLE.match(seg):  # "Safety at Work etc. Act 1974"
             out[-1] += " " + seg
             continue
         lead = _cite.LEAD.match(seg)
