@@ -624,3 +624,6 @@ The T-92 builder committed on local main instead of its branch (two builders sha
 ## 2026-11-28 run d790 (T-226)
 - Reviewer CHANGES on T-226: the containment dedupe ignored refs, so prefix rows with different refs (Q1/Q2, 3.1/3.2) merged and, on S04 replays, the clean "3.x" ref was dropped in favour of "PPC/2027/... Declaration 3.x". Builder added a ref guard (blank, equal, or short ref as a whole token in the long ref; "3.1" never matches "3.10") and keeps the shorter clean ref. Accepted the builder's narrowing (ref-in-text only when the short row's own text lacks its ref) since it errs toward a duplicate, not a lost row. Re-review PASS; merged to main.
 - Live re-run of the v2 extract rows deferred to the next run so it is not cut off mid-phase at hand-off (spend within the Q-19 tuning cap, already approved).
+
+## 2026-11-29 run ec71 (T-226)
+- Archived the 10 v2 extract rows (T1 p0, T2 x9) to eval/results/archive/*-extract-v2-20261128.jsonl and re-ran them live with prompt v3: about $0.15 of real spend; tuning total settled $0.916 of the $2.00 Q-19 tuning cap. Question counts stable and pricing lines gone: S04 9 every pass (v2 15), S08 10 (v2 20-21), S12 11. Mandatory counts swing (S08 17/22/18, S12 9/16/16): qa scoring against rebuilt throwaway keys (reviews/T2-extract-v3-analysis.md).
