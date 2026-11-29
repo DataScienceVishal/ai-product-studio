@@ -677,3 +677,6 @@ The T-92 builder committed on local main instead of its branch (two builders sha
 
 ## 2026-11-29T14:15Z run 80a5: T-233 keep draft:v2, do not freeze v3.1
 v3.1 removed v3's over-marking (flag rate 0.049 vs v2 0.050) but showed no measured gain over v2 (dev markers 8/9 vs 8/10, inside noise), and its rule 6 sentence "a cited negative is the answer: no marker" contradicts rules 2/5 and the frozen A8 gate (reviewer CHANGES). tuning_v3 is spent ($0.0165 left). v3.1 stays inactive as a record; a v3.2 is queued as T-234 and needs a new budget line. Reversible.
+
+## 2026-11-29T14:38Z run 2b8e: T-231(2) re-record demo fixtures on draft:v2 now
+v3/v3.1 were not adopted (T-233) and v3.2 has no budget (T-234), so v2 is the demo prompt for the foreseeable future and the old 'wait for v3' reason (12:24Z entry) no longer holds. Spent $0.204 of recording_l3 ($1.45) inside the approved Q-19 $6.00; total now $3.80. Ledger tests rewritten for the post-recording state (reviewer flagged the stale assertion). The demo stays closed on A6c/A8; fixtures only make the offline demo match the frozen L3 config.
