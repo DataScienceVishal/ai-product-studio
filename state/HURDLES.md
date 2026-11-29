@@ -72,6 +72,7 @@ Two builders working in the same clone switch branches under each other, so comm
 - 2026-11-28T19:31Z desk-a41f: the 19:30 Desk prompt still lacks the line. Committed straight to main again (session branch kept level).
 - 2026-11-29T08:01Z desk-c4c2: the 08:00 Desk prompt still lacks the line. Committed straight to main again (session branch kept level).
 - 2026-11-29T15:02Z desk-c155: the 15:00 Desk prompt still lacks the line. Committed straight to main again (session branch kept level).
+- 2026-11-29T19:31Z desk-01cd: the 19:30 Desk prompt still lacks the line. Committed straight to main again (session branch kept level).
 
 - 2026-11-27T12:40Z run e288 (studio process): a builder subagent left the main checkout on its product branch, so two state commits landed on `p/_starter/T-177` and one cherry-pick carried an unreviewed `main.bicep` edit to main (c0e4655). Fixed without rewriting history: reverted that file on main in the next commit, main's product tree is identical to before. Fix going forward: brief builders and reviewers to use a separate `git worktree` and never switch branches in the main checkout; Studio Lead checks `git branch --show-current` before committing state.
 

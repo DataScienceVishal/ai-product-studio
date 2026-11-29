@@ -1,0 +1,23 @@
+🧪 <b>Studio update</b> · Sun 29 Nov, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $19–24 of $80 used
+
+<b>✨ What's new</b>
+• Fact-checker's backup rules now catch all 8 known misses
+• e.g. claiming a certificate the source says the firm lacks
+• All planted errors still caught; false alarms 6% → 8% (limit 15%)
+
+<b>🙋 Need your call</b>
+<b>1. Who checks 120 draft claims against their sources?</b>
+A You spot-check 20, ~15 min ⭐ · B You check all 120 · C Studio alone
+<i>Studio's check is done. No reply → A at 20:05.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>⚠️ One problem</b>
+• Demo still not ready: drafts add unstated reasons, don't flag all gaps
+
+<b>📌 Also</b>
+• Still yours: delete the old Azure key and its GitHub copy
+
+<b>🧭 Next</b>
+• Testing a new drafting prompt for both faults (≤$0.25, inside your $6)
