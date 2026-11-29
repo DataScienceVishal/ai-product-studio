@@ -1,3 +1,14 @@
+# STATUS (T-229 step 1, scorer amendment, branch p/sme-council-tender-drafting/T-229-scorer; no live call, no spend; NOT merged)
+
+- `eval/score.py` A4: citations via `app.tender.cite` (multi-id brackets count; every id must still resolve); heading lines dropped before splitting (`_is_heading`: a non-blank line follows, not a bullet, no terminal `. ! ? : ;`, no cite, no marker, <= 14 words); marker-only lines (`_prepare_lines`) always exempt. App `split_sentences`: `eg.`/`e.g.`/`i.e.` never end a sentence (also before a capital). `draft._CITE` removed (nothing else used it).
+- Dated EVAL.md amendment (2026-11-29, T-229 step 1): applies only to the next run under a new freeze; recorded L2 A4 0.816 stands. Frozen config rows and prompt SHAs untouched. Freeze gate `current_freeze_problems()` still returns only `["row 'Retrieval': APP_PASSAGES=8 but the code has 6"]` (the T-230 known row, cleared at the refreeze).
+- Informational replay of L2 E2 drafts through the new scorer: A4 0.874 (438/501, 55 exempt), still FAIL vs 0.95; reviews/T-229-scorer-amendment.md. Not a result.
+- Tests: tests/test_tender_score_t229.py (new). Full backend suite on the final tree (fresh Postgres 16, python3.13 venv, Azure env unset): **1629 passed, 1 skipped, 0 failed**.
+- Heading rule caveat: a hard-wrapped prose line with no punctuation and under 15 words followed by another line would be dropped as a heading; LLM drafts do not hard-wrap.
+- Next: prompt v2, refreeze (Retrieval row), new scored run.
+
+---
+
 # STATUS (T-230 claim-checker false flags, branch p/sme-council-tender-drafting/T-230-checker; no live call, no spend)
 
 - Rule side only; prompts and prompt SHAs untouched. `app/tender/claimcheck.py`: rule 2 normalises both sides and accepts ellipsis-joined quotes (fragments of 3+ words, in order); rule 3 checks figures, codes and names against the union of the cited passages (names case-insensitive, role titles and generic headings in `GENERIC_CAPS` ignored; a figure or name in no cited passage is still unsupported); rule 5 already used `cite.py`; rule 6 skips sentences that hold a supported claim and, for cited sentences, fires only when the model made no claim about them. `CheckedClaim` has `model_verdict` and `model_quote` (harness rows via `asdict`; the app `claims` table and routes unchanged, no migration).
