@@ -1,6 +1,6 @@
 # A9 speed check (T-219, qa)
 
-Verdict: **PASS with caveat** for the machine part; the A9 bar as defined (user time, stopwatch) is **not yet measured**.
+Verdict: **PENDING** (stopwatch not run). Machine part 186.8 s on one 5-question pack (20.8% of 900 s); the A9 bar as defined (user time, stopwatch) is not yet measured. (Amended after reviewer CHANGES, reviews/T-219-results-review.md.)
 
 ## Definition (SPEC section 6)
 A9: "one pack from upload to reviewed draft in under 15 minutes of user time on the seed firm". Method: stopwatch.
