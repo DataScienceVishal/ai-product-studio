@@ -30,7 +30,8 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app" / "backend"))
-from app.tender.draft import _CITE, _GAP, count_words, split_sentences  # noqa: E402,F401
+from app.tender import cite as _cite  # noqa: E402
+from app.tender.draft import _GAP, count_words, split_sentences  # noqa: E402,F401
 
 SIM_THRESHOLD = 0.8
 REF_SIM_MIN = 0.5      # an equal ref also needs this much text similarity, so a wrong item with a reused number is not a match
@@ -223,7 +224,7 @@ _HYPHEN = re.compile(r"\w[-\u2010\u2011]\w")
 
 def gap_residual(sentence: str) -> str:
     """The non-connective words left of a gap sentence once the [NEEDS FIRM INPUT: ...] markers and [E-n] are removed."""
-    rest = _norm(_CITE.sub(" ", _GAP.sub(" ", sentence)))
+    rest = _norm(_cite.strip_cites(_GAP.sub(" ", sentence)))
     return " ".join(w for w in rest.split() if w not in CONNECTIVES)
 
 
@@ -237,11 +238,66 @@ def carries_other_content(sentence: str) -> bool:
     from app.tender.claimcheck import fact_triggers
     rest = gap_residual(sentence)
     words = rest.split()
-    stripped = _CITE.sub(" ", _GAP.sub(" ", sentence))
+    stripped = _cite.strip_cites(_GAP.sub(" ", sentence))
     return (any(ch.isdigit() for ch in rest) or any(w in NUMBER_WORDS or w in NEGATIONS or w in CLAIM_WORDS for w in words)
             or bool(_CODE.search(stripped)) or bool(_NEG_RAW.search(stripped)) or bool(_HYPHEN.search(stripped))
             or bool(_ACRONYM.search(stripped)) or bool(fact_triggers(sentence, 0, len(sentence)))
             or len(words) > RESIDUAL_MAX_WORDS)
+
+
+HEADING_MAX_WORDS = 14
+_BULLET = re.compile(r"^\s*(?:[-*\u2022\u2013]\s|\d+[.)]\s)")
+_TERMINAL = re.compile(r"[.!?:;]\s*$")
+
+
+# "we", "I", or "our <noun> <verb>" ("Our supervisors are ..."), plus (T-229 re-review C1) any line that opens with a
+# we/our/us/all/staff/each/every lead word or has we/us anywhere, whatever the verb ("Our team cleans schools daily").
+_FIRST_PERSON = re.compile(r"\b(?:we|i)\b|\b(?:our|my)\s+\w+(?:\s+\w+)?\s+(?:are|is|have|has|hold|holds|will|do|does|never|always|can|must)\b", re.I)
+_LEAD_WORD = re.compile(r"^\s*(?:we|our|us|all|staff|each|every)\b|\b(?:we|us)\b", re.I)
+
+
+def _claim_shaped(t: str) -> bool:
+    """A line that states a fact is never a heading, even with no full stop: first person (we, our), a digit, a number word,
+    a negation, a claim word, a lead word (we/our/us/all/staff/each/every at the start, or we/us anywhere) or an app fact
+    trigger (T-229 review C1). So "We employ 250 staff", "Our team cleans schools daily" and "Cyber Essentials Plus holder"
+    stay claims and still need their citation."""
+    from app.tender.claimcheck import fact_triggers
+    words = _norm(t).split()
+    return (bool(_FIRST_PERSON.search(t)) or bool(_LEAD_WORD.search(t)) or bool(fact_triggers(t, 0, len(t))) or any(ch.isdigit() for ch in t)
+            or any(w in NUMBER_WORDS or w in NEGATIONS or w in CLAIM_WORDS for w in words) or bool(_NEG_RAW.search(t)))
+
+
+def _is_heading(line: str, followed: bool) -> bool:
+    """T-229 amendment (fix 2): a heading is a line that heads something (a non-blank line follows), is not a bullet, has no
+    terminal punctuation (. ! ? : ;), no citation, no gap marker, no unclosed "[", at most HEADING_MAX_WORDS words, and is
+    not claim-shaped (see _claim_shaped: first person or lead word, digit, number word, negation, claim word, app fact trigger)."""
+    t = line.strip()
+    return (followed and bool(t) and not _BULLET.match(t) and not _TERMINAL.search(t) and not _cite.CITE.search(t)
+            and not _GAP.search(t) and t.count("[") <= t.count("]") and len(t.split()) <= HEADING_MAX_WORDS
+            and not _claim_shaped(t))
+
+
+def _prepare_lines(text: str) -> tuple[str, list[str]]:
+    """T-229 amendment (fixes 2 and marker rule): (text without heading lines and marker-only lines, the marker-only lines).
+    A heading line is dropped so it cannot merge with the next bullet or gap marker (split_sentences cuts only after . ! ?).
+    A marker-only line (nothing but [NEEDS FIRM INPUT: ...] marker(s), an optional bullet and trailing punctuation) is a
+    statement that the draft does not know, so it is always exempt, whatever words the marker holds. Single-line text is
+    never reduced to nothing by the heading rule (a heading must head a following line)."""
+    lines = text.splitlines()
+    keep: list[str] = []
+    markers: list[str] = []
+    for i, line in enumerate(lines):
+        followed = any(l.strip() for l in lines[i + 1:])
+        t = line.strip()
+        if _GAP.search(t) and not _cite.CITE.search(t):
+            residue = _BULLET.sub("", _GAP.sub(" ", t), count=1)
+            if not re.sub(r"[\s.,;:!?\-\u2013*\u2022]", "", residue):
+                markers.append(t)
+                continue
+        if _is_heading(line, followed):
+            continue
+        keep.append(line)
+    return "\n".join(keep), markers
 
 
 def split_claims(text: str) -> tuple[list[str], list[str]]:
@@ -251,14 +307,16 @@ def split_claims(text: str) -> tuple[list[str], list[str]]:
     A4 row for the full trigger list). A gap sentence with more content, such as "We hold 40 contracts and [NEEDS FIRM
     INPUT: insurer] cover.", stays a claim and fails A4 without a citation. A gap sentence that cites is always scored."""
     claims, exempt = [], []
-    for s in split_sentences(text):
-        if _GAP.search(s) and not _CITE.search(s):
+    body, marker_lines = _prepare_lines(text)
+    exempt += marker_lines
+    for s in split_sentences(body):
+        if _GAP.search(s) and not _cite.CITE.search(s):
             if carries_other_content(s):
                 claims.append(s)
             else:
                 exempt.append(s)
             continue
-        if not _norm(_CITE.sub(" ", _GAP.sub(" ", s))):
+        if not _norm(_cite.strip_cites(_GAP.sub(" ", s))):
             continue
         claims.append(s)
     return claims, exempt
@@ -281,7 +339,7 @@ def score_traceability(drafts: list[dict]) -> dict:
         n_sentences += len(claims) + len(exempt)
         for claim in claims:
             total += 1
-            ids = [int(n) for n in _CITE.findall(claim)]
+            ids = _cite.cited_ids(claim)
             if ids and all(n in live and n in retrieved for n in ids):
                 ok += 1
             else:
