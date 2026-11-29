@@ -15,6 +15,15 @@ from eval import ledger as L  # noqa: E402
 from eval import run as R  # noqa: E402
 from eval import tune_v3 as T3  # noqa: E402
 
+@pytest.fixture(autouse=True)
+def _restore_tune_v2_settings():
+    """T-236 (T-234 review nit): configure() mutates tune_v2 globals; put back whatever was there, not a hard-coded copy."""
+    from eval import tune_v2 as T2
+    saved = (T2.OUT, T2.PHASE, T2.TASK_CAP_USD, T2.TaskCapLedger.task_cap, T2.PROBE_FILE, T2.TaskCapLedger.baseline)
+    yield
+    T2.OUT, T2.PHASE, T2.TASK_CAP_USD, T2.TaskCapLedger.task_cap, T2.PROBE_FILE, T2.TaskCapLedger.baseline = saved
+
+
 _PINNED_V3_SHA = "201f14d387e2b42262d7cb7f8735ac99a1bafd4f30895c7c8d00b5af0c9851cc"
 _PINNED_V2_SHA = "c87c456a603a45302b2081a1d638e258aaa57f747a69ed7e084d102627013d1b"
 
@@ -82,14 +91,11 @@ def test_tune_v3_is_pointed_at_its_own_phase_cap_and_directory():
     from eval import tune_v2 as T2
     assert (T2.PHASE, T2.TASK_CAP_USD, T2.OUT.name) == ("T4", 0.45, "t233") and T2.TaskCapLedger.task_cap == 0.45
     assert "T4" not in R.LIVE_PHASES                               # the harness never runs T4 by itself
-    try:
-        T3.configure()
-        led = T2.TaskCapLedger(Path("/nonexistent/ledger.jsonl"), L.load_budget_config(), dry_run=True)
-        led.baseline = 0.0
-        with pytest.raises(L.BudgetExceeded, match="task cap"):
-            led.reserve("T4", "x", "t", 0.50)
-    finally:
-        T2.OUT, T2.PHASE, T2.TASK_CAP_USD = T2.HERE / "results" / "t229", "T3", 0.45
+    T3.configure()
+    led = T2.TaskCapLedger(Path("/nonexistent/ledger.jsonl"), L.load_budget_config(), dry_run=True)
+    led.baseline = 0.0
+    with pytest.raises(L.BudgetExceeded, match="task cap"):
+        led.reserve("T4", "x", "t", 0.50)
 
 
 def test_tune_v3_items_are_only_demo_and_dev_traps():
@@ -204,13 +210,10 @@ def test_v32_keeps_v31_structure_and_has_no_held_out_wording():
 
 def test_tune_v3_spec_v32_uses_phase_t5_group_tuning_v32_and_its_own_directory():
     from eval import tune_v2 as T2
-    try:
-        T3.configure("v3.2")
-        assert (T2.PHASE, T2.TASK_CAP_USD, T2.OUT.name) == ("T5", 0.25, "t234") and T2.TaskCapLedger.task_cap == 0.25
-        assert L.load_budget_config().group_of("T5") == "tuning_v32"
-        assert "T5" not in R.LIVE_PHASES
-        T3.configure("v3.1")
-        assert (T2.PHASE, T2.TASK_CAP_USD, T2.OUT.name) == ("T4", 0.45, "t233")
-    finally:
-        T2.OUT, T2.PHASE, T2.TASK_CAP_USD = T2.HERE / "results" / "t229", "T3", 0.45
-        T2.TaskCapLedger.task_cap = 0.45
+    T3.configure("v3.2")
+    assert (T2.PHASE, T2.TASK_CAP_USD, T2.OUT.name) == ("T5", 0.25, "t234") and T2.TaskCapLedger.task_cap == 0.25
+    assert T2.PROBE_FILE is None
+    assert L.load_budget_config().group_of("T5") == "tuning_v32"
+    assert "T5" not in R.LIVE_PHASES
+    T3.configure("v3.1")
+    assert (T2.PHASE, T2.TASK_CAP_USD, T2.OUT.name) == ("T4", 0.45, "t233")

@@ -183,7 +183,30 @@ DRAFT_V32_SYSTEM = DRAFT_V2_SYSTEM.replace(
     _V2_TAIL, _V32_R4 + _V32_R5 + _V32_R6 + "7. Stay within the word limit if one is given.")
 DRAFT_SPEC_V32 = TaskSpec("draft", "v3.2", DRAFT_V32_SYSTEM, DraftOutput, 4000, "low")
 
-DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32}
+# draft:v3.3 (T-236): a REWRITE of the v3.2 rules (not an append), INACTIVE. v3.2 failed its direct partial-figure probe (DT10) and
+# over-marked DT05; its rule 4/5 additions restated v2 text. Here: rule 4 = one short no-added-purpose/mechanism/absolute rule (the
+# only statement of it after v2 rule 3), rule 5 = one marker per NAMED sub-part (placed before the figure rule), rule 6 = an explicit
+# compare-the-figures procedure. Generic wording only (tuning sees demo packs, DT01-DT10 and the DP probes).
+_V33_RULES = (
+    "4. Say only what the cited passage says: find the words that support a sentence before you write it. Do not explain how or why "
+    "something is done, or add a benefit, mechanism or absolute (\"always\", \"all\", \"ensures\"), unless the passage does. A short, "
+    "plain, cited sentence is better than a fuller one that adds anything.\n\n"
+    "5. The sub-parts of a question are only the things it names (each thing, figure, period, role or document it lists); "
+    "\"Describe your X service\" is one sub-part, and you must not invent others. Answer each named sub-part from the passages. For a "
+    "named sub-part they do not cover, write exactly ONE [NEEDS FIRM INPUT: ...] marker for it: never two for the same sub-part, "
+    "and none for a topic the question does not name. If a passage says the firm does not do or hold the thing, state that "
+    "cited negative, then add the one marker for the item asked.\n\n"
+    "6. Compare the figures before you write any answer that gives a figure, level, count, percentage, period, certificate or "
+    "commitment. First note what the question asks for, including its scope (everyone, every site, 100%, a named level, a period). "
+    "Then find what the passage gives. If the passage's figure is smaller, older, partial or for a different scope, write what "
+    "the passage gives with its citation, and add a [NEEDS FIRM INPUT: ...] marker for the part that is missing. Never say the "
+    "passage's figure meets the asked one, and never calculate a figure (ratio, total, difference or percentage) that no passage "
+    "states.\n\n"
+)
+DRAFT_V33_SYSTEM = DRAFT_V2_SYSTEM.replace(_V2_TAIL, _V33_RULES + "7. Stay within the word limit if one is given.")
+DRAFT_SPEC_V33 = TaskSpec("draft", "v3.3", DRAFT_V33_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33}
 
 
 def draft_spec_sha256(version: str) -> str:
