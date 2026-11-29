@@ -51,3 +51,60 @@ The design is sound. The gate is shared by `main` and `run_phase`, a missing row
 - `main` and `run_phase` call the same `current_freeze_problems()`, and an unreadable EVAL.md returns a problem, not `[]`. Non-gated, non-live phases (`config`, `retrieval` with `--live`) still exit 3, as before.
 - T1-T3 (live and dry) and the default `retrieval` path (`--prf current` calls `retrieval_diagnostic` exactly as before, and still writes `retrieval.json`) are unchanged. The existing tests all pass.
 - `PRF_ENABLED` is read only at `app/tender/evidence.py:170`, at call time, and nothing caches it. Toggling the module global inside `try/finally` in a single CLI process affects only the retrieval scoring. No model call is made.
+
+---
+
+# Re-review: head 452c8db (code in 3805b9e), 2026-11-29
+
+## Verdict: PASS
+
+I checked out 452c8db in its own worktree, used my own Postgres DB `review_t219b`, and ran with the Azure env unset. The main checkout was not touched.
+
+## Evidence
+
+- **Full backend suite** (`tests/`, Python 3.13): **1497 passed, 1 skipped, 0 failed, exit 0.** This matches the builder's report.
+- **The gate on the branch's EVAL.md:** `freeze_problems(EVAL_MD.read_text())` returns `[]`, and so does `current_freeze_problems()`. Every token matches `run_configuration()` (the same data as `python -m eval.run config`):
+  - prompt hashes: extract:v3 e67f2d11..., draft:v1 b5ac0b81..., draft:v1-shorten cfbf44c2..., claimcheck:v2 cdfda564...
+  - efforts and caps: low/6000, low/4000, low/1500, low/6000
+  - TOP_K 8, PER_DOC 3, APP_PASSAGES 8, RETRIEVAL_FLOOR 0.0, PRF_ENABLED False, RM3 10/10/0.5
+  - CHUNK_PAGES 5, OVERLAP_PAGES 1
+- **The PRF decision is supported by the data.** `eval/heldout_retrieval_labels.json` has sha256 3d004fc3..., which equals `labels_sha256` in `eval/results/retrieval_heldout.json`. In that file:
+  - PRF on: recall 0.748, primary hit 0.942, all-primaries 0.808
+  - PRF off: recall 0.738, primary hit 0.962, all-primaries 0.885
+  - 52 questions scored.
+
+  The pre-agreed rule switches PRF off if held-out recall or primary hit is lower with it on. Primary hit is lower, so `False` is correct. EVAL.md, the DESIGN 4.2 decision and the amendment line all quote the same numbers.
+
+## Each earlier item, with a mutation test
+
+I made each change to the code below, ran `test_tender_eval.py` and `test_tender_retrieval_eval.py`, and reverted.
+
+| Item | Mutation | Result |
+|---|---|---|
+| 1. TBD in lower or mixed case | `upper() != "TBD"` exemption put back and the row scan made case-sensitive | killed: `...mismatch_is_reported[PRF_ENABLED1]` and `[extract:v3_1]` fail |
+| 2a. Duplicate row label | duplicate-row problem dropped | killed: `[more than once1]` |
+| 2b. Duplicate key in a cell | duplicate-token problem dropped | killed: `[more than once0]` |
+| 3a. PRF flag not toggled | `ev.PRF_ENABLED = flag` replaced by `pass` | killed: 3 tests fail |
+| 3b. Flag not restored on exception | `finally` replaced by a restore after the loop | killed: `...off_block_raises[True]` fails |
+| Real gate | `current_freeze_problems` always returns `[]` | killed: `test_main_refuses_live_e1_against_an_unfrozen_eval_md_with_the_real_gate` fails |
+| `--prf` without `--labels` | `--out` check removed | killed: `test_main_prf_without_labels_needs_out...` fails |
+
+Other fixes:
+- Row lookup now uses the exact label (`rows.get(label)`), so the prefix issue is gone.
+- The gate now also covers TOP_K, PER_DOC, APP_PASSAGES and the three RM3 parameters, each with a mismatch test.
+- The refusal message no longer claims "committed". It now says "commit it before a scored run".
+
+## Does the autouse fixture mask a real failure? No.
+
+`_gate_closed_by_default` applies to the whole of `test_tender_eval.py`. It replaces `current_freeze_problems` with a gate that refuses, so it can only make tests stricter.
+
+The real gate is still tested in three ways:
+1. `test_the_committed_eval_md_passes_the_freeze_gate` calls `freeze_problems` on the real file and calls `_REAL_GATE()`, the function saved at import before any patching. It is also a tripwire: any later change to a prompt, cap or retrieval constant without a dated EVAL.md amendment makes it fail.
+2. `test_main_refuses_live_e1_against_an_unfrozen_eval_md_with_the_real_gate` runs the real gate against an unfrozen copy of EVAL.md. The mutation that forces the real gate open is caught by this test (row "Real gate" above).
+3. `test_an_unfrozen_eval_md_fails_the_freeze_gate` checks the unfrozen copy directly.
+
+## Notes (not blocking)
+
+- **Merging this to main opens the live gate for E1-E4, R1 and R2.** After that, the only remaining stops are the env vars, the ledger and the budget preflight. That is the intended effect of the freeze, but the Studio Lead should merge knowing it, and should record the freeze commit hash in EVAL.md as the status line promises.
+- **Stale history text:** the long "Retrieval diagnostic" row still ends its slice 4 history with "so `PRF_ENABLED` is True". The Retrieval row, the DESIGN decision and the amendment are the current record, but one dated line in that row would remove the ambiguity.
+- **Copy of my review committed:** `reviews/T-219-freeze-review.md` on the branch holds the first review. Consider adding this re-review to it when merging.
