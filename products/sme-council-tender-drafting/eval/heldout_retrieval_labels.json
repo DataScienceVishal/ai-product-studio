@@ -1,0 +1,939 @@
+{
+ "derivation": "Hand labels by qa, T-219, written from the held-out keys' question texts (eval/keys/S01, S05, S09) and the evidence library files 01 to 32 only; made WITHOUT running or consulting the app's retrieval. Same relevant/primary definitions as retrieval_labels.json: relevant means a passage a careful bid writer would cite to answer the question (a fact, policy, method, case study or KPI that directly answers part of it), not a passage merely on the same theme; primary means the passage(s) without which the answer would be weak. E-n numbering follows evidence_map.json (E-n is evidence file n, one passage each; 32 entries). Questions where the library holds nothing that answers them have empty relevant and primary and a gap note. Mandatory and deadline items are not labelled (questions only).",
+ "packs": {
+  "S01-cleaning-civic-offices-conveniences.docx": [
+   {
+    "ref": "1.1",
+    "text": "Describe your method statement for cleaning the Civic Centre, Register Office wing, Library and Depot, including how you will organise shifts, the day porter service, periodic work, and how you will protect the standard before ceremonies and committee meetings.",
+    "relevant": [
+     17,
+     20
+    ],
+    "primary": [
+     17
+    ],
+    "why": {
+     "17": "daily, periodic, supervision, touch points, out-of-hours duty line",
+     "20": "delivered cleaning of a civic offices, libraries and halls contract, audit results"
+    }
+   },
+   {
+    "ref": "1.2",
+    "text": "Describe how you will deliver the public conveniences service, including routes, rotas, use of technology to evidence visits, handling of hazards and vandalism, and reactive attendance out of hours.",
+    "relevant": [
+     13,
+     17
+    ],
+    "primary": [
+     17
+    ],
+    "why": {
+     "13": "24-hour duty manager number, relief staff at 4 hours' notice (out-of-hours attendance)",
+     "17": "washroom servicing, colour coding, daily consumables, fault reporting 24 hours a day"
+    }
+   },
+   {
+    "ref": "1.3",
+    "text": "Provide your mobilisation and transition plan for the 10-week period, including a timeline, key risks and how you will ensure service continuity on 1 October 2027.",
+    "relevant": [
+     15,
+     16,
+     20
+    ],
+    "primary": [
+     16
+    ],
+    "why": {
+     "15": "TUPE process timeline and experience",
+     "16": "6-week standard mobilisation plan with week-by-week activities and evidence",
+     "20": "5-week mobilisation with 17 TUPE transfers at a council offices contract"
+    }
+   },
+   {
+    "ref": "2.1",
+    "text": "Explain your proposed staffing and supervision structure, including ratios of supervisors to operatives, management of sickness and holiday cover, and the role of the Contract Manager.",
+    "relevant": [
+     13,
+     17,
+     32
+    ],
+    "primary": [
+     13,
+     17,
+     32
+    ],
+    "why": {
+     "13": "relief cleaner bank, cover at 4 hours' notice",
+     "17": "one working supervisor per 7 operatives, weekly and monthly inspection",
+     "32": "Contracts Manager role and named deputy cover"
+    }
+   },
+   {
+    "ref": "2.2(a)",
+    "text": "Training: describe your induction and training programme for operatives and supervisors, including BICSc or equivalent qualifications, manual handling, COSHH and the use of machinery.",
+    "relevant": [
+     6,
+     8
+    ],
+    "primary": [
+     8
+    ],
+    "why": {
+     "6": "manual handling, COSHH, lone working training list",
+     "8": "training matrix: induction, manual handling, COSHH, Level 2 cleaning qualification for supervisors, refreshers"
+    }
+   },
+   {
+    "ref": "2.2(b)",
+    "text": "Retention: describe how you will recruit, motivate and retain staff, and how you will keep staff turnover below 20 percent.",
+    "relevant": [
+     20,
+     26,
+     28
+    ],
+    "primary": [
+     20,
+     28
+    ],
+    "why": {
+     "20": "16% staff turnover on the comparable contract",
+     "26": "company turnover 25% and sickness 3.9%",
+     "28": "recruitment, pay, pension, progression, wellbeing, retention figures"
+    }
+   },
+   {
+    "ref": "2.3",
+    "text": "Explain how you will manage the TUPE transfer, including consultation, communication, treatment of terms and conditions and pension arrangements.",
+    "relevant": [
+     15,
+     16,
+     20
+    ],
+    "primary": [
+     15
+    ],
+    "why": {
+     "15": "TUPE process, pensions and records, experience of 17-staff transfer",
+     "16": "TUPE consultation in mobilisation weeks -4 to -3",
+     "20": "17 TUPE transferees retained on a council cleaning contract"
+    }
+   },
+   {
+    "ref": "3.1",
+    "text": "Describe how you will monitor quality and report performance against the KPIs in Section 2.13, including your audit method, frequency, sampling, use of customer feedback and corrective action.",
+    "relevant": [
+     4,
+     17,
+     20,
+     26,
+     29
+    ],
+    "primary": [
+     4,
+     17
+    ],
+    "why": {
+     "4": "weekly, monthly and quarterly audits, audit score, corrective action",
+     "17": "20-point weekly inspection, monthly joint inspection",
+     "20": "audit scores over time at comparable contract",
+     "26": "KPI performance table across contracts",
+     "29": "monthly performance report within 5 working days"
+    }
+   },
+   {
+    "ref": "3.2",
+    "text": "Describe how you will handle complaints and requests for rectification, including response times, root cause analysis and escalation.",
+    "relevant": [
+     4,
+     20,
+     26,
+     29
+    ],
+    "primary": [
+     4,
+     29
+    ],
+    "why": {
+     "4": "complaint logging, acknowledgement, resolution times, root cause, 20-day corrective action",
+     "20": "complaints reduction from 6 a month to 1.3",
+     "26": "complaint counts and 94% resolved in 5 days",
+     "29": "complaints procedure with escalation to the Managing Director"
+    }
+   },
+   {
+    "ref": "3.3",
+    "text": "Describe how you will manage the contract with the Council, including meetings, reporting, open-book review of consumables, change control and the handling of variations.",
+    "relevant": [
+     17,
+     29,
+     32
+    ],
+    "primary": [
+     29
+    ],
+    "why": {
+     "17": "consumable usage reported monthly, fortnightly stock check",
+     "29": "account management: meetings, monthly reports, quarterly reviews, service credits",
+     "32": "roles and responsibilities"
+    }
+   },
+   {
+    "ref": "4.1",
+    "text": "Describe your approach to health and safety on this contract, including risk assessment, lone working, working at height, accident reporting and your accident statistics for the last three years.",
+    "relevant": [
+     6,
+     8
+    ],
+    "primary": [
+     6
+    ],
+    "why": {
+     "6": "H&S arrangements, risk assessments, accident and RIDDOR figures for 2025/26, lone working",
+     "8": "manual handling, lone working and working-at-height training"
+    }
+   },
+   {
+    "ref": "4.2",
+    "text": "Describe the equipment, chemicals and consumables you will use, how you will comply with COSHH, and how you will manage safety data sheets and dosing.",
+    "relevant": [
+     5,
+     8,
+     17,
+     27
+    ],
+    "primary": [
+     17,
+     27
+    ],
+    "why": {
+     "5": "eco-label chemicals, concentrated products with dosing systems",
+     "8": "COSHH training completion",
+     "17": "HEPA battery vacuums, no aerosols, colour coding",
+     "27": "safety data sheets in site folder, eco-labelled chemicals, bin liners"
+    }
+   },
+   {
+    "ref": "4.3",
+    "text": "Describe how you will minimise the environmental impact of the service, including waste, water, chemical choice, vehicles and carbon reporting.",
+    "relevant": [
+     5,
+     20,
+     27
+    ],
+    "primary": [
+     5
+    ],
+    "why": {
+     "5": "eco-label chemicals, recycling, renewable tariff, fleet of diesel vans, no carbon plan",
+     "20": "recycling rose from 44% to 61%",
+     "27": "recycled liners, no single-use plastic sprays"
+    }
+   },
+   {
+    "ref": "5.1",
+    "text": "Explain how you will maintain public conveniences and critical Civic Centre areas during a major disruption such as severe winter weather, a pandemic wave or a sudden loss of 30 percent of your workforce.",
+    "relevant": [
+     13,
+     25
+    ],
+    "primary": [
+     13
+    ],
+    "why": {
+     "13": "scenarios covered, relief bank, recovery targets, mass absence at 25%",
+     "25": "worked example of an emergency response at a council library"
+    }
+   },
+   {
+    "ref": "5.2",
+    "text": "Provide two case studies of similar contracts (public sector or comparable) delivered in the last 5 years. For each, state the client type, size, term, challenges, outcomes and a reference contact role (no personal names).",
+    "relevant": [
+     20,
+     23
+    ],
+    "primary": [
+     20,
+     23
+    ],
+    "why": {
+     "20": "offices, libraries and halls cleaning for a district council, 3-year plus extension",
+     "23": "8 primary schools cleaning for a unitary council"
+    }
+   },
+   {
+    "ref": "5.3",
+    "text": "Describe one innovation that you will introduce to improve quality, reduce cost or reduce environmental impact during the first 2 years, with how its benefits will be measured.",
+    "relevant": [],
+    "primary": [],
+    "why": {},
+    "gap": "No passage describes a planned innovation or its measurement; existing kit (battery vacuums, rota app, electronic tags) is current practice, not an introduced innovation."
+   },
+   {
+    "ref": "6.1",
+    "text": "Local employment and skills: describe how the contract will create employment and training opportunities for residents of the Fennickstead district, including apprenticeships, people furthest from the labour market and local supply chains. State measurable commitments.",
+    "relevant": [
+     14,
+     28
+    ],
+    "primary": [
+     14
+    ],
+    "why": {
+     "14": "local hires, long-term unemployed, apprenticeships, local spend, commitments for a new contract",
+     "28": "apprenticeship starts, direct recruitment, pay"
+    }
+   },
+   {
+    "ref": "6.2",
+    "text": "Tackling climate change: describe your commitments to cut carbon emissions in delivery of the contract, with measures, timescales and how you will report.",
+    "relevant": [
+     5,
+     14,
+     17
+    ],
+    "primary": [
+     5
+    ],
+    "why": {
+     "5": "fleet fuel measured, no carbon plan, 100% renewable tariff, no EVs",
+     "14": "no measured carbon-saving figure available",
+     "17": "battery vacuums, no aerosol sprays"
+    }
+   }
+  ],
+  "S05-security-council-guarding-patrol.docx": [
+   {
+    "ref": "Q1",
+    "text": "Describe how you will resource and roster the static posts, mobile patrols, keyholding and CCTV control room, including how you will cover sickness, annual leave, and peaks such as council meeting evenings, school holidays and Christmas lights events. Explain how you will keep to a 99.5% fill rate and manage working time rules and fatigue.",
+    "relevant": [
+     13,
+     18,
+     21,
+     28
+    ],
+    "primary": [
+     13,
+     18
+    ],
+    "why": {
+     "13": "relief officer bank at 4 hours' notice",
+     "18": "12-hour shifts, 48-hour average, 11 hours rest, staffing",
+     "21": "100% shifts staffed, 2 officers at peak evenings",
+     "28": "recruitment, relief bank, sickness absence"
+    }
+   },
+   {
+    "ref": "Q2",
+    "text": "Set out your approach to recruiting, screening and onboarding staff in line with BS 7858, including how you will verify SIA licences, right to work and references, and what you do where a candidate has gaps in their employment history. Say how long vetting takes and how you will ensure no one works unscreened on this contract.",
+    "relevant": [
+     3,
+     8,
+     9,
+     16,
+     21,
+     28
+    ],
+    "primary": [
+     8,
+     9,
+     16
+    ],
+    "why": {
+     "3": "SIA ACS-style approval",
+     "8": "security licence training matrix, 16 of 16",
+     "9": "right-to-work checks on day one",
+     "16": "DBS and licence checks in week -4",
+     "21": "6 officers licensed before start",
+     "28": "time to hire 17 days, direct recruitment"
+    }
+   },
+   {
+    "ref": "Q3",
+    "text": "Describe the induction and ongoing training you will provide, including conflict management, first aid at work, fire marshal duties, equality and disability awareness, and site-specific training. Explain how you will record and refresh training and how it will be adapted for CCTV operators.",
+    "relevant": [
+     6,
+     8,
+     21
+    ],
+    "primary": [
+     8
+    ],
+    "why": {
+     "6": "lone working, fire marshal, manual handling training",
+     "8": "conflict management, first aid, fire marshal, lone working, safeguarding, refreshers",
+     "21": "conflict management training for all officers"
+    }
+   },
+   {
+    "ref": "Q4",
+    "text": "Many of the posts and all patrols are staffed by lone workers at night. Explain how you will supervise them, how you will check on their welfare, what technology you will use (for example, lone worker devices), and how you will respond if an officer does not check in.",
+    "relevant": [
+     6,
+     8,
+     18
+    ],
+    "primary": [
+     6,
+     18
+    ],
+    "why": {
+     "6": "60-minute phone check-in for lone officers",
+     "8": "lone working training",
+     "18": "hourly welfare checks by phone to the duty manager"
+    }
+   },
+   {
+    "ref": "Q5",
+    "text": "Explain how you will respond to and escalate the following scenarios: (a) a confirmed intruder at the Millbrook Depot at 03:00; (b) a group of young people causing disturbance in a park, some apparently vulnerable; (c) a keyholder arriving at a site where the alarm has sounded and a door has been forced. Describe the decision-making, the use of the police and the Council's duty officer, and the reporting that follows.",
+    "relevant": [
+     11,
+     18,
+     21,
+     24
+    ],
+    "primary": [
+     18,
+     24
+    ],
+    "why": {
+     "11": "safeguarding reporting, never alone with a child",
+     "18": "alarm response within 30 minutes, incident reporting within 2 hours, serious incidents by phone",
+     "21": "anti-social behaviour reduction at a leisure site",
+     "24": "depot overnight patrols and key-holding, alarm call-outs, zero break-ins"
+    }
+   },
+   {
+    "ref": "Q6",
+    "text": "Describe the systems you will use for guard tour, incident reporting, rostering and client access to data. Explain how the Council will see real-time information and how your systems handle data protection and cyber security.",
+    "relevant": [
+     3,
+     12,
+     18
+    ],
+    "primary": [
+     12,
+     18
+    ],
+    "why": {
+     "3": "Cyber Essentials basic held, ISO 27001 not held",
+     "12": "data protection controls, retention, no data outside UK",
+     "18": "electronic checkpoint tags, patrol logs available in 24 hours, no own control room"
+    }
+   },
+   {
+    "ref": "Q7",
+    "text": "Provide a mobilisation plan for the period 21 June to 31 August 2027. Cover TUPE consultation, recruitment, vetting, assignment instructions, key and equipment handover, the CCTV link, and the risks to a smooth start and how you will manage them.",
+    "relevant": [
+     15,
+     16,
+     18,
+     21
+    ],
+    "primary": [
+     15,
+     16
+    ],
+    "why": {
+     "15": "TUPE process and experience",
+     "16": "standard mobilisation plan, shortest 3 weeks",
+     "18": "assignment instructions written at mobilisation",
+     "21": "3-week mobilisation with 6 officers licensed before start"
+    }
+   },
+   {
+    "ref": "Q8",
+    "text": "Explain how you will measure and report against the KPIs in 3.9, how you will use data to improve performance, and what you will do when a target is missed. Give an example of a monthly report format.",
+    "relevant": [
+     4,
+     21,
+     24,
+     26,
+     29
+    ],
+    "primary": [
+     26,
+     29
+    ],
+    "why": {
+     "4": "audit scores, complaint targets",
+     "21": "monthly joint incident review",
+     "24": "alarm response against 30-minute target",
+     "26": "KPI table across contracts",
+     "29": "monthly performance report content and timing"
+    }
+   },
+   {
+    "ref": "Q9",
+    "text": "Describe your complaints procedure for complaints from the public, Council staff and employees, including timescales and how learning is shared.",
+    "relevant": [
+     4,
+     29,
+     30
+    ],
+    "primary": [
+     29
+    ],
+    "why": {
+     "4": "complaint handling figures and timescales",
+     "29": "complaints procedure with timescales and escalation",
+     "30": "employee route for raising concerns"
+    }
+   },
+   {
+    "ref": "Q10",
+    "text": "Explain how you will manage the contract, including named roles, review meetings, escalation, change control for variations in hours, and how you will maintain continuity if your account manager leaves.",
+    "relevant": [
+     29,
+     32
+    ],
+    "primary": [
+     29,
+     32
+    ],
+    "why": {
+     "29": "named Contracts Manager, meetings, quarterly reviews",
+     "32": "roles with named deputy cover for each contract manager"
+    }
+   },
+   {
+    "ref": "Q12",
+    "text": "Describe your health and safety management system for this contract, including risk assessment of patrol routes and lone working, accident reporting, and the safe use of vehicles. Give your RIDDOR record for the last three years.",
+    "relevant": [
+     6,
+     8,
+     18
+    ],
+    "primary": [
+     6
+    ],
+    "why": {
+     "6": "H&S arrangements, 1 RIDDOR in 2025/26, lone working, fleet",
+     "8": "lone working and fire training",
+     "18": "lone working welfare checks"
+    }
+   },
+   {
+    "ref": "Q13",
+    "text": "Explain how you will reduce the environmental impact of the service, including patrol vehicles, energy use in the control room and use of paper. Set out your plan for a transition to electric vehicles.",
+    "relevant": [
+     5
+    ],
+    "primary": [
+     5
+    ],
+    "why": {
+     "5": "7 diesel vans, no EVs or electrification date, renewable tariff, fleet fuel measured"
+    }
+   },
+   {
+    "ref": "Q14",
+    "text": "Describe your business continuity plan for events such as severe weather, fuel shortages, a failure of the control room, a cyber attack or a pandemic. Explain how you will maintain the 24-hour keyholding response and CCTV monitoring if the control room becomes unavailable.",
+    "relevant": [
+     13,
+     18
+    ],
+    "primary": [
+     13
+    ],
+    "why": {
+     "13": "business continuity scenarios, relief bank, 24-hour duty manager, recovery targets",
+     "18": "alarm receiving via subcontractor, no own control room"
+    }
+   },
+   {
+    "ref": "Q15",
+    "text": "15(a) Explain how your staff are trained to recognise and report safeguarding concerns involving children and adults at risk, including rough sleepers and people in mental health crisis. 15(b) Describe how you will ensure officers deal with the public fairly and proportionately, including your approach to use of force, body-worn video and complaints from members of the public.",
+    "relevant": [
+     8,
+     10,
+     11,
+     21,
+     29
+    ],
+    "primary": [
+     11
+    ],
+    "why": {
+     "8": "safeguarding, conflict management, mental health first aid training",
+     "10": "equality policy",
+     "11": "safeguarding lead, reporting, DBS",
+     "21": "zero conduct complaints",
+     "29": "complaints procedure"
+    }
+   },
+   {
+    "ref": "Q16",
+    "text": "Provide one case study of a comparable contract you delivered in the last three years, including a combined keyholding and patrol element in a local authority or public-sector setting. Describe the challenge, what you did, measurable outcomes, and lessons learned.",
+    "relevant": [
+     21,
+     24
+    ],
+    "primary": [
+     24
+    ],
+    "why": {
+     "21": "static leisure security, incidents reduced",
+     "24": "overnight patrol and key-holding for a council with outcomes"
+    }
+   },
+   {
+    "ref": "Q17",
+    "text": "The Council's social value priorities are: local employment and skills; support for the local economy; fair work; and reducing carbon emissions. Describe the commitments you will make in each area, with measurable targets, how you will deliver them and how you will report progress.",
+    "relevant": [
+     3,
+     5,
+     14,
+     28
+    ],
+    "primary": [
+     14
+    ],
+    "why": {
+     "3": "Living Wage accreditation not held",
+     "5": "no carbon plan",
+     "14": "local jobs, apprenticeships, volunteering, local spend, commitments",
+     "28": "pay floor, pension, hours"
+    }
+   }
+  ],
+  "S09-grounds-brackenholt-town.docx": [
+   {
+    "ref": "1.1",
+    "text": "Describe how you will mobilise the contract between award and the start date of 1 June 2027, including TUPE consultation, the purchase of equipment, recruitment, site surveys and the communication plan. Provide a timeline showing key dates and responsible roles.",
+    "relevant": [
+     15,
+     16,
+     22
+    ],
+    "primary": [
+     15,
+     16
+    ],
+    "why": {
+     "15": "TUPE process and experience including grounds transfer",
+     "16": "6-week mobilisation plan",
+     "22": "mobilisation of a parks contract in 4 weeks"
+    }
+   },
+   {
+    "ref": "1.2",
+    "text": "Provide a method statement and annual programme for the cutting regime and seasonal tasks, including how you will allocate crews to sites, respond to growth peaks and avoid clashes with events at Millbank Recreation Ground. Explain how you will schedule hedge cutting around the bird nesting season.",
+    "relevant": [
+     19,
+     22
+    ],
+    "primary": [
+     19
+    ],
+    "why": {
+     "19": "annual schedule, cuts per year, hedge cutting outside nesting season, crews",
+     "22": "re-planned cutting rounds, cuts completed"
+    }
+   },
+   {
+    "ref": "1.3",
+    "text": "Describe the team you will assign to the contract, including numbers, skill mix, any apprentices, how absence and holidays will be covered and how you will retain staff. Provide an organisation chart.",
+    "relevant": [
+     1,
+     13,
+     19,
+     22,
+     28
+    ],
+    "primary": [
+     19,
+     28
+    ],
+    "why": {
+     "1": "8 grounds operatives",
+     "13": "relief bank",
+     "19": "two 3-person crews with working crew leaders",
+     "22": "team of 6 including an apprentice",
+     "28": "retention, apprenticeships"
+    }
+   },
+   {
+    "ref": "1.4",
+    "text": "Explain how the work will be supervised on a daily basis and how the contract manager will check quality and be available to the Council. Maximum two A4 pages.",
+    "relevant": [
+     4,
+     19,
+     29,
+     32
+    ],
+    "primary": [
+     19,
+     29
+    ],
+    "why": {
+     "4": "inspection regime",
+     "19": "working crew leaders, fortnightly report",
+     "29": "Contracts Manager, on-site supervisor, contact hours",
+     "32": "Contracts Manager role"
+    }
+   },
+   {
+    "ref": "2.1",
+    "text": "List the principal machinery and vehicles you will use, their age, fuel type, how they will be maintained and how you will keep downtime from affecting the programme. State how many battery-electric items you propose to use.",
+    "relevant": [
+     5,
+     19
+    ],
+    "primary": [
+     19
+    ],
+    "why": {
+     "5": "no electric vehicles",
+     "19": "4 ride-on and 6 pedestrian mowers, serviced every 6 months"
+    }
+   },
+   {
+    "ref": "2.2",
+    "text": "Describe the qualifications held by operatives on this contract, including PA1 and PA6, chainsaw, strimmer and brush-cutter competence, first aid and the Level 2 qualification in horticulture. Explain your induction and refresher training and how you will keep certificates up to date.",
+    "relevant": [
+     8,
+     19
+    ],
+    "primary": [
+     8
+    ],
+    "why": {
+     "8": "chainsaw 4 of 8, pesticide certificate 3 of 8, first aid, working at height, induction",
+     "19": "3 of 8 hold the herbicide certificate"
+    }
+   },
+   {
+    "ref": "2.3",
+    "text": "Describe how you will inspect your own work, record the results and report performance against the KPIs in Appendix 1.",
+    "relevant": [
+     4,
+     19,
+     26,
+     29
+    ],
+    "primary": [
+     4,
+     29
+    ],
+    "why": {
+     "4": "weekly, monthly, quarterly audits",
+     "19": "fortnightly schedule-versus-actual report",
+     "26": "KPI table",
+     "29": "monthly performance report"
+    }
+   },
+   {
+    "ref": "2.4(a)",
+    "text": "Describe your complaints procedure and how you will respond to a complaint from a resident or Councillor.",
+    "relevant": [
+     4,
+     22,
+     26,
+     29
+    ],
+    "primary": [
+     29
+    ],
+    "why": {
+     "4": "complaint timescales and figures",
+     "22": "2 complaints resolved within 3 days",
+     "26": "complaint figures",
+     "29": "complaints procedure and escalation"
+    }
+   },
+   {
+    "ref": "2.4(b)",
+    "text": "Explain how you will rectify defects and show evidence that they have been rectified.",
+    "relevant": [
+     4,
+     29
+    ],
+    "primary": [
+     4
+    ],
+    "why": {
+     "4": "documented corrective-action process closed within 20 working days",
+     "29": "cause and corrective action recorded"
+    }
+   },
+   {
+    "ref": "3.1",
+    "text": "Describe your health and safety management system, risk assessments for working near the public, the control of noise and vibration, and how you will deal with accidents and near misses.",
+    "relevant": [
+     6,
+     8
+    ],
+    "primary": [
+     6
+    ],
+    "why": {
+     "6": "H&S arrangements, accident log, toolbox talks for grounds crews",
+     "8": "working at height, manual handling, lone working training"
+    }
+   },
+   {
+    "ref": "3.2",
+    "text": "Explain how you will keep lone workers safe, particularly in the cemetery and in the Community Wood.",
+    "relevant": [
+     6,
+     8
+    ],
+    "primary": [
+     6,
+     8
+    ],
+    "why": {
+     "6": "lone working hourly check-in",
+     "8": "lone working training for grounds"
+    }
+   },
+   {
+    "ref": "4.1",
+    "text": "Describe how you will meet the herbicide rules in the specification, what non-chemical methods you will use, and how you will record and report herbicide applications.",
+    "relevant": [
+     5,
+     8,
+     19,
+     22
+    ],
+    "primary": [
+     19,
+     22
+    ],
+    "why": {
+     "5": "herbicide fall of 64%",
+     "8": "pesticide certificates 3 of 8",
+     "19": "spot treatment by certified staff only",
+     "22": "herbicide reduced 64%, spot treatment"
+    }
+   },
+   {
+    "ref": "4.2",
+    "text": "Explain how you will manage the biodiversity areas, protect nesting birds and pollinators, use only peat-free compost and mulches, and reduce carbon from the work.",
+    "relevant": [
+     5,
+     19,
+     22
+    ],
+    "primary": [
+     5,
+     19,
+     22
+    ],
+    "why": {
+     "5": "peat-free since 2024, wildflower verges, no carbon plan",
+     "19": "peat-free, nesting season, wildflower verges",
+     "22": "no-mow zones, wildflower verges, biodiversity"
+    }
+   },
+   {
+    "ref": "5.1",
+    "text": "Explain how you will carry out weekly, quarterly and annual play inspections, who will carry them out, and how you will close a piece of equipment when it is unsafe. Include safeguarding arrangements for working near children and the infant school at Wheatsheaf.",
+    "relevant": [
+     11,
+     19
+    ],
+    "primary": [
+     11,
+     19
+    ],
+    "why": {
+     "11": "safeguarding arrangements around children",
+     "19": "play-area inspection is listed as NOT provided (limit a writer must respect)"
+    }
+   },
+   {
+    "ref": "5.2",
+    "text": "Describe how your staff will behave and how you will plan work around funerals and visitors in the cemetery and the closed churchyard.",
+    "relevant": [],
+    "primary": [],
+    "why": {},
+    "gap": "No passage covers cemetery or churchyard conduct or planning around funerals; the Tarn Valley case study only lists cemetery grass areas."
+   },
+   {
+    "ref": "5.3",
+    "text": "Describe your arrangements for forecasting, pre-treating and out-of-hours response, including salt storage and spreader equipment.",
+    "relevant": [
+     13,
+     19,
+     22
+    ],
+    "primary": [
+     19
+    ],
+    "why": {
+     "13": "3-day snow period cover",
+     "19": "gritting with trailer spreader, 24 call-outs before 7:00",
+     "22": "winter gritting results"
+    }
+   },
+   {
+    "ref": "5.4",
+    "text": "Explain how you will keep the service going during staff shortages, machinery failure, flooding, drought and extreme heat.",
+    "relevant": [
+     13,
+     19
+    ],
+    "primary": [
+     13
+    ],
+    "why": {
+     "13": "mass absence, loss of depot, relief bank",
+     "19": "machinery serviced every 6 months"
+    }
+   },
+   {
+    "ref": "6.1",
+    "text": "Describe how you will manage the contract with the Council, including meetings, reporting, and any innovation you propose, such as software, drones, or robotic mowers, that will improve value.",
+    "relevant": [
+     19,
+     22,
+     29
+    ],
+    "primary": [
+     29
+    ],
+    "why": {
+     "19": "fortnightly report",
+     "22": "re-planned rounds saved about 11% mileage",
+     "29": "meetings and reporting"
+    }
+   },
+   {
+    "ref": "7.1",
+    "text": "Describe the commitments you will make to create jobs, apprenticeships or work placements for local people, and how you will measure them.",
+    "relevant": [
+     14,
+     22,
+     28
+    ],
+    "primary": [
+     14
+    ],
+    "why": {
+     "14": "local hires, apprenticeships, work-experience commitment per 250,000 of contract value",
+     "22": "apprentice on the team",
+     "28": "apprenticeship starts"
+    }
+   },
+   {
+    "ref": "7.2",
+    "text": "Describe the community benefits you will provide, such as volunteer days, support for local groups, local supply chain spend or carbon reduction. Commitments should be specific, measurable and costed, and you may refer to the Social Value Model themes.",
+    "relevant": [
+     5,
+     14,
+     22
+    ],
+    "primary": [
+     14,
+     22
+    ],
+    "why": {
+     "5": "wildflower verges, no carbon figure",
+     "14": "volunteering days, local spend, planting days, commitments",
+     "22": "5 community planting days, 118 volunteers"
+    }
+   }
+  ]
+ }
+}
