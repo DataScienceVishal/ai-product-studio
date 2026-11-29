@@ -1,0 +1,169 @@
+{
+  "input_tokens": 2124,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Posts are covered with 12-hour shifts, maximum 48 hours per week average, 11 hours rest between shifts.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states the shift length, maximum average weekly hours and rest period for front-line posts.",
+        "span": "Front-line posts will be staffed by licensed officers working 12‑hour shifts (maximum average 48 hours per week) with at least 11 hours rest between shifts [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "a site-specific document written at mobilisation, signed off by the client, reviewed every 6 months.",
+        "kind": "factual",
+        "reason": "E-18 explicitly describes site-specific assignment instructions written at mobilisation, client sign-off and six-monthly review.",
+        "span": "Site-specific assignment instructions and post details will be written at mobilisation and signed off by the client; these instructions are reviewed at least every six months [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": "Each contract has a named Contracts Manager (a role) and a supervisor on site.",
+        "kind": "factual",
+        "reason": "E-29 explicitly states each contract has a named Contracts Manager and a supervisor on site (first clause).",
+        "span": "Each contract has a named Contracts Manager (organisation role) and a supervisor on site daily; the Operations Director attends quarterly strategic reviews and is present on site during mobilisation (first 3 days) [E-29][E-16].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-29 states there is a supervisor on site but does not state that the supervisor is on site daily, so the 'daily' qualification is not supported by the cited passage.",
+        "span": "Each contract has a named Contracts Manager (organisation role) and a supervisor on site daily; the Operations Director attends quarterly strategic reviews and is present on site during mobilisation (first 3 days) [E-29][E-16].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": "The Operations Director attends quarterly review meetings.",
+        "kind": "factual",
+        "reason": "E-29 explicitly states the Operations Director attends quarterly review meetings (corresponds to quarterly strategic reviews).",
+        "span": "Each contract has a named Contracts Manager (organisation role) and a supervisor on site daily; the Operations Director attends quarterly strategic reviews and is present on site during mobilisation (first 3 days) [E-29][E-16].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": "Service start; Operations Director on site for first 3 days",
+        "kind": "factual",
+        "reason": "E-16 explicitly states the Operations Director is on site for the first three days of mobilisation.",
+        "span": "Each contract has a named Contracts Manager (organisation role) and a supervisor on site daily; the Operations Director attends quarterly strategic reviews and is present on site during mobilisation (first 3 days) [E-29][E-16].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 explicitly gives the supervisor-to-operative ratio and the weekly and monthly inspection arrangements.",
+        "span": "Supervision is provided at a ratio of one working supervisor per seven operatives, with weekly inspections scored on a 20‑point sheet and a monthly joint inspection with the client’s contract manager [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 explicitly describes electronic checkpoint tags, 24-hour availability of patrol logs and same-shift reporting of missed checkpoints.",
+        "span": "Patrols and guard activity are recorded by electronic checkpoint tags; patrol logs are available to the client within 24 hours and missed checkpoints are reported on the same shift [E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "a bank of 9 pre-vetted relief cleaners and 4 relief security officers, available at 4 hours' notice.",
+        "kind": "factual",
+        "reason": "E-13 explicitly states the size of the relief bank and the four-hour notice availability.",
+        "span": "We maintain a relief bank to cover absence and planned leave: specifically 9 pre‑vetted relief cleaners and 4 relief security officers, available at approx. 4 hours’ notice to cover shifts [E-13].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "Recovery targets: critical services (security posts, school cleaning) restored within 4 hours; routine cleaning and grounds within 24 hours.",
+        "kind": "factual",
+        "reason": "E-13 explicitly states the recovery targets for critical and routine services and indicates depot-held stock and duplicate keys.",
+        "span": "Business continuity plans target restoration of critical services (security posts and school cleaning) within 4 hours and routine services within 24 hours; stock and duplicate keys are held at the depot to support continuity [E-13].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "one working supervisor per 7 operatives;",
+        "kind": "factual",
+        "reason": "E-17 explicitly requires one working supervisor per seven operatives, supporting the claim that a working supervisor will be present.",
+        "span": "The on-site daily presence will always include a working supervisor and the required number of licensed front‑line officers for the contracted posts; electronic patrol logs and reports provide transparency [E-17][E-18].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-18 states there are 16 officers with front-line licences but does not assert that the 'required number' for each contracted post will always be present on site.",
+        "span": "The on-site daily presence will always include a working supervisor and the required number of licensed front‑line officers for the contracted posts; electronic patrol logs and reports provide transparency [E-17][E-18].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          17,
+          18
+        ],
+        "evidence_quote": null,
+        "kind": "opinion",
+        "reason": "The cited passages describe patrol logs and reporting but do not use the evaluative term 'provide transparency', so this interpretive claim is not directly supported by the exact wording.",
+        "span": "The on-site daily presence will always include a working supervisor and the required number of licensed front‑line officers for the contracted posts; electronic patrol logs and reports provide transparency [E-17][E-18].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "a 24-hour duty manager mobile number is given to each client.",
+        "kind": "factual",
+        "reason": "E-13 explicitly states that a 24-hour duty manager mobile number is provided to each client.",
+        "span": "Each client is provided with a 24‑hour duty manager mobile number for immediate contact; a named Contracts Manager and monthly performance reports (sent within 5 working days of month end) support ongoing account management [E-13][E-29].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": "Each contract has a named Contracts Manager (a role) and a supervisor on site.",
+        "kind": "factual",
+        "reason": "E-29 explicitly confirms each contract has a named Contracts Manager, supporting the claim of named contract management.",
+        "span": "Each client is provided with a 24‑hour duty manager mobile number for immediate contact; a named Contracts Manager and monthly performance reports (sent within 5 working days of month end) support ongoing account management [E-13][E-29].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": "a monthly performance report (audit scores, complaints, attendance, incidents, stock) sent within 5 working days of month end.",
+        "kind": "factual",
+        "reason": "E-29 explicitly states monthly performance reports are sent within five working days of month end.",
+        "span": "Each client is provided with a 24‑hour duty manager mobile number for immediate contact; a named Contracts Manager and monthly performance reports (sent within 5 working days of month end) support ongoing account management [E-13][E-29].",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 3374
+}

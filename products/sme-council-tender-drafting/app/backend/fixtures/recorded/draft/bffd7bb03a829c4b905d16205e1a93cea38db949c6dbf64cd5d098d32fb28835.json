@@ -1,0 +1,16 @@
+{
+  "input_tokens": 2401,
+  "output": {
+    "answer": "Start and mobilisation: We will follow our standard 6-week mobilisation plan, led by the Operations Director, beginning at -6 weeks and culminating in service start on 1 April 2028. Activities will include a contract kick-off to confirm specification, access, keys and client contacts; site surveys and risk assessments; recruitment/confirmation of staff; DBS and licence checks; induction and site training; a dry-run shift and Operations Director on site for the first three days of service [E-16]. We have previously mobilised contracts within this timescale and used this plan successfully on a larger contract [E-16][E-20].\n\nTUPE transfer management (two staff): We will implement the TUPE process set out in our TUPE approach. We will request Employee Liability Information (ELI) from the client or outgoing contractor at least 28 days before transfer and meet the outgoing contractor and client within five working days of receiving the ELI [E-15]. We will hold a group briefing and individual 1-to-1 meetings for every transferring employee, led by the Operations Director together with the Finance and HR Manager, to explain terms, continuity of service and pension arrangements [E-15][E-32]. The Finance and HR Manager will confirm pensions, holiday and sickness records and any disciplinary matters, and perform right-to-work checks on day one [E-15][E-9][E-32].\n\nOnboarding and pay checks: Transferring staff will receive a welcome pack and new contract on day one, with pay checked in the first payroll run to ensure accuracy [E-15]. Our published pay and benefits (hourly floor and employer pension contribution) will apply where relevant and will be confirmed during the TUPE process [E-28].\n\nGovernance and review: The Operations Director and Finance and HR Manager will run weekly review meetings during the first month and record outcomes; a first monthly audit will be carried out at week 4 as part of mobilisation follow-up [E-16]. Our retention record for transferred staff demonstrates our ability to retain TUPE transferees (12 of 17 who transferred in 2022 remain) which evidences our approach to integration and retention [E-28].",
+    "gaps": [],
+    "used_ids": [
+      16,
+      15,
+      32,
+      9,
+      28,
+      20
+    ]
+  },
+  "output_tokens": 1088
+}

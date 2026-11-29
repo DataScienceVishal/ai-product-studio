@@ -1,0 +1,137 @@
+{
+  "input_tokens": 3021,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          18,
+          13,
+          1
+        ],
+        "evidence_quote": "Static guarding of council buildings, depots and leisure sites, mobile key-holding and alarm response (via a partner alarm receiving centre).",
+        "kind": "factual",
+        "reason": "E-18 explicitly states the firm provides mobile key-holding and alarm response via a partner ARC; E-1 gives the Kestrel Works, Fenborough address and E-13 confirms depot key store details, collectively supporting the statement.",
+        "span": "We will deliver mobile key‑holding and alarm response from our Fenborough hub (Kestrel Works), using our pool of licensed front‑line officers, supported by electronic patrol and welfare systems, an alarm receiving partner and a depot key store.",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18,
+          1
+        ],
+        "evidence_quote": "16 officers hold front-line licences (HF-TRN-08). Posts are covered with 12-hour shifts, maximum 48 hours per week average, 11 hours rest between shifts.",
+        "kind": "factual",
+        "reason": "E-18 gives the 16 licensed officers and details on 12-hour shifts, maximum hours and rest periods; E-1 also lists 16 security officers in company profile.",
+        "span": "we employ 16 licensed front‑line officers who staff security posts and mobile key‑holding duties; these officers operate on 12‑hour shifts with controls on maximum hours and rest periods as set out in our method statement",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          24,
+          18
+        ],
+        "evidence_quote": "Team: 4 licensed officers on rotation.",
+        "kind": "factual",
+        "reason": "E-24 case study for Marlowe Fen lists a team of 4 licensed officers on rotation, matching the example.",
+        "span": "for a depot/key‑holding contract we operate rotas of 4 licensed officers on rotation (as used on our Marlowe Fen depot contract)",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          24,
+          18,
+          26
+        ],
+        "evidence_quote": "64 alarm call-outs in 2025/26; average attendance 22 minutes against a 30-minute target.",
+        "kind": "factual",
+        "reason": "E-24 (case study) and E-18 (method statement) give the 64 call-outs and 22-minute average against a 30-minute target and state the 30-minute Fenborough commitment.",
+        "span": "in our Marlowe Fen depot contract we attended 64 alarm call‑outs in 2025/26 with an average attendance of 22 minutes against a 30‑minute target; our method statement commits to attendance within 30 minutes in the Fenborough area and shows how we achieve that in practice via local officers and an alarm receiving partner",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18,
+          13
+        ],
+        "evidence_quote": "Patrols: electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 documents use of electronic checkpoint tags and alarm receiving arrangements; E-13 confirms the 24-hour duty manager mobile number, collectively supporting the operational approach described.",
+        "span": "we will (subject to the exact targets in 3.3) allocate mobile officers on localised rotas from our Fenborough pool to ensure officers are within the required attendance window; use an alarm receiving centre to triage activations and dispatch nearest available key‑holder; maintain electronic patrol tags so response and attendance are logged; and provide a 24‑hour duty manager mobile number to the Trust for escalation and confirmation of attendances",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Patrols: electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 explicitly states the patrol logs availability within 24 hours and that missed checkpoints are reported in the same shift.",
+        "span": "patrol logs and attendance records are available to the client within 24 hours and missed checkpoints are reported within the same shift, enabling the Trust to audit response performance quickly",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          26
+        ],
+        "evidence_quote": "Average audit score on the five council contracts above: 90.9%.",
+        "kind": "factual",
+        "reason": "E-26 provides the average audit score of 90.9% and shows 100% staffing entries in the performance table, supporting both parts of the claim.",
+        "span": "Our contract performance records demonstrate 100% staffing of shifts and consistently high audit scores on council contracts (average 90.9% across listed contracts) which supports our operational reliability",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13,
+          18
+        ],
+        "evidence_quote": "the depot holds a duplicate set of site keys in a secure store.",
+        "kind": "factual",
+        "reason": "E-13 explicitly states the depot holds a duplicate set of site keys and E-18 describes assignment instructions, alarm receiving partner and patrol logs, collectively supporting the claim.",
+        "span": "we hold a duplicate set of site keys in a secure store at our depot; keys are controlled through our mobilisation and site‑specific assignment instructions; alarm receiving and key‑holder attendance is managed through our partner ARC arrangement and recorded via patrol logs and attendance records",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18
+        ],
+        "evidence_quote": "Lone working: hourly welfare checks by phone to the duty manager.",
+        "kind": "factual",
+        "reason": "E-18 explicitly describes hourly welfare checks by phone to the duty manager for lone working.",
+        "span": "hourly welfare checks by phone to the duty manager for lone working key‑holders are in place to protect staff welfare and evidence presence on site",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          13
+        ],
+        "evidence_quote": "Staff cover: a bank of 9 pre-vetted relief cleaners and 4 relief security officers, available at 4 hours' notice. ... Stock: 4 weeks of consumables held at the depot; the depot holds a duplicate set of site keys in a secure store. - Call-out: a 24-hour duty manager mobile number is given to each client.",
+        "kind": "factual",
+        "reason": "E-13 explicitly lists the 24-hour duty manager number, four weeks of consumables, duplicate key set and relief officers available at 4 hours' notice.",
+        "span": "we provide a 24‑hour duty manager mobile number to clients, hold four weeks of consumables and a duplicate key set at the depot, and maintain a bank of pre‑vetted relief officers for rapid cover (relief officers available at 4 hours’ notice) to cover staff absence or short‑notice gaps",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          18,
+          16
+        ],
+        "evidence_quote": "Assignment instructions: a site-specific document written at mobilisation, signed off by the client, reviewed every 6 months. Patrols: electronic checkpoint tags; patrol logs available to the client in 24 hours; missed checkpoints reported the same shift.",
+        "kind": "factual",
+        "reason": "E-18 gives the patrol log timing and 6-month review of assignment instructions; E-16 mobilisation plan shows site surveys and actions before service start, supporting the mobilisation timing.",
+        "span": "patrol logs and attendance reports are available to the client within 24 hours; site‑specific assignment instructions are prepared at mobilisation and reviewed at least every six months",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          16
+        ],
+        "evidence_quote": "Week -5 | Site surveys and risk assessments; draft method statements issued for client comment ... -2 | Induction and site training; assets and keys logged; client sign-off of method statements",
+        "kind": "factual",
+        "reason": "E-16 mobilisation plan explicitly lists site surveys, risk assessments and logging assets/keys prior to service start.",
+        "span": "our standard mobilisation plan includes site surveys, risk assessments and production of site‑specific assignment instructions prior to service start to confirm access, keys and contact arrangements",
+        "verdict": "supported"
+      }
+    ]
+  },
+  "output_tokens": 3850
+}

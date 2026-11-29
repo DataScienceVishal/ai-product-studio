@@ -1,0 +1,18 @@
+{
+  "input_tokens": 2443,
+  "output": {
+    "answer": "We will keep Market Square and Hub Gardens clean and presentable on market days by incorporating market-day litter-picking into our agreed grounds-maintenance programme, using supervised crews with hand tools to clear litter and maintain presentation.\n\n• Programme and planning: market-day cleaning would be scheduled into the annual programme we agree with the client in March, ensuring planned rounds and timings are integrated with other maintenance tasks [E-19].\n\n• Crews and supervision: litter-picking and general presentation tasks are carried out by our grounds crews; work is delivered by crews with a working crew leader (we operate two 3-person crews plus additional operatives on smaller contracts) so a named on-site leader will supervise market-day activity [E-19].\n\n• Method and equipment: litter picking is included in our grounds-maintenance scope alongside grass cutting, hedge maintenance and leaf clearance, and is undertaken using hand tools and appropriate machinery where needed (hand tools are part of our listed equipment) [E-19].\n\n• Maintaining presentation: our approach to keeping areas presentable is consistent with the delivery standards we apply on other contracts — for example, on the Tarn Valley parks contract we completed 100% of scheduled cuts and implemented biodiversity and presentation measures while reducing herbicide use, demonstrating our ability to meet schedule and quality targets across public open spaces [E-22]. Our contract performance reporting shows we consistently deliver scheduled tasks on council contracts (100% of scheduled cuts/shifts on listed contracts) which underpins reliable delivery on recurring events such as market days [E-26].\n\n• On-the-day operation: the on-site crew leader will carry out inspections and task the crew to clear litter before, during and/or after market activity as agreed with the client, and will record completion against the agreed schedule [E-19].\n\n[NEEDS FIRM INPUT: specify the required market-day cleaning frequency and exact start/finish times to be provided in the programme]\n[NEEDS FIRM INPUT: confirm the number of operatives you want allocated specifically to Market Square and Hub Gardens on market days]\n[NEEDS FIRM INPUT: confirm the exact equipment you require us to use for market-day litter picking (e.g., litter-pickers, barrows, mechanical sweepers) beyond listed hand tools]\n[NEEDS FIRM INPUT: confirm waste collection and disposal arrangements for market-day litter (e.g., client-provided bins/escort, our removal to site skips, or council collection points)]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: specify the required market-day cleaning frequency and exact start/finish times to be provided in the programme]",
+      "[NEEDS FIRM INPUT: confirm the number of operatives you want allocated specifically to Market Square and Hub Gardens on market days]",
+      "[NEEDS FIRM INPUT: confirm the exact equipment you require us to use for market-day litter picking (e.g., litter-pickers, barrows, mechanical sweepers) beyond listed hand tools]",
+      "[NEEDS FIRM INPUT: confirm waste collection and disposal arrangements for market-day litter (e.g., client-provided bins/escort, our removal to site skips, or council collection points)"
+    ],
+    "used_ids": [
+      19,
+      22,
+      26
+    ]
+  },
+  "output_tokens": 1210
+}

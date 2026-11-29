@@ -1,0 +1,103 @@
+{
+  "input_tokens": 2060,
+  "output": {
+    "claims": [
+      {
+        "cited_ids": [
+          1
+        ],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "E-1 states the company provides commercial cleaning and lists employee numbers, but does not explicitly state 'will carry out the cleaning work' as a commitment for this contract.",
+        "span": "Cleaning operatives and supervisors employed by Harrowmere Facilities Ltd will carry out the cleaning work; the company currently employs 70 cleaning operatives and supervisors (60 operatives, 10 supervisors) [E-1].",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [
+          1
+        ],
+        "evidence_quote": "102 employees at 31 October 2026: 70 cleaning operatives and supervisors (60 operatives, 10 supervisors), 16 security officers, 8 grounds operatives, 8 management and office staff.",
+        "kind": "factual",
+        "reason": "E-1 explicitly lists the headcount and the breakdown for cleaning operatives and supervisors.",
+        "span": "the company currently employs 70 cleaning operatives and supervisors (60 operatives, 10 supervisors) [E-1].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          23
+        ],
+        "evidence_quote": "Team: 10 operatives and 2 supervisors, all enhanced-DBS checked (HF-SG-11).",
+        "kind": "factual",
+        "reason": "E-23 states the team composition and that all were enhanced-DBS checked.",
+        "span": "(For reference, a similar school contract in our case studies was staffed by 10 operatives and 2 supervisors, all enhanced-DBS checked) [E-23].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17
+        ],
+        "evidence_quote": "Supervision: one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+        "kind": "factual",
+        "reason": "E-17 explicitly gives the one-supervisor-per-7-operatives ratio.",
+        "span": "Operational supervision is provided at site level by working supervisors, at a ratio of one working supervisor per 7 operatives [E-17].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          17,
+          4
+        ],
+        "evidence_quote": "supervisors inspect weekly, the Contracts Manager audits monthly, and the Quality, Health and Safety Manager audits each contract quarterly.",
+        "kind": "factual",
+        "reason": "E-4 explicitly states the inspection and audit frequency; E-17 also documents weekly inspections on a 20-point sheet.",
+        "span": "Supervisors perform weekly inspections using a 20-point sheet; the Contracts Manager audits monthly and the Quality, Health and Safety Manager audits each contract quarterly as part of the company quality regime [E-17][E-4].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": "Each contract has a named Contracts Manager (a role) and a supervisor on site. The Operations Director attends quarterly review meetings.",
+        "kind": "factual",
+        "reason": "E-29 explicitly states each contract has a named Contracts Manager and on-site supervisor and that the Operations Director attends quarterly review meetings.",
+        "span": "Each contract has a named Contracts Manager and a supervisor on site; the Operations Director attends quarterly review meetings [E-29].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [
+          29
+        ],
+        "evidence_quote": "Reporting: a monthly performance report (audit scores, complaints, attendance, incidents, stock) sent within 5 working days of month end.",
+        "kind": "factual",
+        "reason": "E-29 explicitly lists attendance as included in the monthly performance report and gives the 5 working day timeframe.",
+        "span": "We record and report staff attendance as part of our contract reporting; attendance is included in the monthly performance report sent within 5 working days of month end [E-29].",
+        "verdict": "supported"
+      },
+      {
+        "cited_ids": [],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "No passage is cited; the passages provided do not explicitly state that these specific short-term sickness cover arrangements are absent.",
+        "span": "[NEEDS FIRM INPUT: the specific day-to-day cover arrangements for short-term sickness (e.g. use of bank staff, floaters or overtime), and the minimum onsite staffing/rota to be maintained when operatives are absent]",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "No supporting passage is cited; the provided documents do not explicitly state the notice/booking process and minimum notice for planned leave.",
+        "span": "[NEEDS FIRM INPUT: the notice/booking process and minimum notice required for planned annual leave and how holiday cover is allocated]",
+        "verdict": "unsupported"
+      },
+      {
+        "cited_ids": [],
+        "evidence_quote": null,
+        "kind": "factual",
+        "reason": "No cited passage states whether named relief/bank staff and their DBS/qualifications exist for the contract.",
+        "span": "[NEEDS FIRM INPUT: any named relief or bank staff resource and their qualification/DBS status for the contract]",
+        "verdict": "unsupported"
+      }
+    ]
+  },
+  "output_tokens": 2265
+}

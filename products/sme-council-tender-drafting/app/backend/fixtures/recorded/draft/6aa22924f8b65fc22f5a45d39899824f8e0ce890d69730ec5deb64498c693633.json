@@ -1,0 +1,19 @@
+{
+  "input_tokens": 2395,
+  "output": {
+    "answer": "Staffing and shifts\n- Front-line posts will be staffed by licensed officers working 12‑hour shifts (maximum average 48 hours per week) with at least 11 hours rest between shifts [E-18].\n- Site-specific assignment instructions and post details will be written at mobilisation and signed off by the client; these instructions are reviewed at least every six months [E-18].\n- Each contract has a named Contracts Manager (organisation role) and a supervisor on site daily; the Operations Director attends quarterly strategic reviews and is present on site during mobilisation (first 3 days) [E-29][E-16].\nSupervision and quality checks\n- Supervision is provided at a ratio of one working supervisor per seven operatives, with weekly inspections scored on a 20‑point sheet and a monthly joint inspection with the client’s contract manager [E-17].\n- Patrols and guard activity are recorded by electronic checkpoint tags; patrol logs are available to the client within 24 hours and missed checkpoints are reported on the same shift [E-18].\nHoliday and absence cover / business continuity\n- We maintain a relief bank to cover absence and planned leave: specifically 9 pre‑vetted relief cleaners and 4 relief security officers, available at approx. 4 hours’ notice to cover shifts [E-13].\n- Business continuity plans target restoration of critical services (security posts and school cleaning) within 4 hours and routine services within 24 hours; stock and duplicate keys are held at the depot to support continuity [E-13].\nDaily on-site presence and contacts\n- The on-site daily presence will always include a working supervisor and the required number of licensed front‑line officers for the contracted posts; electronic patrol logs and reports provide transparency [E-17][E-18].\n- Each client is provided with a 24‑hour duty manager mobile number for immediate contact; a named Contracts Manager and monthly performance reports (sent within 5 working days of month end) support ongoing account management [E-13][E-29].\n\n[NEEDS FIRM INPUT: exact daily staffing numbers/rota for this Council contract]\n[NEEDS FIRM INPUT: names and direct phone numbers (Contracts Manager, supervising officer on site, 24‑hour duty manager) to be provided to the Council]\n[NEEDS FIRM INPUT: our holiday cover process for planned annual leave (e.g. advance notice period and how cover shifts are scheduled for planned holidays) specific to this contract]",
+    "gaps": [
+      "[NEEDS FIRM INPUT: exact daily staffing numbers/rota for this Council contract]",
+      "[NEEDS FIRM INPUT: names and direct phone numbers (Contracts Manager, supervising officer on site, 24‑hour duty manager) to be provided to the Council]",
+      "[NEEDS FIRM INPUT: our holiday cover process for planned annual leave (e.g. advance notice period and how cover shifts are scheduled for planned holidays) specific to this contract]"
+    ],
+    "used_ids": [
+      18,
+      29,
+      16,
+      17,
+      13
+    ]
+  },
+  "output_tokens": 1121
+}
