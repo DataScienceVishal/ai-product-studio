@@ -84,3 +84,26 @@ blocked), and keep the NEG probes green.
 
 Full backend suite on `aded234`: fresh Postgres 16 cluster, python3.13 venv from requirements-dev.txt, Azure env unset,
 `cd app/backend && pytest -q -o addopts=""`. Result: **1816 passed, 1 skipped, 0 failed, 0 xfail** (405 s). Matches the builder. Claim-checker files alone (t230 + t232): 73 passed.
+
+## Re-review: C1 fix (head 1d23fb2, delta since aded234)
+
+**Verdict: PASS.**
+
+What changed: in `_negates`, a cue is skipped when `between` holds a `|` or a positive word (both branches). The no-colon branch
+also needs no other code between the target and a following cue. A cue *before* the target still covers a whole list. There
+are 6 new regression tests in test_tender_claimcheck_t232.py.
+
+- **C1 cases:** all 5 rows of the C1 table now return `negated_by_evidence == False`.
+- **More adversarial cases from the reviewer, all correct:** "ISO 9001 held; ISO 14001 not held", "ISO 9001 certified. Not
+  held: ISO 14001, ISO 45001", "Not held: ISO 14001, ISO 45001. ISO 9001: held", "We are not certified to ISO 14001 but/and we
+  hold ISO 9001", and "Cyber Essentials: held. Cyber Essentials Plus: not held." are all not negated. Genuine negations are still
+  caught: "ISO 9001 and ISO 14001: not held", "We do not hold ISO 14001 or ISO 9001", "Not held: ISO 9001, ISO 14001",
+  "ISO 9001 certified, ISO 14001 not certified" (14001 claim), and "We do not hold ISO 27001 or Cyber Essentials Plus".
+- **Residual, not blocking:** "ISO 9001 (since 2019) and ISO 14001: not held" still negates a 9001 claim. A colon list with no
+  positive word between is read as one negated list. The wording is ambiguous, and the failure is safe (a false flag, not an
+  escape). Record it as a known limit.
+- **Negation probes:** S02, S11, S19, S26 and S36 still pass, with no new false negatives (`-k negat`: 15 passed).
+- **Replay (reviewer re-run, offline):** L3E4 A6a 40/40, false flags 10/130 = 0.0769; L3E2 45 flags. Unchanged from aded234.
+- **Suggestion 2** (etc. guard in `quote_scope`) can wait. It is not blocking: the worst it does is narrow the figure scope and
+  cause a false flag, never an escape.
+- **Full suite on 1d23fb2:** fresh Postgres 16, python3.13, Azure env unset: **1822 passed, 1 skipped, 0 failed, 0 xfail**.
