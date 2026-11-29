@@ -1,0 +1,153 @@
+"""T-229 step 5 (L3 freeze): phase routing to eval/results/L3, closed L2 groups, scored_l3 preflight, group sums on the real ledger.
+No model is called: every provider is ScriptedFakeAI or LiveFake."""
+import json
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from eval import ledger as L, run as R
+from .test_tender_eval import LiveFake, QUESTIONS, cfg, ctx, led, live_ctx  # noqa: F401  (fixtures)
+
+L3 = ["L3E2", "L3E3", "L3E4", "L3R1", "L3R2"]
+
+
+def _fixture_drafts(ctx):
+    ctx.keys_dir.mkdir(exist_ok=True)
+    (ctx.keys_dir / "fixture_drafts.json").write_text(json.dumps([{"id": "f1", "text": "We hold ISO 9001 [E-1]."}]))
+
+
+def test_l3_phases_reuse_the_plans_and_worst_cases_of_the_l2_phases():
+    for l2, l3 in R.L3_OF.items():
+        a, b = R.PHASES[l2], R.PHASES[l3]
+        assert (a.plan, a.worst_usd) == (b.plan, b.worst_usd) and b.results_stem == l2 and b.results_subdir == "L3"
+    assert "L3E1" not in R.PHASES                                   # E1 is not re-run
+    assert round(sum(p.worst_usd for p in R.PHASES.values() if p.group == "scored_l3"), 2) == 1.92
+    assert sum(p.worst_usd for p in R.PHASES.values() if p.group == "recording_l3") > 1.45 - 1e-9    # R1+R2 worst 1.60 > cap: R1 alone fits
+    assert R.GATED_PHASES == set(L3) and R.CLOSED_PHASES == {"E1", "E2", "E3", "E4", "R1", "R2"}
+
+
+def test_l3_groups_in_the_ledger_config(cfg):
+    assert {cfg.group_of(p) for p in ("L3E2", "L3E3", "L3E4")} == {"scored_l3"}
+    assert {cfg.group_of(p) for p in ("L3R1", "L3R2")} == {"recording_l3"}
+
+
+def test_dry_l3e4_writes_under_the_l3_results_dir_only(ctx):
+    _fixture_drafts(ctx)
+    ctx.claimcheck = lambda budget, text, hits, **kw: [{"span": "ISO 9001", "verdict": "supported"}]
+    r = R.run_phase("L3E4", ctx)
+    assert r["ran"] == 1 and r["phase"] == "L3E4"
+    assert (ctx.results_dir / "L3" / "E4.jsonl").is_file()
+    assert not (ctx.results_dir / "E4.jsonl").exists() and not (ctx.results_dir / "L3E4.jsonl").exists()
+    assert R.run_phase("L3E4", ctx)["skipped"] == 1                 # the resume rule works on the L3 file
+
+
+def test_l3_drafts_file_is_under_the_l3_dir(ctx):
+    assert R._drafts_path(ctx, "L3E2") == ctx.results_dir / "L3" / "E2.drafts.jsonl"
+    assert R._drafts_path(ctx, "E2") == ctx.results_dir / "E2.drafts.jsonl"
+    assert R.results_file(ctx, "L3R1") == ctx.results_dir / "L3" / "R1.jsonl" and R.results_file(ctx, "T1") == ctx.results_dir / "T1.jsonl"
+
+
+def test_live_l3e4_spends_in_scored_l3_and_leaves_the_l2_files_alone(ctx, cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "current_freeze_problems", lambda: [])
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = LiveFake()
+    _fixture_drafts(live)
+    (live.results_dir).mkdir(parents=True, exist_ok=True)
+    (live.results_dir / "E4.jsonl").write_text("L2 RECORD\n")
+    r = R.run_phase("L3E4", live)
+    assert r["ran"] == 1 and r["stopped"] is None and live.provider.calls
+    assert (live.results_dir / "E4.jsonl").read_text() == "L2 RECORD\n"
+    assert live.ledger.spent("scored_l3") > 0 and live.ledger.spent("scored") == 0 and live.ledger.spent("recording_l3") == 0
+    assert {x["phase"] for x in live.ledger.rows()} == {"L3E4"}
+
+
+def test_live_l3_with_ledger_rows_but_no_results_file_is_refused(ctx, cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "current_freeze_problems", lambda: [])
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = LiveFake()
+    _fixture_drafts(live)
+    live.ledger.append({"phase": "L3E4", "task": "x", "model": "gpt-5-mini", "input_tokens": 1, "output_tokens": 1})
+    with pytest.raises(R.PhaseNotReady, match="results"):
+        R.run_phase("L3E4", live)
+    assert live.provider.calls == []
+
+
+def test_l3_phase_is_not_blocked_by_the_closed_l2_scored_group(ctx, cfg, tmp_path, monkeypatch):
+    """L2 scored spent 0.842 of its 0.85: an L3 phase must neither count that spend nor be refused by it."""
+    monkeypatch.setattr(R, "current_freeze_problems", lambda: [])
+    live = live_ctx(ctx, cfg, tmp_path)
+    live.provider = LiveFake()
+    _fixture_drafts(live)
+    live.ledger.append({"phase": "E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 421_000})   # $0.842
+    assert R.run_phase("L3E4", live)["ran"] == 1
+
+
+def test_scored_l3_preflight_counts_only_the_l3_group(cfg, tmp_path):
+    ledger = led(tmp_path, cfg)
+    sc3 = [(n, p.worst_usd) for n, p in R.PHASES.items() if p.group == "scored_l3"]
+    L.preflight_scored(ledger, "L3E2", sc3)                         # $1.95 free >= $1.92
+    ledger.append({"phase": "E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 421_000})   # L2 spend: ignored
+    L.preflight_scored(ledger, "L3E2", sc3)
+    ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 400_000})  # $0.80
+    L.preflight_scored(ledger, "L3E3", sc3)                         # 1.15 left, E3+E4 worst 0.92
+    ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 200_000})  # $1.20 total
+    with pytest.raises(L.BudgetExceeded, match="scored_l3"):        # 0.75 left, E3+E4 worst 0.92
+        L.preflight_scored(ledger, "L3E3", sc3)
+
+
+def test_preflight_refuses_a_mixed_group_phase_list(cfg, tmp_path):
+    with pytest.raises(L.BudgetConfigError):
+        L.preflight_scored(led(tmp_path, cfg), "L3E2", [("L3E2", 1.0), ("E3", 0.66)])
+
+
+def test_existing_ledger_rows_sum_into_their_closed_groups(tmp_path):
+    """The committed ledger (L2 spend) must fit the closed groups' caps and the total, and nothing sits in an L3 group."""
+    cfg = L.load_budget_config()
+    ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
+    by = {g: round(ledger.spent(g), 3) for g in cfg.group_caps}
+    assert by["tuning"] == pytest.approx(1.266, abs=0.002) and by["scored"] == pytest.approx(0.842, abs=0.002)
+    assert by["recording"] == pytest.approx(0.477, abs=0.002) and by["scored_l3"] == 0 and by["recording_l3"] == 0
+    for g in ("tuning", "scored", "recording"):
+        assert ledger.spent(g) <= cfg.group_caps[g] + 1e-9, g
+    assert ledger.spent() == pytest.approx(2.584, abs=0.003) and cfg.total_cap == 6.0
+    assert all(cfg.phase_group.get(r["phase"]) for r in ledger.rows())          # every recorded phase is in some group
+
+
+def test_l3_worst_cases_fit_their_groups_from_the_real_ledger():
+    cfg = L.load_budget_config()
+    ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
+    assert ledger.spent() + 1.92 + 1.20 <= cfg.total_cap + 1e-9                  # L3E2-E4 and L3R1 all fit under the total
+    assert cfg.scored_l3_preflight_worst == 1.92 <= cfg.group_caps["scored_l3"]
+    assert 1.20 <= cfg.group_caps["recording_l3"]
+
+
+def test_budget_groups_must_sum_to_the_total(tmp_path):
+    q = tmp_path / "Q.md"
+    q.write_text(QUESTIONS)
+    c = json.loads(L.DEFAULT_CONFIG.read_text())
+    c["groups"]["scored_l3"]["cap_usd"] = 1.90
+    p = tmp_path / "b.json"
+    p.write_text(json.dumps(c))
+    with pytest.raises(L.BudgetConfigError):
+        L.load_budget_config(p, q)
+
+
+def test_scorers_read_the_l3_dir_from_the_environment(tmp_path):
+    """EVAL_RESULTS_DIR points every score_e* driver at eval/results/L3; the default is unchanged."""
+    root = L.HERE.parent
+    code = "import eval.score_e1 as a, eval.score_e2 as b, eval.score_e3 as c, eval.score_e4 as d; print(a.RESULTS, b.SHEET, c.CSV_PATH, d.RESULTS)"
+    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{root}:{root}/app/backend", "EVAL_RESULTS_DIR": "eval/results/L3"}
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, cwd=tmp_path).stdout.split()
+    assert out[0] == str(root / "eval/results/L3") and out[1].endswith("results/L3/E2.review_sheet.csv")
+    assert out[2].endswith("results/L3/E3.human_checklist.csv") and out[3].endswith("results/L3")
+    env.pop("EVAL_RESULTS_DIR")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, cwd=tmp_path).stdout.split()
+    assert out[0] == str(root / "eval/results") and out[1].endswith("eval/results/E2.review_sheet.csv")
+
+
+def test_draft_v2_is_the_active_drafter():
+    from app.tender import draft as dr
+    assert dr.DRAFT_SPEC is dr.DRAFT_SPEC_V2 and dr.DRAFT_SPEC.prompt_version == "v2" and dr.APP_PASSAGES == 6
+    assert dr.DRAFT_SPEC_V1.prompt_version == "v1"                  # the L2 record stays defined

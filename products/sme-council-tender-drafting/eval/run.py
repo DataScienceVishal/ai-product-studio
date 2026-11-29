@@ -665,8 +665,8 @@ def retrieval_by_prf(sessions, tenant_id, labels: dict, prf: str, labels_sha256:
 # ---------- live mode (T-219: tuning phases only) ----------
 
 def live_refusal(phase: str, problems: list[str] | None = None) -> str:
-    msg = (f"phase {phase} may not run live: only {', '.join(sorted(LIVE_PHASES))} (tuning) may call the model until the L1 "
-           f"configuration freeze (EVAL.md Run configuration filled and matching `python -m eval.run config`; commit it before a scored run).")
+    msg = (f"phase {phase} may not run live: only {', '.join(sorted(LIVE_PHASES))} (tuning) may call the model until the "
+           f"configuration freeze (L3) (EVAL.md Run configuration filled and matching `python -m eval.run config`; commit it before a scored run).")
     if problems:
         msg += " Freeze problems: " + "; ".join(problems)
     return msg

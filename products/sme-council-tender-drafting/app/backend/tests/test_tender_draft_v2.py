@@ -19,9 +19,8 @@ V2_SHA = hashlib.sha256(dr.DRAFT_V2_SYSTEM.encode()).hexdigest()
 _PINNED_V2_SHA = "c87c456a603a45302b2081a1d638e258aaa57f747a69ed7e084d102627013d1b"
 
 
-def test_v1_is_unchanged_and_still_the_active_prompt():
-    assert dr.DRAFT_SPEC is dr.DRAFT_SPEC_V1
-    assert dr.DRAFT_SPEC.prompt_version == "v1"
+def test_v1_is_unchanged_and_no_longer_the_active_prompt():
+    assert dr.DRAFT_SPEC is dr.DRAFT_SPEC_V2 and dr.DRAFT_SPEC_V1.prompt_version == "v1"      # L3 freeze (T-229 step 5): v2 is active
     assert dr.draft_spec_sha256("v1") == V1_FROZEN_SHA          # the frozen L2 prompt, byte for byte (reproducibility of L2)
 
 
@@ -79,10 +78,10 @@ def test_draft_path_uses_the_selected_spec_and_records_its_version(client, app, 
     assert row.prompt_version == "v2"
 
 
-def test_default_draft_path_still_records_v1(client, app, db):
+def test_default_draft_path_records_v2(client, app, db):
     pid, rid = confirmed_pack(client, app)
     draft_now(client, app, pid)
-    assert db.scalars(select(Draft).where(Draft.requirement_id == rid)).first().prompt_version == "v1"
+    assert db.scalars(select(Draft).where(Draft.requirement_id == rid)).first().prompt_version == "v2"
 
 
 def test_fit_to_limit_keeps_trailing_needs_firm_input_marker():
