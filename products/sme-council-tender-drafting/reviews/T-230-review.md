@@ -76,3 +76,48 @@ The old rules blocked all three. This is the spec's wording ("ignore words that 
 ## To reach PASS
 
 Fix C1 to C3, add the five probes above as regression tests (drift figure, drift year, tiny-span supported claim with uncovered ISO and figure, `Sarah Jones` swap, generic-only client), restore the original tiny-span test with a valid quote, and re-run the replay to show the rescue counts after the tightening.
+
+---
+
+# Round 2 (fix commit 939a35e)
+
+**Verdict: PASS**, with residual risks recorded below. They must be watched in the T-229 E4 rerun.
+
+Tests on HEAD 939a35e, run by me: fresh Postgres 16 cluster (port 55434), the same python3.13 venv, all `AZURE_OPENAI_*` env vars unset, `python -m pytest -q -o addopts=""`: **1592 passed, 1 skipped, 0 failed** (356 s). That is 4 new tests, and it matches the builder's figure.
+
+## The round 1 issues, checked against my probes
+
+I re-ran every round 1 probe against the new `apply_rules`.
+
+- **C1, fixed (claimcheck.py:130 `figures_supported`).** The figure check now looks at the quote first. It falls back to the cited passages only when the quote holds no figure or code that the span lacks. Results:
+  - The drift-figure probe (93.1% claimed, quote shows 94.6%) is blocked again.
+  - The drift-year probe (2019 claimed, quote shows 2021) is blocked again.
+  - An ISO 14001 claim with an ISO 9001 quote is blocked.
+  - The joined-bullets case still passes, as the diagnosis wanted.
+  - Tests: `test_c1_*` in tests/test_tender_claimcheck_t230.py.
+- **C2, fixed (claimcheck.py:378-387, `_uncovered_invented`).** A sentence that holds a supported claim still gets `unchecked` when an uncovered figure, code or name is in none of the sentence's cited passages. Results:
+  - The tiny-span probe (`...hold ISO 9001 across 40 sites`) is blocked again.
+  - The half-claimed probe (`We hold ISO 9001 [E-1] and employ 500 staff.`) is blocked again.
+  - An uncovered `Leeds City Council` is blocked.
+  - An uncovered `Regional Services Group Ltd` is blocked.
+  - The original `test_a_tiny_span_does_not_cover_the_facts_of_a_long_sentence` is restored with a valid quote and asserts `unchecked`.
+  - The `if ids and inside` skip now applies only when nothing in the sentence is supported. That is stricter than round 1.
+- **C3, fixed (claimcheck.py:224-246).** A multi-word name must appear whole in the evidence, or be made only of `GENERIC_CAPS` words. Council, city, borough, trust, group, ltd, limited and plc are now in `SINGLE_ONLY_CAPS`, so they pass only as single words. Results:
+  - `Sarah Jones` is blocked.
+  - `Green Park Council` is blocked.
+  - `Regional Services Group Ltd` is blocked.
+  - Role titles still pass.
+- **Nits, fixed.** The precedence bug (test_tender_claimcheck.py:444) and the stale docstring (test_tender_draft.py:291) are fixed. `GENERIC_CAPS` provenance is now stated: general tender vocabulary plus acronyms read off the R1 demo fixtures, nothing from E2 or the held-out packs. The cross-passage ellipsis is recorded as a known limit in the replay report.
+- **Replay update.** It is honest. The rate bounds went slightly up, to 0.377 (A) and 0.231 (B), and seeded catches stay 40/40. The report says outright that the C1 conflict test cannot run on lost-quote rows, so the E2/E4 figure numbers are optimistic.
+
+## New loosenings checked (residual, not blocking)
+
+All three come from the trade-off the diagnosis accepted: a figure may be backed by the cited passages rather than only by the quote. None of them is a regression against round 1. Each now needs the model to make a specific mistake, and the old rules would have blocked all three.
+
+1. **A quote with no figure in it skips the conflict test.** Probe: span `Client satisfaction was 93.1% in 2023`, quote `Client satisfaction was`, and the passage holds 93.1 for 2022. The result is supported.
+   - Optional tightening: when some span figures are not in the quote, use the fallback only if the quote holds at least one of the span's figures. The joined-bullets case still passes under this, because its quote holds 30.
+   - Measure the false-flag cost on the demo fixtures before adopting it.
+2. **Rule 6 cannot see drift for uncovered figures.** An uncovered figure that appears anywhere in the sentence's cited passages is accepted, even when it is attached to the wrong year or fact. There is no quote to test it against. This is inherent to the "week numbers and years" rescue.
+3. **A name made only of `GENERIC_CAPS` words passes.** Example: `British Security Services`. Consider moving `uk`, `british` and `english` to `SINGLE_ONLY_CAPS`.
+
+**Condition for the T-229 E4 rerun:** store `model_verdict` and `model_quote`, and report how many supported claims passed through the passage fallback (residual 1) or the rule 6 skip (residual 2). If any seeded claim escapes through either route, tighten the rule as in residual 1.
