@@ -726,3 +726,6 @@ Following run 3b9c's decision to stop prompt tuning, the next lever for the A6c 
 
 ## 2026-11-29T23:53Z run 2944: T-239 merged (claim-checker rule for added purposes)
 Rule 3b `added_purpose_missing` merged (e4e1a44) after reviewer CHANGES (stemmer, trigger cue, regex) then PASS. Offline replay: the rules alone now catch all 6 L3 A6c rows, A6a stays 40/40, E4 false-flag stays 10/130, no qa-supported row newly flagged. The cue list came from those 6 rows, so this is in-sample evidence, not a result; the A6c gate only moves after a new freeze and scored run, which needs budget inside Q-19 (about $1.47 unspent). Recommended next: T-240, an offline out-of-sample check of rule 3b on the L2 E2 sheet (28 A6c rows judged before the rule existed), then decide on a freeze. Reversible.
+
+## 2026-11-29T23:55Z run 2944: T-240 no freeze yet; T-241 widens the checker rules
+Out-of-sample replay on the L2 E2 sheet: rule 3b lifts rules-alone A6c catches from 12/28 to 13/28, with 2/72 new flags on supported rows. Safe but weak, so no L4 freeze or scored rerun is funded now (eval money stays held). T-241 widens the cues (purpose verbs, mechanism/'used for', absolutes), tuned on L2 rows 1-50 with rows 51-100 reported as held-out. Reversible.
