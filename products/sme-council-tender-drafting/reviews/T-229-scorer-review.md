@@ -112,3 +112,32 @@ With 1 and 2 applied as a monkeypatch, the L2 replay is still **438/501 = 0.874,
 
 - S3 (the O(n^2) `followed`) and S4 (the `state/BOARD.md` hunk on a product branch; drop it at merge) still apply.
 - The `_is_heading` docstring does not mention the claim-shape and unclosed-bracket conditions. Update it with the fix.
+
+## Re-review 2 (run 2c18), 2026-11-29, head 6653dc0
+
+### Verdict: PASS
+
+The C1 fix from re-review 1 is applied as recommended. Commit 6653dc0 adds `_LEAD_WORD` (`^\s*(?:we|our|us|all|staff|each|every)\b|\b(?:we|us)\b`) and `fact_triggers` to `_claim_shaped`. The EVAL.md bracket now describes what the code does, the docstrings are updated, and tests are added. C2 stays fixed. No regressions found.
+
+### Evidence
+
+- Full backend suite on the exact tree (`git checkout --detach origin/p/sme-council-tender-drafting/T-229-scorer` = 6653dc0, Postgres 16 localhost, python3.13 venv, `AZURE_OPENAI_ENDPOINT`/`AZURE_OPENAI_API_KEY` unset):
+  `TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localhost:5432/t229rr3 python -m pytest -o addopts= -q --tb=short -p no:cacheprovider` in `app/backend`:
+  **`1648 passed, 1 skipped, 1 warning in 270.87s`**, exit 0. The warning is the starlette/httpx deprecation.
+- L2 E2 replay (45 drafts, live ids 1-32, recorded retrieved sets): **438/501 = 0.874, exempt 55**, unchanged. The heading rule now drops 104 lines, down from 131. The 27 lines now kept merge with cited bullets, so the pass count does not move.
+- `eval.run.current_freeze_problems()` returns `["row 'Retrieval': APP_PASSAGES=8 but the code has 6"]` (the known T-230 row only).
+- The re-review 1 adversarial lines, each above `- [NEEDS FIRM INPUT: x]`: "Our team cleans schools daily", "Staff wear full PPE on every site" and "Cyber Essentials Plus holder" are now each 1 failing claim. "Health and safety", "Quality assurance and monitoring" and "Social value commitments" are still dropped as headings. Marker-only lines, the unclosed multi-line marker, e.g., and `[E-17,E-4]` all behave as in re-review 1.
+
+### Side effect: Title-case and we/us/our headings now count as claims. Accepted.
+
+Compared with the recorded L2 scorer (main):
+- "Key Personnel" or "Social Value Commitments" above a marker line now gives one failing claim. On main the heading merged with the marker, and `carries_other_content` (capitalised-run fact trigger) also made it a failing claim. **Same outcome as L2, no new leniency.**
+- A Title-case or "Our approach" heading above cited prose merges into the cited sentence and passes, as on main.
+- "Our approach" or "Contact us" above a marker line is now a failing claim. On main it was exempt (`carries_other_content` False). This is **stricter** than L2: a real heading can cost one claim.
+
+On L2 data this has no measurable effect (the replay is unchanged), and erring strict is the safe side for a frozen traceability gate. Prompt v2 can avoid it by punctuating headings with ":" or by not putting a heading directly above a bare marker. Acceptable as is.
+
+### Suggestions (not blocking)
+
+- S5. If the next scored run shows false failures from "Our ..." headings above markers, the narrowing has to be its own dated amendment backed by evidence from that run. Do not adjust it quietly.
+- S3 (O(n^2) check for a following line) and S4 (drop the `state/BOARD.md` hunk at merge, since state goes to main) still apply.
