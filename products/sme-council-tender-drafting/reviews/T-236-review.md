@@ -60,3 +60,50 @@ T-236 adds an inactive `draft:v3.3`, four dev-only partial-figure probes (DP01-D
 - The cap-refusal tests use real token arithmetic ($0.24 of $0.25) and check both the plain ledger and the task-cap ledger.
 - The SHA pinning covers every version, with a uniqueness check.
 - The report is honest: it says the result is a single run and that "over-marking is gone ... only by writing none".
+
+## Re-review at 2548880 (reviewer, 2026-11-29)
+
+**Verdict: PASS** at head `25488804b754b3f43566f236ff6dfb4c9374beaa`.
+
+### Tests
+I ran the tests in a separate worktree at 2548880 with every `AZURE_*` variable unset (python3.13, Postgres 16 studio/studio):
+- `tests/test_tender_draft_v3.py` and `tests/test_tender_draft_v33.py`: **113 passed**.
+- `tests/test_tender_*`: **1015 passed, 0 failed**.
+- `git status` stayed clean, so no ledger rows or result files were written.
+
+### New probes vs held-out material
+I checked each probe against `eval/keys/trap_set.json` (TR01-TR30), the S01/S05/S09 key packs and `eval/heldout_retrieval_labels.json`.
+
+- **Held-out traps (TR*): no overlap.**
+  - No TR item cites file 13 or file 26.
+  - TR07 and TR18 cite file 24, but they are *missing*-fact traps on unrelated facts (no waste-collection case study, no airport work). They do not touch the 64 call-outs or the 22-minute average.
+  - No TR item asks about pandemic shift delivery, audit scores, contract extensions or alarm response time.
+  - The new test (`_facts` file+figure check, 4-gram `must_not_claim` check, 6-gram `why` check against every TR item) passes. `test_the_overlap_check_catches_the_withdrawn_dp01` proves the check catches the old DP01/TR28 pair.
+- **Held-out pack questions (S01/S05/S09): shared evidence files, but no new exposure.**
+  - Files 13, 24 and 26 are labelled relevant to several held-out questions:
+    - S01 5.1 and S05 Q14 (continuity, including "a pandemic wave"; file 13 is primary).
+    - S05 Q8 and Q16 (file 24: "alarm response against 30-minute target").
+    - S01 3.1/3.2, S09 2.3/2.4(a) (file 26, the KPI table).
+  - The approved demo tuning items already retrieve those same single-passage files and the same figures:
+    - S08 Q2: file 24, "22-minute average vs 30-minute target".
+    - S04 4.3 and S08 Q6: file 13 continuity.
+    - S04 4.6 and S08 Q8: file 26 audit scores and response times.
+  - So the probes show tuning no fact it did not already see. None of them paraphrases a held-out question: each asks to confirm an "every/all" figure, while the held-out questions ask the firm to describe its arrangements.
+  - The evidence library is shared, so separating probes from held-out packs at file level is impossible. The rule that matters is "no TR* trap and no held-out question reworded", and these probes meet it.
+  - DP03 is unchanged. It cites file 26 and was not flagged in the first review either. Same reasoning applies.
+
+### Earlier findings
+| Finding | Status |
+|---|---|
+| Critical 1 (DP01 = TR28) | **Fixed.** DP01, DP02 and DP04 are replaced, the overlap test and the regression test are added, and the report marks the live-run probe result as indicative only with DP01 contaminated. It says `results/t236/v33k6` holds the old probe rows and must not be reused. DECISIONS.md on main records that the probes are a new tuning set. |
+| S1 (test wrote into results/) | **Fixed** (`monkeypatch.setitem(T3.V33, "out", ...)`). |
+| S2 (`--v32 --spec` ambiguity) | **Fixed** (mutually exclusive group, tested). |
+| S3 (DT10 in report dev numbers) | **Fixed** (`is_probe` now excludes DT10. The report's dev numbers match the 18-item table, and DT10 is listed under `probes`). |
+| S4 (DP04 complaints topic) | **Fixed** (replaced). |
+| S5 (bare FileNotFoundError, "T-229" wording) | Open, cosmetic. Not blocking. |
+
+### Notes (not blocking)
+- The brief says NEXT.md got a contamination note, but NEXT.md is not changed on this branch. The note is in `reviews/T-236-v33-tuning.md` and in DECISIONS.md on main, which is enough.
+- In `results/t236/v33k6`, the item IDs `draft:DP01/02/04:p0` now refer to *withdrawn* questions with the same IDs. If a v3.4 re-runs the probes, give the replacements new IDs (for example DP05-DP07) or use a new results directory, so old and new rows can never be mixed up by ID.
+
+Budget, frozen artefacts and ledger are unchanged since 4abd9d9: 2548880 touches only the probe file, `tune_v3.py`, the tests and the report, with no spend.
