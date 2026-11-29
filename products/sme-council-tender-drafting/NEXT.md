@@ -7,6 +7,16 @@
 - Freeze (not done here): set DRAFT_SPEC = DRAFT_SPEC_V2, add draft:v2 to run_configuration and EVAL.md rows, update Retrieval row APP_PASSAGES=6.
 - Verify: fresh Postgres 16 role studio/studio, python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`; new tests tests/test_tender_draft_v2.py (35).
 
+# STATUS (T-229 step 1, scorer amendment, branch p/sme-council-tender-drafting/T-229-scorer; no live call, no spend; MERGED to main 00e01d5 after reviewer PASS 2ae96bf, 1648/1/0)
+
+- `eval/score.py` A4: citations via `app.tender.cite` (multi-id brackets count; every id must still resolve); heading lines dropped before splitting (`_is_heading`: a non-blank line follows, not a bullet, no terminal `. ! ? : ;`, no cite, no marker, <= 14 words); marker-only lines (`_prepare_lines`) always exempt. App `split_sentences`: `eg.`/`e.g.`/`i.e.` never end a sentence (also before a capital). `draft._CITE` removed (nothing else used it).
+- Dated EVAL.md amendment (2026-11-29, T-229 step 1): applies only to the next run under a new freeze; recorded L2 A4 0.816 stands. Frozen config rows and prompt SHAs untouched. Freeze gate `current_freeze_problems()` still returns only `["row 'Retrieval': APP_PASSAGES=8 but the code has 6"]` (the T-230 known row, cleared at the refreeze).
+- Informational replay of L2 E2 drafts through the new scorer: A4 0.874 (438/501, 55 exempt), still FAIL vs 0.95; reviews/T-229-scorer-amendment.md. Not a result.
+- Tests: tests/test_tender_score_t229.py (new). Full backend suite on the final tree (fresh Postgres 16, python3.13 venv, Azure env unset): **1629 passed, 1 skipped, 0 failed**.
+- Review C1/C2 fixed: claim-shaped lines (we/I, our-noun-verb, digit, number word, negation, claim word, unclosed `[`) are never headings; amendment notes the A6a split_sentences effect. Replay unchanged 0.874.
+- Heading rule caveat: a hard-wrapped prose line with no punctuation and under 15 words followed by another line would be dropped as a heading; LLM drafts do not hard-wrap.
+- Next: prompt v2, refreeze (Retrieval row), new scored run.
+
 ---
 
 # STATUS (T-230 claim-checker false flags, branch p/sme-council-tender-drafting/T-230-checker; no live call, no spend)
