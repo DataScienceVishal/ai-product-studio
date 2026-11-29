@@ -62,7 +62,7 @@ DRAFT (T-228, 2026-11-29). L2 scored run, one run, at the freeze configuration a
 | A6c nothing unsupported in exports (human) | not judged | 0 found | PENDING (Q-21) | eval/results/E2.review_sheet.csv |
 | A7 word limits | 1.000 (40/40 drafts with a limit) | 1.00 | PASS | reviews/E2-score.md |
 | A8 gaps honest (script half) | 0.633 (19/30 trap drafts carry a gap marker) | 0.90 | **FAIL** (human check cannot raise it: the bar is a marker present) | reviews/E3-score.md |
-| A9 speed | not measured | under 15 min | PENDING (R2) | - |
+| A9 speed | not measured | under 15 min | measured 186.8 s machine wall (R2, run 5f6a: extract 30.8 s + 5 drafts with claim check 23-38 s each; eval/results/R2.jsonl elapsed_s); verdict PENDING checker | - |
 
 Caveats (SPEC section 6): A5, A6a and A6c rely on a model checking a model. A6a is 40/40 but the checker also flagged 58 of 131 genuine claims on the fixture drafts (false-flag rate 0.443; 70 model-decided and 32 rule-decided flags over all 178 claims), so a perfect A6a shows recall, not precision; it means heavy review work for the user. The miss rate from A6a (0/40 on this fixture set) is never "zero risk". A1-A3 were measured on studio-written synthetic packs (amendment 2026-11-28, T-194), weaker evidence than real buyers' documents.
 
