@@ -158,7 +158,7 @@ def test_runner_retrieves_the_right_passage_and_writes_no_model_rows(app, new_cl
     res = R.retrieval_diagnostic(sessions, tenant_id, labels)
     assert res["retrieved"]["P.docx"]["1"][0] == 1 and res["retrieved"]["P.docx"]["2"][0] == 2
     assert res["pooled"]["recall"] == 1.0 and res["pooled"]["gap_retrieved_anything"] == 0 and res["misses"] == []
-    assert res["app_passages"] == dr.APP_PASSAGES == 8 and res["at_app_passages"]["recall"] == 1.0
+    assert res["app_passages"] == dr.APP_PASSAGES and res["at_app_passages"]["recall"] == 1.0
     assert res["pooled"]["all_primaries_hit_rate"] == 1.0 and res["at_app_passages"]["all_primaries_hit_rate"] == 1.0
     assert "labels_sha256" not in res                      # recorded only when the caller (main) passes it
     with sessions() as db:
