@@ -209,36 +209,61 @@ def test_runner_refuses_when_labels_missing(monkeypatch, tmp_path, capsys):
 
 # ---------- T-219 freeze: held-out label file, PRF on and off in one run ----------
 
-def test_retrieval_by_prf_both_scores_each_setting_and_restores_the_flag(app, new_client, tmp_path):
+def test_retrieval_by_prf_sets_the_flag_for_each_block_and_restores_the_original(monkeypatch):
     import app.tender.evidence as ev
+    original = ev.PRF_ENABLED
+    seen = []
+
+    def stub(sessions, tenant_id, labels, k=8, labels_sha256=None):
+        seen.append(ev.PRF_ENABLED)
+        return {"pooled": {}}
+
+    monkeypatch.setattr(R, "retrieval_diagnostic", stub)
+    for mode, expect in (("both", [True, False]), ("on", [True]), ("off", [False])):
+        for start in (True, False):
+            monkeypatch.setattr(ev, "PRF_ENABLED", start)
+            seen.clear()
+            res = R.retrieval_by_prf(None, None, {}, mode, "ab" * 32)
+            assert seen == expect and ev.PRF_ENABLED is start         # restored to what it was, not to a literal
+            assert res["labels_sha256"] == "ab" * 32
+            assert set(res) - {"labels_sha256"} == ({"prf_on", "prf_off"} if mode == "both" else {"prf_" + mode})
+    monkeypatch.setattr(ev, "PRF_ENABLED", original)
+    seen.clear()
+    assert R.retrieval_by_prf(None, None, {}, "both", "x")["prf_on"]["prf_enabled"] is True
+    assert R.retrieval_by_prf(None, None, {}, "both", "x")["prf_off"]["prf_enabled"] is False
+
+
+@pytest.mark.parametrize("start", [True, False])
+def test_retrieval_by_prf_restores_the_flag_when_the_off_block_raises(monkeypatch, start):
+    import app.tender.evidence as ev
+    monkeypatch.setattr(ev, "PRF_ENABLED", start)
+    calls = []
+
+    def boom(*a, **k):
+        calls.append(ev.PRF_ENABLED)
+        if len(calls) == 2:
+            raise RuntimeError("boom")
+        return {}
+
+    monkeypatch.setattr(R, "retrieval_diagnostic", boom)
+    with pytest.raises(RuntimeError):
+        R.retrieval_by_prf(None, None, {}, "both", "x")
+    assert calls == [True, False] and ev.PRF_ENABLED is start
+
+
+def test_retrieval_by_prf_really_scores_a_seeded_tenant_with_both_settings(app, new_client, tmp_path):
     sessions, tenant_id = _seeded(app, new_client, tmp_path, {
-        "01-accreditation-summary.md": "# Accreditation\nWe hold ISO 9001 certificate CERT-DEMO-0001 for quality management.\n",
-        "02-environmental-policy.md": "# Environment\nWe recycle waste and cut energy use with electric vans.\n"})
+        "01-accreditation-summary.md": "# Accreditation\nWe hold ISO 9001 certificate CERT-DEMO-0001 for quality management.\n"})
     labels = {"packs": {"H.docx": [{"ref": "1", "text": "Which ISO 9001 quality certificate do you hold?", "relevant": [1], "primary": [1]}]}}
-    assert ev.PRF_ENABLED is True
     res = R.retrieval_by_prf(sessions, tenant_id, labels, "both", "ab" * 32)
-    assert ev.PRF_ENABLED is True                                   # restored
-    assert res["labels_sha256"] == "ab" * 32 and set(res) == {"labels_sha256", "prf_on", "prf_off"}
-    assert res["prf_on"]["prf_enabled"] is True and res["prf_off"]["prf_enabled"] is False
     for blk in ("prf_on", "prf_off"):
         assert res[blk]["retrieved"]["H.docx"]["1"][0] == 1 and res[blk]["pooled"]["recall"] == 1.0
-    # each block really ran with its own flag: the off block equals a plain run with the flag set off
-    try:
-        ev.PRF_ENABLED = False
-        plain_off = R.retrieval_diagnostic(sessions, tenant_id, labels, labels_sha256="ab" * 32)
-    finally:
-        ev.PRF_ENABLED = True
-    assert {k: v for k, v in res["prf_off"].items() if k != "prf_enabled"} == plain_off
-    assert set(R.retrieval_by_prf(sessions, tenant_id, labels, "off", "x")) == {"labels_sha256", "prf_off"}
 
 
-def test_retrieval_by_prf_restores_the_flag_when_scoring_raises(app, new_client, tmp_path, monkeypatch):
-    import app.tender.evidence as ev
-    sessions, tenant_id = _seeded(app, new_client, tmp_path, {"01-a.md": "# A\nWe hold ISO 9001 certificate for quality management.\n"})
-    monkeypatch.setattr(R, "retrieval_diagnostic", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
-    with pytest.raises(RuntimeError):
-        R.retrieval_by_prf(sessions, tenant_id, {"packs": {}}, "both", "x")
-    assert ev.PRF_ENABLED is True
+def test_main_prf_without_labels_needs_out_and_never_overwrites_retrieval_json(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(R, "RESULTS_DIR", tmp_path / "out")
+    assert R.main(["retrieval", "--prf", "both"]) == 2
+    assert "--out" in capsys.readouterr().err and not (tmp_path / "out").exists()
 
 
 def test_main_scores_an_arbitrary_labels_file_with_both_prf_settings(app, new_client, tmp_path, monkeypatch, capsys):

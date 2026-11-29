@@ -14,8 +14,9 @@ TOP_K, PER_DOC, CANDIDATES = 8, 3, 300
 CODE_BOOST, MAX_BOOST = 1.0, 3.0  # rank is BM25 over its own ceiling, so always below 1: a code match (+1.0) always wins
 TOKEN_BOOST = 0.25  # year/acronym weight is a FRACTION of the search's best rank (one value chosen a priori, not tuned on labels)
 # Pseudo-relevance feedback (RM3 style, T-216 slice 4). Parameters are the Anserini / Lavrenko & Croft defaults, fixed a priori
-# (DESIGN 4.2), never tuned on the demo labels. PRF_ENABLED=False gives the old ranking exactly.
-PRF_ENABLED, PRF_FB_DOCS, PRF_FB_TERMS, PRF_ORIG_WEIGHT = True, 10, 10, 0.5
+# (DESIGN 4.2), never tuned on the demo labels. PRF_ENABLED=False gives the old ranking exactly. Off since T-219 (2026-11-29): on the
+# held-out labels PRF lowered the primary hit rate (0.942 on vs 0.962 off), so the pre-agreed ship rule keeps it off.
+PRF_ENABLED, PRF_FB_DOCS, PRF_FB_TERMS, PRF_ORIG_WEIGHT = False, 10, 10, 0.5
 _CODES = re.compile(r"(?i)\bISO\s?\d{4,5}(?:[-:]\d{1,4})?|\bCHAS\b|\bSafe\s?Contractor\b|\bConstructionline\b|\bCyber\s+Essentials(?:\s+Plus)?\b")
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 _ACRONYM = re.compile(r"\b[A-Z]{3,6}\b")

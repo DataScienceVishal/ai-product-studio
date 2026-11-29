@@ -1733,6 +1733,15 @@ def test_extract_item_keeps_items_from_every_chunk(ctx, monkeypatch):
 
 # ---------- T-219 freeze gate ----------
 
+_REAL_GATE = R.current_freeze_problems
+
+
+@pytest.fixture(autouse=True)
+def _gate_closed_by_default(monkeypatch):
+    """The committed EVAL.md is now frozen, so the gate is open for real. Tests that assert the refusal path run against a closed gate;
+    tests of the gate itself restore the real function."""
+    monkeypatch.setattr(R, "current_freeze_problems", lambda: ["row 'Prompt SHA-256' still says TBD"])
+
 def _filled_eval_md(cfg_=None):
     """The repo EVAL.md with every freeze token filled from the code's own configuration, as the Studio Lead's freeze commit does."""
     cfg_ = cfg_ or R.run_configuration()
@@ -1745,16 +1754,40 @@ def _filled_eval_md(cfg_=None):
         elif line.startswith("| Effort and output cap"):
             line = "| Effort and output cap per task | " + " ".join(f"{k}={v['effort']}/{v['output_cap']}" for k, v in specs.items()) + " |"
         elif line.startswith("| Retrieval |"):
-            line = f"| Retrieval | k=8 RETRIEVAL_FLOOR={cfg_['retrieval_floor']} PRF_ENABLED={cfg_['prf_enabled']} |"
+            line = ("| Retrieval | " + f"TOP_K={cfg_['top_k']} PER_DOC={cfg_['per_doc']} APP_PASSAGES={cfg_['app_passages']} "
+                    f"RETRIEVAL_FLOOR={cfg_['retrieval_floor']} PRF_ENABLED={cfg_['prf_enabled']} PRF_FB_DOCS={cfg_['prf_fb_docs']} "
+                    f"PRF_FB_TERMS={cfg_['prf_fb_terms']} PRF_ORIG_WEIGHT={cfg_['prf_orig_weight']} |")
         elif line.startswith("| Chunk size and overlap"):
             line = f"| Chunk size and overlap | CHUNK_PAGES={cfg_['chunk_pages']} OVERLAP_PAGES={cfg_['overlap_pages']} |"
         lines.append(line)
     return "\n".join(lines)
 
 
-def test_the_committed_eval_md_fails_the_freeze_gate_today():
-    problems = R.freeze_problems(R.EVAL_MD.read_text(encoding="utf-8"))
+def _unfrozen_eval_md():
+    """The committed EVAL.md with every freeze value put back to the TBD placeholder (what main looked like before the freeze)."""
+    t = R.EVAL_MD.read_text(encoding="utf-8")
+    t = re.sub(r"(extract:v3|draft:v1-shorten|draft:v1|claimcheck:v2)=\S+", r"\1=TBD", t)
+    return re.sub(r"(RETRIEVAL_FLOOR|PRF_ENABLED|CHUNK_PAGES|OVERLAP_PAGES)=\S+", r"\1=TBD", t)
+
+
+def test_the_committed_eval_md_passes_the_freeze_gate():
+    assert R.freeze_problems(R.EVAL_MD.read_text(encoding="utf-8")) == []        # the T-219 freeze is in place
+    assert _REAL_GATE() == []
+
+
+def test_an_unfrozen_eval_md_fails_the_freeze_gate():
+    problems = R.freeze_problems(_unfrozen_eval_md())
     assert problems and any("TBD" in p for p in problems)
+
+
+def test_main_refuses_live_e1_against_an_unfrozen_eval_md_with_the_real_gate(tmp_path, monkeypatch, capsys):
+    f = tmp_path / "EVAL.md"
+    f.write_text(_unfrozen_eval_md(), encoding="utf-8")
+    monkeypatch.setattr(R, "EVAL_MD", f)
+    monkeypatch.setattr(R, "current_freeze_problems", _REAL_GATE)
+    for k in R.LIVE_ENV:
+        monkeypatch.setenv(k, "x")
+    assert R.main(["E1", "--live"]) == 3 and "TBD" in capsys.readouterr().err
 
 
 def test_a_filled_eval_md_passes_the_freeze_gate():
@@ -1765,7 +1798,17 @@ def test_a_filled_eval_md_passes_the_freeze_gate():
     (lambda t: re.sub(r"extract:v3=[0-9a-f]{64}", "extract:v3=" + "0" * 64, t, count=1), "extract:v3"),                       # a prompt hash that is not the code's
     (lambda t: re.sub(r"claimcheck:v2=low/\d+", "claimcheck:v2=medium/6000", t, count=1), "claimcheck:v2"),   # effort
     (lambda t: re.sub(r"draft:v1=low/\d+", "draft:v1=low/4001", t, count=1), "draft:v1=low/4001"),  # cap
-    (lambda t: t.replace("PRF_ENABLED=True", "PRF_ENABLED=False"), "PRF_ENABLED"),
+    (lambda t: t.replace("PRF_ENABLED=False", "PRF_ENABLED=True"), "PRF_ENABLED"),
+    (lambda t: t.replace("PRF_ENABLED=False", "PRF_ENABLED=tbd"), "PRF_ENABLED"),
+    (lambda t: re.sub(r"extract:v3=[0-9a-f]{64}", "extract:v3=Tbd", t, count=1), "extract:v3"),
+    (lambda t: t.replace("APP_PASSAGES=8", "APP_PASSAGES=5"), "APP_PASSAGES"),
+    (lambda t: t.replace("TOP_K=8", "TOP_K=9"), "TOP_K"),
+    (lambda t: t.replace("PER_DOC=3", "PER_DOC=2"), "PER_DOC"),
+    (lambda t: t.replace("PRF_FB_DOCS=10", "PRF_FB_DOCS=11"), "PRF_FB_DOCS"),
+    (lambda t: t.replace("PRF_FB_TERMS=10", "PRF_FB_TERMS=11"), "PRF_FB_TERMS"),
+    (lambda t: t.replace("PRF_ORIG_WEIGHT=0.5", "PRF_ORIG_WEIGHT=0.6"), "PRF_ORIG_WEIGHT"),
+    (lambda t: t.replace("CHUNK_PAGES=5 ", "CHUNK_PAGES=9 CHUNK_PAGES=5 "), "more than once"),
+    (lambda t: t.replace("| Chunk size and overlap |", "| Chunk size and overlap | CHUNK_PAGES=9 OVERLAP_PAGES=1 |\n| Chunk size and overlap |", 1), "more than once"),
     (lambda t: t.replace("RETRIEVAL_FLOOR=0.0", "RETRIEVAL_FLOOR=0.05"), "RETRIEVAL_FLOOR"),
     (lambda t: t.replace("CHUNK_PAGES=5", "CHUNK_PAGES=6"), "CHUNK_PAGES"),
     (lambda t: t.replace("OVERLAP_PAGES=1", "OVERLAP_PAGES=2"), "OVERLAP_PAGES"),
