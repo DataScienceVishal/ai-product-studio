@@ -705,3 +705,6 @@ One live T5 run ($0.1022; tuning_v32 $0.148 left; eval total $3.907 of $6.00): d
 
 ## 2026-11-29T20:22Z run e8a6: Q-21 defaulted to A
 Inbox pull at 20:19Z returned 0 new messages; Q-21's 12-hour default fell at 20:05Z. A applies: the A5/A6c sheets stay "qa-judged", relabelled "qa-judged, owner spot-checked" only after Vishal checks 20 rows (still open, ~15 min). Nothing else changes: L2 and L3 results already used the A basis. Reversible if he later picks B or C.
+
+## 2026-11-29T20:48Z run e8a6: T-236 keep draft:v2; partial-figure probes become a second tuning trap set
+v3.3 lost to v2 on dev markers (5/9 vs 7/9) and flag rate (0.077 vs 0.050). It stays inactive as a record, and v2 remains the frozen demo prompt. Its rule 6 (compare the figures) did work: DT10 now gets a marker. Rule 5 makes cited negatives skip the marker. The partial-figure probes (eval/tune_probes.json) are a new dev-only tuning set alongside dev_trap_set.json. The reviewer found probe DP01 was held-out TR28 reworded, so the builder is replacing DP01 and DP04 and adding an overlap test against trap_set.json. v3.3's probe score is indicative only. No re-run: the keep-v2 decision does not depend on the probes. tuning_v32 has $0.029 left, so a v3.4 needs a new budget line. A Studio Run can carve that from the unspent scored_l3 inside the Q-19 $6.00 (total now $4.026). Reversible.
