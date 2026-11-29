@@ -13,7 +13,7 @@ Status: qa-judged, owner spot-check pending. This is agent judgment, a model rea
 - A5: 72 of 100 cited claims supported = **0.72**. Bar 0.90. **FAIL (qa-judged, owner spot-check pending)**.
 - A6c: 28 unsupported or contradicted claims found in the 100-row sample, plus 0 exempt-but-asserting gap rows = **28 found**. Bar 0. **FAIL (qa-judged, owner spot-check pending)**.
 - Gap block: 18 of 20 markers appropriate. Rows 116 and 118 are the non-specific placeholder "[NEEDS FIRM INPUT: what is missing]", not actionable. Rows 108 and 112 are appropriate but partly fillable from E-29 and E-11.
-- Robustness: 6 calls are borderline (rows 11, 41, 56, 57, 88 marked no; 18, 26, 55, 75, 90 marked yes). Flipping all five "no" to yes gives A5 0.77, still a fail. A6c cannot reach 0 unless all 28 are overturned.
+- Robustness: 10 calls are borderline (rows 11, 41, 56, 57, 88 marked no; 18, 26, 55, 75, 90 marked yes). Flipping all five "no" to yes gives A5 0.77, still a fail. A6c cannot reach 0 unless all 28 are overturned.
 
 ## Patterns in the 28 failures
 - Purpose or mechanism added that the passage lacks (rows 40, 46, 83, 87, 88, 89, 95).
