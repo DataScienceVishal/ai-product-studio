@@ -55,7 +55,7 @@ def _purgeable_evidence(now: datetime):
     in_exported_pack = exists().where(
         Requirement.tenant_id == Draft.tenant_id, Requirement.id == Draft.requirement_id,
         exists().where(ExportRecord.tenant_id == Requirement.tenant_id, ExportRecord.pack_id == Requirement.pack_id))
-    marker = func.concat(r"\[E-", EvidenceItem.display_no, r"\]")
+    marker = func.concat(r"\[\s*E-(\d+\s*[,;]\s*(E-)?)*", EvidenceItem.display_no, r"(\s*[,;]\s*(E-)?\d+)*\s*\]")
     claim_cites = exists().where(Claim.tenant_id == Draft.tenant_id, Claim.draft_id == Draft.id,
                                  EvidenceItem.display_no == any_(Claim.cited_ids))
     cited_by_export = exists().where(

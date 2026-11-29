@@ -287,7 +287,7 @@ def default_claimcheck(ctx: Context) -> Callable[..., list]:
         from dataclasses import asdict
         from app.tender import claimcheck as cc
         from app.tender.draft import Limits
-        ids = {int(n) for n in cc._CITE.findall(text)}
+        ids = set(cc._cite.cited_ids(text))
         with ctx.sessions() as db:
             passages = cc.live_passages(db, ctx.tenant_id, ids, Limits())
             db.rollback()

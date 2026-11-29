@@ -19,7 +19,7 @@ from ..models import Tenant
 from ..tender_models import Claim, Draft, EvidenceItem, Requirement, Signoff, SourceDocument, TenderPack
 from . import gate
 
-_CITE = re.compile(r"\[E-(\d+)\]")
+from . import cite
 _XML_BAD = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f￾￿\ud800-\udfff]")
 _FIXED = datetime(2000, 1, 1, tzinfo=timezone.utc)
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -67,7 +67,7 @@ def load_rows(db: Session, tenant_id, pack_id) -> Rows:
     live_join = (SourceDocument.tenant_id == EvidenceItem.tenant_id) & (SourceDocument.id == EvidenceItem.document_id)
     live_where = (EvidenceItem.tenant_id == tenant_id, EvidenceItem.deleted_at.is_(None), SourceDocument.deleted_at.is_(None))
     live = {n for (n,) in db.execute(select(EvidenceItem.display_no).join(SourceDocument, live_join).where(*live_where))}
-    cited = {n for c in claims for n in c.cited_ids} | {int(n) for d in drafts for n in _CITE.findall(d.text)}
+    cited = {n for c in claims for n in c.cited_ids} | {n for d in drafts for n in cite.cited_ids(d.text)}
     ev = {e.display_no: (e, name) for e, name in db.execute(
         select(EvidenceItem, SourceDocument.filename).join(SourceDocument, live_join)
         .where(*live_where, EvidenceItem.display_no.in_(cited & live)))} if cited & live else {}
