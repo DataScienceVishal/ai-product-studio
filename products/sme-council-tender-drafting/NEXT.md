@@ -1,3 +1,12 @@
+# STATUS (T-234, prompt v3.2, branch p/sme-council-tender-drafting/T-234; live spend $0.1022, tuning_v32 left $0.1478)
+
+- `draft:v3.2` (SHA 9ccb640abaf30f6fb64b8766d7b48f6d2685cd6501a0edb441c7e2b50c23cfa7) = `DRAFT_SPEC_V32`, INACTIVE (DRAFT_SPEC stays v2; v2/v3/v3.1 SHAs unchanged and pinned; freeze gate []). v3.1 minus the 'cited negative needs no marker' sentence, plus partial-figure marker rule and no-added-purposes rule. Tests in tests/test_tender_draft_v3.py.
+- Budget: scored_l3 1.50 -> 1.25, new group tuning_v32 $0.25 (phase T5), total 6.00; budget.json, ledger.APPROVED_GROUPS and tests updated. `python -m eval.tune_v3 run --tag TAG --spec v3.2 --k 6` writes T5 rows to eval/results/t234/.
+- One live run (v32k6), 19/19 items, 0 errors. vs v2 and v3.1 on 18 common items: uncited 0 in all; dev markers 7/9, 8/9, 8/9; flag rate 0.050, 0.049, 0.071; median words 62, 58, 57. Rule 2 failed its direct probe (DT10: partial figure, no marker); DT05 over-marks (3). Recommendation: keep v2, do not freeze v3.2; optional v3.3 iteration fits the remaining $0.148. Report: reviews/T-234-v32-tuning.md.
+- Local demo ai_cache cleared by the live run: reseed before a demo.
+
+---
+
 # STATUS (T-235 slice 2, claim-checker escapes, branch p/sme-council-tender-drafting/T-235-s2; no model call, no spend)
 
 - Done: all 8 T-232 strict xfail probes fixed and now plain tests: negation (S02, S11, S19, S26, S36), figure scoped to the quote's row/sentence (S25 route a, 3c), name-forming generic words ("British Security Services"). Also: `sentence_spans` `etc.` Act join, tests for a cite glued after "No." / "e.g.". Code: `app/backend/app/tender/claimcheck.py` only.
