@@ -605,15 +605,20 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     common = {t for t in set().union(*unit_stems) if sum(t in s for s in unit_stems) * 3 > len(units)} if len(units) >= 6 else set()
     claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV} - _GENERIC - common
     claim_nums = set(re.findall(r"\d+(?:\.\d+)?", text))
+    # only the best-matching count-bearing units count: "cleaning staff completed manual handling" is about the manual handling row,
+    # not the COSHH row that shares only "cleaning". Ties between units count.
+    scored = [(len(claim_stems & ts), unit) for unit, ts in zip(units, unit_stems)
+              if claim_stems & ts and (_FULL_COUNT.search(unit) or partial_counts(unit))]
+    best = max((n for n, _ in scored), default=0)
     out = []
-    for unit, ts in zip(units, unit_stems):
+    for n, unit in scored:
         partial = partial_counts(unit)
-        shared = claim_stems & ts
-        if not partial or not shared:
+        if n < best or not partial:
             continue
         nums = set(re.findall(r"\d+(?:\.\d+)?", partial[0]))
         if nums and nums <= claim_nums:
             continue   # the claim states the partial count itself
+        shared = claim_stems & {_stem(w) for w in match_tokens(unit)}
         out.append(f"all/complete claimed but the evidence gives a partial count {partial[0]} ({', '.join(sorted(shared))})")
     return out[:1]
 
