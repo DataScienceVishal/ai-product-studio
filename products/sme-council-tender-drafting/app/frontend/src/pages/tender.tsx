@@ -727,6 +727,7 @@ export function CoveragePage({ me }: { me?: Me | null } = {}) {
   return UUID.test(id) ? <CoveragePageView id={id} me={me} /> : <NoId what="Coverage" />;
 }
 
+export const EMAIL_IN_EXPORT = "Your account email will be printed in the header of the exported Word file, next to the name you type, so anyone who receives the file will see it.";
 export const OWNER_ONLY_SIGNOFF = "Only the account owner can sign off. Ask the owner of your account to open this pack and sign it off.";
 
 function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
@@ -818,7 +819,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
               {note && <Alert kind="success">{note}</Alert>}
               <div className="flex flex-wrap gap-3">
                 <Button type="button" busy={working} onClick={exportDoc}>Export Word document</Button>
-                <Button type="button" busy={working} onClick={reopen}>Reopen for edits</Button>
+                {!isMember && <Button type="button" busy={working} onClick={reopen}>Reopen for edits</Button>}
               </div>
               </div>
           ) : isMember ? (
@@ -841,6 +842,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
               )}
               {problem && <Alert>{problem}</Alert>}
               <blockquote className="rounded-md border border-slate-300 bg-slate-50 p-4 text-slate-900" aria-label="Responsibility statement">{c.statement.text}</blockquote>
+              <div data-testid="email-in-export"><Alert kind="info">{EMAIL_IN_EXPORT}</Alert></div>
               <label className="flex items-start gap-2 text-sm text-slate-900">
                 <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} className="mt-1" />
                 I have read this statement and I accept it for my firm.

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF } from "./tender";
+import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, EMAIL_IN_EXPORT } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -328,6 +328,26 @@ describe("coverage and sign-off", () => {
     expect(OWNER_ONLY_SIGNOFF).toMatch(/account owner/);
     expect(screen.queryByRole("button", { name: "Sign off this pack" })).toBeNull();
     expect(screen.queryByLabelText("Your full name")).toBeNull();
+  });
+
+  it("a member does not see Reopen for edits on a signed pack, an owner does (T-264)", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(signedCov()));
+    const { unmount } = render(<CoveragePage me={makeMe({}, "member")} />);
+    expect(await screen.findByRole("button", { name: "Export Word document" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reopen for edits" })).toBeNull();
+    unmount();
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    expect(await screen.findByRole("button", { name: "Reopen for edits" })).toBeTruthy();
+  });
+
+  it("the sign-off screen tells the owner their email is printed in the export (T-264)", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov()));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    expect(await screen.findByTestId("email-in-export")).toBeTruthy();
+    expect(screen.getByText(/account email will be printed in the header of the exported Word file/)).toBeTruthy();
+    expect(EMAIL_IN_EXPORT).toMatch(/email/);
   });
 
   it("an owner still gets the sign-off form (T-254)", async () => {

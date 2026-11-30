@@ -351,9 +351,13 @@ def list_requirements(pack_id: uuid.UUID, me: Current = Depends(current), db: Se
 def _lock_pack(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID) -> TenderPack:
     """Take the pack row FOR UPDATE and re-read it, so the status checked next is the committed one: a sign-off that commits
     first is seen (pack_locked), and one that comes later waits for this write. FOR UPDATE, not FOR SHARE, because these
-    routes then update the row (reopen_pack) and two sharers upgrading at once would deadlock."""
-    return db.scalar(scoped(TenderPack, tenant_id).where(TenderPack.id == pack_id).with_for_update()
+    routes then update the row (reopen_pack) and two sharers upgrading at once would deadlock.
+    If the pack was deleted after the caller's get_scoped (a concurrent delete won), this is a 404, not a None (T-264 R1)."""
+    pack = db.scalar(scoped(TenderPack, tenant_id).where(TenderPack.id == pack_id).with_for_update()
                      .execution_options(populate_existing=True))
+    if pack is None:
+        raise AppError(404, "not_found", "That tender pack doesn't exist.")
+    return pack
 
 
 @router.post("/packs/{pack_id}/requirements", status_code=201)
@@ -650,8 +654,9 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
 
 @router.post("/packs/{pack_id}/signoff", status_code=201)
 def sign_off(pack_id: uuid.UUID, body: SignoffIn, me: Current = Depends(owner), db: Session = Depends(get_db)):
-    """Owner-only (T-254, security L5): 403 `forbidden` for a member. The owner dependency checks the caller's own role only, so
-    another tenant's pack id still gets 404 from get_scoped below. Record a named sign-off on a digest of the answers. The gate is re-run here on the server with the sign-off the
+    """Owner-only (T-254, security L5): 403 `forbidden` for a member. The owner dependency checks the caller's own role
+    only, so another tenant's pack id still gets 404 from get_scoped below.
+    Record a named sign-off on a digest of the answers. The gate is re-run here on the server with the sign-off the
     request would create; if anything else blocks export, no sign-off is stored (T-201)."""
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     pack = db.scalar(scoped(TenderPack, me.tenant.id).where(TenderPack.id == pack_id).with_for_update()
@@ -707,8 +712,9 @@ def export_docx(pack_id: uuid.UUID, request: Request, me: Current = Depends(curr
 
 
 @router.post("/packs/{pack_id}/reopen")
-def reopen_signed_pack(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
-    """Void the sign-off so the answers can be edited again. The sign-off row is kept (voided_at) for audit; the pack goes
+def reopen_signed_pack(pack_id: uuid.UUID, me: Current = Depends(owner), db: Session = Depends(get_db)):
+    """Owner-only (T-264, matching owner-only sign-off): a member gets 403 `forbidden`, because voiding the owner's
+    sign-off is an owner-level act. Void the sign-off so the answers can be edited again. The sign-off row is kept (voided_at) for audit; the pack goes
     back to `ready`, and export is refused until it is signed again."""
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     pack = _lock_pack(db, me.tenant.id, pack_id)
