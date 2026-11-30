@@ -31,6 +31,9 @@ OVERLAP_PAGES = 1    # the last page of a chunk is the first of the next
 _settings = None
 
 
+REQUIREMENT_TEXT_MAX = 4000  # the same cap as RequirementIn/Patch.text, so a stored row can always be PATCHed back (BH-4)
+
+
 def configure(settings) -> None:
     global _settings
     _settings = settings
@@ -446,7 +449,7 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
                 page = min(max(page, min(pages)), max(pages))
             kind = normalise_kind(it.get("kind"), it.get("pass_fail"))
             db.add(Requirement(tenant_id=task.tenant_id, pack_id=task.pack_id, seq=base + n, ref=it["ref"][:40], kind=kind,
-                               text=it["text"], word_limit=it["word_limit"], page_limit=it["page_limit"], marks=it["marks"],
+                               text=it["text"][:REQUIREMENT_TEXT_MAX], word_limit=it["word_limit"], page_limit=it["page_limit"], marks=it["marks"],
                                weight_pct=it["weight_pct"], pass_fail=bool(it["pass_fail"]), source_document_id=doc_id,
                                source_page=page, source_quote=it["source_quote"], quote_verified=verified,
                                origin="model", status="proposed", model_json=it, flags=flags))

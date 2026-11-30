@@ -25,6 +25,7 @@ from ..tender import draft as _draft
 from ..tender import claimcheck as _check
 from ..tender import extract as _extract  # noqa: F401  (registers the extract and draft handlers)
 from ..tender import gate
+from ..tender import cite as _cite
 from ..tender import export as _export
 from ..tender_models import Claim as _Claim, ExportRecord, Signoff as _Signoff, AITask, Draft, DocumentPage, EvidenceItem, Requirement, SourceDocument, TenderPack
 from ..textsafe import FreeText, StrippedLine
@@ -454,7 +455,7 @@ def edit_draft(req_id: uuid.UUID, body: DraftIn, me: Current = Depends(current),
         raise AppError(409, "stale_version", "This answer changed since you opened it. Reload and edit the latest version.")
     retrieved = list(latest.retrieved_ids) if latest else []
     cited, outside, gaps = _draft.analyse(body.text, set(retrieved))
-    d = _draft.Drafted(body.text, cited, outside, gaps, ["citation_outside_set"] if outside else [], retrieved)
+    d = _draft.Drafted(body.text, cited, outside, gaps, ["citation_outside_set"] if outside or _cite.has_unusable_ids(body.text) else [], retrieved)
     row = _draft.save_version(db, me.tenant.id, req_id, d, author="user", word_limit=r.word_limit)
     _check.reopen_pack(db, me.tenant.id, pack.id)  # an edit does not leave a `ready` pack ready (T-199)
     db.commit()
@@ -522,7 +523,7 @@ def evidence_passages(ids: str = Query(min_length=1, max_length=400), me: Curren
     """The passages a draft cites, by E-number, with their document and page; soft-deleted ones are listed as removed
     without their text."""
     try:
-        numbers = sorted({int(x) for x in ids.split(",") if x.strip()})[:100]
+        numbers = sorted(n for n in {int(x) for x in ids.split(",") if x.strip()} if 0 < n <= _cite.MAX_ID)[:100]  # BH-1
     except ValueError:
         raise AppError(422, "invalid_input", "ids must be numbers separated by commas.")
     rows = db.execute(select(EvidenceItem, SourceDocument.filename, SourceDocument.deleted_at).join(

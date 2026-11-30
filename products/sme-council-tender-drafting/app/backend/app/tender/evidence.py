@@ -154,7 +154,7 @@ def search_evidence(db: Session, tenant_id: uuid.UUID, question: str, *, limit: 
     boost cannot lift a weak search over the floor; a passage holding an asked-for code passes it regardless. Sorting is by
     score (with PRF on, the second-pass score; `rank` stays first-pass).
     Four statements per search, five with PRF on."""
-    question = (question or "")[:2000]
+    question = (question or "").replace("\x00", " ")[:2000]  # BH-2: Postgres text cannot hold NUL
     own = list(dict.fromkeys(_lexemes(db, question) if question.strip() else []))
     if not own:
         return []
