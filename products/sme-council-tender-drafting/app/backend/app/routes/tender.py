@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import Current, ai_allowed, current
+from ..deps import Current, ai_allowed, current, owner
 from ..errors import AppError
 from ..scoped import get_scoped, scoped
 from ..tender import ingest
@@ -91,7 +91,14 @@ def list_packs(me: Current = Depends(current), db: Session = Depends(get_db)):
 
 @router.delete("/packs/{pack_id}", status_code=204)
 def delete_pack(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
-    delete_row(db, get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack"))
+    """Any member may delete a pack that was never signed. A signed or exported pack carries the sign-off and export audit
+    rows (they cascade), so only the account owner may delete it (T-254, security L5). get_scoped runs first: another tenant's
+    pack is still 404."""
+    pack = get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
+    if pack.status in ("signed", "exported") and me.user.role != "owner":
+        raise AppError(403, "forbidden", "Only the account owner can delete a pack that has been signed off or exported, "
+                       "because deleting it also deletes the sign-off and export record.")
+    delete_row(db, pack)
     return Response(status_code=204)
 
 
@@ -635,8 +642,9 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
 
 
 @router.post("/packs/{pack_id}/signoff", status_code=201)
-def sign_off(pack_id: uuid.UUID, body: SignoffIn, me: Current = Depends(current), db: Session = Depends(get_db)):
-    """Record a named sign-off on a digest of the answers. The gate is re-run here on the server with the sign-off the
+def sign_off(pack_id: uuid.UUID, body: SignoffIn, me: Current = Depends(owner), db: Session = Depends(get_db)):
+    """Owner-only (T-254, security L5): 403 `forbidden` for a member. The owner dependency checks the caller's own role only, so
+    another tenant's pack id still gets 404 from get_scoped below. Record a named sign-off on a digest of the answers. The gate is re-run here on the server with the sign-off the
     request would create; if anything else blocks export, no sign-off is stored (T-201)."""
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     pack = db.scalar(scoped(TenderPack, me.tenant.id).where(TenderPack.id == pack_id).with_for_update()

@@ -722,12 +722,15 @@ export type Coverage = {
 const reasonText = (r: string) => r.split(": ").slice(1).join(": ") || r;
 const reasonCode = (r: string) => r.split(":", 1)[0];
 
-export function CoveragePage() {
+export function CoveragePage({ me }: { me?: Me | null } = {}) {
   const id = queryId();
-  return UUID.test(id) ? <CoveragePageView id={id} /> : <NoId what="Coverage" />;
+  return UUID.test(id) ? <CoveragePageView id={id} me={me} /> : <NoId what="Coverage" />;
 }
 
-function CoveragePageView({ id }: { id: string }) {
+export const OWNER_ONLY_SIGNOFF = "Only the account owner can sign off. Ask the owner of your account to open this pack and sign it off.";
+
+function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
+  const isMember = !!me && me.user.role !== "owner"; // T-254: sign-off is owner-only (the server enforces it; this explains it)
   const cov = useLoad(() => api<Coverage>(`/api/packs/${id}/coverage`), [id]);
   usePackStatus(id, () => cov.reload());
   const [name, setName] = useState("");
@@ -818,6 +821,16 @@ function CoveragePageView({ id }: { id: string }) {
                 <Button type="button" busy={working} onClick={reopen}>Reopen for edits</Button>
               </div>
               </div>
+          ) : isMember ? (
+            <div className="space-y-4">
+              {blockers.length > 0 && (
+                <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <p className="font-semibold">Sign-off is not possible yet:</p>
+                  <ul className="list-disc pl-5">{blockers.map((r) => <li key={r}>{reasonText(r)}</li>)}</ul>
+                </div>
+              )}
+              <div data-testid="owner-only-signoff"><Alert kind="info">{OWNER_ONLY_SIGNOFF}</Alert></div>
+            </div>
           ) : (
             <form onSubmit={sign} className="space-y-4">
               {blockers.length > 0 && (

@@ -15,7 +15,7 @@ from docx.shared import Pt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Tenant
+from ..models import Tenant, User
 from ..tender_models import Claim, Draft, EvidenceItem, Requirement, Signoff, SourceDocument, TenderPack
 from . import gate
 
@@ -39,6 +39,7 @@ class Rows:
     drafts: list[Draft]
     claims: list[Claim]
     signoff: Signoff | None
+    signer_email: str | None                       # account of Signoff.reviewer_user_id; None if that user was since removed
     live: set[int]                                 # display numbers of every live passage (item and document not removed)
     evidence: dict[int, tuple[EvidenceItem, str]]  # only the live passages the claims cite -> (item, document name)
 
@@ -64,6 +65,7 @@ def load_rows(db: Session, tenant_id, pack_id) -> Rows:
                              .order_by(Claim.draft_id, Claim.seq)))
     so = db.scalar(select(Signoff).where(Signoff.tenant_id == tenant_id, Signoff.pack_id == pack_id, Signoff.voided_at.is_(None))
                    .order_by(Signoff.signed_at.desc()).limit(1))
+    signer = db.scalar(select(User.email).where(User.tenant_id == tenant_id, User.id == so.reviewer_user_id)) if so and so.reviewer_user_id else None
     live_join = (SourceDocument.tenant_id == EvidenceItem.tenant_id) & (SourceDocument.id == EvidenceItem.document_id)
     live_where = (EvidenceItem.tenant_id == tenant_id, EvidenceItem.deleted_at.is_(None), SourceDocument.deleted_at.is_(None))
     live = {n for (n,) in db.execute(select(EvidenceItem.display_no).join(SourceDocument, live_join).where(*live_where))}
@@ -72,7 +74,7 @@ def load_rows(db: Session, tenant_id, pack_id) -> Rows:
         select(EvidenceItem, SourceDocument.filename).join(SourceDocument, live_join)
         .where(*live_where, EvidenceItem.display_no.in_(cited & live)))} if cited & live else {}
     live -= (cited & live) - set(ev)  # one snapshot: a passage deleted between the two reads counts as not live (gate refuses, 409)
-    return Rows(pack, tenant.name if tenant else "", reqs, drafts, claims, so, live, ev)
+    return Rows(pack, tenant.name if tenant else "", reqs, drafts, claims, so, signer, live, ev)
 
 
 def gate_inputs(rows: Rows):
@@ -106,7 +108,8 @@ def render(rows: Rows) -> bytes:
     cp.revision = 1
     sec = doc.sections[0]
     sec.header.paragraphs[0].text = clean(
-        f"Draft prepared with AI assistance; reviewed by {so.reviewer_name} on {so.signed_at:%d %B %Y}")
+        f"Draft prepared with AI assistance; reviewed by {so.reviewer_name} (signed off in-app by the account owner, "
+        f"{rows.signer_email or 'a since-removed user'}) on {so.signed_at:%d %B %Y}")
     sec.footer.paragraphs[0].text = clean(gate.STATEMENT_TEXT)
     doc.add_heading(clean(rows.pack.title), 0)
     meta = [clean(rows.tenant_name)]

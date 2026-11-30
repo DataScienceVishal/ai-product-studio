@@ -93,7 +93,7 @@ export default function App() {
         : path === "/checklist" ? <ChecklistPage />
         : path === "/evidence" ? <EvidencePage me={me} />
         : path === "/draft" ? <DraftPage me={me} onMeStale={refreshQuiet} />
-        : path === "/coverage" ? <CoveragePage />
+        : path === "/coverage" ? <CoveragePage me={me} />
         : path === "/help" ? <Help />
         : path === "/" ? <Dashboard me={me} />
         : <NotFound />}

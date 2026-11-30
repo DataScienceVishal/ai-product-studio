@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld } from "./tender";
+import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -318,6 +318,35 @@ describe("coverage and sign-off", () => {
   const cov = (over = {}) => ({ pack: pack({ status: "ready" }), rows: [row], export: { allowed: false, reasons: ["no_signoff: the pack has not been signed off"] },
     statement: { version: "v1", text: "My firm is responsible for every statement." }, signoff: null, notice: "This is a checklist. It does not say the bid is compliant.", ...over });
   const tbl = (c: Record<string, unknown>, extra: Record<string, Handler | Record<string, unknown>> = {}) => ({ [`GET /api/packs/${PID}/coverage`]: c, [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "ready" }), tasks: [] }, ...extra });
+
+  it("a member sees why they cannot sign off, with no sign-off form (T-254)", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov()));
+    render(<CoveragePage me={makeMe({}, "member")} />);
+    expect(await screen.findByTestId("owner-only-signoff")).toBeTruthy();
+    expect(screen.getByText(/Only the account owner can sign off/)).toBeTruthy();
+    expect(OWNER_ONLY_SIGNOFF).toMatch(/account owner/);
+    expect(screen.queryByRole("button", { name: "Sign off this pack" })).toBeNull();
+    expect(screen.queryByLabelText("Your full name")).toBeNull();
+  });
+
+  it("an owner still gets the sign-off form (T-254)", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov()));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    expect(await screen.findByRole("button", { name: "Sign off this pack" })).toBeTruthy();
+    expect(screen.queryByTestId("owner-only-signoff")).toBeNull();
+  });
+
+  it("a 403 from sign-off is shown to the user (T-254)", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov({ export: { allowed: true, reasons: [] } }), { [`POST /api/packs/${PID}/signoff`]: () => reply(403, { error: "forbidden", message: "Only the account owner can do that." }) }));
+    render(<CoveragePage />);
+    fireEvent.change(await screen.findByLabelText("Your full name"), { target: { value: "Ann Lee" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Sign off this pack" }));
+    expect(await screen.findByText("Only the account owner can do that.")).toBeTruthy();
+  });
 
   it("shows the checklist banner, the statement and signs off with name and tick", async () => {
     at(`/coverage?id=${PID}`);
