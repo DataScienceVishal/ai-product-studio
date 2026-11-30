@@ -238,7 +238,10 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
         and _missing_in_context(span, quote, scope)
 
 
-_DATE = re.compile(r"(?i)(?<![\d.,£/])(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(m + "[a-z]*" for m in _MONTHS)
+# T-245 S10: real month names and short forms only, so "4 junior staff" or "12 market towns" is not read as a date
+_MONTH_WORD = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december"
+               r"|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)")
+_DATE = re.compile(r"(?i)(?<![\d.,£/])(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTH_WORD
                    + r")\b\.?(?:,?\s+((?:19|20)\d\d)(?![\d/]|\.\d|%))?")
 
 

@@ -174,3 +174,21 @@ def test_r2_matching_date_passes(span, ev):
 def test_s6_wide_ratio_flags():
     assert not ok("We hold 1:1 meetings [E-1].", "meetings", "Meetings at a ratio of 1:100.")
     assert ok("We hold 1:1 meetings [E-1].", "meetings", "Meetings at a ratio of 1:1.")
+
+
+# ---- S10: words that start like a month are not dates -----------------------------------------------------------------------------
+@pytest.mark.parametrize("span,ev", [
+    ("We employ 4 junior staff [E-1].", "Junior staff: 4"),
+    ("We serve 12 market towns [E-1].", "Market towns served: 12"),
+    ("We run 3 separate depots [E-1].", "Depots: 3 (separate sites)"),
+    ("We employ 5 marketing staff [E-1].", "Marketing staff: 5"),
+    ("We have 3 decision makers [E-1].", "Decision makers: 3"),
+])
+def test_s10_month_prefix_words_not_dates(span, ev):
+    assert ok(span, ev.split(":")[0], ev)
+
+
+def test_s10_short_month_forms_still_dates():
+    assert not ok("Approved on 12 Sept 2026 [E-1].", "Approved", "Approved: 12 January 2026.")
+    assert ok("Approved on 12 Sept 2026 [E-1].", "Approved", "Approved: 12 September 2026.")
+    assert ok("Approved on 12 Mar 2026 [E-1].", "Approved", "Approved: 12 March 2026.")
