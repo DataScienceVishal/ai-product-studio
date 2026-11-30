@@ -319,3 +319,59 @@ _C = "Our staff are trained to BICSc standards"
 ])
 def test_stop_word_commitments_block(draft):
     assert cc.blocking(run(draft, [CLAIM_STAFF])), draft
+
+
+# ---- T-268 (S1): verbless heading-shaped commitments block wherever they sit; T-270 (S5, S6). Invented examples only. ----
+_CL = "Our staff are trained to BICSc standards [E-1]."
+
+
+@pytest.mark.parametrize("draft", [
+    f"Price freeze for the contract term - {_CL}",
+    f"Response time: one hour: {_CL}",
+    f"Weekend and bank holiday cover at standard rates - {_CL}",
+    f"Two-hour emergency response - {_CL}",
+    f"Service credits for missed cleans: {_CL}",
+    f"Penalty-free cancellation: {_CL}",
+    f"- Weekend cover at standard rates\n- {_CL}",
+    f"Price freeze for the contract term\n{_CL}",
+    f"Staffing\nPrice freeze for the contract term\n{_CL}",
+])
+def test_verbless_commitment_lines_block(draft):
+    assert cc.blocking(run(draft, [CLAIM_STAFF])), draft
+
+
+@pytest.mark.parametrize("draft", [
+    f"Use of customer feedback and complaints - {_CL}",
+    f"Use of customer feedback and complaints: {_CL}",
+    f"Staffing\n{_CL}",
+    f"Staffing - {_CL}",
+    f"- Staffing and training\n- {_CL}",
+    f"Case study 1 - Eastvale Borough Council (leisure centre)\n{_CL}",
+])
+def test_honest_sentence_case_headings_do_not_block(draft):
+    out = run(draft, [CLAIM_STAFF])
+    # rule 6's partial-clause check must not fire ("Staffing\nOur staff ..." is blocked by a separate, older fact trigger, see T-262 review)
+    assert not [c for c in out if "part of this sentence" in (c.reason or "")], draft
+    if not draft.startswith(("Staffing\n", "Case study")):
+        assert not cc.blocking(out), draft
+
+
+@pytest.mark.parametrize("tail", [
+    "without fees", "without any charges", "and we waive all fees", "and we waived the call-out fee", "at nil cost",
+    "at all times", ", any time", "anytime", "on all sites", "in all cases", "across all hours",
+])
+def test_t270_vocabulary_gaps_block(tail):
+    assert cc.blocking(run(f"{PART} {tail} [E-1].", [CLAIM_STAFF])), tail
+
+
+def test_t270_within_location_phrase_is_not_a_time_commitment():
+    low = claim("our staff are trained to BICSc standards")
+    out = run("Within Eastvale our staff are trained to BICSc standards [E-1].", [low])
+    assert not [c for c in out if "part of this sentence" in (c.reason or "")]
+
+
+@pytest.mark.parametrize("lead", ["Within one hour", "Within the hour", "Within 2 hours", "Within One Hour", "Within A Day"])
+def test_t270_within_time_unit_still_blocks(lead):
+    low = claim("our staff are trained to BICSc standards")
+    out = run(f"{lead} our staff are trained to BICSc standards [E-1].", [low])
+    assert [c for c in out if "part of this sentence" in (c.reason or "")], lead

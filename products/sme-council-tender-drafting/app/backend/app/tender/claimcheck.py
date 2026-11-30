@@ -1279,13 +1279,24 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
 _COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|unlimited|complimentary|dedicated|same[- ]day|free\s+of\s+charge|"
                             r"uniquely|unique|only|offers?|offered|offering|cover|covers|covered|coverage|provid(?:e|es|ed|ing)|"
                             r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|round[- ]the[- ]clock|24/7)\b"
-                            r"|\bno\s+(?:[\w'-]+\s+){0,2}(?:fees?|charges?|costs?|surcharges?|premium)\b)")
+                            r"|\bno\s+(?:[\w'-]+\s+){0,2}(?:fees?|charges?|costs?|surcharges?|premium)\b"
+                            r"|\bwithout\s+(?:any\s+)?(?:fees?|charges?|costs?|surcharges?)\b|\bwaive[sd]?\b|\bnil\s+(?:cost|charge|fee)\b"
+                            r"|\bat\s+all\s+times\b|\bany\s*time\b|\ball\s+(?:sites|cases|hours)\b)")
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
 # heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
 _HEAD_OK = frozenset("we our us you it its they their day week weeks month months year years will shall response when".split())
 _HEAD_COMMIT = re.compile(_COMMIT.pattern + r"|(?i:\b(?:unlimited|complimentary|dedicated|same[- ]day|uniquely|unique|only|best|leading|fastest|"
                           r"cheapest|lowest|award[- ]winning|number\s+one|round[- ]the[- ]clock|24/7)\b)")
+# T-268: verbless heading-shaped lines that are commitments ("Price freeze for the contract term", "Weekend cover at standard rates",
+# "Two-hour emergency response", "Service credits for missed cleans", "Penalty-free cancellation", "one hour" after "Response time:").
+# Generic commitment nouns (price/rate/credit/cover/cancellation/response terms) and "<number> <time unit>". A line that hits this is an
+# uncovered clause wherever it sits; honest sentence-case headings hold none of it.
+_VL_NUM = (r"(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty(?:[- ]four)?|thirty|forty|"
+             r"fifty|sixty|ninety|hundred|half|single)")
+_HEAD_VERBLESS = re.compile(r"(?i)\b(?:freeze|frozen|rates?|credits?|penalt(?:y|ies)|cancell?ations?|refunds?|discounts?|rebates?|emergency|"
+                            r"weekends?|bank\s+holidays?|call-?outs?|neutral|24/7|sla)\b|\b" + _VL_NUM +
+                            r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b")
 _CLAUSE_TOK = re.compile(r"[^\W_][\w'&\u2010\u2011-]*|;|\n|(?<=\s)[-\u2013\u2014](?=\s)|:|[()]")
 _BOUNDARY = ("\n", ":")
 
@@ -1312,6 +1323,18 @@ def _heading_prefix(toks: list[tuple[str, int, int]], covered: list[tuple[int, i
     return not _HEAD_COMMIT.search(nw(inside))
 
 
+def _outside_brackets(seg: list[tuple[str, int, int]]) -> str:
+    """The words of a segment that sit outside parentheses ("Mobilisation plan (10 weeks to go-live)" holds no commitment word outside)."""
+    depth, out = 0, []
+    for w, _, _ in seg:
+        depth += w == "("
+        if w == ")":
+            depth = max(0, depth - 1)
+        elif w != "(" and not depth:
+            out.append(w)
+    return " ".join(out)
+
+
 def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
     """T-262 (security, T-252 review suggestion 4): a supported claim that covers only PART of a sentence must not vouch for
     the rest ("... trained to BICSc standards and we guarantee an emergency response within one hour"). Walk the sentence's
@@ -1336,7 +1359,11 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         seg = toks[i:k]
         line_start = i == 0 or toks[i - 1][0] == "\n" or (re.fullmatch(r"[-\u2013\u2014]", toks[i - 1][0]) and (i == 1 or toks[i - 2][0] == "\n"))
         # a segment right after a heading's own ' - ' / ':' separator continues that heading ("Case study 1 - Eastvale Borough Council (...)")
-        if seg and (line_start or (prev_dropped and toks[k - 1 if not seg else i - 1][0] != "\n")) and _heading_prefix(seg, covered):
+        gated = bool(seg) and (line_start or (prev_dropped and toks[k - 1 if not seg else i - 1][0] != "\n"))
+        if gated and not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in seg) \
+                and _HEAD_VERBLESS.search(_outside_brackets(seg)):
+            return " ".join(draft[seg[0][1]:seg[-1][2]].split())   # T-268: a verbless commitment line, wherever it sits
+        if gated and _heading_prefix(seg, covered):
             drop.update(range(i, k))
             prev_dropped = toks[k][0] != "\n"
         else:
@@ -1358,7 +1385,10 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         if not content:
             continue
         raw = draft[run[0][0]:run[-1][1]]   # includes the stop words, so _COMMIT_CLAUSE sees "within", "every", "will", "no extra", "at no"
-        if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw):
+        # T-270 (S6): "Within Eastvale ..." is a location phrase, not a time commitment ("within one hour", "within the hour", "within 2 hours")
+        m_in = re.match(r"\s*within\s+([A-Z][\w'-]*)", raw, re.I) if n == 0 else None
+        raw_chk = raw[m_in.end(1):] if m_in and m_in.group(1)[0].isupper() and not re.fullmatch(rf"(?i:the|an?|{_VL_NUM})", m_in.group(1)) else raw
+        if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
         if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw):
             return " ".join(raw.split())
