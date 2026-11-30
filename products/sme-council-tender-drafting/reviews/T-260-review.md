@@ -131,3 +131,42 @@ The engineering playbook says tests come with the code, and these are security b
 - Retry-After uses `AppError(headers=)`, and the existing tests assert `"5"` and `"30"`.
 - `extra_groups=[]` drops supplementary groups, and `env={}` stays.
 - The Dockerfile `parser` user has no home directory and a nologin shell.
+
+## Re-review (1446f06e: fixes in 014cd9c6, plus the main merge fd9f99d3 for T-264)
+
+**Verdict: CHANGES.** One item is left: B2's pieces-bound test does not test the bound. Everything else is closed.
+
+Suite on 1446f06e: `2490 passed, 1 skipped (test_spa.py:166), 2 xfailed, 0 failed`, exit 0. This matches the builder. The new T-260 tests (15, selected by -k) all pass.
+
+### Closed
+
+- **B1 is closed.** `run_worker` now catches `(OSError, ValueError)` (ingest.py:132) and returns `parse_failed`. `test_invalid_worker_uid_is_parse_failed_not_500` covers `nope`, `-5` and `10002.5`. There is still no validation when the config loads; that is acceptable.
+- **S1 is done.** Each break-piece now counts `max(1, ceil(n/4000))` (parse_worker.py:223), so the 600k-characters-in-60-breaks case from the first review now counts by characters.
+- **S2 is done.** `_quota` takes `max(reported, ceil(chars/4000))` and ignores `bool` (ingest.py:216-222), and it is tested. The quota can only go up from what the worker reports, never down.
+- **S6 is done.** `test_worker_uid_switch_refused_fails_closed` mocks `Popen` to raise `PermissionError`, so it is deterministic as root too.
+- **B2, in part.** `test_worker_one_page_per_break_and_q_is_stripped` and `test_worker_long_stretch_between_breaks_counts_by_characters` exercise the real worker. They check one page per break, the stretch counted by characters on its first block, and that no `q` key reaches the output. These are good tests.
+
+### Still open
+
+**B2 (remaining): `test_worker_piece_bound_refuses_many_tiny_pages` passes with the bound removed.**
+
+- **Evidence:** I set `MAX_PIECES_FACTOR = 10**9` in parse_worker.py and the test still PASSED. With 40 one-word break-pages and `max_pages=7`, the quota (40) is already over the cap, so the quota check refuses the file first. Its second assertion (quota 30 > 7) is the same quota check again.
+- **Why it matters:** the pieces bound is the only limit on `document_pages` rows when the quota is within the cap but the file has many pieces. It needs a test that fails without it.
+- **Fix (I checked this recipe works):**
+  - Run `parse_worker.main` in-process, with `monkeypatch.setattr(pw, "set_limits", lambda: None)` so the test process gets no rlimits. Capture stdout.
+  - Reuse the fixture from `test_worker_long_stretch_between_breaks_counts_by_characters` (a 1-break intro plus 30 x 95 words, which gives quota 6 and 9 pieces) with `max_pages=6`.
+  - With `MAX_PIECES_FACTOR` patched to 1, the result is `too_many_pages`, because 9 pieces is more than 6.
+  - With the real factor of 5, the result is OK with quota 6.
+  - Probe output: `factor 5 max_pages 6 ok quota=6 pieces=9` and `factor 1 max_pages 6 too_many_pages`.
+  - The current one-word-paragraph tests can't trip the bound on their own, because one-word files hit the `zip_bomb` ratio first.
+
+### Nit (non-blocking)
+
+**N1: the app and the worker measure characters slightly differently.**
+- For a break-piece or stretch, the worker's `n` excludes the `"\n\n"` joins (parse_worker.py:217). The app clamp's `len(p["text"])` includes them.
+- So for 60 break-pages of exactly 4,000 characters made of 20 paragraphs each, the worker passes quota 60, but the app stores and charges 61. That is more than the cap, and nothing in the app refuses it.
+- This is stricter, not a bypass. Measure `n` as `len("\n\n".join(...))` in the worker so the two agree. This is the same point as S7.
+
+### The main merge
+
+- fd9f99d3 (T-264) only touches routes, the sign-off tests and the frontend. It does not overlap with ingest or the worker.
