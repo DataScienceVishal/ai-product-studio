@@ -748,3 +748,4 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 - 2026-11-30T04:59Z run 7362 T-245: nits branch not merged after two review rounds (R1/R2 open); handed off with NEXT.md rather than starting a third round past the 45-minute mark. Measurement half of T-245 stands on main.
 
 - 2026-11-30T06:00Z (run 298b) T-245 nits: applied reviewer suggestion S10 (real month names only in the date check) before merge rather than after, because head added false flags on common capability phrasing ("4 junior staff", "12 market towns") that main did not have. Accepted cost: "12 may attend" still flags (May is a real month). Remaining suggestions folded into T-246.
+- 2026-11-30T06:23Z run de78 T-247: blind second label agrees 53/54; T247-03 (budget vs spend) excluded from both rates before scoring, as T-245 C16. Set sealed at 19d1d5cd before T-246 rule code is committed to main; T-246 is measured on it once.

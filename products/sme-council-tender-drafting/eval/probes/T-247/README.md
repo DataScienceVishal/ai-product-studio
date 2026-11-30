@@ -15,3 +15,6 @@ Figure formats covered: decimal millions (£0.412m, £0.168m vs £412,000, £168
 Passages used: 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22 (none of T-245's 1, 2, 3, 10, 17, 18, 26, 30).
 
 Do not tune rules against these probes. They measure out-of-sample catch rate only; once used for tuning they are no longer held out.
+
+## Second labelling (2026-11-30, run de78)
+Validator labelled blind with labels stripped (second-label.md). Agreement 53/54. Disagreement: T247-03 (qa supported; validator unsupported: passage gives a training budget, claim says spend). Decided before scoring, as with T-245 C16: T247-03 is excluded from both rates. Scored set: 53 probes, 24 supported, 29 unsupported.
