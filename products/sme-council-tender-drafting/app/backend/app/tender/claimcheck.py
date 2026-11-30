@@ -1212,7 +1212,11 @@ _BULLET = r"^[\s\-\u2022*>#]+"
 _PREDICATE = frozenset("""is are was were be been being am will would shall should can could may might must has have had do does did
     no not nor none nothing nobody zero nil free never always all every each any only guarantee guarantees guaranteed we our us you
     it its they their cost costs charge charges charged pay paid refund refunds refunded included includes include exclude excluded
-    missing without extra more less than if when unless because so but yet also then""".split())
+    missing without extra more less than if when unless because so but yet also then
+    arrive arrives arrived arriving attend attends attended attendance respond responds response inside within since fully
+    certified accredited approved registered licensed insured compliant qualified trained gratis waived waive
+    minute minutes hour hours day days week weeks month months year years second seconds instant instantly immediate immediately
+    twenty sixty thirty forty fifty hundred thousand one two three four five six seven eight nine ten""".split())
 # the product's own gap-section scaffolding wording: a heading made only of these words is exempt without title case
 _SCAFFOLD = frozenset(("gap gaps input inputs clarification clarifications required requiring items points needing your firm "
                        "stated provided passages specified details").split()) | _LABEL_SMALL
@@ -1244,21 +1248,19 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
         if num:
             ln = ln[num.end():]
         words = re.findall(r"[^\W\d_][\w'&/-]*", ln)
+        low = {w.casefold() for w in words}
         if _COMMIT.search(ln) or re.search(r"\d", ln):
             return False
         if ln.count(":") == 1 and re.search(r":[\s.]*$", ln):
-            if len(words) <= 4:
+            if len(words) <= 4 and not (low & _PREDICATE):
                 continue
             return False
         if re.search(r"[.!?:;,]$", ln) or ":" in ln:
             return False
         nxt = next((re.sub(_BULLET, "", x).strip() for x in orig[k + 1:] if x.strip()), "")
-        low = {w.casefold() for w in words}
         title = all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words)
         md_or_num = bool(re.match(r"^\s*#{1,6}\s", line) or num or _NUMBERED.match(ln))
-        shaped = (title or md_or_num or low <= _SCAFFOLD) and not (low & _PREDICATE) and not re.search(r"[,;()!?]", ln)
-        if md_or_num and not title and not low <= _SCAFFOLD:
-            shaped = shaped and words[0][0].isupper()
+        shaped = (title or low <= _SCAFFOLD) and not (low & _PREDICATE) and not re.search(r"[,;()!?]", ln)
         if len(words) <= 6 and shaped and nxt.startswith("[NEEDS FIRM INPUT"):
             continue
         return False
@@ -1331,7 +1333,15 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # a verbatim repeat (the WHOLE sentence equals a judged claim's sentence, same markers) is covered by that claim; a sentence
         # that merely contains a claimed span is not
         if not inside and _not_a_statement(draft, a, b):
-            continue  # a label or heading over a gap bullet: nothing is asserted, so nothing to check (and no name trigger)
+            # a label or heading over a gap bullet asserts nothing, so only the missing-claim flag is dropped. Digits, pound or
+            # percent signs and codes still count (a plain two-word title-case heading is not a name here)
+            caps = {sp for sp in (m.span() for m in _CAPS_RUN.finditer(re.sub(_BLANK_KEEP, lambda m: " " * len(m.group(0)), sentence)))}
+            lead = {(m.start(1), m.end(1)) for m in re.finditer(r"(?m)^[\s#>*-]*\(?(\d+(?:\.\d+)*)", sentence)}  # "3.2 " numbering
+            if any((t[0] - a, t[1] - a) not in caps and not any(x <= t[0] - a and t[1] - a <= y for x, y in lead)
+                   for t in fact_triggers(draft, a, b)):
+                out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
+                                        "No claim covered the facts in this sentence.", "rule"))
+            continue
         if not inside and (_norm_sentence(sentence), frozenset(ids)) not in repeats:
             # T-252 (security M3): fail closed. A sentence that no model claim overlaps was not checked at all, whatever words
             # it holds ("We guarantee an emergency response within one hour at no extra cost."). An opinion needs its own

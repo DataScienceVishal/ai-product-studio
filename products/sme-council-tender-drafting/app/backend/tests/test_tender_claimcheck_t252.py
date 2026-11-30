@@ -152,3 +152,24 @@ def test_repeat_exempt_only_when_whole_sentence_equals():
 ])
 def test_heading_exemption_fails_closed_on_predicate_lines(tail):
     assert cc.blocking(run(STAFF + tail, [claim(S_CLAIM)]))
+
+
+@pytest.mark.parametrize("tail", [
+    "\nCHAS Accredited\n- [NEEDS FIRM INPUT: x]",
+    "\nISO Certified Since Inception\n- [NEEDS FIRM INPUT: x]",
+    "\nLiving Wage Accredited Employer\n- [NEEDS FIRM INPUT: x]",
+    "\nFully Insured Staff\n- [NEEDS FIRM INPUT: x]",
+    "\nCallouts Arrive Inside Sixty Minutes\n- [NEEDS FIRM INPUT: x]",
+    "\nEmergency Attendance Inside Sixty Minutes Gratis\n- [NEEDS FIRM INPUT: x]",
+    "\nCallouts Gratis\n- [NEEDS FIRM INPUT: x]",
+    "\nSixty Minute Callouts Gratis\n- [NEEDS FIRM INPUT: x]",
+    "\n# Callouts arrive inside sixty minutes\n- [NEEDS FIRM INPUT: x]",
+    "\n## Engineers attend inside sixty minutes\n- [NEEDS FIRM INPUT: x]",
+    "\n# Twenty-four seven cover gratis\n- [NEEDS FIRM INPUT: x]",
+    "\nCallouts cost nothing:\n- [NEEDS FIRM INPUT: x]",
+    "\nAttendance inside sixty minutes:\n- [NEEDS FIRM INPUT: x]",
+    "\nFees waived:\n- [NEEDS FIRM INPUT: x]",
+    "\nCallouts gratis:\n- [NEEDS FIRM INPUT: x]",
+])
+def test_review_round3_heading_and_label_bypasses_block(tail):
+    assert cc.blocking(run(STAFF + tail, [claim(S_CLAIM)]))
