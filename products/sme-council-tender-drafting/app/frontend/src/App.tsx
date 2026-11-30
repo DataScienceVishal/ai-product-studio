@@ -75,10 +75,10 @@ export default function App() {
         : path === "/settings" ? <Settings me={me} onDeleted={() => setMe(null)} />
         : path === "/team" ? <Team me={me} />
         : path === "/packs" ? <PacksPage />
-        : path === "/pack" ? <PackPage />
+        : path === "/pack" ? <PackPage me={me} />
         : path === "/checklist" ? <ChecklistPage />
-        : path === "/evidence" ? <EvidencePage />
-        : path === "/draft" ? <DraftPage />
+        : path === "/evidence" ? <EvidencePage me={me} />
+        : path === "/draft" ? <DraftPage me={me} />
         : path === "/coverage" ? <CoveragePage />
         : path === "/help" ? <Help />
         : path === "/" ? <Dashboard me={me} />

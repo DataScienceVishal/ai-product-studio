@@ -20,7 +20,7 @@ export function Dashboard({ me }: { me: Me }) {
   );
 }
 
-function VerifyBanner({ me }: { me: Me }) {
+export function VerifyBanner({ me }: { me: Me }) {
   const [sent, setSent] = useState<string | null>(null);
   if (me.user.email_verified) return null;
   const resend = async () => {

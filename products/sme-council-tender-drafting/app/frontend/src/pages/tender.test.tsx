@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { reply, stubFetch } from "../test-utils";
+import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText } from "./tender";
+import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -429,5 +429,113 @@ describe("failedTaskText", () => {
   it("keeps the generic text for other codes and for none", () => {
     expect(failedTaskText("draft", "internal")).toBe("The last step (Drafting answers) did not finish (internal). You can run it again.");
     expect(failedTaskText("draft", null)).toBe("The last step (Drafting answers) did not finish. You can run it again.");
+  });
+});
+
+describe("unverified trial users and AI refusals (T-258)", () => {
+  const unverified = () => { const m = makeMe(); m.user.email_verified = false; return m; };
+  const docs = [{ id: "d", kind: "tender", filename: "tender.pdf", category: null, page_count: 3, created_at: "x" }];
+  const packTable = (st: string, extra: Record<string, Handler | Record<string, unknown>> = {}) => ({
+    [`GET /api/packs/${PID}`]: pack({ status: st }), [`GET /api/packs/${PID}/documents`]: { documents: docs },
+    [`GET /api/packs/${PID}/requirements`]: { requirements: [] },
+    [`GET /api/packs/${PID}/status`]: { pack: pack({ status: st }), tasks: [] }, ...extra });
+  const draftTable = (extra: Record<string, Handler | Record<string, unknown>> = {}) => ({
+    [`GET /api/requirements/${RID}/draft`]: { requirement: req({ status: "confirmed" }), draft: { id: "dr", requirement_id: RID, version: 1, text: "Answer", word_count: 1, word_limit: 5,
+      retrieved_ids: [], cited_ids: [], outside_ids: [], gap_count: 0, flags: [], author: "ai", status: "ok", model: "m", created_at: "x" }, versions: [] },
+    [`GET /api/requirements/${RID}/claims`]: { draft_version: 1, checked: false, claims: [] },
+    [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "drafting" }), tasks: [] }, ...extra });
+  const disabled = (name: string) => (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
+
+  it("aiHeld mirrors the server rule", () => {
+    expect(aiHeld(unverified())).toBe(true);
+    expect(aiHeld(makeMe())).toBe(false);
+    expect(aiHeld(makeMe({ status: "active" }))).toBe(false);
+    expect(aiHeld(undefined)).toBe(false);
+    const off = unverified(); off.user.email_verification_required = false;
+    expect(aiHeld(off)).toBe(false);
+  });
+
+  it("pack page: shows the banner and hint and disables the AI buttons", async () => {
+    at(`/pack?id=${PID}`);
+    const m = serve(packTable("review"));
+    render(<PackPage me={unverified()} />);
+    expect(await screen.findByText(/Please confirm your email address/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send it again" })).toBeTruthy();
+    expect(screen.getByTestId("ai-hint").textContent).toBe("Verify your email to use AI drafting");
+    await waitFor(() => expect(disabled("Find the requirements")).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Find the requirements" }));
+    expect(calls(m, `POST /api/packs/${PID}/extract`)).toBe(0);
+  });
+
+  it("pack page: disables draft and check too, and the banner's resend works", async () => {
+    at(`/pack?id=${PID}`);
+    const m = serve(packTable("drafting", { "POST /api/auth/verify-email/resend": { status: "sent" } }));
+    render(<PackPage me={unverified()} />);
+    await screen.findByText(/Please confirm your email address/);
+    expect(disabled("Draft the answers")).toBe(true);
+    expect(disabled("Check the claims")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Send it again" }));
+    await waitFor(() => expect(calls(m, "POST /api/auth/verify-email/resend")).toBe(1));
+  });
+
+  it("pack page: a verified user sees no banner, no hint and enabled buttons", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("review"));
+    render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(disabled("Find the requirements")).toBe(false));
+    expect(screen.queryByText(/Please confirm your email address/)).toBeNull();
+    expect(screen.queryByTestId("ai-hint")).toBeNull();
+  });
+
+  it("evidence page: shows the banner for an unverified user and not for a verified one", async () => {
+    at("/evidence");
+    serve({ "GET /api/evidence/documents": { documents: [] } });
+    const { unmount } = render(<EvidencePage me={unverified()} />);
+    expect(await screen.findByText(/Please confirm your email address/)).toBeTruthy();
+    unmount();
+    render(<EvidencePage me={makeMe()} />);
+    await screen.findByText("Nothing here yet.");
+    expect(screen.queryByText(/Please confirm your email address/)).toBeNull();
+  });
+
+  it("draft page: banner, hint and disabled Redraft and Check for an unverified user", async () => {
+    at(`/draft?id=${RID}`);
+    serve(draftTable());
+    render(<DraftPage me={unverified()} />);
+    expect(await screen.findByText(/Please confirm your email address/)).toBeTruthy();
+    await waitFor(() => expect(disabled("Redraft")).toBe(true));
+    expect(disabled("Check the claims")).toBe(true);
+    expect(screen.getByTestId("ai-hint")).toBeTruthy();
+  });
+
+  it("403 email_not_verified becomes a plain-English message on the pack page", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("review", { [`POST /api/packs/${PID}/extract`]: () => reply(403, { error: "email_not_verified", message: "Confirm your email address to use the AI during your free trial." }) }));
+    render(<PackPage me={makeMe()} />);  // e.g. the page's copy of /me is stale
+    fireEvent.click(await screen.findByRole("button", { name: "Find the requirements" }));
+    expect(await screen.findByText(/Verify your email to use AI drafting/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/403|email_not_verified/);
+  });
+
+  it("429 shows the per-minute message on the pack page and the draft page", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting", { [`POST /api/packs/${PID}/check`]: () => reply(429, { error: "rate_limited", message: "Too many attempts. Please wait a moment and try again." }) }));
+    const { unmount } = render(<PackPage me={makeMe()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check the claims" }));
+    expect(await screen.findByText("Too many AI requests in the last minute, try again shortly")).toBeTruthy();
+    unmount();
+    at(`/draft?id=${RID}`);
+    serve(draftTable({ [`POST /api/requirements/${RID}/redraft`]: () => reply(429, { error: "rate_limited", message: "x" }) }));
+    render(<DraftPage me={makeMe()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Redraft" }));
+    expect(await screen.findByText("Too many AI requests in the last minute, try again shortly")).toBeTruthy();
+  });
+
+  it("aiErrorText: maps 403/429, leaves 402 and other errors as the server said", () => {
+    expect(aiErrorText(new ApiError(403, "email_not_verified", "x"))).toMatch(/^Verify your email to use AI drafting/);
+    expect(aiErrorText(new ApiError(429, "rate_limited", "x"))).toBe("Too many AI requests in the last minute, try again shortly");
+    expect(aiErrorText(new ApiError(402, "plan_required", "Your trial or plan has ended."))).toBe("Your trial or plan has ended.");
+    expect(aiErrorText(new ApiError(403, "forbidden", "Only the owner."))).toBe("Only the owner.");
+    expect(aiErrorText(new Error("boom"))).toBe("Something went wrong. Please try again.");
   });
 });
