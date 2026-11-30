@@ -194,7 +194,15 @@ def _missing_in_context(span: str, quote: str, scope: str) -> bool:
     `_num_in_context`): "12 vans" is backed by "12 vans" or "vans: 12", not by an unrelated 12 or 92% in the same row, and "closed
     40 cases" is not backed by "40 opened, 38 closed"."""
     s = strip_marks(span)
-    return all(figures_in(_fig_text(s, m), quote) or _num_in_context(s, m, scope) for m in _NUM.finditer(s))
+    return all(figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _num_in_context(s, m, scope) for m in _NUM.finditer(s))
+
+
+def _bare_cell(m: re.Match, scope: str) -> bool:
+    """A plain number that is a whole table cell of the scope ("-6 | Contract kick-off ...": a table row is cut at "| |", so its first cell has no leading pipe): its
+    neighbours are cells, not words, so there is no neighbour word to match. Percentages and pound figures never qualify."""
+    if m.group(1) or m.group(3):
+        return False
+    return re.search(rf"(?:^|\|)\s*[-\u2212\u2013]?\s*{re.escape(m.group(2))}\s*(?=\|)", scope) is not None
 
 
 _NUM_WORD = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}

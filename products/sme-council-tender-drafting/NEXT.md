@@ -1,3 +1,11 @@
+# T-244 STATUS (branch p/sme-council-tender-drafting/T-244; offline, no spend)
+
+- Done: figure fallback needs the same neighbour word for each claim figure the quote lacks (`_missing_in_context`; bare table-cell numbers exempt); partial-count full-count sibling clause (`_full_sibling`; "1 of 3 bin complaints escalated; all 3 resolved" backs "All complaints were resolved within 5 days"; the cause was the `within` clause being dropped by the performance skip, not the cue); strict xfail for "Our fleet is all electric and Euro 6". Tests: tests/test_tender_claimcheck_t244.py. EVAL.md amendment; reviews/T-244-replay.md.
+- Replay: L2 A6c 15/28 unchanged, 0 new flags L2/L3, A6a 40/40, E4 10/130, E2 L3 47 unchanged. replay_sheet cannot see the figure rule; see the replay report for limits.
+- Residual: "All bin complaints were resolved" still flagged; "vans: 12" vs "12 vans" order flags; an unrelated shared verb ("run 12") still passes. Needs reviewer.
+
+---
+
 # T-243 DONE (run 4543): figure-rule formatting fixes merged, reviewer PASS, suite 2116/1/0. Next: T-244 (neighbour-word test on the figure fallback, generic-predicate partial-count FP, fleet xfail). Venv recipe: python3.13 venv + app/backend requirements*.txt; Postgres 16 role studio/studio.
 
 ---

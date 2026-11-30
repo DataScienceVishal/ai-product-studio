@@ -61,3 +61,24 @@ def test_own_predicate_partial_still_flagged(claim, evidence):
 def test_fleet_all_electric_and_euro6_known_miss():
     ev = "| Fleet emissions | Euro 6 | 14 / 14 | 100% | | Vans | Electric | 4 / 14 | 29% |"
     assert cc.partial_count_missing("Our fleet is all electric and Euro 6 [E-1].", ev)
+
+
+# ---- bare table-cell figures (found in the L3 E2 replay: "Week -6 activities ..." against "| -6 | Contract kick-off ... |") ---------
+WEEKS = "| Week | Activity | |---|---| | -6 | Contract kick-off; confirm specification | | -5 | Site surveys; draft method statements |"
+
+
+def test_week_label_cell_backs_claim():
+    span = "Week -6 activities are contract kick-off and confirmation of specification [E-1]."
+    assert cc.figures_supported(span, "Contract kick-off; confirm specification", WEEKS, [WEEKS])
+
+
+def test_week_label_of_another_row_flagged_when_cell_absent():
+    span = "Week -7 activities are contract kick-off [E-1]."
+    assert not cc.figures_supported(span, "Contract kick-off", WEEKS, [WEEKS])
+
+
+def test_percent_cell_still_needs_neighbour_word():
+    ev = "| Vans | Complaints | | 12 | 92% |"
+    assert not cc._bare_cell(next(cc._NUM.finditer("92%")), ev)
+    span = "We resolved 92% of complaints [E-1]."
+    assert not cc.figures_supported(span, "Vans", ev, [ev])
