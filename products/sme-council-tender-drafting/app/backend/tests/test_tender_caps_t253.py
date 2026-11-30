@@ -106,9 +106,11 @@ def test_ai_task_cap_per_tenant(client, other, app, db, monkeypatch):
 
 def test_ai_task_cap_covers_draft_redraft_and_check(client, app, monkeypatch):
     pid, rid = confirmed_pack(client, app)
+    assert client.put(f"/api/requirements/{rid}/draft", json={"text": "We hold ISO 9001."}).status_code == 201  # unchecked
+    assert client.post(f"/api/packs/{pid}/requirements", json=req(2)).status_code == 201
+    assert client.post(f"/api/packs/{pid}/confirm").status_code == 200                                         # one to draft
     monkeypatch.setattr(app.state.settings, "tender_max_live_ai_tasks", 1)
-    other_pid = setup_pack(client)                                     # a pack whose extract fills the single slot
-    assert client.post(f"/api/packs/{other_pid}/extract").status_code == 202
+    assert client.post(f"/api/packs/{setup_pack(client)}/extract").status_code == 202                          # fills the slot
     for url in (f"/api/packs/{pid}/draft", f"/api/requirements/{rid}/redraft", f"/api/packs/{pid}/check"):
         r = client.post(url)
         assert r.status_code == 429 and r.json()["error"] == "ai_queue_full", (url, r.text)
