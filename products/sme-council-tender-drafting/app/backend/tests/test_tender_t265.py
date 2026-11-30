@@ -86,7 +86,7 @@ def test_s6_maintenance_main_sets_up_redacting_logging(monkeypatch):
     monkeypatch.setattr(maintenance, "Database", Boom)
     monkeypatch.setattr(sys, "argv", ["maintenance", "purge"])
     try:
-        with pytest.raises(RuntimeError):
+        with pytest.raises(SystemExit):  # T-266: main() logs the crash and exits 1
             maintenance.main()
         assert calls, "main() must call setup_logging"
         assert any(isinstance(h.formatter, JsonFormatter) for h in root.handlers)

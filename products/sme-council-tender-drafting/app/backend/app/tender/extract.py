@@ -415,7 +415,8 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
         found = []
         for chunk in make_chunks(per_doc[doc_id]):
             res = run_task(EXTRACT_SPEC, {"chunk": chunk_text(chunk)}, task.tenant_id, budget, provider=provider,
-                           sessions=sessions, before_call=heartbeat, pack_id=task.pack_id)
+                           sessions=sessions, before_call=heartbeat, pack_id=task.pack_id,
+                           document_id=doc_id)
             tin, tout = tin + res.input_tokens, tout + res.output_tokens
             found += [i.model_dump(mode="json") for i in res.output.items]
         for it in merge_items(found):
