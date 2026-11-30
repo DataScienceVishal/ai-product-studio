@@ -406,13 +406,20 @@ REVIEW_WINDOW = 30   # "<subject> is reviewed": the subject must stand within th
 
 
 def _stem(w: str) -> str:
-    """Light stemmer, the same on both sides: ensure, ensures, ensured, ensuring all give "ensur"; reduces and reduce give "reduc"."""
+    """Light stemmer, the same on both sides: ensure, ensures, ensured, ensuring all give "ensur"; reduces and reduce give
+    "reduc". T-241: -es after s, x, ch, sh, u is dropped whole (statuses -> status, buses -> bus, uses -> us, use -> us) and a
+    final -s after u, i or s is kept (status, bus, analysis stay whole, not statu or bu)."""
     w = w.casefold().replace("'s", "")
-    for suf in ("ing", "ied", "ies", "ed", "s"):
-        if w.endswith(suf) and len(w) - len(suf) >= 3 and not (suf == "s" and w.endswith("ss")):
-            w = w[:-len(suf)] + ("y" if suf in ("ied", "ies") else "")
-            break
-    return w[:-1] if w.endswith("e") and len(w) > 3 else w
+    if re.search(r"(?:ss|x|ch|sh|u)es$", w) and len(w) > 4:
+        w = w[:-2]
+    elif w.endswith("ies") and len(w) > 4:
+        w = w[:-3] + "y"
+    else:
+        for suf in ("ing", "ied", "ed", "s"):
+            if w.endswith(suf) and len(w) - len(suf) >= 3 and not (suf == "s" and w.endswith(("ss", "us", "is"))):
+                w = w[:-len(suf)] + ("y" if suf == "ied" else "")
+                break
+    return w[:-1] if w.endswith("e") and len(w) > 2 else w
 
 
 def _content_stems(text: str) -> list[str]:
@@ -438,14 +445,16 @@ def _present(stem: str, have: set[str]) -> bool:
     return stem in have or bool({_stem(x) for x in _SYNONYMS.get(stem, ())} & have)
 
 
-def added_purpose_missing(span: str, evidence: str) -> list[str]:
-    """Cues of the span (purpose, mechanism, trigger, interpretation) whose words the evidence does not hold. Empty when every
-    cue is backed. `evidence` is the joined cited passages."""
+def added_purpose_missing(span: str, evidence: str, level: int = 2) -> list[str]:
+    """Cues of the span (purpose, mechanism, trigger, interpretation, T-241 wider verbs and use cues, absolutes) whose words
+    the evidence does not hold. Empty when every cue is backed. `evidence` is the joined cited passages. `level` 1 = the
+    T-239 cue list only (replay baseline), 2 = T-241 cues as well."""
     text = _cite.strip_cites(strip_marks(span)).replace("*", "").replace("_", " ")
     toks = [_stem(w) for w in match_tokens(evidence)]
     have = set(toks)
     out = []
-    for kind, rx in _ADDED_CUES:
+    for kind, rx, *extra in _ADDED_CUES + (_WIDE_CUES if level >= 2 else ()):
+        rxkeys = extra[0] if extra else ()
         for m in rx.finditer(text):
             if kind == "passive":
                 subj = [s for s in _content_stems(m.group("s"))][-1:]
@@ -453,9 +462,105 @@ def added_purpose_missing(span: str, evidence: str) -> list[str]:
                 if subj and not any(subj[0] in toks[max(0, i - REVIEW_WINDOW):i] for i in pos):
                     out.append(m.group(0).strip())
                 continue
+            if kind == "keyed":
+                if not _evidence_words(have, rxkeys):
+                    out.append(m.group(0).strip())
+                continue
             missing = [s for s in _cue_stems(m, kind) if not _present(s, have)]
             if missing:
                 out.append(m.group(0).strip())
+    if level >= 2:
+        out += absolute_missing(text, toks)
+    return out
+
+
+# ---- T-241: wider cues, same rule as 3b (a cue flags only when its words are in no cited passage). ----
+# Tuned on the L2 qa sheet rows 1-50 only: "maintain", "support", "identify", "help" and similar weak verbs after "to" flagged claims the
+# qa accepted (a stock phrase such as "to support career progression"), so they are kept out of the "to <verb>" cue; they still count
+# after "so as to", "aimed at" and "which allows/enables".
+_WIDE_VERB = (r"manage|avoid|correct|monitor|improve|minimi[sz]e|maximi[sz]e|mitigate|speed\s+up|lower|boost|strengthen|enhance|detect")
+_WIDE_CUES = (
+    ("clause", re.compile(r"(?i)\bto\s+(?P<v>" + _WIDE_VERB + r")\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("clause", re.compile(r"(?i)\bso\s+as\s+to\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("clause", re.compile(r"(?i)\baimed\s+at\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("clause", re.compile(r"(?i)\bwhich\s+(?P<v>allows?|enables?|helps?|lets?|ensures?)\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("clause", re.compile(r"(?i)\b(?:allowing|enabling)\s+(?:us|staff|managers?|the\s+\w+|our\s+\w+)\s+to\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("clause", re.compile(r"(?i)\bused\s+(?:to|for)\b(?P<c>[^.;:!?\n]{0,80})")),
+    ("keyed", re.compile(r"(?i)\b(?:inform|informs|informed|informing)\b"), ("inform", "feed", "fed")),
+    ("keyed", re.compile(r"(?i)\b(?:linked|links?|tied)\s+(?:in)?to\b"), ("link", "tie", "connect", "relat", "correspond")),
+    ("keyed", re.compile(r"(?i)\bcompiled\s+(?:monthly|weekly|daily|quarterly|annually|yearly|each|every)\b"),
+     ("compil", "produc", "prepar", "report", "generat", "issu", "summaris", "summariz", "collat")),
+)
+
+
+def _evidence_words(have: set[str], keys) -> bool:
+    return bool({_stem(k) for k in keys} & have)
+
+
+# absolute cue. Equivalents in the evidence; negative absolutes need a negator next to the noun.
+_POS_EQUIV = frozenset("all every each always entire whole throughout everyone everything".split())
+_NEG_EQUIV = frozenset("no none nobody never without neither nor zero".split())
+_QUOTED = re.compile(r"\"[^\"]{1,200}\"|\u201c[^\u201d]{1,200}\u201d")
+_ABS_TIME = frozenset("month months year years week weeks day days quarter quarters hour hours time january february march april may "
+                      "june july august september october november december other fortnight".split())
+_ABS = re.compile(r"(?i)\b(?P<w>always|never|none|nobody|no\s+one|all|every|each|no\s+(?:\w+\s+)?\w+(?=\s+(?:is|are|will\s+be|goes|gets|works|remains?|left)\b))\b")
+_ABS_SKIP_BEFORE = re.compile(r"(?i)(?:at|above|after|in|of|not\s+at|first\s+of)\s*$")
+_FILL = frozenset("of the our its these those your their my a an".split())
+
+
+def _near_negator(toks: list[str], anchor: str, k: int = 8) -> bool:
+    neg = {_stem(x) for x in _NEG_EQUIV}
+    return any(t == anchor and neg & set(toks[max(0, i - k):i + k + 1]) for i, t in enumerate(toks))
+
+
+def _near_positive(toks: list[str], anchor: str | None, k: int = 10) -> bool:
+    pos = {_stem(x) for x in _POS_EQUIV}
+    if anchor is None:
+        return bool(pos & set(toks))
+    return any(t == anchor and pos & set(toks[max(0, i - k):i + k + 1]) for i, t in enumerate(toks))
+
+
+def absolute_missing(text: str, toks: list[str]) -> list[str]:
+    """T-241: an absolute in the claim (all, every, each, always, never, none, no one, no <noun> is ...) with no equivalent in the
+    cited passages. Quoted phrases of the claim are ignored; "at all", "after all", "each January", "every 6 months" are not
+    absolutes. Positive absolutes need an equivalent word within 10 words of the claim's noun in the evidence (or anywhere, for
+    "always"); negative absolutes need a negator within 8 words of the noun (or "never" / "none" / "no one" anywhere)."""
+    text = _QUOTED.sub(" ", text)
+    out = []
+    for m in _ABS.finditer(text):
+        w = re.sub(r"\s+", " ", m.group("w").casefold())
+        if _ABS_SKIP_BEFORE.search(text[:m.start()]) and w in ("all", "each", "every"):
+            if not re.match(r"(?i)\s*times\b", text[m.end():]):
+                continue
+        raw = match_tokens(text[m.end():])[:6]
+        if w in ("all", "every", "each"):
+            nxt = [x for x in raw if x.casefold() not in _FILL]
+            if nxt and re.fullmatch(r"[\d£%.,]+", nxt[0]):      # "all 102 operatives": the noun follows; "every 6 months" is a frequency
+                if w != "all":
+                    continue
+                nxt = nxt[1:]
+            if not nxt or (nxt[0].casefold() in _ABS_TIME and w != "all"):
+                continue
+            if nxt[0].casefold() in ("times", "time") and w == "all":
+                if not (_near_positive(toks, None) or "time" in toks or "tim" in toks):
+                    out.append(m.group(0).strip() + " times")
+                continue
+            if nxt[0].casefold() in ("other", "of", "that", "which", "in", "at", "these"):
+                continue
+            if not _near_positive(toks, _stem(nxt[0])):
+                out.append(f"{w} {nxt[0]}")
+        elif w == "always":
+            if not (_near_positive(toks, None) and _evidence_words(set(toks), ("always", "every", "all", "throughout", "constant"))):
+                out.append(w)
+        elif w in ("never", "none", "nobody", "no one"):
+            if not _evidence_words(set(toks), ("never", "none", "nobody", "one", "zero")) or (w == "no one" and "one" in toks and not _near_negator(toks, "one")):
+                if w == "no one" and _near_negator(toks, "one"):
+                    continue
+                out.append(w)
+        else:  # no <noun> is/are/left ...
+            noun = _stem(w.split()[-1])
+            if not _near_negator(toks, noun):
+                out.append(w)
     return out
 
 
