@@ -134,16 +134,18 @@ def e2(passages) -> dict:
     out = {}
     data = rows("E2.jsonl")
     for name, resc in (("old (recorded)", None), ("new A (rule-2 flags kept)", False), ("new B (rule-2 flags rescued)", True)):
-        cnt, drafts_clean, nclaims = Counter(), 0, 0
+        cnt, drafts_clean, nclaims, partial = Counter(), 0, 0, 0
         for r in data:
             res = r["result"]
             cl = res["claims"] if resc is None else replay(res["text"], res["retrieved_ids"], res["claims"], passages, resc)
             nclaims += len(cl)
             bad = [c for c in cl if c["verdict"] != "supported"]
             cnt.update(rule_of(c) for c in bad)
+            partial += sum("covered part of this sentence" in (c.get("reason") or c.get("note") or "") for c in bad)
             drafts_clean += not bad
         out[name] = {"drafts": len(data), "claims": nclaims, "drafts_with_zero_flags": drafts_clean,
-                     "flags": sum(cnt.values()), "by_reason": dict(sorted(cnt.items()))}
+                     "flags": sum(cnt.values()), "unchecked": sum(v for k, v in cnt.items() if k.endswith("unchecked")),
+                     "partial_clause_flags": partial, "by_reason": dict(sorted(cnt.items()))}
     return out
 
 

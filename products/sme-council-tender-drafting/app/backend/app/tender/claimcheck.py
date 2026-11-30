@@ -1208,7 +1208,7 @@ _COMMIT = re.compile(r"(?i)\b(?:guarantee[sd]?|ensure[sd]?|always|never|every|wi
                      r"no\s+extra|at\s+no)\b")
 _GAP_WORDS = frozenset("gap gaps input inputs clarification clarifications required requiring missing items points details".split())
 _BULLET = r"^[\s\-\u2022*>#]+"
-# T-252: a backstop narrowing of the exemption (NOT the guarantee: the fact triggers still run on exempt text). A heading never holds a predicate or a quantifier/commitment-like word (fail closed; generic English, not tuned to any set).
+# T-252: a backstop narrowing of the exemption (NOT the guarantee: the fact triggers still run on exempt text). A heading never holds a predicate or a quantifier/commitment-like word (fail closed; seeded from review probes; a backstop only).
 _PREDICATE = frozenset("""is are was were be been being am will would shall should can could may might must has have had do does did
     no not nor none nothing nobody zero nil free never always all every each any only guarantee guarantees guaranteed we our us you
     it its they their cost costs charge charges charged pay paid refund refunds refunded included includes include exclude excluded
@@ -1253,7 +1253,14 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
             return False
         if ln.count(":") == 1 and re.search(r":[\s.]*$", ln):
             if len(words) <= 4 and not (low & _PREDICATE):
-                continue
+                # T-262: a bare label with nothing after the colon asserts nothing, but claim-like wording ("Unlimited cleans:")
+                # must not ride on that. It is exempt only when a marker or gap bullet follows the colon, or it is shaped like a
+                # heading (every word capitalised or a small connector, or scaffolding words).
+                nxt_l = next((x.strip() for x in orig[k + 1:] if x.strip()), "")
+                marked = bool(re.search(r":[\s.]*\[[^\]]*\][\s.]*$", re.sub(_BULLET, "", line).strip()))
+                heading = all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words) or low <= _SCAFFOLD
+                if marked or heading or re.sub(_BULLET, "", nxt_l).startswith("[NEEDS FIRM INPUT"):
+                    continue
             return False
         if re.search(r"[.!?:;,]$", ln) or ":" in ln:
             return False
@@ -1265,6 +1272,97 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
             continue
         return False
     return True
+
+
+# T-262: wording that makes an uncovered run a commitment whatever its length. Used only by `_uncovered_clause` (main's `_COMMIT` also
+# feeds the heading exemptions, which this widening must not tighten). Generic commitment, scope, exclusivity and superlative words.
+_COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|unlimited|complimentary|dedicated|same[- ]day|free\s+of\s+charge|"
+                            r"uniquely|unique|only|offers?|offered|offering|cover|covers|covered|coverage|provid(?:e|es|ed|ing)|"
+                            r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|round[- ]the[- ]clock|24/7)\b"
+                            r"|\bno\s+(?:[\w'-]+\s+){0,2}(?:fees?|charges?|costs?|surcharges?|premium)\b)")
+_FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
+# headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
+# heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
+_HEAD_OK = frozenset("we our us you it its they their day week weeks month months year years will shall response when".split())
+_HEAD_COMMIT = re.compile(_COMMIT.pattern + r"|(?i:\b(?:unlimited|complimentary|dedicated|same[- ]day|uniquely|unique|only|best|leading|fastest|"
+                          r"cheapest|lowest|award[- ]winning|number\s+one|round[- ]the[- ]clock|24/7)\b)")
+_CLAUSE_TOK = re.compile(r"[^\W_][\w'&\u2010\u2011-]*|;|\n|(?<=\s)[-\u2013\u2014](?=\s)|:|[()]")
+_BOUNDARY = ("\n", ":")
+
+
+def _heading_prefix(toks: list[tuple[str, int, int]], covered: list[tuple[int, int]]) -> bool:
+    """True when the words in `toks` (one segment before a newline, ' - ' or ':') look like a heading: few words, no
+    predicate or commitment word outside brackets, and only a mild 'we will ...' inside brackets."""
+    words = [t for t in toks if t[0] not in "()"]
+    if not words or any(any(s <= a and b <= e for s, e in covered) for _, a, b in words):
+        return False
+    depth, outside, inside = 0, [], []
+    for w, a, b in toks:
+        if w == "(":
+            depth += 1
+        elif w == ")":
+            depth = max(0, depth - 1)
+        else:
+            (inside if depth else outside).append(w)
+    if not outside or len(outside) > 12 or len(inside) > 14:
+        return False
+    nw = lambda ws: re.sub(r"(?i)\b(?:will|shall)\b", " ", re.sub(r"(?i)\b(\w+)[\u2010\u2011-]free\b", r"\1free", " ".join(ws)))
+    if {w.casefold() for w in outside} & (_PREDICATE - _HEAD_OK) or _HEAD_COMMIT.search(nw(outside)):
+        return False
+    return not _HEAD_COMMIT.search(nw(inside))
+
+
+def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
+    """T-262 (security, T-252 review suggestion 4): a supported claim that covers only PART of a sentence must not vouch for
+    the rest ("... trained to BICSc standards and we guarantee an emergency response within one hour"). Walk the sentence's
+    words (citation and gap markers blanked, stop words ignored); a run of consecutive content words that no claim covers,
+    ended by covered text, a semicolon or the sentence end, is an uncovered clause when it holds a commitment word
+    (`_COMMIT_CLAUSE`) or at least `_FRAG_MIN_WORDS` content words. A conjunction or comma does NOT end a run (an invented clause
+    could otherwise be chopped into pieces below the minimum). Exempt: a line-initial heading (a segment ended by a newline, ' - ' or
+    ':' that is heading-shaped, `_heading_prefix`), and a leading all-capitalised name phrase (names are checked by `fact_triggers`).
+    Several claims covering several halves leave no run. A trailing scaffold such as ", as set out in [E-1]." has too few content
+    words to count. Returns the clause text with whitespace collapsed, or None."""
+    masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
+    toks = [(m.group(0), a + m.start(), a + m.end()) for m in _CLAUSE_TOK.finditer(masked)]
+    # heading segments: a line-initial segment ended by a newline, ' - ' or ':' that is heading-shaped (or already covered) is dropped
+    drop: set[int] = set()
+    i, prev_dropped = 0, False
+    while i < len(toks):
+        k = i
+        while k < len(toks) and toks[k][0] not in _BOUNDARY and not re.fullmatch(r"[-\u2013\u2014]", toks[k][0]):
+            k += 1
+        if k >= len(toks):
+            break
+        seg = toks[i:k]
+        line_start = i == 0 or toks[i - 1][0] == "\n" or (re.fullmatch(r"[-\u2013\u2014]", toks[i - 1][0]) and (i == 1 or toks[i - 2][0] == "\n"))
+        # a segment right after a heading's own ' - ' / ':' separator continues that heading ("Case study 1 - Eastvale Borough Council (...)")
+        if seg and (line_start or (prev_dropped and toks[k - 1 if not seg else i - 1][0] != "\n")) and _heading_prefix(seg, covered):
+            drop.update(range(i, k))
+            prev_dropped = toks[k][0] != "\n"
+        else:
+            prev_dropped = False
+        i = k + 1
+    runs: list[list[tuple[int, int, str]]] = [[]]
+    for j, (w, s0, e0) in enumerate(toks):
+        if j in drop:
+            continue
+        if w == ";" or (w[0].isalnum() and any(s <= s0 and e0 <= e for s, e in covered)):
+            runs.append([])
+            continue
+        if not (w[0].isalnum()) or len(w) < 2:
+            continue
+        # stop words stay in the run as span positions (flag False) so the raw text keeps "within", "every", "will", "no extra", "at no"
+        runs[-1].append((s0, e0, w, w.casefold() not in _STOP))
+    for n, run in enumerate(runs):
+        content = [r for r in run if r[3]]
+        if not content:
+            continue
+        raw = draft[run[0][0]:run[-1][1]]   # includes the stop words, so _COMMIT_CLAUSE sees "within", "every", "will", "no extra", "at no"
+        if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw):
+            continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw):
+            return " ".join(raw.split())
+    return None
 
 
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
@@ -1342,6 +1440,12 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue
         if ids and inside and not any(c.verdict == "supported" for c in inside):
             continue  # cited, and the model made a claim about it that is already blocking
+        if inside and any(c.verdict == "supported" for c in inside):
+            clause = _uncovered_clause(draft, a, b, covered)
+            if clause:
+                out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
+                                        f"No claim covered part of this sentence: \"{clause}\".", "rule"))
+                continue
         missing = [t for t in fact_triggers(draft, a, b) if not any(s <= t[0] and t[1] <= e for s, e in covered)]
         if missing and any(c.verdict == "supported" for c in inside):
             # a supported claim sits here: week numbers and years that the cited passages hold are fine; a figure, code or
