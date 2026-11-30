@@ -159,3 +159,19 @@ R1, R2 and S6 are fixed. Every exact failing input from the last round now flags
 ### Suite
 
 Full backend suite on c008290d (code identical to 170dfc2c), Postgres 16 studio/studio, python3.13 venv, AZURE_OPENAI_* unset, `cd app/backend && pytest -q -o addopts=""`: **2203 passed, 1 skipped, 1 xfailed, 0 failed** (exit 0, 335 s). This matches the builder's report and is +16 on 73c82667's 2187, all in test_tender_claimcheck_t245.py.
+
+## Re-review 3 (29767ce8)
+
+Reviewer: reviewer agent, 2026-11-30. Scope: `git diff 1a7d1eb8 29767ce8` only. In claimcheck.py, `_DATE` now matches only real month names and short forms, followed by `\b`. Seven tests were added. The coordinator is running the full suite on 29767ce8, so I did not run it. I did not open eval/probes/.
+
+### Verdict: PASS
+
+S10 is fixed, and nothing that was correct before has changed. I re-ran my 72 probe inputs (the 53 from Re-review 2, the 9 S13 label-verb cases and 10 new month cases) on main, 170dfc2c and 29767ce8. Exactly six results changed between 170dfc2c and 29767ce8. All six went from flag to PASS, and all are S10 false flags: "4 junior staff", "3 separate depots", "12 market towns", "5 marketing staff", "3 decision makers" and "2 janitors". Each now matches main. All other results are identical:
+
+- **R2 negatives still flag.** These cover an altered month (12 March vs 12 January, 3 March vs 3 January, 1 March vs 1 June), the prose form without a year, and a wrong year in the same sentence.
+- **New short-form and case checks:** "12 Sept. 2026" vs "12 January 2026" flags, "3 June" vs "3 July" flags, and "1 May" vs "1 March" flags. "12 SEPTEMBER 2026" vs "12 Sep 2026" passes, and "3 Jun" vs "3 June" passes.
+- **R2 positives still pass:** the same date, "12th March", "12 Mar", "Held 1-3 March 2026", the April-to-March range, and a date with no year in a passage that has one year.
+- **R1, S6 and the T-243/T-244 guards are unchanged.**
+- The claimcheck test files T-243, T-244 and T-245 on 29767ce8 give 114 passed and 1 xfailed.
+
+S11 to S14 from Re-review 2 are still open as non-blocking suggestions. "Up to 12 may attend" against "Attendees: up to 12" still flags. That is an accepted cost, because "May" is a real month.
