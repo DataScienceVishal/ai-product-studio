@@ -746,3 +746,5 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 
 - 2026-11-30T04:25Z run 7362 T-245: C16 (qa supported, blind validator unsupported: causal 'because' between two separately stated facts) excluded from both rates rather than relabelled, decided before scoring. Second labelling done with labels stripped (stricter than T-242b, where the assessor saw qa's labels). Figure-rule precision goes to new task T-246; the T-245 set is spent and must not be used to tune.
 - 2026-11-30T04:59Z run 7362 T-245: nits branch not merged after two review rounds (R1/R2 open); handed off with NEXT.md rather than starting a third round past the 45-minute mark. Measurement half of T-245 stands on main.
+
+- 2026-11-30T06:00Z (run 298b) T-245 nits: applied reviewer suggestion S10 (real month names only in the date check) before merge rather than after, because head added false flags on common capability phrasing ("4 junior staff", "12 market towns") that main did not have. Accepted cost: "12 may attend" still flags (May is a real month). Remaining suggestions folded into T-246.
