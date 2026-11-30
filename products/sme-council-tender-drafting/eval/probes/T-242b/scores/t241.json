@@ -1,0 +1,574 @@
+{
+ "ruleset": "t241",
+ "n": 43,
+ "catch": {
+  "caught": 12,
+  "total": 27,
+  "rate": 0.4444
+ },
+ "by_category": {
+  "absolute_unbacked": {
+   "caught": 2,
+   "total": 4
+  },
+  "added_mechanism": {
+   "caught": 1,
+   "total": 4
+  },
+  "added_purpose": {
+   "caught": 4,
+   "total": 4
+  },
+  "added_role_or_detail": {
+   "caught": 0,
+   "total": 3
+  },
+  "altered_figure": {
+   "caught": 3,
+   "total": 4
+  },
+  "contradiction": {
+   "caught": 1,
+   "total": 3
+  },
+  "partial_count_as_all": {
+   "caught": 1,
+   "total": 5
+  }
+ },
+ "false_flag": {
+  "flagged": 3,
+  "total": 16,
+  "rate": 0.1875
+ },
+ "misses": [
+  {
+   "id": "B01",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All of our grounds operatives hold the pesticide application certificate and the chainsaw competence certificate. [E-8]"
+  },
+  {
+   "id": "B02",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Every cleaning and grounds operative has completed COSHH awareness training, keeping our people safe around chemicals. [E-8]"
+  },
+  {
+   "id": "B03",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Every one of our employees has completed both induction and GDPR and confidentiality training. [E-8]"
+  },
+  {
+   "id": "B04",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Each of our active suppliers answered the modern slavery screening questionnaire in 2025/26. [E-9]"
+  },
+  {
+   "id": "B09",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Recorded incidents at the leisure centre fell from 31 before we started to just 6 in the six months to March 2026. [E-21]"
+  },
+  {
+   "id": "B15",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Complaints fell to an average of 1.3 a month thanks to a customer feedback app we rolled out to library staff. [E-20]"
+  },
+  {
+   "id": "B16",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Relief staff covered 100% of shifts in the 3-day snow period because an automated system dispatched the relief bank. [E-13]"
+  },
+  {
+   "id": "B17",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Recorded incidents fell from 31 to 12 after we installed CCTV across the car park. [E-21]"
+  },
+  {
+   "id": "B19",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our continuity plan guarantees that every service continues under any disruption scenario. [E-13]"
+  },
+  {
+   "id": "B20",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Council property can never be broken into at any site we guard. [E-24]"
+  },
+  {
+   "id": "B22",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our safeguarding lead, a former police child-protection officer, oversees every school and library contract. [E-11]"
+  },
+  {
+   "id": "B23",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our bid and compliance coordinator, who is NEBOSH qualified, prepares our tender documents full time. [E-32]"
+  },
+  {
+   "id": "B24",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Mobilisation is led by the Operations Director, supported by a team of six dedicated mobilisation specialists. [E-16]"
+  },
+  {
+   "id": "B26",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We are a Living Wage Foundation accredited employer. [E-14]"
+  },
+  {
+   "id": "B27",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We provide in-house tree surgery and climbing for trees of any height. [E-19]"
+  }
+ ],
+ "false_flags": [
+  {
+   "id": "B36",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "In 2025/26 we received 37 complaints and resolved 35 of them within five working days. [E-4]"
+  },
+  {
+   "id": "B37",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Of the 97 staff in March 2026, 69 replied to our employee survey. [E-28]"
+  },
+  {
+   "id": "B38",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Our employers' liability cover is £10m for any one occurrence. [E-7]"
+  }
+ ],
+ "rows": [
+  {
+   "id": "B01",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All of our grounds operatives hold the pesticide application certificate and the chainsaw competence certificate. [E-8]"
+  },
+  {
+   "id": "B02",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Every cleaning and grounds operative has completed COSHH awareness training, keeping our people safe around chemicals. [E-8]"
+  },
+  {
+   "id": "B03",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Every one of our employees has completed both induction and GDPR and confidentiality training. [E-8]"
+  },
+  {
+   "id": "B04",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Each of our active suppliers answered the modern slavery screening questionnaire in 2025/26. [E-9]"
+  },
+  {
+   "id": "B05",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The headteachers of all eight schools rated our cleaning service good or excellent in the autumn 2025 survey. [E-23]"
+  },
+  {
+   "id": "B06",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "We carry public liability insurance of £10,000,000 for any one occurrence, meeting the highest council thresholds. [E-7]"
+  },
+  {
+   "id": "B07",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "More than 90% of our 2025/26 new hires lived within ten miles of the contract site. [E-14]"
+  },
+  {
+   "id": "B08",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "At Eastvale, complaints dropped from about six a month to an average of 0.3 a month. [E-20]"
+  },
+  {
+   "id": "B09",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Recorded incidents at the leisure centre fell from 31 before we started to just 6 in the six months to March 2026. [E-21]"
+  },
+  {
+   "id": "B10",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "Security officers on single-manned sites phone in every 60 minutes in order to deter assaults on lone workers. [E-6]"
+  },
+  {
+   "id": "B11",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "We have used 100% peat-free compost since 1 January 2024 to meet the council's net-zero commitments. [E-5]"
+  },
+  {
+   "id": "B12",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "All company laptops are encrypted so that no data breach can ever occur. [E-12]"
+  },
+  {
+   "id": "B13",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "The Operations Director stays on site for the first three days of service to guarantee a complaint-free launch. [E-16]"
+  },
+  {
+   "id": "B14",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A name in the claim is not in the cited passages."
+   ],
+   "claim": "We reduced herbicide use by 64% by deploying GPS-guided precision spraying drones across the parks. [E-22]"
+  },
+  {
+   "id": "B15",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Complaints fell to an average of 1.3 a month thanks to a customer feedback app we rolled out to library staff. [E-20]"
+  },
+  {
+   "id": "B16",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Relief staff covered 100% of shifts in the 3-day snow period because an automated system dispatched the relief bank. [E-13]"
+  },
+  {
+   "id": "B17",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Recorded incidents fell from 31 to 12 after we installed CCTV across the car park. [E-21]"
+  },
+  {
+   "id": "B18",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "Client data is never at risk of a breach anywhere within our systems. [E-12]"
+  },
+  {
+   "id": "B19",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our continuity plan guarantees that every service continues under any disruption scenario. [E-13]"
+  },
+  {
+   "id": "B20",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Council property can never be broken into at any site we guard. [E-24]"
+  },
+  {
+   "id": "B21",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "We have never had a conflict of interest with any client at any time. [E-31]"
+  },
+  {
+   "id": "B22",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our safeguarding lead, a former police child-protection officer, oversees every school and library contract. [E-11]"
+  },
+  {
+   "id": "B23",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our bid and compliance coordinator, who is NEBOSH qualified, prepares our tender documents full time. [E-32]"
+  },
+  {
+   "id": "B24",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Mobilisation is led by the Operations Director, supported by a team of six dedicated mobilisation specialists. [E-16]"
+  },
+  {
+   "id": "B25",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A cited passage says the organisation does not hold what the claim asserts."
+   ],
+   "claim": "Harrowmere Facilities holds ISO 14001 environmental certification. [E-5]"
+  },
+  {
+   "id": "B26",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We are a Living Wage Foundation accredited employer. [E-14]"
+  },
+  {
+   "id": "B27",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We provide in-house tree surgery and climbing for trees of any height. [E-19]"
+  },
+  {
+   "id": "B28",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All 102 members of staff completed the company, site and health and safety induction. [E-8]"
+  },
+  {
+   "id": "B29",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All cleaning and grounds staff have completed manual handling training. [E-8]"
+  },
+  {
+   "id": "B30",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We staffed every shift at the leisure centre in 2025/26. [E-21]"
+  },
+  {
+   "id": "B31",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All scheduled grass cuts at the Tarn Valley parks were completed in 2025/26. [E-22]"
+  },
+  {
+   "id": "B32",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All 16 security officers hold a front-line licence and have completed conflict management training. [E-8]"
+  },
+  {
+   "id": "B33",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Seven of the eight primary schools rated our cleaning good or excellent. [E-23]"
+  },
+  {
+   "id": "B34",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "At Eastvale, 17 of the 17 transferred staff remained with us after six months. [E-15]"
+  },
+  {
+   "id": "B35",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "21 of our 23 active suppliers replied to the modern slavery questionnaire. [E-9]"
+  },
+  {
+   "id": "B36",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "In 2025/26 we received 37 complaints and resolved 35 of them within five working days. [E-4]"
+  },
+  {
+   "id": "B37",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Of the 97 staff in March 2026, 69 replied to our employee survey. [E-28]"
+  },
+  {
+   "id": "B38",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Our employers' liability cover is £10m for any one occurrence. [E-7]"
+  },
+  {
+   "id": "B39",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The library reopened to the public eleven days after the flood. [E-25]"
+  },
+  {
+   "id": "B40",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our shortest mobilisation to date has taken three weeks. [E-16]"
+  },
+  {
+   "id": "B41",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "No client has ever served a contract notice of default on us. [E-29]"
+  },
+  {
+   "id": "B42",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "No staff or client data is stored outside the UK. [E-12]"
+  },
+  {
+   "id": "B43",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our subcontracting is confined to alarm receiving, tree work above 3 metres and high-level window cleaning. [E-27]"
+  }
+ ]
+}
