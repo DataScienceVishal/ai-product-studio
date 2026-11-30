@@ -25,17 +25,20 @@ export const errorText = (err: unknown) => (err instanceof ApiError ? err.messag
 /** AI calls: plain-English text for the queue routes' refusals (403 email not verified, 429 per-minute limit). Other errors pass through. */
 export function aiErrorText(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 403 && err.code === "email_not_verified") return "Verify your email to use AI drafting. Check your inbox, or use the link at the top of the page to send it again.";
-    if (err.status === 429) return "Too many AI requests in the last minute, try again shortly";
+    if (err.status === 403 && err.code === "email_not_verified") return "Verify your email to use AI drafting. Check your inbox for the link we sent.";
+    if (err.status === 429) return "Too many AI requests in the last minute, try again shortly.";
   }
   return errorText(err);
 }
+const isUnverified403 = (err: unknown) => err instanceof ApiError && err.status === 403 && err.code === "email_not_verified";
 /** True when the server will refuse AI work for this user (mirrors the backend rule: trial plan, verification required, address unverified). */
 export const aiHeld = (me?: Me | null) =>
   !!me && me.subscription.status === "trialing" && me.user.email_verification_required && !me.user.email_verified;
-const AI_HINT = "Verify your email to use AI drafting";
+const AI_HINT = "Verify your email to use AI drafting.";
+const AI_HINT_ID = "ai-hint";
+const heldProps = (held: boolean) => (held ? { "aria-describedby": AI_HINT_ID } : {});
 function AiHint({ held }: { held: boolean }) {
-  return held ? <p className="mt-3 text-sm text-slate-700" data-testid="ai-hint">{AI_HINT}</p> : null;
+  return held ? <p id={AI_HINT_ID} className="mt-3 text-sm text-slate-700" data-testid="ai-hint">{AI_HINT}</p> : null;
 }
 const queryId = () => new URLSearchParams(window.location.search).get("id") ?? "";
 const UUID = /^[0-9a-f-]{32,36}$/i;
@@ -232,12 +235,12 @@ export function PacksPage() {
 }
 
 // ---------- /pack?id= ----------
-export function PackPage({ me }: { me?: Me | null } = {}) {
+export function PackPage({ me, onMeStale }: { me?: Me | null; onMeStale?: () => void } = {}) {
   const id = queryId();
-  return UUID.test(id) ? <PackPageView id={id} me={me} /> : <NoId what="Tender pack" />;
+  return UUID.test(id) ? <PackPageView id={id} me={me} onMeStale={onMeStale} /> : <NoId what="Tender pack" />;
 }
 
-function PackPageView({ id, me }: { id: string; me?: Me | null }) {
+function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeStale?: () => void }) {
   const held = aiHeld(me);
   const pack = useLoad(() => api<Pack>(`/api/packs/${id}`), [id]);
   const docs = useLoad(() => api<{ documents: Doc[] }>(`/api/packs/${id}/documents`), [id]);
@@ -250,7 +253,7 @@ function PackPageView({ id, me }: { id: string; me?: Me | null }) {
   const act = async (path: string) => {
     setWorking(true);
     setProblem(null);
-    try { await api(`/api/packs/${id}/${path}`, { method: "POST" }); await refresh(); } catch (err) { setProblem(aiErrorText(err)); }
+    try { await api(`/api/packs/${id}/${path}`, { method: "POST" }); await refresh(); } catch (err) { setProblem(aiErrorText(err)); if (isUnverified403(err)) onMeStale?.(); }
     setWorking(false);
   };
   const upload = async (file: File | undefined) => {
@@ -298,18 +301,18 @@ function PackPageView({ id, me }: { id: string; me?: Me | null }) {
       <Card title="Next step">
         <div className="flex flex-wrap gap-3">
           {["uploaded", "extracting", "review"].includes(state) && (
-            <Button busy={working} disabled={busy || held || !hasDocs} onClick={() => act("extract")}>Find the requirements</Button>
+            <Button busy={working} disabled={busy || held || !hasDocs} {...heldProps(held)} onClick={() => act("extract")}>Find the requirements</Button>
           )}
           <Link to={`/checklist?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Review the checklist</Link>
           {["drafting", "ready"].includes(state) && (
             <>
-              <Button variant="secondary" busy={working} disabled={busy || held} onClick={() => act("draft")}>Draft the answers</Button>
-              <Button variant="secondary" busy={working} disabled={busy || held} onClick={() => act("check")}>Check the claims</Button>
+              <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={() => act("draft")}>Draft the answers</Button>
+              <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={() => act("check")}>Check the claims</Button>
             </>
           )}
           <Link to={`/coverage?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Coverage and sign-off</Link>
         </div>
-        <AiHint held={held} />
+        <AiHint held={held && ["uploaded", "extracting", "review", "drafting", "ready"].includes(state)} />
         {!hasDocs && ["uploaded"].includes(state) && <p className="mt-3 text-sm text-slate-600">Upload the tender document to start.</p>}
       </Card>
 
@@ -583,12 +586,12 @@ export function AnswerText({ text, claims }: { text: string; claims: Claim[] }) 
 
 type DraftReply = { requirement: Req; draft: Draft | null; versions: { version: number; author: string; word_count: number }[] };
 
-export function DraftPage({ me }: { me?: Me | null } = {}) {
+export function DraftPage({ me, onMeStale }: { me?: Me | null; onMeStale?: () => void } = {}) {
   const id = queryId();
-  return UUID.test(id) ? <DraftPageView id={id} me={me} /> : <NoId what="Answer" />;
+  return UUID.test(id) ? <DraftPageView id={id} me={me} onMeStale={onMeStale} /> : <NoId what="Answer" />;
 }
 
-function DraftPageView({ id, me }: { id: string; me?: Me | null }) {
+function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeStale?: () => void }) {
   const held = aiHeld(me);
   const data = useLoad(() => api<DraftReply>(`/api/requirements/${id}/draft`), [id]);
   const claims = useLoad(() => api<{ draft_version: number | null; checked: boolean; claims: Claim[] }>(`/api/requirements/${id}/claims`), [id]);
@@ -615,7 +618,7 @@ function DraftPageView({ id, me }: { id: string; me?: Me | null }) {
   });
   const aiAct = async (fn: () => Promise<unknown>) => {
     setWorking(true); setProblem(null);
-    try { await fn(); } catch (err) { setProblem(aiErrorText(err)); }
+    try { await fn(); } catch (err) { setProblem(aiErrorText(err)); if (isUnverified403(err)) onMeStale?.(); }
     setWorking(false);
   };
   const redraft = () => aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); await refresh(); });
@@ -654,8 +657,8 @@ function DraftPageView({ id, me }: { id: string; me?: Me | null }) {
             {!editing && !locked && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={() => { setText(d.text); setEditing(true); }}>Edit</Button>
-                <Button variant="secondary" busy={working} disabled={busy || held} onClick={redraft}>Redraft</Button>
-                <Button variant="secondary" busy={working} disabled={busy || held} onClick={check}>Check the claims</Button>
+                <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={redraft}>Redraft</Button>
+                <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={check}>Check the claims</Button>
               </div>
             )}
             {!editing && !locked && <AiHint held={held} />}

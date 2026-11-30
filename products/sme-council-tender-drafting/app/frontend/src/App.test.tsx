@@ -215,3 +215,42 @@ describe("App with prices off (billing_enabled false, T-185)", () => {
     expect(document.body.textContent).not.toMatch(/£|\bplans?\b|upgrade|pricing|per month/i);
   });
 });
+
+describe("App refetches /me on window focus (T-259)", () => {
+  const meCalls = () => fetchMock.mock.calls.filter((c) => c[0] === "/api/auth/me").length;
+  const unverifiedMe = () => { const m = structuredClone(ME); m.user.email_verified = false; return m; };
+
+  it("unblocks a user who verified in another tab", async () => {
+    window.history.replaceState({}, "", "/");
+    let current = unverifiedMe();
+    fetchMock.mockImplementation(async (path: string) => path === "/api/auth/me" ? reply(200, current) : reply(200, {}));
+    render(<App />);
+    await screen.findByText(/Please confirm your email address/);
+    current = ME;
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => expect(screen.queryByText(/Please confirm your email address/)).toBeNull());
+  });
+
+  it("keeps the session when the refetch fails with a network error", async () => {
+    window.history.replaceState({}, "", "/");
+    signedIn();
+    render(<App />);
+    await screen.findByRole("heading", { name: "Tender packs" });
+    const before = meCalls();
+    fetchMock.mockImplementation(async () => { throw new TypeError("offline"); });
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
+    expect(screen.getByRole("heading", { name: "Tender packs" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/");
+  });
+
+  it("does not fetch on focus when signed out", async () => {
+    window.history.replaceState({}, "", "/login");
+    signedOut();
+    render(<App />);
+    await screen.findByRole("heading", { name: "Sign in" });
+    const before = meCalls();
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(meCalls()).toBe(before);
+  });
+});
