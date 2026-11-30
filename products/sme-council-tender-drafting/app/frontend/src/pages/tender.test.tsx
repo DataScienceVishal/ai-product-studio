@@ -231,6 +231,7 @@ describe("evidence library", () => {
     render(<EvidencePage />);
     fireEvent.click(await screen.findByRole("button", { name: "Remove quality.txt" }));
     expect(calls(m, "DELETE /api/documents/d1")).toBe(0);
+    expect(document.body.textContent).toMatch(/kept for up to 90 days for the audit trail/);
     fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove quality.txt" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));

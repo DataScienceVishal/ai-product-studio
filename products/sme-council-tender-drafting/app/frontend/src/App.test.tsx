@@ -197,6 +197,8 @@ describe("App with prices off (billing_enabled false, T-185)", () => {
     render(<App />);
     await screen.findByRole("heading", { name: "Privacy notice (DRAFT)" });
     expect(document.body.textContent).not.toMatch(/\bplan\b|bill you|payment provider/i);
+    expect(document.body.textContent).toMatch(/tender and evidence documents you upload/);
+    expect(document.body.textContent).toMatch(/up to 90 days for the audit trail/);
     cleanup();
     window.history.replaceState({}, "", "/");
     render(<App />);
