@@ -1278,7 +1278,8 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
 # feeds the heading exemptions, which this widening must not tighten). Generic commitment, scope, exclusivity and superlative words.
 _COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|unlimited|complimentary|dedicated|same[- ]day|free\s+of\s+charge|"
                             r"uniquely|unique|only|offers?|offered|offering|cover|covers|covered|coverage|provid(?:e|es|ed|ing)|"
-                            r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|round[- ]the[- ]clock|24/7)\b)")
+                            r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|round[- ]the[- ]clock|24/7)\b"
+                            r"|\bno\s+(?:[\w'-]+\s+){0,2}(?:fees?|charges?|costs?|surcharges?|premium)\b)")
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
 # heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
@@ -1348,17 +1349,19 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         if w == ";" or (w[0].isalnum() and any(s <= s0 and e0 <= e for s, e in covered)):
             runs.append([])
             continue
-        if not (w[0].isalnum()) or w.casefold() in _STOP or len(w) < 2:
+        if not (w[0].isalnum()) or len(w) < 2:
             continue
-        runs[-1].append((s0, e0, w))
+        # stop words stay in the run as span positions (flag False) so the raw text keeps "within", "every", "will", "no extra", "at no"
+        runs[-1].append((s0, e0, w, w.casefold() not in _STOP))
     for n, run in enumerate(runs):
-        if not run:
+        content = [r for r in run if r[3]]
+        if not content:
             continue
-        txt = " ".join(w for _, _, w in run)
-        if n == 0 and all(w[0].isupper() for _, _, w in run) and not _COMMIT_CLAUSE.search(txt):
+        raw = draft[run[0][0]:run[-1][1]]   # includes the stop words, so _COMMIT_CLAUSE sees "within", "every", "will", "no extra", "at no"
+        if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(run) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(txt):
-            return " ".join(draft[run[0][0]:run[-1][1]].split())
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw):
+            return " ".join(raw.split())
     return None
 
 

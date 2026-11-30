@@ -420,6 +420,9 @@ def overlap_failures() -> list[str]:
                                                          {"draft": "d4", "span": "Our staff", "verdict": "supported"}], DRAFT_TEXT)
     if flags["false_flags"] != {"flagged": 1, "non_seeded_claims": 2, "rate": 0.5, "unchecked_non_seeded": 0}:
         f.append("false flag rate")
+    unchecked = SC.score_seeded_claims(seeds4[:1], exact + [{"draft": "d4", "span": "Our turnover is high", "verdict": "unchecked"}], DRAFT_TEXT)
+    if unchecked["false_flags"]["unchecked_non_seeded"] != 1:
+        f.append("unchecked_non_seeded not counted")
     return f
 
 

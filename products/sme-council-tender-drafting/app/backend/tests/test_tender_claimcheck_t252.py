@@ -298,3 +298,24 @@ def test_reason_text_collapses_whitespace():
     out = run(f"{PART} and we offer\nweekend  cover [E-1].", [STAFF_CLAIM])
     bad = [c for c in out if c.verdict == "unchecked"]
     assert bad and "\n" not in bad[0].reason and "  " not in bad[0].reason
+
+
+# ---- T-262 R1: commitment words that are also stop words (within, every, will, no extra, at no) ----
+_C = "Our staff are trained to BICSc standards"
+
+
+@pytest.mark.parametrize("draft", [
+    f"{_C} at no extra cost [E-1].",
+    f"{_C} at no cost [E-1].",
+    f"{_C} at no charge [E-1].",
+    f"{_C}, within one hour [E-1].",
+    f"{_C} within the hour [E-1].",
+    f"{_C} every day [E-1].",
+    f"{_C} and we will refund [E-1].",
+    f"{_C} with no call-out fee [E-1].",
+    f"{_C} - no extra cost [E-1].",
+    f"Weekend cover - no extra cost - {_C} [E-1].",
+    f"Weekend cover: at no cost\n{_C} [E-1].",
+])
+def test_stop_word_commitments_block(draft):
+    assert cc.blocking(run(draft, [CLAIM_STAFF])), draft
