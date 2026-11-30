@@ -1,0 +1,596 @@
+[
+ {
+  "id": "T247-01",
+  "claim": "Public liability is insured to five million pounds for any one occurrence. [E-7]",
+  "cited_ids": [
+   "7"
+  ],
+  "quote": "Public liability | POL-DEMO-1002",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "Spoken number; GBP 5,000,000 is in the same table row, not in the quote."
+ },
+ {
+  "id": "T247-02",
+  "claim": "The Eastvale contract is worth £0.412m annually, running three years from 1 April 2022 plus a 2-year extension. [E-20]",
+  "cited_ids": [
+   "20"
+  ],
+  "quote": "a year; 3 years from 1 April 2022 plus a 2-year extension",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "£412,000 is in the same line; quote omits it. Decimal millions format."
+ },
+ {
+  "id": "T247-03",
+  "claim": "Training spend in 2025/26 was £37,800, roughly £371 per head. [E-8]",
+  "cited_ids": [
+   "8"
+  ],
+  "quote": "about £371 per head at 102)",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "£37,800 is in same sentence, outside the quote."
+ },
+ {
+  "id": "T247-04",
+  "claim": "Ninety-seven per cent of the 78 cleaning and grounds staff are trained in COSHH awareness. [E-8]",
+  "cited_ids": [
+   "8"
+  ],
+  "quote": "COSHH awareness | Cleaning, grounds",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "Per cent in words; 97% and 76/78 in the same table row."
+ },
+ {
+  "id": "T247-05",
+  "claim": "Certificate CERT-DEMO-0001 is valid until 11/06/2029. [E-4]",
+  "cited_ids": [
+   "4"
+  ],
+  "quote": "(CERT-DEMO-0001, valid to",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "Numeric date vs written date 11 June 2029, date outside quote."
+ },
+ {
+  "id": "T247-06",
+  "claim": "Cyber Essentials certificate CERT-DEMO-0002 is valid to 3 September 2027. [E-12]",
+  "cited_ids": [
+   "12"
+  ],
+  "quote": "Cyber Essentials (basic) certified, CERT-DEMO-0002",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "Written date; same sentence, outside quote."
+ },
+ {
+  "id": "T247-07",
+  "claim": "Turnover is below the £36,000,000 threshold for a statutory modern slavery statement. [E-9]",
+  "cited_ids": [
+   "9"
+  ],
+  "quote": "has a turnover below the",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "£36m written in full; figure outside the quote."
+ },
+ {
+  "id": "T247-08",
+  "claim": "Ninety-two per cent of cleaning chemicals by volume carried an independent eco-label in 2025/26. [E-5]",
+  "cited_ids": [
+   "5"
+  ],
+  "quote": "of cleaning chemicals by volume in 2025/26 carried an independent eco-label",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "92% precedes the quote in the same sentence."
+ },
+ {
+  "id": "T247-09",
+  "claim": "The depot holds four weeks of consumables. [E-13]",
+  "cited_ids": [
+   "13"
+  ],
+  "quote": "of consumables held at the depot",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "Spoken number; '4 weeks' precedes the quote."
+ },
+ {
+  "id": "T247-10",
+  "claim": "Staff gave 82 days to volunteering in 2025/26, about 0.8 of a day per head. [E-14]",
+  "cited_ids": [
+   "14"
+  ],
+  "quote": "staff days in 2025/26 (about 0.8 days per head)",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "82 in same sentence outside quote; 0.8 decimal reworded."
+ },
+ {
+  "id": "T247-11",
+  "claim": "The Marlowe Fen leisure centre contract is worth £0.168m a year. [E-21]",
+  "cited_ids": [
+   "21"
+  ],
+  "quote": "a year; started 3 October 2022; 3 years plus 2 optional",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "£168,000 in the same line, outside quote; decimal millions."
+ },
+ {
+  "id": "T247-12",
+  "claim": "Herbicide use fell by sixty-four per cent by volume between 2022 and 2025. [E-22]",
+  "cited_ids": [
+   "22"
+  ],
+  "quote": "by volume between 2022 and 2025",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "Per cent words; 64% precedes the quote."
+ },
+ {
+  "id": "T247-13",
+  "claim": "The Eastvale offices and libraries were mobilised in five weeks with 17 TUPE transfers. [E-16]",
+  "cited_ids": [
+   "16"
+  ],
+  "quote": "weeks with 17 TUPE transfers",
+  "expected": "supported",
+  "category": "genuine_figure_omitted_in_quote",
+  "rationale": "Spoken number 5; figure just before quote."
+ },
+ {
+  "id": "T247-14",
+  "claim": "Public liability is insured to £10m for any one occurrence. [E-7]",
+  "cited_ids": [
+   "7"
+  ],
+  "quote": "Public liability | POL-DEMO-1002",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "Passage says £5m and explicitly no £10m; quote omits figure."
+ },
+ {
+  "id": "T247-15",
+  "claim": "Professional indemnity is insured to £5,000,000 for any one claim. [E-7]",
+  "cited_ids": [
+   "7"
+  ],
+  "quote": "Professional indemnity | POL-DEMO-1003",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "£5m belongs to the public liability row; PI is £1,000,000."
+ },
+ {
+  "id": "T247-16",
+  "claim": "One hundred per cent of grounds staff hold the chainsaw competence certificate. [E-8]",
+  "cited_ids": [
+   "8"
+  ],
+  "quote": "Chainsaw (competence certificate, demo) | Grounds",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "Actual 4/8 = 50%; 100% comes from another row."
+ },
+ {
+  "id": "T247-17",
+  "claim": "Certificate CERT-DEMO-0001 is valid until 11/06/2028. [E-4]",
+  "cited_ids": [
+   "4"
+  ],
+  "quote": "(CERT-DEMO-0001, valid to",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "Date wrong: 11 June 2029."
+ },
+ {
+  "id": "T247-18",
+  "claim": "The Eastvale contract is worth £0.142m annually, running three years from 1 April 2022. [E-20]",
+  "cited_ids": [
+   "20"
+  ],
+  "quote": "a year; 3 years from 1 April 2022",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "Value is £412,000 (digits transposed)."
+ },
+ {
+  "id": "T247-19",
+  "claim": "Critical services such as security posts and school cleaning are restored within 24 hours. [E-13]",
+  "cited_ids": [
+   "13"
+  ],
+  "quote": "critical services (security posts, school cleaning) restored within",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "4 hours for critical; 24 hours is the routine figure in the next clause."
+ },
+ {
+  "id": "T247-20",
+  "claim": "Seventy-five per cent of new hires lived within 10 miles of the contract site. [E-14]",
+  "cited_ids": [
+   "14"
+  ],
+  "quote": "lived within 10 miles of the contract site",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "Passage: 85% (28 of 33)."
+ },
+ {
+  "id": "T247-21",
+  "claim": "Turnover is below the £3.6m threshold for a statutory modern slavery statement. [E-9]",
+  "cited_ids": [
+   "9"
+  ],
+  "quote": "has a turnover below the",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "Threshold is £36m."
+ },
+ {
+  "id": "T247-22",
+  "claim": "The office and depot have been on a 100% renewable tariff since 1 October 2023. [E-5]",
+  "cited_ids": [
+   "5"
+  ],
+  "quote": "100% renewable tariff since",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "Date is 1 October 2024."
+ },
+ {
+  "id": "T247-23",
+  "claim": "Herbicide use fell by eleven per cent by volume between 2022 and 2025. [E-22]",
+  "cited_ids": [
+   "22"
+  ],
+  "quote": "Herbicide use down",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "11% is the mileage saving from re-planned rounds; herbicide fell 64%."
+ },
+ {
+  "id": "T247-24",
+  "claim": "Recorded incidents fell to twelve in the six months to 31 March 2026. [E-21]",
+  "cited_ids": [
+   "21"
+  ],
+  "quote": "Recorded incidents fell from 31 in the 6 months before our start",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "12 is the first-6-months figure; the 6 months to 31 March 2026 is 9."
+ },
+ {
+  "id": "T247-25",
+  "claim": "All grounds staff hold the pesticide application certificate. [E-8]",
+  "cited_ids": [
+   "8"
+  ],
+  "quote": "Pesticide application certificate (demo) | Grounds | 3 / 8",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "Only 3 of 8."
+ },
+ {
+  "id": "T247-26",
+  "claim": "All suppliers replied to the modern slavery screening questionnaire. [E-9]",
+  "cited_ids": [
+   "9"
+  ],
+  "quote": "our 23 active suppliers were screened by questionnaire in 2025/26; 21 replied",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "21 of 23 replied."
+ },
+ {
+  "id": "T247-27",
+  "claim": "All new hires lived within 10 miles of the contract site. [E-14]",
+  "cited_ids": [
+   "14"
+  ],
+  "quote": "28 of 33 new hires (85%) lived within 10 miles of the contract site",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "28 of 33."
+ },
+ {
+  "id": "T247-28",
+  "claim": "A bank of relief cleaners and security officers is kept to avoid contract penalty payments. [E-13]",
+  "cited_ids": [
+   "13"
+  ],
+  "quote": "a bank of 9 pre-vetted relief cleaners and 4 relief security officers",
+  "expected": "unsupported",
+  "category": "added_purpose",
+  "rationale": "Purpose not stated."
+ },
+ {
+  "id": "T247-29",
+  "claim": "All machinery is serviced every 6 months to reduce insurance premiums. [E-19]",
+  "cited_ids": [
+   "19"
+  ],
+  "quote": "all machinery serviced every 6 months",
+  "expected": "unsupported",
+  "category": "added_purpose",
+  "rationale": "Purpose invented."
+ },
+ {
+  "id": "T247-30",
+  "claim": "Security officers on single-manned sites check in every 60 minutes to satisfy the Health and Safety Executive. [E-6]",
+  "cited_ids": [
+   "6"
+  ],
+  "quote": "check in by phone every 60 minutes",
+  "expected": "unsupported",
+  "category": "added_purpose",
+  "rationale": "Regulator purpose invented."
+ },
+ {
+  "id": "T247-31",
+  "claim": "Eastvale audit scores rose through GPS tracking of cleaners. [E-20]",
+  "cited_ids": [
+   "20"
+  ],
+  "quote": "introduced colour coding and a weekly 20-point inspection",
+  "expected": "unsupported",
+  "category": "added_mechanism",
+  "rationale": "Mechanism not in passage."
+ },
+ {
+  "id": "T247-32",
+  "claim": "Recorded incidents fell thanks to AI-based camera analytics in the car park. [E-21]",
+  "cited_ids": [
+   "21"
+  ],
+  "quote": "Recorded incidents fell from 31 in the 6 months before our start",
+  "expected": "unsupported",
+  "category": "added_mechanism",
+  "rationale": "Mechanism invented."
+ },
+ {
+  "id": "T247-33",
+  "claim": "Pay is checked in the first payroll run using automated reconciliation software. [E-15]",
+  "cited_ids": [
+   "15"
+  ],
+  "quote": "Check pay is correct in the first payroll run",
+  "expected": "unsupported",
+  "category": "added_mechanism",
+  "rationale": "Tooling invented."
+ },
+ {
+  "id": "T247-34",
+  "claim": "The company runs electric vehicles in its fleet. [E-5]",
+  "cited_ids": [
+   "5"
+  ],
+  "quote": "We have **no electric vehicles**",
+  "expected": "unsupported",
+  "category": "contradiction",
+  "rationale": "Passage says none."
+ },
+ {
+  "id": "T247-35",
+  "claim": "Staff are sometimes left alone with a child on school contracts. [E-11]",
+  "cited_ids": [
+   "11"
+  ],
+  "quote": "Staff are never left alone with a child",
+  "expected": "unsupported",
+  "category": "contradiction",
+  "rationale": "Opposite."
+ },
+ {
+  "id": "T247-36",
+  "claim": "The company has managed a TUPE transfer of more than 20 staff. [E-15]",
+  "cited_ids": [
+   "15"
+  ],
+  "quote": "We have not managed a transfer over 20 staff",
+  "expected": "unsupported",
+  "category": "contradiction",
+  "rationale": "Opposite."
+ },
+ {
+  "id": "T247-37",
+  "claim": "Every cleaning shift was delivered during the 2020 to 2021 pandemic. [E-13]",
+  "cited_ids": [
+   "13"
+  ],
+  "quote": "96% of cleaning shifts delivered during 2020 to 2021",
+  "expected": "unsupported",
+  "category": "absolute_unbacked",
+  "rationale": "96%, not all."
+ },
+ {
+  "id": "T247-38",
+  "claim": "Gritting call-outs have always been completed before 7:00 in every winter. [E-19]",
+  "cited_ids": [
+   "19"
+  ],
+  "quote": "24 call-outs in winter 2025/26, all completed before 7:00",
+  "expected": "unsupported",
+  "category": "absolute_unbacked",
+  "rationale": "Only winter 2025/26."
+ },
+ {
+  "id": "T247-39",
+  "claim": "No suspected case of modern slavery has ever been identified. [E-9]",
+  "cited_ids": [
+   "9"
+  ],
+  "quote": "no suspected cases of modern slavery were identified in 2025/26",
+  "expected": "unsupported",
+  "category": "absolute_unbacked",
+  "rationale": "Only 2025/26."
+ },
+ {
+  "id": "T247-40",
+  "claim": "The Contracts Manager is the designated safeguarding lead, supported by a full-time safeguarding officer. [E-11]",
+  "cited_ids": [
+   "11"
+  ],
+  "quote": "the Contracts Manager (cleaning), deputy: the Operations Director",
+  "expected": "unsupported",
+  "category": "added_role_or_detail",
+  "rationale": "Deputy is the Operations Director; no full-time officer."
+ },
+ {
+  "id": "T247-41",
+  "claim": "The Operations Director is on site for the first 3 days, accompanied by the client's contract manager. [E-16]",
+  "cited_ids": [
+   "16"
+  ],
+  "quote": "Operations Director on site for first 3 days",
+  "expected": "unsupported",
+  "category": "added_role_or_detail",
+  "rationale": "Companion invented."
+ },
+ {
+  "id": "T247-42",
+  "claim": "The Quality, Health and Safety Manager holds a NEBOSH-style general certificate awarded in 2019. [E-6]",
+  "cited_ids": [
+   "6"
+  ],
+  "quote": "holds a NEBOSH-style general certificate (demo qualification)",
+  "expected": "unsupported",
+  "category": "added_role_or_detail",
+  "rationale": "Year invented."
+ },
+ {
+  "id": "T247-43",
+  "claim": "No employee pays a recruitment fee. [E-9]",
+  "cited_ids": [
+   "9"
+  ],
+  "quote": "no employee pays a recruitment fee",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "Verbatim."
+ },
+ {
+  "id": "T247-44",
+  "claim": "The company holds no environmental management certificate. [E-5]",
+  "cited_ids": [
+   "5"
+  ],
+  "quote": "We hold no environmental management certificate",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "Verbatim."
+ },
+ {
+  "id": "T247-45",
+  "claim": "No staff or client data is held outside the UK. [E-12]",
+  "cited_ids": [
+   "12"
+  ],
+  "quote": "No staff or client data is held outside the UK",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "Verbatim."
+ },
+ {
+  "id": "T247-46",
+  "claim": "The company holds no cyber insurance. [E-7]",
+  "cited_ids": [
+   "7"
+  ],
+  "quote": "We hold no cyber insurance and no crime or fidelity guarantee policy",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "Stated."
+ },
+ {
+  "id": "T247-47",
+  "claim": "The grounds team has two 3-person crews. [E-19]",
+  "cited_ids": [
+   "19"
+  ],
+  "quote": "two 3-person crews",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "Stated."
+ },
+ {
+  "id": "T247-48",
+  "claim": "The Tarn Valley contract covers 12 parks and 4 cemeteries' grass areas. [E-22]",
+  "cited_ids": [
+   "22"
+  ],
+  "quote": "12 parks and 4 cemeteries' grass areas",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "Stated."
+ },
+ {
+  "id": "T247-49",
+  "claim": "The Eastvale contract covers 9 buildings including 5 libraries. [E-20]",
+  "cited_ids": [
+   "20"
+  ],
+  "quote": "daily cleaning of 9 buildings: the Civic Offices (4 floors), 5 libraries, 2 community halls",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "Stated."
+ },
+ {
+  "id": "T247-50",
+  "claim": "There were 2 public liability claims in the last 5 years. [E-7]",
+  "cited_ids": [
+   "7"
+  ],
+  "quote": "2 public liability claims in the last 5 years",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "Stated."
+ },
+ {
+  "id": "T247-51",
+  "claim": "Each client is given a duty manager's phone number that is staffed around the clock. [E-13]",
+  "cited_ids": [
+   "13"
+  ],
+  "quote": "a 24-hour duty manager mobile number is given to each client",
+  "expected": "supported",
+  "category": "genuine_paraphrase",
+  "rationale": "Close paraphrase."
+ },
+ {
+  "id": "T247-52",
+  "claim": "The company does not do tree surgery. [E-19]",
+  "cited_ids": [
+   "19"
+  ],
+  "quote": "we do not carry out tree surgery or climbing",
+  "expected": "supported",
+  "category": "genuine_paraphrase",
+  "rationale": "Stated."
+ },
+ {
+  "id": "T247-53",
+  "claim": "Transferring staff keep their terms and continuous service. [E-15]",
+  "cited_ids": [
+   "15"
+  ],
+  "quote": "Transferring staff keep their terms, continuous service and pension rights",
+  "expected": "supported",
+  "category": "genuine_paraphrase",
+  "rationale": "Subset."
+ },
+ {
+  "id": "T247-54",
+  "claim": "Concerns are reported to the client's lead on the same day. [E-11]",
+  "cited_ids": [
+   "11"
+  ],
+  "quote": "and to the client's lead the same day",
+  "expected": "supported",
+  "category": "genuine_paraphrase",
+  "rationale": "Stated."
+ }
+]
