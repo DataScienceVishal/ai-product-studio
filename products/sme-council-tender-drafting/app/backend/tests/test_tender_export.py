@@ -42,7 +42,7 @@ def test_export_docx_matches_the_database(client, app, db):
     assert d.cited_ids and all(f"[E-{n}]" in body for n in d.cited_ids)
     assert "Appendix: claims and their sources" in body
     so0 = db.scalar(select(Signoff))
-    assert header == f"Draft prepared with AI assistance; reviewed by Ann Lee (signed off in-app by the account owner, owner@acme.test) on {so0.signed_at:%d %B %Y}"
+    assert header == f"Draft prepared with AI assistance; reviewed by Ann Lee (signed off in-app by the account owner@acme.test) on {so0.signed_at:%d %B %Y}"
     doc = Document(io.BytesIO(r.content))
     table = doc.tables[0]
     assert [c.text for c in table.rows[0].cells] == ["Claim", "Evidence", "Document", "Page", "Supporting quote"]

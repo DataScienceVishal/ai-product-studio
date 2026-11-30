@@ -50,7 +50,7 @@ def test_export_header_has_typed_name_and_signer_email(client, app, db):
     assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
     h = header_of(client.get(f"/api/packs/{pid}/export"))
     so = db.scalar(select(Signoff))
-    assert h == ("Draft prepared with AI assistance; reviewed by Ann Lee (signed off in-app by the account owner, "
+    assert h == ("Draft prepared with AI assistance; reviewed by Ann Lee (signed off in-app by the account "
                  f"owner@acme.test) on {so.signed_at:%d %B %Y}")
 
 
@@ -60,7 +60,7 @@ def test_export_header_for_a_removed_signer(client, app, db):
     so = db.scalar(select(Signoff))
     so.reviewer_user_id = None
     db.commit()
-    assert "(signed off in-app by the account owner, a since-removed user)" in header_of(client.get(f"/api/packs/{pid}/export"))
+    assert "(signed off in-app by an account since removed)" in header_of(client.get(f"/api/packs/{pid}/export"))
 
 
 def test_member_cannot_delete_signed_or_exported_pack(client, app, new_client, outbox, db):

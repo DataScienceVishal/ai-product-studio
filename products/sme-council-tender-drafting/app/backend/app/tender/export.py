@@ -108,8 +108,8 @@ def render(rows: Rows) -> bytes:
     cp.revision = 1
     sec = doc.sections[0]
     sec.header.paragraphs[0].text = clean(
-        f"Draft prepared with AI assistance; reviewed by {so.reviewer_name} (signed off in-app by the account owner, "
-        f"{rows.signer_email or 'a since-removed user'}) on {so.signed_at:%d %B %Y}")
+        f"Draft prepared with AI assistance; reviewed by {so.reviewer_name} (signed off in-app by "
+        f"{('the account ' + rows.signer_email) if rows.signer_email else 'an account since removed'}) on {so.signed_at:%d %B %Y}")
     sec.footer.paragraphs[0].text = clean(gate.STATEMENT_TEXT)
     doc.add_heading(clean(rows.pack.title), 0)
     meta = [clean(rows.tenant_name)]

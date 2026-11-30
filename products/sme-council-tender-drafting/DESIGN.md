@@ -190,7 +190,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 - **Export route:** it calls the same function again on the server. The UI button state is a convenience, never the gate.
 - **Fixing a block:** a person can edit the text, which makes a new version and a re-check, or delete the sentence. There is no "accept anyway" button, because the SPEC says blocked until fixed or removed.
 - **Word export** (python-docx), built only from database rows:
-  - **header:** "Draft prepared with AI assistance; reviewed by {reviewer_name} (signed off in-app by the account owner, {signer email}) on {date}", where the email is that of `signoffs.reviewer_user_id` (or "a since-removed user" if that account is gone), so the typed name cannot stand alone;
+  - **header:** "Draft prepared with AI assistance; reviewed by {reviewer_name} (signed off in-app by the account {signer email}) on {date}", where the email is that of `signoffs.reviewer_user_id` (or "an account since removed" in place of "the account {signer email}" if that account is gone), so the typed name cannot stand alone;
   - **footer:** the firm-responsibility statement;
   - **answers:** in question order, each headed with its ref, question, limit and word count, with inline `[E-n]` markers and a note to remove them before submission. The word count used for A7 excludes `[E-n]` markers and includes gap markers; this rule is pre-registered in EVAL.md;
   - **appendix:** a table of every claim with its `E-n`, document, page and the supporting quote;
