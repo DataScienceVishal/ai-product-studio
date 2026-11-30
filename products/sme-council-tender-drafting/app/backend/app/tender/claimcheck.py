@@ -1203,6 +1203,37 @@ def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scop
     return any(hit(m) and names_missing(m.group(0), evidence) for m in _CAPS_RUN.finditer(masked))
 
 
+_LABEL_SMALL = frozenset("a an and of the for to in on at by with or & vs".split())
+_COMMIT = re.compile(r"(?i)\b(?:guarantee[sd]?|ensure[sd]?|always|never|every|will|shall|free|promise[sd]?|commit(?:s|ted)?|within|"
+                     r"no\s+extra|at\s+no)\b")
+
+
+def _not_a_statement(draft: str, a: int, b: int) -> bool:
+    """T-252: text that asserts nothing, so a missing claim is no gap. Judged line by line after markers and list bullets are
+    removed; the sentence is exempt only when every line is one of: empty (no letters or digits: "-", "***"), a label that
+    ends in a colon ("Contract value: [E-21]", at most 8 words), a heading of at most 5 words that are each capitalised or a
+    small connector, or, when more lines follow it in the same sentence (the splitter merges a heading with the gap bullet
+    below it, T-229), an unpunctuated line of at most 8 words with no commitment word. A full sentence, or any line with
+    sentence-end punctuation, still needs a model claim. Generic shape rules, no wording from any recorded set."""
+    raw = [re.sub(r"^[\s\-\u2022*>#]+", "", ln).strip() for ln in strip_marks(draft[a:b]).split("\n")]
+    raw = [re.sub(r":[\s.,;]*$", ":", ln) for ln in raw]
+    orig = draft[a:b].split("\n")
+    lines = [(ln, any(x.strip() for x in orig[k + 1:])) for k, ln in enumerate(raw) if re.search(r"[^\W_]", ln)]
+    for ln, more in lines:
+        words = re.findall(r"[^\W\d_][\w'&-]*", ln)
+        if ln.endswith(":"):
+            ok = len(ln.split()) <= 12
+        elif re.search(r"[.!?]$", ln):
+            ok = False
+        elif len(words) <= 5 and all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words):
+            ok = True
+        else:
+            ok = more and len(ln.split()) <= 8 and not _COMMIT.search(ln)
+        if not ok:
+            return False
+    return True
+
+
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
     """`passages` holds the text of every cited passage that is available (retrieved and not removed)."""
     spans = sentence_spans(draft)
@@ -1264,6 +1295,13 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue
         inside = [c for c, o in zip(out, claim_at) if o is not None and o[0] < b and a < o[1]]
         ids = _cite.cited_ids(sentence)
+        if not inside and not _not_a_statement(draft, a, b):
+            # T-252 (security M3): fail closed. A sentence that no model claim overlaps was not checked at all, whatever words
+            # it holds ("We guarantee an emergency response within one hour at no extra cost."). An opinion needs its own
+            # kind="opinion" claim from the model.
+            out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
+                                    "No claim covered this sentence.", "rule"))
+            continue
         if ids and inside and not any(c.verdict == "supported" for c in inside):
             continue  # cited, and the model made a claim about it that is already blocking
         missing = [t for t in fact_triggers(draft, a, b) if not any(s <= t[0] and t[1] <= e for s, e in covered)]
