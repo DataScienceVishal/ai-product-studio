@@ -27,6 +27,8 @@ REFUSALS: dict[str, tuple[int, str]] = {
     "zip_bomb": (422, "That file is unusually large once unpacked, so it was refused."),
     "xml_entities": (422, "That file contains XML entity or DTD definitions, so it was refused."),
     "too_many_pages": (422, "That file has too many pages (the limit is 60 per file)."),
+    "page_too_dense": (422, "A page in that file has far more text than a normal page, so it was refused. Check it is a normal document."),
+    "file_too_dense": (422, "That file has far more text than a normal document of its length, so it was refused."),
     "image_only": (422, "Scanned pages are not supported in this demo. Upload a file with selectable text."),
     "busy": (503, "Another file is being read right now. Please try again in a minute."),
     "parse_failed": (422, "We couldn't read that file. Check it opens normally and try again."),
@@ -78,6 +80,9 @@ def sniff(data: bytes, *, allow_text: bool) -> str:
 
 
 _slots = threading.BoundedSemaphore(1)  # process-wide: parse workers running at once (each may use 512 MiB)
+SLOT_WAIT_SECONDS = 5.0  # queue briefly for the global slot instead of refusing at once
+_tenant_lock = threading.Lock()
+_tenants_parsing: set = set()  # at most one parse per tenant at a time
 
 
 def configure(parse_workers: int) -> None:
@@ -85,39 +90,84 @@ def configure(parse_workers: int) -> None:
     _slots = threading.BoundedSemaphore(max(1, parse_workers))
 
 
-def run_worker(kind: str, data: bytes, max_pages: int) -> dict:
+def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_000, max_file_chars: int = 1_500_000) -> dict:
     """Write the bytes to a temp file, parse in a child process, delete the file. Never raises for a bad document."""
     with tempfile.TemporaryDirectory(prefix="tender-parse-") as tmp:
         path = os.path.join(tmp, "input." + kind)
         with open(path, "wb") as fh:
             fh.write(data)
         try:
-            done = subprocess.run([sys.executable, "-I", WORKER, kind, path, str(max_pages)], env={}, cwd=tmp,
-                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=WALL_TIMEOUT_SECONDS)
+            out = _run(["-I", WORKER, kind, path, str(max_pages), str(max_page_chars), str(max_file_chars)], tmp)
         except subprocess.TimeoutExpired:
             log.warning("parse worker timed out")
             return {"ok": False, "code": "parse_failed"}
         except OSError:
             log.exception("parse worker could not start")
             return {"ok": False, "code": "parse_failed"}
-    if done.returncode != 0 or len(done.stdout) > MAX_WORKER_OUTPUT:
-        log.warning("parse worker failed", extra={"returncode": done.returncode})
+    if out is None:
         return {"ok": False, "code": "parse_failed"}
     try:
-        result = json.loads(done.stdout)
+        result = json.loads(out)
     except ValueError:
         return {"ok": False, "code": "parse_failed"}
     return result if isinstance(result, dict) else {"ok": False, "code": "parse_failed"}
 
 
-def parse_upload(data: bytes, *, allow_text: bool, max_pages: int) -> Parsed:
-    kind = sniff(data, allow_text=allow_text)
-    if not _slots.acquire(blocking=False):  # refuse at once rather than queue a thread and a worker behind another
-        raise Refused("busy")
+def _run(args: list[str], cwd: str) -> bytes | None:
+    """Run the worker, reading stdout in chunks and killing it once the output passes MAX_WORKER_OUTPUT.
+    Returns stdout on a clean exit, None on a failure or oversize output. Raises TimeoutExpired at the wall clock."""
+    proc = subprocess.Popen([sys.executable, *args], env={}, cwd=cwd, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    timer = threading.Timer(WALL_TIMEOUT_SECONDS, proc.kill)
+    timer.start()
+    chunks: list[bytes] = []
+    size = 0
     try:
-        result = run_worker(kind, data, max_pages)
+        while True:
+            chunk = proc.stdout.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > MAX_WORKER_OUTPUT:
+                proc.kill()
+                log.warning("parse worker output over the limit, killed")
+                return None
+            chunks.append(chunk)
+        proc.wait()
     finally:
-        _slots.release()
+        timed_out = not timer.is_alive() and proc.returncode in (-9, None)
+        timer.cancel()
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        proc.stdout.close()
+    if timed_out:
+        raise subprocess.TimeoutExpired(args, WALL_TIMEOUT_SECONDS)
+    if proc.returncode != 0:
+        log.warning("parse worker failed", extra={"returncode": proc.returncode})
+        return None
+    return b"".join(chunks)
+
+
+def parse_upload(data: bytes, *, allow_text: bool, max_pages: int, tenant_id=None,
+                 max_page_chars: int = 20_000, max_file_chars: int = 1_500_000) -> Parsed:
+    kind = sniff(data, allow_text=allow_text)
+    with _tenant_lock:  # one parse per tenant: a refused file still costs the uploader, not the other tenants
+        if tenant_id is not None and tenant_id in _tenants_parsing:
+            raise Refused("busy")
+        if tenant_id is not None:
+            _tenants_parsing.add(tenant_id)
+    try:
+        if not _slots.acquire(timeout=SLOT_WAIT_SECONDS):
+            raise Refused("busy")
+        try:
+            result = run_worker(kind, data, max_pages, max_page_chars, max_file_chars)
+        finally:
+            _slots.release()
+    finally:
+        if tenant_id is not None:
+            with _tenant_lock:
+                _tenants_parsing.discard(tenant_id)
     if not result.get("ok"):
         code = result.get("code")
         raise Refused(code if code in REFUSALS else "parse_failed")

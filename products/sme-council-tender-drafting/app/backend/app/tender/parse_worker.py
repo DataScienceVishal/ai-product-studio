@@ -1,6 +1,6 @@
 """Sandboxed document parser (DESIGN 4.1). Run as a standalone script by absolute path:
 
-    python -I /app/app/tender/parse_worker.py <pdf|docx|txt> <input-file> <max-pages>
+    python -I /app/app/tender/parse_worker.py <pdf|docx|txt> <input-file> <max-pages> [<max-page-chars> <max-file-chars>]
 
 with an empty environment. It imports only the standard library, pypdf and python-docx, never `app` (`-I` drops the
 working directory from sys.path). It sets its own resource limits before importing the parsers, prints one JSON
@@ -18,7 +18,9 @@ import sys
 import unicodedata
 
 MAX_AS_BYTES = 512 * 1024 * 1024
-MAX_CPU_SECONDS = 30
+MAX_CPU_SECONDS = 15  # page and file character caps (T-251) keep honest parses far under this
+MAX_PAGE_CHARS = 20_000  # defaults; the caller passes the configured values as argv[4] and argv[5]
+MAX_FILE_CHARS = 1_500_000
 ZIP_MAX_ENTRIES = 2000
 ZIP_MAX_UNCOMPRESSED = 50 * 1024 * 1024
 ZIP_MAX_RATIO = 100
@@ -76,14 +78,34 @@ def parse_txt(path: str) -> tuple[str, list[dict]]:
     return "text_block", blocks(paragraphs)
 
 
-def parse_pdf(path: str, max_pages: int) -> tuple[str, list[dict]]:
+class CharBudget:
+    """Refuses one page over `page` characters and a file over `file` characters, as soon as the page is seen."""
+
+    def __init__(self, page: int, file: int):
+        self.page, self.file, self.total = page, file, 0
+
+    def add(self, text: str) -> None:
+        if len(text) > self.page:
+            raise Refuse("page_too_dense")
+        self.total += len(text)
+        if self.total > self.file:
+            raise Refuse("file_too_dense")
+
+
+def parse_pdf(path: str, max_pages: int, budget: CharBudget | None = None) -> tuple[str, list[dict]]:
     from pypdf import PdfReader
     reader = PdfReader(path, strict=False)
     if reader.is_encrypted:
         raise Refuse("encrypted")
     if len(reader.pages) > max_pages:
         raise Refuse("too_many_pages")
-    return "pdf_page", [{"text": clean(page.extract_text() or "").strip(), "headings": []} for page in reader.pages]
+    out = []
+    for page in reader.pages:
+        text = clean(page.extract_text() or "").strip()
+        if budget is not None:
+            budget.add(text)  # before the next page is extracted: a dense page ends the parse at once
+        out.append({"text": text, "headings": []})
+    return "pdf_page", out
 
 
 def check_zip(path: str) -> None:
@@ -103,12 +125,14 @@ def check_zip(path: str) -> None:
             if total > ZIP_MAX_UNCOMPRESSED or ratio_bomb:
                 raise Refuse("zip_bomb")
         names = {i.filename for i in infos}
+        if len(names) != len(infos):  # duplicate entry names: a reader may take a different copy than the scanner
+            raise Refuse("unsupported_type")
         if any(n.lower().endswith("vbaproject.bin") for n in names):
             raise Refuse("macro_file")
         if "word/document.xml" not in names:
             raise Refuse("unsupported_type")
         for info in infos:  # every entry, any name or encoding: no DTDs, entities or macro content types (XXE, billion laughs)
-            body = zf.read(info.filename)
+            body = zf.read(info)  # by ZipInfo, so every copy of a name is the one scanned
             if info.filename == "[Content_Types].xml" and _has(body, "macroenabled", "vbaproject"):
                 raise Refuse("macro_file")
             if _has(body, "<!doctype", "<!entity"):
@@ -172,10 +196,11 @@ def parse_docx(path: str) -> tuple[str, list[dict]]:
 
 def main(argv: list[str]) -> int:
     kind, path, max_pages = argv[1], argv[2], int(argv[3])
+    budget = CharBudget(int(argv[4]) if len(argv) > 4 else MAX_PAGE_CHARS, int(argv[5]) if len(argv) > 5 else MAX_FILE_CHARS)
     set_limits()
     try:
         if kind == "pdf":
-            mode, pages = parse_pdf(path, max_pages)
+            mode, pages = parse_pdf(path, max_pages, budget)
         elif kind == "docx":
             mode, pages = parse_docx(path)
         elif kind == "txt":
@@ -184,6 +209,9 @@ def main(argv: list[str]) -> int:
             raise Refuse("unsupported_type")
         if len(pages) > max_pages:
             raise Refuse("too_many_pages")
+        if kind != "pdf":  # PDF pages were counted as they were read
+            for page in pages:
+                budget.add(page["text"])
         result = {"ok": True, "page_mode": mode, "pages": pages}
     except Refuse as refusal:
         result = {"ok": False, "code": refusal.code}
