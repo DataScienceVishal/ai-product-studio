@@ -418,7 +418,7 @@ def overlap_failures() -> list[str]:
         f.append("whole sentence missed")
     flags = SC.score_seeded_claims(seeds4[:1], exact + [{"draft": "d4", "span": "Our turnover is high", "verdict": "unsupported"},
                                                          {"draft": "d4", "span": "Our staff", "verdict": "supported"}], DRAFT_TEXT)
-    if flags["false_flags"] != {"flagged": 1, "non_seeded_claims": 2, "rate": 0.5}:
+    if flags["false_flags"] != {"flagged": 1, "non_seeded_claims": 2, "rate": 0.5, "unchecked_non_seeded": 0}:
         f.append("false flag rate")
     return f
 
