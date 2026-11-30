@@ -109,7 +109,13 @@ def test_year_cue_forms_still_backed():
 
 def test_ratio_phrase_without_other_ratio_ok():
     assert ok("We hold 1:1 meetings for every employee [E-1].", "meetings for every employee",
-              "Meetings for every employee, one to one, at 10:30 am.") or True
+              "Meetings for every employee, one to one, held monthly.")
+
+
+def test_ratio_phrase_with_time_in_passage_flags():
+    # Safe direction, logged cost: a time such as 10:30 counts as another ratio.
+    assert not ok("We hold 1:1 meetings for every employee [E-1].", "meetings for every employee",
+                  "Meetings for every employee, one to one, at 10:30 am.")
 
 
 # ---- guards kept ------------------------------------------------------------------------------------------------------------------
