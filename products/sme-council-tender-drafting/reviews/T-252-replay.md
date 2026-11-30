@@ -1,0 +1,39 @@
+# T-252 offline replay (no model call, no spend)
+
+Change (`app/backend/app/tender/claimcheck.py`, rule 6, security finding M3 in reviews/T-248-security.md): a sentence that no model claim overlaps becomes `unchecked` ("No claim covered this sentence.") whatever words it holds. Trigger-based checks still apply, unchanged, to sentences a claim does overlap. Exempt, by generic shape only (`_not_a_statement`): marker-only text (already skipped), text with no letters or digits left after markers and bullets ("-", "***"), a label ending in a colon (at most 12 words, "Contract value: [E-21]"), a heading of at most 5 words that are each capitalised or a small connector, and, because `split_sentences` merges a heading with the gap bullet under it (T-229 note), an unpunctuated line of at most 8 words with no commitment word (guarantee, ensure, always, never, every, will, shall, free, within, no extra, at no ...) when more text follows it in the same sentence. A line with sentence-end punctuation is never exempt. A commitment-word trigger was NOT added to `fact_triggers`: the uncovered-sentence rule makes it redundant, and the word list is used only to limit the heading exemption. Tests: `app/backend/tests/test_tender_claimcheck_t252.py` (19, invented examples only; no spent probe set opened).
+
+## Commands
+Azure and OpenAI variables unset, run in the product directory with `PYTHONPATH=$PWD:$PWD/app/backend`, on main (worktree) and on this branch:
+- `python -m eval.replay_sheet --rows` (covers L2 and L3 sheets)
+- `python -m eval.replay_fallback --show` (it sets `rc.RESULTS = eval/results/L3` itself)
+- `eval.replay_checker` E4 + E2 + fixtures with `rc.RESULTS = eval/results/L3` (the script's default is L2; set in a small wrapper) and, for comparison, the default L2.
+
+## Numbers
+| Measure | main | T-252 |
+|---|---|---|
+| A6a seeded false claims caught (L3 E4) | 40/40 | 40/40 |
+| E4 false-flag rate (L3) | 10/130 = 0.0769 | 10/130 = 0.0769 |
+| replay_checker E2 L3 flags | 47 | 47 |
+| L2 qa-supported rows flagged (sheet S / F) | 19/72, 26/72 | 19/72, 26/72 |
+| L3 qa-supported rows flagged (S / F) | 3/94, 6/94 | 3/94, 6/94 |
+| replay_fallback | 8/481 | 8/481 |
+| L2 E2 flags, scenario A (older model run, extra) | 324 (rule6 unchecked 30) | 326 (rule6 unchecked 32) |
+
+The sheet, fallback and L3 checker outputs are byte-identical to main. Drafts newly blocked: 0 on L3 and 0 on L2 (all 45 L2 and the same L3 drafts were already blocked by other flags).
+
+## Why the delta is (almost) zero, and what it does not show
+- The replay cannot see a sentence the model left out of a NEW run. `replay_sheet` builds one claim per cited sentence by construction, and `replay_checker` rebuilds claims from the recorded result. In the recorded L3 E2 data the model listed a claim for every non-scaffolding sentence, so no sentence is uncovered. The M3 hole is a model OMISSION on a draft whose drafter was prompt-injected; nothing recorded contains one. The rule is measured by the invented unit tests (the M3 draft gives blocking=True), not by this replay.
+- Sample of newly flagged sentences. The first version of the exemptions (only blank, colon label, own-line heading) gave 11 new flags on the L2 data, 10 of them splitter artefacts: "Gaps / points needing your input" merged with the `[NEEDS FIRM INPUT ...]` bullets under it, "- Safe use of vehicles: [NEEDS FIRM INPUT ...]." (trailing full stop after the marker), "Site-specific ... arrangements" before a marker. The refinement above (lines judged one by one after bullets and markers are removed) leaves 2 on L2 and 0 on L3, both genuine:
+  1. "Gaps (required firm input) / Where our documents above do not specify firm responses for your contract we will confirm these at tender submission: [NEEDS FIRM INPUT ...]" (a prose commitment around gap markers, no claim).
+  2. "(c) Key-holder arrives, alarm sounded, door forced / Immediate actions: key-holder follows key-holding and alarm-response method, attends within the contractual target ... [E-18]." (a cited factual sentence the L2 model never listed).
+  Only 2 exist, so the requested sample of 5 is these 2 plus the 3 pre-refinement artefacts above.
+
+## Accepted costs
+- A draft that cites nothing and holds no trigger but has plain prose no longer skips the gate: `check_draft` makes no model call for it, so with no claims every prose sentence is `unchecked` and the draft blocks. That is the intended fail-closed behaviour (a drafter that wrote prose with no source should not export), but a real tender with an all-opinion answer needs claims from the model.
+- Opinion sentences need an explicit `kind="opinion"` claim from the model. The frozen claim-check prompt (CLAIMCHECK_SPEC v2) says "List every claim ... each factual statement, number, date, client, accreditation or commitment" and does not ask for opinions, so a model that follows it literally will skip a pure opinion sentence and the sentence will block. Every opinion sentence blocks until the model lists it.
+- Heading exemption is shape-based: a title-cased line of at most 5 words ("Our Guaranteed Response") is exempt. An unpunctuated own-line of 6 to 8 words is exempt only when more text follows in the same sentence and it holds no commitment word.
+
+## Follow-ups (not done, frozen config untouched)
+1. Prompt amendment (dated, new freeze, per EVAL.md): ask the claim checker to list EVERY sentence of the draft, opinions as `kind="opinion"`, so opinion sentences do not block. Not changed here.
+2. Needs a NEW sealed set with real model calls (including a prompt-injected draft set) to measure the false-block rate of the uncovered-sentence rule for real. This replay measures only regression on recorded claims.
+3. Consider fixing the splitter to emit heading lines as their own spans (T-229) so the line-level exemption can be simplified.
