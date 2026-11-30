@@ -1052,7 +1052,7 @@ def test_temp_upload_is_private_while_the_worker_runs(monkeypatch):
     assert seen["mode"] == 0o600 and seen["dir"] == 0o700
 
 
-def test_temp_upload_with_worker_uid_is_owned_by_it_or_falls_back(monkeypatch):
+def test_temp_upload_with_worker_uid_is_owned_by_it(monkeypatch):
     import stat
     seen = {}
     monkeypatch.setattr(ingest.os, "chown", lambda *a: seen.setdefault("chown", a[1:]))
@@ -1065,13 +1065,40 @@ def test_temp_upload_with_worker_uid_is_owned_by_it_or_falls_back(monkeypatch):
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
     ingest.run_worker("txt", b"x" * 100, 60)
     assert seen["chown"] == (10002, 10002) and seen["mode"] == 0o600 and seen["dir"] == 0o711  # still private
-    seen.clear()
+
+
+def test_temp_upload_fails_closed_when_chown_or_chmod_is_refused(monkeypatch, caplog):
+    import stat
+    ran = []
+    monkeypatch.setattr(ingest, "_run", lambda *a, **k: ran.append(a) or b'{"ok": true}')
+    monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    modes = []
+    real_chmod = os.chmod
+
+    def spy_chmod(p, m, *a, **k):
+        modes.append(m)
+        return real_chmod(p, m, *a, **k)
+    monkeypatch.setattr(ingest.os, "chmod", spy_chmod)
 
     def no_chown(*a):
         raise PermissionError("no CAP_CHOWN")
     monkeypatch.setattr(ingest.os, "chown", no_chown)
-    ingest.run_worker("txt", b"x" * 100, 60)
-    assert seen["mode"] == 0o644  # documented fallback
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_failed"}
+    assert not ran and 0o644 not in modes  # never widened, worker never started
+    assert "CAP_CHOWN" in caplog.text
+
+    # chown works but chmod on the now-foreign file is refused (no CAP_FOWNER): the old code let this escape as a 500
+    monkeypatch.setattr(ingest.os, "chown", lambda *a: None)
+
+    def no_chmod(p, m, *a, **k):
+        if m == 0o600:
+            raise PermissionError("no CAP_FOWNER")
+        return real_chmod(p, m, *a, **k)
+    monkeypatch.setattr(ingest.os, "chmod", no_chmod)
+    seen = {}
+    monkeypatch.setattr(ingest, "_run", lambda args, cwd, ids=None: seen.setdefault("m", stat.S_IMODE(os.stat(args[3]).st_mode)) and b'{"ok": true}')
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": True}  # no chmod after chown, so nothing to refuse
+    assert seen["m"] == 0o600
 
 
 def test_word_and_text_page_count_is_the_quota_while_citations_use_stored_pieces(client, db):

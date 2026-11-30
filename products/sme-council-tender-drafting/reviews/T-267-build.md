@@ -16,3 +16,10 @@ Branch `p/sme-council-tender-drafting/T-267`. Code head: 86d3db57 (the note comm
 ## Suite
 Run from the backend dir with the product venv, local Postgres 5432, `AZURE_OPENAI_*` unset, `pytest -o addopts= -q -rsx tests`:
 **2551 passed, 1 skipped (test_spa.py:166, frontend not built), 2 xfailed, 0 failed** (584 s).
+
+## Fix round 1 (reviewer CHANGES, review of c4b62cab)
+- **Item 1.** `_share_with_worker` no longer chmods after the chown (the file is already 0600); any OSError/ValueError/OverflowError from chmod of the dir or chown is caught, so nothing escapes as a 500.
+- **Item 2.** Fail closed: if the chown to `PARSE_WORKER_UID` is refused, `run_worker` returns `parse_failed` (worker never started), logs an operator message naming CAP_CHOWN, and never widens to 0644. SECURITY.md, DESIGN.md, the Dockerfile comment and the `worker_ids` docstring now list CAP_CHOWN as required alongside CAP_SETUID and CAP_SETGID.
+- **Tests.** The old fallback test is replaced by `test_temp_upload_fails_closed_when_chown_or_chmod_is_refused` (chown PermissionError gives parse_failed, no 0644 chmod, worker not run, log names CAP_CHOWN; chmod 0o600 PermissionError after chown is not hit). It fails on the old ingest.py (checked).
+- **Suite** (final tree, Postgres 16, AZURE_OPENAI_*, OPENAI and ANTHROPIC keys unset, `pytest -o addopts= -q -rsx tests`): **2552 passed, 1 skipped (test_spa.py:166), 2 xfailed, 0 failed** (524 s).
+- Head SHA: reported in the hand-off (this note is part of that commit).
