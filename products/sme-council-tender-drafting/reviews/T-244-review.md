@@ -65,3 +65,37 @@ Fix. The minimum for merge is the first bullet; the second is recommended.
 | "vans: 12" now flags for "12 vans" | Belongs to B1's class (word order). Acceptable only once B1 is addressed. The docstring is wrong (S1). |
 | "We run 12 depots" passes against "We run 12 vans" | Acceptable logged limit (S4). |
 | Default-results extra flags are "placeholder quote artefacts" | Only partly: the scope is inflated, but the reasons the figures fail are real (B1). |
+
+## Re-review at d1fee2f5
+
+**Verdict: PASS.** B1 is fixed. The remaining cost is logged and lands in the safe direction.
+
+Environment as before: offline, Azure env unset, Postgres 16 role studio/studio, python3.13 venv. Changes since df8568ea are confined to `claimcheck.py`, `tests/test_tender_claimcheck_t244.py`, the new `eval/replay_fallback.py`, EVAL.md, NEXT.md and the replay report. `eval/results/**`, `eval/probes/**`, prompts, SHAs, the ledger and the budget are untouched.
+
+### Evidence (run by the reviewer on d1fee2f5)
+| Check | Result |
+|---|---|
+| Full backend suite | 2151 passed, 1 skipped, 1 xfailed (strict fleet xfail), 0 failed, 308 s |
+| `eval.replay_sheet --rows` | byte-identical to main |
+| replay_checker on `eval/results/L3` | JSON byte-identical to main: A6a 40/40, E4 false flags 10/130, E2 47/505 flags |
+| `eval.replay_fallback` (synthetic figure-free quotes, 484 L3 claims) | 11 flagged only by the neighbour rule (2.3%); df8568ea flagged 47 (builder's figure, not re-run) |
+| B1 table (6 cases) | all now pass: 78 of 78 and 78/78 against the `78 / 78` row, £412,000 pa, fell 64%, 12 electric vans, 94% resolved |
+| Must-flag probes | still flag: closed 40 vs "40 opened, 38 closed"; the coincidental 92%; swapped 13 vans / 12 depots; 4% against "sickness 3.9%; turnover 4%" (passed on main); a 29% from another row |
+| `units.index` | replaced by an enumerate index (S2 fixed); docstring corrected (S1 fixed) |
+
+### Decision: does 11/484 break the "0 new flags" bar? No.
+- The bar was set for the real replays: the replay sheet and the L3 replay_checker with real model quotes. Both show 0 new flags and no lost catches.
+- `replay_fallback` is a stress test the builder added at my request. By construction it forces every claim with a figure onto a path that real L3 quotes almost never take.
+- I read all 11 flags. They are true claims: "4 ... at 4 hours' notice", 1-to-1 meetings (twice), 22 vacuums, a 64% reduction, 102 people, 10 working days, 3.9%, 31 to 12 incidents, 61% up from 44%, 3 of 8 operatives. So they are false flags, not context prompts.
+- Even so, they are acceptable:
+  - each needs a model quote that omits the figure;
+  - several quotes are taken from a different row from the one holding the figure;
+  - a flag sends the claim to human review, which is the safe direction;
+  - in exchange the change closes silent false passes (coincidental figures), which is the dangerous direction.
+- Cost on record: up to about 2% extra figure flags on claims that reach the fallback.
+
+### Follow-ups (not blocking; suggest one board task)
+- F1. Treat `1-to-1`, `1:1` and `one-to-one` as words, not figures. This removes 2 of the 11 cheaply.
+- F2. A key:value value with no word beside it still backs any claim figure of the same value. "We run 3 vans" passes against "Fleet: 12 vans; depots: 3", because `not (sl or sr)` treats a value after ": " as wordless. This is the same false pass as on main, so it is not a regression, but it is the coincidental-figure class T-244 targets. Fix: take the key before the colon as the left neighbour.
+- F3. Years (19xx/20xx and the "26" of 2025/26) are exempt from the neighbour rule, so a coincidental year in the same row backs a claimed year. This is logged in the docstring; it is acceptable.
+- F4. S3 (word-order miss on "induction and first aid") and S4 still stand from the first review.
