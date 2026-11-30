@@ -191,14 +191,16 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
 _NUM_WORD = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
 
 
-def _derived_pct(d: str, nums: set[str]) -> bool:
-    """A percentage the quote computes from two counts the claim also gives: "35 of 37 ... 94%", "69 of 97 (71%)"."""
+def _derived_pct(d: str, nums: set[str], quote_nums: set[str]) -> bool:
+    """A percentage the quote computes from two counts the claim also gives: "35 of 37 ... 94%", "69 of 97 (71%)". The quote
+    must hold one of the two counts itself, else any two numbers of the claim (13 vans, 12 depots) could excuse a 92%."""
     try:
         p = float(d)
     except ValueError:
         return False
     vals = [float(x) for x in nums if re.fullmatch(r"\d+(?:\.\d+)?", x)]
-    return any(0 < a < b and abs(100 * a / b - p) < 1 for a in vals for b in vals)
+    qv = {float(x) for x in quote_nums if re.fullmatch(r"\d+(?:\.\d+)?", x)}
+    return any(0 < a < b and abs(100 * a / b - p) < 1 and (a in qv or b in qv) for a in vals for b in vals)
 
 
 def _conflicts(span: str, quote: str) -> bool:
@@ -218,7 +220,7 @@ def _conflicts(span: str, quote: str) -> bool:
     for f in qn:
         if has(sn, f):
             continue
-        if f[2] and not f[0] and _derived_pct(f[1], span_digits):
+        if f[2] and not f[0] and _derived_pct(f[1], span_digits, {d for p, d, pc in qn if not p and not pc}):
             continue
         word = next((w for w, n in _NUM_WORD.items() if n == f[1]), None)
         if word and not f[0] and not f[2]:

@@ -90,3 +90,48 @@ rule6 'Cover is £10m.' ev 'Cover is £10m.' main invented=False / branch invent
 apply_rules (£10m uncovered clause): main [supported]; branch [supported, unchecked]
 apply_rules ("resolved 37" vs quote "resolved 94%"): main unsupported; branch supported
 ```
+
+---
+
+# Re-review: commit c0a91e6 (2026-11-30)
+
+Pytest NOT run (the full suite is using the shared Postgres). Checked by loading the branch module and the `origin/main`
+copy side by side (scratchpad `rr.py`, `e2e.py`, `e2e2.py`).
+
+## Verdict: CHANGES (one small fix)
+
+### Closed
+- C1, C2 and S1: all seven earlier slips are flagged again (count vs %, % vs count, "2,000" read as a year, word excusal
+  "five depots", "one" excusing 1, £ vs %, year vs count). In `apply_rules`, "resolved 37" quoted as "resolved 94%" and
+  "2,000 staff" quoted as "2,100 staff" now return `unsupported`, the same as main.
+- C3: in rule 6, a verbatim "£10m" or "£2 million" is no longer invented. The `apply_rules` case with an uncovered "£10m"
+  returns [supported], the same as main. "£10m" against evidence "£10,000,000" is now accepted (main flagged it). "£10m"
+  against "£10k" or "£10" is now flagged (main passed both: a slip fixed).
+- Targets: £10m vs £10,000,000, "94% (35)", "69 of 97 (71%" and "95% (35 of 37)" are all supported.
+
+### R1 (critical): the derived-% excusal fires on percentages that unrelated span numbers happen to produce (`_derived_pct` / `_conflicts`)
+`_derived_pct` accepts a quoted % if it is within 1 point of a/b for ANY two bare numbers in the span, years included.
+The fallback then accepts any figure in the same sentence. Main flagged each of these; the branch passes them:
+
+| Claim | Quote | Passage | main | branch |
+|---|---|---|---|---|
+| "We have 13 vans and 12 depots" (swapped) | "we resolved 92% of complaints" | "We have 12 vans and 13 depots and we resolved 92% of complaints." | flag | **supported** (12/13 = 92.3) |
+| "Our 5 supervisors lead 7 crews across 69 schools" | "71% of schools" | "...5 supervisors, 7 crews; 71% of schools rate us good; 69 schools." | flag | **supported** (5/7 = 71.4) |
+| "Since 2010 we have served 20 councils" | "served 1% of" | "We served 1% of councils; 20 councils since 2010, 2015 renewal." | flag | **supported** (20/2010) |
+
+How often it fires by chance: with 2, 3 and 4 bare counts (1-200) in the span, a random quoted whole-number % is
+excused 1.9%, 5.6% and 10.7% of the time (20,000 random trials each).
+Fix (one condition): excuse the % only when the quote itself also holds the numerator or the denominator, i.e. the pair
+(a, b) must have a or b among the quote's bare numbers. This keeps "94% (35)" and "69 of 97 (71%" and blocks all three
+rows above. The cost: "resolved 95%" quoted alone for a claimed "35 of 37" goes back to being flagged, which is the
+conservative way to fail. Add the three rows to `test_review_slips_flagged`.
+
+### Notes (not blocking)
+- N1. "We answer within five working days and closed 40 cases" with quote "within 5 working days" and passage "...40
+  cases were opened, 38 closed" passes (main flagged it). The number-word excusal itself is correct here. The slip comes
+  from the T-235 fallback accepting any figure in the same sentence whatever it refers to, which a quote with no figures
+  could always trigger on main. Worth a follow-up task: when the fallback runs, require the neighbour-word test
+  (`_num_in_context`) for the span's missing figures.
+- N2. Rule 6 skips the neighbour test for a scaled £ figure: an uncovered "public liability cover is £10m" passes when
+  the scope says "Employers' liability £10m; public liability £5m". The scope is limited to the quote and its
+  row/sentence, so this is low risk. A neighbour test on the scaled text would close it.
