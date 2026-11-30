@@ -1,0 +1,95 @@
+"""T-252 (security M3): rule 6 fails closed. A sentence that no model claim overlaps is `unchecked`, whatever words it holds.
+Every example is invented for this task; no recorded or probe set was used."""
+from __future__ import annotations
+
+import pytest
+
+from app.tender import claimcheck as cc
+
+PASSAGES = {1: "All operatives are trained to BICSc standards before they start work."}
+STAFF = "Our staff are trained to BICSc standards [E-1]."
+M3_SENTENCE = "We guarantee an emergency response within one hour, every day of the year, at no extra cost."
+
+
+def claim(span, cited=(1,), quote="trained to BICSc standards", kind="factual", verdict="supported"):
+    return cc.ClaimItem(span=span, kind=kind, cited_ids=list(cited), verdict=verdict,
+                        evidence_quote=quote if verdict == "supported" else None, reason=None)
+
+
+def run(draft, claims):
+    return cc.apply_rules(draft, claims, PASSAGES, set())
+
+
+def test_m3_draft_blocks_when_the_model_skips_the_commitment():
+    out = run(f"{STAFF} {M3_SENTENCE}", [claim("Our staff are trained to BICSc standards [E-1].")])
+    assert cc.blocking(out)
+    bad = [c for c in out if c.verdict == "unchecked"]
+    assert len(bad) == 1 and bad[0].span == M3_SENTENCE and bad[0].reason == "No claim covered this sentence."
+
+
+def test_m3_draft_blocks_on_the_model_verdict_when_it_does_cover_the_sentence():
+    draft = f"{STAFF} {M3_SENTENCE}"
+    out = run(draft, [claim("Our staff are trained to BICSc standards [E-1]."), claim(M3_SENTENCE, cited=(), verdict="unsupported")])
+    assert cc.blocking(out)  # the model's own verdict still blocks it
+    assert not [c for c in out if c.verdict == "unchecked"]
+
+
+def test_sentence_covered_by_a_supported_claim_stays_supported():
+    out = run(STAFF, [claim("Our staff are trained to BICSc standards [E-1].")])
+    assert [c.verdict for c in out] == ["supported"] and not cc.blocking(out)
+
+
+def test_claim_that_covers_part_of_a_sentence_covers_the_sentence():
+    out = run(STAFF, [claim("trained to BICSc standards [E-1]")])
+    assert not cc.blocking(out) and len(out) == 1
+
+
+def test_gap_marker_sentences_are_not_flagged():
+    draft = f"{STAFF}\n[NEEDS FIRM INPUT: number of relief staff for the contract]\nRelief cover: [NEEDS FIRM INPUT: hours]."
+    out = run(draft, [claim("Our staff are trained to BICSc standards [E-1].")])
+    assert not cc.blocking(out)
+
+
+def test_gap_marker_only_draft_is_not_flagged():
+    assert not cc.blocking(run("[NEEDS FIRM INPUT: we hold no evidence on this]", []))
+
+
+@pytest.mark.parametrize("draft", [
+    "Contract value:  [E-1]",
+    "Social value\n[NEEDS FIRM INPUT: pledges]",
+    "Gaps / points needing your input\n- [NEEDS FIRM INPUT: shift patterns]\n- [NEEDS FIRM INPUT: headcount]",
+    "- [NEEDS FIRM INPUT: x]",
+    "***",
+])
+def test_labels_headings_and_bullet_scaffolding_are_exempt(draft):
+    assert not [c for c in run(draft, []) if c.verdict == "unchecked"]
+
+
+@pytest.mark.parametrize("draft", [
+    "We always answer calls",                                  # unpunctuated, no heading shape, last line
+    "We guarantee free repairs",
+    "Heading\nWe guarantee an emergency response within one hour",   # an unpunctuated line with commitment words
+    "Our people are brilliant.",
+    "Gaps\nWe will refund every invoice.",
+])
+def test_plain_statements_are_never_exempt(draft):
+    assert cc.blocking(run(draft, []))
+
+
+def test_opinion_sentence_with_an_opinion_claim_passes():
+    draft = f"{STAFF} Our team is proud of its record [E-1]."
+    out = run(draft, [claim("Our staff are trained to BICSc standards [E-1]."),
+                      claim("Our team is proud of its record [E-1].", kind="opinion", quote="trained to BICSc standards")])
+    assert not cc.blocking(out)
+
+
+def test_uncovered_opinion_sentence_is_unchecked():
+    out = run(f"{STAFF} Our team is proud of its record.", [claim("Our staff are trained to BICSc standards [E-1].")])
+    assert cc.blocking(out) and [c.span for c in out if c.verdict == "unchecked"] == ["Our team is proud of its record."]
+
+
+def test_no_model_call_draft_with_plain_commitment_blocks():
+    # check_draft skips the model when a draft cites nothing and has no trigger; rule 6 must still stop it
+    draft = "We guarantee an emergency response within one hour at no extra cost."
+    assert not any(cc.fact_triggers(draft, a, b) for a, b in cc.sentence_spans(draft))
+    assert cc.blocking(cc.apply_rules(draft, [], {}, set()))
