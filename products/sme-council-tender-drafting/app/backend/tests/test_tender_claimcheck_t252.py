@@ -93,3 +93,13 @@ def test_no_model_call_draft_with_plain_commitment_blocks():
     draft = "We guarantee an emergency response within one hour at no extra cost."
     assert not any(cc.fact_triggers(draft, a, b) for a, b in cc.sentence_spans(draft))
     assert cc.blocking(cc.apply_rules(draft, [], {}, set()))
+
+
+def test_verbatim_repeat_of_a_judged_claim_with_the_same_markers_is_covered():
+    out = run(f"{STAFF}\n\n{STAFF}", [claim("Our staff are trained to BICSc standards")])
+    assert not cc.blocking(out)
+
+
+def test_repeat_with_different_markers_is_not_covered():
+    out = run(f"{STAFF}\n\nOur staff are trained to BICSc standards.", [claim("Our staff are trained to BICSc standards")])
+    assert cc.blocking(out)

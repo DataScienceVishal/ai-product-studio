@@ -1295,7 +1295,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue
         inside = [c for c, o in zip(out, claim_at) if o is not None and o[0] < b and a < o[1]]
         ids = _cite.cited_ids(sentence)
-        if not inside and not _not_a_statement(draft, a, b):
+        # a verbatim repeat of a judged claim with the same markers is covered by it (`covered` holds every such occurrence)
+        if not inside and not any(x < b and a < y for x, y in covered) and not _not_a_statement(draft, a, b):
             # T-252 (security M3): fail closed. A sentence that no model claim overlaps was not checked at all, whatever words
             # it holds ("We guarantee an emergency response within one hour at no extra cost."). An opinion needs its own
             # kind="opinion" claim from the model.
