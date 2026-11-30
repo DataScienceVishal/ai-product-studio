@@ -777,3 +777,6 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 - Decision (reversible, no question to Vishal): sign-off is **owner-only**. SPEC.md already says the owner signs off; the owner is the person accountable for what the firm submits, and in a 10-150 staff firm that is the buyer persona. DESIGN 4.5 ("owner or member") is brought in line with SPEC.
 - The export header prints the typed reviewer name and the signer's account email, so the typed name can no longer stand alone as proof of who signed.
 - A `signed` or `exported` pack can be deleted only by the owner, so a member cannot erase the sign-off and export audit rows. Soft delete was considered and not taken (more schema change for a Low finding); revisit if a customer needs an audit trail that outlives a deleted pack.
+
+## 2026-11-30T16:25Z run a55f: tender pack reopen is owner-only (T-264 S3)
+- Decision (reversible, no question to Vishal): "Reopen for edits" on a signed pack is **owner-only** (403 for members, button hidden for members). Reopen undoes a sign-off, and sign-off is owner-only (run 8f04), so letting a member undo it would bypass that rule.
