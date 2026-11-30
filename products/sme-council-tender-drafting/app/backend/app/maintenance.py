@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -150,6 +151,9 @@ def main() -> None:
             # Only when people can actually verify: verification required AND real email (not the outbox).
             days = 30 if settings.require_email_verification and settings.email_provider != "outbox" else None
             print(json.dumps({"purged": purge(db, unverified_after_days=days)}))
+    except Exception:  # T-266: through the redacting formatter, not the default excepthook's raw message
+        log.exception("maintenance failed")
+        sys.exit(1)
     finally:
         database.dispose()
 

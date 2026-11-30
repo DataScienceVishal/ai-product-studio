@@ -24,7 +24,7 @@ from sqlalchemy.orm import sessionmaker
 from ..ai import AIUnavailable, ensure_ai_enabled, reservation_estimate, reserve, settle
 from ..billing import LIMITED_PROVIDERS, PLANS
 from ..errors import AppError
-from ..tender_models import AICache, TenderPack
+from ..tender_models import AICache, SourceDocument, TenderPack
 from ..textsafe import safe_loc
 
 log = logging.getLogger("app.tender.llm")
@@ -168,7 +168,6 @@ def _clean_output(output: BaseModel) -> BaseModel:
 
 # Error locations go outside the DATA block, so only plain identifiers and indexes are echoed (model-chosen dict keys
 # could carry injected text). The repair is a stateless re-ask: the previous answer is not repeated.
-_safe_loc = safe_loc
 
 
 def _cache_get(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, spec: TaskSpec) -> TaskResult | None:
@@ -185,13 +184,16 @@ def _cache_get(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, spec: Tas
 
 
 def _cache_put(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, output: BaseModel, tin: int, tout: int,
-               pack_id: uuid.UUID | None = None) -> None:
+               pack_id: uuid.UUID | None = None, document_id: uuid.UUID | None = None) -> None:
     with sessions() as db:
-        # T-263 S3: a task that was waiting on the model when its pack was deleted must not leave a cache row derived
-        # from the deleted documents (the delete cleared the tenant's cache already).
-        if pack_id is not None and db.scalar(select(TenderPack.id).where(TenderPack.tenant_id == tenant_id,
-                                                                         TenderPack.id == pack_id)) is None:
-            return
+        # T-263 S3 / T-266: a task that was waiting on the model when its pack or tender document was deleted must not
+        # leave a cache row derived from the deleted text (the delete cleared the tenant's cache already). The row is
+        # locked FOR KEY SHARE: a delete that committed first is seen (None, no write); one that has not committed
+        # waits for this insert, and its clear_ai_cache then removes the new row.
+        for model, row_id in ((TenderPack, pack_id), (SourceDocument, document_id)):
+            if row_id is not None and db.scalar(select(model.id).where(model.tenant_id == tenant_id, model.id == row_id)
+                                                .with_for_update(read=True, key_share=True)) is None:
+                return
         db.execute(pg_insert(AICache).values(tenant_id=tenant_id, key=key, output_json=output.model_dump(mode="json"),
                                              input_tokens=tin, output_tokens=tout).on_conflict_do_nothing())
         db.commit()
@@ -199,10 +201,11 @@ def _cache_put(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, output: B
 
 def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget, *, provider,
              sessions: sessionmaker, allow_double_cap: bool = False,
-             before_call: Callable[[], None] | None = None, pack_id: uuid.UUID | None = None) -> TaskResult:
+             before_call: Callable[[], None] | None = None, pack_id: uuid.UUID | None = None,
+             document_id: uuid.UUID | None = None) -> TaskResult:
     """`allow_double_cap` is for the eval harness only: in the app a truncated answer fails (R3).
     `before_call` runs before every provider call (the job runner extends its lease there).
-    `pack_id`: when given, the cache row is not written if that pack no longer exists (T-263 S3)."""
+    `pack_id`: when given, the cache row is not written if that pack no longer exists (T-263 S3); `document_id`: the same for a tender document (T-266)."""
     schema = strict_schema(spec.output_model)
     key = canonical_key(spec, payload, schema)                         # 1. before any nonce (R1)
     hit = _cache_get(sessions, tenant_id, key, spec)                   # 2. per tenant
@@ -252,13 +255,13 @@ def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget
                 if repaired:
                     raise TaskFailed("ai_invalid_output", "The AI answer was not in the expected form. Retry or edit by hand.") from None
                 repaired = True
-                problems = "; ".join(f"{_safe_loc(e['loc'])}: {e['type']}" for e in error.errors()[:5])
+                problems = "; ".join(f"{safe_loc(e['loc'])}: {e['type']}" for e in error.errors()[:5])
                 user = (user + "\n\nYour previous answer was not valid for the schema (" + problems +
                         "). Reply again with only the corrected JSON.")
                 continue
             output = _clean_output(output)                                 # NUL out before cache and callers
             if getattr(provider, "cacheable", True):                       # 8.
-                _cache_put(sessions, tenant_id, key, output, total_in, total_out, pack_id)
+                _cache_put(sessions, tenant_id, key, output, total_in, total_out, pack_id, document_id)
             return TaskResult(output, False, total_in, total_out, result.model)
     except AppError as error:  # tokens spent by the calls that did return, for the task total (T-207)
         error.task_tokens = (total_in, total_out)
