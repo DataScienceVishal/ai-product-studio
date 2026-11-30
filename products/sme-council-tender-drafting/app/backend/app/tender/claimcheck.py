@@ -75,6 +75,20 @@ def strip_marks(s: str) -> str:
     return _BLANK_KEEP.sub(" ", s)
 
 
+# "1-to-1", "1 to 1", "1:1", "one-to-one": a phrase for a kind of meeting, not two figures (T-245)
+_ONE_TO_ONE = re.compile(r"(?i)(?<![\d.,/:])(?:1|one)\s*(?:-\s*|\s+)to(?:\s*-|\s+)\s*(?:1|one)(?![\d.,]*\d)|(?<![\d.,/:])1\s*:\s*1(?![\d:])")
+
+
+def _no_phrases(s: str) -> str:
+    return _ONE_TO_ONE.sub(" onetoone ", s)
+
+
+# a year ("2026") or a financial year ("2025/26", "2025/2026"): distinctive, so it is looked up in the whole cited passage (T-245)
+_MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+_YEAR = re.compile(r"(?:(?<![\d.,£/])(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(_MONTHS) + r")[a-z]*\.?,?\s+(?=(?:19|20)\d\d))?"
+                   r"(?<![\d.,£/])((?:19|20)\d\d)(?:\s*/\s*(\d\d(?:\d\d)?))?(?!\d|\.\d|%)", re.I)
+
+
 _SCALE = re.compile(r"\s?(m|million|k|bn|billion)\b", re.I)
 _SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9}
 
@@ -98,7 +112,7 @@ def _fig_text(text: str, m: re.Match) -> str:
 
 def fact_tokens(s: str) -> tuple[set[tuple[str, str, str]], set[str]]:
     """(numbers as (pound, digits, percent), codes in lower case without spaces or hyphens) for text without markers."""
-    s = strip_marks(s)
+    s = _no_phrases(strip_marks(s))
     nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)}
     codes = {re.sub(r"[\s-]+", "", m.group(0)).lower() for m in _CODE.finditer(s)}
     return nums, codes
@@ -185,8 +199,24 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
         return True
     if _conflicts(span, quote):
         return False
-    scope = quote_scope(quote, passages if passages is not None else [evidence]) or evidence
-    return figures_in(span, scope) and _missing_in_context(span, quote, scope)
+    pool = passages if passages is not None else [evidence]
+    scope = quote_scope(quote, pool) or evidence
+    return _years_in(span, pool, evidence) and figures_in(_YEAR.sub(" ", strip_marks(span)), scope) \
+        and _missing_in_context(span, quote, scope)
+
+
+def _years_in(span: str, passages: list[str], evidence: str) -> bool:
+    """T-245: every year of the span ("2026", "2025/26", the 2026 of "year to 31 March 2026") occurs anywhere in the cited passages;
+    a year needs no row, no neighbour word (the day and month of a date still do)."""
+    text = " ".join(passages) + " " + evidence
+    for m in _YEAR.finditer(strip_marks(span)):
+        day, mon, y, second = m.group(1), m.group(2), m.group(3), m.group(4)
+        pat = rf"(?<![\d.,£]){y}(?!\d)" if not second else rf"(?<![\d.,£]){y}\s*[/\u2013-]\s*(?:{y[:2]})?{second[-2:]}(?!\d)"
+        if day:   # a full date ("31 March 2026"): day and month must match too
+            pat = rf"(?<![\d.,£])0?{int(day)}(?:st|nd|rd|th)?\s+{mon[:3]}[a-z]*\.?,?\s+{y}(?!\d)"
+        if not re.search(pat, text, re.I):
+            return False
+    return True
 
 
 def _missing_in_context(span: str, quote: str, scope: str) -> bool:
@@ -195,11 +225,15 @@ def _missing_in_context(span: str, quote: str, scope: str) -> bool:
     by an unrelated 12 or 92% in the same row; "closed 40 cases" is not backed by "40 opened, 38 closed". A word on the other side
     of the figure also counts ("94% resolved" for "resolved 94%") unless that word sits next to another figure ("12 vans and 13
     depots" does not back "13 vans"). Units are normalised (pa, per annum, a year, annually; fell, down, decreased, reduced) and
-    words are stemmed. A scope figure with no word beside it (an isolated cell or count) backs any claim figure of its value. A figure that is a year, a whole table cell or part of an n / m count cell needs no neighbour; "vans: 12" for
-    "12 vans" is not matched (known limit, reviews/T-244-replay.md)."""
-    s = _norm_words(strip_marks(span))
-    sc = _norm_words(scope)
-    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2)) for m2 in _NUM.finditer(sc)]
+    words are stemmed. A scope figure after a "label:" has that label as its left word, so "vans: 12" backs "12 vans" and "depots: 3" does not back
+    "3 vans" (T-245; before: a value after a colon had no word and backed any figure of its value). A scope figure with no word
+    beside it at all (an isolated cell or count) backs any claim figure of its value. A year (looked up in `_years_in`), a whole
+    table cell, part of an n / m count cell, or the phrase "1-to-1" needs no neighbour. Known limit: "We run 12 depots" against
+    "We run 12 vans" (the shared verb is a neighbour), reviews/T-244-replay.md."""
+    # the day and month of a full date ("31 March 2026") are checked by `_years_in`; the year stays as the figure's separator
+    s = _norm_words(_YEAR.sub(lambda m: m.group(0)[m.start(3) - m.start():] if m.group(1) else m.group(0), _no_phrases(strip_marks(span))))
+    sc = _norm_words(_no_phrases(scope))
+    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]
     for m in _NUM.finditer(s):
         if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m):
             continue
@@ -217,7 +251,7 @@ def _is_year(text: str, m: re.Match) -> bool:
     """A four-digit year, or the 26 of 2025/26: distinctive enough that a neighbour word adds nothing."""
     if m.group(1) or m.group(3):
         return False
-    return bool(re.fullmatch(r"(?:19|20)\d\d", m.group(2))) or bool(re.search(r"(?:19|20)\d\d\s*/\s*$", text[:m.start()]))
+    return bool(re.fullmatch(r"(?:19|20)\d\d", m.group(2).rstrip(","))) or bool(re.search(r"(?:19|20)\d\d\s*/\s*$", text[:m.start()]))
 
 
 _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
@@ -236,13 +270,18 @@ def _fig_key(text: str, m: re.Match) -> tuple[str, str, str]:
     return next(iter(fact_tokens(_fig_text(text, m))[0]), ("", "", ""))
 
 
-def _near_words(text: str, m: re.Match, k: int = 2) -> tuple[set[str], set[str], bool]:
+def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tuple[set[str], set[str], bool]:
     """Stems of up to k words before and after the figure of `m`, not crossing another figure, a table cell or a sentence end; and
     whether the words before it are cut by another figure (they then belong to that figure)."""
     sep = r"(\||[.;:!?](?:\s|$)|\d)"
-    after = re.split(sep, text[m.end():], maxsplit=1)[0]
+    after, *nxt = re.split(sep, text[m.end():], maxsplit=1)
+    if label and nxt and nxt[0].startswith(":"):
+        after = ""   # "vans: 12, depots: 3": the words after 12 are the next figure's label
     parts = re.split(sep, text[:m.start()])
     before, cut = parts[-1], len(parts) > 1 and parts[-2].isdigit()
+    if label and not before.strip() and re.search(r"[^\W\d_]\s*:\s*$", text[:m.start()]):
+        # "depots: 3": the word before the colon is the figure's own label (T-245)
+        before = re.split(r"[|;:,.!?\d]", re.sub(r"\s*:\s*$", "", text[:m.start()]))[-1]
     w = lambda t: [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", t)]  # noqa: E731
     return set(w(before)[-k:]), set(w(after)[:k]), cut
 
