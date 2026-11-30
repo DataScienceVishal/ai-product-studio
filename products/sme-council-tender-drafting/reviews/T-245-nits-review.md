@@ -72,3 +72,54 @@ The three nits are implemented and the tests pass. But two of the changes go fur
 - The `_is_year` "2026," fix is correct.
 - Full dates require day and month, and the altered-day test flags.
 - The suite is green and no earlier test was loosened.
+
+---
+
+## Re-review (head 73c82667, fixes at ed56b880 + test fix at 73c82667)
+
+Reviewer: reviewer agent, 2026-11-30. I did not open eval/probes/. Differential probe: `figures_supported` on main, 819039c9 and 73c82667 with identical inputs.
+
+### Verdict: CHANGES
+
+C1, C2 and C3 are fixed, and all twelve of my exact failing inputs are pinned as negative tests (`NEG` in `test_tender_claimcheck_t245.py`). The vacuous `or True` test is gone; its replacements assert real behaviour in both directions. But C4 is only half fixed, and dropping the full-date check (part of the C1 fix) combined with nit 2's label rule opens a new escape for altered dates that main flags. Both are silent false passes in classes main already guards.
+
+### Evidence
+
+- Full backend suite on exactly 73c82667: see the "Suite" line at the end of this section.
+- C1 (wrong period): all four original cases flag. New single-year-passage probes also flag: "In 2024/25 ... 3 incidents" vs "Reporting year 2025/26" + row; "in 2025 was 3.9%" vs "Reporting year 2025/26"; "in 2025/26" vs "Year to 31 March 2026"; "In 2025 and 2026 ..." vs a 2026-only passage; "Since 2019 ..." vs "Report for 2026"; "FY2025" vs "FY2026"; and the 2025-vs-2026 table rows. "In 2026 ... 3 incidents" against the 2026 row correctly passes.
+- C2 (year cue + noun): "training in 2025 hours", "for 2000 households", "for 2000 of our households", "serve 2000 registered households", "Bins: 2000", "We run 2025 vans" all flag.
+- C3 (ratios): "1:1" vs "1:10", "1:10" vs "1:1", "one-to-one" vs "1 to 4", "1 : 1" vs "1:4", "2:1" vs "1:1", and "1:1,5" vs "1:2,5" all flag. "1:1.5" vs "1:1.5" passes, as it should.
+- T-243 and T-244 guards are unchanged on head: 92% vs 92 vans flags, 13 vans vs 13 depots flags, "closed 40" vs "40 opened, 38 closed" flags, 4.9% vs 3.9% flags. "Fleet: vans: 12, depots: 3" still backs 12 vans and not 3 vans; "Fleet - depots: 12; vans: 3" flags 12 vans.
+
+### Critical issues
+
+#### R1. C4 is only fixed when a word follows the colon; a figure after the colon still wipes the left figure's own noun
+`claimcheck.py:308-309` (`_near_words`, `label=True`: `re.match(r":\s*£?\d", ...)`).
+- **Why it matters:** the fix blanks `after` whenever the colon is followed by a digit. In prose, the words before that colon belong to the figure on the left, not to a following label. So "We had 12 vans" is backed by all of these, while main flags every one:
+  - "We had 12 depots in the region: 4 north, 8 south."
+  - "We had 12 depots: 3 staffed."
+  - "We had 12 depots: £3m budget."
+
+  This is the same T-244 coincidental-figure class as C4, and a colon-introduced breakdown is common in capability statements. 819039c9 had the same hole.
+- **Fix:** blank `after` only when the figure is itself a label's value, meaning the text right before it ends in `label:` (`re.search(r":\s*$", text[:m.start()])`), as in "vans: 12, depots: 3". Add the three cases above as negative tests, and keep the positive "Fleet: vans: 12, depots: 3" test.
+
+#### R2. The day and month of a full date are no longer checked, so an altered month passes against a "Label: D Month YYYY" source
+`claimcheck.py:89` (`_YEAR` lost the day and month groups), `:239-244` (`_single_year` compares years only), `:258` (the date-aware substitution was removed), combined with nit 2's label left word.
+- **Why it matters:** approval, review and certification dates are checked facts in tender answers. Main flags all of the following and head passes them. The day matches through the label word ("Approved" / "reviewed"), the year is a year, and nothing checks the month:
+  - "Approved on 12 March 2026" vs "Approved: 12 January 2026."
+  - "Last reviewed on 3 March 2026" vs "Last reviewed: 3 January 2026. Next review: 3 January 2027."
+  - "Certified since 1 March 2024" vs "Certified since 1 June 2024."
+
+  The NEG test only pins an altered day (12 vs 21), not an altered month.
+- **Fix:** when the span has a full date (D Month YYYY), require the same day and month (first three letters, ordinal allowed) next to that year in the row or sentence scope, or in the one-year fallback. This is the check 819039c9's `_years_in` did, which flagged all three, but applied in scope rather than passage-wide. Add the three cases as negative tests. The prose form ("approved on 12 March" vs "approved on 12 January") passes on main too. It is fixed by the same check, so pin it as well.
+
+### Suggestions (non-blocking)
+
+- S6. `_RATIO` caps each side at two digits, so "1:1" vs "1:100" passes (main flags it). Use `\d+`. "1 in 4" and "one to four" are not treated as ratios either ("1 in 4" is flagged on main).
+- S7. A 19xx/20xx count after a sentence, cell or `;` start, followed by a stop word or an `-ed` word, is read as a year. It then passes when it equals the passages' single year: "We service bins; 2000 are wheeled" and "Since 2000 trained staff joined" against "... 1,200 ... Founded in 2000." (main flags both). This needs a coincidence, so it is low risk. Dropping the `endswith("ed")` rule, or requiring a cue word rather than a bare boundary, would close most of it.
+- S8. `_is_year` runs on `_norm_words` text, where function words after the year are already removed. So "In 2026 we ran 12 vans" sees "ran" as the next word and flags against "Fleet: 12 vans. Year 2026." (819039c9 passed it). "In 2025 we held 4 audits" vs "Report for 2025. We held 4 audits." also flags. This is the safe direction, but it is a false-flag cost on a common phrasing. Evaluate year context on the un-normalised span.
+- S9. The 10:30 time-as-ratio cost is pinned by a test. Record it in the replay report together with S4's count.
+
+### Suite
+
+Full backend suite on exactly 73c82667 (Postgres 16 studio/studio, python3.13 venv, `pytest -q -o addopts=""`): **2187 passed, 1 skipped, 1 xfailed, 0 failed** (exit 0, 345 s). This is +13 on 819039c9's 2174, all in the T-245 test file.
