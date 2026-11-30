@@ -52,8 +52,31 @@ def doc_out(d: SourceDocument) -> dict:
             "size_bytes": d.size_bytes, "status": d.status, "created_at": d.created_at.isoformat()}
 
 
+def _rate(request: Request, me: Current, name: str) -> None:
+    """Per-tenant per-minute limit on the routes that do a lot of work per call (T-253 L3). 429 with Retry-After."""
+    request.app.state.limiter.check(f"tender_{name}:{me.tenant.id}", request.app.state.settings.tender_heavy_reads_per_minute, 60.0)
+
+
+def _ai_slot(request: Request, db: Session, tenant_id: uuid.UUID) -> None:
+    """Refuse a new AI task when the tenant already has the maximum queued or running (T-253 L3). The tenant lock makes the
+    count and the insert one step, so concurrent requests cannot both pass."""
+    cap = request.app.state.settings.tender_max_live_ai_tasks
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"aiq:{tenant_id}"})
+    live = db.scalar(select(func.count()).select_from(AITask).where(AITask.tenant_id == tenant_id,
+                                                                    AITask.status.in_(("queued", "running"))))
+    if live >= cap:
+        db.rollback()
+        raise AppError(429, "ai_queue_full", "You already have the maximum number of AI jobs waiting or running. "
+                       "Wait for one to finish, then try again.", headers={"Retry-After": "30"})
+
+
 @router.post("/packs", status_code=201)
-def create_pack(body: PackIn, me: Current = Depends(current), db: Session = Depends(get_db)):
+def create_pack(request: Request, body: PackIn, me: Current = Depends(current), db: Session = Depends(get_db)):
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"packs:{me.tenant.id}"})
+    if db.scalar(select(func.count()).select_from(TenderPack).where(TenderPack.tenant_id == me.tenant.id)) \
+            >= request.app.state.settings.tender_max_live_packs:
+        db.rollback()
+        raise AppError(409, "pack_limit", "You've reached the limit on tender packs. Delete packs you no longer need.")
     pack = TenderPack(tenant_id=me.tenant.id, title=body.title, buyer=body.buyer, deadline=body.deadline)
     db.add(pack)
     db.commit()
@@ -114,8 +137,9 @@ def delete_document(document_id: uuid.UUID, me: Current = Depends(current), db: 
 
 
 @router.get("/evidence/search")
-def evidence_search(q: str = Query(min_length=1, max_length=2000), me: Current = Depends(current),
+def evidence_search(request: Request, q: str = Query(min_length=1, max_length=2000), me: Current = Depends(current),
                     db: Session = Depends(get_db)):
+    _rate(request, me, "search")
     hits = search_evidence(db, me.tenant.id, q)
     return {"results": [{"id": str(h.id), "label": f"E-{h.display_no}", "display_no": h.display_no,
                          "document_id": str(h.document_id), "document": h.document_name, "page_from": h.page_from,
@@ -274,7 +298,7 @@ def task_out(t: AITask) -> dict:
 
 
 @router.post("/packs/{pack_id}/extract", status_code=202)
-def queue_extract(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
+def queue_extract(pack_id: uuid.UUID, request: Request, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
     """Idempotent: a queued or running extraction for the pack is returned instead of a second one."""
     pack = get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     if pack.status not in ("uploaded", "extracting", "review"):  # drafting and later: the checklist is confirmed
@@ -287,6 +311,7 @@ def queue_extract(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Ses
     if not db.scalar(select(func.count()).select_from(SourceDocument).where(
             SourceDocument.tenant_id == me.tenant.id, SourceDocument.pack_id == pack_id)):
         raise AppError(409, "no_documents", "Upload the tender document first.")
+    _ai_slot(request, db, me.tenant.id)
     task = AITask(tenant_id=me.tenant.id, pack_id=pack_id, kind="extract")
     db.add(task)
     pack.status = "extracting"
@@ -318,12 +343,17 @@ def _lock_pack(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID) -> TenderP
 
 
 @router.post("/packs/{pack_id}/requirements", status_code=201)
-def add_requirement(pack_id: uuid.UUID, body: RequirementIn, me: Current = Depends(current), db: Session = Depends(get_db)):
+def add_requirement(pack_id: uuid.UUID, request: Request, body: RequirementIn, me: Current = Depends(current), db: Session = Depends(get_db)):
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     # Lock the pack row first so a concurrent add, sign-off or extraction write waits; the unique (tenant, pack, seq) is the backstop.
     pack = _lock_pack(db, me.tenant.id, pack_id)
     if pack.status in ("signed", "exported"):
         raise AppError(409, "pack_locked", "This pack is already signed off.")
+    if db.scalar(select(func.count()).select_from(Requirement).where(
+            Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id, Requirement.status != "removed")) \
+            >= request.app.state.settings.tender_max_requirements_per_pack:
+        db.rollback()
+        raise AppError(409, "requirement_limit", "This pack has reached the limit on checklist items. Remove items you don't need.")
     seq = (db.scalar(select(func.coalesce(func.max(Requirement.seq), 0)).where(
         Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id)) or 0) + 1
     r = Requirement(tenant_id=me.tenant.id, pack_id=pack_id, seq=seq, origin="user", status="proposed", edited_by=me.user.id,
@@ -392,13 +422,14 @@ def _question(db: Session, me: Current, req_id: uuid.UUID) -> tuple[Requirement,
     return r, get_scoped(db, TenderPack, me.tenant.id, r.pack_id, "tender pack")
 
 
-def _queue_draft(db: Session, me: Current, pack: TenderPack, target: uuid.UUID | None) -> dict:
+def _queue_draft(request: Request, db: Session, me: Current, pack: TenderPack, target: uuid.UUID | None) -> dict:
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"draft:{pack.id}:{target}"})
     live = db.scalar(scoped(AITask, me.tenant.id).where(
         AITask.pack_id == pack.id, AITask.kind == "draft", AITask.status.in_(("queued", "running")),
         AITask.target_id.is_(None) if target is None else AITask.target_id == target))
     if live is not None:
         return task_out(live)
+    _ai_slot(request, db, me.tenant.id)
     task = AITask(tenant_id=me.tenant.id, pack_id=pack.id, kind="draft", target_id=target)
     db.add(task)
     db.commit()
@@ -406,7 +437,7 @@ def _queue_draft(db: Session, me: Current, pack: TenderPack, target: uuid.UUID |
 
 
 @router.post("/packs/{pack_id}/draft", status_code=202)
-def queue_draft(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
+def queue_draft(pack_id: uuid.UUID, request: Request, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
     """Draft every confirmed question that has no draft yet. Idempotent while a pack-wide task is queued or running."""
     pack = get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     if pack.status not in DRAFT_PACK_STATES:
@@ -414,11 +445,11 @@ def queue_draft(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Sessi
                        else "This pack is already signed off.")
     if not _draft.draftable(db, me.tenant.id, pack_id, None):
         raise AppError(409, "nothing_to_draft", "Every question already has a draft. Redraft one if you want a new version.")
-    return _queue_draft(db, me, pack, None)
+    return _queue_draft(request, db, me, pack, None)
 
 
 @router.post("/requirements/{req_id}/redraft", status_code=202)
-def redraft(req_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
+def redraft(req_id: uuid.UUID, request: Request, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
     r, pack = _question(db, me, req_id)
     if pack.status not in DRAFT_PACK_STATES:
         raise AppError(409, "not_ready", "Confirm the checklist first." if pack.status in ("uploaded", "extracting", "review")
@@ -435,7 +466,7 @@ def redraft(req_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = 
         AITask.status.in_(("queued", "running"))))
     if not queued and made >= _draft.REDRAFTS_PER_REQUIREMENT_PER_DAY:
         raise AppError(429, "redraft_limit", "You've redrafted this question 5 times today. Edit it by hand or try tomorrow.")
-    return _queue_draft(db, me, pack, req_id)
+    return _queue_draft(request, db, me, pack, req_id)
 
 
 @router.get("/requirements/{req_id}/evidence")
@@ -480,7 +511,7 @@ def edit_draft(req_id: uuid.UUID, body: DraftIn, me: Current = Depends(current),
         raise AppError(409, "stale_version", "This answer changed since you opened it. Reload and edit the latest version.")
     retrieved = list(latest.retrieved_ids) if latest else []
     cited, outside, gaps = _draft.analyse(body.text, set(retrieved))
-    d = _draft.Drafted(body.text, cited, outside, gaps, ["citation_outside_set"] if outside or _cite.has_unusable_ids(body.text) else [], retrieved)
+    d = _draft.Drafted(body.text, cited, outside, gaps, _draft.citation_flags(outside, body.text), retrieved)
     row = _draft.save_version(db, me.tenant.id, req_id, d, author="user", word_limit=r.word_limit)
     _check.reopen_pack(db, me.tenant.id, pack.id)  # an edit does not leave a `ready` pack ready (T-199)
     db.commit()
@@ -489,7 +520,7 @@ def edit_draft(req_id: uuid.UUID, body: DraftIn, me: Current = Depends(current),
 
 # ---------- claim check and the export gate (S6) ----------
 @router.post("/packs/{pack_id}/check", status_code=202)
-def queue_check(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
+def queue_check(pack_id: uuid.UUID, request: Request, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
     """Check every latest draft that has no claim check for its current text. Idempotent while a check task is live."""
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     # T-201 item 8: the pack row is taken FOR UPDATE and re-read, so a sign-off or an edit that commits first is seen here.
@@ -505,6 +536,7 @@ def queue_check(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Sessi
         return task_out(live)
     if not _check.to_check(db, me.tenant.id, pack_id, None):
         raise AppError(409, "nothing_to_check", "Every answer has been checked, or nothing has been drafted yet.")
+    _ai_slot(request, db, me.tenant.id)
     task = AITask(tenant_id=me.tenant.id, pack_id=pack_id, kind="claimcheck")
     db.add(task)
     pack.status = "checking"
@@ -513,7 +545,8 @@ def queue_check(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Sessi
 
 
 @router.get("/packs/{pack_id}/export-check")
-def export_check(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
+def export_check(pack_id: uuid.UUID, request: Request, me: Current = Depends(current), db: Session = Depends(get_db)):
+    _rate(request, me, "export_check")
     """The gate's verdict for the pack as it is now. The export route calls the same function on the server."""
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     allowed, reasons = _check.export_check(db, me.tenant.id, pack_id)
@@ -563,9 +596,10 @@ def evidence_passages(ids: str = Query(min_length=1, max_length=400), me: Curren
 
 
 @router.get("/packs/{pack_id}/coverage")
-def coverage(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
+def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current), db: Session = Depends(get_db)):
     """One row per confirmed requirement, the gate's verdict and the sign-off state. It is a checklist, not a statement that
     the bid is compliant."""
+    _rate(request, me, "coverage")
     pack = get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     reqs = list(db.scalars(scoped(Requirement, me.tenant.id).where(Requirement.pack_id == pack_id, Requirement.status == "confirmed")
                            .order_by(Requirement.seq)))
@@ -632,6 +666,7 @@ def export_docx(pack_id: uuid.UUID, request: Request, me: Current = Depends(curr
     frontend's fetch sends it; a link or form from another site cannot add it."""
     if not request.headers.get("x-requested-with"):
         raise AppError(403, "csrf_check_failed", "Missing request header. Please reload the page and try again.")
+    _rate(request, me, "export")
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     pack = _lock_pack(db, me.tenant.id, pack_id)
     try:

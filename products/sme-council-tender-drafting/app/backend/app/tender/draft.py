@@ -411,9 +411,14 @@ def draft_answer(req_text: str, word_limit: int | None, marks: int | None, hits:
         if count_words(answer) > word_limit:
             answer, flags = fit_to_limit(answer, word_limit), [f for f in flags if f != "shortened"] + ["trimmed"]
     cited, outside, gaps = analyse(answer, set(retrieved))
-    if outside or _cite.has_unusable_ids(answer):
-        flags.append("citation_outside_set")
+    flags += citation_flags(outside, answer)
     return Drafted(answer, cited, outside, gaps, flags, retrieved, res.model, DRAFT_SPEC.prompt_version, tin, tout)
+
+
+def citation_flags(outside: list[int], text: str) -> list[str]:
+    """citation_outside_set: valid ids that were not retrieved (listed in outside_ids). citation_unusable: a number that
+    cannot be an evidence id (above int32); it is not listed anywhere, so it has its own flag (T-253)."""
+    return (["citation_outside_set"] if outside else []) + (["citation_unusable"] if _cite.has_unusable_ids(text) else [])
 
 
 def save_version(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, d: Drafted, *, author: str,

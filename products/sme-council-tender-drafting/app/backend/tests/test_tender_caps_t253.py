@@ -1,0 +1,206 @@
+"""T-253 (security L3): per-tenant volume caps and rate limits, plus the T-256 nits. No model calls: ScriptedFakeAI only.
+Every cap: under the cap is fine, at the cap is refused with a clear 4xx, another tenant is unaffected."""
+import pytest
+from sqlalchemy import select
+
+from app.tender import cite, gate
+from app.tender_models import AITask, Requirement
+
+from . import tender_files as tf
+from .conftest import sign_up, verify_email
+from .test_tender_draft import client, confirmed_pack, db, latest, run  # noqa: F401
+from .test_tender_extract import QUESTIONS, setup_pack
+from .test_tender_ingest import make_pack, tender_url, up
+
+
+@pytest.fixture
+def other(new_client, outbox):
+    c = new_client()
+    sign_up(c, email="b@other.test", company="Other Ltd")
+    verify_email(c, outbox)
+    return c
+
+
+def req(n):
+    return {"text": f"Question number {n} about quality", "kind": "question"}
+
+
+# ---------- requirements per pack ----------
+def test_add_requirement_cap(client, other, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
+    pid, pid2 = make_pack(client), make_pack(other)
+    assert client.post(f"/api/packs/{pid}/requirements", json=req(1)).status_code == 201
+    assert client.post(f"/api/packs/{pid}/requirements", json=req(2)).status_code == 201
+    r = client.post(f"/api/packs/{pid}/requirements", json=req(3))
+    assert r.status_code == 409 and r.json()["error"] == "requirement_limit" and "limit" in r.json()["message"]
+    assert other.post(f"/api/packs/{pid2}/requirements", json=req(1)).status_code == 201     # other tenant
+    assert client.post(f"/api/packs/{make_pack(client)}/requirements", json=req(1)).status_code == 201  # other pack
+
+
+def test_removed_requirements_free_a_slot(client, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 1)
+    pid = make_pack(client)
+    rid = client.post(f"/api/packs/{pid}/requirements", json=req(1)).json()["id"]
+    assert client.post(f"/api/packs/{pid}/requirements", json=req(2)).status_code == 409
+    assert client.patch(f"/api/requirements/{rid}", json={"status": "removed"}).status_code == 200
+    assert client.post(f"/api/packs/{pid}/requirements", json=req(2)).status_code == 201
+
+
+def test_extraction_stops_at_the_cap_and_flags_it(client, app, db, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
+    pid = setup_pack(client)  # three questions in the document
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    rows = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
+    assert len(rows) == 2 and all("cap_reached" in r["flags"] for r in rows)
+    task = db.scalar(select(AITask).where(AITask.kind == "extract"))
+    assert task.status == "done", task.error_code
+
+
+def test_extraction_under_the_cap_has_no_cap_flag(client, app):
+    pid = setup_pack(client)
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    rows = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
+    assert len(rows) == 3 and not any("cap_reached" in r["flags"] for r in rows)
+
+
+def test_extraction_counts_existing_rows_against_the_cap(client, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 3)
+    pid = setup_pack(client)
+    for n in (1, 2):
+        assert client.post(f"/api/packs/{pid}/requirements", json=req(n)).status_code == 201
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    rows = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
+    assert len(rows) == 3
+
+
+# ---------- packs per tenant ----------
+def test_pack_cap(client, other, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_live_packs", 2)
+    pid = make_pack(client)
+    make_pack(client)
+    r = client.post("/api/packs", json={"title": "Third"})
+    assert r.status_code == 409 and r.json()["error"] == "pack_limit"
+    make_pack(other)                                                  # other tenant unaffected
+    assert client.delete(f"/api/packs/{pid}").status_code == 204      # a deleted pack frees a slot
+    assert client.post("/api/packs", json={"title": "Third"}).status_code == 201
+
+
+# ---------- queued or running AI tasks per tenant ----------
+def test_ai_task_cap_per_tenant(client, other, app, db, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_live_ai_tasks", 2)
+    pids = [setup_pack(client) for _ in range(3)]
+    assert client.post(f"/api/packs/{pids[0]}/extract").status_code == 202
+    assert client.post(f"/api/packs/{pids[1]}/extract").status_code == 202
+    r = client.post(f"/api/packs/{pids[2]}/extract")
+    assert r.status_code == 429 and r.json()["error"] == "ai_queue_full" and r.headers["Retry-After"] == "30"
+    # the idempotent return of a live task is not a new task, so it is not refused
+    assert client.post(f"/api/packs/{pids[0]}/extract").status_code == 202
+    # another tenant is unaffected
+    assert other.post(f"/api/packs/{setup_pack(other)}/extract").status_code == 202
+    run(app)  # one task finishes: a slot is free again
+    assert client.post(f"/api/packs/{pids[2]}/extract").status_code == 202
+
+
+def test_ai_task_cap_covers_draft_redraft_and_check(client, app, monkeypatch):
+    pid, rid = confirmed_pack(client, app)
+    monkeypatch.setattr(app.state.settings, "tender_max_live_ai_tasks", 1)
+    other_pid = make_pack(client)                                      # a pack whose extract fills the single slot
+    assert up(client, tender_url(other_pid), tf.pdf([["1. Q one"]])).status_code == 201
+    assert client.post(f"/api/packs/{other_pid}/extract").status_code == 202
+    for url in (f"/api/packs/{pid}/draft", f"/api/requirements/{rid}/redraft", f"/api/packs/{pid}/check"):
+        r = client.post(url)
+        assert r.status_code == 429 and r.json()["error"] == "ai_queue_full", (url, r.text)
+
+
+# ---------- rate limits on the heavy routes ----------
+@pytest.mark.parametrize("path,headers", [("/api/evidence/search?q=cleaning", {}), ("/api/packs/{pid}/coverage", {}),
+                                          ("/api/packs/{pid}/export-check", {}),
+                                          ("/api/packs/{pid}/export", {"X-Requested-With": "x"})])
+def test_heavy_route_rate_limit(client, other, app, monkeypatch, path, headers):
+    monkeypatch.setattr(app.state.settings, "tender_heavy_reads_per_minute", 3)
+    pid, opid = make_pack(client), make_pack(other)
+    codes = [client.get(path.format(pid=pid), headers=headers).status_code for _ in range(3)]
+    assert 429 not in codes
+    r = client.get(path.format(pid=pid), headers=headers)
+    assert r.status_code == 429 and r.json()["error"] == "rate_limited" and "Retry-After" in r.headers
+    assert other.get(path.format(pid=opid), headers=headers).status_code != 429   # other tenant unaffected
+
+
+def test_rate_limits_are_per_route(client, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_heavy_reads_per_minute", 1)
+    pid = make_pack(client)
+    assert client.get(f"/api/packs/{pid}/coverage").status_code == 200
+    assert client.get(f"/api/packs/{pid}/coverage").status_code == 429
+    assert client.get(f"/api/packs/{pid}/export-check").status_code == 200
+
+
+# ---------- T-256 nits ----------
+@pytest.mark.parametrize("form", ["[E-2147483648]", "[E-3, E-99999999999]", "E-99999999999999999999",
+                                  "[E-3, 99999999999999999999]", "[E-99999999999999999999]"])
+def test_gate_bad_citation_reason_names_no_made_up_number(monkeypatch, form):
+    from .test_tender_cite import gate_result
+    ok, codes = gate_result(monkeypatch, f"Our teams are trained {form}. Our staff are friendly.", {3, 4})
+    assert not ok and "bad_citation" in codes and "evidence_removed" not in codes
+
+
+def test_bad_citation_reason_text_has_no_e_number():
+    reasons = _reasons("Our teams are trained [E-99999999999999999999].", {3})
+    msg = next(r for r in reasons if r.startswith("bad_citation"))
+    assert "E-99999" not in msg and "E-1000000000000" not in msg
+
+
+def _reasons(text, live):
+    d = gate.GateDraft("d1", "q1", 1, text, gate.sha(text), gate.sha(text))
+    reqs = [gate.GateReq("q1", "question", "confirmed", None)]
+    return gate.export_allowed(gate.GatePack("ready"), reqs, [d], [], None, live)[1]
+
+
+def test_bad_and_removed_ids_report_separately():
+    codes = gate.reason_codes(_reasons("A [E-99] and [E-2147483648].", {3}))
+    assert {"bad_citation", "evidence_removed"} <= codes
+
+
+def test_mentioned_ids_long_tokens_become_one_sentinel():
+    assert cite.mentioned_ids("E-99999999999999999999 E-5") == {10**12, 5}
+
+
+def test_unusable_id_has_its_own_flag_not_outside_set(client, app):
+    pid, rid = confirmed_pack(client, app)
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "We hold ISO 9001 [E-2147483648]."})
+    assert r.status_code == 201
+    d = latest(client, rid)["draft"]
+    assert d["flags"] == ["citation_unusable"] and d["outside_ids"] == []
+
+
+def test_both_flags_when_both_apply(client, app):
+    pid, rid = confirmed_pack(client, app)
+    client.put(f"/api/requirements/{rid}/draft", json={"text": "We hold ISO 9001 [E-424242] and [E-2147483648]."})
+    d = latest(client, rid)["draft"]
+    assert d["flags"] == ["citation_outside_set", "citation_unusable"] and d["outside_ids"] == [424242]
+
+
+def test_worker_path_flags_unusable_id():
+    from app.tender import draft
+    assert draft.citation_flags([], "x [E-2147483648]") == ["citation_unusable"]
+    assert draft.citation_flags([7], "x [E-7]") == ["citation_outside_set"]
+    assert draft.citation_flags([], "x [E-7]") == []
+
+
+def test_long_question_is_flagged_text_truncated(client, app):
+    pid = make_pack(client)
+    q = "1. " + "Describe your cleaning quality system. " * 130 + "(maximum 100 words)"
+    assert up(client, tender_url(pid), tf.docx_bytes([(q, None)]), "t.docx").status_code == 201
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    r = client.get(f"/api/packs/{pid}/requirements").json()["requirements"][0]
+    assert len(r["text"]) == 4000 and "text_truncated" in r["flags"]
+
+
+def test_short_question_is_not_flagged_text_truncated(client, app):
+    pid = setup_pack(client)
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    assert not any("text_truncated" in r["flags"] for r in client.get(f"/api/packs/{pid}/requirements").json()["requirements"])

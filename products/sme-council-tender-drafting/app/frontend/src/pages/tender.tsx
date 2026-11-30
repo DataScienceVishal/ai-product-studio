@@ -334,6 +334,7 @@ const KINDS = ["question", "mandatory", "deadline", "other"];
 const FLAG_TEXT: Record<string, string> = {
   quote_unverified: "The quote could not be found in the document", limit_unverified: "Check the limit",
   limit_conflict: "Limits disagree", duplicate: "Possible duplicate", low_confidence: "Low confidence",
+  text_truncated: "The question was cut at 4000 characters; read the original", cap_reached: "The checklist is full, so some items were not added",
 };
 const flagText = (f: string) => FLAG_TEXT[f] ?? f.replace(/_/g, " ");
 
@@ -648,6 +649,7 @@ function DraftPageView({ id, me }: { id: string; me?: Me | null }) {
               {overLimit && <> <Badge tone="red">Over the limit</Badge></>}
               {d.gap_count > 0 && <> <Badge tone="amber">{d.gap_count} gap{d.gap_count === 1 ? "" : "s"} to fill</Badge></>}
               {d.outside_ids.length > 0 && <> <Badge tone="amber">Cites evidence that was not retrieved</Badge></>}
+              {d.flags.includes("citation_unusable") && <> <Badge tone="amber">Cites a number that is not an evidence id</Badge></>}
             </p>
             {!editing && !locked && (
               <div className="mt-3 flex flex-wrap gap-2">

@@ -23,7 +23,7 @@ def test_bh3_edit_draft_with_huge_citation_number(client, app, n):
     pid, rid = confirmed_pack(client, app)
     r = client.put(f"/api/requirements/{rid}/draft", json={"text": f"We hold ISO 9001 [E-{n}]."})
     assert r.status_code == 201, r.text
-    assert latest(client, rid)["draft"]["flags"] == ["citation_outside_set"]
+    assert latest(client, rid)["draft"]["flags"] == ["citation_unusable"]
 
 
 def test_bh4_extracted_long_question_can_be_saved_back(client, app):
@@ -43,23 +43,13 @@ def test_bh1_passages_zero_and_negative_ignored(client):
         assert r.status_code == 200 and r.json() == {"passages": []}, r.text
 
 
-def test_bh4_extracted_text_is_capped_at_the_patch_limit(client, app):
-    pid = make_pack(client)
-    q = "1. " + "Describe your cleaning quality system. " * 130 + "(maximum 100 words)"
-    assert up(client, tender_url(pid), tf.docx_bytes([(q, None)]), "t.docx").status_code == 201
-    client.post(f"/api/packs/{pid}/extract")
-    run(app)
-    r = client.get(f"/api/packs/{pid}/requirements").json()["requirements"][0]
-    assert len(r["text"]) == 4000
-
-
 # T-253 L1: the citation parser bounds ids at int32
 def test_l1_cite_bounds():
     from app.tender import cite
     assert cite.cited_ids("a [E-2147483647] b [E-2147483648] c [E-1, 99999999999999999999]") == [2147483647, 1]
     assert cite.has_unusable_ids("x [E-2147483648].") and cite.has_unusable_ids("x [E-1, 99999999999999999999999].")
     assert not cite.has_unusable_ids("x [E-2147483647].")
-    assert cite.mentioned_ids("[E-99999999999999999999] [E-5]") == {10**12, 10**12 - 1, 5}  # kept: the gate must block it
+    assert cite.mentioned_ids("[E-99999999999999999999] [E-5]") == {10**12, 5}  # kept: the gate must block it
 
 
 def test_l1_max_id_citation_is_saved(client, app):
@@ -91,4 +81,4 @@ def test_l1_worker_draft_with_oversize_citation_is_flagged(client, app):
     pid, rid = confirmed_pack(client, app)
     draft_now(client, app, pid, Tweak(lambda data, user: {**data, "answer": data["answer"] + " Our staff are friendly [E-2147483648]."}))
     d = latest(client, rid)["draft"]
-    assert "citation_outside_set" in d["flags"] and 2147483648 not in d["cited_ids"] + d["outside_ids"]
+    assert "citation_unusable" in d["flags"] and 2147483648 not in d["cited_ids"] + d["outside_ids"]

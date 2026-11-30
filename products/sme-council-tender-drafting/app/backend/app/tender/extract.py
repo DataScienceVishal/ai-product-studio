@@ -432,7 +432,7 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
         # No `kind` here, so re-run dedupe against surviving rows never uses containment (ref and similarity only);
         # `row_kind` only stops the equal-ref rule matching across kinds (T-227).
         existing = [{"ref": r.ref, "text": r.text, "source_page": r.source_page or 0, "doc": r.source_document_id,
-                     "row_kind": r.kind}
+                     "row_kind": r.kind, "status": r.status}
                     for r in db.scalars(select(Requirement).where(Requirement.tenant_id == task.tenant_id,
                                                                   Requirement.pack_id == task.pack_id))]
         base = db.scalar(select(func.coalesce(func.max(Requirement.seq), 0)).where(
@@ -442,8 +442,18 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
             mine = [e for e in existing if e["doc"] in (doc_id, None)]
             if merge_items([it], mine):
                 fresh.append((doc_id, it, pages))
+        # Cap per pack (T-253 L3): stop at the cap and say so on the rows, instead of failing the whole task.
+        room = max(0, _settings.tender_max_requirements_per_pack - sum(1 for e in existing if e["status"] != "removed"))
+        capped = len(fresh) > room
+        if capped:
+            log.warning("extraction stopped at the requirement cap", extra={"pack_id": str(task.pack_id), "dropped": len(fresh) - room})
+            fresh = fresh[:room]
         for n, (doc_id, it, pages) in enumerate(fresh, 1):
             verified, flags = check_item(it, pages)
+            if len(it["text"]) > REQUIREMENT_TEXT_MAX:
+                flags.append("text_truncated")  # the stored question is shorter than the tender's: the reviewer should read the original
+            if capped:
+                flags.append("cap_reached")  # more items were found than the pack may hold; the rest were not added
             page = it["source_page"]
             if page not in pages and pages:  # clamp to the document so the cited page always exists
                 page = min(max(page, min(pages)), max(pages))

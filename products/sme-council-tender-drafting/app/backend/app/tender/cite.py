@@ -18,7 +18,7 @@ CITE = re.compile(rf"\[\s*E-{_ID}(?:{_SEP}(?:E-)?{_ID})*\s*\]")
 # A run of citations at the start of a segment (a citation that follows the full stop belongs to the sentence before it).
 LEAD = re.compile(rf"(?:{CITE.pattern}\s*)+")
 _NUM = re.compile(_ID)
-_ANY = re.compile(r"E-([0-9]{1,12})")
+_ANY = re.compile(r"E-([0-9]+)")
 
 
 MAX_ID = 2_147_483_647  # evidence numbers are int32 in Postgres; a larger number can never name a passage (T-253 L1, BH-3)
@@ -55,4 +55,4 @@ def mentioned_ids(text: str) -> set[int]:
     """Fail-closed superset for the gate and the purge: every `E-<digits>` token anywhere in the text, well-formed bracket or
     not (`[E-1, junk]`, `[E-1,E-2,]`, `[E-99, [E-2]]`). An id found here that is not live blocks the export.
     Not bounded at MAX_ID: the gate only compares sets, and an oversize id must stay a blocker (T-256 C1)."""
-    return {int(n) for n in _ANY.findall(text)} | _bracket_numbers(text)
+    return {int(n) if len(n) <= 12 else 10**12 for n in _ANY.findall(text)} | _bracket_numbers(text)

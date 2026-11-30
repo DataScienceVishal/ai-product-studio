@@ -115,7 +115,10 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
         if bad:
             reasons.append(f"claims_blocked: {len(bad)} claim(s) in question {r.id} are not supported by evidence")
         cited = _cite.mentioned_ids(d.text) | {int(n) for c in mine for n in c.cited_ids}
-        gone = sorted(cited - live)
+        bad = [n for n in cited if n > _cite.MAX_ID]
+        if bad:  # too big to be an evidence number: say so, instead of printing a number the user never typed
+            reasons.append(f"bad_citation: question {r.id} cites a number that is not an evidence id; fix or remove it")
+        gone = sorted(n for n in cited - live if n <= _cite.MAX_ID)
         if gone:
             reasons.append("evidence_removed: evidence "
                            + ", ".join(f"E-{n}" for n in gone) + f" cited in question {r.id} was removed; re-check")
