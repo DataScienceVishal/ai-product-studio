@@ -18,6 +18,8 @@ MAX_WORKER_OUTPUT = 40 * 1024 * 1024
 IMAGE_ONLY_CHARS = 30
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # old .doc, and the container of password-protected DOCX
 
+CHARS_PER_PAGE = 4000  # DOCX and text count as ceil(chars / this) pages for the cap and quota; same value as parse_worker
+
 # fixed refusal code -> (HTTP status, message shown to the user)
 REFUSALS: dict[str, tuple[int, str]] = {
     "unsupported_type": (415, "That file type isn't supported. Upload a PDF or a Word (.docx) file."),
@@ -36,11 +38,15 @@ REFUSALS: dict[str, tuple[int, str]] = {
 }
 
 
+RETRY_AFTER = {"busy": 5, "tenant_busy": 30}  # matches security._busy (5) and the tenant AI-slot 503 (30)
+
+
 class Refused(Exception):
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
         self.status, self.message = REFUSALS[code]
+        self.retry_after = RETRY_AFTER.get(code)  # seconds, for the 503s only
 
 
 @dataclass
@@ -49,6 +55,7 @@ class Parsed:
     mime: str
     page_mode: str
     pages: list[dict]  # {"text": str, "headings": [str]}
+    quota_pages: int = 0  # pages for the cap and the daily quota; see parse_worker (DOCX and text count by characters)
 
 
 MIME = {"pdf": "application/pdf", "txt": "text/plain",
@@ -91,14 +98,34 @@ def configure(parse_workers: int) -> None:
     _slots = threading.BoundedSemaphore(max(1, parse_workers))
 
 
+def worker_ids() -> tuple[int, int] | None:
+    """The uid and gid to run the parse worker as (PARSE_WORKER_UID, optional PARSE_WORKER_GID), or None to keep the
+    app's own. Setting it needs a process that may change uid (root or CAP_SETUID and CAP_SETGID); if the switch is
+    refused the parse fails closed (`parse_failed`) rather than running as the app user."""
+    raw = os.environ.get("PARSE_WORKER_UID", "").strip()
+    if not raw:
+        return None
+    try:
+        uid = int(raw)
+        gid = int(os.environ.get("PARSE_WORKER_GID", "").strip() or uid)
+    except ValueError:
+        log.error("PARSE_WORKER_UID / PARSE_WORKER_GID must be integers; parses will fail")
+        return (-1, -1)
+    return uid, gid
+
+
 def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_000, max_file_chars: int = 1_500_000) -> dict:
     """Write the bytes to a temp file, parse in a child process, delete the file. Never raises for a bad document."""
     with tempfile.TemporaryDirectory(prefix="tender-parse-") as tmp:
         path = os.path.join(tmp, "input." + kind)
         with open(path, "wb") as fh:
             fh.write(data)
+        ids = worker_ids()
+        if ids is not None:  # the worker's uid must be able to read the input and nothing else of ours
+            os.chmod(tmp, 0o755)
+            os.chmod(path, 0o644)
         try:
-            out = _run(["-I", WORKER, kind, path, str(max_pages), str(max_page_chars), str(max_file_chars)], tmp)
+            out = _run(["-I", WORKER, kind, path, str(max_pages), str(max_page_chars), str(max_file_chars)], tmp, ids)
         except subprocess.TimeoutExpired:
             log.warning("parse worker timed out")
             return {"ok": False, "code": "parse_failed"}
@@ -114,11 +141,12 @@ def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_
     return result if isinstance(result, dict) else {"ok": False, "code": "parse_failed"}
 
 
-def _run(args: list[str], cwd: str) -> bytes | None:
+def _run(args: list[str], cwd: str, ids: tuple[int, int] | None = None) -> bytes | None:
     """Run the worker, reading stdout in chunks and killing it once the output passes MAX_WORKER_OUTPUT.
     Returns stdout on a clean exit, None on a failure or oversize output. Raises TimeoutExpired at the wall clock."""
+    extra = {"user": ids[0], "group": ids[1], "extra_groups": []} if ids is not None else {}
     proc = subprocess.Popen([sys.executable, *args], env={}, cwd=cwd, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **extra)
     expired = threading.Event()
 
     def on_timeout() -> None:
@@ -181,7 +209,16 @@ def parse_upload(data: bytes, *, allow_text: bool, max_pages: int, tenant_id=Non
     total = sum(len(p["text"].strip()) for p in pages)
     if not pages or total < IMAGE_ONLY_CHARS:
         raise Refused("image_only")
-    return Parsed(kind=kind, mime=MIME[kind], page_mode=result["page_mode"], pages=pages)
+    return Parsed(kind=kind, mime=MIME[kind], page_mode=result["page_mode"], pages=pages,
+                  quota_pages=_quota(kind, pages, result.get("quota_pages")))
+
+
+def _quota(kind: str, pages: list[dict], reported) -> int:
+    if kind == "pdf":
+        return len(pages)
+    if isinstance(reported, int) and reported >= 1:
+        return reported
+    return max(1, -(-sum(len(p["text"]) for p in pages) // CHARS_PER_PAGE))
 
 
 def is_image_only_page(kind: str, text: str) -> bool:

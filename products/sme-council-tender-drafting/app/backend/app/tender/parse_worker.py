@@ -49,6 +49,8 @@ def set_limits() -> None:
     resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
 
 
+CHARS_PER_PAGE = 4000  # a DOCX or text "page" for the page cap and daily quota (a real page is about this); keep in step with ingest
+MAX_PIECES_FACTOR = 5  # a DOCX/text file may not have more than max_pages * this stored pieces (bounds rows from many page breaks)
 SPLIT_CHARS = 10_000  # a DOCX or text paragraph longer than this is split (single newlines first, then at spaces)
 
 
@@ -212,10 +214,13 @@ def parse_docx(path: str) -> tuple[str, list[dict]]:
         for page in pages:
             if not page:
                 continue
-            if sum(len(t) for t, _ in page) > SPLIT_CHARS:  # a stretch between page breaks that is not one printed page
-                out.extend(blocks(page))
+            n = sum(len(t) for t, _ in page)
+            if n > SPLIT_CHARS:  # a stretch between page breaks that is not one printed page
+                parts = blocks(page)
+                parts[0]["q"] = -(-n // CHARS_PER_PAGE)  # quota pages for the whole stretch, carried on its first block
+                out.extend(parts)
             else:
-                out.append({"text": "\n\n".join(t for t, _ in page), "headings": [t for t, h in page if h]})
+                out.append({"text": "\n\n".join(t for t, _ in page), "headings": [t for t, h in page if h], "q": 1})
         return "docx_break", out
     return "docx_block", blocks(pages[0])
 
@@ -233,12 +238,25 @@ def main(argv: list[str]) -> int:
             mode, pages = parse_txt(path)
         else:
             raise Refuse("unsupported_type")
-        if len(pages) > max_pages:
-            raise Refuse("too_many_pages")
+        if kind == "pdf":
+            if len(pages) > max_pages:
+                raise Refuse("too_many_pages")
+        else:  # a Word or text page is counted by characters, so a long tender without page breaks is not over-counted
+            chars = sum(len(p["text"]) for p in pages)
+            if mode == "docx_break":  # explicit page breaks are real pages; an over-long stretch counts by characters
+                quota = sum(p.get("q", 0) for p in pages)
+            else:
+                quota = -(-chars // CHARS_PER_PAGE)
+            quota = max(1, quota)
+            if quota > max_pages or len(pages) > max_pages * MAX_PIECES_FACTOR:
+                raise Refuse("too_many_pages")
         if kind != "pdf":  # PDF pages were counted as they were read; only a PDF page is a physical page
             for page in pages:
                 budget.add(page["text"], check_page=False)  # DOCX and text pieces were split above; the file cap applies
-        result = {"ok": True, "page_mode": mode, "pages": pages}
+        if kind != "pdf":
+            for page in pages:
+                page.pop("q", None)
+        result = {"ok": True, "page_mode": mode, "pages": pages, "quota_pages": len(pages) if kind == "pdf" else quota}
     except Refuse as refusal:
         result = {"ok": False, "code": refusal.code}
     except BaseException as exc:  # includes MemoryError at the RLIMIT_AS ceiling; no document text in the message
