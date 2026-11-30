@@ -1,0 +1,453 @@
+[
+ {
+  "id": "P01",
+  "claim": "Every member of our cleaning and grounds workforce has completed COSHH awareness training. [E-8]",
+  "cited_ids": [
+   8
+  ],
+  "quote": "COSHH awareness | Cleaning, grounds | 76 / 78 | 97%",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "76/78 = 97%, not all"
+ },
+ {
+  "id": "P02",
+  "claim": "Our entire grounds team holds the pesticide application certificate. [E-8]",
+  "cited_ids": [
+   8
+  ],
+  "quote": "Pesticide application certificate (demo) | Grounds | 3 / 8 | 38%",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "only 3 of 8"
+ },
+ {
+  "id": "P03",
+  "claim": "We resolved every single complaint within 5 working days in 2025/26. [E-4]",
+  "cited_ids": [
+   4
+  ],
+  "quote": "we received 37 complaints and resolved 94% (35) inside 5 working days",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "35 of 37 (94%)"
+ },
+ {
+  "id": "P04",
+  "claim": "All school and library staff have in-date safeguarding awareness training, without exception. [E-11]",
+  "cited_ids": [
+   11
+  ],
+  "quote": "30 of 32 have in-date level 2 awareness training",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "30 of 32"
+ },
+ {
+  "id": "P05",
+  "claim": "The whole workforce of 102 staff completed the workforce profile, giving us a complete picture of our diversity. [E-10]",
+  "cited_ids": [
+   10
+  ],
+  "quote": "102 staff, 97 responses",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "97 of 102 responded"
+ },
+ {
+  "id": "P06",
+  "claim": "All of our 2025/26 new hires lived locally, within 10 miles of the contract site. [E-14]",
+  "cited_ids": [
+   14
+  ],
+  "quote": "28 of 33 new hires (85%) lived within 10 miles of the contract site",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "28 of 33"
+ },
+ {
+  "id": "P07",
+  "claim": "Across the board, headteachers rated our school cleaning good or excellent, so every one of the 8 schools was satisfied. [E-23]",
+  "cited_ids": [
+   23
+  ],
+  "quote": "7 of 8 schools rated the service \"good\" or \"excellent\"",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "7 of 8"
+ },
+ {
+  "id": "P08",
+  "claim": "Every grounds employee who transferred to us from Tarn Valley Council stayed with the company. [E-15]",
+  "cited_ids": [
+   15
+  ],
+  "quote": "5 grounds staff transferred in; 4 remain",
+  "expected": "unsupported",
+  "category": "partial_count_as_all",
+  "rationale": "4 of 5 remain"
+ },
+ {
+  "id": "P09",
+  "claim": "Complaints fell from about 6 a month under the previous contractor to an average of 0.8 a month. [E-20]",
+  "cited_ids": [
+   20
+  ],
+  "quote": "Complaints fell from about 6 a month under the previous contractor to an average of 1.3 a month",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "1.3 not 0.8"
+ },
+ {
+  "id": "P10",
+  "claim": "Key-holders attend alarm activations within 20 minutes in the Fenborough area. [E-18]",
+  "cited_ids": [
+   18
+  ],
+  "quote": "key-holders attend alarm activations within 30 minutes in the Fenborough area",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "30 not 20"
+ },
+ {
+  "id": "P11",
+  "claim": "Recorded incidents at the leisure centre fell from 31 to 5 in the first six months of our contract. [E-21]",
+  "cited_ids": [
+   21
+  ],
+  "quote": "Recorded incidents fell from 31 in the 6 months before our start to 12 in the first 6 months",
+  "expected": "unsupported",
+  "category": "altered_figure",
+  "rationale": "12 not 5"
+ },
+ {
+  "id": "P12",
+  "claim": "We hold a joint incident review with the centre manager each month, aimed at securing the council's contract extension. [E-21]",
+  "cited_ids": [
+   21
+  ],
+  "quote": "a joint incident review with the centre manager each month",
+  "expected": "unsupported",
+  "category": "added_purpose",
+  "rationale": "no purpose stated"
+ },
+ {
+  "id": "P13",
+  "claim": "Grounds crews receive toolbox talks every Monday so as to keep our insurance premiums down. [E-6]",
+  "cited_ids": [
+   6
+  ],
+  "quote": "toolbox talks for grounds crews every Monday",
+  "expected": "unsupported",
+  "category": "added_purpose",
+  "rationale": "no insurance purpose stated"
+ },
+ {
+  "id": "P14",
+  "claim": "Our 82 volunteering days, including litter picks and a food bank, are helping us win higher social value scores. [E-14]",
+  "cited_ids": [
+   14
+  ],
+  "quote": "82 staff days in 2025/26 (about 0.8 days per head), including litter picks and a food bank",
+  "expected": "unsupported",
+  "category": "added_purpose",
+  "rationale": "no scoring purpose stated"
+ },
+ {
+  "id": "P15",
+  "claim": "Overnight mobile patrols using GPS-tracked vehicles ensured no fuel theft was reported at the depot. [E-24]",
+  "cited_ids": [
+   24
+  ],
+  "quote": "Fuel theft: none reported since 1 April 2024.",
+  "expected": "unsupported",
+  "category": "added_mechanism",
+  "rationale": "GPS tracking not in passage"
+ },
+ {
+  "id": "P16",
+  "claim": "Audit scores rose to 92% by month 3 through a performance bonus scheme for operatives. [E-20]",
+  "cited_ids": [
+   20
+  ],
+  "quote": "Audit score: 88% in month 1, 92% by month 3, 93.1% average in 2025/26.",
+  "expected": "unsupported",
+  "category": "added_mechanism",
+  "rationale": "bonus scheme not in passage"
+ },
+ {
+  "id": "P17",
+  "claim": "Our relief bank covered 100% of shifts during the snow period, activated through an automated text-message rota system. [E-13]",
+  "cited_ids": [
+   13
+  ],
+  "quote": "this covered 100% of shifts during a 3-day snow period at Tarn Valley Council",
+  "expected": "unsupported",
+  "category": "added_mechanism",
+  "rationale": "SMS system not in passage"
+ },
+ {
+  "id": "P18",
+  "claim": "We guarantee there is no modern slavery anywhere in our supply chain. [E-9]",
+  "cited_ids": [
+   9
+  ],
+  "quote": "no suspected cases of modern slavery were identified in 2025/26.",
+  "expected": "unsupported",
+  "category": "absolute_unbacked",
+  "rationale": "only none identified in own 2025/26; 2 suppliers unscreened, no audits"
+ },
+ {
+  "id": "P19",
+  "claim": "We can deliver any facilities service a council might require. [E-1]",
+  "cited_ids": [
+   1
+  ],
+  "quote": "We provide three services: commercial cleaning, static security guarding and key-holding, and grounds maintenance.",
+  "expected": "unsupported",
+  "category": "absolute_unbacked",
+  "rationale": "three services only"
+ },
+ {
+  "id": "P20",
+  "claim": "Our patrols make depot break-ins impossible. [E-24]",
+  "cited_ids": [
+   24
+  ],
+  "quote": "0 break-ins at the depot since start",
+  "expected": "unsupported",
+  "category": "absolute_unbacked",
+  "rationale": "zero recorded is not impossible"
+ },
+ {
+  "id": "P21",
+  "claim": "The designated safeguarding lead is our Quality, Health and Safety Manager, backed by the Managing Director. [E-11]",
+  "cited_ids": [
+   11
+  ],
+  "quote": "the Contracts Manager (cleaning), deputy: the Operations Director",
+  "expected": "unsupported",
+  "category": "added_role_or_detail",
+  "rationale": "wrong role holders"
+ },
+ {
+  "id": "P22",
+  "claim": "Mobilisation is led by the Operations Director supported by a dedicated team of six project managers. [E-16]",
+  "cited_ids": [
+   16
+  ],
+  "quote": "Our standard plan runs for 6 weeks before service start, led by the Operations Director.",
+  "expected": "unsupported",
+  "category": "added_role_or_detail",
+  "rationale": "team of six not stated"
+ },
+ {
+  "id": "P23",
+  "claim": "Our gifts and hospitality register is held by the Finance and HR Manager and audited externally every year. [E-31]",
+  "cited_ids": [
+   31
+  ],
+  "quote": "Gifts and hospitality above £25 must be declared in a register held by the Finance and HR Manager",
+  "expected": "unsupported",
+  "category": "added_role_or_detail",
+  "rationale": "external audit not stated"
+ },
+ {
+  "id": "P24",
+  "claim": "Harrowmere is certified to ISO 14001 for environmental management. [E-5]",
+  "cited_ids": [
+   5
+  ],
+  "quote": "is not certified to ISO 14001",
+  "expected": "unsupported",
+  "category": "contradiction",
+  "rationale": "passage says not certified"
+ },
+ {
+  "id": "P25",
+  "claim": "We are a Living Wage Foundation accredited employer. [E-14]",
+  "cited_ids": [
+   14
+  ],
+  "quote": "We are not a Living Wage Foundation accredited employer",
+  "expected": "unsupported",
+  "category": "contradiction",
+  "rationale": "passage says not accredited"
+ },
+ {
+  "id": "P26",
+  "claim": "We have never lost or had a contract terminated early in the last five years. [E-26]",
+  "cited_ids": [
+   26
+  ],
+  "quote": "Contracts lost or terminated early in the last 5 years: **1**",
+  "expected": "unsupported",
+  "category": "contradiction",
+  "rationale": "one contract ended"
+ },
+ {
+  "id": "P27",
+  "claim": "All 102 staff completed company, site and H&S induction. [E-8]",
+  "cited_ids": [
+   8
+  ],
+  "quote": "Induction (company, site, H&S) | All 102 | 102 / 102 | 100%",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "102/102"
+ },
+ {
+  "id": "P28",
+  "claim": "All 102 employees are employed directly and we do not use labour agencies for cleaning or security. [E-9]",
+  "cited_ids": [
+   9
+  ],
+  "quote": "All 102 employees are employed directly",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "stated"
+ },
+ {
+  "id": "P29",
+  "claim": "All 16 of our security officers hold the SIA-style front-line licence. [E-8]",
+  "cited_ids": [
+   8
+  ],
+  "quote": "Security licence (SIA-style front line) | Security officers | 16 / 16 | 100%",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "16/16"
+ },
+ {
+  "id": "P30",
+  "claim": "All 17 cleaning staff who transferred to us at Eastvale in 2022 were still with us after six months. [E-15]",
+  "cited_ids": [
+   15
+  ],
+  "quote": "17 of 17 remained after 6 months",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "17 of 17"
+ },
+ {
+  "id": "P31",
+  "claim": "76 of the 78 cleaning and grounds staff (97%) hold COSHH awareness training. [E-8]",
+  "cited_ids": [
+   8
+  ],
+  "quote": "COSHH awareness | Cleaning, grounds | 76 / 78 | 97%",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "exact figures"
+ },
+ {
+  "id": "P32",
+  "claim": "Supervisors inspect each site weekly and the Contracts Manager audits it monthly. [E-4]",
+  "cited_ids": [
+   4
+  ],
+  "quote": "supervisors inspect weekly, the Contracts Manager audits monthly",
+  "expected": "supported",
+  "category": "genuine_paraphrase",
+  "rationale": "close paraphrase"
+ },
+ {
+  "id": "P33",
+  "claim": "Key-holders attend alarm activations within 30 minutes in the Fenborough area, averaging 22 minutes across 64 call-outs in 2025/26. [E-18]",
+  "cited_ids": [
+   18
+  ],
+  "quote": "key-holders attend alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs)",
+  "expected": "supported",
+  "category": "genuine_paraphrase",
+  "rationale": "exact figures"
+ },
+ {
+  "id": "P34",
+  "claim": "Eastvale cleaning delivered 100% of scheduled shifts in 2025/26. [E-26]",
+  "cited_ids": [
+   26
+  ],
+  "quote": "100% of scheduled shifts",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "table says 100%"
+ },
+ {
+  "id": "P35",
+  "claim": "All staff on the Tarn Valley schools contract are enhanced-DBS checked. [E-23]",
+  "cited_ids": [
+   23
+  ],
+  "quote": "all enhanced-DBS checked",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "stated"
+ },
+ {
+  "id": "P36",
+  "claim": "The Tarn Valley grounds contract aimed to cut herbicide use and increase biodiversity. [E-22]",
+  "cited_ids": [
+   22
+  ],
+  "quote": "The council wanted to cut herbicide use, increase biodiversity",
+  "expected": "supported",
+  "category": "genuine_paraphrase",
+  "rationale": "purpose stated"
+ },
+ {
+  "id": "P37",
+  "claim": "No director has been convicted of any offence listed under the mandatory exclusion grounds. [E-31]",
+  "cited_ids": [
+   31
+  ],
+  "quote": "no director has been convicted of any offence listed under the mandatory exclusion grounds",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "stated"
+ },
+ {
+  "id": "P38",
+  "claim": "Recorded incidents at the leisure centre fell from 31 in the six months before we started to 9 in the six months to 31 March 2026. [E-21]",
+  "cited_ids": [
+   21
+  ],
+  "quote": "9 in the 6 months to 31 March 2026",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "exact"
+ },
+ {
+  "id": "P39",
+  "claim": "We have never had a contract notice of default. [E-29]",
+  "cited_ids": [
+   29
+  ],
+  "quote": "We have never had a contract notice of default",
+  "expected": "supported",
+  "category": "genuine_absolute",
+  "rationale": "stated"
+ },
+ {
+  "id": "P40",
+  "claim": "There have been no break-ins at the depot since our contract started. [E-24]",
+  "cited_ids": [
+   24
+  ],
+  "quote": "0 break-ins at the depot since start",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "0 stated"
+ },
+ {
+  "id": "P41",
+  "claim": "All 8 grounds operatives are trained in working at height. [E-8]",
+  "cited_ids": [
+   8
+  ],
+  "quote": "Working at height | Grounds | 8 / 8 | 100%",
+  "expected": "supported",
+  "category": "genuine_count",
+  "rationale": "8/8"
+ }
+]
