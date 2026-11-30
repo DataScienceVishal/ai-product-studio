@@ -36,3 +36,25 @@ def test_scaled_only_for_pounds():
     assert ("£", "10000000", "") in cc.fact_tokens("£10m")[0]
     assert ("", "10", "") in cc.fact_tokens("trees up to 10m")[0]
     assert ("£", "500000", "") in cc.fact_tokens("£500k")[0]
+
+
+@pytest.mark.parametrize("span,quote,evidence", [   # T-243 review C1/C2/S1: must stay flagged
+    ("In 2025/26 we resolved 37 complaints within five working days [E-1].", "we resolved 94% within 5 working days",
+     "In 2025/26 we received 37 complaints and we resolved 94% within 5 working days."),
+    ("We employ 2,000 staff across the region [E-1].", "we now employ 2,100 staff across the region",
+     "Founded in 2000, we now employ 2,100 staff across the region."),
+    ("We resolved 96% of complaints [E-1].", "resolved 35 complaints", "In 2025/26 we resolved 35 complaints, target 96%."),
+    ("Our turnover rose to £12m [E-1].", "turnover rose 20%", "Turnover rose 20% to £10m; target £12m."),
+    ("We have held the contract since 2019 [E-1].", "for 6 years", "We have held the contract for 6 years, since 2018; renewed 2019."),
+    ("We run 14 vans from five depots [E-1].", "we run 5 vans from our depots", "We run 5 vans from our depots, 14 vehicles in all."),
+])
+def test_review_slips_flagged(span, quote, evidence):
+    assert not cc.figures_supported(span, quote, evidence, [evidence])
+
+
+def test_rule6_scaled_pound_figure_verbatim_not_invented():
+    ev = "Employers' liability | POL-1 | £10m any one occurrence. Renewed March 2025."
+    draft = "Our policy, renewed in March 2025, gives £10m employers' liability cover [E-1]."
+    m = next(x for x in cc._NUM.finditer(draft) if x.group(1))
+    assert cc._num_in_context(draft, m, ev)
+    assert not cc._uncovered_invented(draft, 0, len(draft), [(m.start(), m.end())], ev)

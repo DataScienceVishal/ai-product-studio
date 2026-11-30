@@ -90,6 +90,12 @@ def _scaled(m: re.Match, s: str) -> str:
     return d
 
 
+def _fig_text(text: str, m: re.Match) -> str:
+    """A _NUM match with the scale word that follows a pound figure ("\u00a310" + "m"), so fact_tokens scales it as in the claim."""
+    sc = _SCALE.match(text, m.end()) if m.group(1) and not m.group(3) else None
+    return text[m.start():sc.end()] if sc else m.group(0)
+
+
 def fact_tokens(s: str) -> tuple[set[tuple[str, str, str]], set[str]]:
     """(numbers as (pound, digits, percent), codes in lower case without spaces or hyphens) for text without markers."""
     s = strip_marks(s)
@@ -185,26 +191,42 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
 _NUM_WORD = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
 
 
-def _kind(fig: tuple[str, str, str]) -> str:
-    p, d, pc = fig
-    return "pct" if pc else "gbp" if p else "year" if re.fullmatch(r"(?:19|20)\d\d", d) else "num"
+def _derived_pct(d: str, nums: set[str]) -> bool:
+    """A percentage the quote computes from two counts the claim also gives: "35 of 37 ... 94%", "69 of 97 (71%)"."""
+    try:
+        p = float(d)
+    except ValueError:
+        return False
+    vals = [float(x) for x in nums if re.fullmatch(r"\d+(?:\.\d+)?", x)]
+    return any(0 < a < b and abs(100 * a / b - p) < 1 for a in vals for b in vals)
 
 
 def _conflicts(span: str, quote: str) -> bool:
-    """The quote holds a figure the span lacks that could be the one the span altered: same kind (percentage, pound figure,
-    year, other number) as a span figure missing from the quote. 94.6 in the quote against a claimed 93.1 conflicts; a 94%
-    or a year in the quote does not conflict with a missing bare count, and a quote figure the span writes as a word ("5"
-    and "five") is not extra (T-243; before, any extra quote figure blocked the row/sentence fallback)."""
+    """The quote holds a figure or code the span lacks, so a span figure missing from the quote may be an altered one (94.6
+    quoted for a claimed 93.1) and the row/sentence fallback is not tried. Not extra (T-243): a percentage the quote derives
+    from two counts the span gives ("resolved 94% (35)" of 37), and a digit the span writes as a word before the same next
+    word ("five working days" for "5 working days")."""
     sn, sc = fact_tokens(span)
     qn, qc = fact_tokens(quote)
     if not qc <= sc:
         return True   # a code in the quote the span lacks (ISO 9001 quoted for a claimed ISO 14001)
-    words = {_NUM_WORD[w] for w in re.findall(r"[a-z]+", strip_marks(span).casefold()) if w in _NUM_WORD}
+    span_digits = {d for p, d, pc in sn if not p and not pc}
+    words = _text(match_tokens(strip_marks(span)))
+    qtext = strip_marks(quote)
     def has(figs, f):
         return any(f[1] == d and (not f[0] or f[0] == p) and (not f[2] or f[2] == pc) for p, d, pc in figs)
-    missing = {_kind(f) for f in sn if not has(qn, f)}
-    extra = {_kind(f) for f in qn if not has(sn, f) and not (f[1] in words and not f[0] and not f[2])}
-    return bool(missing & extra)
+    for f in qn:
+        if has(sn, f):
+            continue
+        if f[2] and not f[0] and _derived_pct(f[1], span_digits):
+            continue
+        word = next((w for w, n in _NUM_WORD.items() if n == f[1]), None)
+        if word and not f[0] and not f[2]:
+            nxt = re.search(rf"(?<![\d.,]){re.escape(f[1])}\s+([^\W\d_]+)", qtext)
+            if nxt and f"{word} {nxt.group(1).casefold()}" in words:
+                continue
+        return True
+    return False
 
 
 def quote_big_enough(span: str, quote: str) -> bool:
@@ -791,8 +813,10 @@ class CheckedClaim:
 
 def _num_in_context(masked: str, m: re.Match, evidence: str) -> bool:
     """The figure of `m` is in `evidence` and keeps a neighbouring word: "5 weeks" is not vouched for by "5 contracts" (T-235)."""
-    if not figures_in(m.group(0), evidence):
+    if not figures_in(_fig_text(masked, m), evidence):
         return False
+    if _fig_text(masked, m) != m.group(0):
+        return True   # a scaled pound figure ("\u00a310m") matched its full value; its words differ from the evidence's digits
     prev = re.search(r"([^\W\d_]+)\W*$", masked[:m.start()])
     nxt = re.match(r"\W*([^\W\d_]+)", masked[m.end():])
     ev = _text(match_tokens(evidence))
@@ -810,7 +834,7 @@ def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scop
     hit = lambda m: any(s < m.end() and m.start() < e for s, e in miss)  # noqa: E731
     if any(hit(m) and not figures_in(m.group(0), evidence) for m in _CODE.finditer(masked)):
         return True
-    if any(hit(m) and not (figures_in(m.group(0), evidence) if scope is None else _num_in_context(masked, m, scope))
+    if any(hit(m) and not (figures_in(_fig_text(masked, m), evidence) if scope is None else _num_in_context(masked, m, scope))
            for m in _NUM.finditer(masked)):
         return True
     return any(hit(m) and names_missing(m.group(0), evidence) for m in _CAPS_RUN.finditer(masked))
