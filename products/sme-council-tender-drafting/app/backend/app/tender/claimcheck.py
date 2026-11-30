@@ -307,15 +307,16 @@ def _parens_after(quote: str, passages: list[str]) -> str:
 
 
 def quote_cell_row(quote: str, passages: list[str]) -> str | None:
-    """T-246: when the quote is one whole cell of a table row (a row label such as "Cyber Essentials Plus expiry") that has a content
-    word, the row it labels; else None. The row is then the evidence for the length test and the figure lookup."""
+    """T-246: when the quote is one whole cell of a table row that has a content word (the row's label, its first cell, or any cell
+    of two or more words: "Cyber Essentials Plus"), that row; else None. The row is then the evidence for the length test (the
+    figure lookup already reads the row of a quote). A one-word value cell ("Held") is no label."""
     frags = quote_fragments(quote)
     if len(frags) != 1 or not any(len(w) > 2 and w not in _STOP for w in frags[0].split()):
         return None
     for p in passages:
         for row in _ROW_SPLIT.split(p):
             cells = [c for c in row.split("|") if c.strip()]
-            if len(cells) >= 2 and any(_text(match_tokens(c)) == frags[0] for c in cells):
+            if len(cells) >= 2 and any(_text(match_tokens(c)) == frags[0] and (i == 0 or " " in frags[0]) for i, c in enumerate(cells)):
                 return row
     return None
 
