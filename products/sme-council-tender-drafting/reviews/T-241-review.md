@@ -78,3 +78,47 @@ The code is tidy, offline and in scope, the suite is green, and the replay numbe
 ## Required for PASS
 
 Fix issues 2, 3 and 4, with negative tests for each. Correct the held-out claim in T-241-replay.md and the EVAL.md amendment (issue 1). Re-run replay_sheet (L2/L3) and replay_checker (E4 A6a and false-flag, plus the **E2 flag delta**), then report the corrected numbers.
+
+---
+
+## Re-review of head d71e428 (review fixes)
+
+**Verdict: PASS.**
+
+### What I verified (evidence)
+
+- **Suite:** I ran it on exact head d71e428 in a clean worktree, with Postgres 16 (role studio/studio, per-run fresh database), python3.13 and the Azure env unset, using `cd app/backend && pytest -q -o addopts=""`. Result: **2057 passed, 1 skipped, 0 failed** (406 s). This matches the builder's figures.
+- **Scope:** still clean. There is no diff against main under `eval/results/**`, `ledger.jsonl`, `budget.json` or `state/`. There are no prompt or SHA changes and no model calls.
+- **replay_sheet** (L2 and L3). All numbers reproduce exactly:
+  - L2, S and F variants: A6c 14/28 caught (rows 1-50: 8/11; rows 51-100: 6/17).
+  - New qa-supported flags vs t239: 2/72 (rows 62 and 75, the mild added purposes already disclosed).
+  - Total qa-supported flags: 20/72 (S) and 26/72 (F). These are now stated in the report.
+  - L3: 0/94 new, A6c 6/6.
+- **replay_checker on L3, scenario A:** E4 A6a 40/40 and false-flag 10/130 (0.0769). E2 flags 47 on main and 47 on the branch. The flagged-claim set is identical (0 added, 0 removed).
+
+### Required items
+
+1. **Contamination: fixed.** `T-241-replay.md` has an "IMPORTANT: no clean held-out" section. It names T-240 and rows 61, 63 and 95, and labels all L2 figures as in-sample with the out-of-sample gain unknown. The EVAL.md amendment says the same. The two earlier artefact catches (rows 92 and 11) are named.
+2. **Row-backed absolutes and the full count: fixed.**
+   - Both L3 E2 false flags are gone.
+   - `_FULL_COUNT` now works on the raw text, so "102 / 102", "102/102", "n of n" and "100%" count as "all".
+   - `_row_backed` accepts an "all" equivalent in a table row or sentence that shares a content word with the claim.
+   - Both L3 sentences are now negative tests. A "96%, no full count" case is a positive test.
+3. **Number-word frequencies: fixed.**
+   - "every six months" against "every 6 months" returns `[]`.
+   - "every two weeks" and "each three months" are negative tests.
+   - Separately, the earlier "never" hole (a stray "one" counting as a negator) is fixed: `never` against "one bank of relief staff" now returns `['never']`. It is also a test.
+4. **Linear scan: fixed.**
+   - The scan uses a bounded window of 120 characters after a match and 16 before it.
+   - Measured on 1k vs 4k inputs: "all staff"×n grows 4.8x for 4x the input (was 14.2x); a long prefix grows 3.6x; a large evidence passage grows 3.6x.
+   - `test_absolute_missing_is_linear` covers the many-matches and long-prefix cases at level 2.
+
+### Suggestions (not blocking; for the next rule task)
+
+- **`_row_backed` and the near-noun window are permissive, so expect false negatives.**
+  - Any sentence that holds "all" and shares one content word with the claim backs the absolute. Example: "All staff complete safety training" is backed by "All visitors sign in. Staff complete safety training: 76 of 78.", because the 10-token window crosses the sentence boundary.
+  - This is why row 98 is no longer caught. The negative-count check (n of m with n < m in the row) from T-240 is still the right follow-up.
+  - Consider limiting the near-noun window to one sentence or table row.
+- **Dead and overly broad entries:**
+  - In `_complete_marks`, any two equal adjacent digit tokens add "all" once the evidence holds any full count. This is harmless but broad.
+  - `a` and `an` in `_NUM_WORDS` are unreachable, because `_FILL` has already removed them.
