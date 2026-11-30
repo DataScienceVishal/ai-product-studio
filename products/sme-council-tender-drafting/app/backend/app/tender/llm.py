@@ -166,10 +166,6 @@ def _clean_output(output: BaseModel) -> BaseModel:
     return output if cleaned == data else type(output).model_validate(cleaned)
 
 
-# Error locations go outside the DATA block, so only plain identifiers and indexes are echoed (model-chosen dict keys
-# could carry injected text). The repair is a stateless re-ask: the previous answer is not repeated.
-
-
 def _cache_get(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, spec: TaskSpec) -> TaskResult | None:
     with sessions() as db:
         row = db.scalar(select(AICache).where(AICache.tenant_id == tenant_id, AICache.key == key))
@@ -205,7 +201,8 @@ def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget
              document_id: uuid.UUID | None = None) -> TaskResult:
     """`allow_double_cap` is for the eval harness only: in the app a truncated answer fails (R3).
     `before_call` runs before every provider call (the job runner extends its lease there).
-    `pack_id`: when given, the cache row is not written if that pack no longer exists (T-263 S3); `document_id`: the same for a tender document (T-266)."""
+    `pack_id`: when given, the cache row is not written if that pack no longer exists (T-263 S3);
+    `document_id`: the same for a tender document (T-266)."""
     schema = strict_schema(spec.output_model)
     key = canonical_key(spec, payload, schema)                         # 1. before any nonce (R1)
     hit = _cache_get(sessions, tenant_id, key, spec)                   # 2. per tenant
