@@ -924,10 +924,53 @@ def test_worker_runs_under_the_configured_uid_and_fails_closed(monkeypatch):
     out = ingest.run_worker("txt", b"Some plain policy text that is long enough to count as text.", 60)
     assert out["ok"] is True
     assert seen["user"] == 10002 and seen["group"] == 10002 and seen["extra_groups"] == [] and seen["env"] == {}
-    # a real switch by a process that may not do it is refused by the OS: the parse fails, it does not run as the app user
-    monkeypatch.setattr(ingest.subprocess, "Popen", real)
-    monkeypatch.setenv("PARSE_WORKER_UID", "4000000")
-    if os.geteuid() != 0:
-        assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
     monkeypatch.delenv("PARSE_WORKER_UID")
     assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60)["ok"] is True
+
+
+def test_worker_uid_switch_refused_fails_closed(monkeypatch):
+    def refuse(*a, **kw):
+        raise PermissionError("uid switch refused")
+    monkeypatch.setattr(ingest.subprocess, "Popen", refuse)
+    monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
+
+
+@pytest.mark.parametrize("bad", ["nope", "-5", "10002.5"])
+def test_invalid_worker_uid_is_parse_failed_not_500(monkeypatch, bad):
+    monkeypatch.setenv("PARSE_WORKER_UID", bad)
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
+
+
+def test_quota_is_clamped_to_the_text_returned():
+    pages = [{"text": "x" * 9000, "headings": []}] * 3
+    assert ingest._quota("docx", pages, 1) == 7
+    assert ingest._quota("docx", pages, True) == 7
+    assert ingest._quota("docx", pages, 20) == 20
+
+
+def _worker(kind, data, max_pages=60):
+    return ingest.run_worker(kind, data, max_pages)
+
+
+def test_worker_one_page_per_break_and_q_is_stripped():
+    paras = [(f"Para {i} " + tf.words(30, str(i)), None) for i in range(4)]
+    r = _worker("docx", tf.docx_bytes(paras, page_break_after={0, 1, 2}))
+    assert r["ok"] and r["page_mode"] == "docx_break" and len(r["pages"]) == 4 and r["quota_pages"] == 4
+    assert all("q" not in p for p in r["pages"])
+
+
+def test_worker_long_stretch_between_breaks_counts_by_characters():
+    paras = [("Intro " + tf.words(20), None)] + [(tf.words(95, str(i)), None) for i in range(30)]  # ~18k chars after the break
+    r = _worker("docx", tf.docx_bytes(paras, page_break_after={0}))
+    chars_after = sum(len(p["text"]) for p in r["pages"][1:])
+    assert r["ok"] and r["page_mode"] == "docx_break"
+    assert r["quota_pages"] == 1 + -(-chars_after // 4000) and len(r["pages"]) > 2
+    assert all("q" not in p for p in r["pages"])
+
+
+def test_worker_piece_bound_refuses_many_tiny_pages():
+    paras = [(f"w{i}", None) for i in range(40)]
+    r = _worker("docx", tf.docx_bytes(paras, page_break_after=set(range(40))), max_pages=7)  # 40 pieces > 7 * 5
+    assert r == {"ok": False, "code": "too_many_pages"}
+    assert _worker("docx", tf.docx_bytes(paras[:30], page_break_after=set(range(30))), max_pages=7)["ok"] is False  # quota 30 > 7

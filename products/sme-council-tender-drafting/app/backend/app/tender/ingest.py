@@ -129,7 +129,7 @@ def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_
         except subprocess.TimeoutExpired:
             log.warning("parse worker timed out")
             return {"ok": False, "code": "parse_failed"}
-        except OSError:
+        except (OSError, ValueError):  # ValueError: an invalid uid or gid in the configuration
             log.exception("parse worker could not start")
             return {"ok": False, "code": "parse_failed"}
     if out is None:
@@ -216,9 +216,10 @@ def parse_upload(data: bytes, *, allow_text: bool, max_pages: int, tenant_id=Non
 def _quota(kind: str, pages: list[dict], reported) -> int:
     if kind == "pdf":
         return len(pages)
-    if isinstance(reported, int) and reported >= 1:
-        return reported
-    return max(1, -(-sum(len(p["text"]) for p in pages) // CHARS_PER_PAGE))
+    by_chars = max(1, -(-sum(len(p["text"]) for p in pages) // CHARS_PER_PAGE))
+    if isinstance(reported, int) and not isinstance(reported, bool):
+        return max(reported, by_chars)  # never below the character count of the text actually returned
+    return by_chars
 
 
 def is_image_only_page(kind: str, text: str) -> bool:

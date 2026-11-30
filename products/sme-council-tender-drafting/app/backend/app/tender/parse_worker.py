@@ -220,7 +220,8 @@ def parse_docx(path: str) -> tuple[str, list[dict]]:
                 parts[0]["q"] = -(-n // CHARS_PER_PAGE)  # quota pages for the whole stretch, carried on its first block
                 out.extend(parts)
             else:
-                out.append({"text": "\n\n".join(t for t, _ in page), "headings": [t for t, h in page if h], "q": 1})
+                out.append({"text": "\n\n".join(t for t, _ in page), "headings": [t for t, h in page if h],
+                            "q": max(1, -(-n // CHARS_PER_PAGE))})
         return "docx_break", out
     return "docx_block", blocks(pages[0])
 
