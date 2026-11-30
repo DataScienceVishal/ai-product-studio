@@ -969,8 +969,64 @@ def test_worker_long_stretch_between_breaks_counts_by_characters():
     assert all("q" not in p for p in r["pages"])
 
 
-def test_worker_piece_bound_refuses_many_tiny_pages():
-    paras = [(f"w{i}", None) for i in range(40)]
-    r = _worker("docx", tf.docx_bytes(paras, page_break_after=set(range(40))), max_pages=7)  # 40 pieces > 7 * 5
-    assert r == {"ok": False, "code": "too_many_pages"}
-    assert _worker("docx", tf.docx_bytes(paras[:30], page_break_after=set(range(30))), max_pages=7)["ok"] is False  # quota 30 > 7
+def _run_worker_main(monkeypatch, capsys, tmp_path, data, max_pages, factor=None):
+    """Run parse_worker.main in-process (no rlimits for the test process) and return its JSON result."""
+    import json
+    from app.tender import parse_worker as pw
+    monkeypatch.setattr(pw, "set_limits", lambda: None)
+    if factor is not None:
+        monkeypatch.setattr(pw, "MAX_PIECES_FACTOR", factor)
+    f = tmp_path / "in.docx"
+    f.write_bytes(data)
+    capsys.readouterr()
+    pw.main(["parse_worker.py", "docx", str(f), str(max_pages)])
+    return json.loads(capsys.readouterr().out)
+
+
+def _long_stretch_docx():
+    paras = [("Intro " + tf.words(20), None)] + [(tf.words(95, str(i)), None) for i in range(30)]  # quota 6, 9 pieces
+    return tf.docx_bytes(paras, page_break_after={0})
+
+
+def test_worker_piece_bound_is_what_refuses_many_pieces(monkeypatch, capsys, tmp_path):
+    from app.tender import parse_worker as pw
+    assert pw.MAX_PIECES_FACTOR == 5  # pinned: a huge factor would remove the only limit on stored pieces per file
+    data = _long_stretch_docx()
+    ok = _run_worker_main(monkeypatch, capsys, tmp_path, data, 6)  # real factor 5: 9 pieces <= 30, quota 6 <= 6
+    assert ok["ok"] and ok["quota_pages"] == 6 and len(ok["pages"]) == 9
+    # quota is within the cap, so only the pieces bound (9 > 6 * 1) can refuse this
+    assert _run_worker_main(monkeypatch, capsys, tmp_path, data, 6, factor=1) == {"ok": False, "code": "too_many_pages"}
+
+
+def _exact_page(seed, total):
+    """20 paragraphs of varied text whose "\n\n"-joined length is exactly `total` (not compressible, so no zip_bomb)."""
+    import random
+    rnd = random.Random(seed)
+    def para(n):
+        out = ""
+        while len(out) < n:
+            out += "".join(rnd.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(rnd.randint(2, 9))) + " "
+        out = out[:n]
+        return "q" + out[1:-1].strip().ljust(n - 2, "w") + "z"
+    body = total - 2 * 19
+    sizes = [body // 20] * 20
+    sizes[-1] += body - sum(sizes)
+    paras = [(para(n), None) for n in sizes]
+    assert len("\n\n".join(t for t, _ in paras)) == total
+    return paras
+
+
+def test_worker_counts_joined_text_at_the_exact_page_boundary(monkeypatch, capsys, tmp_path):
+    # 60 break-pages of exactly 4,000 chars once joined with "\n\n" (the app's count). Without the joins it is 3,962.
+    def doc(total):
+        paras = []
+        for k in range(60):
+            paras += _exact_page(k, total)
+        return tf.docx_bytes(paras, page_break_after={20 * k + 19 for k in range(60)})
+    r = _run_worker_main(monkeypatch, capsys, tmp_path, doc(4000), 60)
+    assert r["ok"] and r["page_mode"] == "docx_break" and len(r["pages"]) == 60
+    assert sum(len(p["text"]) for p in r["pages"]) == 60 * 4000
+    assert r["quota_pages"] == 60 == ingest._quota("docx", r["pages"], r["quota_pages"])  # the app charges the same
+    # one more character per page: the app would charge 61, so the worker must refuse at the 60-page cap
+    over = _run_worker_main(monkeypatch, capsys, tmp_path, doc(4001), 60)
+    assert over == {"ok": False, "code": "too_many_pages"}

@@ -12,3 +12,9 @@ Re-review (reviews/T-260-review.md, re-review section) is CHANGES with one block
 3. Full backend suite on the final tree, push, reviewer re-review. On PASS, merge to main (check that the merged product tree is identical to the reviewed tree).
 
 Leftovers after merge (new task): S3 page_count vs citation page numbers, S4 deploy advice (launcher or file caps instead of root+CAP_SETUID), S5 temp upload world-readable during parse, S7 char-count consistency.
+
+## Update (run for items 1 and 2)
+
+- Item 1 DONE: `test_worker_piece_bound_refuses_many_tiny_pages` replaced by `test_worker_piece_bound_is_what_refuses_many_pieces`. It runs `parse_worker.main` in-process (set_limits patched out): real factor gives OK (quota 6, 9 pieces, max_pages 6); factor patched to 1 gives `too_many_pages`. It also pins `MAX_PIECES_FACTOR == 5`, so it fails if the constant is made huge (checked with 10**9). Note: with the real factor the bound is only a backstop (pieces are about 5x quota at most), so no natural file trips it without patching.
+- Item 2 DONE (N1): the worker measures the "\n\n"-joined text (and the stored blocks for an over-long stretch), matching the app. `test_worker_counts_joined_text_at_the_exact_page_boundary`: 60 break-pages of exactly 4,000 joined chars give quota 60 OK; 4,001 chars each is refused. It fails with the old measure.
+- Item 3 still to do: reviewer re-review, then merge.
