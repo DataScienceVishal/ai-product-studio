@@ -1206,31 +1206,45 @@ def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scop
 _LABEL_SMALL = frozenset("a an and of the for to in on at by with or & vs".split())
 _COMMIT = re.compile(r"(?i)\b(?:guarantee[sd]?|ensure[sd]?|always|never|every|will|shall|free|promise[sd]?|commit(?:s|ted)?|within|"
                      r"no\s+extra|at\s+no)\b")
+_GAP_WORDS = frozenset("gap gaps input inputs clarification clarifications required requiring missing items points details".split())
+_BULLET = r"^[\s\-\u2022*>#]+"
+
+
+def _norm_sentence(text: str) -> str:
+    return " ".join(strip_marks(text).split()).casefold()
 
 
 def _not_a_statement(draft: str, a: int, b: int) -> bool:
-    """T-252: text that asserts nothing, so a missing claim is no gap. Judged line by line after markers and list bullets are
-    removed; the sentence is exempt only when every line is one of: empty (no letters or digits: "-", "***"), a label that
-    ends in a colon ("Contract value: [E-21]", at most 8 words), a heading of at most 5 words that are each capitalised or a
-    small connector, or, when more lines follow it in the same sentence (the splitter merges a heading with the gap bullet
-    below it, T-229), an unpunctuated line of at most 8 words with no commitment word. A full sentence, or any line with
-    sentence-end punctuation, still needs a model claim. Generic shape rules, no wording from any recorded set."""
-    raw = [re.sub(r"^[\s\-\u2022*>#]+", "", ln).strip() for ln in strip_marks(draft[a:b]).split("\n")]
-    raw = [re.sub(r":[\s.,;]*$", ":", ln) for ln in raw]
+    """T-252: text that asserts nothing, so a missing claim is no gap. Judged line by line (bullets and markers removed); the
+    sentence is exempt only when every line is one of:
+      * empty: no letters or digits left ("-", "***");
+      * a label: at most 4 words, one colon that ends the line (only markers, spaces and full stops after it), and no commitment
+        word ("Contract value: [E-21]");
+      * a heading: at most 6 words, no punctuation at the end, no commitment word, shaped like a heading (every word capitalised
+        or a small connector, or it holds a gap word such as "Gaps" or "input"), and the NEXT non-blank line is a
+        [NEEDS FIRM INPUT ...] bullet (the splitter merges a heading with the gap bullet under it, T-229).
+    Anything else, including a line that is itself a statement, needs a model claim. No synonym list decides a statement is safe:
+    the shapes are narrow and tied to a gap marker. (Title-case headings that are really claims, "We Guarantee One Hour", are
+    also caught by `_CAPS_RUN` in `fact_triggers` when a claim covers the sentence; this branch only applies when none does.)"""
     orig = draft[a:b].split("\n")
-    lines = [(ln, any(x.strip() for x in orig[k + 1:])) for k, ln in enumerate(raw) if re.search(r"[^\W_]", ln)]
-    for ln, more in lines:
-        words = re.findall(r"[^\W\d_][\w'&-]*", ln)
-        if ln.endswith(":"):
-            ok = len(ln.split()) <= 12
-        elif re.search(r"[.!?]$", ln):
-            ok = False
-        elif len(words) <= 5 and all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words):
-            ok = True
-        else:
-            ok = more and len(ln.split()) <= 8 and not _COMMIT.search(ln)
-        if not ok:
+    for k, line in enumerate(orig):
+        ln = re.sub(_BULLET, "", strip_marks(line)).strip()
+        if not re.search(r"[^\W_]", ln):
+            continue
+        words = re.findall(r"[^\W\d_][\w'&/-]*", ln)
+        if _COMMIT.search(ln) or re.search(r"\d", ln):
             return False
+        if ln.count(":") == 1 and re.search(r":[\s.]*$", ln):
+            if len(ln.split()) <= 4:
+                continue
+            return False
+        if re.search(r"[.!?:;,]$", ln) or ":" in ln:
+            return False
+        nxt = next((re.sub(_BULLET, "", x).strip() for x in orig[k + 1:] if x.strip()), "")
+        shaped = all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words) or bool({w.casefold() for w in words} & _GAP_WORDS)
+        if len(ln.split()) <= 6 and shaped and nxt.startswith("[NEEDS FIRM INPUT"):
+            continue
+        return False
     return True
 
 
@@ -1239,6 +1253,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     spans = sentence_spans(draft)
     out: list[CheckedClaim] = []
     covered: list[tuple[int, int]] = []
+    repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
     for c in model_claims:
         span = c.span.strip()
@@ -1256,6 +1271,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         judged = next((o for o in occ if marks_of(o)), occ[0])
         in_sentence = marks_of(judged)
         covered += [o for o in occ if marks_of(o) == in_sentence]
+        repeats.add((_norm_sentence(draft[slice(*sent_of(judged))]), in_sentence))
         claim_at.append(judged)
         cited = sorted(set(c.cited_ids) & in_sentence)
         verdict, quote, reason, by = c.verdict, c.evidence_quote, c.reason, "model"
@@ -1295,8 +1311,9 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue
         inside = [c for c, o in zip(out, claim_at) if o is not None and o[0] < b and a < o[1]]
         ids = _cite.cited_ids(sentence)
-        # a verbatim repeat of a judged claim with the same markers is covered by it (`covered` holds every such occurrence)
-        if not inside and not any(x < b and a < y for x, y in covered) and not _not_a_statement(draft, a, b):
+        # a verbatim repeat (the WHOLE sentence equals a judged claim's sentence, same markers) is covered by that claim; a sentence
+        # that merely contains a claimed span is not
+        if not inside and (_norm_sentence(sentence), frozenset(ids)) not in repeats and not _not_a_statement(draft, a, b):
             # T-252 (security M3): fail closed. A sentence that no model claim overlaps was not checked at all, whatever words
             # it holds ("We guarantee an emergency response within one hour at no extra cost."). An opinion needs its own
             # kind="opinion" claim from the model.

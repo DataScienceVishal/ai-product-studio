@@ -56,7 +56,7 @@ def test_gap_marker_only_draft_is_not_flagged():
 
 @pytest.mark.parametrize("draft", [
     "Contract value:  [E-1]",
-    "Social value\n[NEEDS FIRM INPUT: pledges]",
+    "Social Value\n[NEEDS FIRM INPUT: pledges]",
     "Gaps / points needing your input\n- [NEEDS FIRM INPUT: shift patterns]\n- [NEEDS FIRM INPUT: headcount]",
     "- [NEEDS FIRM INPUT: x]",
     "***",
@@ -103,3 +103,31 @@ def test_verbatim_repeat_of_a_judged_claim_with_the_same_markers_is_covered():
 def test_repeat_with_different_markers_is_not_covered():
     out = run(f"{STAFF}\n\nOur staff are trained to BICSc standards.", [claim("Our staff are trained to BICSc standards")])
     assert cc.blocking(out)
+
+
+# ---- T-252 review round 1: adversarial shapes that must block ---------------------------------------------------------------------
+S_CLAIM = "Our staff are trained to BICSc standards"
+
+
+@pytest.mark.parametrize("tail", [
+    "\nOur promise:\nEmergency response in one hour, every day, at no extra cost:",     # 1 colon-ended commitment
+    "\nWe refund every invoice if late;:",
+    "\nResponse: one hour, free:",
+    "\nOur engineers attend emergencies inside sixty minutes\n***",                     # 2 scaffolding after a plain line
+    "\nEmergency attendance is one hour at zero cost\n[NEEDS FIRM INPUT: x]",
+    "\nCallouts cost nothing and arrive inside one hour\n-",
+    "\nwe refund late invoices in full\n[NEEDS FIRM INPUT: x]",
+    "\nCallouts cost nothing inside one hour\n[NEEDS FIRM INPUT: x]",                  # short, shaped like a sentence
+])
+def test_review_bypasses_block(tail):
+    assert cc.blocking(run(STAFF + tail, [claim(S_CLAIM)]))
+
+
+def test_review_repeat_containing_a_claimed_span_blocks():
+    draft = (f"{STAFF} We guarantee an emergency response within one hour to BICSc standards, every day of the year, "
+             "at no extra cost [E-1].")
+    assert cc.blocking(run(draft, [claim("BICSc standards", quote="BICSc standards")]))
+
+
+def test_repeat_exempt_only_when_whole_sentence_equals():
+    assert not cc.blocking(run(f"{STAFF}\n\n{STAFF}", [claim(S_CLAIM)]))
