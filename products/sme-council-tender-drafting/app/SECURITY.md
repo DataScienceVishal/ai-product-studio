@@ -1136,3 +1136,23 @@ workflow change to `main` has that power (ADR 0002, decision 8).
   reviewed `production` environment and workflow ruleset), can attach `id-github-deploy` itself to an app because it
   lives in the same group, and holds Postgres server/admin/firewall writes that only the shared deploy needs. T-69 moves
   the deploy identity to its own resource group and splits a shared-deploy role behind the reviewed environment.
+
+
+## T-251: upload text limits and parser hardening (fixes for T-248 M2, L2, L4)
+
+| Limit | Default | Setting | Result |
+|---|---|---|---|
+| characters per page | 20,000 | `upload_max_page_chars` | 422 `page_too_dense`, checked in the worker as each PDF page is read |
+| characters per file | 1,500,000 | `upload_max_file_chars` | 422 `file_too_dense` |
+| characters per tenant per day | 3,000,000 | `upload_chars_per_day` | 429 `char_limit`, next to the 300 pages a day |
+| evidence library per tenant | 200 MiB and 10,000,000 characters (live documents) | `upload_max_evidence_bytes`, `upload_max_evidence_chars` | 413 `evidence_library_full` |
+| parses at once per tenant | 1 | fixed | 503 `busy` |
+| wait for the global parse slot | 5 s | `ingest.SLOT_WAIT_SECONDS` | 503 `busy` after the wait |
+| worker `RLIMIT_CPU` | 15 s (was 30) | `parse_worker.MAX_CPU_SECONDS` | `parse_failed` |
+| worker stdout | read in 1 MiB chunks, killed past 40 MB | `ingest.MAX_WORKER_OUTPUT` | `parse_failed` |
+
+`check_zip` refuses a DOCX with duplicate entry names and reads each entry by `ZipInfo`.
+
+Not done (documented for the deploy task): run the worker under a separate uid with no network (for example `unshare -n` or a seccomp profile), so that code execution in a parser cannot read the app's `/proc/<pid>/environ` or connect out. It needs container capabilities and a Dockerfile change that must be tested on Azure Container Apps. `env={}` stays.
+
+Notes: the page cap is checked after a PDF page is extracted, so one dense page can still cost up to `RLIMIT_CPU` (15 s) of CPU: the caps bound storage, `RLIMIT_CPU` bounds time. The page cap applies to PDF pages only, because only a PDF page is physical. DOCX and text pieces longer than 10,000 characters are split (single newlines first, then at spaces) and only the 1,500,000 file cap applies. The per-tenant parse slot and the global slots are per process.

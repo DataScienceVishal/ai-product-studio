@@ -40,9 +40,14 @@ class Settings(BaseSettings):
 
     # tender uploads (DESIGN 4.1): the two upload routes get their own, larger body limit
     upload_max_bytes: int = 15 * 1024 * 1024  # per file; also the per-route body limit (plus multipart overhead)
-    parse_workers: int = Field(default=1, ge=1, le=2)  # concurrent parse subprocesses per process (1 GiB container)
+    parse_workers: int = Field(default=1, ge=1, le=2)  # concurrent parse subprocesses per process (1 GiB container); the one-parse-per-tenant rule is per process too, so with several uvicorn workers it is one per tenant per worker
     upload_max_pages: int = 60  # per file
     upload_max_pack_bytes: int = 40 * 1024 * 1024  # per pack, all its documents
+    upload_max_page_chars: int = Field(default=20_000, ge=1000)  # per page; an A4 page is about 3 to 5k (refusal page_too_dense)
+    upload_max_file_chars: int = Field(default=1_500_000, ge=1000)  # per file (refusal file_too_dense)
+    upload_max_evidence_bytes: int = Field(default=200 * 1024 * 1024, ge=1)  # per tenant, whole evidence library
+    upload_max_evidence_chars: int = Field(default=10_000_000, ge=1)  # per tenant, whole evidence library
+    upload_chars_per_day: int = Field(default=3_000_000, ge=1)  # per tenant, alongside upload_pages_per_day
     uploads_per_hour: int = Field(default=10, ge=1)  # per tenant
     upload_pages_per_day: int = Field(default=300, ge=1)  # per tenant
 
