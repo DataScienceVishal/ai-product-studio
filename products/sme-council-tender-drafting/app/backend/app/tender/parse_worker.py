@@ -184,6 +184,7 @@ def parse_docx(path: str) -> tuple[str, list[dict]]:
     document = docx.Document(path)
     pages: list[list[tuple[str, bool]]] = [[]]
     saw_break = False
+    heading_style: dict = {}
 
     def para_text(p) -> str:
         return clean(p.text).strip()
@@ -196,7 +197,10 @@ def parse_docx(path: str) -> tuple[str, list[dict]]:
                 saw_break = True
                 pages.append([])
             text = para_text(p)
-            is_head = (p.style is not None and (p.style.name or "").lower().startswith(("heading", "title")))
+            sid = (child.xpath("./w:pPr/w:pStyle/@w:val") or [None])[0]  # the style lookup is slow: once per style id
+            if sid not in heading_style:
+                heading_style[sid] = (p.style is not None and (p.style.name or "").lower().startswith(("heading", "title")))
+            is_head = heading_style[sid]
             if text:
                 pages[-1].append((text, is_head))
             if child.xpath(".//w:br[@w:type='page']"):

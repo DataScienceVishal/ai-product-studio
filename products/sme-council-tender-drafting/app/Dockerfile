@@ -27,7 +27,9 @@ RUN useradd --create-home --uid 10001 appuser \
 # The parse worker (app/tender/parse_worker.py) can run as the separate uid 10002 `parser`, which owns nothing and cannot
 # read the app's /proc/<pid>/environ (T-260, T-248 L4). Code is root-owned and world-readable, so the worker can read it.
 # This needs a process allowed to change uid, so it is off by default and the container still runs as appuser. To turn it
-# on, start the container as root with only CAP_SETUID and CAP_SETGID and PARSE_WORKER_UID=10002 (see SECURITY.md, T-260).
+# on, prefer keeping USER appuser and granting CAP_SETUID and CAP_SETGID only through a small launcher (setpriv or file
+# capabilities on a helper), or a separate worker container; running the whole app as root is the weaker fallback
+# (see SECURITY.md, T-260 and T-267).
 # If the uid switch is refused the parse fails closed; it never falls back to the app's uid.
 USER appuser
 
