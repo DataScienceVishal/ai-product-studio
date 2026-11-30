@@ -754,3 +754,5 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 
 - 2026-11-30T09:45Z | run 9e57 | Board had two tasks numbered T-250; renumbered the claim-checker follow-ups to T-257 (security M1 keeps T-250). | T-256 BH-4: extracted question text truncated to 4000 chars (the PATCH limit) rather than raising the limit, to keep prompts and cost bounded; source_quote and model_json keep the original. Oversize citation ids (> int32) are dropped from stored cited_ids but still block the export gate (fail closed).
 - 2026-11-30T10:01Z | run 9e57 | T-250: tender AI queue routes check in the starter's order (per-minute limit 429, plan 402, email verification 403); task handlers re-check using "tenant owner verified" because tasks carry no user id (members only exist via a verified owner's invite). VerifyBanner on the pack page deferred to T-258.
+
+- 2026-11-30T10:23Z | run a0f9 | T-258 merged with reviewer suggestions deferred to T-259 (all non-blocking UX polish); evidence page gets banner only because evidence upload is not AI-gated server-side.
