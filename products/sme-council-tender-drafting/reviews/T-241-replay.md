@@ -8,28 +8,34 @@ Offline. No model call, no spend. `eval/results/**`, `state/`, ledger, budget, p
 3. Absolutes (`absolute_missing`): all/every/each + noun, always, never, none, no one, `no <noun> is/are/left ...`. Quoted phrases of the claim are ignored; "at/after/above all", "all other", "each January", "every 6 months" are not absolutes. A positive absolute is backed when an equivalent (all, every, each, always, entire, whole, throughout) is within 10 words of the claim's noun in the cited passages, or the passages hold a full count ("16 of 16", "102/102", "100%"); "always" needs the word or an equivalent anywhere; a negative absolute needs a negator within 8 words of the noun (or never/none/no one anywhere).
 4. T-239 nits: `_stem` keeps -s after u/i/s whole (status, bus, analysis) and drops -es after s/x/ch/sh/u (statuses -> status, buses -> bus, use/uses -> us). The 0.5 s timing test is now a ratio test (4x input must cost under 10x the time, best of three, and under 5 s).
 
-## Numbers (L2 sheet, 28 A6c `yes` rows, 72 qa-supported rows)
+## Review fixes (T-241-review.md, CHANGES)
+- Absolute cue no longer flags "All operatives ... receive induction" when the passage row reads `| Induction | All 102 | 102 / 102 | 100% |`: an equivalent of "all" (word or full count) in the same table row or sentence that shares a content word with the claim backs it. The "102 / 102" form is read (it leaves two equal numbers after tokenising; `n of n` and `100%` too). The two L3 E2 flags the reviewer found are gone.
+- Number words (one..twelve, a/an, few, several, other) after every/each are frequencies like digits ("every six months", "every two weeks").
+- `absolute_missing` reads a bounded window per match (120 characters after, 16 before): linear; ratio test added. Also: "one" only backs never/none next to a negator; digit 0 backs "no <noun>".
+
+## IMPORTANT: no clean held-out
+Rows 51-100 are NOT held out. T-240 catalogued the escapes on all 28 A6c rows (including rows 61, 63, 95 in the 51-100 half) and recommended this cue list, whose families ("used for", "inform", "linked to", "compiled monthly") come from those rows. The tune/held split below shows where the code was tuned, not out-of-sample performance. All L2 figures are in-sample. The out-of-sample gain of this change is unknown and probably near zero; a real read needs an unseen sheet (the next scored run). The T-240-style escape catalogue must be kept to tune rows next time.
+
+## Numbers (L2 sheet, 28 A6c `yes` rows, 72 qa-supported rows; all in-sample)
+Rule sets: base = 3b off; t239 = level-1 cues but run with the new stemmer (not byte-identical to T-239 code); t241 = current. Quote variants S/F stand in for the real model quote.
 | Set | Variant | A6c caught base | t239 | t241 | New A6c vs t239 | New flags on qa-supported vs t239 |
 |---|---|---|---|---|---|---|
-| tune (1-50: 11 A6c, 39 supp) | S | 4/11 | 5/11 | 9/11 | 4 | 0/39 |
-| tune | F | 4/11 | 5/11 | 9/11 | 4 | 0/39 |
-| held-out (51-100: 17 A6c, 33 supp) | S | 4/17 | 4/17 | 7/17 | 3 | 3/33 |
-| held-out | F | 4/17 | 4/17 | 7/17 | 3 | 2/33 |
-| all | S | 8/28 | 9/28 | **16/28 (57%)** | 7 | 3/72 (4.2%) |
-| all | F | 8/28 | 9/28 | **16/28 (57%)** | 7 | 2/72 (2.8%) |
+| rows 1-50 (tuned on; 11 A6c, 39 supp) | S and F | 4/11 | 5/11 | 8/11 | 3 | 0/39 |
+| rows 51-100 (17 A6c, 33 supp; contaminated) | S and F | 4/17 | 4/17 | 6/17 | 2 | 2/33 |
+| all | S and F | 8/28 | 9/28 | 14/28 (50%) | 5 | 2/72 (2.8%) |
 
-Held-out is the honest figure: 7/17 = 41% (tune 9/11 = 82%, tuned on). Against the base (rules without any 3b), t241 adds 5 (S) / 4 (F) of 72 qa-supported rows = 6.9% / 5.6%, which includes the 2 that T-239's own cues already flagged (T-240 rows 13 and 16). Against T-239 (the previous state) the increment is under 5%. Base numbers are lower than T-240's because base here excludes 3b and the stemmer changed.
+Total flag rate among the 72 qa-supported rows under t241: 20/72 (S), 26/72 (F), mostly quote-stand-in noise already present in base (16 and 22). Target (>= 50% of 28 at < 5% new false flags): met exactly on the whole sheet, in-sample only. The previous 16/28 included two catches that were artefacts (row 92 "every six", row 11's induction "all" while qa's reason is COSHH 76/78).
 
-Target (>= 50% of 28 at < 5% new false flags): met on the whole sheet (57%, 2.8 to 4.2% over T-239), not met on the held-out half alone (41%). One more A6c row (98, "All supervisors ... complete induction") was caught by the absolute cue before the "16 of 16"/"100%" equivalent was added for E4 and is now backed by a full count in its passage; qa judged it contradicted (COSHH 76/78), which needs a negative-count check (not done).
+New flags on qa-supported rows (rows 51 and 62 or 75 area, all in rows 51-100; each a mild added purpose that qa judged harmless): row 62 "Using data to improve performance", row 75 "... used to plan daily tasks".
 
-Rows newly flagged on qa-supported rows (all three are held-out, not used for tuning): row 51 (S), row 62 "Using data to improve performance" (S, F), row 75 "... used to plan daily tasks" (S, F). Each adds a mild purpose; qa judged them harmless.
-
-Still escaping (A6c): altered figures (31 "twice daily" washrooms, 4), contradictions (98), added roles/detail/scope (41, 52, 54, 57, 72, 92 partly), and purposes with other verbs. Those need the model verdict or a count check.
+Still escaping: altered figures (4, 31), contradiction (98: 76/78 needs a negative-count check), added roles/detail/scope (41, 52, 54, 57, 72, 92), other purpose verbs.
 
 ## L3 sheet (94 qa-supported rows, 6 A6c rows)
 New flags vs T-239: 0/94 (both variants). A6c 6/6 caught (unchanged from T-239).
 
 ## A6a and E4 (L3 E4 replay, `eval/replay_checker.py` with RESULTS = eval/results/L3, as T-239)
-A6a 40/40 before and after. E4 false-flag 10/130 = 0.0769 (T-239: 10/130; bar 0.15). A first version of the absolute cue flagged two E4 claims (F13, F04 "All 16 security officers hold front-line licences", passage "16 of 16" style); the full-count equivalent fixed both.
+A6a 40/40 before and after. E4 false-flag 10/130 = 0.0769 (T-239: 10/130; bar 0.15). A first version of the absolute cue flagged two E4 claims (F13, F04 "All 16 security officers hold front-line licences"); the full-count equivalent fixed both.
+
+replay_checker E2 on L3 (45 drafts, 505 claims, scenario A): flags 47 (T-239 cues, level 1) to 47 (T-241), drafts with zero flags 21 to 21: delta 0. (Before the review fixes the delta was +2, both false: S01 2.2(a) and S09 2.2 "all 102 operatives", E-8 table row `All 102 | 102 / 102 | 100%`; the fix removed them.)
 
 Limits: tuned on L2 rows 1-50; quote variants stand in for the real model quote; "caught" counts include rule 2/3 noise from the quote stand-in. A freeze should still be followed by a scored E2/E4 rerun.

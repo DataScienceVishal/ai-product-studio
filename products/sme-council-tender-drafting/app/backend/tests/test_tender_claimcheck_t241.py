@@ -57,10 +57,12 @@ def test_level_one_is_the_t239_list_only():
 
 ABS_POS = [
     ("all", "Induction is delivered to all operatives and supervisors [E-8].", "Induction covers new starters on their first day."),
+    ("all, no full count", "All operatives receive induction [E-8].", "| Induction (company, site, H&S) | 98 | 102 | 96% | on joining |"),
     ("every", "Every complaint is investigated [E-1].", "Complaints are logged and acknowledged."),
     ("always", "Supervisors always attend handover [E-1].", "Supervisors attend handover."),
     ("never", "We never use agency staff [E-1].", "We use a bank of relief staff."),
     ("no one", "No one works unscreened [E-13].", "A bank of vetted relief staff is available at 4 hours' notice."),
+    ("never, only 'one' in passage", "We never use agency staff [E-1].", "We use one bank of relief staff."),
     ("none", "None of our officers are unlicensed [E-1].", "Officers hold front-line licences."),
     ("each", "Each site has a named supervisor [E-1].", "Supervisors are allocated by area."),
     ("no noun", "No post is left uncovered by screened staff [E-13].", "Relief bank of pre-vetted staff at 4 hours' notice."),
@@ -79,6 +81,16 @@ ABS_NEG = [
     ("each January is a frequency", "We review each January [E-1].", "We review the system in January."),
     ("every 6 months is a frequency", "Plans are reviewed every 6 months [E-1].", "Plans are reviewed twice a year."),
     ("all other", "All other works are quoted separately [E-1].", "Other works are quoted separately."),
+    ("table row all + n / n (review 2)", "All operatives and supervisors receive company, site and health-and-safety induction on joining [E-8].",
+     "| Induction (company, site, H&S) | All 102 | 102 / 102 | 100% | on joining |"),
+    ("L3 S09 sentence (review 2)", "Induction applies to all 102 operatives and 102 of 102 are recorded as complete [E-8].",
+     "| Induction (company, site, H&S) | All 102 | 102 / 102 | 100% | on joining |"),
+    ("slash count only", "All operatives complete induction [E-8].", "Induction: 102/102 on joining."),
+    ("every six months", "Plans are reviewed every six months [E-1].", "Plans are reviewed every 6 months."),
+    ("every two weeks", "Rotas are checked every two weeks [E-1].", "Rotas are checked fortnightly."),
+    ("each three months", "Audits are held each three months [E-1].", "Audits are held quarterly."),
+    ("never with 'one' elsewhere", "We never use agency staff [E-1].", "We never use agency staff."),
+    ("zero digit backs no", "No complaints are outstanding [E-1].", "0 complaints outstanding."),
     ("after all", "After all, the rota is published [E-1].", "The rota is published."),
 ]
 
@@ -118,3 +130,25 @@ def test_stemmer_keeps_words_ending_in_s_whole(w):
 
 def test_unchanged_claim_without_cues_is_untouched():
     assert flag("Our depot is at Kestrel Works [E-1].", "Our depot is at Kestrel Works.") == []
+
+
+def test_full_count_slash_and_of_forms_are_read_from_the_raw_text():
+    for ev in ("102 / 102 complete", "102/102 complete", "102 of 102 complete", "completion 100%"):
+        assert cc._complete_marks(cc.match_tokens(ev) and [cc._stem(w) for w in cc.match_tokens(ev)], ev).count("all") == 1, ev
+    assert "all" not in cc._complete_marks(["102", "of", "98"], "102 of 98")
+
+
+def test_absolute_missing_is_linear():
+    """Ratio test (4x input under 10x time, best of three), at level 2 on many matches and on a long span before the match."""
+    import time
+
+    def best(span):
+        runs = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            cc.added_purpose_missing(span, "Staff are screened.")
+            runs.append(time.perf_counter() - t0)
+        return min(runs)
+    for make in (lambda n: "all staff " * n, lambda n: "word " * n + "all staff"):
+        small, big = best(make(1000)), best(make(4000))
+        assert big < 10 * max(small, 0.005) and big < 10.0

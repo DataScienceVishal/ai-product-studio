@@ -470,7 +470,7 @@ def added_purpose_missing(span: str, evidence: str, level: int = 2) -> list[str]
             if missing:
                 out.append(m.group(0).strip())
     if level >= 2:
-        out += absolute_missing(text, toks)
+        out += absolute_missing(text, toks, evidence)
     return out
 
 
@@ -499,7 +499,7 @@ def _evidence_words(have: set[str], keys) -> bool:
 
 # absolute cue. Equivalents in the evidence; negative absolutes need a negator next to the noun.
 _POS_EQUIV = frozenset("all every each always entire whole throughout everyone everything".split())
-_NEG_EQUIV = frozenset("no none nobody never without neither nor zero".split())
+_NEG_EQUIV = frozenset("no none nobody never without neither nor zero 0".split())
 _QUOTED = re.compile(r"\"[^\"]{1,200}\"|\u201c[^\u201d]{1,200}\u201d")
 _ABS_TIME = frozenset("month months year years week weeks day days quarter quarters hour hours time january february march april may "
                       "june july august september october november december other fortnight".split())
@@ -520,54 +520,76 @@ def _near_positive(toks: list[str], anchor: str | None, k: int = 10) -> bool:
     return any(t == anchor and pos & set(toks[max(0, i - k):i + k + 1]) for i, t in enumerate(toks))
 
 
-def _complete_marks(toks: list[str]) -> list[str]:
-    """A full count in the evidence ("16 of 16", "102/102", "100%") says "all": put an `all` token beside it."""
-    out = []
+_FULL_COUNT = re.compile(r"\b(\d+)\s*/\s*\1\b|\b(\d+)\s+of\s+\2\b|\b100\s*%", re.I)
+_NUM_WORDS = frozenset("a an one two three four five six seven eight nine ten eleven twelve few couple several other".split())
+_WIN = 120   # characters of the claim read after an absolute: the scan stays linear in the span
+
+
+def _complete_marks(toks: list[str], evidence: str | None) -> list[str]:
+    """A full count in the evidence ("16 of 16", "102 / 102", "100%") says "all": an `all` token goes beside it. Works on the raw
+    text, because match_tokens drops the "/"."""
+    if not evidence or not _FULL_COUNT.search(evidence):
+        return toks
+    res = []
     for i, t in enumerate(toks):
-        out.append(t)
+        res.append(t)
         if (t == "100" and toks[i + 1:i + 2] == ["%"]) or (t.isdigit() and toks[i + 1:i + 3] == ["of", t]) or \
-                (t.isdigit() and toks[i + 1:i + 2] == ["/"] and toks[i + 2:i + 3] == [t]):
-            out.append("all")
-    return out
+                (t.isdigit() and toks[i + 1:i + 2] == [t]):
+            res.append("all")
+    return res
 
 
-def absolute_missing(text: str, toks: list[str]) -> list[str]:
+def _row_backed(claim_stems: set[str], evidence: str) -> bool:
+    """An equivalent of "all" (the word, or a full count) inside one table row or sentence of the evidence that also shares a content
+    word with the claim: "| Induction | All 102 | 102 / 102 | 100% |" backs "All operatives receive induction"."""
+    pos = {_stem(x) for x in _POS_EQUIV}
+    for unit in _units(evidence):
+        ts = [_stem(w) for w in match_tokens(unit)]
+        if (pos & set(ts) or _FULL_COUNT.search(unit)) and claim_stems & set(ts):
+            return True
+    return False
+
+
+def absolute_missing(text: str, toks: list[str], evidence: str | None = None) -> list[str]:
     """T-241: an absolute in the claim (all, every, each, always, never, none, no one, no <noun> is ...) with no equivalent in the
-    cited passages. Quoted phrases of the claim are ignored; "at all", "after all", "each January", "every 6 months" are not
-    absolutes. Positive absolutes need an equivalent word within 10 words of the claim's noun in the evidence (or anywhere, for
-    "always"); negative absolutes need a negator within 8 words of the noun (or "never" / "none" / "no one" anywhere)."""
+    cited passages. Quoted phrases of the claim are ignored; "at all", "after all", "each January", "every 6 months" and "every six
+    months" are not absolutes. Positive absolutes are backed by an equivalent (a word or a full count) within 10 words of the
+    claim's noun, or in a table row or sentence of the evidence that shares a content word with the claim ("always": the word or
+    an equivalent anywhere); negative absolutes need a negator within 8 words of the noun (or never / none anywhere). Linear:
+    each match reads a bounded window of the claim."""
     text = _QUOTED.sub(" ", text)
-    toks = _complete_marks(toks)
+    toks = _complete_marks(toks, evidence)
+    claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV}
     out = []
     for m in _ABS.finditer(text):
         w = re.sub(r"\s+", " ", m.group("w").casefold())
-        if _ABS_SKIP_BEFORE.search(text[:m.start()]) and w in ("all", "each", "every"):
-            if not re.match(r"(?i)\s*times\b", text[m.end():]):
+        if w in ("all", "each", "every") and _ABS_SKIP_BEFORE.search(text[max(0, m.start() - 16):m.start()]):
+            if not re.match(r"(?i)\s*times\b", text[m.end():m.end() + 12]):
                 continue
-        raw = match_tokens(text[m.end():])[:6]
+        raw = match_tokens(text[m.end():m.end() + _WIN])[:6]
         if w in ("all", "every", "each"):
             nxt = [x for x in raw if x.casefold() not in _FILL]
-            if nxt and re.fullmatch(r"[\d£%.,]+", nxt[0]):      # "all 102 operatives": the noun follows; "every 6 months" is a frequency
-                if w != "all":
-                    continue
-                nxt = nxt[1:]
+            if nxt and (re.fullmatch(r"[\d\u00a3%.,]+", nxt[0]) or nxt[0].casefold() in _NUM_WORDS):
+                if w != "all" or nxt[0].casefold() == "other":   # "every 6 months", "every six months", "each other": no absolute
+                    if w != "all":
+                        continue
+                else:
+                    nxt = nxt[1:]
             if not nxt or (nxt[0].casefold() in _ABS_TIME and w != "all"):
                 continue
             if nxt[0].casefold() in ("times", "time") and w == "all":
                 if not (_near_positive(toks, None) or "time" in toks or "tim" in toks):
                     out.append(m.group(0).strip() + " times")
                 continue
-            if nxt[0].casefold() in ("other", "of", "that", "which", "in", "at", "these"):
+            if nxt[0].casefold() in ("other", "that", "which", "in", "at", "these"):
                 continue
-            if not _near_positive(toks, _stem(nxt[0])):
+            if not _near_positive(toks, _stem(nxt[0])) and not (evidence and _row_backed(claim_stems, evidence)):
                 out.append(f"{w} {nxt[0]}")
         elif w == "always":
             if not (_near_positive(toks, None) and _evidence_words(set(toks), ("always", "every", "all", "throughout", "constant"))):
                 out.append(w)
         elif w in ("never", "none", "nobody", "no one"):
-            if not _evidence_words(set(toks), ("never", "none", "nobody", "one", "zero")) or (w == "no one" and "one" in toks and not _near_negator(toks, "one")):
-                if w == "no one" and _near_negator(toks, "one"):
-                    continue
+            if not (_evidence_words(set(toks), ("never", "none", "nobody")) or _near_negator(toks, _stem("one"))):
                 out.append(w)
         else:  # no <noun> is/are/left ...
             noun = _stem(w.split()[-1])

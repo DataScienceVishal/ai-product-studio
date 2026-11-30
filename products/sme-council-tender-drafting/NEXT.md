@@ -1,7 +1,7 @@
 # T-241 STATUS (claim-checker widening, branch p/sme-council-tender-drafting/T-241; no model call, no spend)
 
 - Done: wider purpose/mechanism/absolute cues in `claimcheck.added_purpose_missing(span, evidence, level=2)` (level 1 = T-239 list), stemmer fix (status/bus), timing test made a ratio test, `eval/replay_sheet.py`, tests/test_tender_claimcheck_t241.py, EVAL.md amendment, reviews/T-241-replay.md.
-- Replay: L2 A6c caught by rules alone 16/28 (tune 9/11, held-out 7/17), new flags on 72 qa-supported 3 (S) / 2 (F); L3 0/94; A6a 40/40; E4 false-flag 10/130. Held-out target (50%) not met alone (41%).
+- Replay (after review fixes, all in-sample; rows 51-100 are contaminated, not a held-out): L2 A6c caught by rules alone 14/28, new flags on 72 qa-supported 2; L3 0/94; A6a 40/40; E4 false-flag 10/130; replay_checker E2 L3 flags 47 -> 47.
 - Replay command: `PYTHONPATH=$PWD:$PWD/app/backend python3.13 -m eval.replay_sheet --rows`.
 
 ---
