@@ -1380,7 +1380,7 @@ def pack_checked(db: Session, tenant_id, pack_id) -> bool:
             return False
     # T-201 item 5: evidence deleted while the check ran must not leave the pack `ready` (the gate would block it anyway).
     allowed, reasons = export_check(db, tenant_id, pack_id)
-    return not (gate.reason_codes(reasons) & {"evidence_removed", "claims_blocked", "over_limit", "not_checked", "missing_draft"})
+    return not (gate.reason_codes(reasons) & gate.BLOCKING_CODES)
 
 
 def claimcheck_handler(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple[int, int]:

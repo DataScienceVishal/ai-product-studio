@@ -19,6 +19,9 @@ PACK_STATES_BEFORE_CONFIRM = frozenset({"uploaded", "extracting", "review"})
 # Allow-list (fail closed): export is legitimate only from these states. A new, misspelt or unknown status blocks.
 PACK_STATES_EXPORTABLE = frozenset({"ready", "signed", "exported"})
 
+# Gate reasons that mean the answers themselves must change (not a missing sign-off): a pack with one of these is not `ready`.
+BLOCKING_CODES = frozenset({"evidence_removed", "bad_citation", "claims_blocked", "over_limit", "not_checked", "missing_draft"})
+
 from . import cite as _cite
 
 

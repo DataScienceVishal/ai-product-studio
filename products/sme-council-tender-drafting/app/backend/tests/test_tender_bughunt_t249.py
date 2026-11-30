@@ -62,7 +62,7 @@ def test_l1_max_id_citation_is_saved(client, app):
 
 def test_l1_oversize_citation_blocks_signoff_and_export(client, app):
     """T-256 C1: a pack whose opinion sentence cites [E-2147483648] must not be signed off or exported (fail closed)."""
-    from .test_tender_claimcheck import Judge, check_now, honest
+    from .test_tender_claimcheck import Judge, check_now, honest, pack_status
     from .test_tender_draft import draft_now
     from .test_tender_review import SIGN
     pid, rid = confirmed_pack(client, app)
@@ -71,7 +71,7 @@ def test_l1_oversize_citation_blocks_signoff_and_export(client, app):
     assert client.put(f"/api/requirements/{rid}/draft", json={"text": text}).status_code == 201
     check_now(client, app, pid, Judge(lambda d, p: [c for c in honest(d, p) if "friendly" not in c["span"]]))
     assert any(x.startswith("bad_citation") for x in client.get(f"/api/packs/{pid}/export-check").json()["reasons"])
-    # claimcheck.py:1383 (pack_checked) does not list bad_citation, so the status may read ready; sign-off and export still block
+    assert pack_status(client, pid) != "ready"
     assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 409
     assert client.get(f"/api/packs/{pid}/export").status_code == 409
 

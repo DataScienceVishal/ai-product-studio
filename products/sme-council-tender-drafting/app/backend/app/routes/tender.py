@@ -365,7 +365,7 @@ def add_requirement(pack_id: uuid.UUID, request: Request, body: RequirementIn, m
 
 
 @router.patch("/requirements/{req_id}")
-def edit_requirement(req_id: uuid.UUID, body: RequirementPatch, me: Current = Depends(current), db: Session = Depends(get_db)):
+def edit_requirement(req_id: uuid.UUID, request: Request, body: RequirementPatch, me: Current = Depends(current), db: Session = Depends(get_db)):
     """The model's original item stays in model_json; the row keeps origin=model and records who edited it."""
     r = get_scoped(db, Requirement, me.tenant.id, req_id, "requirement")
     get_scoped(db, TenderPack, me.tenant.id, r.pack_id, "tender pack")
@@ -373,6 +373,13 @@ def edit_requirement(req_id: uuid.UUID, body: RequirementPatch, me: Current = De
     if pack.status in ("signed", "exported"):
         raise AppError(409, "pack_locked", "This pack is already signed off.")
     changes = body.model_dump(exclude_unset=True)
+    db.refresh(r)  # the pack lock is held: read the row's committed status
+    if r.status == "removed" and changes.get("status") in ("proposed", "confirmed") and db.scalar(
+            select(func.count()).select_from(Requirement).where(Requirement.tenant_id == me.tenant.id, Requirement.pack_id == r.pack_id,
+                                                                Requirement.status != "removed")) \
+            >= request.app.state.settings.tender_max_requirements_per_pack:
+        db.rollback()
+        raise AppError(409, "requirement_limit", "This pack has reached the limit on checklist items. Remove items you don't need.")
     for k, v in changes.items():
         if v is None and k in ("text", "kind", "status", "pass_fail", "ref"):
             raise AppError(422, "invalid_input", f"{k} cannot be empty.")
@@ -546,8 +553,8 @@ def queue_check(pack_id: uuid.UUID, request: Request, me: Current = Depends(ai_a
 
 @router.get("/packs/{pack_id}/export-check")
 def export_check(pack_id: uuid.UUID, request: Request, me: Current = Depends(current), db: Session = Depends(get_db)):
-    _rate(request, me, "export_check")
     """The gate's verdict for the pack as it is now. The export route calls the same function on the server."""
+    _rate(request, me, "export_check")
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     allowed, reasons = _check.export_check(db, me.tenant.id, pack_id)
     return {"allowed": allowed, "reasons": reasons}

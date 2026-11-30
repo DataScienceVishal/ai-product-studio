@@ -205,3 +205,19 @@ def test_short_question_is_not_flagged_text_truncated(client, app):
     client.post(f"/api/packs/{pid}/extract")
     run(app)
     assert not any("text_truncated" in r["flags"] for r in client.get(f"/api/packs/{pid}/requirements").json()["requirements"])
+
+
+def test_unremoving_a_requirement_respects_the_cap(client, other, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 1)
+    pid = make_pack(client)
+    first = client.post(f"/api/packs/{pid}/requirements", json=req(1)).json()["id"]
+    assert client.patch(f"/api/requirements/{first}", json={"status": "removed"}).status_code == 200
+    assert client.post(f"/api/packs/{pid}/requirements", json=req(2)).status_code == 201   # fills the slot
+    for status in ("proposed", "confirmed"):
+        r = client.patch(f"/api/requirements/{first}", json={"status": status})
+        assert r.status_code == 409 and r.json()["error"] == "requirement_limit"
+    assert client.patch(f"/api/requirements/{first}", json={"text": "edit a removed row"}).status_code == 200  # not an un-remove
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
+    assert client.patch(f"/api/requirements/{first}", json={"status": "proposed"}).status_code == 200
+    op = make_pack(other)   # other tenant unaffected
+    assert other.post(f"/api/packs/{op}/requirements", json=req(1)).status_code == 201
