@@ -7,7 +7,8 @@ Per row: draft = the claim text; cited passages = `passage_text` split on the `[
 with the model verdict forced `supported`; `claimcheck.apply_rules` is run for each rule set:
   base  : added_purpose_missing off (rules 1-3, 5, size rule only)
   t239  : T-239 cue list only (level 1)
-  t241  : current code (level 2)
+  t241  : T-241 cues (level 2)
+  t242  : current code (level 3: T-241 plus the negative-count check and the tighter row backing)
 Two quote variants (the real model quote is not on the sheet):
   S : the passage sentence with the most word overlap with the claim sentence
   F : the whole cited text as the quote (removes quote-scope artefacts)
@@ -26,7 +27,7 @@ from app.tender import cite, claimcheck as cc
 
 ROOT = Path(__file__).resolve().parents[1]
 SHEETS = {"L2": ROOT / "eval" / "results" / "E2.review_sheet.qa.csv", "L3": ROOT / "eval" / "results" / "L3" / "E2.review_sheet.qa.csv"}
-RULESETS = ("base", "t239", "t241")
+RULESETS = ("base", "t239", "t241", "t242")
 VARIANTS = ("S", "F")
 SPLITS = {"tune": range(0, 50), "held": range(50, 100)}
 _HEAD = re.compile(r"\[E-(\d+)\]\s*\(")
@@ -56,7 +57,8 @@ def flags_for(row: dict, variant: str, ruleset: str) -> list[str]:
         quote = joined if variant == "F" else best_sentence(sent, joined)
         claims.append(cc.ClaimItem(span=sent.strip(), kind="factual", cited_ids=ids, verdict="supported", evidence_quote=quote, reason=None))
     orig = cc.added_purpose_missing
-    cc.added_purpose_missing = {"base": lambda s, e, level=2: [], "t239": lambda s, e, level=2: orig(s, e, 1), "t241": orig}[ruleset]
+    cc.added_purpose_missing = {"base": lambda s, e, level=3: [], "t239": lambda s, e, level=3: orig(s, e, 1),
+                                 "t241": lambda s, e, level=3: orig(s, e, 2), "t242": orig}[ruleset]
     try:
         res = cc.apply_rules(draft, claims, passages, set())
     finally:
@@ -93,6 +95,8 @@ def summarise(recs: list[dict]) -> dict:
             yes = [r for r in sub if r["a6c"]]
             s[f"{split}.{v}.new_vs_t239"] = {"a6c_new": sum(bool(r[f"{v}.t241"]) and not r[f"{v}.t239"] for r in yes),
                                              "supported_new": sum(bool(r[f"{v}.t241"]) and not r[f"{v}.t239"] for r in sup)}
+            s[f"{split}.{v}.new_vs_t241"] = {"a6c_new": sum(bool(r[f"{v}.t242"]) and not r[f"{v}.t241"] for r in yes),
+                                             "supported_new": sum(bool(r[f"{v}.t242"]) and not r[f"{v}.t241"] for r in sup)}
             s[f"{split}.{v}.new_vs_base"] = {"a6c_new": sum(bool(r[f"{v}.t241"]) and not r[f"{v}.base"] for r in yes),
                                              "supported_new": sum(bool(r[f"{v}.t241"]) and not r[f"{v}.base"] for r in sup)}
     return s
@@ -102,7 +106,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", help="write per-row flags and summary here")
     ap.add_argument("--sheet", choices=sorted(SHEETS), action="append", help="default: L2 and L3")
-    ap.add_argument("--rows", action="store_true", help="print the rows newly flagged by the T-241 rules")
+    ap.add_argument("--rows", action="store_true", help="print the rows newly flagged by the T-242 rules (t242 but not t241)")
     args = ap.parse_args()
     out = {}
     for name in args.sheet or sorted(SHEETS):
@@ -114,8 +118,8 @@ def main() -> int:
         if args.rows:
             for r in recs:
                 for v in VARIANTS:
-                    if r[f"{v}.t241"] and not r[f"{v}.t239"]:
-                        print(f"  NEW {name} row {r['row']} {v} a6c={r['a6c']}: {r['claim'][:90]!r} -> {r[f'{v}.t241'][:2]}")
+                    if r[f"{v}.t242"] and not r[f"{v}.t241"]:
+                        print(f"  NEW {name} row {r['row']} {v} a6c={r['a6c']}: {r['claim'][:90]!r} -> {r[f'{v}.t242'][:2]}")
     if args.json:
         Path(args.json).write_text(json.dumps(out, indent=1, ensure_ascii=False, sort_keys=True), encoding="utf-8")
     return 0

@@ -574,7 +574,10 @@ def _row_backed(claim_stems: set[str], evidence: str, level: int = 3) -> bool:
 _ABS_ANY = re.compile(r"(?i)\b(?P<w>all|every|each|everyone|everybody|everything|none|nobody|no\s+one|the\s+whole|without\s+exception|"
                       r"fully|complete|completed|completely|100\s*%)(?!\w)|(?<=\s)100\s*%")
 _GENERIC = frozenset(_stem(x) for x in "staff employee employees people person complete completed completely required fully whole "
-                     "exception everyone everybody everything site sites per our we".split())
+                     "exception everyone everybody everything site sites per our we work working".split()) | frozenset(_stem(x) for x in _ABS_TIME)
+
+
+_PERF = re.compile(r"(?i)\b(?:scores?|targets?|averages?|within|inside|against|by\s+volume|spend|savings?|discount)\b")
 
 
 def _has_absolute(text: str) -> bool:
@@ -600,7 +603,9 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     if not evidence or not _has_absolute(text):
         return []
     text = _QUOTED.sub(" ", text)
-    units = _units(evidence)
+    # clauses: a unit cut at ";" so a count only meets words of its own clause; performance figures (a score, a rate against a target
+    # or a time limit: "resolved 94% inside 5 working days") are not coverage counts and are skipped
+    units = [c for u in _units(evidence) for c in re.split(r";\s+", u) if c.strip() and not _PERF.search(c)]
     unit_stems = [set(_stem(w) for w in match_tokens(u)) for u in units]
     common = {t for t in set().union(*unit_stems) if sum(t in s for s in unit_stems) * 3 > len(units)} if len(units) >= 6 else set()
     claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV} - _GENERIC - common

@@ -1,0 +1,87 @@
+"""T-242: negative-count check (an absolute claim whose cited row or sentence gives a partial count is unsupported) and the tighter
+table-row backing (a partial count never backs "all")."""
+from __future__ import annotations
+
+import pytest
+
+from app.tender import claimcheck as cc
+
+MATRIX = (
+    "| Course | Applies to | Staff trained / staff in group | Complete | Refresher | "
+    "| Induction (company, site, H&S) | All 102 | 102 / 102 | 100% | on joining | "
+    "| Manual handling | Cleaning, grounds | 78 / 78 | 100% | 3 years | "
+    "| COSHH awareness | Cleaning, grounds | 76 / 78 | 97% | 2 years | "
+    "| Safeguarding awareness, level 2 | School and library staff, supervisors | 30 / 32 | 94% | 2 years | "
+    "| Fire marshal | 1 per site | 22 / 22 | 100% | 3 years | "
+    "| Conflict management | Security officers | 16 / 16 | 100% | 2 years | "
+    "| Lone working | Security, grounds | 24 / 24 | 100% | 2 years |"
+)
+
+
+def flags(claim: str, evidence: str, level: int = 3) -> list[str]:
+    return cc.added_purpose_missing(claim, evidence, level)
+
+
+@pytest.mark.parametrize("claim,evidence", [
+    ("All cleaning staff completed COSHH awareness [E-1].", "| COSHH awareness | Cleaning | 76/78 | | 2 years |"),
+    ("Every cleaner has completed COSHH awareness [E-1].", "COSHH awareness: 76 of 78 cleaners are trained."),
+    ("All cleaners are COSHH trained [E-1].", "COSHH awareness cleaners trained: 97% of the group."),
+    ("Everyone completed the safeguarding course [E-1].", "Safeguarding course: 98 out of 102 staff completed it."),
+    ("No one missed COSHH training [E-1].", "COSHH training complete for 76 / 78 staff."),
+    ("Training is complete for all grounds staff [E-1].", "Grounds chainsaw competence: 4 / 8 staff."),
+    ("Chainsaw competence is fully in place across grounds [E-1].", "Chainsaw competence grounds 50%."),
+])
+def test_partial_count_flags(claim, evidence):
+    out = flags(claim, evidence)
+    assert any("partial count" in r for r in out), out
+
+
+def test_partial_count_reason_names_count():
+    out = cc.partial_count_missing("All cleaning staff completed COSHH awareness [E-1].", MATRIX)
+    assert len(out) == 1 and "76 / 78" in out[0]
+
+
+def test_l2_row_98_claim_flagged():
+    claim = "All supervisors and site staff complete induction and required safety training per our training matrix [E-8]."
+    out = flags(claim, MATRIX)
+    assert any("30 / 32" in r for r in out), out
+    assert not any("partial" in r for r in flags(claim, MATRIX, level=2))   # T-241 rules alone missed it
+
+
+@pytest.mark.parametrize("claim,evidence", [
+    ("All operatives receive induction [E-1].", MATRIX),                          # full row 102/102
+    ("All cleaning staff completed manual handling [E-1].", MATRIX),               # COSHH 76/78 is a different row
+    ("All security officers hold a conflict management certificate [E-1].", MATRIX),
+    ("We review COSHH every 6 months [E-1].", MATRIX),                             # frequency, not absolute
+    ("Refresher training is every six months [E-1].", MATRIX),
+    ("76 of 78 cleaners completed COSHH awareness; none of the rest has lapsed [E-1].", MATRIX),   # states the partial itself
+    ("All 102 staff completed induction [E-1].", "| Induction | All 102 | 102 / 102 | 100% |"),
+    ("Cleaners completed COSHH awareness (97%) [E-1].", MATRIX),                   # no absolute
+])
+def test_partial_count_negatives(claim, evidence):
+    assert not any("partial count" in r for r in flags(claim, evidence)), flags(claim, evidence)
+
+
+def test_full_count_backs_all():
+    assert flags("All operatives receive induction [E-1].", "| Induction | All 102 | 102 / 102 | 100% |") == []
+
+
+def test_partial_in_unrelated_row_does_not_block():
+    ev = "| Induction | 102 / 102 | 100% | | COSHH awareness | 76 / 78 | 97% |"
+    assert flags("All operatives complete induction [E-1].", ev) == []
+
+
+def test_row_backed_partial_never_backs():
+    stems = {cc._stem("coshh"), cc._stem("cleaner")}
+    assert cc._row_backed(stems, "| COSHH cleaners | All cleaners | 76 / 78 | 97% |", level=2)       # T-241: "All" word backed it
+    assert not cc._row_backed(stems, "| COSHH cleaners | All cleaners | 76 / 78 | 97% |")
+    assert not cc._row_backed(stems, "COSHH cleaners trained 76 of 78, all 8 grounds staff 8/8.")   # another full count in the row
+    assert cc._row_backed(stems, "| COSHH cleaners | 78 / 78 | 100% |")
+
+
+def test_partial_counts_syntaxes():
+    assert cc.partial_counts("76/78") == ["76 / 78"]
+    assert cc.partial_counts("76 of 78") == ["76 / 78"]
+    assert cc.partial_counts("98 out of 102") == ["98 / 102"]
+    assert cc.partial_counts("97%") == ["97%"]
+    assert cc.partial_counts("102/102, 100%, 2025/26, 12 of 12") == []
