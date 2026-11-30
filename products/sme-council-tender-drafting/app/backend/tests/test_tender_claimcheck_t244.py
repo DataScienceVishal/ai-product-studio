@@ -77,8 +77,21 @@ def test_week_label_of_another_row_flagged_when_cell_absent():
     assert not cc.figures_supported(span, "Contract kick-off", WEEKS, [WEEKS])
 
 
-def test_percent_cell_still_needs_neighbour_word():
-    ev = "| Vans | Complaints | | 12 | 92% |"
+def test_percent_in_prose_still_needs_neighbour_word():
+    ev = "We run 12 vans and 13 depots; 92% of complaints closed."
     assert not cc._bare_cell(next(cc._NUM.finditer("92%")), ev)
-    span = "We resolved 92% of complaints [E-1]."
-    assert not cc.figures_supported(span, "Vans", ev, [ev])
+    assert not cc.figures_supported("We resolved 92% of staff surveys [E-1].", "We run 12 vans", ev, [ev])
+
+
+def test_percent_table_cell_backs_row_figure():
+    ev = "| Course | Staff | Complete | | Safeguarding | 30 / 32 | 94% |"
+    assert cc.figures_supported("Safeguarding is 94% complete [E-1].", "Safeguarding", ev, [ev])
+
+
+def test_bare_cell_not_for_pounds():
+    assert not cc._bare_cell(next(cc._NUM.finditer("£5")), "| Cover | £5 |")
+
+
+def test_function_words_skipped_for_neighbour():
+    p = "Suppliers are paid within 30 days. 95% of suppliers are local."
+    assert cc.figures_supported("Suppliers are paid within 30 days and 95% are local suppliers [E-1].", "paid within 30 days", p, [p])

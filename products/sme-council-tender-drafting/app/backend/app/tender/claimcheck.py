@@ -193,16 +193,23 @@ def _missing_in_context(span: str, quote: str, scope: str) -> bool:
     """T-244: each span figure that the quote lacks must keep a neighbouring word in the row or sentence (the same rule as rule 6,
     `_num_in_context`): "12 vans" is backed by "12 vans" or "vans: 12", not by an unrelated 12 or 92% in the same row, and "closed
     40 cases" is not backed by "40 opened, 38 closed"."""
-    s = strip_marks(span)
-    return all(figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _num_in_context(s, m, scope) for m in _NUM.finditer(s))
+    s = _FUNC.sub(" ", strip_marks(span))
+    sc = _FUNC.sub(" ", scope)
+    return all(figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _num_in_context(s, m, sc) for m in _NUM.finditer(s))
+
+
+# words skipped when finding the neighbour of a figure ("95% are local suppliers" and "95% of suppliers are local" share "suppliers")
+_FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
 
 
 def _bare_cell(m: re.Match, scope: str) -> bool:
-    """A plain number that is a whole table cell of the scope ("-6 | Contract kick-off ...": a table row is cut at "| |", so its first cell has no leading pipe): its
-    neighbours are cells, not words, so there is no neighbour word to match. Percentages and pound figures never qualify."""
-    if m.group(1) or m.group(3):
+    """A number or percentage that is a whole table cell of the scope ("-6 | Contract kick-off ...": a table row is cut at "| |", so
+    its first cell has no leading pipe; "... | 30 / 32 | 94% | 2 years"): its neighbours are cells, not words (the column header
+    names it), so there is no neighbour word to match. Pound figures never qualify, and a figure in prose is not a cell."""
+    if m.group(1):
         return False
-    return re.search(rf"(?:^|\|)\s*[-\u2212\u2013]?\s*{re.escape(m.group(2))}\s*(?=\|)", scope) is not None
+    pct = r"\s*%" if m.group(3) else ""
+    return re.search(rf"(?:^|\|)\s*[-\u2212\u2013]?\s*{re.escape(m.group(2))}{pct}\s*(?=\||$)", scope) is not None
 
 
 _NUM_WORD = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
