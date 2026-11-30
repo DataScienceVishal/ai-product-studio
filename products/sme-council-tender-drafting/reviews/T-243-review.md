@@ -135,3 +135,29 @@ conservative way to fail. Add the three rows to `test_review_slips_flagged`.
 - N2. Rule 6 skips the neighbour test for a scaled £ figure: an uncovered "public liability cover is £10m" passes when
   the scope says "Employers' liability £10m; public liability £5m". The scope is limited to the quote and its
   row/sentence, so this is low risk. A neighbour test on the scaled text would close it.
+
+---
+
+# Re-review 2: commit ea46cff (2026-11-30)
+
+Pytest NOT run (the full suite is using the shared Postgres). The diff is the one condition: `_derived_pct` now requires
+a or b to be a bare number in the quote. Re-ran `rr.py`, `e2e.py` and `e2e2.py` (branch vs `origin/main`, side by side).
+
+## Verdict: PASS
+
+- R1 closed: the three coincidental-% slips (12/13 = 92%, 5/7 = 71%, 20/2010 = 1%) are flagged, the same as main.
+- Still flagged as on main: all seven earlier slips (C1, C2, S1), the altered-numerator and altered-count probes, and
+  both `apply_rules` slip cases (`unsupported`).
+- Targets still supported: £10m vs £10,000,000, "94% (35)", "69 of 97 (71%". Rule 6 with a verbatim "£10m" returns
+  [supported] end to end; "£10m" against "£10k" or "£10" is flagged.
+- The expected cost, as agreed: "resolved 95%" quoted alone for a claimed "35 of 37" is flagged again (conservative).
+
+## Residual risk (follow-up task, not blocking)
+- The quote holds one of the pair AND a coincidental %: "We have 13 vans and 12 depots" with quote "we have 12 vans and
+  resolved 92% of complaints" and passage "12 vans and 13 depots ... 92%" -> supported (main: flagged). In random trials,
+  with the quote holding one of the counts, a random % is excused 3.8% (3 counts) and 5.5% (4 counts) of the time. On top
+  of that the altered figure must also appear in the same sentence, so this is narrow.
+- N1 from the first re-review stands ("closed 40 cases" vs "40 opened, 38 closed").
+- Both come from the T-235 fallback accepting any figure in the same sentence whatever it refers to. One follow-up
+  closes both: when the fallback runs, require `_num_in_context` (same neighbour word) for each span figure missing
+  from the quote. The quote's "12 vans" against the claimed "13 vans" would then also be caught. Recommend a board task.
