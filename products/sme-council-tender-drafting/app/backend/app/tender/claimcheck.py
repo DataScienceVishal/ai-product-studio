@@ -1404,7 +1404,8 @@ def check_payload(draft_text: str, passages: dict[int, str]) -> dict:
 
 
 def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, passages: dict[int, str], *, provider,
-                sessions: sessionmaker, before_call=None, allow_double_cap: bool = False) -> tuple[list[CheckedClaim], int, int]:
+                sessions: sessionmaker, before_call=None, allow_double_cap: bool = False,
+                pack_id=None) -> tuple[list[CheckedClaim], int, int]:
     """Check one draft. Returns (claims, input_tokens, output_tokens). No model call when the draft cites nothing and
     holds no facts (a gap marker draft): the rules alone decide. `allow_double_cap` is for the eval harness only (the app
     never passes it: a truncated check fails there, R3)."""
@@ -1415,7 +1416,7 @@ def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, pa
     if not needs_model:
         return apply_rules(draft_text, [], available, outside), 0, 0
     res = run_task(CLAIMCHECK_SPEC, check_payload(draft_text, available), tenant_id, budget, provider=provider,
-                   sessions=sessions, before_call=before_call, allow_double_cap=allow_double_cap)
+                   sessions=sessions, before_call=before_call, allow_double_cap=allow_double_cap, pack_id=pack_id)
     return apply_rules(draft_text, list(res.output.claims), available, outside), res.input_tokens, res.output_tokens
 
 
@@ -1483,7 +1484,7 @@ def claimcheck_handler(sessions: sessionmaker, task: AITask, heartbeat, provider
                 passages = live_passages(db, task.tenant_id, ids, limits)
                 db.rollback()
             claims, a, b = check_draft(body, retrieved, task.tenant_id, budget, passages, provider=provider,
-                                       sessions=sessions, before_call=heartbeat)
+                                       sessions=sessions, before_call=heartbeat, pack_id=task.pack_id)
             tin, tout = tin + a, tout + b
             with sessions() as db:
                 status = db.scalar(select(TenderPack.status).where(
