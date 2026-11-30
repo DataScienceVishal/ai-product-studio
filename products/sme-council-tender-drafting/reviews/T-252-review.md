@@ -82,3 +82,48 @@ Probe harness: `apply_rules(draft, claims, PASSAGES, set())` and `blocking(out)`
 
 ## Verdict
 **CHANGES.** Fix findings 1, 2 and 3 (tighten the label and scaffolding exemptions to heading shape tied to a gap marker, and make the repeat exemption truly verbatim), and add the probe drafts above as must-block tests. Then re-run the targeted tests and the replay.
+
+---
+
+## Re-review (head 03ca4ea4)
+
+**Verdict: CHANGES** (one narrow remaining bypass)
+
+Targeted tests on 03ca4ea4: `pytest -q -o addopts="" tests/test_tender_claimcheck*.py` gives **510 passed, 2 xfailed**. I did not re-run the full suite. The maker reports 2415 passed, 1 skipped, 2 xfailed.
+
+Probe harness: the same as round 1 (`STAFF` plus a supported claim `S`, and `G = "\n- [NEEDS FIRM INPUT: x]"`).
+
+### Round-1 findings, now closed
+| Probe | Result |
+|---|---|
+| F1 `"Our promise:\nEmergency response in one hour, every day, at no extra cost:"` | blocking=True (unchecked) |
+| F1 `"We refund every invoice if late;:"` | blocking=True |
+| F1 `"Response: one hour, free:"` | blocking=True |
+| F2 `"Our engineers attend emergencies inside sixty minutes\n***"` | blocking=True |
+| F2 `"Emergency attendance is one hour at zero cost\n[NEEDS FIRM INPUT: x]"` | blocking=True |
+| F2 `"Callouts cost nothing and arrive inside one hour\n-"` | blocking=True |
+| F2 `"we refund late invoices in full\n[NEEDS FIRM INPUT: x]"` | blocking=True |
+| F3 the BICSc tiny-span draft (claim span `"BICSc standards"`) | blocking=True (the commitment sentence is unchecked) |
+
+### New adversarial variants
+| Probe | Result | Note |
+|---|---|---|
+| 6-word title-case heading + gap bullet: `"Emergency Attendance Inside Sixty Minutes Gratis" + G` | blocking=True | `_CAPS_RUN` backstop |
+| Whole-sentence repeat, same markers: `STAFF\n\nSTAFF` | blocking=False | correct |
+| Repeat of the tiny-span sentence with an extra clause: `"Our staff are trained to BICSc standards and work free of charge [E-1]."` | blocking=True | correct |
+| Repeat with different markers | blocking=True | correct |
+| Real scaffolding: `"Gaps / points needing your input\n- [NEEDS FIRM INPUT: shift patterns]"` and `"Contract value:  [E-1]"` | blocking=False | correct |
+| **R1.** Lower-case prose heading with a gap word + gap bullet: `"callout charges are zero, nothing missing" + G` | **blocking=False** | bypass |
+| **R1.** `"attendance inside sixty minutes, zero gaps" + G` | **blocking=False** | bypass |
+| **R1.** `"refunds paid on missing details" + G` | **blocking=False** | bypass |
+| R2. 3- to 4-word colon label: `"Callouts cost nothing:"` | blocking=False | residual |
+| R2. `"Attendance inside sixty minutes:"` | blocking=False | residual |
+
+### Blocking finding R1: the gap-word branch makes the heading exemption a word allow-list
+- **Where:** `_not_a_statement`, the `shaped = ... or bool({w.casefold() for w in words} & _GAP_WORDS)` branch.
+- **Problem:** any lower-case line of at most 6 words that holds one of "missing", "gaps", "details", "points", "required" and so on, placed above a gap bullet, is exempt. That holds even with a mid-line comma and a factual commitment ("callout charges are zero"). Lower-case words are not a caps run, so nothing else catches it.
+- **Fix:** exempt a line through the gap-word branch only when every word is a gap word or a small connector, plus a short fixed set of scaffolding words (your, firm, needing, our, and "/" separators). That keeps "Gaps / points needing your input". Alternatively, reject any line with internal `,` or `;`, and require a gap word as the first word.
+- **Tests:** add the three drafts above as must-block tests.
+
+### Non-blocking R2: short colon labels
+"Callouts cost nothing:" and "Attendance inside sixty minutes:" are exempt. A line of 4 words or fewer that ends in a colon and has nothing after it reads as a label and carries little commitment. Accept this as a residual risk, or exempt a colon label only when a marker or a following line comes after it. Record it with the suggestion-4 follow-up (a commitment clause inside a covered sentence).
