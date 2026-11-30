@@ -136,8 +136,18 @@ def test_not_met_against_a_passage_without_it_is_still_flagged():
 
 
 def test_the_trigger_regex_is_linear_on_long_whitespace():
+    """T-241: a ratio test, not a wall-clock bound (the 0.5 s bound flaked on a loaded machine). Four times the input must cost
+    well under sixteen times the time (linear is about 4x, quadratic about 16x); best of three runs per size."""
     import time
-    span = "If the target" + " " * 20000 + "x"
-    t0 = time.perf_counter()
-    cc.added_purpose_missing(span, "target")
-    assert time.perf_counter() - t0 < 0.5
+
+    def best(n):
+        span = "If the target" + " " * n + "x"
+        runs = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            cc.added_purpose_missing(span, "target")
+            runs.append(time.perf_counter() - t0)
+        return min(runs)
+    small, big = best(10000), best(40000)
+    assert big < 5.0
+    assert big < 10 * max(small, 0.002)

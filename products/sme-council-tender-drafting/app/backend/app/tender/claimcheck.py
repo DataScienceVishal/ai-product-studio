@@ -520,12 +520,24 @@ def _near_positive(toks: list[str], anchor: str | None, k: int = 10) -> bool:
     return any(t == anchor and pos & set(toks[max(0, i - k):i + k + 1]) for i, t in enumerate(toks))
 
 
+def _complete_marks(toks: list[str]) -> list[str]:
+    """A full count in the evidence ("16 of 16", "102/102", "100%") says "all": put an `all` token beside it."""
+    out = []
+    for i, t in enumerate(toks):
+        out.append(t)
+        if (t == "100" and toks[i + 1:i + 2] == ["%"]) or (t.isdigit() and toks[i + 1:i + 3] == ["of", t]) or \
+                (t.isdigit() and toks[i + 1:i + 2] == ["/"] and toks[i + 2:i + 3] == [t]):
+            out.append("all")
+    return out
+
+
 def absolute_missing(text: str, toks: list[str]) -> list[str]:
     """T-241: an absolute in the claim (all, every, each, always, never, none, no one, no <noun> is ...) with no equivalent in the
     cited passages. Quoted phrases of the claim are ignored; "at all", "after all", "each January", "every 6 months" are not
     absolutes. Positive absolutes need an equivalent word within 10 words of the claim's noun in the evidence (or anywhere, for
     "always"); negative absolutes need a negator within 8 words of the noun (or "never" / "none" / "no one" anywhere)."""
     text = _QUOTED.sub(" ", text)
+    toks = _complete_marks(toks)
     out = []
     for m in _ABS.finditer(text):
         w = re.sub(r"\s+", " ", m.group("w").casefold())
