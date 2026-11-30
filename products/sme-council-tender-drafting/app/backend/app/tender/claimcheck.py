@@ -190,26 +190,75 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
 
 
 def _missing_in_context(span: str, quote: str, scope: str) -> bool:
-    """T-244: each span figure that the quote lacks must keep a neighbouring word in the row or sentence (the same rule as rule 6,
-    `_num_in_context`): "12 vans" is backed by "12 vans" or "vans: 12", not by an unrelated 12 or 92% in the same row, and "closed
-    40 cases" is not backed by "40 opened, 38 closed"."""
-    s = _FUNC.sub(" ", strip_marks(span))
-    sc = _FUNC.sub(" ", scope)
-    return all(figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _num_in_context(s, m, sc) for m in _NUM.finditer(s))
+    """T-244: each span figure that the quote lacks must keep a neighbouring word in the row or sentence: "12 vans" is backed by
+    "12 vans" (or "12 electric vans": up to two words after, or before, the figure count, stopping at the next figure or cell), not
+    by an unrelated 12 or 92% in the same row; "closed 40 cases" is not backed by "40 opened, 38 closed". A word on the other side
+    of the figure also counts ("94% resolved" for "resolved 94%") unless that word sits next to another figure ("12 vans and 13
+    depots" does not back "13 vans"). Units are normalised (pa, per annum, a year, annually; fell, down, decreased, reduced) and
+    words are stemmed. A scope figure with no word beside it (an isolated cell or count) backs any claim figure of its value. A figure that is a year, a whole table cell or part of an n / m count cell needs no neighbour; "vans: 12" for
+    "12 vans" is not matched (known limit, reviews/T-244-replay.md)."""
+    s = _norm_words(strip_marks(span))
+    sc = _norm_words(scope)
+    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2)) for m2 in _NUM.finditer(sc)]
+    for m in _NUM.finditer(s):
+        if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m):
+            continue
+        cl, cr, clc = _near_words(s, m)
+        if not (cl or cr):
+            continue
+        key = _fig_key(s, m)
+        if not any(k == key and (not (sl or sr) or (cr & sr) or (cl & sl) or (cr & sl if not slc else False) or (cl & sr if not clc else False))
+                   for m2, k, (sl, sr, slc) in scope_figs):
+            return False
+    return True
 
 
-# words skipped when finding the neighbour of a figure ("95% are local suppliers" and "95% of suppliers are local" share "suppliers")
+def _is_year(text: str, m: re.Match) -> bool:
+    """A four-digit year, or the 26 of 2025/26: distinctive enough that a neighbour word adds nothing."""
+    if m.group(1) or m.group(3):
+        return False
+    return bool(re.fullmatch(r"(?:19|20)\d\d", m.group(2))) or bool(re.search(r"(?:19|20)\d\d\s*/\s*$", text[:m.start()]))
+
+
 _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
+_UNIT_NORM = ((re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
+              (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
+              (re.compile(r"(?i)\b(?:rose|up|increased?|grew|higher)\b"), " up "))
+
+
+def _norm_words(text: str) -> str:
+    for rx, rep in _UNIT_NORM:
+        text = rx.sub(rep, text)
+    return _FUNC.sub(" ", text)
+
+
+def _fig_key(text: str, m: re.Match) -> tuple[str, str, str]:
+    return next(iter(fact_tokens(_fig_text(text, m))[0]), ("", "", ""))
+
+
+def _near_words(text: str, m: re.Match, k: int = 2) -> tuple[set[str], set[str], bool]:
+    """Stems of up to k words before and after the figure of `m`, not crossing another figure, a table cell or a sentence end; and
+    whether the words before it are cut by another figure (they then belong to that figure)."""
+    sep = r"(\||[.;:!?](?:\s|$)|\d)"
+    after = re.split(sep, text[m.end():], maxsplit=1)[0]
+    parts = re.split(sep, text[:m.start()])
+    before, cut = parts[-1], len(parts) > 1 and parts[-2].isdigit()
+    w = lambda t: [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", t)]  # noqa: E731
+    return set(w(before)[-k:]), set(w(after)[:k]), cut
 
 
 def _bare_cell(m: re.Match, scope: str) -> bool:
     """A number or percentage that is a whole table cell of the scope ("-6 | Contract kick-off ...": a table row is cut at "| |", so
-    its first cell has no leading pipe; "... | 30 / 32 | 94% | 2 years"): its neighbours are cells, not words (the column header
-    names it), so there is no neighbour word to match. Pound figures never qualify, and a figure in prose is not a cell."""
+    its first cell has no leading pipe; "... | 30 / 32 | 94% | 2 years"), or a figure of an n / m or n of m count cell ("| 78 / 78 |"):
+    its neighbours are cells, not words (the column header names it), so there is no neighbour word to match. Pound figures never
+    qualify, and a figure in prose is not a cell."""
     if m.group(1):
         return False
+    d = re.escape(m.group(2))
     pct = r"\s*%" if m.group(3) else ""
-    return re.search(rf"(?:^|\|)\s*[-\u2212\u2013]?\s*{re.escape(m.group(2))}{pct}\s*(?=\||$)", scope) is not None
+    if re.search(rf"(?:^|\|)\s*[-\u2212\u2013]?\s*{d}{pct}\s*(?=\||$)", scope):
+        return True
+    return not pct and re.search(rf"(?:^|\|)\s*(?:{d}\s*(?:/|of|out\s+of)\s*\d+|\d+\s*(?:/|of|out\s+of)\s*{d})\s*(?=\||$)", scope) is not None
 
 
 _NUM_WORD = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
@@ -734,16 +783,16 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     conjuncts = re.split(r"\band\b|\bbut\b|\bwhile\b|[,;]", text)
     carrying = [x for x in conjuncts if _has_absolute(x)] or [text]
     anchor = set().union(*(set(_content_stems(c)) for c in carrying)) & claim_stems or claim_stems
-    scored = [((len(anchor & ts), len(claim_stems & ts)), unit, ts) for unit, ts in zip(units, unit_stems) if anchor & ts]
-    best = max((n for n, _, _ in scored), default=(0, 0))
+    scored = [(k, (len(anchor & ts), len(claim_stems & ts)), unit, ts) for k, (unit, ts) in enumerate(zip(units, unit_stems)) if anchor & ts]
+    best = max((n for _, n, _, _ in scored), default=(0, 0))
     out = []
-    for n, unit, ts in scored:
+    for k, n, unit, ts in scored:
         if n != best:
             continue
         counts = partial_counts(unit)
         if any(set(re.findall(r"\d+(?:\.\d+)?", c)) <= claim_nums for c in counts):
             continue   # the claim states the partial count itself
-        if counts and _full_sibling(claim_stems, unit, evidence_clauses=[c for _, c in raw if _ == origin[units.index(unit)]]):
+        if counts and _full_sibling(claim_stems, unit, evidence_clauses=[c for o, c in raw if o == origin[k]]):
             continue   # T-244: the partial count is about something else; a sibling clause gives a full count for the claim's predicate
         out.extend(f"{PARTIAL_PREFIX}{c} ({', '.join(sorted(claim_stems & ts))})" for c in counts)
     return out[:1]

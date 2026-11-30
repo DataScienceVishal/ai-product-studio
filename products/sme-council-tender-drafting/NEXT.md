@@ -3,6 +3,7 @@
 - Done: figure fallback needs the same neighbour word for each claim figure the quote lacks (`_missing_in_context`; bare table-cell numbers exempt); partial-count full-count sibling clause (`_full_sibling`; "1 of 3 bin complaints escalated; all 3 resolved" backs "All complaints were resolved within 5 days"; the cause was the `within` clause being dropped by the performance skip, not the cue); strict xfail for "Our fleet is all electric and Euro 6". Tests: tests/test_tender_claimcheck_t244.py. EVAL.md amendment; reviews/T-244-replay.md.
 - Suite on final tree: 2138 passed, 1 skipped, 1 xfailed, 0 failed.
 - Replay: L2 A6c 15/28 unchanged, 0 new flags L2/L3, A6a 40/40, E4 10/130, E2 L3 47 unchanged. replay_sheet cannot see the figure rule; see the replay report for limits.
+- B1 (review) fixed: count cells, unit synonyms, stems, two-word window, cross-direction, years; real-quote fallback replay eval/replay_fallback.py: 47 -> 11 of 484 (paraphrase cost logged). Not zero.
 - Residual: "All bin complaints were resolved" still flagged; "vans: 12" vs "12 vans" order flags; an unrelated shared verb ("run 12") still passes. Needs reviewer.
 
 ---
@@ -29,6 +30,7 @@
 - Done: `claimcheck.partial_counts` / `partial_count_missing` / `_has_absolute`; cue level 3 (default) in `added_purpose_missing` and `absolute_missing`; `_row_backed(level)` ignores units with a partial count. Level 2 = T-241 behaviour (for before/after). Tests: tests/test_tender_claimcheck_t242.py (positives in 4 count syntaxes, negatives, row-backing regression). `eval/score_probes.py` (new: `--ruleset t241|t242`, `--json`, `--probes`; run only on a synthetic file so far, NOT on eval/probes). `eval/replay_sheet.py` gained rule set `t242`.
 - Suite on final tree: 2138 passed, 1 skipped, 1 xfailed, 0 failed.
 - Replay: L2 A6c rules alone 14/28 -> 15/28 (row 98 caught), 0 new flags on 72 L2 and 94 L3 qa-supported rows, A6a 40/40, E4 false-flag 10/130 (0.0769). In-sample. Report: reviews/T-242-replay.md; EVAL.md amendment added (next freeze only).
+- B1 (review) fixed: count cells, unit synonyms, stems, two-word window, cross-direction, years; real-quote fallback replay eval/replay_fallback.py: 47 -> 11 of 484 (paraphrase cost logged). Not zero.
 - Residual: counts only as n/m, n of m, n out of m, %; clauses with score/target/within/inside are skipped; shared-word match is lexical (row 98 is caught via "supervisors", not the COSHH row).
 - Verify: fresh Postgres 16 (role studio/studio), python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`; replay `PYTHONPATH=$PWD:$PWD/app/backend python3.13 -m eval.replay_sheet --rows`.
 
@@ -47,6 +49,7 @@
 - New rule 3b in `app/backend/app/tender/claimcheck.py` (`added_purpose_missing`): a clause that adds a purpose ("to comply with X", "in order to", "so that", "to ensure" ...), mechanism ("feed into"), trigger ("if a target is missed"), judgement ("can rely on", "key risks") or passive review ("incidents are reviewed") is `unsupported` when its words are in no cited passage. Prompt, SHAs, other rules, `eval/results/**`, ledger, budget untouched.
 - Probe of the 6 L3 E2 A6c failures (qa rows 10, 11, 33, 44, 68, 69): recorded checker caught 5 of 6 (row 44 escaped); rules alone 2 of 6 before (by a defective quote), 6 of 6 after. Tests: tests/test_tender_claimcheck_t239.py (27, incl. 17 negatives where the passage backs the cue).
 - Replay (L3, offline): A6a 40/40 before and after; E4 false-flag 10/130 (0.0769) before and after (bar 0.15); E2 flags 45 -> 47 (row 44 plus one arguable false flag, S05 Q8); 0 of 94 qa-yes rows newly flagged. The cue list is in-sample (written from the six rows). Report: reviews/T-239-replay.md; EVAL.md amendment added (next freeze; L3 results stand, recorded A6c = 6 until a new run).
+- B1 (review) fixed: count cells, unit synonyms, stems, two-word window, cross-direction, years; real-quote fallback replay eval/replay_fallback.py: 47 -> 11 of 484 (paraphrase cost logged). Not zero.
 - Residual: other purpose phrasings ("so as to", "aimed at") and cue-free interpretation are not covered; the passive cue is lexical.
 - Verify: fresh Postgres 16 (role studio/studio), python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`.
 
@@ -80,6 +83,7 @@
 
 - Done: all 8 T-232 strict xfail probes fixed and now plain tests: negation (S02, S11, S19, S26, S36), figure scoped to the quote's row/sentence (S25 route a, 3c), name-forming generic words ("British Security Services"). Also: `sentence_spans` `etc.` Act join, tests for a cite glued after "No." / "e.g.". Code: `app/backend/app/tender/claimcheck.py` only.
 - Replay (L3 recorded results, offline): A6a 40/40 -> 40/40; false-flag 8/130 (0.0615) -> 10/130 (0.0769, bar 0.15); L3 E2 flags 44 -> 45. Report: reviews/T-235-slice2-replay.md. EVAL.md amendment added (applies to the next freeze; L3 results stand). `eval/results/**`, ledger, budget untouched.
+- B1 (review) fixed: count cells, unit synonyms, stems, two-word window, cross-direction, years; real-quote fallback replay eval/replay_fallback.py: 47 -> 11 of 484 (paraphrase cost logged). Not zero.
 - Residual: a claim joining several table rows with a one-fact quote per claim is now flagged (F15 "week -5 ... week -4"); a fix would pool the quotes of claims with the same span. Negation outside the cue list and comma-split "both not certified" lists can still escape.
 - Verify: fresh Postgres 16 (role studio/studio), python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`.
 

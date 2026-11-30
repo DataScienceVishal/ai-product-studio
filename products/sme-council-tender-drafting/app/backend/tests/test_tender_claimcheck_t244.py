@@ -95,3 +95,32 @@ def test_bare_cell_not_for_pounds():
 def test_function_words_skipped_for_neighbour():
     p = "Suppliers are paid within 30 days. 95% of suppliers are local."
     assert cc.figures_supported("Suppliers are paid within 30 days and 95% are local suppliers [E-1].", "paid within 30 days", p, [p])
+
+
+# ---- review B1: true claims whose quote names the row but not the figure must pass --------------------------------------------------
+ROW = "| Manual handling | Cleaning, grounds | 78 / 78 | 100% | 3 years |"
+
+
+@pytest.mark.parametrize("span,quote,ev", [
+    ("Manual handling is 100% complete for cleaning and grounds staff (78 of 78) [E-1].", "Manual handling | Cleaning, grounds", ROW),
+    ("Manual handling: 78/78 trained, refreshed every 3 years [E-1].", "Manual handling", ROW),
+    ("The contract is worth £412,000 pa [E-1].", "Contract", "Contract: £412,000 a year; 3 years from 1 April 2022."),
+    ("The contract is worth £412,000 per annum [E-1].", "Contract", "Contract: £412,000 annually; 3 years."),
+    ("Herbicide use fell 64% [E-1].", "Herbicide use down", "Herbicide use down 64% by volume between 2022 and 2025."),
+    ("Herbicide use was reduced by 64% [E-1].", "Herbicide use", "Herbicide use down 64% by volume."),
+    ("We have 12 electric vans [E-1].", "Fleet", "Fleet: 12 vans, all electric"),
+    ("We run 12 vans [E-1].", "Fleet", "Fleet: we run 12 electric vans in total"),
+])
+def test_b1_paraphrase_still_supported(span, quote, ev):
+    assert cc.figures_supported(span, quote, ev, [ev])
+
+
+@pytest.mark.parametrize("span,quote,ev", [
+    ("Manual handling: 76 of 78 trained [E-1].", "Manual handling", ROW),               # a count the row does not hold
+    ("The contract is worth £412,000 for 2 years [E-1].", "Contract", "Contract: £412,000 a year; 3 years from 1 April 2022."),
+    ("Herbicide use fell 46% [E-1].", "Herbicide use", "Herbicide use down 64% by volume."),
+    ("We run 13 vans and 12 depots [E-1].", "Fleet", "Fleet: 12 vans and 13 depots."),     # swapped figures
+    ("We closed 40 cases [E-1].", "cases", "40 opened, 38 closed cases"),
+])
+def test_b1_real_errors_still_flagged(span, quote, ev):
+    assert not cc.figures_supported(span, quote, ev, [ev])
