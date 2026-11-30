@@ -1,3 +1,14 @@
+# T-246 STATUS (branch p/sme-council-tender-drafting/T-246; offline, no model call, no spend; NOT merged, needs reviewer)
+
+- Done: generic figure-rule fixes in `claimcheck.py` (exact decimal scales `£3.82m`/`3.8k`; spoken figures "seventy-one per cent", "three point nine per cent"; figure in a parenthesis right after the quote; a table-cell quote measured against its row for `quote too short`) and review nits S7, S8, S11, S12, S14 (S13 docstring + strict xfail). Tests: `app/backend/tests/test_tender_claimcheck_t246.py` (invented examples, positives and negatives per fix; 38 of 86 fail on main's claimcheck.py). The spent T-245 probe text and eval/probes/T-247 were not opened.
+- Replay (offline): replay_sheet, replay_checker L3 and replay_fallback are byte-identical to main (A6a 40/40, E4 10/130, E2 47, fallback 8/481, L2 A6c 15/28). The recorded data holds none of the fixed shapes, so these fixes can only be measured on a NEW sealed set. Report: reviews/T-246-replay.md; EVAL.md amendment added (next freeze only).
+- Review CHANGES C1-C3 fixed (reviews/T-246-replay.md, Review round 1): source-side years loose, parenthesis supplies only the left neighbour, dash variants in number words. Replays still identical to main.
+- Reviewer: check that no genuinely different number passes (negatives are in the test file), the parenthesis exemption (`_parens_after`, value-only match), the S7 change (sentence-start year with a word after it is now a count) and that `95%` vs `95 percent` is still a drift.
+- Suite on final tree (after review fixes): 2317 passed, 1 skipped, 0 failed, 2 xfailed.
+- Verify: Postgres 16 role studio/studio, python3.13 venv, `cd app/backend && env -u AZURE_OPENAI_ENDPOINT -u AZURE_OPENAI_API_KEY pytest -q -o addopts=""`; replays as in T-244.
+
+---
+
 # T-244 STATUS (branch p/sme-council-tender-drafting/T-244; offline, no spend)
 
 # T-245 nits: R1/R2 fixed at 170dfc2c (suite 2203/1/0/1xf, replay_fallback 8/481, E4 A6a 40/40); needs reviewer re-check then merge

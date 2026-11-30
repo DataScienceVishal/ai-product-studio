@@ -27,6 +27,7 @@ import logging
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel
@@ -78,32 +79,92 @@ def strip_marks(s: str) -> str:
 # "1-to-1", "1 to 1", "1:1", "one-to-one": a phrase for a kind of meeting, not two figures (T-245)
 _ONE_TO_ONE = re.compile(r"(?i)(?<![\d.,/:])(?:1|one)\s*(?:-\s*|\s+)to(?:\s*-|\s+)\s*(?:1|one)(?![\d:.,]*\d)|(?<![\d.,/:])1\s*:\s*1(?![\d:.,]*\d)")
 _RATIO = re.compile(r"(?i)(?<![\d.,/:])\d+\s*(?::|\s+to\s+|\s*-\s*to\s*-\s*)\s*\d+(?![\d:.,]*\d)")
+_YEAR_RANGE = re.compile(r"(?:19|20)\d\d\D+(?:19|20)\d\d")
+
+
+def _ratios(text: str) -> list[str]:
+    """Ratios of the text ("1:4", "3 to 1"); a pair of years ("2025 to 2026") is a range, not a ratio (T-246 S12)."""
+    return [m.group(0) for m in _RATIO.finditer(text) if not _YEAR_RANGE.fullmatch(m.group(0))]
+
+
+_UNIT_W = "one two three four five six seven eight nine".split()
+_TEEN_W = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS_W = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+_NUM_WORDS_VAL = {**{w: i for i, w in enumerate(_UNIT_W, 1)}, "zero": 0, "oh": 0, **{w: 10 + i for i, w in enumerate(_TEEN_W)},
+                  **{w: 20 + 10 * i for i, w in enumerate(_TENS_W)}}
+_DASH = "\\s\\-\u2010-\u2015\u2212"
+_NOT_WORD = "(?<![\\w\u2010-\u2015\u2212-])"   # a unit word after a tens word and an unread joiner is never read alone
+_NW = (rf"(?:{'|'.join(_TENS_W)})(?:[{_DASH}]+(?:{'|'.join(_UNIT_W)}))?|{'|'.join(_TEEN_W)}|{'|'.join(_UNIT_W)}|zero")
+_DIGIT_W = rf"(?:{'|'.join(_UNIT_W)}|zero|oh)"
+_SPOKEN_DEC = re.compile(rf"(?i){_NOT_WORD}\b({_NW}|\d+)\s+point\s+((?:{_DIGIT_W}|\d)(?:\s+(?:{_DIGIT_W}|\d))*)\b")
+_SPOKEN_PCT = re.compile(rf"(?i){_NOT_WORD}\b({_NW})(?=\s+(?:per\s?cent|percent)\b)")
+
+
+def _word_value(w: str) -> int:
+    return sum(_NUM_WORDS_VAL[x] for x in re.split(rf"[{_DASH}]+", w.casefold()))
+
+
+def _spoken(s: str) -> str:
+    """T-246: number words that state a figure become numerals: "three point nine per cent" is "3.9 per cent", "seventy-one per
+    cent" is "71 per cent" (the words "per cent" stay as they are: a claim "71%" against a source "71 per cent" is still a symbol drift,
+    see test_accreditation_and_symbol_drift_is_caught). Only words before "point <number>" or "per cent" are read (a bare "one" or "two" is not a figure)."""
+    def dec(m: re.Match) -> str:
+        whole = m.group(1)
+        whole = whole if whole.isdigit() else str(_word_value(whole))
+        frac = "".join(x if x.isdigit() else str(_NUM_WORDS_VAL[x.casefold()]) for x in m.group(2).split())
+        return f"{whole}.{frac}"
+    s = _SPOKEN_DEC.sub(dec, s)
+    return _SPOKEN_PCT.sub(lambda m: str(_word_value(m.group(1))), s)
+
+
+_MONTH_NAMES = "january february march april may june july august september october november december".split()
+_NUM_DATE = re.compile(r"(?<![\d.,\u00a3/:-])(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*((?:19|20)\d\d)(?![\d/:]|\.\d|%)"
+                       r"|(?<![\d.,\u00a3/:-])((?:19|20)\d\d)-(\d\d)-(\d\d)(?![\d/:-]|\.\d|%)")
+
+
+def _numeric_dates(s: str) -> str:
+    """T-246 S11: "12/03/2026" (UK day first) and "2026-03-12" become "12 March 2026", so a numeric date in the source backs the
+    same date written out and the other way round. A pair that is not a date (day over 31, month over 12) is left alone."""
+    def one(m: re.Match) -> str:
+        d, mo, y = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(6), m.group(5), m.group(4))
+        if not (1 <= int(d) <= 31 and 1 <= int(mo) <= 12):
+            return m.group(0)
+        return f"{int(d)} {_MONTH_NAMES[int(mo) - 1]} {y}"
+    return _NUM_DATE.sub(one, s)
 
 
 def _no_phrases(s: str) -> str:
-    return _ONE_TO_ONE.sub(" onetoone ", s)
+    return _numeric_dates(_spoken(_ONE_TO_ONE.sub(" onetoone ", s)))
 
 
 # a year ("2026") or a financial year ("2025/26", "2025/2026"): distinctive, so it is looked up in the whole cited passage (T-245)
 _MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 _YEAR = re.compile(r"(?<![\d.,£/])((?:19|20)\d\d)(?:\s*/\s*(\d\d(?:\d\d)?))?(?!\d|\.\d|%)")
-_YEAR_CUE = re.compile(r"(?i)(?:\b(?:in|for|since|during|from|until|to|by|fy|year|ended|ending|" + "|".join(m + "[a-z]*" for m in _MONTHS)
-                       + r")\.?,?\s*|^|[|(\[;\n]\s*|[.!?]\s+)$")
+_YEAR_WORD_CUE = re.compile(r"(?i)\b(?:in|for|since|during|from|until|to|by|fy|year|ended|ending|" + "|".join(m + "[a-z]*" for m in _MONTHS)
+                            + r")\.?,?\s*$")
+_YEAR_BOUND_CUE = re.compile(r"(?:^|[|(\[;\n]\s*|[.!?]\s+)$")
 
 
 def _year_ctx(text: str, start: int, end: int, fy: bool) -> bool:
-    """T-245: a 19xx/20xx number is a year when it is a financial-year form ("2025/26"), or has a year cue before it (in, for, since,
-    during, FY, a month, the start of a cell or sentence) and is not followed by a noun ("2025 training hours", "for 2000 bins")."""
+    """T-245: a 19xx/20xx number is a year when it is a financial-year form ("2025/26"), or has a year cue word before it (in, for,
+    since, during, FY, a month) and is not followed by a noun ("2025 training hours", "for 2000 bins"). T-246 S7: a number that
+    only starts a cell, sentence or clause and has a word after it is a count ("2000 are wheeled"), and an -ed word after it is no
+    longer a sign of a year ("Since 2000 trained staff joined"); a start-of-cell year alone ("| 2026 |") is still a year."""
     if fy:
         return True
-    if not _YEAR_CUE.search(text[:start]):
+    word, bound = _YEAR_WORD_CUE.search(text[:start]), _YEAR_BOUND_CUE.search(text[:start])
+    if not (word or bound):
         return False
     nxt = re.match(r"\s*([^\W\d_]+)", text[end:])
-    return not nxt or (w := nxt.group(1).casefold()) in _STOP or w.endswith("ed")
+    return not nxt or (bool(word) and nxt.group(1).casefold() in _STOP)
 
 
-def _years(text: str) -> list[re.Match]:
-    return [m for m in _YEAR.finditer(text) if _year_ctx(text, m.start(), m.end(), bool(m.group(2)))]
+def _years(text: str, loose: bool = False) -> list[re.Match]:
+    """The years of `text`. `loose` (T-246 C1) is for the cited passages, where the question is whether they hold ONE distinct
+    year: every 19xx/20xx counts, so a year that opens a sentence ("2025 was a hard year") is still a second year. The strict
+    reading (S7) is for the claim only: a false "no" there costs a neighbour test, a false "one year" on the source would lend
+    last year's figure to this year's claim."""
+    return [m for m in _YEAR.finditer(text) if loose or _year_ctx(text, m.start(), m.end(), bool(m.group(2)))]
 
 
 def _strip_years(text: str) -> str:
@@ -118,20 +179,35 @@ _SCALE = re.compile(r"\s?(m|million|k|bn|billion)\b", re.I)
 _SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9}
 
 
+def _scale_at(m: re.Match, s: str) -> re.Match | None:
+    """The scale word that follows the number of `m` in `s`, when it scales it: a pound figure takes any ("\u00a310m", "\u00a32.5
+    million", "\u00a3500k"); a bare number takes only "million", "billion", "bn" or an attached "k" ("3.8k", "2 million"): a bare
+    "10m" is usually metres or minutes (T-243, T-246). A percentage is never scaled."""
+    if m.group(3):
+        return None
+    sc = _SCALE.match(s, m.end())
+    if not sc:
+        return None
+    w = sc.group(1).lower()
+    if m.group(1) or w in ("million", "billion", "bn") or (w == "k" and not sc.group(0).startswith(" ")):
+        return sc
+    return None
+
+
 def _scaled(m: re.Match, s: str) -> str:
-    """The digits of a number match; a pound figure with a scale word ("\u00a310m", "\u00a32.5 million", "\u00a3500k") becomes its
-    full value, so it meets "\u00a310,000,000" (T-243). Only pound figures: "10m" alone is usually metres."""
+    """The digits of a number match; a scaled figure ("\u00a310m", "\u00a32.5 million", "\u00a33.82m", "3.8k") becomes its full value
+    (exact decimal arithmetic, so 3.82m is 3820000 and never 3819999.99...), so it meets "\u00a310,000,000" (T-243, T-246)."""
     d = m.group(2).replace(",", "").rstrip(".")
-    sc = _SCALE.match(s, m.end()) if m.group(1) and not m.group(3) else None
+    sc = _scale_at(m, s)
     if sc and d:
-        v = float(d) * _SCALES[sc.group(1).lower()]
-        return str(int(v)) if v == int(v) else str(v)
+        v = Decimal(d) * _SCALES[sc.group(1).lower()]
+        return str(int(v)) if v == v.to_integral_value() else format(v.normalize(), "f")
     return d
 
 
 def _fig_text(text: str, m: re.Match) -> str:
-    """A _NUM match with the scale word that follows a pound figure ("\u00a310" + "m"), so fact_tokens scales it as in the claim."""
-    sc = _SCALE.match(text, m.end()) if m.group(1) and not m.group(3) else None
+    """A _NUM match with the scale word that follows it ("\u00a310" + "m"), so fact_tokens scales it as in the claim."""
+    sc = _scale_at(m, text)
     return text[m.start():sc.end()] if sc else m.group(0)
 
 
@@ -215,27 +291,111 @@ def quote_scope(quote: str, passages: list[str]) -> str:
     return " ".join(out)
 
 
+_PAREN = re.compile(r"\(([^()]{1,200})\)")
+
+
+def _parens_after(quote: str, passages: list[str]) -> list[str]:
+    """T-246: the parentheses that follow the end of the quote directly, in the same table row or sentence ("... reduced missed
+    collections (from 4.1% to 1.2%)", quote "reduced missed collections"). Such a parenthetical qualifies the quoted words, so its
+    figures belong to the quote's sentence. Nothing may sit between the quote and the "(", not even a full stop, and only the
+    sentence or row of the quote is read: a parenthesis in the next sentence, or after other words, is not returned."""
+    frags = quote_fragments(quote)
+    if not frags:
+        return []
+    out = []
+    for p in passages:
+        for u in _units(p):
+            for pm in _PAREN.finditer(u):
+                before = u[:pm.start()].rstrip()
+                if before and before[-1] not in ".!?;:|" and _text(match_tokens(before[-(len(frags[-1]) + 60):])).endswith(frags[-1]):
+                    out.append(pm.group(1))
+    return out
+
+
+def _word_before(text: str, m: re.Match) -> str | None:
+    """The word right before the figure of `m` ("to" in "to 1.2%"), function words included."""
+    w = re.search(r"([^\W\d_]+)[\s(]*[\u00a3]?$", text[max(0, m.start() - 40):m.start()])
+    return w.group(1).casefold() if w else None
+
+
+def _paren_backs(s: str, m: re.Match, quote: str, parens: list[str], span: str) -> bool:
+    """T-246 C2: the figure of `m` (in the normalised claim `s`) is backed by a parenthesis that follows the quote directly. The
+    quote supplies only the LEFT neighbour (the claim's words before the figure must share one with the quote's last words); the
+    parenthesis keeps its own words. A figure that is the whole parenthesis ("(\u00a3412,000)") needs nothing else. Otherwise the
+    word before the figure ("from", "to"), the words after it ("hours" against "days") and the direction (up or down, "increased"
+    against "reduced") must agree, so a swapped "from 1.2% to 4.1%", "4 hours" against "(4 days)" and "12 vans" against
+    "(12 depots)" are not backed."""
+    cl, cr, _ = _near_words(s, m)
+    tail = {_stem(w.casefold()) for w in re.findall(r"[^\W\d_]+", _norm_words(quote))[-2:]}
+    claim_dir = {w for w in re.findall(r"[^\W\d_]+", s.casefold()) if w in ("up", "down")}
+    for raw in parens:
+        pn = _norm_words(_no_phrases(raw))
+        for m2 in _NUM.finditer(pn):
+            if not figures_in(_fig_text(s, m), _fig_text(pn, m2)):
+                continue
+            if re.fullmatch(r"[\s,;.]*" + re.escape(_fig_text(pn, m2)) + r"[\s,;.]*", pn):
+                return True
+            sl, sr, _ = _near_words(pn, m2)
+            if sr and not (cr & sr):
+                continue
+            rp, rs = _no_phrases(raw), _no_phrases(strip_marks(span))
+            fx = lambda t: next((x for x in _NUM.finditer(t) if figures_in(_fig_text(s, m), _fig_text(t, x))), None)  # noqa: E731
+            xp, xs = fx(rp), fx(rs)
+            prev = _word_before(rp, xp) if xp else None
+            if prev and xs and prev != _word_before(rs, xs):
+                continue
+            if cl and not (cl & (tail | sl)):
+                continue
+            src_dir = {w for w in re.findall(r"[^\W\d_]+", (_norm_words(quote) + " " + pn).casefold()) if w in ("up", "down")}
+            if claim_dir and src_dir and not (claim_dir & src_dir):
+                continue
+            return True
+    return False
+
+
+def quote_cell_row(quote: str, passages: list[str]) -> str | None:
+    """T-246: when the quote is one whole cell of a table row that has a content word (the row's label, its first cell, or any cell
+    of two or more words: "Cyber Essentials Plus"), that row; else None. The row is then the evidence for the length test (the
+    figure lookup already reads the row of a quote). A one-word value cell ("Held") is no label."""
+    frags = quote_fragments(quote)
+    if len(frags) != 1 or not any(len(w) > 2 and w not in _STOP for w in frags[0].split()):
+        return None
+    for p in passages:
+        for row in _ROW_SPLIT.split(p):
+            cells = [c for c in row.split("|") if c.strip()]
+            if len(cells) >= 2 and any(_text(match_tokens(c)) == frags[0] and (i == 0 or " " in frags[0]) for i, c in enumerate(cells)):
+                return row
+    return None
+
+
 def figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
     """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
     conflicts: 94.6 against a claimed 93.1), in the same table row or sentence as the quote (T-235; before: anywhere in the cited
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
     `passages` the scope is `evidence` as one text."""
     pool = passages if passages is not None else [evidence]
-    if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(m.group(0)) for m in _RATIO.finditer(" ".join(pool) + " " + evidence)):
+    if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(r) for r in _ratios(" ".join(pool) + " " + evidence)):
         return False   # "1:1 supervision" against "1:4 ratio": the phrase must not hide an altered ratio
-    if not _dates_ok(span, quote, quote_scope(quote, pool) or evidence, pool, evidence):
+    cache: list[str] = []
+
+    def scope_of() -> str:   # computed once, and only when a date or the fallback needs it (T-246 S14)
+        if not cache:
+            cache.append(quote_scope(quote, pool) or evidence)
+        return cache[0]
+    if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
     if figures_in(span, quote):
         return True
     if _conflicts(span, quote):
         return False
-    scope = quote_scope(quote, pool) or evidence
-    if figures_in(span, scope) and _missing_in_context(span, quote, scope):
+    scope = scope_of()
+    free = _parens_after(quote, pool)
+    if figures_in(span, scope) and _missing_in_context(span, quote, scope, free):
         return True
     # a year the row or sentence lacks is looked up in the cited passages only when they hold exactly one distinct year (a single
     # "Year to 31 March 2026" header): with two years, a value of one year's row could be claimed for the other
     return _single_year(span, pool, evidence) and figures_in(_strip_years(strip_marks(span)), scope) \
-        and _missing_in_context(span, quote, scope)
+        and _missing_in_context(span, quote, scope, free)
 
 
 # T-245 S10: real month names and short forms only, so "4 junior staff" or "12 market towns" is not read as a date
@@ -245,16 +405,18 @@ _DATE = re.compile(r"(?i)(?<![\d.,£/])(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTH_W
                    + r")\b\.?(?:,?\s+((?:19|20)\d\d)(?![\d/]|\.\d|%))?")
 
 
-def _dates_ok(span: str, quote: str, scope: str, pool: list[str], evidence: str) -> bool:
+def _dates_ok(span: str, quote: str, scope, pool: list[str], evidence: str) -> bool:
     """T-245 R2: a date of the span ("12 March 2026", "12 March") needs the same day and month in the quote or the row/sentence
-    scope, next to the same year; a scope date with no year counts only when the cited passages hold exactly that one year."""
-    mine = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(strip_marks(span))]
+    scope, next to the same year; a scope date with no year counts only when the cited passages hold exactly that one year.
+    T-246 S11: numeric dates are read UK day first ("12/03/2026", "2026-03-12" are 12 March 2026) on both sides. `scope` is a
+    function: it is only called (T-246 S14) when the span holds a date."""
+    mine = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(_numeric_dates(strip_marks(span)))]
     if not mine:
         return True
-    hay = strip_marks(quote + " \n " + scope)
+    hay = _numeric_dates(strip_marks(quote + " \n " + scope()))
     found = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(hay)]
-    text = " ".join(pool) + " " + evidence
-    years = {m.group(1) for m in _years(text)}
+    text = _numeric_dates(" ".join(pool) + " " + evidence)
+    years = {m.group(1) for m in _years(text, loose=True)}
     for d, mo, y in mine:
         if not any(fd == d and fm == mo and (not y or fy == y or (not fy and years == {y})) for fd, fm, fy in found):
             return False
@@ -263,13 +425,13 @@ def _dates_ok(span: str, quote: str, scope: str, pool: list[str], evidence: str)
 
 def _single_year(span: str, passages: list[str], evidence: str) -> bool:
     """T-245: the span has a year and every year of the span is the one distinct year ("2026", "2025/26") of the cited passages."""
-    text = " ".join(passages) + " " + evidence
-    found = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(text)}
+    text = _numeric_dates(" ".join(passages) + " " + evidence)
+    found = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(text, loose=True)}
     mine = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(strip_marks(span))}
     return bool(mine) and len(found) == 1 and mine <= found
 
 
-def _missing_in_context(span: str, quote: str, scope: str) -> bool:
+def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | None = None) -> bool:
     """T-244: each span figure that the quote lacks must keep a neighbouring word in the row or sentence: "12 vans" is backed by
     "12 vans" (or "12 electric vans": up to two words after, or before, the figure count, stopping at the next figure or cell), not
     by an unrelated 12 or 92% in the same row; "closed 40 cases" is not backed by "40 opened, 38 closed". A word on the other side
@@ -279,12 +441,17 @@ def _missing_in_context(span: str, quote: str, scope: str) -> bool:
     "3 vans" (T-245; before: a value after a colon had no word and backed any figure of its value). A scope figure with no word
     beside it at all (an isolated cell or count) backs any claim figure of its value. A year in year context (in/for/since/FY/a month/a cell start, not "2025 training hours"; a year the row lacks is looked up in the passages only when they hold one distinct year, `_single_year`), a whole
     table cell, part of an n / m count cell, or the phrase "1-to-1" needs no neighbour. Known limit: "We run 12 depots" against
-    "We run 12 vans" (the shared verb is a neighbour), reviews/T-244-replay.md."""
+    "We run 12 vans" (the shared verb is a neighbour), reviews/T-244-replay.md. The same shared-noun limit holds for the label
+    form (T-246 S13): "We closed 40 complaints" is backed by "Complaints: 40 received, 38 closed", because the label word matches the
+    claim's noun and the verb is not compared (pinned by a strict xfail in tests/test_tender_claimcheck_t246.py). T-246: a figure
+    inside a parenthesis that follows the quote directly (`free`, see `_parens_after`) needs no neighbour word; the scale word of
+    "\u00a33.82m" is part of the figure, not a neighbour."""
     s = _norm_words(_no_phrases(strip_marks(span)))
     sc = _norm_words(_no_phrases(scope))
     scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]
     for m in _NUM.finditer(s):
-        if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m):
+        if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m) \
+                or (free and _paren_backs(s, m, quote, free, span)):
             continue
         cl, cr, clc = _near_words(s, m)
         if not (cl or cr):
@@ -309,7 +476,8 @@ def _is_year(text: str, m: re.Match) -> bool:
 
 
 _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
-_UNIT_NORM = ((re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
+_UNIT_NORM = ((re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
+              (re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
               (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
               (re.compile(r"(?i)\b(?:rose|up|increased?|grew|higher)\b"), " up "))
 
@@ -317,8 +485,10 @@ _UNIT_NORM = ((re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each
 def _norm_words(text: str) -> str:
     for rx, rep in _UNIT_NORM:
         text = rx.sub(rep, text)
-    # a cue word right before a year ("in 2026") stays, so `_is_year` still sees it
-    return _FUNC.sub(lambda m: m.group(0) if re.match(r"\s*(?:19|20)\d\d", text[m.end():]) else " ", text)
+    # a cue word right before a year ("in 2026") stays, so `_is_year` still sees it; so does a function word right after one
+    # ("In 2026 we ran 12 vans": "we" is a stop word that shows 2026 is a year, not a count; T-246 S8)
+    return _FUNC.sub(lambda m: m.group(0) if re.match(r"\s*(?:19|20)\d\d", text[m.end():])
+                     or re.search(r"(?<![\d,.])(?:19|20)\d\d\s*$", text[max(0, m.start() - 12):m.start()]) else " ", text)
 
 
 def _fig_key(text: str, m: re.Match) -> tuple[str, str, str]:
@@ -329,8 +499,10 @@ def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tupl
     """Stems of up to k words before and after the figure of `m`, not crossing another figure, a table cell or a sentence end; and
     whether the words before it are cut by another figure (they then belong to that figure)."""
     sep = r"(\||[.;:!?](?:\s|$)|\d)"
-    after, *nxt = re.split(sep, text[m.end():], maxsplit=1)
-    if label and nxt and re.match(r":\s*£?\d", text[m.end() + len(after):]) and re.search(r":\s*$", text[:m.start()]):
+    sc = _scale_at(m, text)   # "\u00a33.82m": the scale word is part of the figure, not a neighbour (T-246)
+    end = sc.end() if sc else m.end()
+    after, *nxt = re.split(sep, text[end:], maxsplit=1)
+    if label and nxt and re.match(r":\s*£?\d", text[end + len(after):]) and re.search(r":\s*$", text[:m.start()]):
         after = ""   # "vans: 12, depots: 3": the figure is a label's value, so the words after it are the next figure's label
     parts = re.split(sep, text[:m.start()])
     before, cut = parts[-1], len(parts) > 1 and parts[-2].isdigit()
@@ -1078,7 +1250,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", f"A cited passage gives a partial count ({count}) for what the claim says is all or complete.", "rule"  # T-242
             elif added:
                 verdict, reason, by = "unsupported", "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state.", "rule"  # 3b (T-239)
-            elif not quote_big_enough(span, quote):
+            elif not quote_big_enough(span, quote_cell_row(quote, [passages[n] for n in cited]) or quote):
                 verdict, reason, by = "unsupported", "The quoted evidence is too short to support the claim.", "rule"  # 3
         elif not cited and factual and verdict != "contradicted":
             reason = reason or "The claim cites no evidence."
