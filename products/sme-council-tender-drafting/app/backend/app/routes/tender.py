@@ -91,13 +91,20 @@ def list_packs(me: Current = Depends(current), db: Session = Depends(get_db)):
 
 @router.delete("/packs/{pack_id}", status_code=204)
 def delete_pack(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
-    """Any member may delete a pack that was never signed. A signed or exported pack carries the sign-off and export audit
-    rows (they cascade), so only the account owner may delete it (T-254, security L5). get_scoped runs first: another tenant's
-    pack is still 404."""
-    pack = get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
-    if pack.status in ("signed", "exported") and me.user.role != "owner":
-        raise AppError(403, "forbidden", "Only the account owner can delete a pack that has been signed off or exported, "
-                       "because deleting it also deletes the sign-off and export record.")
+    """Any member may delete a pack that was never signed off. A pack with any sign-off or export record (voided ones too,
+    so a reopen cannot clear the way) carries audit rows that cascade with it, so only the account owner may delete it
+    (T-254, security L5). get_scoped runs first, so another tenant's pack is still 404; the pack row is then locked so a
+    sign-off committing at the same time is either seen here or waits for the delete."""
+    get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
+    pack = _lock_pack(db, me.tenant.id, pack_id)
+    if me.user.role != "owner":
+        audited = pack.status in ("signed", "exported") or db.scalar(
+            select(func.count()).select_from(_Signoff).where(_Signoff.tenant_id == me.tenant.id, _Signoff.pack_id == pack_id)) \
+            or db.scalar(select(func.count()).select_from(ExportRecord)
+                         .where(ExportRecord.tenant_id == me.tenant.id, ExportRecord.pack_id == pack_id))
+        if audited:
+            raise AppError(403, "forbidden", "Only the account owner can delete a pack that has been signed off or exported, "
+                           "because deleting it also deletes the sign-off and export record.")
     delete_row(db, pack)
     return Response(status_code=204)
 

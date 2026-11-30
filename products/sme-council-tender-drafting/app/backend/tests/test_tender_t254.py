@@ -84,3 +84,21 @@ def test_member_can_delete_unsigned_pack_and_cross_tenant_is_404(client, app, ne
     sign_up(other, email="o254b@o.test", company="O254B")
     assert other.delete(f"/api/packs/{pid}").status_code == 404
     assert m.delete(f"/api/packs/{pid}").status_code == 204
+
+
+def test_reopen_does_not_let_a_member_delete_the_audit(client, app, new_client, outbox, db):
+    """Review C1: a member reopened an exported pack (status back to ready) and then deleted it with its records."""
+    from app.tender_models import ExportRecord
+    pid, _ = ready_pack(client, app)
+    m = member_of(client, new_client, outbox)
+    assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
+    assert client.get(f"/api/packs/{pid}/export", headers={"X-Requested-With": "fetch"}).status_code == 200
+    for who in (m, client):  # reopened by the member, then (signed again is not needed) by the owner path too
+        r = who.post(f"/api/packs/{pid}/reopen")
+        assert r.status_code in (200, 409)
+        assert pack_status(client, pid) not in ("signed", "exported")
+        r = m.delete(f"/api/packs/{pid}")
+        assert r.status_code == 403 and r.json()["error"] == "forbidden"
+    db.expire_all()
+    assert db.get(TenderPack, pid) is not None
+    assert db.scalar(select(Signoff)) is not None and db.scalar(select(ExportRecord)) is not None

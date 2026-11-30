@@ -207,7 +207,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 
 | Method and path | Purpose |
 |---|---|
-| `POST /packs`, `GET /packs`, `GET /packs/{id}`, `DELETE /packs/{id}` (any member, except a `signed` or `exported` pack: owner only, 403 `forbidden`, because the delete cascades to the sign-off and export audit rows) | pack lifecycle |
+| `POST /packs`, `GET /packs`, `GET /packs/{id}`, `DELETE /packs/{id}` (any member, except a pack that has ever been signed off or exported (any sign-off or export row, voided or not, so reopening does not clear it): owner only, 403 `forbidden`, because the delete cascades to the sign-off and export audit rows) | pack lifecycle |
 | `POST /packs/{id}/documents` | upload one tender file (15 MB) |
 | `POST /packs/{id}/extract` | queue extraction (idempotent) |
 | `GET /packs/{id}/status` | job progress (polled) |
@@ -249,7 +249,7 @@ There is no Bicep change beyond the starter copy's `appName = 'tender'` and four
 | **Uploaded PDFs held longer than needed** | Bytes go to a temporary file and are deleted after parsing; only page text is kept. Account or pack deletion cascades to it; backups age out in 7 days (starter) | after upload, no file remains in the temp directory; deletion removes pages |
 | **Abuse and cost**: repeated uploads or redrafts to burn tokens | The starter's caps: per-tenant monthly and daily limits, a trial pool, the studio-wide daily cap, 2 calls in flight per tenant. New: 10 uploads per hour and 300 pages per day per tenant; redraft at most 5 a day per requirement; `ai_cache` makes a repeat free | rate-limit tests; a repeat call reports a cache hit and 0 tokens |
 | **Invented claims reaching a bid** (Procurement Act Sch. 7 para 13) | the section 4.4 checks, the pure export gate, sign-off voided by any edit, a statement on screen and in the footer, and a stated miss rate (A6a), never "zero risk" | A6b property test over every combination of verdict, version, digest and limit state |
-| **Auth**: export download, sign-off spoofing | The starter's session, CSRF and roles. Sign-off is owner-only (member 403). It records the signed-in user id, and the export header prints the typed `reviewer_name` together with that user's email, so a typed name cannot pass as someone else. Signed or exported packs (which hold the audit rows) can be deleted only by the owner | non-member gets 404; a GET export without a session gets 401 |
+| **Auth**: export download, sign-off spoofing | The starter's session, CSRF and roles. Sign-off is owner-only (member 403). It records the signed-in user id, and the export header prints the typed `reviewer_name` together with that user's email, so a typed name cannot pass as someone else. A pack with any sign-off or export record (even after a reopen) can be deleted only by the owner, and the delete locks the pack row first | non-member gets 404; a GET export without a session gets 401 |
 
 Personal data: the demo data plan (SPEC section 5) removes names, emails and phone numbers from packs before use. The parser does not try to detect them, so the screen is a human step in D1.
 
