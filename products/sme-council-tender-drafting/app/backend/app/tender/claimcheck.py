@@ -1208,7 +1208,7 @@ _COMMIT = re.compile(r"(?i)\b(?:guarantee[sd]?|ensure[sd]?|always|never|every|wi
                      r"no\s+extra|at\s+no)\b")
 _GAP_WORDS = frozenset("gap gaps input inputs clarification clarifications required requiring missing items points details".split())
 _BULLET = r"^[\s\-\u2022*>#]+"
-# T-252: a backstop narrowing of the exemption (NOT the guarantee: the fact triggers still run on exempt text). A heading never holds a predicate or a quantifier/commitment-like word (fail closed; generic English, not tuned to any set).
+# T-252: a backstop narrowing of the exemption (NOT the guarantee: the fact triggers still run on exempt text). A heading never holds a predicate or a quantifier/commitment-like word (fail closed; seeded from review probes; a backstop only).
 _PREDICATE = frozenset("""is are was were be been being am will would shall should can could may might must has have had do does did
     no not nor none nothing nobody zero nil free never always all every each any only guarantee guarantees guaranteed we our us you
     it its they their cost costs charge charges charged pay paid refund refunds refunded included includes include exclude excluded
@@ -1253,7 +1253,14 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
             return False
         if ln.count(":") == 1 and re.search(r":[\s.]*$", ln):
             if len(words) <= 4 and not (low & _PREDICATE):
-                continue
+                # T-262: a bare label with nothing after the colon asserts nothing, but claim-like wording ("Unlimited cleans:")
+                # must not ride on that. It is exempt only when a marker or gap bullet follows the colon, or it is shaped like a
+                # heading (every word capitalised or a small connector, or scaffolding words).
+                nxt_l = next((x.strip() for x in orig[k + 1:] if x.strip()), "")
+                marked = bool(re.search(r":[\s.]*\[[^\]]*\][\s.]*$", re.sub(_BULLET, "", line).strip()))
+                heading = all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words) or low <= _SCAFFOLD
+                if marked or heading or re.sub(_BULLET, "", nxt_l).startswith("[NEEDS FIRM INPUT"):
+                    continue
             return False
         if re.search(r"[.!?:;,]$", ln) or ":" in ln:
             return False
@@ -1265,6 +1272,40 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
             continue
         return False
     return True
+
+
+_CONJ_BREAK = frozenset("and but or yet while whilst plus also".split())
+_FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
+
+
+def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
+    """T-262 (security, T-252 review suggestion 4): a supported claim that covers only PART of a sentence must not vouch for
+    the rest ("... trained to BICSc standards and we guarantee an emergency response within one hour"). Walk the sentence's
+    words (citation and gap markers blanked, stop words ignored); a run of consecutive content words that no claim covers,
+    ended by covered text, a semicolon, a conjunction, or the sentence end, is an uncovered clause when it holds a commitment
+    word or at least `_FRAG_MIN_WORDS` content words. Several claims covering several halves leave no run. A trailing scaffold
+    such as ", as set out in [E-1]." has too few content words to count. Returns the clause text, or None."""
+    masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
+    runs: list[list[tuple[int, int, str]]] = [[]]
+    for m in re.finditer(r"[^\W_][\w'&-]*|;", masked):
+        w = m.group(0)
+        s0, e0 = a + m.start(), a + m.end()
+        if w == ";" or any(s <= s0 and e0 <= e for s, e in covered):
+            runs.append([])
+            continue
+        if w.casefold() in _CONJ_BREAK:
+            runs.append([])   # a clause after "and"/"but" is judged on its own
+            continue
+        if w.casefold() in _STOP or len(w) < 2:
+            continue
+        runs[-1].append((s0, e0, w))
+    for run in runs:
+        if not run:
+            continue
+        txt = " ".join(w for _, _, w in run)
+        if len(run) >= _FRAG_MIN_WORDS or _COMMIT.search(txt):
+            return draft[run[0][0]:run[-1][1]]
+    return None
 
 
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
@@ -1342,6 +1383,12 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue
         if ids and inside and not any(c.verdict == "supported" for c in inside):
             continue  # cited, and the model made a claim about it that is already blocking
+        if inside and any(c.verdict == "supported" for c in inside):
+            clause = _uncovered_clause(draft, a, b, covered)
+            if clause:
+                out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
+                                        f"No claim covered part of this sentence: \"{clause}\".", "rule"))
+                continue
         missing = [t for t in fact_triggers(draft, a, b) if not any(s <= t[0] and t[1] <= e for s, e in covered)]
         if missing and any(c.verdict == "supported" for c in inside):
             # a supported claim sits here: week numbers and years that the cited passages hold are fine; a figure, code or

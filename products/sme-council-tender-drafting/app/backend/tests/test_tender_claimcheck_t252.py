@@ -39,9 +39,53 @@ def test_sentence_covered_by_a_supported_claim_stays_supported():
     assert [c.verdict for c in out] == ["supported"] and not cc.blocking(out)
 
 
-def test_claim_that_covers_part_of_a_sentence_covers_the_sentence():
+def test_claim_that_covers_most_of_a_sentence_covers_it():
+    # T-262: the claim leaves only the subject ("Our staff") outside it: too little to be a clause of its own
     out = run(STAFF, [claim("trained to BICSc standards [E-1]")])
     assert not cc.blocking(out) and len(out) == 1
+
+
+PART = "Our staff are trained to BICSc standards"
+STAFF_CLAIM = claim(PART)
+
+
+@pytest.mark.parametrize("draft", [
+    # the suggestion-4 exploit: an invented commitment added as a clause of a supported sentence
+    f"{PART} and we guarantee an emergency response within one hour, every day, at no extra cost [E-1].",
+    f"{PART}; we provide a dedicated account manager for every site [E-1].",
+    f"{PART}, and we will refund any missed clean in full [E-1].",
+    f"{PART}, and we guarantee free callouts, as set out in [E-1].",          # invented clause plus trailing scaffolding
+    f"{PART} but we never charge for emergency callouts [E-1].",
+    f"{PART} and we operate a twenty four hour helpline for all council sites [E-1].",
+])
+def test_invented_clause_added_to_a_supported_claim_blocks(draft):
+    out = run(draft, [STAFF_CLAIM])
+    bad = [c for c in out if c.verdict == "unchecked"]
+    assert cc.blocking(out) and len(bad) == 1
+    assert bad[0].reason.startswith("No claim covered part of this sentence")
+
+
+@pytest.mark.parametrize("draft", [
+    f"{PART}, as set out in [E-1].",
+    f"{PART} [E-1].",
+    f"{PART}, see [E-1].",
+])
+def test_trivial_trailing_scaffolding_does_not_block(draft):
+    assert not cc.blocking(run(draft, [STAFF_CLAIM]))
+
+
+def test_sentence_fully_covered_by_one_claim_passes():
+    assert not cc.blocking(run(f"{PART} [E-1].", [claim(f"{PART} [E-1].")]))
+
+
+def test_two_claims_covering_two_halves_pass():
+    passages = {1: "All operatives are trained to BICSc standards before they start work.",
+                2: "Our operatives wear uniforms and ID badges on every site."}
+    draft = f"{PART} and we issue uniforms and ID badges to all operatives [E-1][E-2]."
+    claims = [claim(PART, cited=(1,)),
+              claim("we issue uniforms and ID badges to all operatives", cited=(2,), quote="wear uniforms and ID badges")]
+    out = cc.apply_rules(draft, claims, passages, set())
+    assert not [c for c in out if c.verdict == "unchecked"]
 
 
 def test_gap_marker_sentences_are_not_flagged():
@@ -62,6 +106,8 @@ def test_gap_marker_only_draft_is_not_flagged():
     "***",
     "## Insurance\n[NEEDS FIRM INPUT: x]",
     "Health and Safety\n- [NEEDS FIRM INPUT: x]",
+    "Contract value: [E-1]",
+    "Staffing:",                                     # a bare heading label asserts nothing
 ])
 def test_labels_headings_and_bullet_scaffolding_are_exempt(draft):
     assert not [c for c in run(draft, []) if c.verdict == "unchecked"]
@@ -198,3 +244,13 @@ def test_superset_of_main_for_headings_over_a_gap_bullet():
         main_flags = any(cc.fact_triggers(d, x, y) for x, y in sp if d[x:y] != STAFF and h in d[x:y])
         if main_flags:
             assert cc.blocking(run(d, [claim(S_CLAIM)])), h
+
+
+@pytest.mark.parametrize("draft", [
+    "Unlimited cleans:",                  # claim-like wording must not ride on the bare-label exemption (T-262)
+    "Complimentary callouts:",
+    "Unlimited cleans: included at no extra cost",
+    "Unlimited cleans: yes\nIncluded in the price.",
+])
+def test_claim_like_colon_label_is_checked(draft):
+    assert cc.blocking(run(draft, []))
