@@ -1,0 +1,63 @@
+"""T-244: the row/sentence figure fallback needs the same neighbour word for each claim figure the quote lacks; partial-count
+check does not flag a claim whose predicate a sibling clause backs with a full count; known limit recorded as xfail."""
+from __future__ import annotations
+
+import pytest
+
+from app.tender import claimcheck as cc
+
+
+# ---- (1) neighbour word on the fallback ------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("span,quote,evidence", [   # real backing in the same row or sentence still passes
+    ("We run 12 vans from three depots [E-1].", "from three depots", "We run 12 vans from three depots."),
+    ("We run 12 vans [E-1].", "depots", "We run 12 vans and 3 depots"),
+    ("We run 12 vans [E-1].", "Fleet", "| Fleet | We run 12 vans | 3 depots |"),
+    ("We closed 38 cases and received 37 complaints [E-1].", "38 closed", "37 complaints received, 38 closed"),
+    ("In 2025/26 we received 37 complaints and resolved 35 [E-1].", "we received 37 complaints",
+     "In 2025/26 we received 37 complaints and resolved 35."),
+])
+def test_neighbour_word_backed_still_supported(span, quote, evidence):
+    assert cc.figures_supported(span, quote, evidence, [evidence])
+
+
+@pytest.mark.parametrize("span,quote,evidence", [   # must flag
+    ("We run 13 vans and 12 depots [E-1].", "we have 12 vans and resolved 92% of complaints",
+     "We run 12 vans and 13 depots; 92% of complaints closed."),                       # T-243 residual: coincidental %
+    ("We closed 40 cases [E-1].", "38 closed", "40 opened, 38 closed"),                 # T-243 N1
+    ("We operate 12 depots [E-1].", "vans", "We run 12 vans and 3 depots"),             # 12 is vans, not depots
+    ("We run 12 vans and 40 depots [E-1].", "depots", "12 vans, 3 depots, 40 drivers"),
+])
+def test_coincidental_figure_flagged(span, quote, evidence):
+    assert not cc.figures_supported(span, quote, evidence, [evidence])
+
+
+# ---- (2) partial count about another predicate ------------------------------------------------------------------------------------
+EV = "Complaints: 3 received. 1 of 3 bin complaints escalated; all 3 resolved within 5 days."
+
+
+@pytest.mark.parametrize("claim", [
+    "All complaints were resolved within 5 days [E-1].",
+    "All complaints were resolved [E-1].",
+])
+def test_full_count_for_predicate_backs_claim(claim):
+    assert cc.partial_count_missing(claim, EV) == []
+    assert cc.added_purpose_missing(claim, EV) == []
+
+
+@pytest.mark.parametrize("claim,evidence", [   # the partial count is the claim's own predicate: must still flag
+    ("All complaints were escalated [E-1].", EV),
+    ("All complaints were resolved and escalated [E-1].", EV),
+    ("All staff completed first aid and induction [E-1].", "Staff training: all 102 completed induction; 30 of 32 completed first aid."),
+    ("All complaints were resolved within 5 days [E-1].", "Complaints: 3 received. 1 of 3 bin complaints resolved; 2 are open."),
+    ("All cleaning staff completed COSHH awareness [E-1].", "| COSHH awareness | Cleaning | 76/78 | | 2 years |"),
+])
+def test_own_predicate_partial_still_flagged(claim, evidence):
+    assert cc.partial_count_missing(claim, evidence)
+
+
+# ---- (3) known limitation ---------------------------------------------------------------------------------------------------------
+@pytest.mark.xfail(strict=True, reason="T-242 review re-review 3: 'all electric' ties the fleet/electric row on the anchor and the "
+                                       "Euro 6 row wins the whole-claim tiebreak; accepted miss, advisory checker")
+def test_fleet_all_electric_and_euro6_known_miss():
+    ev = "| Fleet emissions | Euro 6 | 14 / 14 | 100% | | Vans | Electric | 4 / 14 | 29% |"
+    assert cc.partial_count_missing("Our fleet is all electric and Euro 6 [E-1].", ev)

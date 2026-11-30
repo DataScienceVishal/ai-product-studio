@@ -185,7 +185,16 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
         return True
     if _conflicts(span, quote):
         return False
-    return figures_in(span, quote_scope(quote, passages if passages is not None else [evidence]) or evidence)
+    scope = quote_scope(quote, passages if passages is not None else [evidence]) or evidence
+    return figures_in(span, scope) and _missing_in_context(span, quote, scope)
+
+
+def _missing_in_context(span: str, quote: str, scope: str) -> bool:
+    """T-244: each span figure that the quote lacks must keep a neighbouring word in the row or sentence (the same rule as rule 6,
+    `_num_in_context`): "12 vans" is backed by "12 vans" or "vans: 12", not by an unrelated 12 or 92% in the same row, and "closed
+    40 cases" is not backed by "40 opened, 38 closed"."""
+    s = strip_marks(span)
+    return all(figures_in(_fig_text(s, m), quote) or _num_in_context(s, m, scope) for m in _NUM.finditer(s))
 
 
 _NUM_WORD = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
@@ -663,6 +672,24 @@ def _has_absolute(text: str) -> bool:
 PARTIAL_PREFIX = "all/complete claimed but the evidence gives a partial count "
 
 
+def _full_sibling(claim_stems: set[str], clause: str, evidence_clauses: list[str]) -> bool:
+    """T-244: `clause` (a partial count) shares with the claim only words that other clauses of its sentence or row also hold (the
+    subject: "1 of 3 bin complaints escalated" beside "Complaints: 3 received"), and another clause of that sentence says "all" or
+    gives a full count AND holds a claim word that `clause` lacks (the predicate): "all 3 resolved within 5 days" backs "All
+    complaints were resolved within 5 days". A partial clause that holds a claim word of its own ("30 of 32 hold first aid" for a
+    claim about induction and first aid) does not give way."""
+    own = {_stem(w) for w in match_tokens(clause)}
+    others = [{_stem(w) for w in match_tokens(c)} for c in evidence_clauses if c != clause]
+    shared = claim_stems & own
+    if not shared or not all(any(t in o for o in others) for t in shared):
+        return False
+    pos = {_stem(x) for x in _POS_EQUIV}
+    for c, o in zip([c for c in evidence_clauses if c != clause], others):
+        if (pos & o or _FULL_COUNT.search(c)) and not partial_counts(c) and (claim_stems & o) - own:
+            return True
+    return False
+
+
 def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     """T-242: reasons (naming the partial count) when `text` makes an absolute claim and a cited evidence unit that shares a content
     word with it gives n of m with n < m or a percentage below 100. Words that most units share (staff, site) and the absolute words
@@ -672,7 +699,9 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     text = _QUOTED.sub(" ", text)
     # clauses: a unit cut at ";" so a count only meets words of its own clause; performance figures (a score, a rate against a target
     # or a time limit: "resolved 94% inside 5 working days") are not coverage counts and are skipped
-    units = [c for u in _units(evidence) for c in re.split(r";\s+|(?<=[.!?])\s+(?=\d)", u) if c.strip() and not _PERF.search(c)]
+    raw = [(i, c) for i, u in enumerate(_units(evidence)) for c in re.split(r";\s+|(?<=[.!?])\s+(?=\d)", u) if c.strip()]
+    units = [c for _, c in raw if not _PERF.search(c)]
+    origin = [i for i, c in raw if not _PERF.search(c)]
     unit_stems = [set(_stem(w) for w in match_tokens(u)) for u in units]
     common = {t for t in set().union(*unit_stems) if sum(t in s for s in unit_stems) * 3 > len(units)} if len(units) >= 6 else set()
     claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV} - _GENERIC - common
@@ -699,6 +728,8 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
         counts = partial_counts(unit)
         if any(set(re.findall(r"\d+(?:\.\d+)?", c)) <= claim_nums for c in counts):
             continue   # the claim states the partial count itself
+        if counts and _full_sibling(claim_stems, unit, evidence_clauses=[c for _, c in raw if _ == origin[units.index(unit)]]):
+            continue   # T-244: the partial count is about something else; a sibling clause gives a full count for the claim's predicate
         out.extend(f"{PARTIAL_PREFIX}{c} ({', '.join(sorted(claim_stems & ts))})" for c in counts)
     return out[:1]
 
