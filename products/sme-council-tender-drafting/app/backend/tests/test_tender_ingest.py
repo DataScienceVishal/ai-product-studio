@@ -150,13 +150,13 @@ def test_xxe_entity_is_not_expanded_by_python_docx_parser():
 
 def test_worker_gets_empty_environment_and_temp_file_removed(monkeypatch):
     seen = {}
-    real = ingest.subprocess.run
+    real = ingest.subprocess.Popen
 
     def spy(cmd, **kw):
         seen["env"], seen["cmd"] = kw["env"], cmd
         seen["tmp"] = os.path.dirname(cmd[3])
         return real(cmd, **kw)
-    monkeypatch.setattr(ingest.subprocess, "run", spy)
+    monkeypatch.setattr(ingest.subprocess, "Popen", spy)
     monkeypatch.setenv("DATABASE_URL", "postgresql://secret")
     parsed = ingest.parse_upload(tf.pdf([["Hello tender world, this page has enough text to count."]]),
                                  allow_text=False, max_pages=60)
@@ -165,10 +165,11 @@ def test_worker_gets_empty_environment_and_temp_file_removed(monkeypatch):
     assert parsed.pages[0]["text"].startswith("Hello tender world")
 
 
-def test_worker_timeout_is_parse_failed_not_500(monkeypatch):
-    def boom(*a, **k):
-        raise ingest.subprocess.TimeoutExpired("x", 1)
-    monkeypatch.setattr(ingest.subprocess, "run", boom)
+def test_worker_timeout_is_parse_failed_not_500(monkeypatch, tmp_path):
+    sleeper = tmp_path / "sleeper.py"
+    sleeper.write_text("import time\ntime.sleep(30)\n")
+    monkeypatch.setattr(ingest, "WORKER", str(sleeper))
+    monkeypatch.setattr(ingest, "WALL_TIMEOUT_SECONDS", 0.5)
     with pytest.raises(ingest.Refused) as e:
         ingest.parse_upload(tf.pdf([["Hello tender world, this page has enough text to count."]]), allow_text=False, max_pages=60)
     assert e.value.code == "parse_failed"
@@ -454,13 +455,14 @@ def test_requirement_must_cite_a_document_of_its_own_pack(client, db):
 def test_busy_refusal_when_parse_slots_are_full(app, new_client, monkeypatch):
     import threading
     ingest.configure(1)
+    monkeypatch.setattr(ingest, "SLOT_WAIT_SECONDS", 0.2)
     entered, release = threading.Event(), threading.Event()
     real = ingest.run_worker
 
-    def slow(kind, data, max_pages):
+    def slow(kind, data, max_pages, *rest):
         entered.set()
         assert release.wait(20)
-        return real(kind, data, max_pages)
+        return real(kind, data, max_pages, *rest)
     monkeypatch.setattr(ingest, "run_worker", slow)
     a, b = new_client(), new_client()
     sign_up(a, email="a@a.test", company="A"); sign_up(b, email="b@b.test", company="B")
@@ -480,12 +482,12 @@ def test_no_connection_idle_in_transaction_while_parsing(client, db, monkeypatch
     seen = {}
     real = ingest.run_worker
 
-    def spy(kind, data, max_pages):
+    def spy(kind, data, max_pages, *rest):
         db.rollback()
         seen["n"] = db.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
                                     "AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()")).scalar()
         db.rollback()
-        return real(kind, data, max_pages)
+        return real(kind, data, max_pages, *rest)
     monkeypatch.setattr(ingest, "run_worker", spy)
     assert up(client, "/api/evidence/documents", ("Policy text here. " * 20).encode(), "a.txt").status_code == 201
     assert seen["n"] == 0
@@ -497,13 +499,16 @@ def test_caps_are_rechecked_under_the_tenant_lock(client, app, monkeypatch):
     real = ingest.run_worker
     sneaked = {}
 
-    def sneak(kind, data, max_pages):
+    def sneak(kind, data, max_pages, *rest):
         if not sneaked:
             sneaked["r"] = None
             ingest._slots.release()  # the nested request needs the slot this one holds
+            held = set(ingest._tenants_parsing)
+            ingest._tenants_parsing.clear()  # ... and the per-tenant parse slot
             sneaked["r"] = up(client, "/api/evidence/documents", ("Other policy words. " * 20).encode(), "o.txt")
             ingest._slots.acquire()
-        return real(kind, data, max_pages)
+            ingest._tenants_parsing.update(held)
+        return real(kind, data, max_pages, *rest)
     monkeypatch.setattr(ingest, "run_worker", sneak)
     pages = lambda n: tf.pdf([[f"Page {i} " + "words here " * 8] for i in range(n)])
     r = up(client, "/api/evidence/documents", pages(3), "p.pdf")  # sneaked upload used 1 page, so 1 + 3 > 3
@@ -689,3 +694,147 @@ def test_prf_weights_are_a_normalised_capped_query_model():
 def test_prf_parameters_are_the_a_priori_defaults():
     import app.tender.evidence as ev
     assert (ev.PRF_FB_DOCS, ev.PRF_FB_TERMS, ev.PRF_ORIG_WEIGHT) == (10, 10, 0.5)
+
+
+# ---------- T-251: character caps, evidence library cap, per-tenant slot, worker output, zip names ----------
+
+def dense_pdf(chars: int) -> bytes:
+    """One page whose single FlateDecode content stream draws one `chars`-long string: a few hundred bytes on disk."""
+    import zlib
+    stream = zlib.compress(b"BT /F1 6 Tf 10 800 Td (" + b"a " * (chars // 2) + b") Tj ET", 9)
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(stream) + stream + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % i + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    return out + b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+
+
+def test_dense_pdf_is_refused_through_the_real_worker(client):
+    data = dense_pdf(400_000)
+    assert len(data) < 5000
+    pid = make_pack(client)
+    r = up(client, tender_url(pid), data)
+    assert r.status_code == 422 and r.json()["error"] == "page_too_dense"
+    assert "more text than a normal page" in r.json()["message"]
+
+
+def test_a_normal_dense_page_under_the_cap_is_accepted(client):
+    assert up(client, tender_url(make_pack(client)), dense_pdf(10_000)).status_code == 201
+
+
+def test_file_char_cap(client, app):
+    app.state.settings.upload_max_file_chars = 5000
+    app.state.settings.upload_max_page_chars = 4000
+    data = tf.pdf([[f"Page {i} " + "words here " * 40] for i in range(20)])  # about 450 chars a page, 9000 in all
+    r = up(client, "/api/evidence/documents", data, "p.pdf")
+    assert r.status_code == 422 and r.json()["error"] == "file_too_dense"
+
+
+def test_text_file_with_a_huge_paragraph_is_page_too_dense(client):
+    r = up(client, "/api/evidence/documents", ("word " * 6000).encode(), "big.txt")
+    assert r.status_code == 422 and r.json()["error"] == "page_too_dense"
+
+
+def test_evidence_library_total_cap(client, app):
+    app.state.settings.upload_max_evidence_chars = 1500
+    doc = lambda n: (f"Policy {n} " + "text here " * 60).encode()  # about 600 chars
+    assert up(client, "/api/evidence/documents", doc(1), "a.txt").status_code == 201
+    assert up(client, "/api/evidence/documents", doc(2), "b.txt").status_code == 201
+    r = up(client, "/api/evidence/documents", doc(3), "c.txt")
+    assert r.status_code == 413 and r.json()["error"] == "evidence_library_full"
+    app.state.settings.upload_max_evidence_chars = 10**7
+    app.state.settings.upload_max_evidence_bytes = 1200
+    r = up(client, "/api/evidence/documents", doc(4), "d.txt")
+    assert r.status_code == 413 and r.json()["error"] == "evidence_library_full"
+
+
+def test_daily_character_quota(client, app):
+    app.state.settings.upload_chars_per_day = 1500
+    doc = lambda n: (f"Policy {n} " + "text here " * 60).encode()
+    assert up(client, "/api/evidence/documents", doc(1), "a.txt").status_code == 201
+    assert up(client, "/api/evidence/documents", doc(2), "b.txt").status_code == 201
+    r = up(client, "/api/evidence/documents", doc(3), "c.txt")
+    assert r.status_code == 429 and r.json()["error"] == "char_limit"
+
+
+def test_one_parse_per_tenant_but_other_tenants_queue_briefly(app, new_client, monkeypatch):
+    import threading
+    ingest.configure(2)
+    entered, release = threading.Event(), threading.Event()
+    real = ingest.run_worker
+
+    def slow(kind, data, max_pages, *rest):
+        entered.set()
+        assert release.wait(20)
+        return real(kind, data, max_pages, *rest)
+    monkeypatch.setattr(ingest, "run_worker", slow)
+    a = new_client()
+    sign_up(a, email="a@a.test", company="A")
+    result = {}
+    doc = ("Policy text here. " * 20).encode()
+    t = threading.Thread(target=lambda: result.update(r=up(a, "/api/evidence/documents", doc, "a.txt")))
+    t.start()
+    assert entered.wait(20)
+    r = up(a, "/api/evidence/documents", doc + b"2", "b.txt")  # the same tenant, although a global slot is free
+    assert r.status_code == 503 and r.json()["error"] == "busy"
+    release.set(); t.join(30)
+    assert result["r"].status_code == 201
+    assert not ingest._tenants_parsing
+    ingest.configure(1)
+
+
+def test_global_slot_wait_is_a_short_queue_not_an_instant_refusal(monkeypatch):
+    import threading
+    ingest.configure(1)
+    monkeypatch.setattr(ingest, "SLOT_WAIT_SECONDS", 3.0)
+    ingest._slots.acquire()
+    threading.Timer(0.3, ingest._slots.release).start()
+    parsed = ingest.parse_upload(("Policy text here. " * 20).encode(), allow_text=True, max_pages=60, tenant_id=uuid.uuid4())
+    assert parsed.pages
+
+
+def test_worker_output_over_the_limit_kills_the_worker(monkeypatch, tmp_path):
+    flood = tmp_path / "flood.py"
+    flood.write_text("import sys\nwhile True:\n    sys.stdout.write('x' * 1048576)\n    sys.stdout.flush()\n")
+    monkeypatch.setattr(ingest, "WORKER", str(flood))
+    monkeypatch.setattr(ingest, "MAX_WORKER_OUTPUT", 3 * 1024 * 1024)
+    started = {}
+    real = ingest.subprocess.Popen
+
+    def spy(*a, **k):
+        started["p"] = real(*a, **k)
+        return started["p"]
+    monkeypatch.setattr(ingest.subprocess, "Popen", spy)
+    import time
+    t0 = time.time()
+    assert ingest.run_worker("txt", b"hello", 60) == {"ok": False, "code": "parse_failed"}
+    assert time.time() - t0 < 10 and started["p"].poll() is not None  # killed long before the 45 s wall clock
+
+
+def _zip_with(entries) -> str:
+    import warnings, zipfile
+    path = tempfile.mkstemp(suffix=".docx")[1]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # zipfile warns about duplicate names
+        with zipfile.ZipFile(path, "w") as zf:
+            for name, body in entries:
+                zf.writestr(name, body)
+    return path
+
+
+def test_zip_with_duplicate_entry_names_is_refused():
+    from app.tender import parse_worker as pw
+    clean = ("word/document.xml", b"<w:document/>")
+    path = _zip_with([clean, ("word/document.xml", b"<!DOCTYPE x [<!ENTITY a 'b'>]><w:document/>")])
+    with pytest.raises(pw.Refuse) as e:
+        pw.check_zip(path)
+    assert e.value.code == "unsupported_type"
+    pw.check_zip(_zip_with([clean]))  # a normal one still passes

@@ -155,7 +155,9 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
     _check_pack_size(db, s, tenant_id, pack_id, len(data))
     db.rollback()  # end the read transaction: no pooled connection is held while the parser runs (up to 45 s)
     try:
-        parsed = ingest.parse_upload(data, allow_text=kind == "evidence", max_pages=s.upload_max_pages)
+        parsed = ingest.parse_upload(data, allow_text=kind == "evidence", max_pages=s.upload_max_pages,
+                                     tenant_id=tenant_id, max_page_chars=s.upload_max_page_chars,
+                                     max_file_chars=s.upload_max_file_chars)
     except ingest.Refused as refusal:
         log.info("upload refused", extra={"code": refusal.code, "kind": kind})
         raise AppError(refusal.status, refusal.code, refusal.message)
@@ -173,6 +175,14 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
                             .where(SourceDocument.tenant_id == tenant_id, SourceDocument.created_at > since))
     if pages_today + len(parsed.pages) > s.upload_pages_per_day:
         raise AppError(429, "page_limit", "You've reached today's page limit for uploads. Try again tomorrow.")
+    new_chars = sum(len(p["text"]) for p in parsed.pages)
+    chars_today = db.scalar(select(func.coalesce(func.sum(DocumentPage.char_count), 0))
+                            .join(SourceDocument, SourceDocument.id == DocumentPage.document_id)
+                            .where(DocumentPage.tenant_id == tenant_id, SourceDocument.created_at > since))
+    if chars_today + new_chars > s.upload_chars_per_day:
+        raise AppError(429, "char_limit", "You've reached today's text limit for uploads. Try again tomorrow.")
+    if kind == "evidence":
+        _check_evidence_library(db, s, tenant_id, len(data), new_chars)
     doc = SourceDocument(tenant_id=tenant_id, kind=kind, pack_id=pack_id,
                          filename=ingest.clean_filename(file.filename), category=category, sha256=sha, mime=parsed.mime,
                          page_count=len(parsed.pages), page_mode=parsed.page_mode, size_bytes=len(data),
@@ -195,6 +205,19 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
     log.info("document parsed", extra={"document_id": str(doc.id), "kind": kind, "pages": len(parsed.pages),
                                        "passages": len(passages)})
     return doc_out(doc) | {"passages": len(passages)}
+
+
+def _check_evidence_library(db: Session, s, tenant_id: uuid.UUID, size: int, chars: int) -> None:
+    """The whole evidence library of a tenant (live documents) has a total size and text limit."""
+    used_bytes = db.scalar(select(func.coalesce(func.sum(SourceDocument.size_bytes), 0))
+                           .where(SourceDocument.tenant_id == tenant_id, SourceDocument.kind == "evidence",
+                                  SourceDocument.deleted_at.is_(None)))
+    used_chars = db.scalar(select(func.coalesce(func.sum(DocumentPage.char_count), 0))
+                           .join(SourceDocument, SourceDocument.id == DocumentPage.document_id)
+                           .where(DocumentPage.tenant_id == tenant_id, SourceDocument.kind == "evidence",
+                                  SourceDocument.deleted_at.is_(None)))
+    if used_bytes + size > s.upload_max_evidence_bytes or used_chars + chars > s.upload_max_evidence_chars:
+        raise AppError(413, "evidence_library_full", "That would take your evidence library over its size limit. Remove documents you no longer need.")
 
 
 def _check_pack_size(db: Session, s, tenant_id: uuid.UUID, pack_id: uuid.UUID | None, size: int) -> None:

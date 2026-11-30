@@ -118,7 +118,13 @@ def _run(args: list[str], cwd: str) -> bytes | None:
     Returns stdout on a clean exit, None on a failure or oversize output. Raises TimeoutExpired at the wall clock."""
     proc = subprocess.Popen([sys.executable, *args], env={}, cwd=cwd, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    timer = threading.Timer(WALL_TIMEOUT_SECONDS, proc.kill)
+    expired = threading.Event()
+
+    def on_timeout() -> None:
+        expired.set()
+        proc.kill()
+
+    timer = threading.Timer(WALL_TIMEOUT_SECONDS, on_timeout)
     timer.start()
     chunks: list[bytes] = []
     size = 0
@@ -135,13 +141,12 @@ def _run(args: list[str], cwd: str) -> bytes | None:
             chunks.append(chunk)
         proc.wait()
     finally:
-        timed_out = not timer.is_alive() and proc.returncode in (-9, None)
         timer.cancel()
         if proc.poll() is None:
             proc.kill()
         proc.wait()
         proc.stdout.close()
-    if timed_out:
+    if expired.is_set():
         raise subprocess.TimeoutExpired(args, WALL_TIMEOUT_SECONDS)
     if proc.returncode != 0:
         log.warning("parse worker failed", extra={"returncode": proc.returncode})
