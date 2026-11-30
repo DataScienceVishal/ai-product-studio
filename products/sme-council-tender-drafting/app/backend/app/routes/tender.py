@@ -523,8 +523,7 @@ def evidence_passages(ids: str = Query(min_length=1, max_length=400), me: Curren
     """The passages a draft cites, by E-number, with their document and page; soft-deleted ones are listed as removed
     without their text."""
     try:
-        numbers = sorted({int(x) for x in ids.split(",") if x.strip()} - {0})[:100]
-        numbers = [n for n in numbers if 0 < n <= 2147483647]  # BH-1: a number beyond int32 names no passage
+        numbers = sorted(n for n in {int(x) for x in ids.split(",") if x.strip()} if 0 < n <= _cite.MAX_ID)[:100]  # BH-1
     except ValueError:
         raise AppError(422, "invalid_input", "ids must be numbers separated by commas.")
     rows = db.execute(select(EvidenceItem, SourceDocument.filename, SourceDocument.deleted_at).join(

@@ -59,7 +59,7 @@ def test_l1_cite_bounds():
     assert cite.cited_ids("a [E-2147483647] b [E-2147483648] c [E-1, 99999999999999999999]") == [2147483647, 1]
     assert cite.has_unusable_ids("x [E-2147483648].") and cite.has_unusable_ids("x [E-1, 99999999999999999999999].")
     assert not cite.has_unusable_ids("x [E-2147483647].")
-    assert cite.mentioned_ids("[E-99999999999999999999] [E-5]") == {5}
+    assert cite.mentioned_ids("[E-99999999999999999999] [E-5]") == {10**12, 10**12 - 1, 5}  # kept: the gate must block it
 
 
 def test_l1_max_id_citation_is_saved(client, app):
@@ -68,3 +68,27 @@ def test_l1_max_id_citation_is_saved(client, app):
     assert r.status_code == 201, r.text
     d = latest(client, rid)["draft"]
     assert d["outside_ids"] == [2147483647] and d["flags"] == ["citation_outside_set"]
+
+
+def test_l1_oversize_citation_blocks_signoff_and_export(client, app):
+    """T-256 C1: a pack whose opinion sentence cites [E-2147483648] must not be signed off or exported (fail closed)."""
+    from .test_tender_claimcheck import Judge, check_now, honest, pack_status
+    from .test_tender_draft import draft_now
+    from .test_tender_review import SIGN
+    pid, rid = confirmed_pack(client, app)
+    draft_now(client, app, pid)
+    text = latest(client, rid)["draft"]["text"] + " Our staff are friendly [E-2147483648]."
+    assert client.put(f"/api/requirements/{rid}/draft", json={"text": text}).status_code == 201
+    check_now(client, app, pid, Judge(lambda d, p: [c for c in honest(d, p) if "friendly" not in c["span"]]))
+    assert any(x.startswith("evidence_removed") for x in client.get(f"/api/packs/{pid}/export-check").json()["reasons"])
+    assert pack_status(client, pid) != "ready"
+    assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 409
+    assert client.get(f"/api/packs/{pid}/export").status_code == 409
+
+
+def test_l1_worker_draft_with_oversize_citation_is_flagged(client, app):
+    from .test_tender_draft import Tweak, draft_now
+    pid, rid = confirmed_pack(client, app)
+    draft_now(client, app, pid, Tweak(lambda data, user: {**data, "answer": data["answer"] + " Our staff are friendly [E-2147483648]."}))
+    d = latest(client, rid)["draft"]
+    assert "citation_outside_set" in d["flags"] and 2147483648 not in d["cited_ids"] + d["outside_ids"]

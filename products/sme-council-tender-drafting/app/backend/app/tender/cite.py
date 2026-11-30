@@ -27,13 +27,19 @@ MAX_ID = 2_147_483_647  # evidence numbers are int32 in Postgres; a larger numbe
 def cited_ids(text: str) -> list[int]:
     """Ids in order of first appearance, each once, from every well-formed citation bracket in `text`.
     A number above MAX_ID is not a usable id: it is left out here (so no int32 column or query ever sees it), and
-    `has_unusable_ids` reports it so the draft is flagged. The sentence then counts as uncited (fail closed)."""
+    `has_unusable_ids` reports it so the draft is flagged. The sentence then counts as uncited; what blocks export is the
+    gate through `mentioned_ids`, which keeps every number (it never reaches SQL), not the claim check."""
     out: list[int] = []
     for m in CITE.finditer(text):
         for n in _NUM.findall(m.group(0)):
             if len(n) <= 12 and int(n) <= MAX_ID and int(n) not in out:
                 out.append(int(n))
     return out
+
+
+def _bracket_numbers(text: str) -> set[int]:
+    """Every number in a well-formed bracket, unbounded. Digit runs beyond 12 become one sentinel (never live) so int() stays cheap."""
+    return {int(n) if len(n) <= 12 else 10**12 for m in CITE.finditer(text) for n in _NUM.findall(m.group(0))}
 
 
 def has_unusable_ids(text: str) -> bool:
@@ -47,5 +53,6 @@ def strip_cites(text: str, repl: str = " ") -> str:
 
 def mentioned_ids(text: str) -> set[int]:
     """Fail-closed superset for the gate and the purge: every `E-<digits>` token anywhere in the text, well-formed bracket or
-    not (`[E-1, junk]`, `[E-1,E-2,]`, `[E-99, [E-2]]`). An id found here that is not live blocks the export."""
-    return {int(n) for n in _ANY.findall(text) if int(n) <= MAX_ID} | set(cited_ids(text))
+    not (`[E-1, junk]`, `[E-1,E-2,]`, `[E-99, [E-2]]`). An id found here that is not live blocks the export.
+    Not bounded at MAX_ID: the gate only compares sets, and an oversize id must stay a blocker (T-256 C1)."""
+    return {int(n) for n in _ANY.findall(text)} | _bracket_numbers(text)

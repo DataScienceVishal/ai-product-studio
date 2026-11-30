@@ -141,6 +141,14 @@ def test_gate_blocks_malformed_or_nested_brackets_with_an_unknown_id(monkeypatch
     assert not ok and "evidence_removed" in codes
 
 
+@pytest.mark.parametrize("form", ["[E-2147483648]", "[E-99999999999, junk]", "[E-3, E-99999999999]", "E-2147483648",
+                                  "[E-3, E-99999999999999999999]", "[E-3, 2147483648]"])
+def test_gate_blocks_oversize_ids(monkeypatch, form):
+    """T-256 C1: an id above int32 names no live passage, so the gate blocks it (it never reaches SQL)."""
+    ok, codes = gate_result(monkeypatch, f"Our teams are trained {form}. Our staff are friendly.", {3, 4})
+    assert not ok and "evidence_removed" in codes
+
+
 @pytest.mark.parametrize("form", ["[E-3, junk]", "[E-3,E-4,]", "[E-3, E-4, and E-4]", "[E-4, [E-3]]"])
 def test_gate_passes_malformed_brackets_whose_ids_are_all_live(monkeypatch, form):
     ok, codes = gate_result(monkeypatch, f"Our teams are trained {form}. Our staff are friendly.", {3, 4})
