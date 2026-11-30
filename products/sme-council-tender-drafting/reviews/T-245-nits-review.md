@@ -123,3 +123,39 @@ C1, C2 and C3 are fixed, and all twelve of my exact failing inputs are pinned as
 ### Suite
 
 Full backend suite on exactly 73c82667 (Postgres 16 studio/studio, python3.13 venv, `pytest -q -o addopts=""`): **2187 passed, 1 skipped, 1 xfailed, 0 failed** (exit 0, 345 s). This is +13 on 819039c9's 2174, all in the T-245 test file.
+
+## Re-review 2 (head 170dfc2c)
+
+Reviewer: reviewer agent, 2026-11-30. I did not open eval/probes/. Diff reviewed: `git diff 51319b68 170dfc2c` (claimcheck.py +25/-3, test_tender_claimcheck_t245.py +45). The suite ran on c008290d, whose code tree is identical to 170dfc2c: the only difference is one line in NEXT.md. I ran a differential probe of `figures_supported` on main, 51319b68 and 170dfc2c with 66 identical inputs, using a `git archive` copy of each revision's `app/` package.
+
+### Verdict: PASS
+
+R1, R2 and S6 are fixed. Every exact failing input from the last round now flags, and the positives still pass. All three changes only tighten the check: `_dates_ok` can only return False before the existing logic runs, the R1 change adds a condition to the rule that blanks `after`, and the wider `_RATIO` only feeds the 1:1 guard. So they cannot open a new silent pass. What they add is false-flag cost, listed below as suggestions. None of it is a silent false pass.
+
+### Evidence (main / 51319b68 / 170dfc2c)
+
+- **R1:** all three inputs now flag (flag / PASS / flag): "We had 12 vans" against "We had 12 depots in the region: 4 north, 8 south.", "We had 12 depots: 3 staffed." and "We had 12 depots: £3m budget.". Positives are kept. "Fleet: vans: 12, depots: 3" backs 12 vans and does not back 12 depots. "Fleet - depots: 12; vans: 3" flags 12 vans. The table form "| Fleet | vans: 12 | depots: 3 |" backs both of its own label pairs.
+- **R2:** "Approved on 12 March 2026" against "Approved: 12 January 2026.", and "Last reviewed on 3 March 2026" against "...3 January 2026...", flag (flag / PASS / flag). Two inputs flag on head that main also passed, so head is now stricter than main: "Certified since 1 March 2024" against "1 June 2024", and the prose "approved on 12 March" against "12 January" (PASS / PASS / flag). "Approved 12 January 2026; reviewed 12 March 2025." also flags now. Positives pass: the same date, "12th March" against "12th March, 2026", "12 Mar" against "12 March", "Held 1-3 March 2026", the "1 April 2025 to 31 March 2026" range, and a yearless "12 March" in scope with "Year to 31 March 2026" as the passages' only year. The altered range end ("31 May 2026") flags.
+- **S6:** "1:1" against "1:100" flags (flag / PASS / flag). "1:1" against "1:1" passes.
+- **T-243/T-244 guards are unchanged on head:** 92% vs 92 vans flags, 13 depots vs 13 vans flags, 4.9% vs 3.9% flags, "In 2024/25" vs "Reporting year 2025/26" flags, "closed 40" vs "40 opened, 38 closed" flags (the pinned form), and "In 2026 ... 3 incidents" against the 2026 row passes. "We serve 2000 households" against "Founded in 2000. 1,200 households." flags on head, while main passes it.
+- **Tests:** the new tests pin all three R1 inputs, R1's label positives, the three R2 inputs plus the prose form, the wrong-year form and the single-year form, R2 positives, and S6 in both directions. All assert real behaviour.
+
+### Suggestions (non-blocking; S10 is cheap and worth doing before merge)
+
+- **S10. `_DATE` matches month prefixes (`m + "[a-z]*"`), so ordinary words after a count are parsed as dates.** This applies at claimcheck.py:241. A claim then flags whenever the source puts the words in a different order. Each of these passes on main and 51319b68 and flags on head:
+  - "4 junior staff" against "Junior staff: 4"
+  - "3 separate depots" against "Depots: 3 (separate sites)"
+  - "12 market towns" against "Market towns served: 12"
+  - "5 marketing staff" against "Marketing staff: 5"
+  - "3 decision makers" against "Decision makers: 3"
+  - "Up to 12 may attend" against "Attendees: up to 12"
+
+  The "Label: N" form is common in capability statements. Fix: match real month names only, with `\b` after them: `jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?`. "12 may attend" stays ambiguous, which is acceptable. `_YEAR_CUE` (line 90) uses the same prefix pattern. There it is less harmful, but the same fix applies. Add the six inputs above as positive tests.
+- **S11. Numeric date forms in the source now flag a correct written-out date.** "Approved on 12 March 2026" flags against "Approved: 12/03/2026" and against "2026-03-12", while main and 51319b68 pass both. This is the safe direction, but certificates and policy tables often use numeric dates. Either parse `D/M/YYYY` and ISO dates into the same (day, month, year) form, or skip `_dates_ok` when the scope has a numeric date with the same year. Record the cost in the replay report if you defer this.
+- **S12. The wider `_RATIO` reads a year range as a ratio.** "We hold 1:1 meetings" now flags against "Meetings: 2025 to 2026 programme, 1:1." (PASS / PASS / flag). The guard scans every cited passage, so any "2025 to 2026" anywhere trips it. Exclude pairs where both sides are 19xx/20xx years, or cap each side at three digits.
+- **S13 (pre-existing, from nit 2 at 819039c9; I missed it in the earlier rounds).** "We closed 40 complaints" is backed by "Complaints: 40 received, 38 closed." because the label word "complaints" matches the claim's noun and the verb is ignored. Main flags this only by accident: its value had no word on the left. The same shared-noun pass happens on main in prose ("40 complaints received, 38 closed"), so this is the documented "shared neighbour" known limit, not a new class. Add the label form to the known-limit note in `_missing_in_context` and to the T-244 replay report.
+- **S14. Performance nit.** `quote_scope(quote, pool)` is now evaluated for every claim as the argument to `_dates_ok`, even when the span has no date, and again three lines later. Compute it once, after the `figures_in(span, quote)` early return or inside `_dates_ok` only when `mine` is non-empty. The cost is small, but it applies on every claim.
+
+### Suite
+
+Full backend suite on c008290d (code identical to 170dfc2c), Postgres 16 studio/studio, python3.13 venv, AZURE_OPENAI_* unset, `cd app/backend && pytest -q -o addopts=""`: **2203 passed, 1 skipped, 1 xfailed, 0 failed** (exit 0, 335 s). This matches the builder's report and is +16 on 73c82667's 2187, all in test_tender_claimcheck_t245.py.
