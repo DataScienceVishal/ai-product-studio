@@ -33,3 +33,10 @@ The whole `replay_checker` JSON, the `replay_sheet` output and the `replay_fallb
 - A parenthetical figure after the quote is accepted on its value alone: "£412,000" in "11% of turnover (£412,000)" backs "£412,000 a year" although "a year" is not in the source. A different value still flags.
 - A one-word value cell ("Held") is no row label; a middle cell of two or more words counts as a label.
 - A spoken figure can now flag a claim that passed before (the source holds a different number); a spoken figure with no figure in the source at all is flagged by the existing missing-figure rule.
+
+## Review round 1 (reviews/T-246-review.md, CHANGES) fixes
+- C1: `_years(text, loose=True)` for the cited passages (every 19xx/20xx counts as a year when asking whether they hold ONE year; `_single_year` found set and `_dates_ok` years). The strict S7 reading stays on the claim side only. Five review rows are negative tests with multi-passage input.
+- C2: the parenthesis supplies only the left neighbour (`_paren_backs`): the claim words before the figure must share one with the quote's last words; the word before the figure (from/to), the words after it (hours vs days, vans vs depots) and the direction (up/down) must agree with the parenthesis. A figure that is the whole parenthesis ("(£412,000)") is still exempt. Cost: "(now 1.2% of fleet)" no longer backs "cut to 1.2%" (different word before the figure), stricter.
+- C3: en/em dash, U+2010/2011/2212 and spaces join tens and units ("twenty-one"); a unit word after an unread joiner is never read alone.
+- S15 done (fixed windows in `_norm_words` and `_parens_after`). S16 to S18 left open (non-blocking).
+- Replay after the fixes: replay_sheet, replay_checker L3 and replay_fallback are again byte-identical to main (A6a 40/40, false-flag 10/130, E2 47, fallback 8/481, L2 A6c 15/28; delta 0).

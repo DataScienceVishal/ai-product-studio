@@ -92,14 +92,16 @@ _TEEN_W = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eightee
 _TENS_W = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 _NUM_WORDS_VAL = {**{w: i for i, w in enumerate(_UNIT_W, 1)}, "zero": 0, "oh": 0, **{w: 10 + i for i, w in enumerate(_TEEN_W)},
                   **{w: 20 + 10 * i for i, w in enumerate(_TENS_W)}}
-_NW = (rf"(?:{'|'.join(_TENS_W)})(?:[\s-]+(?:{'|'.join(_UNIT_W)}))?|{'|'.join(_TEEN_W)}|{'|'.join(_UNIT_W)}|zero")
+_DASH = "\\s\\-\u2010-\u2015\u2212"
+_NOT_WORD = "(?<![\\w\u2010-\u2015\u2212-])"   # a unit word after a tens word and an unread joiner is never read alone
+_NW = (rf"(?:{'|'.join(_TENS_W)})(?:[{_DASH}]+(?:{'|'.join(_UNIT_W)}))?|{'|'.join(_TEEN_W)}|{'|'.join(_UNIT_W)}|zero")
 _DIGIT_W = rf"(?:{'|'.join(_UNIT_W)}|zero|oh)"
-_SPOKEN_DEC = re.compile(rf"(?i)\b({_NW}|\d+)\s+point\s+((?:{_DIGIT_W}|\d)(?:\s+(?:{_DIGIT_W}|\d))*)\b")
-_SPOKEN_PCT = re.compile(rf"(?i)\b({_NW})(?=\s+(?:per\s?cent|percent)\b)")
+_SPOKEN_DEC = re.compile(rf"(?i){_NOT_WORD}\b({_NW}|\d+)\s+point\s+((?:{_DIGIT_W}|\d)(?:\s+(?:{_DIGIT_W}|\d))*)\b")
+_SPOKEN_PCT = re.compile(rf"(?i){_NOT_WORD}\b({_NW})(?=\s+(?:per\s?cent|percent)\b)")
 
 
 def _word_value(w: str) -> int:
-    return sum(_NUM_WORDS_VAL[x] for x in re.split(r"[\s-]+", w.casefold()))
+    return sum(_NUM_WORDS_VAL[x] for x in re.split(rf"[{_DASH}]+", w.casefold()))
 
 
 def _spoken(s: str) -> str:
@@ -157,8 +159,12 @@ def _year_ctx(text: str, start: int, end: int, fy: bool) -> bool:
     return not nxt or (bool(word) and nxt.group(1).casefold() in _STOP)
 
 
-def _years(text: str) -> list[re.Match]:
-    return [m for m in _YEAR.finditer(text) if _year_ctx(text, m.start(), m.end(), bool(m.group(2)))]
+def _years(text: str, loose: bool = False) -> list[re.Match]:
+    """The years of `text`. `loose` (T-246 C1) is for the cited passages, where the question is whether they hold ONE distinct
+    year: every 19xx/20xx counts, so a year that opens a sentence ("2025 was a hard year") is still a second year. The strict
+    reading (S7) is for the claim only: a false "no" there costs a neighbour test, a false "one year" on the source would lend
+    last year's figure to this year's claim."""
+    return [m for m in _YEAR.finditer(text) if loose or _year_ctx(text, m.start(), m.end(), bool(m.group(2)))]
 
 
 def _strip_years(text: str) -> str:
@@ -288,22 +294,63 @@ def quote_scope(quote: str, passages: list[str]) -> str:
 _PAREN = re.compile(r"\(([^()]{1,200})\)")
 
 
-def _parens_after(quote: str, passages: list[str]) -> str:
+def _parens_after(quote: str, passages: list[str]) -> list[str]:
     """T-246: the parentheses that follow the end of the quote directly, in the same table row or sentence ("... reduced missed
     collections (from 4.1% to 1.2%)", quote "reduced missed collections"). Such a parenthetical qualifies the quoted words, so its
     figures belong to the quote's sentence. Nothing may sit between the quote and the "(", not even a full stop, and only the
     sentence or row of the quote is read: a parenthesis in the next sentence, or after other words, is not returned."""
     frags = quote_fragments(quote)
     if not frags:
-        return ""
+        return []
     out = []
     for p in passages:
         for u in _units(p):
             for pm in _PAREN.finditer(u):
                 before = u[:pm.start()].rstrip()
-                if before and before[-1] not in ".!?;:|" and _text(match_tokens(before)).endswith(frags[-1]):
+                if before and before[-1] not in ".!?;:|" and _text(match_tokens(before[-(len(frags[-1]) + 60):])).endswith(frags[-1]):
                     out.append(pm.group(1))
-    return " ".join(out)
+    return out
+
+
+def _word_before(text: str, m: re.Match) -> str | None:
+    """The word right before the figure of `m` ("to" in "to 1.2%"), function words included."""
+    w = re.search(r"([^\W\d_]+)[\s(]*[\u00a3]?$", text[max(0, m.start() - 40):m.start()])
+    return w.group(1).casefold() if w else None
+
+
+def _paren_backs(s: str, m: re.Match, quote: str, parens: list[str], span: str) -> bool:
+    """T-246 C2: the figure of `m` (in the normalised claim `s`) is backed by a parenthesis that follows the quote directly. The
+    quote supplies only the LEFT neighbour (the claim's words before the figure must share one with the quote's last words); the
+    parenthesis keeps its own words. A figure that is the whole parenthesis ("(\u00a3412,000)") needs nothing else. Otherwise the
+    word before the figure ("from", "to"), the words after it ("hours" against "days") and the direction (up or down, "increased"
+    against "reduced") must agree, so a swapped "from 1.2% to 4.1%", "4 hours" against "(4 days)" and "12 vans" against
+    "(12 depots)" are not backed."""
+    cl, cr, _ = _near_words(s, m)
+    tail = {_stem(w.casefold()) for w in re.findall(r"[^\W\d_]+", _norm_words(quote))[-2:]}
+    claim_dir = {w for w in re.findall(r"[^\W\d_]+", s.casefold()) if w in ("up", "down")}
+    for raw in parens:
+        pn = _norm_words(_no_phrases(raw))
+        for m2 in _NUM.finditer(pn):
+            if not figures_in(_fig_text(s, m), _fig_text(pn, m2)):
+                continue
+            if re.fullmatch(r"[\s,;.]*" + re.escape(_fig_text(pn, m2)) + r"[\s,;.]*", pn):
+                return True
+            sl, sr, _ = _near_words(pn, m2)
+            if sr and not (cr & sr):
+                continue
+            rp, rs = _no_phrases(raw), _no_phrases(strip_marks(span))
+            fx = lambda t: next((x for x in _NUM.finditer(t) if figures_in(_fig_text(s, m), _fig_text(t, x))), None)  # noqa: E731
+            xp, xs = fx(rp), fx(rs)
+            prev = _word_before(rp, xp) if xp else None
+            if prev and xs and prev != _word_before(rs, xs):
+                continue
+            if cl and not (cl & (tail | sl)):
+                continue
+            src_dir = {w for w in re.findall(r"[^\W\d_]+", (_norm_words(quote) + " " + pn).casefold()) if w in ("up", "down")}
+            if claim_dir and src_dir and not (claim_dir & src_dir):
+                continue
+            return True
+    return False
 
 
 def quote_cell_row(quote: str, passages: list[str]) -> str | None:
@@ -369,7 +416,7 @@ def _dates_ok(span: str, quote: str, scope, pool: list[str], evidence: str) -> b
     hay = _numeric_dates(strip_marks(quote + " \n " + scope()))
     found = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(hay)]
     text = _numeric_dates(" ".join(pool) + " " + evidence)
-    years = {m.group(1) for m in _years(text)}
+    years = {m.group(1) for m in _years(text, loose=True)}
     for d, mo, y in mine:
         if not any(fd == d and fm == mo and (not y or fy == y or (not fy and years == {y})) for fd, fm, fy in found):
             return False
@@ -379,12 +426,12 @@ def _dates_ok(span: str, quote: str, scope, pool: list[str], evidence: str) -> b
 def _single_year(span: str, passages: list[str], evidence: str) -> bool:
     """T-245: the span has a year and every year of the span is the one distinct year ("2026", "2025/26") of the cited passages."""
     text = _numeric_dates(" ".join(passages) + " " + evidence)
-    found = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(text)}
+    found = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(text, loose=True)}
     mine = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(strip_marks(span))}
     return bool(mine) and len(found) == 1 and mine <= found
 
 
-def _missing_in_context(span: str, quote: str, scope: str, free: str = "") -> bool:
+def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | None = None) -> bool:
     """T-244: each span figure that the quote lacks must keep a neighbouring word in the row or sentence: "12 vans" is backed by
     "12 vans" (or "12 electric vans": up to two words after, or before, the figure count, stopping at the next figure or cell), not
     by an unrelated 12 or 92% in the same row; "closed 40 cases" is not backed by "40 opened, 38 closed". A word on the other side
@@ -404,7 +451,7 @@ def _missing_in_context(span: str, quote: str, scope: str, free: str = "") -> bo
     scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]
     for m in _NUM.finditer(s):
         if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m) \
-                or (free and figures_in(_fig_text(s, m), free)):
+                or (free and _paren_backs(s, m, quote, free, span)):
             continue
         cl, cr, clc = _near_words(s, m)
         if not (cl or cr):
@@ -441,7 +488,7 @@ def _norm_words(text: str) -> str:
     # a cue word right before a year ("in 2026") stays, so `_is_year` still sees it; so does a function word right after one
     # ("In 2026 we ran 12 vans": "we" is a stop word that shows 2026 is a year, not a count; T-246 S8)
     return _FUNC.sub(lambda m: m.group(0) if re.match(r"\s*(?:19|20)\d\d", text[m.end():])
-                     or re.search(r"(?<![\d,.])(?:19|20)\d\d\s*$", text[:m.start()]) else " ", text)
+                     or re.search(r"(?<![\d,.])(?:19|20)\d\d\s*$", text[max(0, m.start() - 12):m.start()]) else " ", text)
 
 
 def _fig_key(text: str, m: re.Match) -> tuple[str, str, str]:

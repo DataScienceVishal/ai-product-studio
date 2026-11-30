@@ -162,9 +162,9 @@ def test_parenthesis_of_a_different_row_does_not_back():
 
 
 def test_parens_after_helper():
-    assert cc._parens_after("reduced missed collections", [PAREN]) == "from 4.1% to 1.2%"
-    assert cc._parens_after("across the borough", [PAREN]) == ""
-    assert cc._parens_after("not in text", [PAREN]) == ""
+    assert cc._parens_after("reduced missed collections", [PAREN]) == ["from 4.1% to 1.2%"]
+    assert cc._parens_after("across the borough", [PAREN]) == []
+    assert cc._parens_after("not in text", [PAREN]) == []
 
 
 # ---- (4) a table row label as the quote -----------------------------------------------------------------------------------------------
@@ -327,3 +327,56 @@ def test_scope_is_lazy(monkeypatch):
 @pytest.mark.xfail(strict=True, reason="S13 known limit: a shared label noun backs a different verb (see _missing_in_context docstring)")
 def test_s13_label_form_known_limit():
     assert not ok("We closed 40 complaints [E-1].", "Complaints", "Complaints: 40 received, 38 closed.")
+
+
+# ---- review C1: a sentence-start year in the source is still a year (strict reading is for the claim only) ----------------------------
+@pytest.mark.parametrize("span,quote,passages", [
+    ("In 2026 we recorded 3 incidents [E-1].", "we recorded 3 incidents",
+     ["2025 was a hard year: we recorded 3 incidents.", "In 2026 we recorded 7 incidents."]),
+    ("In 2026 we recorded 3 incidents [E-1].", "recorded 3 incidents", ["2025 recorded 3 incidents.", "Report for 2026."]),
+    ("In 2026 we recorded 3 incidents [E-1].", "we recorded 3 incidents", ["2025 we recorded 3 incidents.", "Report for 2026."]),
+    ("In 2026 we recorded 3 incidents [E-1].", "we recorded 3 incidents", ["2025 was a hard year; we recorded 3 incidents. Report for 2026."]),
+    ("Sickness absence in 2026 was 3.9% [E-1].", "Sickness absence",
+     ["2025 was our baseline year. | Sickness absence | 3.9% |", "Reporting year 2026."]),
+])
+def test_c1_sentence_start_source_year_blocks_single_year_fallback(span, quote, passages):
+    assert not ok(span, quote, " ".join(passages), passages)
+
+
+def test_c1_one_real_year_still_falls_back():
+    assert ok("In 2026 we recorded 3 incidents [E-1].", "we recorded 3 incidents", "Report for 2026. We recorded 3 incidents.",
+              ["Report for 2026. We recorded 3 incidents."])
+    assert len(cc._years("2025 was a hard year", loose=True)) == 1 and not cc._years("2025 was a hard year")
+
+
+# ---- review C2: the parenthesis supplies only the left neighbour ----------------------------------------------------------------------
+@pytest.mark.parametrize("span,quote,ev", [
+    ("We reduced missed collections from 1.2% to 4.1% [E-1].", "reduced missed collections", PAREN),
+    ("We increased missed collections to 1.2% [E-1].", "reduced missed collections", PAREN),
+    ("Missed collections rose to 4.1% [E-1].", "Missed collections", "Missed collections (fell from 4.1% to 1.2%)."),
+    ("We respond within 4 hours [E-1].", "Average response time", "Average response time (4 days)."),
+    ("We run 12 vans [E-1].", "Our fleet", "Our fleet (12 depots) is large."),
+    ("We run 12 vans [E-1].", "Our fleet", "Our fleet (12 depots, 40 vans) is large."),
+])
+def test_c2_parenthesis_swap_unit_direction_flag(span, quote, ev):
+    assert not ok(span, quote, ev)
+
+
+@pytest.mark.parametrize("span,quote,ev", [
+    ("We run 12 vans [E-1].", "Our fleet", "Our fleet (12 vans) is large."),
+    ("Staff costs were £412,000 [E-1].", "of turnover", "Staff costs were 11% of turnover (£412,000). Other."),
+    ("We cut missed collections to 1.2% [E-1].", "reduced missed collections", PAREN),
+    ("We respond within 4 hours [E-1].", "Average response time", "Average response time (4 hours) in the year."),
+])
+def test_c2_parenthesis_real_backing_passes(span, quote, ev):
+    assert ok(span, quote, ev)
+
+
+# ---- review C3: dash variants in compound number words --------------------------------------------------------------------------------
+@pytest.mark.parametrize("dash", ["-", "\u2013", "\u2014", "\u2010", "\u2011", "\u2212", " "])
+def test_c3_compound_number_words_any_dash(dash):
+    assert cc.fact_tokens(f"Retention is twenty{dash}one per cent")[0] == {("", "21", "")}
+    assert ok("Retention is 21% [E-1].", "Retention is", f"Retention is twenty{dash}one per cent.") is False   # symbol drift kept (T-242 rule)
+    assert ok("Retention is 21 per cent [E-1].", "Retention is", f"Retention is twenty{dash}one per cent.")
+    assert not ok("Retention is 1 per cent [E-1].", "Retention is", f"Retention is twenty{dash}one per cent.")
+    assert not ok(f"Retention is twenty{dash}one per cent [E-1].", "Retention is", "Retention is 1%.")
