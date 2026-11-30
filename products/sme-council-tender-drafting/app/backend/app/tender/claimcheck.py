@@ -1292,10 +1292,10 @@ _HEAD_COMMIT = re.compile(_COMMIT.pattern + r"|(?i:\b(?:unlimited|complimentary|
 # "Two-hour emergency response", "Service credits for missed cleans", "Penalty-free cancellation", "one hour" after "Response time:").
 # Generic commitment nouns (price/rate/credit/cover/cancellation/response terms) and "<number> <time unit>". A line that hits this is an
 # uncovered clause wherever it sits; honest sentence-case headings hold none of it.
-_NUM_WORD = (r"(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty(?:[- ]four)?|thirty|forty|"
+_VL_NUM = (r"(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty(?:[- ]four)?|thirty|forty|"
              r"fifty|sixty|ninety|hundred|half|single)")
 _HEAD_VERBLESS = re.compile(r"(?i)\b(?:freeze|frozen|rates?|credits?|penalt(?:y|ies)|cancell?ations?|refunds?|discounts?|rebates?|emergency|"
-                            r"weekends?|bank\s+holidays?|call-?outs?|neutral|24/7|sla)\b|\b" + _NUM_WORD +
+                            r"weekends?|bank\s+holidays?|call-?outs?|neutral|24/7|sla)\b|\b" + _VL_NUM +
                             r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b")
 _CLAUSE_TOK = re.compile(r"[^\W_][\w'&\u2010\u2011-]*|;|\n|(?<=\s)[-\u2013\u2014](?=\s)|:|[()]")
 _BOUNDARY = ("\n", ":")
@@ -1387,7 +1387,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         raw = draft[run[0][0]:run[-1][1]]   # includes the stop words, so _COMMIT_CLAUSE sees "within", "every", "will", "no extra", "at no"
         # T-270 (S6): "Within Eastvale ..." is a location phrase, not a time commitment ("within one hour", "within the hour", "within 2 hours")
         m_in = re.match(r"\s*within\s+([A-Z][\w'-]*)", raw, re.I) if n == 0 else None
-        raw_chk = raw[m_in.end(1):] if m_in and m_in.group(1)[0].isupper() and not re.fullmatch(rf"(?i:the|an?|{_NUM_WORD})", m_in.group(1)) else raw
+        raw_chk = raw[m_in.end(1):] if m_in and m_in.group(1)[0].isupper() and not re.fullmatch(rf"(?i:the|an?|{_VL_NUM})", m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
         if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw):
