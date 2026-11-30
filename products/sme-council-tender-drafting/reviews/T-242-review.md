@@ -198,3 +198,41 @@ Add regression tests for the seven C3 cases: the four true claims expect no flag
 ### Suggestions
 - This gap is not new; 557a258 has it too. When the absolute-carrying conjunct holds only generic words ("All staff, including cleaners, completed COSHH awareness", "All our staff and teams completed COSHH awareness"), `anchor` is empty and nothing is checked. Fall back to `claim_stems` in that case.
 - "All bin complaints were resolved" against the complaints fixture is a false positive (1 / 3) in every version, including the sandbox fix. Note it as a known limit.
+
+## Re-review 3 at d24f563 (2026-11-30)
+
+Verdict: **PASS**
+
+### Evidence on this exact tree (d24f563; C3 fix is HEAD~1..HEAD, C2+C3 is HEAD~3..HEAD)
+- pytest was not run, because the maker's full suite was using the shared Postgres at the time. Instead, all 38 test functions and parametrised cases in `tests/test_tender_claimcheck_t242.py` were called directly by importing the module with the venv python: **38 ok**, including the 6 new `test_c3_*` cases. The maker reports 257 claimcheck tests passing; I did not re-run them.
+- Replays, run from the product folder with `PYTHONPATH=app/backend`:
+  - `eval.replay_sheet --rows` has md5 b538ace0... and `eval.replay_checker` has md5 46ac2cf8...
+  - Both are **byte-identical** to 557a258 and to ba99c63. That means L2 A6c is 15/28, with no new flags on supported rows.
+- Adversarial set: the 59 rr2 claims plus 14 new ones, compared across 557a258, ba99c63 and HEAD. I also compared HEAD against my rr2 sandbox fix (`alt.pcm`). The scratchpad scripts are `rr2/cmp.py` and `rr2/cmp2.py`, and the new cases are in `rr3_cases.txt`.
+
+### C3: fixed
+- The code matches the recommended fix: `scored` ranks on the tuple `(len(anchor & ts), len(claim_stems & ts))`, and `best` defaults to `(0, 0)` (`claimcheck.py:628-630`).
+- On all 59 rr2 claims, HEAD agrees with the sandbox fix everywhere except the two generic-anchor claims, which change because of the new fallback (see below).
+- Every C3 case from rr2 is now right:
+  - The 5 true claims are no longer flagged. These are "cleaning staff also attend COSHH", "COSHH refreshers for cleaning and grounds", "spill kit ... under way", "12 depot vehicles GPS tracked" and "office waste is mostly recycled at the depot".
+  - Both office/depot false claims are caught again (61%).
+- C2 is still fixed. "All cleaning and grounds staff completed manual handling" and "All 78 ..." are clear, and the COSHH variants are still caught at 76 / 78.
+- Against 557a258, HEAD differs on only 7 claims:
+  - 4 are corrected false positives: the two C2 claims, "operatives and supervisors hold a licence" and "Euro 6 and all vans are tracked".
+  - 2 are new catches from the fallback: "All staff, including cleaners, ..." and "All our staff and teams ...". Both are true partial-count catches.
+  - 1 is the accepted fleet miss.
+
+### Suggestion 4 (generic-anchor fallback): done, and the risk is low
+`anchor = (... & claim_stems) or claim_stems`. Python's precedence gives the intended grouping, because `&` binds tighter than `or`. I probed the fallback with 9 generic-absolute claims:
+- "We are 100% committed ...", "All of our people matter ...", "At all times our staff follow ..." and "All staff, including grounds teams/cleaners, completed manual handling" are all clear.
+- "Every member of staff completed COSHH awareness" is caught, which is correct.
+- The only new false positive is the contrived "All of it, every time: COSHH awareness for cleaning staff" (76 / 78). This does not block.
+
+### Accepted residuals: neither blocks
+- **"Our fleet is all electric and Euro 6"** is missed. The carrying conjunct ties on the anchor ({fleet} against {electric}), and the whole-claim tiebreak then picks the Euro 6 row. The sentence is ambiguous, and the plain variants are all still caught at 4 / 14: "All our vans are electric", "Our vans are all electric" and "We always respond, and 100% of our vans are electric". It is an advisory checker and the reviewer still sees the citation, so a miss on this unusual word order is acceptable.
+- **"All bin complaints were resolved"** is a false positive in every version since 557a258, so it is not a regression. It is a bit broader than one sentence, though. With the evidence "Complaints: 3 received. 1 of 3 bin complaints escalated; all 3 resolved within 5 days.", the claim "All complaints were resolved within 5 days" is also flagged 1 / 3 at both 557a258 and HEAD. The pattern: when a sentence's subject word is shared with a partial-count row and the matching full row's predicate words do not count (resolved/days look generic or neutral), the partial row wins. Log it as a known limit in NEXT.md or a follow-up task. It is not a merge blocker, because it raises a flag for a human to check and never drops a citation.
+
+### Maintainability
+- The comment block at `claimcheck.py:616-625` explains the anchor-first ranking, the tiebreak and the fallback, with the C2 and C3 examples. It is good.
+- The `test_c3_*` tests check behaviour: an exact empty result, or one flag with the expected count string.
+- Optional: add the fleet claim as an `xfail` with a reason, so the residual is recorded in the suite and not only in this review.
