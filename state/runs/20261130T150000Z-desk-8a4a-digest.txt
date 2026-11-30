@@ -1,0 +1,19 @@
+🧪 <b>Studio update</b> · Mon 30 Nov, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $20–25 of $80 used
+
+<b>✨ What's new</b>
+• Fact-checker now also catches invented reasons, "all staff" overclaims, altered figures
+• Sentences with no source now block export (e.g. invented promises)
+• Nothing urgent from security check or bug hunt; main issues fixed
+• No new drafting prompt beat ours; tuning stopped at $4.52 of $6
+
+<b>⚠️ One problem</b>
+• Demo not ready: drafts don't flag all gaps; fixes not re-tested yet
+
+<b>📌 Also</b>
+• 08:00 run stopped early, so this covers since Sunday evening
+• Still yours: 20-claim spot-check (~15 min); delete old Azure key
+
+<b>🧭 Next</b>
+• Finishing security tidy-ups: safer error messages, privacy notice
+• Then fact-checker follow-ups and small security leftovers
