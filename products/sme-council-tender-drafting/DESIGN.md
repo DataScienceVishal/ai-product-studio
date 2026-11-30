@@ -73,7 +73,7 @@ The rules are the same as the starter's:
 | `ai_tasks` | tenant_id, id, pack_id, kind (`extract`, `draft`, `claimcheck`), target_id, status (`queued`, `running`, `done`, `failed`), lease_until, attempts, error_code, input_tokens, output_tokens, created_at, updated_at | The job queue. `SELECT ... FOR UPDATE SKIP LOCKED` |
 | `ai_cache` | tenant_id, key (sha256 of the canonical payload **before nonce wrapping**: task kind, prompt version, model, effort, system template, sorted-key JSON of the inputs with their E-n numbers, schema; R1), output_json, input_tokens, output_tokens, created_at | **Per tenant**, so one tenant's output is never served to another. The demo seed writes the demo tenant's cache from the recording run (R1) |
 
-Retention (to add to the product's `DATA.md`): all of these tables are customer content. They are deleted by account deletion (cascade) or by the user deleting a pack or a document. `ai_cache` rows go with the tenant, and the purge job also drops rows older than 90 days. No new personal data: the only names are `reviewer_name`, which is typed at sign-off, and the users' emails that the starter already holds.
+Retention (to add to the product's `DATA.md`): all of these tables are customer content. They are deleted by account deletion (cascade) or by the user deleting a pack or a document. `ai_cache` rows go with the tenant, and the purge job also drops rows older than 90 days. No new personal data: the only names are `reviewer_name`, which is typed at sign-off (the export also prints the signer's account email, T-254), and the users' emails that the starter already holds.
 
 ## 4. Components
 
@@ -178,7 +178,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 
 ### 4.5 Coverage, sign-off and the export gate
 - **Coverage table** (`GET /api/packs/{id}/coverage`). One row per confirmed requirement: answered (yes or no), words against the limit, mandatory covered, open gaps, claims by verdict. A banner says it is a checklist, not a statement that the bid is compliant.
-- **Sign-off** (`POST /api/packs/{id}/signoff`, owner or member). It needs `reviewer_name` and an explicit tick on the firm-responsibility statement, whose text and `statement_version` are fixed in code. It stores `drafts_digest`.
+- **Sign-off** (`POST /api/packs/{id}/signoff`, **owner only**: a member gets 403 `forbidden`, and another tenant's pack is still 404). It needs `reviewer_name` and an explicit tick on the firm-responsibility statement, whose text and `statement_version` are fixed in code. It stores `drafts_digest`.
 - **`export_allowed(pack, requirements, drafts, claims, signoff, live_evidence_ids, statement_version) -> (bool, reasons[])`** is a **pure function** (no database, no AI), so A6b can be tested exhaustively. True only if all of these hold:
   - every confirmed question has a latest draft, checked against the current confirmed `requirements.word_limit` (not the snapshot);
   - **every cited E-id of every claim is in `live_evidence_ids`** (not soft-deleted). A deleted passage blocks with "evidence removed; re-check" (R4);
@@ -190,7 +190,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 - **Export route:** it calls the same function again on the server. The UI button state is a convenience, never the gate.
 - **Fixing a block:** a person can edit the text, which makes a new version and a re-check, or delete the sentence. There is no "accept anyway" button, because the SPEC says blocked until fixed or removed.
 - **Word export** (python-docx), built only from database rows:
-  - **header:** "Draft prepared with AI assistance; reviewed by {reviewer_name} on {date}";
+  - **header:** "Draft prepared with AI assistance; reviewed by {reviewer_name} (signed off in-app by the account {signer email}) on {date}", where the email is that of `signoffs.reviewer_user_id` (or "an account since removed" in place of "the account {signer email}" if that account is gone), so the typed name cannot stand alone;
   - **footer:** the firm-responsibility statement;
   - **answers:** in question order, each headed with its ref, question, limit and word count, with inline `[E-n]` markers and a note to remove them before submission. The word count used for A7 excludes `[E-n]` markers and includes gap markers; this rule is pre-registered in EVAL.md;
   - **appendix:** a table of every claim with its `E-n`, document, page and the supporting quote;
@@ -207,7 +207,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 
 | Method and path | Purpose |
 |---|---|
-| `POST /packs`, `GET /packs`, `GET /packs/{id}`, `DELETE /packs/{id}` | pack lifecycle |
+| `POST /packs`, `GET /packs`, `GET /packs/{id}`, `DELETE /packs/{id}` (any member, except a pack that has ever been signed off or exported (any sign-off or export row, voided or not, so reopening does not clear it): owner only, 403 `forbidden`, because the delete cascades to the sign-off and export audit rows) | pack lifecycle |
 | `POST /packs/{id}/documents` | upload one tender file (15 MB) |
 | `POST /packs/{id}/extract` | queue extraction (idempotent) |
 | `GET /packs/{id}/status` | job progress (polled) |
@@ -216,7 +216,7 @@ All tender and evidence text goes inside `<<<DATA-{nonce}>>> ... <<<END-{nonce}>
 | `GET /requirements/{id}/evidence` | what retrieval found |
 | `POST /packs/{id}/draft`, `POST /requirements/{id}/redraft`, `PUT /requirements/{id}/draft` (user edit) | drafting |
 | `GET /requirements/{id}/claims` | the claims table |
-| `GET /packs/{id}/coverage`, `POST /packs/{id}/signoff` | coverage and sign-off |
+| `GET /packs/{id}/coverage` (any member), `POST /packs/{id}/signoff` (owner only) | coverage and sign-off |
 | `GET /packs/{id}/export.docx` | gated export |
 
 New frontend routes go into `CLIENT_ROUTES` in `backend/app/spa.py`; the starter's test fails if they differ. `CLIENT_ROUTES` is an exact-match set (`spa.py:74`), so **all client routes are static and carry ids in the query string** (R7): `/packs`, `/pack?id=`, `/pack/checklist?id=`, `/pack/drafts?id=`, `/pack/coverage?id=`, `/evidence`. That keeps `spa.py` unchanged. A prefix-pattern change to `spa.py` was the alternative, but it would need its own review.
@@ -249,7 +249,7 @@ There is no Bicep change beyond the starter copy's `appName = 'tender'` and four
 | **Uploaded PDFs held longer than needed** | Bytes go to a temporary file and are deleted after parsing; only page text is kept. Account or pack deletion cascades to it; backups age out in 7 days (starter) | after upload, no file remains in the temp directory; deletion removes pages |
 | **Abuse and cost**: repeated uploads or redrafts to burn tokens | The starter's caps: per-tenant monthly and daily limits, a trial pool, the studio-wide daily cap, 2 calls in flight per tenant. New: 10 uploads per hour and 300 pages per day per tenant; redraft at most 5 a day per requirement; `ai_cache` makes a repeat free | rate-limit tests; a repeat call reports a cache hit and 0 tokens |
 | **Invented claims reaching a bid** (Procurement Act Sch. 7 para 13) | the section 4.4 checks, the pure export gate, sign-off voided by any edit, a statement on screen and in the footer, and a stated miss rate (A6a), never "zero risk" | A6b property test over every combination of verdict, version, digest and limit state |
-| **Auth**: export download, sign-off spoofing | The starter's session, CSRF and roles. The sign-off records the signed-in user id; `reviewer_name` is shown but the user id is authoritative | non-member gets 404; a GET export without a session gets 401 |
+| **Auth**: export download, sign-off spoofing | The starter's session, CSRF and roles. Sign-off is owner-only (member 403). It records the signed-in user id, and the export header prints the typed `reviewer_name` together with that user's email, so a typed name cannot pass as someone else. A pack with any sign-off or export record (even after a reopen) can be deleted only by the owner, and the delete locks the pack row first | non-member gets 404; a GET export without a session gets 401 |
 
 Personal data: the demo data plan (SPEC section 5) removes names, emails and phone numbers from packs before use. The parser does not try to detect them, so the screen is a human step in D1.
 

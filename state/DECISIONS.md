@@ -772,3 +772,8 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 - T-255 merged at 15:01Z (run a518), after this digest was drafted (sent 15:03Z); its DIGEST_NOTES line is kept for the 19:30 digest. DIGEST_NOTES otherwise cleared to its header.
 - Header spend "About $20–25 of $80": the eval ledger on main sums to $4.5248 (1,216 holds, all settled), up $0.72 from the $3.80 in BUDGET.md; BUDGET.md total updated to about $19.85 recorded (up to $25.04). Spend report still no_data (updated 2026-11-29T15:31Z).
 - Copy saved as state/runs/20261130T150000Z-desk-8a4a-digest.txt. Committed to main directly (CLAUDE.md section 9 and Vishal's push-to-main instruction); the session branch is kept level.
+
+## 2026-11-30T15:25Z run 8f04: T-254 sign-off authority (security L5)
+- Decision (reversible, no question to Vishal): sign-off is **owner-only**. SPEC.md already says the owner signs off; the owner is the person accountable for what the firm submits, and in a 10-150 staff firm that is the buyer persona. DESIGN 4.5 ("owner or member") is brought in line with SPEC.
+- The export header prints the typed reviewer name and the signer's account email, so the typed name can no longer stand alone as proof of who signed.
+- A `signed` or `exported` pack can be deleted only by the owner, so a member cannot erase the sign-off and export audit rows. Soft delete was considered and not taken (more schema change for a Low finding); revisit if a customer needs an audit trail that outlives a deleted pack.
