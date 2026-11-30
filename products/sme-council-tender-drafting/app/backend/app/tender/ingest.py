@@ -31,6 +31,7 @@ REFUSALS: dict[str, tuple[int, str]] = {
     "file_too_dense": (422, "That file has far more text than a normal document of its length, so it was refused."),
     "image_only": (422, "Scanned pages are not supported in this demo. Upload a file with selectable text."),
     "busy": (503, "Another file is being read right now. Please try again in a minute."),
+    "tenant_busy": (503, "One of your files is still being read. Please try again in a minute."),
     "parse_failed": (422, "We couldn't read that file. Check it opens normally and try again."),
 }
 
@@ -159,7 +160,7 @@ def parse_upload(data: bytes, *, allow_text: bool, max_pages: int, tenant_id=Non
     kind = sniff(data, allow_text=allow_text)
     with _tenant_lock:  # one parse per tenant: a refused file still costs the uploader, not the other tenants
         if tenant_id is not None and tenant_id in _tenants_parsing:
-            raise Refused("busy")
+            raise Refused("tenant_busy")
         if tenant_id is not None:
             _tenants_parsing.add(tenant_id)
     try:

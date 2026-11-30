@@ -153,6 +153,8 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
                                                          SourceDocument.deleted_at.is_(None))) is not None:
         raise AppError(409, "duplicate_document", "You've already uploaded that file.")
     _check_pack_size(db, s, tenant_id, pack_id, len(data))
+    if kind == "evidence":  # a full library does not spend a parse slot (the exact check is repeated under the lock)
+        _check_evidence_library(db, s, tenant_id, len(data), 0)
     db.rollback()  # end the read transaction: no pooled connection is held while the parser runs (up to 45 s)
     try:
         parsed = ingest.parse_upload(data, allow_text=kind == "evidence", max_pages=s.upload_max_pages,

@@ -738,9 +738,30 @@ def test_file_char_cap(client, app):
     assert r.status_code == 422 and r.json()["error"] == "file_too_dense"
 
 
-def test_text_file_with_a_huge_paragraph_is_page_too_dense(client):
+def test_text_file_with_a_huge_paragraph_is_split_not_refused(client):
     r = up(client, "/api/evidence/documents", ("word " * 6000).encode(), "big.txt")
-    assert r.status_code == 422 and r.json()["error"] == "page_too_dense"
+    assert r.status_code == 201 and r.json()["page_count"] > 1
+
+
+def test_txt_with_single_newlines_and_no_blank_lines_is_accepted(client):
+    body = "\n".join(f"Line {i} of our policy statement covering safe working." for i in range(560)).encode()
+    assert 30_000 < len(body) < 40_000
+    r = up(client, "/api/evidence/documents", body, "lines.txt")
+    assert r.status_code == 201 and r.json()["page_count"] >= 2
+
+
+def test_docx_with_one_cover_break_then_300_paragraphs_is_accepted(client):
+    import docx
+    d = docx.Document()
+    d.add_heading("Invitation to tender", 0)
+    d.add_page_break()
+    for i in range(300):
+        d.add_paragraph(f"Requirement {i}: the supplier shall describe how it delivers the cleaning service safely, "
+                        "on time and to the stated specification, with named supervisors and records. " * 2)
+    buf = io.BytesIO()
+    d.save(buf)
+    r = up(client, tender_url(make_pack(client)), buf.getvalue(), "itt.docx")
+    assert r.status_code == 201 and r.json()["page_count"] > 2, r.text
 
 
 def test_evidence_library_total_cap(client, app):
@@ -784,7 +805,7 @@ def test_one_parse_per_tenant_but_other_tenants_queue_briefly(app, new_client, m
     t.start()
     assert entered.wait(20)
     r = up(a, "/api/evidence/documents", doc + b"2", "b.txt")  # the same tenant, although a global slot is free
-    assert r.status_code == 503 and r.json()["error"] == "busy"
+    assert r.status_code == 503 and r.json()["error"] == "tenant_busy" and "One of your files" in r.json()["message"]
     release.set(); t.join(30)
     assert result["r"].status_code == 201
     assert not ingest._tenants_parsing

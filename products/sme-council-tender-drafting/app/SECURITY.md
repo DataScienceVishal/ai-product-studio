@@ -1154,3 +1154,5 @@ workflow change to `main` has that power (ADR 0002, decision 8).
 `check_zip` refuses a DOCX with duplicate entry names and reads each entry by `ZipInfo`.
 
 Not done (documented for the deploy task): run the worker under a separate uid with no network (for example `unshare -n` or a seccomp profile), so that code execution in a parser cannot read the app's `/proc/<pid>/environ` or connect out. It needs container capabilities and a Dockerfile change that must be tested on Azure Container Apps. `env={}` stays.
+
+Notes: the page cap is checked after a PDF page is extracted, so one dense page can still cost up to `RLIMIT_CPU` (15 s) of CPU: the caps bound storage, `RLIMIT_CPU` bounds time. The page cap applies to PDF pages only, because only a PDF page is physical. DOCX and text pieces longer than 10,000 characters are split (single newlines first, then at spaces) and only the 1,500,000 file cap applies. The per-tenant parse slot and the global slots are per process.

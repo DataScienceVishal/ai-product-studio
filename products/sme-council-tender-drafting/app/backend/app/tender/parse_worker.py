@@ -49,8 +49,27 @@ def set_limits() -> None:
     resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
 
 
+SPLIT_CHARS = 10_000  # a DOCX or text paragraph longer than this is split (single newlines first, then at spaces)
+
+
+def split_long(text: str) -> list[str]:
+    if len(text) <= SPLIT_CHARS:
+        return [text]
+    out: list[str] = []
+    for line in text.split("\n"):
+        while len(line) > SPLIT_CHARS:
+            cut = line.rfind(" ", 0, SPLIT_CHARS)
+            cut = cut if cut > 0 else SPLIT_CHARS
+            out.append(line[:cut].strip())
+            line = line[cut:].strip()
+        if line.strip():
+            out.append(line)
+    return out or [text[:SPLIT_CHARS]]
+
+
 def blocks(paragraphs: list[tuple[str, bool]]) -> list[dict]:
     """Group (text, is_heading) paragraphs into blocks of about BLOCK_WORDS words."""
+    paragraphs = [(piece, h) for t, h in paragraphs for piece in split_long(t)]
     pages, cur, words, heads = [], [], 0, []
     for text, is_head in paragraphs:
         n = len(text.split())
@@ -84,8 +103,8 @@ class CharBudget:
     def __init__(self, page: int, file: int):
         self.page, self.file, self.total = page, file, 0
 
-    def add(self, text: str) -> None:
-        if len(text) > self.page:
+    def add(self, text: str, check_page: bool = True) -> None:
+        if check_page and len(text) > self.page:
             raise Refuse("page_too_dense")
         self.total += len(text)
         if self.total > self.file:
@@ -189,7 +208,14 @@ def parse_docx(path: str) -> tuple[str, list[dict]]:
                 if line:
                     pages[-1].append((line, False))
     if saw_break:
-        out = [{"text": "\n\n".join(t for t, _ in page), "headings": [t for t, h in page if h]} for page in pages if page]
+        out = []
+        for page in pages:
+            if not page:
+                continue
+            if sum(len(t) for t, _ in page) > SPLIT_CHARS:  # a stretch between page breaks that is not one printed page
+                out.extend(blocks(page))
+            else:
+                out.append({"text": "\n\n".join(t for t, _ in page), "headings": [t for t, h in page if h]})
         return "docx_break", out
     return "docx_block", blocks(pages[0])
 
@@ -209,9 +235,9 @@ def main(argv: list[str]) -> int:
             raise Refuse("unsupported_type")
         if len(pages) > max_pages:
             raise Refuse("too_many_pages")
-        if kind != "pdf":  # PDF pages were counted as they were read
+        if kind != "pdf":  # PDF pages were counted as they were read; only a PDF page is a physical page
             for page in pages:
-                budget.add(page["text"])
+                budget.add(page["text"], check_page=False)  # DOCX and text pieces were split above; the file cap applies
         result = {"ok": True, "page_mode": mode, "pages": pages}
     except Refuse as refusal:
         result = {"ok": False, "code": refusal.code}
