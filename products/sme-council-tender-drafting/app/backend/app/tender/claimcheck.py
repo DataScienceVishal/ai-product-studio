@@ -445,10 +445,10 @@ def _present(stem: str, have: set[str]) -> bool:
     return stem in have or bool({_stem(x) for x in _SYNONYMS.get(stem, ())} & have)
 
 
-def added_purpose_missing(span: str, evidence: str, level: int = 2) -> list[str]:
+def added_purpose_missing(span: str, evidence: str, level: int = 3) -> list[str]:
     """Cues of the span (purpose, mechanism, trigger, interpretation, T-241 wider verbs and use cues, absolutes) whose words
     the evidence does not hold. Empty when every cue is backed. `evidence` is the joined cited passages. `level` 1 = the
-    T-239 cue list only (replay baseline), 2 = T-241 cues as well."""
+    T-239 cue list only (replay baseline), 2 = T-241 cues as well, 3 = T-242 negative-count check and tighter row backing."""
     text = _cite.strip_cites(strip_marks(span)).replace("*", "").replace("_", " ")
     toks = [_stem(w) for w in match_tokens(evidence)]
     have = set(toks)
@@ -470,7 +470,9 @@ def added_purpose_missing(span: str, evidence: str, level: int = 2) -> list[str]
             if missing:
                 out.append(m.group(0).strip())
     if level >= 2:
-        out += absolute_missing(text, toks, evidence)
+        out += absolute_missing(text, toks, evidence, level)
+    if level >= 3:
+        out += partial_count_missing(text, evidence)
     return out
 
 
@@ -539,18 +541,105 @@ def _complete_marks(toks: list[str], evidence: str | None) -> list[str]:
     return res
 
 
-def _row_backed(claim_stems: set[str], evidence: str) -> bool:
+_PARTIAL = re.compile(r"(?<![\d./])(\d+)\s*(?:/|\s+of\s+(?:the\s+|our\s+|all\s+)?|\s+out\s+of\s+(?:the\s+|our\s+|all\s+)?)\s*(\d+)(?![\d/])|(?<![\d.])(\d+(?:\.\d+)?)\s*%", re.I)
+
+
+def partial_counts(unit: str) -> list[str]:
+    """Partial counts in a text: n/m, n of m, n out of m with n < m, or a percentage below 100. Returned as written, normalised."""
+    out = []
+    for m in _PARTIAL.finditer(unit):
+        if m.group(3) is not None:
+            if float(m.group(3)) < 100:
+                out.append(m.group(3) + "%")
+        elif int(m.group(1)) < int(m.group(2)):
+            out.append(f"{m.group(1)} / {m.group(2)}")
+    return out
+
+
+def _row_backed(claim_stems: set[str], evidence: str, level: int = 3) -> bool:
     """An equivalent of "all" (the word, or a full count) inside one table row or sentence of the evidence that also shares a content
     word with the claim: "| Induction | All 102 | 102 / 102 | 100% |" backs "All operatives receive induction"."""
     pos = {_stem(x) for x in _POS_EQUIV}
     for unit in _units(evidence):
         ts = [_stem(w) for w in match_tokens(unit)]
+        if level >= 3 and partial_counts(unit):
+            continue   # T-242: a row or sentence with a partial count never backs "all"
         if (pos & set(ts) or _FULL_COUNT.search(unit)) and claim_stems & set(ts):
             return True
     return False
 
 
-def absolute_missing(text: str, toks: list[str], evidence: str | None = None) -> list[str]:
+# T-242: negative-count check. An absolute in the claim is unsupported when a table row or sentence of the cited evidence that shares
+# a content word with the claim gives a partial count (76/78, 76 of 78, 98 out of 102, 97%).
+_ABS_ANY = re.compile(r"(?i)\b(?P<w>all|every|each|everyone|everybody|everything|none|nobody|no\s+one|the\s+whole|without\s+exception|"
+                      r"fully|complete|completed|completely|100\s*%)(?!\w)|(?<=\s)100\s*%")
+_GENERIC = frozenset(_stem(x) for x in "staff employee employees people person complete completed completely required fully whole "
+                     "exception everyone everybody everything site sites per our we work working".split()) | frozenset(_stem(x) for x in _ABS_TIME)
+
+
+_PERF = re.compile(r"(?i)\b(?:scores?|targets?|averages?|within|inside|against|by\s+volume|spend|savings?|discount)\b")
+
+
+def _has_absolute(text: str) -> bool:
+    for m in _ABS_ANY.finditer(text):
+        w = re.sub(r"\s+", " ", m.group("w").casefold()) if m.group("w") else "100%"
+        if w in ("all", "every", "each") and _ABS_SKIP_BEFORE.search(text[max(0, m.start() - 16):m.start()]):
+            continue
+        if w in ("every", "each"):
+            nxt = [x for x in match_tokens(text[m.end():m.end() + 60])[:2]]
+            if nxt and (re.fullmatch(r"[\d\u00a3%.,]+", nxt[0]) or nxt[0].casefold() in _NUM_WORDS | _ABS_TIME):
+                continue
+        if w in ("complete", "completed") and not re.search(r"(?i)\b(?:all|every|each|everyone|everybody|by\s+all)\b|\b(?:was|were|is|are|been)\s+(?:fully\s+)?completed?\b|\bcomplete\s+(?:and|in)\b",
+                                                          text):
+            continue
+        return True
+    return False
+
+
+PARTIAL_PREFIX = "all/complete claimed but the evidence gives a partial count "
+
+
+def partial_count_missing(text: str, evidence: str | None) -> list[str]:
+    """T-242: reasons (naming the partial count) when `text` makes an absolute claim and a cited evidence unit that shares a content
+    word with it gives n of m with n < m or a percentage below 100. Words that most units share (staff, site) and the absolute words
+    themselves do not count as shared. A claim that states the partial figure itself is fine."""
+    if not evidence or not _has_absolute(text):
+        return []
+    text = _QUOTED.sub(" ", text)
+    # clauses: a unit cut at ";" so a count only meets words of its own clause; performance figures (a score, a rate against a target
+    # or a time limit: "resolved 94% inside 5 working days") are not coverage counts and are skipped
+    units = [c for u in _units(evidence) for c in re.split(r";\s+|(?<=[.!?])\s+(?=\d)", u) if c.strip() and not _PERF.search(c)]
+    unit_stems = [set(_stem(w) for w in match_tokens(u)) for u in units]
+    common = {t for t in set().union(*unit_stems) if sum(t in s for s in unit_stems) * 3 > len(units)} if len(units) >= 6 else set()
+    claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV} - _GENERIC - common
+    claim_nums = set(re.findall(r"\d+(?:\.\d+)?", text))
+    # the best-matching clause(s) decide (ties count): "cleaning staff completed manual handling" is about the manual handling row,
+    # not the COSHH row; "All 40 operatives hold a licence; 25% of operatives are women" is backed by its first clause. A best clause
+    # that says "all" (word or full count) while no tied best clause has a partial count backs it.
+    # Candidates are clauses sharing a word with a conjunct that carries the absolute ("All supervisors", "a 100% tariff"), else
+    # "Our office and depot ... 100% tariff" would meet an unrelated "61% of office ..." line through the bare word "office". They are
+    # ranked by overlap with those conjuncts first (so a second clause without the absolute cannot pick the row: "All cleaning staff
+    # completed manual handling and cleaning staff also attend COSHH refreshers", T-242 C3), and by overlap with the whole claim to
+    # break ties, so the shared predicate counts: "All cleaning and grounds staff completed manual handling" matches the manual
+    # handling row (78/78), not the COSHH row (76/78) that shares only "cleaning, grounds" (T-242 C2). A carrying conjunct with only
+    # generic words ("All staff, including cleaners, ...") falls back to the whole claim.
+    conjuncts = re.split(r"\band\b|\bbut\b|\bwhile\b|[,;]", text)
+    carrying = [x for x in conjuncts if _has_absolute(x)] or [text]
+    anchor = set().union(*(set(_content_stems(c)) for c in carrying)) & claim_stems or claim_stems
+    scored = [((len(anchor & ts), len(claim_stems & ts)), unit, ts) for unit, ts in zip(units, unit_stems) if anchor & ts]
+    best = max((n for n, _, _ in scored), default=(0, 0))
+    out = []
+    for n, unit, ts in scored:
+        if n != best:
+            continue
+        counts = partial_counts(unit)
+        if any(set(re.findall(r"\d+(?:\.\d+)?", c)) <= claim_nums for c in counts):
+            continue   # the claim states the partial count itself
+        out.extend(f"{PARTIAL_PREFIX}{c} ({', '.join(sorted(claim_stems & ts))})" for c in counts)
+    return out[:1]
+
+
+def absolute_missing(text: str, toks: list[str], evidence: str | None = None, level: int = 3) -> list[str]:
     """T-241: an absolute in the claim (all, every, each, always, never, none, no one, no <noun> is ...) with no equivalent in the
     cited passages. Quoted phrases of the claim are ignored; "at all", "after all", "each January", "every 6 months" and "every six
     months" are not absolutes. Positive absolutes are backed by an equivalent (a word or a full count) within 10 words of the
@@ -583,7 +672,7 @@ def absolute_missing(text: str, toks: list[str], evidence: str | None = None) ->
                 continue
             if nxt[0].casefold() in ("other", "that", "which", "in", "at", "these"):
                 continue
-            if not _near_positive(toks, _stem(nxt[0])) and not (evidence and _row_backed(claim_stems, evidence)):
+            if not _near_positive(toks, _stem(nxt[0])) and not (evidence and _row_backed(claim_stems, evidence, level)):
                 out.append(f"{w} {nxt[0]}")
         elif w == "always":
             if not (_near_positive(toks, None) and _evidence_words(set(toks), ("always", "every", "all", "throughout", "constant"))):
@@ -729,7 +818,10 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):
                 verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
-            elif added_purpose_missing(span, evidence):
+            elif (added := added_purpose_missing(span, evidence)) and any(a.startswith(PARTIAL_PREFIX) for a in added):
+                count = next(a for a in added if a.startswith(PARTIAL_PREFIX))[len(PARTIAL_PREFIX):].split(" (")[0]
+                verdict, reason, by = "unsupported", f"A cited passage gives a partial count ({count}) for what the claim says is all or complete.", "rule"  # T-242
+            elif added:
                 verdict, reason, by = "unsupported", "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state.", "rule"  # 3b (T-239)
             elif not quote_big_enough(span, quote):
                 verdict, reason, by = "unsupported", "The quoted evidence is too short to support the claim.", "rule"  # 3
