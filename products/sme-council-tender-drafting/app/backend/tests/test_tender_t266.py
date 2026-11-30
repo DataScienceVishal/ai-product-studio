@@ -82,8 +82,11 @@ def test_s1_existence_checks_lock_the_rows_for_key_share(database, tenant):
     assert _count(database, tenant) == 1      # the existing behaviour holds
 
 
-def test_s1_a_delete_that_commits_first_is_seen_and_one_that_waits_clears_the_new_row(database, tenant):
-    pack_id, _ = _pack_and_doc(database, tenant)
+@pytest.mark.parametrize("target", ["pack", "document"])
+def test_s1_a_delete_that_commits_first_is_seen_and_one_that_waits_clears_the_new_row(database, tenant, monkeypatch, target):
+    pack_id, doc_id = _pack_and_doc(database, tenant)
+    model, row_id = (TenderPack, pack_id) if target == "pack" else (SourceDocument, doc_id)
+    kw = {"pack_id": pack_id} if target == "pack" else {"document_id": doc_id}
     # real two-session ordering: the put holds the key-share lock; the delete must wait for it, then clear the row.
     from app.tender.service import delete_row
     put_has_lock, release_put, delete_done = threading.Event(), threading.Event(), threading.Event()
@@ -97,21 +100,24 @@ def test_s1_a_delete_that_commits_first_is_seen_and_one_that_waits_clears_the_ne
     def deleter():
         assert put_has_lock.wait(10)
         with database.sessions() as db:
-            delete_row(db, db.get(TenderPack, pack_id))
+            delete_row(db, db.get(model, row_id))
         delete_done.set()
 
     t = threading.Thread(target=deleter)
     t.start()
-    llm.pg_insert = slow_insert
+    monkeypatch.setattr(llm, "pg_insert", slow_insert)
+    timer = threading.Timer(1.0, release_put.set)
+    timer.start()
     try:
-        threading.Timer(1.0, release_put.set).start()
-        _put(database, tenant, "k2", pack_id=pack_id)
+        _put(database, tenant, "k2", **kw)
     finally:
-        llm.pg_insert = real_insert
-    t.join(15)
+        release_put.set()
+        timer.join(5)
+        t.join(15)
+    monkeypatch.setattr(llm, "pg_insert", real_insert)
     assert delete_done.is_set()
     assert _count(database, tenant) == 0       # the delete waited for the put, then removed its row
-    _put(database, tenant, "k3", pack_id=pack_id)  # now the pack is gone: seen, no write
+    _put(database, tenant, "k3", **kw)         # now the row is gone: seen, no write
     assert _count(database, tenant) == 0
 
 

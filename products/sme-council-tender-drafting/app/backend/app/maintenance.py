@@ -27,8 +27,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 import logging
+import sys
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import any_, delete, exists, func, or_, select
