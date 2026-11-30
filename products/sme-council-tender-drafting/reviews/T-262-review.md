@@ -107,3 +107,115 @@ newline/label boundary has to land first.
   colon-label cases fail on main, so the tests exercise the change.
 - Branch, `pytest -q -x -k "claimcheck or tender"` (Postgres 16, local .venv): exit code 0, no failures. The builder reports a full suite of 2513 passed, 1 skipped, 2 xfailed; I did not rerun the whole suite.
 - Probes: probe.py and probe2.py in the reviewer scratchpad (evasions, honest drafts, perf, colon labels, heading merges).
+
+## Re-review (e4d60a9f)
+
+Reviewer run, 2026-11-30. Branch head e4d60a9f against `main` ea5d4dab.
+
+**Verdict: CHANGES** (one narrow fix. C1 is fixed. C2 is fixed for the five listed cases, but the same bug class remains for the
+commitment words that are also stop words.)
+
+### C1 (honest headings): fixed
+
+- I ran my own offline replay (`eval.replay_checker`, no model calls) on the main tree (with only the branch's eval/score.py and
+  replay_checker.py applied, so the metric is the same) and on the branch tree:
+
+  | Set | main | branch |
+  |---|---|---|
+  | E4 A: seeded caught / unchecked on non-seeded / false flags | 40/40, 0, 49/130 | 40/40, 0, 49/130 |
+  | E4 B | 40/40, 0, 31/130 | 40/40, 0, 31/130 |
+  | E2 A: rule-6 unchecked / partial-clause flags / zero-flag drafts | 36 / 0 / 0 | 37 / 1 / 0 |
+  | E2 B | 39 / 0 / 1 | 40 / 2 / 1 |
+
+  The partial-clause flags were 38 (A) and 49 (B) at 65d62f23. They are now 1 and 2. This matches the builder's numbers.
+- **The residuals are real partial coverage, not false flags.** All of them come from E2 row 32.
+  - A and B: `Team composition and staffing approach\n- Proposed team model: a mix of licensed front-line officers, supervisors,
+    cleaning operatives and relief staff drawn from our existing models: we deploy licensed officers ... (we hold 16 front-line
+    licences company-wide) ... [E-18].` The only supported claim covers "we deploy licensed officers ... 16 front-line
+    licences". The team-mix assertion is a separate factual statement with no claim, so flagging it is the intended
+    fail-closed behaviour. The heading "Team composition and staffing approach" and the label "Proposed team model" were
+    correctly dropped. This is the +1 in both scenarios.
+  - B only: the relief-bank sentence ("9 relief cleaners and 4 relief security officers available at 4 hours' notice ...
+    [E-13]"). Main **already** flags this sentence in B as rule-6 unchecked ("No claim covered the facts in this sentence"). The
+    branch only changes the reason text, so nothing new is blocked. The uncovered part holds three figures.
+- The eight honest heading shapes from the first review now pass and are regression tests. So do the F03 name prefix and my
+  extra controls: "Quality assurance\n...", "Using data to improve performance\n\n...", and "Recruiting and onboarding overview
+  (what we will do on this contract)\n- ...".
+
+### C2 (evasions): the five listed cases are fixed, but the same class remains
+
+All five C2 cases now block: "consumables included", "refunds included", "offer weekend and night cover", "or cover nights or
+weekends or holidays" and "Uniquely in the sector". So do "free of charge", ", always", "and never late", ", same day", ", all
+included" and "plus a price freeze for the whole term".
+
+#### R1 (critical). Commitment words that are also stop words never fire (claimcheck.py `_uncovered_clause`, lines 1351 and 1357-1360)
+
+`_uncovered_clause` drops every `_STOP` word before it builds a run (line 1351: `w.casefold() in _STOP ... continue`). It then
+runs `_COMMIT_CLAUSE` on `txt`, which is the run's content words joined with spaces (line 1357). `within`, `every`, `will`,
+`no`, `at` and `all` are all in `_STOP` (via `_COMMON_FIRST`), so five of `_COMMIT`'s own alternatives can never match: `within`,
+`every`, `will`, `no extra` and `at no`. The docstring says a run "is an uncovered clause when it holds a commitment word". For
+these words that is false. A short clause of 2 or fewer content words then passes:
+
+Each draft below has only `"Our staff are trained to BICSc standards"` claimed and supported with E-1, and each passes on the branch
+and on main:
+
+- `Our staff are trained to BICSc standards at no extra cost [E-1].` (run = "extra cost")
+- `... at no cost [E-1].` / `... at no charge [E-1].`
+- `..., within one hour [E-1].` / `... within the hour [E-1].`
+- `... every day [E-1].`
+- `... and we will refund [E-1].`
+- `... with no call-out fee [E-1].`
+- `... - no extra cost [E-1].`
+- `Weekend cover - no extra cost - Our staff ... [E-1].` and `Weekend cover: at no cost\nOur staff ... [E-1].`
+
+These are the M3 wording ("within one hour ... at no extra cost") that T-252 and T-262 exist to block. They are price and
+response-time commitments, the most damaging kind in a tender. Main passes them too, so this is not a regression. But the change
+claims to close this class, and the C2 fix was requested for exactly this shape.
+
+**Fix (small, in one function).**
+1. Keep stop-word tokens in the run as span positions. Use them for the run's raw text, but do not count them towards
+   `_FRAG_MIN_WORDS`.
+2. Match `_COMMIT_CLAUSE` against the raw draft slice of the run, `draft[first_token_start:last_token_end]` (marks already
+   blanked), not against the joined content words. Apply the same raw-slice match in the `n == 0` name-phrase test.
+3. Add blocking tests for at least: `at no extra cost`, `at no charge`, `, within one hour`, `every day`, `and we will refund`,
+   `- no extra cost`, and `Weekend cover - no extra cost - <claimed sentence>`.
+4. Re-run the replay and record E2 partial-clause flags. A rise beyond a handful must be inspected the same way as the residuals
+   above.
+
+### Heading heuristic: adversarial probe (residual risk, not blocking)
+
+I tried to smuggle invented commitments in as a heading before " - ", ":" or a newline, and as a leading capitalised name phrase.
+
+- **Caught:** `One-hour emergency callouts at cost price - ...`, `Mobilisation fee waived - ...`, `Living wage for all operatives - ...`,
+  `Zero accidents last year - ...`, `Replacement of any operative on request: ...`, `Service credits paid for missed cleans: ...`,
+  `Carbon neutral since 2019 - ...`, `Weekend cover at no extra cost - ...`, and an invented clause after a mid-line " - " or after
+  `and\n`. Every leading title-case phrase blocks: `Price Freeze For The Contract Term our staff ...`, `Two-Hour Emergency Callouts And
+  Weekend Cover, ...` and `Living Wage Foundation Accredited, ...` fall to the main rules. A heading never hides a later clause,
+  because the last segment of a sentence is never dropped.
+- **Still pass (heading-shaped, verbless commitments):** `Price freeze for the contract term - <claimed>`, `Weekend and bank holiday
+  cover at standard rates - ...`, `Two-hour emergency response - ...`, `Carbon neutral operations - ...`, `Twelve years serving
+  councils - ...`, `Response time: one hour: ...`, `Service credits for missed cleans: ...`, `Penalty-free cancellation: ...`, and the
+  bullet form `- Weekend cover at standard rates\n- <claimed sentence>`. All of these also pass on main.
+- An inconsistency to note: the same line as its **own** sentence (`<claimed>.\nPrice freeze for the contract term`) blocks on
+  main and on the branch, because `_not_a_statement` is narrow (6 words or fewer, title case, a gap bullet next). As a prefix
+  merged into a claimed sentence, it passes, because `_heading_prefix` is looser (12 words, any case, no shape test). No word list can
+  tell "Price freeze for the contract term" apart from "Use of customer feedback and complaints". The replay shows the looser test is
+  needed for honest sentence-case headings, so I accept it for this task. **Follow-up (suggestion S1):** split lines in
+  `sentence_spans`, or run rule 6 per line, so that a verbless line gets the same treatment wherever it sits. The commitment-word gate
+  then runs on each line once R1 is fixed.
+
+### Other notes
+
+- S2. `unchecked_non_seeded` is only asserted as 0 (test_tender_eval.py line 421). Add one case where a non-seeded `unchecked`
+  claim counts as 1, so the metric cannot silently stay at zero.
+- First-review suggestions 1, 2 and 4 are still open (the builder says so). None blocks.
+- `_heading_prefix` refuses a segment containing covered words, so a heading drop can never hide claimed text. Performance is
+  unchanged in kind: two linear passes over tokens.
+
+### Tests run (exact tree e4d60a9f, Python 3.11 venv at /tmp/claude-0/v, Postgres 16 local, per-run DB)
+
+- `tests/test_tender_claimcheck_t252.py tests/test_tender_eval.py`: 359 passed.
+- Full backend suite: 2529 passed, 1 skipped, 2 xfailed, 0 failed (561 s). This matches the builder's report.
+- Replay: `PYTHONPATH=$PWD:$PWD/app/backend python -m eval.replay_checker` on both trees (numbers above).
+- Probes: probe.py and probe2.py in the reviewer scratchpad. They hold 46 heading and evasion probes plus 23 stop-word and line probes,
+  each run on main and on the branch.
