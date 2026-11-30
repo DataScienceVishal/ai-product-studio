@@ -37,6 +37,7 @@ from .ai import release_stale_reservations
 from .billing import build_billing
 from .config import Settings
 from .db import Database
+from .logs import setup_logging
 from .tender_models import AICache, Claim, Draft, EvidenceItem, ExportRecord, Requirement, SourceDocument
 from .models import (AIUsage, AuthSession, BillingEvent, EmailVerification, Invitation, PasswordReset, PendingCancel, Subscription,
                      Tenant, User)
@@ -137,6 +138,7 @@ def main() -> None:
     parser.add_argument("command", choices=["purge", "cancels"])
     args = parser.parse_args()
     settings = Settings()
+    setup_logging(settings.log_level)  # T-263 S6: exception lines go through the redacting formatter
     database = Database(settings.database_url, settings.db_statement_timeout_ms, db_auth=settings.db_auth,
                         client_id=settings.azure_client_id)
     try:

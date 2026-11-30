@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 
 from pydantic import ValidationError
 
+from .textsafe import safe_loc
+
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 # One dict per request. Sync dependencies and endpoints run in separate threadpool calls, each with a
 # copy of the context; the copies share this dict by reference, so bind() in one is seen by all.
@@ -83,7 +85,7 @@ def safe_exception(exc_info) -> str:
     if is_db_error:
         return f"{stack}{kind.__name__}: database error (sqlstate {sqlstate or 'unknown'}); details hidden"
     if isinstance(error, ValidationError):  # str(error) prints input_value='...' (document or model text): counts only
-        found = [f"{e.get('type')}@{'.'.join(str(x) for x in e.get('loc', ()))}"
+        found = [f"{e.get('type')}@{safe_loc(e.get('loc', ()))}"
                  for e in error.errors(include_input=False, include_context=False, include_url=False)]
         return f"{stack}{kind.__name__}: {error.error_count()} validation error(s): {'; '.join(found)[:500]}"
     if kind in _MESSAGE_SAFE or _short_plain(str(error)):

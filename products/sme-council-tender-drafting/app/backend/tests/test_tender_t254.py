@@ -67,7 +67,7 @@ def test_export_header_after_the_signer_account_is_really_removed(client, app, n
     """T-264 S4: a pre-T-254 member signer. The owner removes the account, so ON DELETE SET NULL runs on the real FK."""
     from app.models import User
     pid, _ = ready_pack(client, app)
-    m = member_of(client, new_client, outbox)
+    member_of(client, new_client, outbox)  # called for its side effect: it creates the member account
     member = db.scalar(select(User).where(User.role == "member"))
     assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
     so = db.scalar(select(Signoff))
@@ -146,3 +146,29 @@ def test_pack_deleted_after_scoping_is_404_not_500(client, app, monkeypatch):
     for r in (client.post(f"/api/packs/{gone}/reopen"), client.delete(f"/api/packs/{gone}"),
               client.get(f"/api/packs/{gone}/export", headers={"X-Requested-With": "fetch"})):
         assert r.status_code == 404 and r.json()["error"] == "not_found", (r.status_code, r.text)
+
+
+def test_signoff_on_a_pack_deleted_after_scoping_is_404_not_500(client, app, monkeypatch):
+    """T-265: sign_off uses _lock_pack too, so a concurrent delete that wins gives 404, not an AttributeError 500."""
+    import uuid
+    from app.routes import tender as t
+    ready_pack(client, app)
+    monkeypatch.setattr(t, "get_scoped", lambda *a, **k: None)
+    r = client.post(f"/api/packs/{uuid.uuid4()}/signoff", json=SIGN)
+    assert r.status_code == 404 and r.json()["error"] == "not_found", (r.status_code, r.text)
+
+
+def test_lock_pack_contract(client, app, db):
+    """T-265: _lock_pack directly. A missing id raises 404, another tenant's pack is not found either, and a real pack
+    comes back."""
+    import uuid
+    import pytest
+    from app.errors import AppError
+    from app.routes.tender import _lock_pack
+    pid, _ = ready_pack(client, app)
+    tenant_id = db.scalar(select(TenderPack.tenant_id).where(TenderPack.id == pid))
+    assert _lock_pack(db, tenant_id, uuid.UUID(str(pid))).id == uuid.UUID(str(pid))
+    for tid, p in ((tenant_id, uuid.uuid4()), (uuid.uuid4(), uuid.UUID(str(pid)))):
+        with pytest.raises(AppError) as e:
+            _lock_pack(db, tid, p)
+        assert e.value.status == 404 and e.value.code == "not_found"

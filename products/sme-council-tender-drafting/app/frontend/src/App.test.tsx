@@ -199,6 +199,7 @@ describe("App with prices off (billing_enabled false, T-185)", () => {
     expect(document.body.textContent).not.toMatch(/\bplan\b|bill you|payment provider/i);
     expect(document.body.textContent).toMatch(/tender and evidence documents you upload/);
     expect(document.body.textContent).toMatch(/up to 90 days for the audit trail/);
+    expect(document.body.textContent).toMatch(/Backups hold deleted data for up to 7 days/); // T-265 S5
     cleanup();
     window.history.replaceState({}, "", "/");
     render(<App />);
@@ -242,6 +243,17 @@ describe("App refetches /me on window focus (T-259)", () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
     expect(screen.getByRole("heading", { name: "Tender packs" })).toBeTruthy();
     expect(window.location.pathname).toBe("/");
+  });
+
+  it("sends the user to /login when the focus refetch gets a 401 (T-263)", async () => {
+    window.history.replaceState({}, "", "/");
+    signedIn();
+    render(<App />);
+    await screen.findByRole("heading", { name: "Tender packs" });
+    fetchMock.mockImplementation(async () => reply(401, { error: "not_signed_in", message: "Sign in." }));
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
   });
 
   it("does not fetch on focus when signed out", async () => {

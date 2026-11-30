@@ -386,7 +386,8 @@ def analyse(answer: str, retrieved: set[int]) -> tuple[list[int], list[int], int
 
 
 def draft_answer(req_text: str, word_limit: int | None, marks: int | None, hits: list[Hit], tenant_id: uuid.UUID, budget,
-                 *, provider, sessions: sessionmaker, limits: Limits | None = None, before_call=None) -> Drafted:
+                 *, provider, sessions: sessionmaker, limits: Limits | None = None, before_call=None,
+                 pack_id: uuid.UUID | None = None) -> Drafted:
     """The whole drafting step for one requirement, given what retrieval found. No database session is held here."""
     limits = limits or Limits()
     shown = hits[:limits.passages]
@@ -394,7 +395,8 @@ def draft_answer(req_text: str, word_limit: int | None, marks: int | None, hits:
     if not shown:  # the gap path: no model call, nothing to hold on the budget (A8 is deterministic here)
         return Drafted(GAP_TEXT, [], [], 1, ["no_evidence"], [], None, "gap")
     payload = draft_payload(req_text, word_limit, marks, shown, limits)
-    res = run_task(DRAFT_SPEC, payload, tenant_id, budget, provider=provider, sessions=sessions, before_call=before_call)
+    res = run_task(DRAFT_SPEC, payload, tenant_id, budget, provider=provider, sessions=sessions, before_call=before_call,
+                   pack_id=pack_id)
     answer, tin, tout, flags = res.output.answer.strip(), res.input_tokens, res.output_tokens, []
     if word_limit and count_words(answer) > word_limit:
         # the instruction lives in SHORTEN_SPEC's system prompt; the prior draft is data. No passages are re-sent, which
@@ -402,7 +404,7 @@ def draft_answer(req_text: str, word_limit: int | None, marks: int | None, hits:
         retry = {"word_limit": f"{word_limit} words", "previous_answer": answer}
         try:
             again = run_task(SHORTEN_SPEC, retry, tenant_id, budget, provider=provider, sessions=sessions,
-                             before_call=before_call)
+                             before_call=before_call, pack_id=pack_id)
             answer, flags = again.output.answer.strip(), ["shortened"]
             tin, tout = tin + again.input_tokens, tout + again.output_tokens
         except (AppError, AIUnavailable) as error:  # a refused or failed retry falls through to the sentence drop
@@ -477,7 +479,7 @@ def draft_handler(sessions: sessionmaker, task: AITask, heartbeat, provider) -> 
             db.rollback()
         try:
             d = draft_answer(rtext, limit, marks, hits, task.tenant_id, budget, provider=provider, sessions=sessions,
-                             before_call=heartbeat)
+                             before_call=heartbeat, pack_id=task.pack_id)
         except AppError as error:  # keep the tokens the drafts already done used, for ai_tasks reporting (T-189 nit 9)
             error.task_tokens = (tin + error.task_tokens[0], tout + error.task_tokens[1])  # earlier drafts + this call's own
             raise
