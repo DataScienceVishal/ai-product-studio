@@ -70,7 +70,7 @@ def test_l1_oversize_citation_blocks_signoff_and_export(client, app):
     text = latest(client, rid)["draft"]["text"] + " Our staff are friendly [E-2147483648]."
     assert client.put(f"/api/requirements/{rid}/draft", json={"text": text}).status_code == 201
     check_now(client, app, pid, Judge(lambda d, p: [c for c in honest(d, p) if "friendly" not in c["span"]]))
-    assert any(x.startswith("evidence_removed") for x in client.get(f"/api/packs/{pid}/export-check").json()["reasons"])
+    assert any(x.startswith("bad_citation") for x in client.get(f"/api/packs/{pid}/export-check").json()["reasons"])
     assert pack_status(client, pid) != "ready"
     assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 409
     assert client.get(f"/api/packs/{pid}/export").status_code == 409
