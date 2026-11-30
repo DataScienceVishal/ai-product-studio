@@ -780,3 +780,4 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 
 ## 2026-11-30T16:25Z run a55f: tender pack reopen is owner-only (T-264 S3)
 - Decision (reversible, no question to Vishal): "Reopen for edits" on a signed pack is **owner-only** (403 for members, button hidden for members). Reopen undoes a sign-off, and sign-off is owner-only (run 8f04), so letting a member undo it would bypass that rule.
+- 2026-11-30T18:57Z run 84ff: T-262 part 1 not merged after reviewer CHANGES (false blocks on headings would hurt honest exports more than the residual clause hole); handed off to next run rather than rushing a fix past the 45-minute mark.
