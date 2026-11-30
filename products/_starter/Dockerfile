@@ -1,7 +1,7 @@
 # One image for Azure Container Apps: the built React app and the FastAPI backend that serves it (ADR 0002,
 # decision 2). Build context is products/_starter. Runs as a non-root user; migrations run as a separate step.
 # Base images are pinned by digest; Dependabot (.github/dependabot.yml) proposes refreshes weekly.
-FROM node:22-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee AS frontend
+FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS frontend
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
