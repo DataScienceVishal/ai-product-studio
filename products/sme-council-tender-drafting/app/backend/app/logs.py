@@ -5,6 +5,7 @@ Sensitive-looking keys passed as `extra` are redacted as a safety net.
 """
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import json
 import logging
@@ -12,6 +13,8 @@ import re
 import sys
 import traceback
 from datetime import datetime, timezone
+
+from pydantic import ValidationError
 
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 # One dict per request. Sync dependencies and endpoints run in separate threadpool calls, each with a
@@ -58,6 +61,15 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, default=str)
 
 
+_MESSAGE_SAFE = (KeyboardInterrupt, SystemExit, GeneratorExit, TimeoutError, ConnectionError, BrokenPipeError,
+                 asyncio.CancelledError)
+
+
+def _short_plain(message: str) -> bool:
+    """A message is kept only when it is short and holds no quote or newline, so it cannot carry a quoted value."""
+    return len(message) < 80 and not any(c in message for c in "'\"`\n\r")
+
+
 def safe_exception(exc_info) -> str:
     """Stack trace plus a message that can't carry personal data. Database errors can quote row values
     (for example 'Key (email)=(...) already exists'), so for those only the type and SQLSTATE are kept."""
@@ -70,7 +82,13 @@ def safe_exception(exc_info) -> str:
     is_db_error = sqlstate is not None or type(error).__module__.startswith(("sqlalchemy", "psycopg"))
     if is_db_error:
         return f"{stack}{kind.__name__}: database error (sqlstate {sqlstate or 'unknown'}); details hidden"
-    return f"{stack}{kind.__name__}: {error}"
+    if isinstance(error, ValidationError):  # str(error) prints input_value='...' (document or model text): counts only
+        found = [f"{e.get('type')}@{'.'.join(str(x) for x in e.get('loc', ()))}"
+                 for e in error.errors(include_input=False, include_context=False, include_url=False)]
+        return f"{stack}{kind.__name__}: {error.error_count()} validation error(s): {'; '.join(found)[:500]}"
+    if kind in _MESSAGE_SAFE or _short_plain(str(error)):
+        return f"{stack}{kind.__name__}: {error}"
+    return f"{stack}{kind.__name__}: message hidden (may quote document or model text)"
 
 
 def setup_logging(level: str = "INFO") -> None:

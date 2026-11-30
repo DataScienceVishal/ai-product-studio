@@ -18,10 +18,13 @@ export function Privacy() {
           (hashed) form of each password, the documents and drafts you create, {isBillingEnabled() && "your plan, "}and how many AI tokens you use.</p>
         <p><strong>Why.</strong> To run the service you signed up for, to secure your account{isBillingEnabled() ? ", and to bill you" : ""}.</p>
         <p><strong>Who processes it.</strong> Our hosting provider (Microsoft Azure; for now our servers and database are in Microsoft's France Central region, in the EU), Microsoft's Azure OpenAI
-          service for AI summaries{isBillingEnabled() && ", and our payment provider once payments are switched on"}. Each processes data under its own
+          service, which receives the text of the tender and evidence documents you upload (these may name your staff) and your notes so it can extract requirements, draft answers and check them{isBillingEnabled() && ", and our payment provider once payments are switched on"}. Each processes data under its own
           data-protection terms. Microsoft may store AI prompts and answers for abuse monitoring, as described on its Azure OpenAI
           data-privacy page, and prompts may be processed outside the UK and EU depending on the deployment type; each product states which one it uses.</p>
-        <p><strong>How long.</strong> Until you delete your account. Expired sign-in sessions and used links are removed
+        <p><strong>How long.</strong> Until you delete your account. Deleting a tender pack or tender document removes it at once.
+          Removing an evidence document hides it at once, and its text is kept up to 90 days for the audit trail (longer while an
+          exported pack cites it). Saved AI output derived from your documents is cleared when you delete a pack or tender document, and
+          otherwise after 90 days. Expired sign-in sessions and used links are removed
           within days; usage records after 13 months.</p>
         <p><strong>Your rights.</strong> Download your data or delete it at any time from Settings. Account owners can
           delete the whole company account; members can leave and delete their own sign-in.</p>

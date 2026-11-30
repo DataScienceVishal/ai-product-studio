@@ -541,7 +541,7 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
                 <span>{d.filename} <Badge tone="slate">{CATEGORY_LABEL[d.category ?? ""] ?? d.category ?? "Other"}</Badge> <span className="text-sm text-slate-600">{d.page_count} page{d.page_count === 1 ? "" : "s"}</span></span>
                 {confirming === d.id ? (
                   <span className="flex items-center gap-2 text-sm">
-                    Remove it? Answers that cite it will need checking again.
+                    Remove it? Answers that cite it will need checking again. The text is kept for up to 90 days for the audit trail, and longer while an exported pack cites it.
                     <Button variant="danger" onClick={() => remove(d.id)}>Yes, remove</Button>
                     <Button variant="secondary" onClick={() => setConfirming(null)}>Keep</Button>
                   </span>
