@@ -76,3 +76,34 @@ PROBE extract failed email_not_verified pack: uploaded    (fine: extract_handler
 - No injection, authz or tenant-isolation regressions. `ai_allowed` builds on `current` and uses the same request-scoped session (FastAPI caches the dependency).
 - A 403 before the 404 for another tenant's ids leaks nothing, because the 403 does not depend on the id.
 - `db.rollback()` before raising is harmless.
+
+---
+
+## Re-review at 092446db (2026-11-30)
+
+**Verdict: PASS**
+
+### What changed since 63ab126b
+- **Finding 1 (blocking): fixed.** The claimcheck refusals now sit inside the `try` (claimcheck.py:1398-1402), so `finish_check` always runs and moves the pack out of `checking`.
+  - Probe rerun (temporary test file, deleted afterwards): `PROBE failed email_not_verified pack: drafting` and `PROBE failed plan_required pack: drafting`. Before the fix both ended in `checking`.
+- **Finding 2: fixed.** `test_handlers_recheck_and_fail_the_task_cleanly_and_free_the_pack` now queues through the real route with a verified owner, then breaks verification or plan access. It runs 3 kinds × 2 causes and asserts both the task's `error_code` and the pack status afterwards.
+  - I checked that this test now catches finding 1. With claimcheck.py restored to the merge commit's version (`d6f3037b`, before the fix), the `claimcheck-email_not_verified` and `claimcheck-plan_required` cases **fail** and the other 8 pass. File restored afterwards; worktree clean.
+- **Finding 3: documented.** The `tenant_ai_unverified` docstring explains the owner rule and why it matches the route rule in practice. Acceptable.
+- **Finding 4:**
+  - (b) done: `failedTaskText` maps `email_not_verified`, `plan_required` and `rate_limited` to plain words and keeps the generic text for other codes, with 2 vitest cases.
+  - (a) not done: there is still no VerifyBanner or resend link on the pack page. This is UX, not security. It goes on the backlog, not a blocker.
+- **Finding 5: fixed.** `ai_allowed` now checks in the starter's order: limiter (429), then `ai_access` (402), then verification (403). `ai_access` honours `billing_enabled`, so demo and billing-off deployments are not locked out. `test_a_tenant_with_no_plan_access_is_refused_402_at_queue_time` covers all four routes and asserts 0 `ai_tasks`. The local import of `billing` avoids an import cycle.
+- **Finding 6: documented** in the `ai_allowed` docstring.
+
+### Merge with main (T-256)
+- `git diff origin/main...092446db --stat` shows only the T-250 files: deps.py, routes/tender.py, claimcheck.py, draft.py, extract.py, the 7 test files, tender.tsx, tender.test.tsx and this review.
+- `git diff 29756cba d6f3037b` (main side to merge result) is exactly the original T-250 diff (12 files, +151/-23). Its only removed lines are the old `Depends(current)` signatures and the old `deps` imports.
+- T-256's cite.py, evidence.py and test_tender_bughunt_t249.py changes arrived unchanged. Nothing was dropped.
+
+### Tests (my runs)
+- Targeted backend suites: **455 passed** in 135 s, 0 failed. The suites were test_tender_ai_gate (10), claimcheck, draft, extract, ingest, review, t199, export, tenancy, test_tender_bughunt_t249, test_tender_cite and test_billing.
+- I did not run vitest or tsc because the worktree has no `node_modules`. The builder reports vitest 235 and tsc clean. The frontend change is a pure function plus its call site.
+
+### Remaining (non-blocking, backlog)
+- 4a: show VerifyBanner (with "Send it again") on the pack and evidence pages, or disable the AI buttons with a hint for unverified trial users.
+- `FAILED_REASON.rate_limited` never shows for a task, because the per-minute limiter refuses at queue time and never fails a task. Handler budget refusals use other codes. This is harmless.
