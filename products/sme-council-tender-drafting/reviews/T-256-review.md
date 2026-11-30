@@ -128,3 +128,84 @@ Then:
 C1: cite.py:51 drops ids above int32 from `mentioned_ids`, the gate's fail-closed superset. A signed pack can now export
 with a dangling `[E-2147483648]` (reproduced end to end, export 200). Remove the filter, since the gate never sends these
 values to SQL, and add gate and export regression tests.
+
+---
+
+# Re-review: 5667afe9 (C1 fix)
+
+## Verdict: PASS
+
+C1 is closed. I verified it with my own repro, with a mutation run and with a check of the sentinel. Merge once the
+coordinator confirms the full suite is green (the builder reports 2336 passed, 1 skipped, 0 failed, 2 xfailed).
+
+## What changed
+
+- **`cite.py`:** `mentioned_ids` no longer filters ids above MAX_ID. It now returns every `_ANY` token plus
+  `_bracket_numbers`, which is every number in a well-formed bracket. Digit runs longer than 12 become the sentinel 10**12.
+- **`routes/tender.py:526`:** the passages filter now runs before the `[:100]` slice and uses `_cite.MAX_ID`. This
+  resolves suggestion 1.
+- **Tests:**
+  - the six gate forms (test_tender_cite.py:144);
+  - an end-to-end test that sign-off and export are both refused;
+  - a worker-path test (resolves suggestion 4);
+  - `test_l1_cite_bounds` now expects the oversize ids to be kept.
+
+## Evidence
+
+- **My earlier end-to-end probe at 5667afe9.** Steps: draft, PUT with `" Our staff are friendly [E-2147483648]."`,
+  claim check with a judge that returns no claim for that sentence, then sign-off and export.
+
+  | form | pack status | sign-off | export |
+  |---|---|---|---|
+  | `[E-2147483648]` | `drafting` | 409 | 409 |
+  | `[E-99999999999, x]` | `drafting` | 409 | 409 |
+  | `[E-999]` | `drafting` | 409 | 409 |
+
+  At e27889fd the first row was `ready` / 201 / 200.
+- **My earlier pure-gate probe:** all 6 forms are now blocked (they were all allowed at e27889fd).
+- **Mutation run.** I put the e27889fd `cite.py` back under the new tests and got 8 failures:
+  - `test_l1_oversize_citation_blocks_signoff_and_export`;
+  - all 6 `test_gate_blocks_oversize_ids` cases;
+  - `test_l1_cite_bounds`.
+
+  The tests therefore detect the regression.
+- **Test run:** at 5667afe9 these all pass, 95 tests:
+  - test_tender_bughunt_t249, test_tender_cite, test_tender_gate and test_tender_t199;
+  - my two probes.
+
+## Is the end-to-end test meaningful? Yes
+
+The pack never reaches `ready` because of the gate itself, not because of something else in the flow:
+- The worker sets `ready` only when `pack_checked` holds (claimcheck.py:1430).
+- `pack_checked` (claimcheck.py:1370-1383) first requires every latest draft to be `checked_ok` with no blocking claim.
+  The judge drops the only claim for the oversize sentence, and rule 6 adds nothing, so that part passes.
+- It then calls `export_check`, which runs the gate, and returns False on `evidence_removed`. That reason comes only from
+  `mentioned_ids`.
+
+The test also asserts the `evidence_removed` reason in `/export-check` directly, so it pins the cause and not only the
+symptom. The mutation run confirms this: with the old `cite.py` the same test fails, because the pack reaches `ready`
+and the 409s do not happen.
+
+Optional hardening: force the pack to `signed` in the database and assert that `GET /export` still returns 409 with
+`evidence_removed`. That would test the export route's own gate call independently of the status machine. Not required,
+since `export.build` always runs `export_allowed`.
+
+## Can the sentinel collide with a real id? No
+
+- `display_no` is int32 (`ARRAY(Integer)` and Integer columns), so a live id is at most 2,147,483,647.
+- The sentinel 10**12 is above that. So is every value `_ANY` can now produce above MAX_ID: its 12-digit cap gives at
+  most 999,999,999,999.
+- Neither can be in `live`, and `mentioned_ids` has one caller (`gate.py:117`), which works on in-memory sets. Nothing
+  sends these values to SQL.
+- `cited_ids`, the only parser whose output reaches int32 columns and queries, is still bounded at MAX_ID.
+
+## Remaining nits (non-blocking)
+
+1. A 20-digit id appears in the gate reason as both `E-999999999999` (the `_ANY` 12-digit prefix) and `E-1000000000000`
+   (the sentinel). Neither is the number the user typed. A dedicated reason such as
+   `bad_citation: question X cites a number that is not an evidence id` would read better. This is cosmetic only, and
+   the outcome is fail-closed.
+2. Suggestions 2 (no flag when text is cut at 4000 characters), 3 (unusable ids reuse `citation_outside_set` with empty
+   `outside_ids`) and 5 (duplicate BH-4 tests) from the first review still stand. They can go to the backlog.
+3. Process: the builder committed the first review file into the branch unchanged (5667afe9). The file is identical to
+   what I wrote. This re-review section is appended in the worktree and not committed.
