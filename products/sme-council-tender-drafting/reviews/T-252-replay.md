@@ -44,3 +44,11 @@ The sheet, fallback and L3 checker outputs are byte-identical to main. Drafts ne
 1. Prompt amendment (dated, new freeze, per EVAL.md): ask the claim checker to list EVERY sentence of the draft, opinions as `kind="opinion"`, so opinion sentences do not block. Not changed here.
 2. Needs a NEW sealed set with real model calls (including a prompt-injected draft set) to measure the false-block rate of the uncovered-sentence rule for real. This replay measures only regression on recorded claims.
 3. Consider fixing the splitter to emit heading lines as their own spans (T-229) so the line-level exemption can be simplified.
+
+## Review round 1 (reviews/T-252-review.md, CHANGES): fixes
+- Colon labels: at most 4 words, exactly one colon that ends the line (only markers, spaces, full stops after it), no commitment word, no digits. Any other colon line is a statement.
+- Unpunctuated line: exempt only as a heading, at most 6 words, no commitment word, heading-shaped (every word capitalised or a small connector, or it holds a gap word such as "Gaps"/"input"), and the NEXT non-blank line must be a `[NEEDS FIRM INPUT` bullet. Trailing `-`, `***` or other text no longer qualifies.
+- Repeats: covered only when the whole sentence (markers removed, whitespace and case normalised) equals a judged claim's sentence and has the same citation markers; containing a claimed span is not enough.
+- All reviewer drafts (11) are tests that must block. Targeted tests (claimcheck*, export): 527 passed, 2 xfailed.
+- Replay after the fixes: sheet, fallback and L3 checker are still byte-identical to main (A6a 40/40, E4 10/130, E2 47, fallback 8/481). L2 extra: 4 new flags (was 2), 0 on L3: the 2 genuine ones, plus "Items requiring firm input (not stated in the provided passages):" (10-word label) and "Site-specific Wheatsheaf arrangements" before a marker (not title-cased). Both are accepted costs of failing closed; the earlier "Safe use of vehicles:" case stays exempt.
+- Reviewer suggestion 4 (a commitment added as a clause inside a covered sentence) is not fixed here; it needs its own task (supported claims covering most of the sentence). Title-case headings that are claims are still caught by `_CAPS_RUN` when a claim covers them; the docstring says so.
