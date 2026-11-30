@@ -1295,7 +1295,7 @@ _HEAD_COMMIT = re.compile(_COMMIT.pattern + r"|(?i:\b(?:unlimited|complimentary|
 _NUM_WORD = (r"(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty(?:[- ]four)?|thirty|forty|"
              r"fifty|sixty|ninety|hundred|half|single)")
 _HEAD_VERBLESS = re.compile(r"(?i)\b(?:freeze|frozen|rates?|credits?|penalt(?:y|ies)|cancell?ations?|refunds?|discounts?|rebates?|emergency|"
-                            r"weekends?|bank\s+holidays?|cover(?:age)?|call-?outs?|neutral|24/7|sla)\b|\b" + _NUM_WORD +
+                            r"weekends?|bank\s+holidays?|call-?outs?|neutral|24/7|sla)\b|\b" + _NUM_WORD +
                             r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b")
 _CLAUSE_TOK = re.compile(r"[^\W_][\w'&\u2010\u2011-]*|;|\n|(?<=\s)[-\u2013\u2014](?=\s)|:|[()]")
 _BOUNDARY = ("\n", ":")
@@ -1321,6 +1321,18 @@ def _heading_prefix(toks: list[tuple[str, int, int]], covered: list[tuple[int, i
     if {w.casefold() for w in outside} & (_PREDICATE - _HEAD_OK) or _HEAD_COMMIT.search(nw(outside)):
         return False
     return not _HEAD_COMMIT.search(nw(inside))
+
+
+def _outside_brackets(seg: list[tuple[str, int, int]]) -> str:
+    """The words of a segment that sit outside parentheses ("Mobilisation plan (10 weeks to go-live)" holds no commitment word outside)."""
+    depth, out = 0, []
+    for w, _, _ in seg:
+        depth += w == "("
+        if w == ")":
+            depth = max(0, depth - 1)
+        elif w != "(" and not depth:
+            out.append(w)
+    return " ".join(out)
 
 
 def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
@@ -1349,7 +1361,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         # a segment right after a heading's own ' - ' / ':' separator continues that heading ("Case study 1 - Eastvale Borough Council (...)")
         gated = bool(seg) and (line_start or (prev_dropped and toks[k - 1 if not seg else i - 1][0] != "\n"))
         if gated and not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in seg) \
-                and _HEAD_VERBLESS.search(" ".join(t[0] for t in seg if t[0] not in "()")):
+                and _HEAD_VERBLESS.search(_outside_brackets(seg)):
             return " ".join(draft[seg[0][1]:seg[-1][2]].split())   # T-268: a verbless commitment line, wherever it sits
         if gated and _heading_prefix(seg, covered):
             drop.update(range(i, k))
