@@ -61,3 +61,30 @@ def subscription_of(db: Session, tenant_id) -> Subscription:
     if sub is None:  # every tenant gets one at sign-up; this guards against bad data
         raise AppError(402, "no_subscription", "Choose a plan to continue.")
     return sub
+
+
+def ai_unverified(settings, sub, user) -> bool:
+    """True when this trial user may not use the AI yet: the starter's rule (notes.py), shared by the tender queue
+    routes and the task handlers. Paid and demo plans are not held back."""
+    return bool(sub.status == "trialing" and settings.require_email_verification and user.email_verified_at is None)
+
+
+def tenant_ai_unverified(db: Session, tenant_id, settings, sub) -> bool:
+    """The same rule for a task that outlives its request: the tenant's owner must have verified the address."""
+    if not (sub.status == "trialing" and settings.require_email_verification):
+        return False
+    verified = db.scalar(select(User.id).where(User.tenant_id == tenant_id, User.role == "owner",
+                                               User.email_verified_at.is_not(None)).limit(1))
+    return verified is None
+
+
+def ai_allowed(request: Request, me: Current = Depends(current), db: Session = Depends(get_db)) -> Current:
+    """Dependency for routes that queue AI work: refuses unverified trial users (403) and applies the per-tenant
+    per-minute AI limit (429), both before anything is queued. Mirrors the starter's AI routes."""
+    settings = request.app.state.settings
+    tenant_id = me.tenant.id
+    request.app.state.limiter.check(f"ai:{tenant_id}", settings.ai_rate_limit_per_minute)
+    if ai_unverified(settings, subscription_of(db, tenant_id), me.user):
+        db.rollback()
+        raise AppError(403, "email_not_verified", "Confirm your email address to use the AI during your free trial.")
+    return me

@@ -18,7 +18,7 @@ from sqlalchemy.orm import sessionmaker
 
 from ..ai import AIUnavailable  # noqa: F401  (re-exported for callers that catch it)
 from ..billing import ai_access
-from ..deps import subscription_of
+from ..deps import subscription_of, tenant_ai_unverified
 from ..errors import AppError
 from ..tender_models import AITask, DocumentPage, Requirement, SourceDocument, TenderPack
 from . import runner
@@ -392,6 +392,7 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
     with sessions() as db:
         sub = subscription_of(db, task.tenant_id)
         allowed = ai_access(sub, settings)
+        unverified = tenant_ai_unverified(db, task.tenant_id, settings, sub)
         doc_ids = list(db.scalars(select(SourceDocument.id).where(
             SourceDocument.tenant_id == task.tenant_id, SourceDocument.pack_id == task.pack_id,
             SourceDocument.kind == "tender").order_by(SourceDocument.created_at)))
@@ -400,6 +401,8 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
             for d in doc_ids}
         budget = AppBudget.for_subscription(sessions, task.tenant_id, sub, settings, "extract")
         db.rollback()
+    if unverified:
+        raise AppError(403, "email_not_verified", "Confirm your email address to use the AI during your free trial.")
     if not allowed:
         raise AppError(402, "plan_required", "Your trial or plan has ended.")
     tin = tout = 0

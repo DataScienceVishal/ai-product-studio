@@ -13,7 +13,7 @@ from app.tender import runner
 from app.tender.scripted_ai import ScriptedFakeAI
 from app.tender_models import AITask, Draft
 
-from .conftest import sign_up
+from .conftest import sign_up, verify_email
 from .tender_files import pdf
 from .test_tender_ingest import make_pack, tender_url, up
 
@@ -23,9 +23,10 @@ EVIDENCE = ("Our cleaning teams are trained to BICSc standards and hold ISO 9001
 
 
 @pytest.fixture
-def client(new_client):
+def client(new_client, outbox):
     c = new_client()
     sign_up(c)
+    verify_email(c, outbox)
     return c
 
 

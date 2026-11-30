@@ -13,7 +13,7 @@ from app.tender import runner
 from app.tender.scripted_ai import ScriptedFakeAI
 from app.tender_models import AITask, Requirement, TenderPack
 
-from .conftest import sign_up
+from .conftest import sign_up, verify_email
 from .tender_files import pdf
 from .test_tender_ingest import make_pack, tender_url, up
 
@@ -23,9 +23,10 @@ QUESTIONS = [["1. Describe your quality system (maximum 300 words)."], ["2. Stat
 
 
 @pytest.fixture
-def client(new_client):
+def client(new_client, outbox):
     c = new_client()
     sign_up(c)
+    verify_email(c, outbox)
     return c
 
 

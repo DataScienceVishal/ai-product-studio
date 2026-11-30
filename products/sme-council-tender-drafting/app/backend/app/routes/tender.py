@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import Current, current
+from ..deps import Current, ai_allowed, current
 from ..errors import AppError
 from ..scoped import get_scoped, scoped
 from ..tender import ingest
@@ -248,7 +248,7 @@ def task_out(t: AITask) -> dict:
 
 
 @router.post("/packs/{pack_id}/extract", status_code=202)
-def queue_extract(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
+def queue_extract(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
     """Idempotent: a queued or running extraction for the pack is returned instead of a second one."""
     pack = get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     if pack.status not in ("uploaded", "extracting", "review"):  # drafting and later: the checklist is confirmed
@@ -380,7 +380,7 @@ def _queue_draft(db: Session, me: Current, pack: TenderPack, target: uuid.UUID |
 
 
 @router.post("/packs/{pack_id}/draft", status_code=202)
-def queue_draft(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
+def queue_draft(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
     """Draft every confirmed question that has no draft yet. Idempotent while a pack-wide task is queued or running."""
     pack = get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     if pack.status not in DRAFT_PACK_STATES:
@@ -392,7 +392,7 @@ def queue_draft(pack_id: uuid.UUID, me: Current = Depends(current), db: Session 
 
 
 @router.post("/requirements/{req_id}/redraft", status_code=202)
-def redraft(req_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
+def redraft(req_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
     r, pack = _question(db, me, req_id)
     if pack.status not in DRAFT_PACK_STATES:
         raise AppError(409, "not_ready", "Confirm the checklist first." if pack.status in ("uploaded", "extracting", "review")
@@ -463,7 +463,7 @@ def edit_draft(req_id: uuid.UUID, body: DraftIn, me: Current = Depends(current),
 
 # ---------- claim check and the export gate (S6) ----------
 @router.post("/packs/{pack_id}/check", status_code=202)
-def queue_check(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
+def queue_check(pack_id: uuid.UUID, me: Current = Depends(ai_allowed), db: Session = Depends(get_db)):
     """Check every latest draft that has no claim check for its current text. Idempotent while a check task is live."""
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     # T-201 item 8: the pack row is taken FOR UPDATE and re-read, so a sign-off or an edit that commits first is seen here.

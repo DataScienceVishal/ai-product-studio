@@ -18,13 +18,14 @@ from app.tender.service import ensure_requirement_document
 from app.tender_models import (DocumentPage, EvidenceCounter, EvidenceItem, Requirement, SourceDocument, TenderPack)
 
 from . import tender_files as tf
-from .conftest import sign_up
+from .conftest import sign_up, verify_email
 
 
 @pytest.fixture
-def client(new_client):
+def client(new_client, outbox):
     c = new_client()
     sign_up(c)
+    verify_email(c, outbox)
     return c
 
 

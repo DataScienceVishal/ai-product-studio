@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..ai import AIUnavailable, reservation_estimate
 from ..billing import ai_access
-from ..deps import subscription_of
+from ..deps import subscription_of, tenant_ai_unverified
 from ..errors import AppError
 from ..tender_models import AITask, Draft, Requirement, TenderPack
 from . import runner
@@ -456,9 +456,12 @@ def draft_handler(sessions: sessionmaker, task: AITask, heartbeat, provider) -> 
     with sessions() as db:
         sub = subscription_of(db, task.tenant_id)
         allowed = ai_access(sub, settings)
+        unverified = tenant_ai_unverified(db, task.tenant_id, settings, sub)
         reqs = [(r.id, r.text, r.word_limit, r.marks) for r in draftable(db, task.tenant_id, task.pack_id, task.target_id)]
         budget = AppBudget.for_subscription(sessions, task.tenant_id, sub, settings, "draft")
         db.rollback()
+    if unverified:
+        raise AppError(403, "email_not_verified", "Confirm your email address to use the AI during your free trial.")
     if not allowed:
         raise AppError(402, "plan_required", "Your trial or plan has ended.")
     tin = tout = 0

@@ -1295,7 +1295,7 @@ from sqlalchemy import delete, select, update  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 
 from ..billing import ai_access  # noqa: E402
-from ..deps import subscription_of  # noqa: E402
+from ..deps import subscription_of, tenant_ai_unverified  # noqa: E402
 from ..errors import AppError  # noqa: E402
 from ..tender_models import AITask, Claim, Draft, EvidenceItem, Requirement, Signoff, SourceDocument, TenderPack  # noqa: E402
 from . import draft as _draft, export as _export, gate, runner
@@ -1388,9 +1388,12 @@ def claimcheck_handler(sessions: sessionmaker, task: AITask, heartbeat, provider
     with sessions() as db:
         sub = subscription_of(db, task.tenant_id)
         allowed = ai_access(sub, settings)
+        unverified = tenant_ai_unverified(db, task.tenant_id, settings, sub)
         todo = [(d.id, d.text, list(d.retrieved_ids)) for d in to_check(db, task.tenant_id, task.pack_id, task.target_id)]
         budget = AppBudget.for_subscription(sessions, task.tenant_id, sub, settings, "claimcheck")
         db.rollback()
+    if unverified:
+        raise AppError(403, "email_not_verified", "Confirm your email address to use the AI during your free trial.")
     if not allowed:
         raise AppError(402, "plan_required", "Your trial or plan has ended.")
     tin = tout = 0
