@@ -35,9 +35,9 @@ def ensure_requirement_document(db: Session, tenant_id: uuid.UUID, pack_id: uuid
 def clear_ai_cache(db: Session, tenant_id) -> None:
     """Deleting a pack or tender document also drops the tenant's cached model output (T-255 L7). The cache holds
     requirement text, source quotes and drafts derived from uploads and is keyed by content hash, not by pack, so the whole
-    tenant cache goes. Only that tenant's rows; other tenants are untouched."""
+    tenant cache goes. Only that tenant's rows; other tenants are untouched. The caller commits, so the cache clear and
+    the delete land in one transaction (a refused delete rolls both back)."""
     db.execute(delete(AICache).where(AICache.tenant_id == tenant_id))
-    db.commit()
 
 
 def delete_row(db: Session, row) -> None:
@@ -46,8 +46,8 @@ def delete_row(db: Session, row) -> None:
     tenant_id = row.tenant_id
     try:
         db.delete(row)
-        db.commit()
         clear_ai_cache(db, tenant_id)
+        db.commit()
     except IntegrityError as exc:
         db.rollback()
         if "fk_requirements_document" in str(exc.orig) or "fk_requirements_document" in str(exc):
