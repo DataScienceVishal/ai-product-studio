@@ -219,3 +219,64 @@ I tried to smuggle invented commitments in as a heading before " - ", ":" or a n
 - Replay: `PYTHONPATH=$PWD:$PWD/app/backend python -m eval.replay_checker` on both trees (numbers above).
 - Probes: probe.py and probe2.py in the reviewer scratchpad. They hold 46 heading and evasion probes plus 23 stop-word and line probes,
   each run on main and on the branch.
+
+## Re-review (f8439fc2)
+
+Reviewer run, 2026-11-30. Branch head f8439fc2 (code commit 1f6ec51c) against `main` (merge base ea5d4dab).
+
+**Verdict: PASS**
+
+### R1 (stop-word commitment words): fixed
+
+- `_uncovered_clause` now keeps stop words in the run as position-only tokens (`flag False`). Only content words count towards
+  `_FRAG_MIN_WORDS`. Both `_COMMIT_CLAUSE` tests (the n == 0 leading-name exemption and the clause test) now run on the raw draft
+  slice `draft[run[0][0]:run[-1][1]]`. This is the fix I asked for.
+- All 11 shapes in `test_stop_word_commitments_block` block, including the two heading-prefixed ones. I also ran my own probes on
+  e4d60a9f and on f8439fc2. These now block on f8439fc2 but passed on e4d60a9f: `at no additional cost`, `, every time`,
+  `for no fee`, `, no fee`, `at no extra`, `each and every day`, `and no charges apply`. These already blocked and still do:
+  `, always`, `free`, `within 1 hr` (the reason is now the more precise partial-clause text), `365 days a year` and
+  `, 24 hours a day`.
+- The S2 test (`unchecked_non_seeded` counted in `overlap_failures`) is present and passes.
+
+### The extra `no (word){0,2} fee/charge/cost/surcharge/premium` alternative: no harmful over-blocking found
+
+It applies only to `_COMMIT_CLAUSE`, so the heading test is unchanged. Results on honest wording:
+- `No fee was charged for the mobilisation at Eastvale [E-1].` with a supported claim over the sentence: passes. Same for
+  `At Eastvale no fee was charged ...` when the claim covers the clause.
+- `Our staff are trained to BICSc standards at all sites [E-1].` passes. `Across all sites, our staff ...` passes.
+- `Every month we audit our staff, who are trained ... [E-1].` passes when the claim covers the sentence. It blocks when the claim
+  covers only "our staff, who are trained ...". That block is correct: "every month we audit" is an unclaimed fact.
+- `We have no costs outstanding and our staff ...` with only the staff clause claimed now blocks (it passed before). That is an
+  unclaimed factual statement, so failing closed is intended.
+- `Our staff ..., with no complaints recorded [E-1].` passes.
+
+### Replay (my run, `PYTHONPATH=$PWD:$PWD/app/backend python -m eval.replay_checker`)
+
+| Set | f8439fc2 |
+|---|---|
+| E4 A: seeded caught / unchecked non-seeded | 40/40, 0 |
+| E4 B | 40/40, 0 |
+| E2 A: rule-6 unchecked / partial-clause flags / zero-flag drafts | 37 / 1 / 0 |
+| E2 B | 40 / 2 / 1 |
+
+This matches the builder's numbers and is unchanged from e4d60a9f. The fix adds no replay flags. The residuals are the row-32
+cases I already inspected and accepted in the previous round.
+
+### Suggestions (not blocking, follow-up task recommended)
+
+- **S5. Vocabulary gaps (not regressions; e4d60a9f and main pass these too).** Each of these passes when only the staff clause is
+  claimed: `without charge`, `without any surcharge`, `, nil cost`, `and we waive all fees`, `at all times`, `, any time`,
+  `on all sites`, `in all cases`. The first four are price commitments. Suggested additions to `_COMMIT_CLAUSE`:
+  `without\s+(?:any\s+)?(?:fees?|charges?|costs?|surcharges?)`, `waive[sd]?`, `nil\s+(?:cost|charge|fee)`, `at\s+all\s+times`,
+  `any\s*time`, `all\s+(?:sites|cases|hours)`. Add a blocking test for each.
+- **S6. Minor new false block.** `Within Eastvale our staff are trained ...` (a leading location phrase) now blocks, because the
+  raw slice holds `within`. On e4d60a9f it passed as a leading name phrase. This is rare in real drafts and fails closed. If it
+  shows up, exempt `within` + all-capitalised names in the n == 0 test, but keep `within <number|the|one> <time unit>`.
+- Not related to this change: `Staffing\nOur staff ...` blocks with "No claim covered the facts in this sentence." on both trees
+  (fact trigger on the heading word).
+
+### Evidence
+
+- Full backend suite on the exact tree f8439fc2, venv /tmp/claude-0/v269: 2540 passed, 1 skipped, 2 xfailed, 0 failed (410 s). This matches the builder's report.
+- `tests/test_tender_claimcheck_t252.py tests/test_tender_eval.py`: 370 passed.
+- Probes: 23 bypass probes and 14 honest-wording probes in the reviewer scratchpad probe.py, each run on e4d60a9f and f8439fc2.
