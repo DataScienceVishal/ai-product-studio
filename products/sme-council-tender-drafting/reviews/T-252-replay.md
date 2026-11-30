@@ -33,6 +33,9 @@ The sheet, fallback and L3 checker outputs are byte-identical to main. Drafts ne
 - Opinion sentences need an explicit `kind="opinion"` claim from the model. The frozen claim-check prompt (CLAIMCHECK_SPEC v2) says "List every claim ... each factual statement, number, date, client, accreditation or commitment" and does not ask for opinions, so a model that follows it literally will skip a pure opinion sentence and the sentence will block. Every opinion sentence blocks until the model lists it.
 - Heading exemption is shape-based: a title-cased line of at most 5 words ("Our Guaranteed Response") is exempt. An unpunctuated own-line of 6 to 8 words is exempt only when more text follows in the same sentence and it holds no commitment word.
 
+- Existing test changed: `tests/test_tender_claimcheck.py::test_unchecked_sentence_detector_triggers` asserted that "We care about quality." and "Our approach is simple and reliable [E-3]." give no claims. Under the new rule they are `unchecked` when no claim covers them; the test now asserts that, keeps the gap-marker case empty, and adds an opinion claim that covers the sentence.
+- An opinion claim the model gives as verdict `supported` with no citation in its sentence is still downgraded by the existing rule 5 ("cites no evidence") and blocks; unchanged by this task, but it means opinions also need a prompt that tells the model how to verdict them (follow-up 1).
+
 ## Follow-ups (not done, frozen config untouched)
 1. Prompt amendment (dated, new freeze, per EVAL.md): ask the claim checker to list EVERY sentence of the draft, opinions as `kind="opinion"`, so opinion sentences do not block. Not changed here.
 2. Needs a NEW sealed set with real model calls (including a prompt-injected draft set) to measure the false-block rate of the uncovered-sentence rule for real. This replay measures only regression on recorded claims.
