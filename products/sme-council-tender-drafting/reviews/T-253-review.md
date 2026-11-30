@@ -89,3 +89,23 @@ per-pack requirement cap can be bypassed by un-removing rows. Both fixes are sma
 
 Fix C1 (add `bad_citation` to the blocking set, ideally through a shared constant, and restore the `!= "ready"` assertion)
 and C2 (cap check on un-remove, plus a test), then re-run the full suite.
+
+## Re-review (branch head 7c110722, code head f2e4bed2)
+
+### Verdict: **PASS**
+
+- **C1 fixed.** `gate.BLOCKING_CODES` (gate.py:23) now includes `bad_citation`. `pack_checked` (claimcheck.py:1383) uses
+  it instead of its own literal set. No other copy of the set remains in backend/app or frontend/src (grep). The
+  `assert pack_status(client, pid) != "ready"` line is back in `test_l1_oversize_citation_blocks_signoff_and_export`, and
+  it passes.
+- **C2 fixed.** `edit_requirement` now counts non-removed rows under the pack lock it already holds (`_lock_pack`), after a
+  `db.refresh(r)`, so it reads the committed status. A `removed -> proposed|confirmed` change at the cap returns 409
+  `requirement_limit`. Edits to a removed row that do not change its status still go through, and so does an un-remove
+  when there is room. The new `test_unremoving_a_requirement_respects_the_cap` covers both statuses, a plain edit, the
+  room-available case and the other tenant.
+- **Nit fixed.** In `export_check`, the docstring is first again and `_rate` comes after it.
+- **No regressions.** The 33-line diff since 78aebf3c touches only the lines above and NEXT.md.
+- **Suite on 7c110722** (Postgres 16 studio/studio, python3.13, Azure env unset, `pytest -q -o addopts=""`): **2384 passed,
+  1 skipped, 2 xfailed, 0 failed** (515 s). That is one more test than the first review. The frontend has not changed
+  since the first pass (vitest 244 passed, tsc clean).
+- Suggestions 2 to 5 from the first review are still open and can go to the backlog.
