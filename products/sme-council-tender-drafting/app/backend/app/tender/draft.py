@@ -411,7 +411,7 @@ def draft_answer(req_text: str, word_limit: int | None, marks: int | None, hits:
         if count_words(answer) > word_limit:
             answer, flags = fit_to_limit(answer, word_limit), [f for f in flags if f != "shortened"] + ["trimmed"]
     cited, outside, gaps = analyse(answer, set(retrieved))
-    if outside:
+    if outside or _cite.has_unusable_ids(answer):
         flags.append("citation_outside_set")
     return Drafted(answer, cited, outside, gaps, flags, retrieved, res.model, DRAFT_SPEC.prompt_version, tin, tout)
 

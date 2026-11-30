@@ -21,14 +21,24 @@ _NUM = re.compile(_ID)
 _ANY = re.compile(r"E-([0-9]{1,12})")
 
 
+MAX_ID = 2_147_483_647  # evidence numbers are int32 in Postgres; a larger number can never name a passage (T-253 L1, BH-3)
+
+
 def cited_ids(text: str) -> list[int]:
-    """Ids in order of first appearance, each once, from every well-formed citation bracket in `text`."""
+    """Ids in order of first appearance, each once, from every well-formed citation bracket in `text`.
+    A number above MAX_ID is not a usable id: it is left out here (so no int32 column or query ever sees it), and
+    `has_unusable_ids` reports it so the draft is flagged. The sentence then counts as uncited (fail closed)."""
     out: list[int] = []
     for m in CITE.finditer(text):
         for n in _NUM.findall(m.group(0)):
-            if int(n) not in out:
+            if len(n) <= 12 and int(n) <= MAX_ID and int(n) not in out:
                 out.append(int(n))
     return out
+
+
+def has_unusable_ids(text: str) -> bool:
+    """True when a well-formed citation bracket holds a number above MAX_ID."""
+    return any(len(n) > 12 or int(n) > MAX_ID for m in CITE.finditer(text) for n in _NUM.findall(m.group(0)))
 
 
 def strip_cites(text: str, repl: str = " ") -> str:
@@ -38,4 +48,4 @@ def strip_cites(text: str, repl: str = " ") -> str:
 def mentioned_ids(text: str) -> set[int]:
     """Fail-closed superset for the gate and the purge: every `E-<digits>` token anywhere in the text, well-formed bracket or
     not (`[E-1, junk]`, `[E-1,E-2,]`, `[E-99, [E-2]]`). An id found here that is not live blocks the export."""
-    return {int(n) for n in _ANY.findall(text)} | set(cited_ids(text))
+    return {int(n) for n in _ANY.findall(text) if int(n) <= MAX_ID} | set(cited_ids(text))
