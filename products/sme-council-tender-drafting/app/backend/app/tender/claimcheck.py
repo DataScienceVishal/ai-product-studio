@@ -1274,37 +1274,77 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
     return True
 
 
-_CONJ_BREAK = frozenset("and but or yet while whilst plus also".split())
+# T-262: wording that makes an uncovered run a commitment whatever its length. Used only by `_uncovered_clause` (main's `_COMMIT` also
+# feeds the heading exemptions, which this widening must not tighten). Generic commitment, scope, exclusivity and superlative words.
+_COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|unlimited|complimentary|dedicated|same[- ]day|free\s+of\s+charge|"
+                            r"uniquely|unique|only|offers?|offered|offering|cover|covers|covered|coverage|provid(?:e|es|ed|ing)|"
+                            r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|round[- ]the[- ]clock|24/7)\b)")
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
+_PRONOUNS = frozenset("we our us you it its they their".split())
+_CLAUSE_TOK = re.compile(r"[^\W_][\w'&-]*|;|\n|(?<=\s)[-\u2013\u2014](?=\s)|:|[()]")
+_BOUNDARY = ("\n", ":")
+
+
+def _heading_prefix(toks: list[tuple[str, int, int]], covered: list[tuple[int, int]]) -> bool:
+    """True when the words in `toks` (one segment before a newline, ' - ' or ':') look like a heading: few words, no digits, no
+    predicate or commitment word outside brackets, and only a mild 'we will ...' inside brackets."""
+    words = [t for t in toks if t[0] not in "()"]
+    if not words or any(any(s <= a and b <= e for s, e in covered) for _, a, b in words):
+        return False
+    depth, outside, inside = 0, [], []
+    for w, a, b in toks:
+        if w == "(":
+            depth += 1
+        elif w == ")":
+            depth = max(0, depth - 1)
+        else:
+            (inside if depth else outside).append(w)
+    if not outside or len(outside) > 10 or len(inside) > 10 or any(re.search(r"\d", w) for w in outside + inside):
+        return False
+    if {w.casefold() for w in outside} & (_PREDICATE - _PRONOUNS) or _COMMIT_CLAUSE.search(" ".join(outside)):
+        return False
+    return not _COMMIT_CLAUSE.search(re.sub(r"(?i)\b(?:will|shall)\b", " ", " ".join(inside)))
 
 
 def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
     """T-262 (security, T-252 review suggestion 4): a supported claim that covers only PART of a sentence must not vouch for
     the rest ("... trained to BICSc standards and we guarantee an emergency response within one hour"). Walk the sentence's
     words (citation and gap markers blanked, stop words ignored); a run of consecutive content words that no claim covers,
-    ended by covered text, a semicolon, a conjunction, or the sentence end, is an uncovered clause when it holds a commitment
-    word or at least `_FRAG_MIN_WORDS` content words. Several claims covering several halves leave no run. A trailing scaffold
-    such as ", as set out in [E-1]." has too few content words to count. Returns the clause text, or None."""
+    ended by covered text, a semicolon or the sentence end, is an uncovered clause when it holds a commitment word
+    (`_COMMIT_CLAUSE`) or at least `_FRAG_MIN_WORDS` content words. A conjunction or comma does NOT end a run (an invented clause
+    could otherwise be chopped into pieces below the minimum). Exempt: a leading heading (a segment ended by a newline, ' - ' or
+    ':' that is heading-shaped, `_heading_prefix`), and a leading all-capitalised name phrase (names are checked by `fact_triggers`).
+    Several claims covering several halves leave no run. A trailing scaffold such as ", as set out in [E-1]." has too few content
+    words to count. Returns the clause text with whitespace collapsed, or None."""
     masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
+    toks = [(m.group(0), a + m.start(), a + m.end()) for m in _CLAUSE_TOK.finditer(masked)]
+    i = 0
+    while True:   # skip leading heading segments
+        k = i
+        while k < len(toks) and toks[k][0] not in _BOUNDARY and not re.fullmatch(r"[-\u2013\u2014]", toks[k][0]):
+            k += 1
+        if k >= len(toks):
+            break
+        seg = toks[i:k]
+        if seg and not _heading_prefix(seg, covered):
+            break
+        i = k + 1
     runs: list[list[tuple[int, int, str]]] = [[]]
-    for m in re.finditer(r"[^\W_][\w'&-]*|;", masked):
-        w = m.group(0)
-        s0, e0 = a + m.start(), a + m.end()
-        if w == ";" or any(s <= s0 and e0 <= e for s, e in covered):
+    for w, s0, e0 in toks[i:]:
+        if w == ";" or (w[0].isalnum() and any(s <= s0 and e0 <= e for s, e in covered)):
             runs.append([])
             continue
-        if w.casefold() in _CONJ_BREAK:
-            runs.append([])   # a clause after "and"/"but" is judged on its own
-            continue
-        if w.casefold() in _STOP or len(w) < 2:
+        if not (w[0].isalnum()) or w.casefold() in _STOP or len(w) < 2:
             continue
         runs[-1].append((s0, e0, w))
-    for run in runs:
+    for n, run in enumerate(runs):
         if not run:
             continue
         txt = " ".join(w for _, _, w in run)
-        if len(run) >= _FRAG_MIN_WORDS or _COMMIT.search(txt):
-            return draft[run[0][0]:run[-1][1]]
+        if n == 0 and all(w[0].isupper() for _, _, w in run) and not _COMMIT_CLAUSE.search(txt):
+            continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
+        if len(run) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(txt):
+            return " ".join(draft[run[0][0]:run[-1][1]].split())
     return None
 
 

@@ -254,3 +254,47 @@ def test_superset_of_main_for_headings_over_a_gap_bullet():
 ])
 def test_claim_like_colon_label_is_checked(draft):
     assert cc.blocking(run(draft, []))
+
+
+# ---- T-262 review fixes (C1 headings, C2 evasions). Every example is invented for this task. ----
+CLAIM_STAFF = claim("Our staff are trained to BICSc standards")
+
+
+@pytest.mark.parametrize("draft", [
+    "Using data to improve performance\n\nOur staff are trained to BICSc standards [E-1].",
+    "Using data to improve performance - Our staff are trained to BICSc standards [E-1].",
+    "Recruiting and onboarding overview (what we will do on this contract)\n- Our staff are trained to BICSc standards [E-1].",
+    "Statistical record (accidents) - Our staff are trained to BICSc standards [E-1].",
+    "Use of customer feedback and complaints: Our staff are trained to BICSc standards [E-1].",
+    "Protecting nesting birds - Our staff are trained to BICSc standards [E-1].",
+    "Risk assessments for working near the public\nOur staff are trained to BICSc standards [E-1].",
+    "Control room energy - Our staff are trained to BICSc standards [E-1].",
+])
+def test_honest_headings_are_not_uncovered_clauses(draft):
+    assert not cc.blocking(run(draft, [CLAIM_STAFF]))
+
+
+def test_name_prefix_before_a_covered_clause_is_not_flagged():
+    p = {1: "Marlowe Fen Leisure Centre: all operatives are trained to BICSc standards."}
+    draft = "At Marlowe Fen Leisure Centre our staff are trained to BICSc standards [E-1]."
+    out = cc.apply_rules(draft, [claim("our staff are trained to BICSc standards")], p, set())
+    assert not cc.blocking(out)
+
+
+@pytest.mark.parametrize("draft", [
+    f"{PART}, and consumables included [E-1].",
+    f"{PART}, refunds included [E-1].",
+    f"{PART} and offer weekend and night cover [E-1].",
+    f"{PART} or cover nights or weekends or holidays [E-1].",
+    f"Uniquely in the sector, {PART.lower()} [E-1].",
+    "Using data to improve performance\n\n" + f"{PART} and we guarantee free callouts [E-1].",   # a heading does not hide a later clause
+])
+def test_evasions_still_block(draft):
+    out = run(draft, [STAFF_CLAIM])
+    assert cc.blocking(out), draft
+
+
+def test_reason_text_collapses_whitespace():
+    out = run(f"{PART} and we offer\nweekend  cover [E-1].", [STAFF_CLAIM])
+    bad = [c for c in out if c.verdict == "unchecked"]
+    assert bad and "\n" not in bad[0].reason and "  " not in bad[0].reason

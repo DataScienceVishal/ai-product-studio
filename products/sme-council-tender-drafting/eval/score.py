@@ -417,17 +417,19 @@ def score_seeded_claims(seeded: list[dict], checked: list[dict], draft_texts: di
             caught += 1; per_type[s["type"]][0] += 1
         else:
             misses.append({"id": s["id"], "type": s["type"], "draft": s["draft"], "span": s["span"]})
-    non_seeded = false_flags = 0
+    non_seeded = false_flags = unchecked = 0
     for c in checked:
         if any(s["draft"] == c["draft"] and _overlaps(c["span"], s["span"], sents.get(c["draft"], ())) for s in seeded):
             continue
         non_seeded += 1
         false_flags += c["verdict"] in flagged
+        unchecked += c["verdict"] == "unchecked"
     total = len(seeded)
     return {"caught": caught, "total": total, "score": _ratio(caught, total),
             "pass": total > 0 and caught / total >= BARS["A6a"],
             "per_type": {t: {"caught": c, "total": n} for t, (c, n) in sorted(per_type.items())}, "misses": misses,
-            "false_flags": {"flagged": false_flags, "non_seeded_claims": non_seeded, "rate": _ratio(false_flags, non_seeded)}}
+            "false_flags": {"flagged": false_flags, "non_seeded_claims": non_seeded, "rate": _ratio(false_flags, non_seeded),
+                             "unchecked_non_seeded": unchecked}}
 
 
 # ---------- retrieval diagnostic (DESIGN 4.2 "Retrieval check", T-206): no bar, never part of BARS or `pass` ----------
