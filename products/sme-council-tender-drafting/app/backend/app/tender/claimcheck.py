@@ -613,30 +613,29 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     common = {t for t in set().union(*unit_stems) if sum(t in s for s in unit_stems) * 3 > len(units)} if len(units) >= 6 else set()
     claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV} - _GENERIC - common
     claim_nums = set(re.findall(r"\d+(?:\.\d+)?", text))
-    # the best-matching clause(s) of ALL clauses that share a content word decide (ties count): "cleaning staff completed manual handling"
-    # is about the manual handling row, not the COSHH row; "All 40 operatives hold a licence; 25% of operatives are women" is backed
-    # by its first clause. A best clause that says "all" (word or full count) while no tied best clause has a partial count backs it.
-    # a conjunctive claim ("supervisors and site staff complete induction and training") is judged per conjunct
-    # and only a conjunct that carries the absolute itself ("All supervisors", "a 100% tariff") is matched, else "Our office and depot
-    # ... 100% tariff" would meet an unrelated "61% of office ..." line through the bare word "office"
-    parts = re.split(r"\band\b|\bbut\b|\bwhile\b|[,;]", text)
-    carrying = [x for x in parts if _has_absolute(x)] or [text]
-    segments = [set(_content_stems(seg)) & claim_stems for seg in carrying]
+    # the best-matching clause(s) decide (ties count): "cleaning staff completed manual handling" is about the manual handling row,
+    # not the COSHH row; "All 40 operatives hold a licence; 25% of operatives are women" is backed by its first clause. A best clause
+    # that says "all" (word or full count) while no tied best clause has a partial count backs it.
+    # Overlap is scored on the WHOLE claim, so the shared predicate counts: "All cleaning and grounds staff completed manual handling"
+    # matches the manual handling row (78/78), not the COSHH row (76/78) that shares only "cleaning, grounds" (T-242 C2). But only
+    # clauses that share a word with a conjunct carrying the absolute ("All supervisors", "a 100% tariff") are candidates, else
+    # "Our office and depot ... 100% tariff" would meet an unrelated "61% of office ..." line through the bare word "office".
+    conjuncts = re.split(r"\band\b|\bbut\b|\bwhile\b|[,;]", text)
+    carrying = [x for x in conjuncts if _has_absolute(x)] or [text]
+    anchor = set().union(*(set(_content_stems(c)) for c in carrying)) & claim_stems
+    if not anchor:
+        return []
+    scored = [(len(claim_stems & ts), unit, ts) for unit, ts in zip(units, unit_stems) if anchor & ts]
+    best = max((n for n, _, _ in scored), default=0)
     out = []
-    for seg in [x for x in segments if x]:
-        scored = [(len(seg & ts), unit, ts) for unit, ts in zip(units, unit_stems) if seg & ts]
-        best = max((n for n, _, _ in scored), default=0)
-        for n, unit, ts in scored:
-            if n != best:
-                continue
-            parts = partial_counts(unit)
-            if any(set(re.findall(r"\d+(?:\.\d+)?", part)) <= claim_nums for part in parts):
-                continue   # the claim states the partial count itself
-            for part in parts:
-                out.append(f"{PARTIAL_PREFIX}{part} ({', '.join(sorted(seg & ts))})")
-    if out:
-        return out[:1]
-    return []
+    for n, unit, ts in scored:
+        if n != best:
+            continue
+        counts = partial_counts(unit)
+        if any(set(re.findall(r"\d+(?:\.\d+)?", c)) <= claim_nums for c in counts):
+            continue   # the claim states the partial count itself
+        out.extend(f"{PARTIAL_PREFIX}{c} ({', '.join(sorted(claim_stems & ts))})" for c in counts)
+    return out[:1]
 
 
 def absolute_missing(text: str, toks: list[str], evidence: str | None = None, level: int = 3) -> list[str]:

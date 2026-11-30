@@ -110,3 +110,27 @@ def test_apply_rules_gives_specific_reason():
     res = cc.apply_rules(item.span, [item], {1: ev}, set())
     assert res[0].verdict == "unsupported"
     assert "partial count (76 / 78)" in res[0].reason and "purpose" not in res[0].reason
+
+
+@pytest.mark.parametrize("claim", [
+    "All cleaning and grounds staff completed manual handling [E-1].",
+    "All cleaning staff and grounds staff completed manual handling [E-1].",
+    "All cleaning, grounds and security staff completed lone working or manual handling [E-1].",
+])
+def test_c2_shared_predicate_counts_true_claim_not_flagged(claim):
+    # T-242 C2: the predicate ("manual handling") is part of the match, so the 78/78 row wins over COSHH 76/78
+    assert cc.partial_count_missing(claim, MATRIX) == []
+
+
+@pytest.mark.parametrize("claim", [
+    "All cleaning and grounds staff completed COSHH awareness [E-1].",
+    "All cleaning staff and grounds staff completed COSHH awareness [E-1].",
+])
+def test_c2_coshh_conjunct_claim_flagged_by_design(claim):
+    out = cc.partial_count_missing(claim, MATRIX)
+    assert len(out) == 1 and "76 / 78" in out[0], out
+
+
+def test_c2_unrelated_conjunct_word_does_not_match():
+    ev = "Office and depot electricity: 100% renewable tariff. 61% of office waste is recycled."
+    assert cc.partial_count_missing("Our office and depot run on a 100% renewable tariff [E-1].", ev) == []
