@@ -127,3 +127,46 @@ Probe harness: the same as round 1 (`STAFF` plus a supported claim `S`, and `G =
 
 ### Non-blocking R2: short colon labels
 "Callouts cost nothing:" and "Attendance inside sixty minutes:" are exempt. A line of 4 words or fewer that ends in a colon and has nothing after it reads as a label and carries little commitment. Accept this as a residual risk, or exempt a colon label only when a marker or a following line comes after it. Record it with the suggestion-4 follow-up (a commitment clause inside a covered sentence).
+
+---
+
+## Re-review 3 (head cd3108f0)
+
+**Verdict: CHANGES** (the round-3 change opened a bigger hole than the one it closed)
+
+Targeted tests on cd3108f0 (a worktree, python3.13 venv): `pytest -q -o addopts="" tests/test_tender_claimcheck*.py` gives **525 passed, 2 xfailed** (32 s). I did not re-run the full suite. The maker reports 2430 passed, 1 skipped, 2 xfailed.
+
+R1 is closed: "callout charges are zero, nothing missing", "attendance inside sixty minutes, zero gaps" and "refunds paid on missing details" above a gap bullet all block now. The new tests are sound.
+
+Probe harness: the same as before (`STAFF` plus a supported claim, `G = "\n- [NEEDS FIRM INPUT: x]"`). I ran each probe on cd3108f0, on 03ca4ea4 (round 2) and on origin/main.
+
+### Blocking R3: an exempt heading now skips `fact_triggers` (a regression against main)
+- **Where:** `apply_rules` rule 6, `if not inside and _not_a_statement(draft, a, b): continue  # ... (and no name trigger)` (about claimcheck.py line 1333). At 03ca4ea4 an exempt heading only skipped the `unchecked` flag and still went through `fact_triggers`. Now it skips the whole check, so the `_CAPS_RUN` backstop the docstring relies on (round-2 suggestion 7) never runs.
+- **Evidence** (each is `STAFF + "\n" + heading + G`):
+
+| Heading | main | 03ca4ea4 | cd3108f0 |
+|---|---|---|---|
+| `CHAS Accredited` | blocks | blocks | **passes** |
+| `ISO Certified Since Inception` | blocks | blocks | **passes** |
+| `Living Wage Accredited Employer` | blocks | blocks | **passes** |
+| `Fully Insured Staff` | blocks | blocks | **passes** |
+| `Callouts Arrive Inside Sixty Minutes` | blocks | blocks | **passes** |
+| `Emergency Attendance Inside Sixty Minutes Gratis` (the round-2 probe) | blocks | blocks | **passes** |
+| `Callouts Gratis`, `Sixty Minute Callouts Gratis` | n/a | blocks | **passes** |
+
+- **Why it matters:** invented accreditations and service levels written as a title-case heading over a gap bullet now export with no flag. Main catches these today, so merging would weaken the gate that T-252 is meant to harden.
+- **Fix:** restore the round-2 flow. `_not_a_statement` should only suppress the rule-6 `unchecked` flag, and the sentence must still fall through to `fact_triggers`. Add the six headings above as must-block tests. That also gives the `_CAPS_RUN` backstop the test asked for in suggestion 7.
+
+### Blocking R4: sentence-case markdown headings are exempt
+- **Where:** `_not_a_statement`, the `md_or_num` branch. A `#` heading needs only its first word capitalised and no `_PREDICATE` word. `_PREDICATE` is a word list, so any verb or synonym not on it passes.
+- **Evidence:** `"# Callouts arrive inside sixty minutes" + G`, `"## Engineers attend inside sixty minutes" + G` and `"# Twenty-four seven cover gratis" + G` all give blocking=False on cd3108f0. All three blocked on 03ca4ea4. (Numbered and `a)`, `(iv)` and `I.` forms block, because the splitter or the case test catches them.)
+- **Why it matters:** this is the same pattern as R1, with a different shape. A plain lower-case predicate gets in because a deny-list misses its verb.
+- **Fix:** a `#` heading should pass only when it is title case or made only of scaffolding words, like a plain heading. Drop the "first word capitalised" relaxation. The cost is that sentence-case `#` headings above gap bullets get flagged, which is the fail-closed trade already accepted for "Site-specific Wheatsheaf arrangements". Add the three drafts as must-block tests.
+
+### Non-blocking
+- R2 (carried over): short colon labels with nothing after them are still exempt, and `_PREDICATE` is not applied to them. `"Callouts cost nothing:"`, `"Attendance inside sixty minutes:"`, `"Fees waived:"` and `"Callouts gratis:" + G` all pass on cd3108f0. A cheap tightening is to apply the same `_PREDICATE` test to the label branch. Record it with T-262 if it is not done.
+- A non-breaking space inside a title-case heading behaves like a space. That is fine, and it is covered once R3 is fixed.
+- After R3 and R4 are fixed, re-run the replay. Restoring the `fact_triggers` path should be byte-identical to 03ca4ea4's numbers (L2 scenario A 326).
+
+## Verdict
+**CHANGES.** Fix R3 (exempt headings must still go through `fact_triggers`) and R4 (no sentence-case `#` exemption), add the nine probes above as must-block tests, then re-run the targeted tests and the replay.
