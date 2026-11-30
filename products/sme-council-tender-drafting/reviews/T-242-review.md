@@ -85,3 +85,51 @@ Measure out-of-sample only on a NEW sealed probe set, because eval/probes/T-242 
 - The `_row_backed` tightening is conservative and well tested (`test_row_backed_partial_never_backs`).
 - The probe process is sound: sealed before code, blind second label 41/41, scored once, and marked as spent. The probe report discloses the new false flag rather than hiding it.
 - The tests assert behaviour (flags and reasons) rather than implementation, and include negatives for frequencies and stated partials.
+
+## Re-review at 557a258 (2026-11-30)
+
+Verdict: **CHANGES**
+
+### Evidence on this exact tree (HEAD 557a258, clean working tree)
+- Full backend suite on a fresh Postgres 16 database, with all AZURE_OPENAI_* variables unset: **2083 passed, 1 skipped, 0 failed** (439 s).
+- `eval.replay_sheet`, S variant:
+  - L2 A6c 15/28 (row 11 is no longer caught), supported_new vs t241 = 0/72.
+  - L3 A6c 6/6, supported_new = 0/94.
+- The spent probe file was not run.
+
+### C1: fixed for the reported shape
+- Best overlap is now taken over all clauses. The three synthetic cases from the first review now pass.
+- `test_best_match_all_unit_beats_weak_partial` pins those three cases.
+- `test_apply_rules_gives_specific_reason` checks the new user-facing reason ("partial count (76 / 78)"). S1 is resolved.
+- S3 is resolved: `partial_count_missing` now splits clauses before a sentence that starts with a digit, and "Deep clean of all 8 schools ... 7 of 8 rated" is no longer flagged.
+- "76 of the/our 78" is parsed. S4 is resolved.
+
+### New critical issue: C2, a regression from the conjunct split
+`claimcheck.py`, `partial_count_missing`, the `parts = re.split(r"\band\b|\bbut\b|\bwhile\b|[,;]", text)` / `carrying` block.
+
+The claim is split at "and" and at commas, and only the conjunct that carries the absolute is matched. In "All cleaning and grounds staff
+completed manual handling", that conjunct is just "All cleaning". The predicate ("manual handling") is therefore dropped from the match.
+The COSHH row (76/78) and the manual handling row (78/78) tie on `clean`, and the tie flags the claim.
+
+The claim is true: the manual handling row is 78/78. Reproduced against the MATRIX fixture in the test file:
+
+```
+partial_count_missing("All cleaning and grounds staff completed manual handling [E-1].", MATRIX)
+-> ['all/complete claimed but the evidence gives a partial count 76 / 78 (clean)']      # 557a258
+-> []                                                                                     # 09f94e7
+```
+
+"All cleaning staff and grounds staff completed manual handling" fails the same way. This is the very case the code comment cites
+as the reason for best-overlap matching. It is ordinary tender wording, and the matrix itself says "Cleaning, grounds".
+
+The only reason "All cleaning and grounds staff completed COSHH awareness" is caught is the same tie, so that catch is luck rather than design.
+
+**Fix:**
+- Match each absolute-carrying conjunct together with the claim's shared predicate stems, meaning the stems outside every subject conjunct. In practice: seg = conjunct stems | (claim_stems - stems of the other subject conjuncts).
+- Or split only at clause-level conjunctions (", and" followed by a new subject with its own absolute, or ";") rather than every "and" or comma.
+- Add a regression test for "All cleaning and grounds staff completed manual handling" against MATRIX (expect no flag).
+- Re-run the replay. Row 11 may come back.
+
+### Minor
+- `parts` is reused for two different things (conjuncts, then partial counts). Rename one of them.
+- `if out: return out[:1]; return []` is just `return out[:1]`.

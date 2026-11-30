@@ -1,3 +1,12 @@
+# T-242 HANDOFF (run ba05, 2026-11-30 02:15Z; branch p/sme-council-tender-drafting/T-242, NOT merged)
+
+- State: rule code at 557a258, suite 2083/1/0 (reviewer-confirmed on that tree). Reviewer re-review CHANGES C2 (reviews/T-242-review.md, re-review section): partial_count_missing now splits the claim at every "and"/comma and matches only the conjunct with the absolute, so "All cleaning and grounds staff completed manual handling" ties the COSHH 76/78 row with the manual handling 78/78 row and a TRUE claim is flagged (not flagged at 09f94e7).
+- Next: fix C2 (keep the claim's shared predicate words in each conjunct's match, or split only between clauses), add that regression test, re-run replay (L2 A6c currently 15/28, 0 new flags L2/L3, E4 10/130) and the full suite, reviewer re-check, then merge to main.
+- Held-out: eval/probes/T-242 was scored ONCE on pre-review code b877f0e (reviews/T-242-probe-score.md: catch 12/26 -> 14/26, false flags 2/15 -> 3/15). That set is SPENT. Measure the final rule on a NEW sealed set written blind (qa writes, validator second-labels, commit before scoring).
+- Venv: scratchpad venv is lost with the container; recreate from app/backend requirements.txt + requirements-dev.txt with python3.13.
+
+---
+
 # T-242 STATUS (part B: negative-count check, branch p/sme-council-tender-drafting/T-242; no model call, no spend)
 
 - Done: `claimcheck.partial_counts` / `partial_count_missing` / `_has_absolute`; cue level 3 (default) in `added_purpose_missing` and `absolute_missing`; `_row_backed(level)` ignores units with a partial count. Level 2 = T-241 behaviour (for before/after). Tests: tests/test_tender_claimcheck_t242.py (positives in 4 count syntaxes, negatives, row-backing regression). `eval/score_probes.py` (new: `--ruleset t241|t242`, `--json`, `--probes`; run only on a synthetic file so far, NOT on eval/probes). `eval/replay_sheet.py` gained rule set `t242`.
