@@ -541,7 +541,7 @@ def _complete_marks(toks: list[str], evidence: str | None) -> list[str]:
     return res
 
 
-_PARTIAL = re.compile(r"(?<![\d./])(\d+)\s*(?:/|\s+of\s+|\s+out\s+of\s+)\s*(\d+)(?![\d/])|(?<![\d.])(\d+(?:\.\d+)?)\s*%", re.I)
+_PARTIAL = re.compile(r"(?<![\d./])(\d+)\s*(?:/|\s+of\s+(?:the\s+|our\s+|all\s+)?|\s+out\s+of\s+(?:the\s+|our\s+|all\s+)?)\s*(\d+)(?![\d/])|(?<![\d.])(\d+(?:\.\d+)?)\s*%", re.I)
 
 
 def partial_counts(unit: str) -> list[str]:
@@ -596,6 +596,9 @@ def _has_absolute(text: str) -> bool:
     return False
 
 
+PARTIAL_PREFIX = "all/complete claimed but the evidence gives a partial count "
+
+
 def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     """T-242: reasons (naming the partial count) when `text` makes an absolute claim and a cited evidence unit that shares a content
     word with it gives n of m with n < m or a percentage below 100. Words that most units share (staff, site) and the absolute words
@@ -605,27 +608,35 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     text = _QUOTED.sub(" ", text)
     # clauses: a unit cut at ";" so a count only meets words of its own clause; performance figures (a score, a rate against a target
     # or a time limit: "resolved 94% inside 5 working days") are not coverage counts and are skipped
-    units = [c for u in _units(evidence) for c in re.split(r";\s+", u) if c.strip() and not _PERF.search(c)]
+    units = [c for u in _units(evidence) for c in re.split(r";\s+|(?<=[.!?])\s+(?=\d)", u) if c.strip() and not _PERF.search(c)]
     unit_stems = [set(_stem(w) for w in match_tokens(u)) for u in units]
     common = {t for t in set().union(*unit_stems) if sum(t in s for s in unit_stems) * 3 > len(units)} if len(units) >= 6 else set()
     claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV} - _GENERIC - common
     claim_nums = set(re.findall(r"\d+(?:\.\d+)?", text))
-    # only the best-matching count-bearing units count: "cleaning staff completed manual handling" is about the manual handling row,
-    # not the COSHH row that shares only "cleaning". Ties between units count.
-    scored = [(len(claim_stems & ts), unit) for unit, ts in zip(units, unit_stems)
-              if claim_stems & ts and (_FULL_COUNT.search(unit) or partial_counts(unit))]
-    best = max((n for n, _ in scored), default=0)
+    # the best-matching clause(s) of ALL clauses that share a content word decide (ties count): "cleaning staff completed manual handling"
+    # is about the manual handling row, not the COSHH row; "All 40 operatives hold a licence; 25% of operatives are women" is backed
+    # by its first clause. A best clause that says "all" (word or full count) while no tied best clause has a partial count backs it.
+    # a conjunctive claim ("supervisors and site staff complete induction and training") is judged per conjunct
+    # and only a conjunct that carries the absolute itself ("All supervisors", "a 100% tariff") is matched, else "Our office and depot
+    # ... 100% tariff" would meet an unrelated "61% of office ..." line through the bare word "office"
+    parts = re.split(r"\band\b|\bbut\b|\bwhile\b|[,;]", text)
+    carrying = [x for x in parts if _has_absolute(x)] or [text]
+    segments = [set(_content_stems(seg)) & claim_stems for seg in carrying]
     out = []
-    for n, unit in scored:
-        partial = partial_counts(unit)
-        if n < best or not partial:
-            continue
-        nums = set(re.findall(r"\d+(?:\.\d+)?", partial[0]))
-        if nums and nums <= claim_nums:
-            continue   # the claim states the partial count itself
-        shared = claim_stems & {_stem(w) for w in match_tokens(unit)}
-        out.append(f"all/complete claimed but the evidence gives a partial count {partial[0]} ({', '.join(sorted(shared))})")
-    return out[:1]
+    for seg in [x for x in segments if x]:
+        scored = [(len(seg & ts), unit, ts) for unit, ts in zip(units, unit_stems) if seg & ts]
+        best = max((n for n, _, _ in scored), default=0)
+        for n, unit, ts in scored:
+            if n != best:
+                continue
+            parts = partial_counts(unit)
+            if any(set(re.findall(r"\d+(?:\.\d+)?", part)) <= claim_nums for part in parts):
+                continue   # the claim states the partial count itself
+            for part in parts:
+                out.append(f"{PARTIAL_PREFIX}{part} ({', '.join(sorted(seg & ts))})")
+    if out:
+        return out[:1]
+    return []
 
 
 def absolute_missing(text: str, toks: list[str], evidence: str | None = None, level: int = 3) -> list[str]:
@@ -807,7 +818,10 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):
                 verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
-            elif added_purpose_missing(span, evidence):
+            elif (added := added_purpose_missing(span, evidence)) and any(a.startswith(PARTIAL_PREFIX) for a in added):
+                count = next(a for a in added if a.startswith(PARTIAL_PREFIX))[len(PARTIAL_PREFIX):].split(" (")[0]
+                verdict, reason, by = "unsupported", f"A cited passage gives a partial count ({count}) for what the claim says is all or complete.", "rule"  # T-242
+            elif added:
                 verdict, reason, by = "unsupported", "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state.", "rule"  # 3b (T-239)
             elif not quote_big_enough(span, quote):
                 verdict, reason, by = "unsupported", "The quoted evidence is too short to support the claim.", "rule"  # 3

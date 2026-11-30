@@ -1,7 +1,7 @@
 # T-242 STATUS (part B: negative-count check, branch p/sme-council-tender-drafting/T-242; no model call, no spend)
 
 - Done: `claimcheck.partial_counts` / `partial_count_missing` / `_has_absolute`; cue level 3 (default) in `added_purpose_missing` and `absolute_missing`; `_row_backed(level)` ignores units with a partial count. Level 2 = T-241 behaviour (for before/after). Tests: tests/test_tender_claimcheck_t242.py (positives in 4 count syntaxes, negatives, row-backing regression). `eval/score_probes.py` (new: `--ruleset t241|t242`, `--json`, `--probes`; run only on a synthetic file so far, NOT on eval/probes). `eval/replay_sheet.py` gained rule set `t242`.
-- Replay: L2 A6c rules alone 14/28 -> 16/28 (row 98 and row 11 caught), 0 new flags on 72 L2 and 94 L3 qa-supported rows, A6a 40/40, E4 false-flag 10/130 (0.0769). In-sample. Report: reviews/T-242-replay.md; EVAL.md amendment added (next freeze only).
+- Replay: L2 A6c rules alone 14/28 -> 15/28 (row 98 caught), 0 new flags on 72 L2 and 94 L3 qa-supported rows, A6a 40/40, E4 false-flag 10/130 (0.0769). In-sample. Report: reviews/T-242-replay.md; EVAL.md amendment added (next freeze only).
 - Residual: counts only as n/m, n of m, n out of m, %; clauses with score/target/within/inside are skipped; shared-word match is lexical (row 98 is caught via "supervisors", not the COSHH row).
 - Verify: fresh Postgres 16 (role studio/studio), python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`; replay `PYTHONPATH=$PWD:$PWD/app/backend python3.13 -m eval.replay_sheet --rows`.
 

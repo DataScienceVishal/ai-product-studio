@@ -85,3 +85,28 @@ def test_partial_counts_syntaxes():
     assert cc.partial_counts("98 out of 102") == ["98 / 102"]
     assert cc.partial_counts("97%") == ["97%"]
     assert cc.partial_counts("102/102, 100%, 2025/26, 12 of 12") == []
+
+
+@pytest.mark.parametrize("claim,evidence", [
+    ("All operatives hold a licence [E-1].", "All 40 operatives hold an SIA licence; 25% of operatives are women."),
+    ("Every complaint was resolved [E-1].", "3 complaints in 2025/26, all resolved. 1 of 3 complaints related to bins."),
+    ("All vans are Euro 6 compliant [E-1].", "Fleet: 14 vans, all Euro 6; 4 of 14 vans are electric."),
+])
+def test_best_match_all_unit_beats_weak_partial(claim, evidence):
+    assert cc.partial_count_missing(claim, evidence) == []
+    assert not any("partial count" in r for r in flags(claim, evidence))
+
+
+def test_the_of_syntax():
+    assert cc.partial_counts("76 of the 78 cleaners") == ["76 / 78"]
+    assert cc.partial_counts("76 of our 78") == ["76 / 78"]
+    assert any("76 / 78" in r for r in flags("All cleaners completed COSHH [E-1].", "COSHH: 76 of the 78 cleaners trained."))
+
+
+def test_apply_rules_gives_specific_reason():
+    ev = "COSHH awareness: 76 of 78 cleaners trained."
+    item = cc.ClaimItem(span="All cleaners completed COSHH awareness [E-1].", kind="factual", cited_ids=[1], verdict="supported",
+                        evidence_quote="76 of 78 cleaners trained", reason=None)
+    res = cc.apply_rules(item.span, [item], {1: ev}, set())
+    assert res[0].verdict == "unsupported"
+    assert "partial count (76 / 78)" in res[0].reason and "purpose" not in res[0].reason
