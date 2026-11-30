@@ -62,3 +62,5 @@ they expire, up to 7 days after the deletion.
 - Owners: Settings → Download my data (`GET /api/account/export`).
 - Members: `GET /api/account/me/export`.
 - Deletion: `DELETE /api/account` (owner, whole company) or `DELETE /api/account/me` (member).
+
+Upload limits (T-251): at most 20,000 characters per page, 1,500,000 per file, 3,000,000 characters and 300 pages per tenant per day, and 200 MiB / 10,000,000 characters for a tenant's evidence library. See SECURITY.md.
