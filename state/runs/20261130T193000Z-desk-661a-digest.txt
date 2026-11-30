@@ -1,0 +1,18 @@
+🧪 <b>Studio update</b> · Mon 30 Nov, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $20–25 of $80 used
+
+<b>✨ What's new</b>
+• Every finding from the tender tool's security check is now fixed
+• Only the account owner can sign off, reopen or delete signed bids
+• Logs never quote documents; deleting a bid clears its saved AI answers
+• Long Word tenders no longer hit the 60-page limit too early
+
+<b>⚠️ One problem</b>
+• Demo still blocked: drafts don't always flag missing information
+
+<b>📌 Also</b>
+• Still yours: 20-claim spot-check (~15 min); delete old Azure key
+
+<b>🧭 Next</b>
+• Closing a fact-checker gap: invented promises hidden in sourced sentences
+• Then low-risk tidy-ups left by code reviews
