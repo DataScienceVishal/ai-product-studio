@@ -2,6 +2,10 @@
 
 Change (`app/backend/app/tender/claimcheck.py`, rule 6, security finding M3 in reviews/T-248-security.md): a sentence that no model claim overlaps becomes `unchecked` ("No claim covered this sentence.") whatever words it holds. Trigger-based checks still apply, unchanged, to sentences a claim does overlap. Exempt, by generic shape only (`_not_a_statement`): marker-only text (already skipped), text with no letters or digits left after markers and bullets ("-", "***"), a label ending in a colon (at most 12 words, "Contract value: [E-21]"), a heading of at most 5 words that are each capitalised or a small connector, and, because `split_sentences` merges a heading with the gap bullet under it (T-229 note), an unpunctuated line of at most 8 words with no commitment word (guarantee, ensure, always, never, every, will, shall, free, within, no extra, at no ...) when more text follows it in the same sentence. A line with sentence-end punctuation is never exempt. A commitment-word trigger was NOT added to `fact_triggers`: the uncovered-sentence rule makes it redundant, and the word list is used only to limit the heading exemption. Tests: `app/backend/tests/test_tender_claimcheck_t252.py` (19, invented examples only; no spent probe set opened).
 
+Also covered: a verbatim repeat of a judged claim with the same citation markers (the existing `covered` list), so an answer that repeats a sentence does not flag its second copy (found by `test_tender_export.py::test_reopen_edit_sign_again_export`).
+
+Full backend suite on the final tree: 2405 passed, 1 skipped, 2 xfailed, 0 failed (469 s; Postgres 16, python3.13 venv, Azure variables unset, `pytest -q -o addopts=""` in app/backend). Main was 2383 + this task's 21 new tests + the earlier merges.
+
 ## Commands
 Azure and OpenAI variables unset, run in the product directory with `PYTHONPATH=$PWD:$PWD/app/backend`, on main (worktree) and on this branch:
 - `python -m eval.replay_sheet --rows` (covers L2 and L3 sheets)
