@@ -24,7 +24,10 @@ export default function App() {
   useEffect(() => { void refresh(); }, [refresh]);
   // Quiet refetch for focus and 403s: keeps the current session on a network blip (only a 401 ends it).
   const refreshQuiet = useCallback(async () => {
-    try { setMe(await api<Me>("/api/auth/me")); } catch (err) { if (err instanceof ApiError && err.status === 401) setMe(null); }
+    try {
+      const next = await api<Me>("/api/auth/me");
+      setMe((prev) => (prev ? next : prev)); // a reply that lands after sign-out must not restore the session
+    } catch (err) { if (err instanceof ApiError && err.status === 401) setMe(null); }
   }, []);
   const signedIn = !!me;
   useEffect(() => { // a user who verified their email in another tab gets unblocked when they come back to this one
