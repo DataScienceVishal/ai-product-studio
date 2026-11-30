@@ -170,3 +170,37 @@ Probe harness: the same as before (`STAFF` plus a supported claim, `G = "\n- [NE
 
 ## Verdict
 **CHANGES.** Fix R3 (exempt headings must still go through `fact_triggers`) and R4 (no sentence-case `#` exemption), add the nine probes above as must-block tests, then re-run the targeted tests and the replay.
+
+---
+
+## Re-review 4 (head b23d9f07)
+
+**Verdict: CHANGES** (the R3 regression against main is only partly fixed)
+
+Targeted tests on b23d9f07 (a fresh worktree, python3.13 venv): `pytest -q -o addopts="" tests/test_tender_claimcheck*.py` gives **540 passed, 2 xfailed** (30 s). I did not re-run the full suite. The maker reports 2445 passed, 1 skipped, 2 xfailed.
+
+Probe harness: `STAFF + "\n" + heading + G` with the supported STAFF claim. I ran 57 headings and labels on b23d9f07 and on origin/main.
+
+### Closed
+- **R4:** sentence-case `#` headings now block. "# Callouts arrive inside sixty minutes", "# Engineers reach site promptly", "## Complimentary weekend callouts" and "# Unlimited deep cleans" all block, and main lets all of them through, so this is better than main.
+- **R3:** the nine round-3 probes block, and so do "Same Day Callouts", "Net Zero Fleet", "Rapid Response Team", "ISO 9001" and "Callouts 100% Free".
+- **Colon labels:** "Fees waived:" and "Callouts cost nothing:" now block.
+
+### Blocking R5: an exempt title-case heading still drops the name trigger, so main blocks it and T-252 does not
+- **Where:** `apply_rules` rule 6, the new `caps = {... _CAPS_RUN ...}` filter (about claimcheck.py lines 1336 to 1344). Any trigger whose span equals a `_CAPS_RUN` match is thrown away. A title-case heading is caught only if it hits `_PREDICATE` or holds a digit or symbol.
+- **Evidence:** each of these headings over a gap bullet blocks on main and passes on b23d9f07:
+  - "Cyber Essentials Plus", "Investors in People Gold", "Living Wage Employer", "Carbon Neutral Operations"
+  - "Council Preferred Supplier", "Award Winning Service", "Lifetime Workmanship Warranty"
+  - "Complimentary Weekend Callouts", "Unlimited Deep Cleans", "Engineers Onsite Promptly", "Callouts Reach Site Quickly", "Electric Fleet Throughout", "Decade of Council Service"
+  - "3.2 Callouts Reach Site Promptly", "CALLOUTS REACH SITE PROMPTLY"
+  - the label "Gold Member:"
+- **Why it matters:** invented accreditations (Cyber Essentials Plus, Living Wage, Investors in People) are the core hazard for this gate. Main flags them today, so merging still weakens the gate in that class.
+- **Why the word list is not the fix:** the R3 fix widened `_PREDICATE` with the reviewer's own probe words (arrive, attend, inside, gratis, sixty, certified, accredited and so on). That deny-list is tuned to the probes, despite the "not tuned to any set" comment, and any synonym gets past it ("Reach", "Onsite", "Complimentary", "Unlimited").
+- **Fix:** keep `_CAPS_RUN` triggers for exempt headings, as 03ca4ea4 did and main does. `names_missing` already drops a name that appears in the evidence or question, so real section headings such as "Social Value" only flag when the tender text lacks them. That is main's behaviour and an accepted cost. Add the 16 drafts above as must-block tests, then re-run the replay. If L2 or L3 then shows drafts newly blocked against main, report them. I would accept, as a deliberate trade, only headings whose caps run appears in the question text.
+
+### Non-blocking
+- Colon labels made of claim words not on the list still pass: "Callouts reach site promptly:", "Unlimited cleans:" and "Complimentary callouts:". Main passes them too, so this is not a regression. Record it in T-262 with the clause-in-covered-sentence follow-up. The longer-term fix is still for the splitter to emit headings and labels as their own spans.
+- The predicate additions are harmless as an extra screen, but the comment should say they are a backstop, not the guarantee.
+
+## Verdict
+**CHANGES.** Fix R5: exempt headings must keep main's name (`_CAPS_RUN`) trigger. Add the 16 probes as must-block tests and re-run the replay.
