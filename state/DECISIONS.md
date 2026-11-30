@@ -757,3 +757,5 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 
 - 2026-11-30T10:23Z | run a0f9 | T-258 merged with reviewer suggestions deferred to T-259 (all non-blocking UX polish); evidence page gets banner only because evidence upload is not AI-gated server-side.
 - 2026-11-30T11:03Z | run a0f9 | T-251 defaults chosen by builder and kept: upload_chars_per_day 3M, evidence library 200 MiB / 10M chars, PDF page 20k chars, file 1.5M chars. Page cap is PDF-only (DOCX/txt pseudo-pages are split instead) because real tenders often have only a cover page break. A tenant's second concurrent upload gets 503 tenant_busy immediately rather than queuing.
+
+- 2026-11-30T12:25Z run a3e0 (T-253): chose defaults from the T-248 L3 recommendation (300 requirements/pack, 200 live packs/tenant, 3 queued AI tasks/tenant, 60/min heavy reads per tenant per route), all as settings. Allowed a one-line claimcheck.py change (bad_citation into shared gate.BLOCKING_CODES) since T-246 had merged and T-252 had not started; reviewer flagged it as a regression otherwise. Caps 409 (state conflict), AI queue 429. Reversible.
