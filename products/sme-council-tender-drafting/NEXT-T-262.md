@@ -16,3 +16,10 @@ Do next, in order:
 2. S2: test where `unchecked_non_seeded` counts 1.
 3. Re-run offline replay (E4 unchecked non-seeded must stay 0/0; E2 A/B 37/40 or lower), full backend suite on exact tree, reviewer re-review, merge.
 Follow-up (new task, not blocking): S1 verbless heading-shaped commitments ("Price freeze for the contract term - ...") pass on main and branch; split lines in sentence_spans or run rule 6 per line.
+
+## Run efe7 (2026-11-30)
+
+R1 fixed in `_uncovered_clause`: stop words stay in the run as span positions (not counted to `_FRAG_MIN_WORDS`); `_COMMIT_CLAUSE` and the n==0 name test run on the raw draft slice. Added `no <fee|charge|cost|surcharge|premium>` to `_COMMIT_CLAUSE` only (for "with no call-out fee"). 11 blocking tests (test_stop_word_commitments_block) and an S2 case (`unchecked_non_seeded` == 1) added.
+Full backend suite on the exact tree: 2540 passed, 1 skipped, 2 xfailed, 0 failed.
+Replay (offline): E4 seeded 40/40 in A and B, unchecked non-seeded 0/0 (A flagged 49/130, B 31/130, same as before). E2 rule-6 unchecked A 37, B 40; partial-clause flags A 1, B 2 (unchanged: row 32 real partial coverage).
+Left: reviewer re-review, merge. Follow-up S1 (verbless heading-shaped commitments) as a new task.
