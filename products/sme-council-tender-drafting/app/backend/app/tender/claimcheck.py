@@ -1208,6 +1208,15 @@ _COMMIT = re.compile(r"(?i)\b(?:guarantee[sd]?|ensure[sd]?|always|never|every|wi
                      r"no\s+extra|at\s+no)\b")
 _GAP_WORDS = frozenset("gap gaps input inputs clarification clarifications required requiring missing items points details".split())
 _BULLET = r"^[\s\-\u2022*>#]+"
+# T-252: a heading never holds a predicate or a quantifier/commitment-like word (fail closed; generic English, not tuned to any set).
+_PREDICATE = frozenset("""is are was were be been being am will would shall should can could may might must has have had do does did
+    no not nor none nothing nobody zero nil free never always all every each any only guarantee guarantees guaranteed we our us you
+    it its they their cost costs charge charges charged pay paid refund refunds refunded included includes include exclude excluded
+    missing without extra more less than if when unless because so but yet also then""".split())
+# the product's own gap-section scaffolding wording: a heading made only of these words is exempt without title case
+_SCAFFOLD = frozenset(("gap gaps input inputs clarification clarifications required requiring items points needing your firm "
+                       "stated provided passages specified details").split()) | _LABEL_SMALL
+_NUMBERED = re.compile(r"^(?:\d+(?:\.\d+)*[.)]?|[A-Za-z][.)]|\(?[ivxIVX]+[.)]|\(?[a-zA-Z]\))\s+\S")
 
 
 def _norm_sentence(text: str) -> str:
@@ -1231,6 +1240,9 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
         ln = re.sub(_BULLET, "", strip_marks(line)).strip()
         if not re.search(r"[^\W_]", ln):
             continue
+        num = _NUMBERED.match(ln) and re.match(r"^\(?\d+(?:\.\d+)*[.)]?\s+", ln)  # "3.2 Staffing Plan": the number is a label
+        if num:
+            ln = ln[num.end():]
         words = re.findall(r"[^\W\d_][\w'&/-]*", ln)
         if _COMMIT.search(ln) or re.search(r"\d", ln):
             return False
@@ -1241,7 +1253,12 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
         if re.search(r"[.!?:;,]$", ln) or ":" in ln:
             return False
         nxt = next((re.sub(_BULLET, "", x).strip() for x in orig[k + 1:] if x.strip()), "")
-        shaped = all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words) or bool({w.casefold() for w in words} & _GAP_WORDS)
+        low = {w.casefold() for w in words}
+        title = all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words)
+        md_or_num = bool(re.match(r"^\s*#{1,6}\s", line) or num or _NUMBERED.match(ln))
+        shaped = (title or md_or_num or low <= _SCAFFOLD) and not (low & _PREDICATE) and not re.search(r"[,;()!?]", ln)
+        if md_or_num and not title and not low <= _SCAFFOLD:
+            shaped = shaped and words[0][0].isupper()
         if len(words) <= 6 and shaped and nxt.startswith("[NEEDS FIRM INPUT"):
             continue
         return False
@@ -1313,7 +1330,9 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         ids = _cite.cited_ids(sentence)
         # a verbatim repeat (the WHOLE sentence equals a judged claim's sentence, same markers) is covered by that claim; a sentence
         # that merely contains a claimed span is not
-        if not inside and (_norm_sentence(sentence), frozenset(ids)) not in repeats and not _not_a_statement(draft, a, b):
+        if not inside and _not_a_statement(draft, a, b):
+            continue  # a label or heading over a gap bullet: nothing is asserted, so nothing to check (and no name trigger)
+        if not inside and (_norm_sentence(sentence), frozenset(ids)) not in repeats:
             # T-252 (security M3): fail closed. A sentence that no model claim overlaps was not checked at all, whatever words
             # it holds ("We guarantee an emergency response within one hour at no extra cost."). An opinion needs its own
             # kind="opinion" claim from the model.

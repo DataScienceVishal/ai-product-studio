@@ -60,6 +60,10 @@ def test_gap_marker_only_draft_is_not_flagged():
     "Gaps / points needing your input\n- [NEEDS FIRM INPUT: shift patterns]\n- [NEEDS FIRM INPUT: headcount]",
     "- [NEEDS FIRM INPUT: x]",
     "***",
+    "Social Value\n[NEEDS FIRM INPUT: x]",
+    "3.2 Staffing Plan\n[NEEDS FIRM INPUT: x]",
+    "## Insurance\n[NEEDS FIRM INPUT: x]",
+    "Health and Safety\n- [NEEDS FIRM INPUT: x]",
 ])
 def test_labels_headings_and_bullet_scaffolding_are_exempt(draft):
     assert not [c for c in run(draft, []) if c.verdict == "unchecked"]
@@ -131,3 +135,20 @@ def test_review_repeat_containing_a_claimed_span_blocks():
 
 def test_repeat_exempt_only_when_whole_sentence_equals():
     assert not cc.blocking(run(f"{STAFF}\n\n{STAFF}", [claim(S_CLAIM)]))
+
+
+@pytest.mark.parametrize("tail", [
+    "\ncallout charges are zero, nothing missing\n- [NEEDS FIRM INPUT: x]",     # reviewer's example
+    "\nCallout Charges Are Zero\n- [NEEDS FIRM INPUT: x]",                      # title case but a predicate
+    "\ncallout charges are zero nothing missing\n[NEEDS FIRM INPUT: x]",
+    "\nAll Callouts Free\n[NEEDS FIRM INPUT: x]",
+    "\nno missing items, all covered\n[NEEDS FIRM INPUT: x]",
+    "\n## Callouts are free, nothing missing\n[NEEDS FIRM INPUT: x]",
+    "\n3.2 callouts cost nothing\n[NEEDS FIRM INPUT: x]",
+    "\nnothing missing\n[NEEDS FIRM INPUT: x]",
+    "\nWe cover everything, no gaps\n[NEEDS FIRM INPUT: x]",
+    "\nengineers attend within the hour\n[NEEDS FIRM INPUT: x]",
+    "\nSite attendance at no charge\n[NEEDS FIRM INPUT: x]",
+])
+def test_heading_exemption_fails_closed_on_predicate_lines(tail):
+    assert cc.blocking(run(STAFF + tail, [claim(S_CLAIM)]))
