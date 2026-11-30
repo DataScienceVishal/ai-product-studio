@@ -204,3 +204,31 @@ Probe harness: `STAFF + "\n" + heading + G` with the supported STAFF claim. I ra
 
 ## Verdict
 **CHANGES.** Fix R5: exempt headings must keep main's name (`_CAPS_RUN`) trigger. Add the 16 probes as must-block tests and re-run the replay.
+
+---
+
+## Re-review 5 (head 654fa070)
+
+**Verdict: PASS**
+
+Targeted tests on 654fa070 (a fresh worktree, python3.13 venv): `pytest -q -o addopts="" tests/test_tender_claimcheck*.py` gives **555 passed, 2 xfailed** (35 s). I did not re-run the full suite. The maker reports 2460 passed, 1 skipped, 2 xfailed, and replay L3 byte-identical with 0 drafts newly blocked.
+
+### R5 closed: the branch now blocks everything main blocks
+- **Structure:** `git diff origin/main 654fa070 -- claimcheck.py` removes no lines; it only adds them. Rule 6 adds one `unchecked` flag and then falls through to main's unchanged logic, and `_not_a_statement` and the repeat test only control that added flag. So the branch can only block more than main, never less.
+- **Differential fuzz:** I generated 60,000 random drafts from a pool of word, heading, label, marker and gap-bullet tokens (one to three lines each). I ran each with and without the supported STAFF claim, so 120,000 cases, through both origin/main and 654fa070. Main blocked 93,438 of them. Main blocks and the branch passes in **0** cases, and the branch raised no exceptions.
+- **Round-4 probes:** all 16 R5 drafts now block, including "Cyber Essentials Plus", "Investors in People Gold", "Living Wage Employer", "Unlimited Deep Cleans", "Gold Member:", "3.2 Callouts Reach Site Promptly" and "CALLOUTS REACH SITE PROMPTLY". The round 1 to 4 probes (F1 to F3, R1, R3 and R4) all still block.
+
+### Remaining passes, all main-equal or harmless
+- Real scaffolding passes, as it should: "## Insurance", "Health and Safety", "Pledges", "Gaps / points needing your input" and "inputs provided" over a gap bullet.
+- Main passes these too, so they are not regressions:
+  - Short colon labels made of claim words not on the list: "Callouts reach site promptly:", "Unlimited cleans:", "Complimentary callouts:".
+  - "Members of the BCC" over a gap bullet.
+
+### Non-blocking (carry into T-262)
+1. **Short colon labels.** The word-list screen on colon labels is a backstop with known synonym gaps. The longer-term fix is for the splitter to emit headings and labels as their own spans (round-1 follow-up 3). Then the exemption can require a marker or gap bullet after the colon.
+2. **Clause inside a covered sentence (round-1 suggestion 4).** This is still open and is the bigger residual M3 risk.
+3. **Prompt amendment for opinion claims.** This must be on the board before release, or real opinion sentences will block export.
+4. **Comment wording.** The `_PREDICATE` comment still says "not tuned to any set", but the round-3 additions came from reviewer probes. Reword it to "seeded from review probes; a backstop only".
+
+## Verdict
+**PASS.** It can merge once the full suite is green on the merge commit.
