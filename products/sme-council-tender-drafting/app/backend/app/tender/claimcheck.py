@@ -75,10 +75,25 @@ def strip_marks(s: str) -> str:
     return _BLANK_KEEP.sub(" ", s)
 
 
+_SCALE = re.compile(r"\s?(m|million|k|bn|billion)\b", re.I)
+_SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9}
+
+
+def _scaled(m: re.Match, s: str) -> str:
+    """The digits of a number match; a pound figure with a scale word ("\u00a310m", "\u00a32.5 million", "\u00a3500k") becomes its
+    full value, so it meets "\u00a310,000,000" (T-243). Only pound figures: "10m" alone is usually metres."""
+    d = m.group(2).replace(",", "").rstrip(".")
+    sc = _SCALE.match(s, m.end()) if m.group(1) and not m.group(3) else None
+    if sc and d:
+        v = float(d) * _SCALES[sc.group(1).lower()]
+        return str(int(v)) if v == int(v) else str(v)
+    return d
+
+
 def fact_tokens(s: str) -> tuple[set[tuple[str, str, str]], set[str]]:
     """(numbers as (pound, digits, percent), codes in lower case without spaces or hyphens) for text without markers."""
     s = strip_marks(s)
-    nums = {(m.group(1) or "", m.group(2).replace(",", "").rstrip("."), m.group(3) or "") for m in _NUM.finditer(s)}
+    nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)}
     codes = {re.sub(r"[\s-]+", "", m.group(0)).lower() for m in _CODE.finditer(s)}
     return nums, codes
 
@@ -162,9 +177,34 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
     `passages` the scope is `evidence` as one text."""
     if figures_in(span, quote):
         return True
-    if not figures_in(quote, span):
+    if _conflicts(span, quote):
         return False
     return figures_in(span, quote_scope(quote, passages if passages is not None else [evidence]) or evidence)
+
+
+_NUM_WORD = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
+
+
+def _kind(fig: tuple[str, str, str]) -> str:
+    p, d, pc = fig
+    return "pct" if pc else "gbp" if p else "year" if re.fullmatch(r"(?:19|20)\d\d", d) else "num"
+
+
+def _conflicts(span: str, quote: str) -> bool:
+    """The quote holds a figure the span lacks that could be the one the span altered: same kind (percentage, pound figure,
+    year, other number) as a span figure missing from the quote. 94.6 in the quote against a claimed 93.1 conflicts; a 94%
+    or a year in the quote does not conflict with a missing bare count, and a quote figure the span writes as a word ("5"
+    and "five") is not extra (T-243; before, any extra quote figure blocked the row/sentence fallback)."""
+    sn, sc = fact_tokens(span)
+    qn, qc = fact_tokens(quote)
+    if not qc <= sc:
+        return True   # a code in the quote the span lacks (ISO 9001 quoted for a claimed ISO 14001)
+    words = {_NUM_WORD[w] for w in re.findall(r"[a-z]+", strip_marks(span).casefold()) if w in _NUM_WORD}
+    def has(figs, f):
+        return any(f[1] == d and (not f[0] or f[0] == p) and (not f[2] or f[2] == pc) for p, d, pc in figs)
+    missing = {_kind(f) for f in sn if not has(qn, f)}
+    extra = {_kind(f) for f in qn if not has(sn, f) and not (f[1] in words and not f[0] and not f[2])}
+    return bool(missing & extra)
 
 
 def quote_big_enough(span: str, quote: str) -> bool:
