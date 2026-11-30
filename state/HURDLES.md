@@ -100,3 +100,5 @@ Two builders working in the same clone switch branches under each other, so comm
 
 - 2026-11-29 run f4be: two parallel builders shared the main checkout and one switched its branch, so a Studio Lead board commit landed on p/sme-council-tender-drafting/T-229-scorer. Fix: brief every parallel builder to work in its own `git worktree`, and do state commits from a separate main worktree.
 - 2026-11-29T19:15Z run 43f1: a builder subagent checked out its product branch in the shared repo working tree, so the Studio Lead's state commits landed on the product branch and main was not updated until a fast-forward. Fix: run builder subagents with worktree isolation, or tell them to `git worktree add` their branch, and check `git status -sb` before every state commit.
+
+- 2026-11-30 run 298b: a builder subagent checked out the product branch in the shared checkout, so a Lead board commit landed on the product branch (caught before push, moved to main). Fix used: do Lead state commits from a separate `git worktree` on main while subagents work on branches. Recommend this for every run that delegates branch work.
