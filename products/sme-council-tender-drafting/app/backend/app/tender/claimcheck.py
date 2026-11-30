@@ -77,7 +77,7 @@ def strip_marks(s: str) -> str:
 
 # "1-to-1", "1 to 1", "1:1", "one-to-one": a phrase for a kind of meeting, not two figures (T-245)
 _ONE_TO_ONE = re.compile(r"(?i)(?<![\d.,/:])(?:1|one)\s*(?:-\s*|\s+)to(?:\s*-|\s+)\s*(?:1|one)(?![\d:.,]*\d)|(?<![\d.,/:])1\s*:\s*1(?![\d:.,]*\d)")
-_RATIO = re.compile(r"(?i)(?<![\d.,/:])\d{1,2}\s*(?::|\s+to\s+|\s*-\s*to\s*-\s*)\s*\d{1,2}(?![\d:.,]*\d)")
+_RATIO = re.compile(r"(?i)(?<![\d.,/:])\d+\s*(?::|\s+to\s+|\s*-\s*to\s*-\s*)\s*\d+(?![\d:.,]*\d)")
 
 
 def _no_phrases(s: str) -> str:
@@ -223,6 +223,8 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
     pool = passages if passages is not None else [evidence]
     if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(m.group(0)) for m in _RATIO.finditer(" ".join(pool) + " " + evidence)):
         return False   # "1:1 supervision" against "1:4 ratio": the phrase must not hide an altered ratio
+    if not _dates_ok(span, quote, quote_scope(quote, pool) or evidence, pool, evidence):
+        return False
     if figures_in(span, quote):
         return True
     if _conflicts(span, quote):
@@ -234,6 +236,26 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
     # "Year to 31 March 2026" header): with two years, a value of one year's row could be claimed for the other
     return _single_year(span, pool, evidence) and figures_in(_strip_years(strip_marks(span)), scope) \
         and _missing_in_context(span, quote, scope)
+
+
+_DATE = re.compile(r"(?i)(?<![\d.,£/])(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(m + "[a-z]*" for m in _MONTHS)
+                   + r")\b\.?(?:,?\s+((?:19|20)\d\d)(?![\d/]|\.\d|%))?")
+
+
+def _dates_ok(span: str, quote: str, scope: str, pool: list[str], evidence: str) -> bool:
+    """T-245 R2: a date of the span ("12 March 2026", "12 March") needs the same day and month in the quote or the row/sentence
+    scope, next to the same year; a scope date with no year counts only when the cited passages hold exactly that one year."""
+    mine = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(strip_marks(span))]
+    if not mine:
+        return True
+    hay = strip_marks(quote + " \n " + scope)
+    found = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(hay)]
+    text = " ".join(pool) + " " + evidence
+    years = {m.group(1) for m in _years(text)}
+    for d, mo, y in mine:
+        if not any(fd == d and fm == mo and (not y or fy == y or (not fy and years == {y})) for fd, fm, fy in found):
+            return False
+    return True
 
 
 def _single_year(span: str, passages: list[str], evidence: str) -> bool:
@@ -305,8 +327,8 @@ def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tupl
     whether the words before it are cut by another figure (they then belong to that figure)."""
     sep = r"(\||[.;:!?](?:\s|$)|\d)"
     after, *nxt = re.split(sep, text[m.end():], maxsplit=1)
-    if label and nxt and re.match(r":\s*£?\d", text[m.end() + len(after):]):
-        after = ""   # "vans: 12, depots: 3": the words after 12 are the next figure's label
+    if label and nxt and re.match(r":\s*£?\d", text[m.end() + len(after):]) and re.search(r":\s*$", text[:m.start()]):
+        after = ""   # "vans: 12, depots: 3": the figure is a label's value, so the words after it are the next figure's label
     parts = re.split(sep, text[:m.start()])
     before, cut = parts[-1], len(parts) > 1 and parts[-2].isdigit()
     if label and not before.strip() and re.search(r"[^\W\d_]\s*:\s*$", text[:m.start()]):

@@ -129,3 +129,48 @@ def test_guards_kept():
 def test_year_followed_by_comma_needs_no_neighbour():
     ev = "| Approved: 12 January 2026 by the Managing Director | Review: annually |"
     assert ok("The policy was approved 12 January 2026, reviewed annually [E-1].", "Review: annually", ev)
+
+
+# ---- R1: only a figure that is itself a label's value drops its following words ----------------------------------------------------
+@pytest.mark.parametrize("ev", [
+    "We had 12 depots in the region: 4 north, 8 south.",
+    "We had 12 depots: 3 staffed.",
+    "We had 12 depots: £3m budget.",
+])
+def test_r1_figure_before_colon_keeps_own_noun(ev):
+    assert not ok("We had 12 vans [E-1].", "We had", ev)
+
+
+def test_r1_label_value_still_backs():
+    assert ok("We run 12 vans [E-1].", "Fleet", "Fleet: vans: 12, depots: 3")
+    assert not ok("We run 12 depots [E-1].", "Fleet", "Fleet: vans: 12, depots: 3")
+
+
+# ---- R2: day and month of a full date are checked next to the year ------------------------------------------------------------------
+@pytest.mark.parametrize("span,ev", [
+    ("Approved on 12 March 2026 [E-1].", "Approved: 12 January 2026."),
+    ("Last reviewed on 3 March 2026 [E-1].", "Last reviewed: 3 January 2026. Next review: 3 January 2027."),
+    ("Certified since 1 March 2024 [E-1].", "Certified since 1 June 2024."),
+    ("We approved on 12 March [E-1].", "We approved on 12 January."),
+    ("Approved on 12 March 2026 [E-1].", "Approved: 12 March 2025."),
+    ("Approved on 12 March 2026 [E-1].", "Approved: 12 March. Report for 2025."),
+])
+def test_r2_altered_date_flags(span, ev):
+    assert not ok(span, "Approved", ev)
+
+
+@pytest.mark.parametrize("span,ev", [
+    ("Approved on 12 March 2026 [E-1].", "Approved: 12 March 2026."),
+    ("Approved on 12th March 2026 [E-1].", "Approved: 12 March 2026."),
+    ("Certified since 1 June 2024 [E-1].", "Certified since 1 June 2024."),
+    ("We approved on 12 March [E-1].", "We approved on 12 March."),
+    ("Approved on 12 March 2026 [E-1].", "Approved: 12 March. Year to 31 March 2026"),
+])
+def test_r2_matching_date_passes(span, ev):
+    assert ok(span, "Approved", ev)
+
+
+# ---- S6: a ratio of any width ------------------------------------------------------------------------------------------------------
+def test_s6_wide_ratio_flags():
+    assert not ok("We hold 1:1 meetings [E-1].", "meetings", "Meetings at a ratio of 1:100.")
+    assert ok("We hold 1:1 meetings [E-1].", "meetings", "Meetings at a ratio of 1:1.")
