@@ -1,6 +1,7 @@
 # T-244 STATUS (branch p/sme-council-tender-drafting/T-244; offline, no spend)
 
 - Done: figure fallback needs the same neighbour word for each claim figure the quote lacks (`_missing_in_context`; bare table-cell numbers exempt); partial-count full-count sibling clause (`_full_sibling`; "1 of 3 bin complaints escalated; all 3 resolved" backs "All complaints were resolved within 5 days"; the cause was the `within` clause being dropped by the performance skip, not the cue); strict xfail for "Our fleet is all electric and Euro 6". Tests: tests/test_tender_claimcheck_t244.py. EVAL.md amendment; reviews/T-244-replay.md.
+- Suite on final tree: 2138 passed, 1 skipped, 1 xfailed, 0 failed.
 - Replay: L2 A6c 15/28 unchanged, 0 new flags L2/L3, A6a 40/40, E4 10/130, E2 L3 47 unchanged. replay_sheet cannot see the figure rule; see the replay report for limits.
 - Residual: "All bin complaints were resolved" still flagged; "vans: 12" vs "12 vans" order flags; an unrelated shared verb ("run 12") still passes. Needs reviewer.
 
@@ -26,6 +27,7 @@
 # T-242 STATUS (part B: negative-count check, branch p/sme-council-tender-drafting/T-242; no model call, no spend)
 
 - Done: `claimcheck.partial_counts` / `partial_count_missing` / `_has_absolute`; cue level 3 (default) in `added_purpose_missing` and `absolute_missing`; `_row_backed(level)` ignores units with a partial count. Level 2 = T-241 behaviour (for before/after). Tests: tests/test_tender_claimcheck_t242.py (positives in 4 count syntaxes, negatives, row-backing regression). `eval/score_probes.py` (new: `--ruleset t241|t242`, `--json`, `--probes`; run only on a synthetic file so far, NOT on eval/probes). `eval/replay_sheet.py` gained rule set `t242`.
+- Suite on final tree: 2138 passed, 1 skipped, 1 xfailed, 0 failed.
 - Replay: L2 A6c rules alone 14/28 -> 15/28 (row 98 caught), 0 new flags on 72 L2 and 94 L3 qa-supported rows, A6a 40/40, E4 false-flag 10/130 (0.0769). In-sample. Report: reviews/T-242-replay.md; EVAL.md amendment added (next freeze only).
 - Residual: counts only as n/m, n of m, n out of m, %; clauses with score/target/within/inside are skipped; shared-word match is lexical (row 98 is caught via "supervisors", not the COSHH row).
 - Verify: fresh Postgres 16 (role studio/studio), python3.13, Azure env unset, `cd app/backend && pytest -q -o addopts=""`; replay `PYTHONPATH=$PWD:$PWD/app/backend python3.13 -m eval.replay_sheet --rows`.
