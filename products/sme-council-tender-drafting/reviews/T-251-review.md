@@ -47,3 +47,58 @@ Reviewer, 2026-11-30. Scope: fixes for T-248 security findings M2, L2 and L4. Di
 3. **S3:** `_tenants_parsing` and `_slots` are per process. If the container ever runs more than one uvicorn worker, "one parse per tenant" becomes one per tenant per process. Add a one-line note next to `parse_workers` in config.py.
 4. **S4:** the evidence-character query (routes/tender.py:215-219) sums `document_pages` for the tenant on every evidence upload. That is fine at the 10M cap. If uploads grow, store `char_count` on `source_documents` instead.
 5. **S5:** a same-tenant `busy` refusal says "Another file is being read right now". That is accurate, but "One of your files is still being read" would be clearer.
+
+## Re-review (1756e590)
+
+**Verdict: PASS.**
+
+Suite: `2358 passed, 1 skipped, 2 xfailed, 1 warning in 344.37s`.
+
+### C1 is closed
+
+- The page cap now applies to PDF pages only (`check_page=False` at parse_worker.py:240).
+- Long pieces are split by `split_long` (parse_worker.py:55) inside `blocks()` (:69).
+- In `docx_break` mode, a stretch between page breaks that is over 10k characters goes through `blocks()` (:215).
+- Real worker on my two regression files:
+  - The DOCX with a cover break and 300 paragraphs gives `docx_break`, 25 pages, largest 2,429 characters.
+  - The 31 KB single-newline txt gives 15 pages, largest 2,203 characters.
+- Both are now regression tests. The 12 demo packs still have hard breaks on every page.
+
+### Page counts and quadratic work
+
+Real worker, default limits:
+
+| File | Result | Time |
+|---|---|---|
+| 15 MB of spaced words in a txt | `too_many_pages` | 2.1 s |
+| 14 MB with no spaces | `file_too_dense` | 0.85 s |
+| 1.4 MB with no spaces | 1 page of 1.4 M characters, accepted | 0.04 s |
+
+- **Unbounded pages: no.**
+  - `blocks()` packs about 400 words per page, and the 60-pages-per-file cap applies before the character budget.
+  - Spaced text is therefore refused at about 60 x 2.2k characters, roughly 130k characters per file.
+  - A 1.5 M-character txt cannot become 150 pages. It is refused as `too_many_pages`, and no page is stored or counted against the 300-a-day quota, because the refusal happens in the worker.
+  - The worst case for the daily quota is about five 60-page uploads a day. That is how `docx_block` already behaved on main.
+- **Quadratic work: not a problem in practice.** `split_long` re-slices the remainder of a long line, which is O(n^2/10k) in the worst case. Measured, it is under 1 s at the 15 MB body cap, and `RLIMIT_CPU` bounds it anyway.
+
+### tenant_busy
+
+- The frontend does not branch on error codes.
+- `api.ts:89` builds an `ApiError` from `data.message`, and `errorText` (pages/tender.tsx:23) shows that message.
+- So the new 503 shows "One of your files is still being read. Please try again in a minute." That is fine.
+
+### Suggestions 1, 2, 3 and 5
+
+All four are done:
+- The byte check before parsing is at routes/tender.py:156.
+- The CPU and per-process notes are in SECURITY.md and config.py.
+- The busy message is reworded.
+
+### Non-blocking notes
+
+1. **Page counts:**
+   - A DOCX split by `blocks()` counts about 2.2k characters per "page", roughly half a printed page.
+   - So a long ITT with only sparse hard breaks (about 30 or more printed pages) can hit the 60-page `too_many_pages` cap, and it uses up the daily page quota about twice as fast.
+   - This is the same as `docx_block` on main, not a new bug. Consider raising BLOCK_WORDS to about 700, or counting "pages" for the quota as ceil(chars / 4000).
+2. **Text without spaces:** text with no spaces is still stored as one page of up to 1.5 M characters. The file cap bounds it, and it was unbounded on main. Optionally split it into 10k pieces for passages.
+3. **Retry-After:** the ingest 503s (`busy`, `tenant_busy`) have no `Retry-After` header, unlike `security.py:42`'s `busy`. Adding one is cosmetic.
