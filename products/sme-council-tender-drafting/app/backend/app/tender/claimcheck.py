@@ -394,7 +394,11 @@ def _missing_in_context(span: str, quote: str, scope: str, free: str = "") -> bo
     "3 vans" (T-245; before: a value after a colon had no word and backed any figure of its value). A scope figure with no word
     beside it at all (an isolated cell or count) backs any claim figure of its value. A year in year context (in/for/since/FY/a month/a cell start, not "2025 training hours"; a year the row lacks is looked up in the passages only when they hold one distinct year, `_single_year`), a whole
     table cell, part of an n / m count cell, or the phrase "1-to-1" needs no neighbour. Known limit: "We run 12 depots" against
-    "We run 12 vans" (the shared verb is a neighbour), reviews/T-244-replay.md."""
+    "We run 12 vans" (the shared verb is a neighbour), reviews/T-244-replay.md. The same shared-noun limit holds for the label
+    form (T-246 S13): "We closed 40 complaints" is backed by "Complaints: 40 received, 38 closed", because the label word matches the
+    claim's noun and the verb is not compared (pinned by a strict xfail in tests/test_tender_claimcheck_t246.py). T-246: a figure
+    inside a parenthesis that follows the quote directly (`free`, see `_parens_after`) needs no neighbour word; the scale word of
+    "\u00a33.82m" is part of the figure, not a neighbour."""
     s = _norm_words(_no_phrases(strip_marks(span)))
     sc = _norm_words(_no_phrases(scope))
     scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]
