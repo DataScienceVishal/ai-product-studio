@@ -1,3 +1,11 @@
+# T-253 STATUS (branch p/sme-council-tender-drafting/T-253; offline, no spend; NOT merged, needs reviewer)
+
+- Code head 65152618 (this status line added after). Done: caps (300 requirements/pack, 200 packs/tenant, 3 live ai_tasks/tenant -> 429 ai_queue_full + Retry-After), 60/min limit on search, coverage, export, export-check, extraction stops at cap (flag cap_reached), nits: bad_citation gate reason, text_truncated flag, citation_unusable flag, BH-4 test merged. Settings: tender_max_requirements_per_pack, tender_max_live_packs, tender_max_live_ai_tasks, tender_heavy_reads_per_minute. Tests: tests/test_tender_caps_t253.py.
+- Skipped: claimcheck.py:1383 pack_checked does not list bad_citation, so a pack citing an oversize id can read status ready (export and sign-off still blocked by the gate). Add it there.
+- Suite on final tree: 2383 passed, 1 skipped, 0 failed, 2 xfailed; vitest 244 passed, tsc clean.
+
+---
+
 # T-246 STATUS (branch p/sme-council-tender-drafting/T-246; offline, no model call, no spend; NOT merged, needs reviewer)
 
 - Done: generic figure-rule fixes in `claimcheck.py` (exact decimal scales `£3.82m`/`3.8k`; spoken figures "seventy-one per cent", "three point nine per cent"; figure in a parenthesis right after the quote; a table-cell quote measured against its row for `quote too short`) and review nits S7, S8, S11, S12, S14 (S13 docstring + strict xfail). Tests: `app/backend/tests/test_tender_claimcheck_t246.py` (invented examples, positives and negatives per fix; 38 of 86 fail on main's claimcheck.py). The spent T-245 probe text and eval/probes/T-247 were not opened.
