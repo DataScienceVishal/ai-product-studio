@@ -64,3 +64,9 @@ The sheet, fallback and L3 checker outputs are byte-identical to main. Drafts ne
 - Reviewer's nine probes plus six variants are must-block tests (`test_review_round3_heading_and_label_bypasses_block`); "Social Value", "3.2 Staffing Plan", "## Insurance", "Health and Safety", "Relief cover:" stay exempt.
 - Replay vs origin/main: sheet, fallback and L3 checker are byte-identical (A6a 40/40, E4 10/130, E2 47, fallback 8/481); 0 drafts newly blocked on L3. L2 scenario A 330 flags (main 324; round-2 326; the wider predicate list flags a few more lowercase/claim-word headings), rule6 unchecked 36; zero-flag drafts unchanged (0/45, 1/45), so 0 drafts newly blocked on L2.
 - Full backend suite on the final tree: 2445 passed, 1 skipped, 2 xfailed, 0 failed.
+
+## Round 4 fix (R5)
+- An exempt heading or label now only escapes the new rule-6 flag; it goes through every check main runs (digits, signs, codes, capitalised-word runs), so it is never laxer than main. The predicate word list is a backstop narrowing only. Consequence: multi-word title-case headings such as "Social Value" and numbered ones such as "3.2 Staffing Plan" over a gap bullet flag as on main (accepted; single-word and "and"-joined headings still pass).
+- Tests: the 16 reviewer probes plus a generated superset sweep (>1000 headings, blocking on the branch whenever main's fact triggers fire).
+- Replay unchanged vs the previous round: sheet, fallback and L3 byte-identical to main, 0 drafts newly blocked on L3; L2 scenario A 330 (main 324), zero-flag drafts unchanged (0/45, 1/45), 0 newly blocked.
+- Full backend suite on the final tree: 2460 passed, 1 skipped, 2 xfailed, 1 warning in 339.32s (0:05:39)

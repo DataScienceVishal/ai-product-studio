@@ -60,8 +60,6 @@ def test_gap_marker_only_draft_is_not_flagged():
     "Gaps / points needing your input\n- [NEEDS FIRM INPUT: shift patterns]\n- [NEEDS FIRM INPUT: headcount]",
     "- [NEEDS FIRM INPUT: x]",
     "***",
-    "Social Value\n[NEEDS FIRM INPUT: x]",
-    "3.2 Staffing Plan\n[NEEDS FIRM INPUT: x]",
     "## Insurance\n[NEEDS FIRM INPUT: x]",
     "Health and Safety\n- [NEEDS FIRM INPUT: x]",
 ])
@@ -173,3 +171,30 @@ def test_heading_exemption_fails_closed_on_predicate_lines(tail):
 ])
 def test_review_round3_heading_and_label_bypasses_block(tail):
     assert cc.blocking(run(STAFF + tail, [claim(S_CLAIM)]))
+
+
+R5 = ["Cyber Essentials Plus", "Investors in People Gold", "Living Wage Employer", "Carbon Neutral Operations",
+      "Council Preferred Supplier", "Award Winning Service", "Lifetime Workmanship Warranty", "Complimentary Weekend Callouts",
+      "Unlimited Deep Cleans", "Engineers Onsite Promptly", "Callouts Reach Site Quickly", "Electric Fleet Throughout",
+      "Decade of Council Service", "3.2 Callouts Reach Site Promptly", "CALLOUTS REACH SITE PROMPTLY", "Gold Member:"]
+
+
+@pytest.mark.parametrize("heading", R5)
+def test_round4_exempt_headings_keep_main_name_and_digit_triggers(heading):
+    assert cc.blocking(run(STAFF + "\n" + heading + "\n- [NEEDS FIRM INPUT: x]", [claim(S_CLAIM)]))
+
+
+def test_superset_of_main_for_headings_over_a_gap_bullet():
+    """Main flags a claim-less sentence when fact_triggers finds anything. The branch must flag at least that, for every heading."""
+    import itertools
+    words = ["Social", "Value", "Gold", "Member", "Plus", "ISO", "CHAS", "callouts", "free", "Insurance", "Health", "and", "Safety",
+             "3.2", "100%", "Staffing", "Plan", "Gaps", "input", "£5", "Reach", "Site"]
+    heads = [" ".join(c) for n in (1, 2, 3) for c in itertools.permutations(words, n)][::7]
+    heads += ["## " + h for h in heads[:200]] + [h + ":" for h in heads[:200]]
+    assert len(heads) > 1000
+    for h in heads:
+        d = STAFF + "\n" + h + "\n- [NEEDS FIRM INPUT: x]"
+        sp = cc.sentence_spans(d)
+        main_flags = any(cc.fact_triggers(d, x, y) for x, y in sp if d[x:y] != STAFF and h in d[x:y])
+        if main_flags:
+            assert cc.blocking(run(d, [claim(S_CLAIM)])), h

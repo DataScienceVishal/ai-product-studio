@@ -1208,7 +1208,7 @@ _COMMIT = re.compile(r"(?i)\b(?:guarantee[sd]?|ensure[sd]?|always|never|every|wi
                      r"no\s+extra|at\s+no)\b")
 _GAP_WORDS = frozenset("gap gaps input inputs clarification clarifications required requiring missing items points details".split())
 _BULLET = r"^[\s\-\u2022*>#]+"
-# T-252: a heading never holds a predicate or a quantifier/commitment-like word (fail closed; generic English, not tuned to any set).
+# T-252: a backstop narrowing of the exemption (NOT the guarantee: the fact triggers still run on exempt text). A heading never holds a predicate or a quantifier/commitment-like word (fail closed; generic English, not tuned to any set).
 _PREDICATE = frozenset("""is are was were be been being am will would shall should can could may might must has have had do does did
     no not nor none nothing nobody zero nil free never always all every each any only guarantee guarantees guaranteed we our us you
     it its they their cost costs charge charges charged pay paid refund refunds refunded included includes include exclude excluded
@@ -1332,17 +1332,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         ids = _cite.cited_ids(sentence)
         # a verbatim repeat (the WHOLE sentence equals a judged claim's sentence, same markers) is covered by that claim; a sentence
         # that merely contains a claimed span is not
-        if not inside and _not_a_statement(draft, a, b):
-            # a label or heading over a gap bullet asserts nothing, so only the missing-claim flag is dropped. Digits, pound or
-            # percent signs and codes still count (a plain two-word title-case heading is not a name here)
-            caps = {sp for sp in (m.span() for m in _CAPS_RUN.finditer(re.sub(_BLANK_KEEP, lambda m: " " * len(m.group(0)), sentence)))}
-            lead = {(m.start(1), m.end(1)) for m in re.finditer(r"(?m)^[\s#>*-]*\(?(\d+(?:\.\d+)*)", sentence)}  # "3.2 " numbering
-            if any((t[0] - a, t[1] - a) not in caps and not any(x <= t[0] - a and t[1] - a <= y for x, y in lead)
-                   for t in fact_triggers(draft, a, b)):
-                out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
-                                        "No claim covered the facts in this sentence.", "rule"))
-            continue
-        if not inside and (_norm_sentence(sentence), frozenset(ids)) not in repeats:
+        # an exempt label or heading only escapes THIS flag; it still goes through every check main runs (digits, signs, codes, names)
+        if not inside and (_norm_sentence(sentence), frozenset(ids)) not in repeats and not _not_a_statement(draft, a, b):
             # T-252 (security M3): fail closed. A sentence that no model claim overlaps was not checked at all, whatever words
             # it holds ("We guarantee an emergency response within one hour at no extra cost."). An opinion needs its own
             # kind="opinion" claim from the model.
