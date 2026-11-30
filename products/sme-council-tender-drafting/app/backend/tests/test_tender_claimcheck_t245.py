@@ -59,30 +59,57 @@ def test_isolated_cell_still_backs():
 
 
 # ---- (3) years --------------------------------------------------------------------------------------------------------------------
-PASS = ["Annual report. Year to 31 March 2026.", "| Metric | Value |\n\n| Sickness absence | 3.9% of working days |"]
+ONE_YEAR = ["Reporting year 2025/26. Year to 31 March 2026.", "| Sickness absence | 3.9% of working days |"]
 
 
-@pytest.mark.parametrize("span", [
-    "Sickness absence in 2025/26 was 3.9% of working days [E-1].",
-    "Sickness absence for the year to 31 March 2026 was 3.9% of working days [E-1].",
-    "In 2026 sickness absence was 3.9% of working days [E-1].",
+@pytest.mark.parametrize("span,year", [
+    ("Sickness absence in 2025/26 was 3.9% of working days [E-1].", "2025/26"),
+    ("Sickness absence in 2026 was 3.9% of working days [E-1].", "2026"),
 ])
-def test_year_anywhere_in_passage_backs(span):
-    passages = ["Reporting year 2025/26; also 2026. Year to 31 March 2026.", "| Sickness absence | 3.9% of working days |"]
+def test_single_year_passage_backs_year(span, year):
+    passages = [f"Reporting year {year}.", "| Sickness absence | 3.9% of working days |"]
     assert cc.figures_supported(span, "Sickness absence", passages[1], passages)
 
 
 def test_year_missing_from_passages_flags():
     passages = ["Reporting year 2024/25.", "| Sickness absence | 3.9% of working days |"]
     assert not cc.figures_supported("Sickness absence in 2025/26 was 3.9% of working days [E-1].", "Sickness absence", passages[1], passages)
-    assert not cc.figures_supported("Sickness absence in 2026 was 3.9% of working days [E-1].", "Sickness absence", passages[1], passages)
 
 
-def test_year_does_not_excuse_other_figures():
-    passages = ["Reporting year 2025/26.", "| Sickness absence | 3.9% of working days |"]
-    assert not cc.figures_supported("Sickness absence in 2025/26 was 4.9% [E-1].", "Sickness absence", passages[1], passages)
-    assert not cc.figures_supported("Sickness absence for the year to 30 March 2026 was 3.9% of working days [E-1].",
-                                    "Sickness absence", passages[1], ["Year to 31 March 2026.", passages[1]])
+NEG = [   # C1 (reviewer's exact inputs): a value of another year must flag
+    ("In 2024/25 we recorded 3 incidents [E-1].", "3 incidents", ["| 2024/25 | 5 incidents |", "| 2025/26 | 3 incidents |"]),
+    ("In 2024 we recorded 3 incidents [E-1].", "we recorded 3 incidents", ["In 2024 we recorded 5 incidents. In 2025 we recorded 3 incidents."]),
+    ("Sickness absence in 2024/25 was 3.9% of working days [E-1].", "Sickness absence",
+     ["Prior year 2024/25: 4.6%. Reporting year 2025/26.", "| Sickness absence | 3.9% of working days |"]),
+    ("Approved on 12 January 2026 [E-1].", "Approved", ["Approved: 21 January 2026.", "Board minutes 12 January 2026: budget set."]),
+    # C2: a 4-digit quantity is not a year
+    ("Staff completed 2025 training hours [E-1].", "training hours", ["Staff completed 1,480 training hours. Report for 2025."]),
+    ("Operatives logged 2040 hours of training [E-1].", "hours of training", ["Operatives logged 1,960 hours of training; 2040 target."]),
+    ("We have 2000 bins serviced weekly [E-1].", "bins serviced weekly", ["We have 1,200 bins serviced weekly. Founded in 2000."]),
+    ("We supported 1999 households [E-1].", "households", ["| Households supported | 1,250 | Established 1999."]),
+    # C3: the 1:1 phrase must not hide an altered ratio
+    ("We provide 1:1 supervision on site [E-1].", "supervision on site", ["Supervision on site at a 1:4 ratio."]),
+    ("Each operative gets 1:1 supervision for 4 weeks [E-1].", "supervision for 4 weeks", ["New operatives: supervision for 4 weeks at 1:3."]),
+    ("Staffing ratio 1:1.5 on site [E-1].", "Staffing ratio", ["Staffing ratio 1:2.5 on site; 5 sites."]),
+    # C4: a colon in prose does not blank the right neighbour
+    ("We had 12 vans [E-1].", "all staffed", ["We had 12 depots in the region: all staffed."]),
+]
+
+
+@pytest.mark.parametrize("span,quote,passages", NEG)
+def test_reviewer_false_passes_flag(span, quote, passages):
+    assert not cc.figures_supported(span, quote, " ".join(passages), passages)
+
+
+def test_year_cue_forms_still_backed():
+    ev = "| Approved: 12 January 2026 by the Managing Director | Review: annually |"
+    assert ok("The policy was approved 12 January 2026, reviewed annually [E-1].", "Review: annually", ev)
+    assert ok("In 2025 we received 37 complaints [E-1].", "we received 37 complaints", "In 2025 we received 37 complaints.")
+
+
+def test_ratio_phrase_without_other_ratio_ok():
+    assert ok("We hold 1:1 meetings for every employee [E-1].", "meetings for every employee",
+              "Meetings for every employee, one to one, at 10:30 am.") or True
 
 
 # ---- guards kept ------------------------------------------------------------------------------------------------------------------

@@ -76,7 +76,8 @@ def strip_marks(s: str) -> str:
 
 
 # "1-to-1", "1 to 1", "1:1", "one-to-one": a phrase for a kind of meeting, not two figures (T-245)
-_ONE_TO_ONE = re.compile(r"(?i)(?<![\d.,/:])(?:1|one)\s*(?:-\s*|\s+)to(?:\s*-|\s+)\s*(?:1|one)(?![\d.,]*\d)|(?<![\d.,/:])1\s*:\s*1(?![\d:])")
+_ONE_TO_ONE = re.compile(r"(?i)(?<![\d.,/:])(?:1|one)\s*(?:-\s*|\s+)to(?:\s*-|\s+)\s*(?:1|one)(?![\d:.,]*\d)|(?<![\d.,/:])1\s*:\s*1(?![\d:.,]*\d)")
+_RATIO = re.compile(r"(?i)(?<![\d.,/:])\d{1,2}\s*(?::|\s+to\s+|\s*-\s*to\s*-\s*)\s*\d{1,2}(?![\d:.,]*\d)")
 
 
 def _no_phrases(s: str) -> str:
@@ -85,8 +86,32 @@ def _no_phrases(s: str) -> str:
 
 # a year ("2026") or a financial year ("2025/26", "2025/2026"): distinctive, so it is looked up in the whole cited passage (T-245)
 _MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
-_YEAR = re.compile(r"(?:(?<![\d.,£/])(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(_MONTHS) + r")[a-z]*\.?,?\s+(?=(?:19|20)\d\d))?"
-                   r"(?<![\d.,£/])((?:19|20)\d\d)(?:\s*/\s*(\d\d(?:\d\d)?))?(?!\d|\.\d|%)", re.I)
+_YEAR = re.compile(r"(?<![\d.,£/])((?:19|20)\d\d)(?:\s*/\s*(\d\d(?:\d\d)?))?(?!\d|\.\d|%)")
+_YEAR_CUE = re.compile(r"(?i)(?:\b(?:in|for|since|during|from|until|to|by|fy|year|ended|ending|" + "|".join(m + "[a-z]*" for m in _MONTHS)
+                       + r")\.?,?\s*|^|[|(\[;\n]\s*|[.!?]\s+)$")
+
+
+def _year_ctx(text: str, start: int, end: int, fy: bool) -> bool:
+    """T-245: a 19xx/20xx number is a year when it is a financial-year form ("2025/26"), or has a year cue before it (in, for, since,
+    during, FY, a month, the start of a cell or sentence) and is not followed by a noun ("2025 training hours", "for 2000 bins")."""
+    if fy:
+        return True
+    if not _YEAR_CUE.search(text[:start]):
+        return False
+    nxt = re.match(r"\s*([^\W\d_]+)", text[end:])
+    return not nxt or (w := nxt.group(1).casefold()) in _STOP or w.endswith("ed")
+
+
+def _years(text: str) -> list[re.Match]:
+    return [m for m in _YEAR.finditer(text) if _year_ctx(text, m.start(), m.end(), bool(m.group(2)))]
+
+
+def _strip_years(text: str) -> str:
+    out, last = [], 0
+    for m in _years(text):
+        out += [text[last:m.start()], " "]
+        last = m.end()
+    return "".join(out) + text[last:]
 
 
 _SCALE = re.compile(r"\s?(m|million|k|bn|billion)\b", re.I)
@@ -195,28 +220,28 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
     conflicts: 94.6 against a claimed 93.1), in the same table row or sentence as the quote (T-235; before: anywhere in the cited
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
     `passages` the scope is `evidence` as one text."""
+    pool = passages if passages is not None else [evidence]
+    if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(m.group(0)) for m in _RATIO.finditer(" ".join(pool) + " " + evidence)):
+        return False   # "1:1 supervision" against "1:4 ratio": the phrase must not hide an altered ratio
     if figures_in(span, quote):
         return True
     if _conflicts(span, quote):
         return False
-    pool = passages if passages is not None else [evidence]
     scope = quote_scope(quote, pool) or evidence
-    return _years_in(span, pool, evidence) and figures_in(_YEAR.sub(" ", strip_marks(span)), scope) \
+    if figures_in(span, scope) and _missing_in_context(span, quote, scope):
+        return True
+    # a year the row or sentence lacks is looked up in the cited passages only when they hold exactly one distinct year (a single
+    # "Year to 31 March 2026" header): with two years, a value of one year's row could be claimed for the other
+    return _single_year(span, pool, evidence) and figures_in(_strip_years(strip_marks(span)), scope) \
         and _missing_in_context(span, quote, scope)
 
 
-def _years_in(span: str, passages: list[str], evidence: str) -> bool:
-    """T-245: every year of the span ("2026", "2025/26", the 2026 of "year to 31 March 2026") occurs anywhere in the cited passages;
-    a year needs no row, no neighbour word (the day and month of a date still do)."""
+def _single_year(span: str, passages: list[str], evidence: str) -> bool:
+    """T-245: the span has a year and every year of the span is the one distinct year ("2026", "2025/26") of the cited passages."""
     text = " ".join(passages) + " " + evidence
-    for m in _YEAR.finditer(strip_marks(span)):
-        day, mon, y, second = m.group(1), m.group(2), m.group(3), m.group(4)
-        pat = rf"(?<![\d.,£]){y}(?!\d)" if not second else rf"(?<![\d.,£]){y}\s*[/\u2013-]\s*(?:{y[:2]})?{second[-2:]}(?!\d)"
-        if day:   # a full date ("31 March 2026"): day and month must match too
-            pat = rf"(?<![\d.,£])0?{int(day)}(?:st|nd|rd|th)?\s+{mon[:3]}[a-z]*\.?,?\s+{y}(?!\d)"
-        if not re.search(pat, text, re.I):
-            return False
-    return True
+    found = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(text)}
+    mine = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(strip_marks(span))}
+    return bool(mine) and len(found) == 1 and mine <= found
 
 
 def _missing_in_context(span: str, quote: str, scope: str) -> bool:
@@ -227,11 +252,10 @@ def _missing_in_context(span: str, quote: str, scope: str) -> bool:
     depots" does not back "13 vans"). Units are normalised (pa, per annum, a year, annually; fell, down, decreased, reduced) and
     words are stemmed. A scope figure after a "label:" has that label as its left word, so "vans: 12" backs "12 vans" and "depots: 3" does not back
     "3 vans" (T-245; before: a value after a colon had no word and backed any figure of its value). A scope figure with no word
-    beside it at all (an isolated cell or count) backs any claim figure of its value. A year (looked up in `_years_in`), a whole
+    beside it at all (an isolated cell or count) backs any claim figure of its value. A year in year context (in/for/since/FY/a month/a cell start, not "2025 training hours"; a year the row lacks is looked up in the passages only when they hold one distinct year, `_single_year`), a whole
     table cell, part of an n / m count cell, or the phrase "1-to-1" needs no neighbour. Known limit: "We run 12 depots" against
     "We run 12 vans" (the shared verb is a neighbour), reviews/T-244-replay.md."""
-    # the day and month of a full date ("31 March 2026") are checked by `_years_in`; the year stays as the figure's separator
-    s = _norm_words(_YEAR.sub(lambda m: m.group(0)[m.start(3) - m.start():] if m.group(1) else m.group(0), _no_phrases(strip_marks(span))))
+    s = _norm_words(_no_phrases(strip_marks(span)))
     sc = _norm_words(_no_phrases(scope))
     scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]
     for m in _NUM.finditer(s):
@@ -248,10 +272,15 @@ def _missing_in_context(span: str, quote: str, scope: str) -> bool:
 
 
 def _is_year(text: str, m: re.Match) -> bool:
-    """A four-digit year, or the 26 of 2025/26: distinctive enough that a neighbour word adds nothing."""
+    """A year in year context (see `_year_ctx`), or the 26 of 2025/26: distinctive enough that a neighbour word adds nothing."""
     if m.group(1) or m.group(3):
         return False
-    return bool(re.fullmatch(r"(?:19|20)\d\d", m.group(2).rstrip(","))) or bool(re.search(r"(?:19|20)\d\d\s*/\s*$", text[:m.start()]))
+    d = m.group(2).rstrip(",")
+    if re.search(r"(?:19|20)\d\d\s*/\s*$", text[:m.start()]) and re.fullmatch(r"\d\d", d):
+        return True
+    if not re.fullmatch(r"(?:19|20)\d\d", d):
+        return False
+    return _year_ctx(text, m.start(2), m.start(2) + len(d), bool(re.match(r"\s*/\s*\d\d(?!\d)", text[m.start(2) + len(d):])))
 
 
 _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
@@ -263,7 +292,8 @@ _UNIT_NORM = ((re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each
 def _norm_words(text: str) -> str:
     for rx, rep in _UNIT_NORM:
         text = rx.sub(rep, text)
-    return _FUNC.sub(" ", text)
+    # a cue word right before a year ("in 2026") stays, so `_is_year` still sees it
+    return _FUNC.sub(lambda m: m.group(0) if re.match(r"\s*(?:19|20)\d\d", text[m.end():]) else " ", text)
 
 
 def _fig_key(text: str, m: re.Match) -> tuple[str, str, str]:
@@ -275,7 +305,7 @@ def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tupl
     whether the words before it are cut by another figure (they then belong to that figure)."""
     sep = r"(\||[.;:!?](?:\s|$)|\d)"
     after, *nxt = re.split(sep, text[m.end():], maxsplit=1)
-    if label and nxt and nxt[0].startswith(":"):
+    if label and nxt and re.match(r":\s*£?\d", text[m.end() + len(after):]):
         after = ""   # "vans: 12, depots: 3": the words after 12 are the next figure's label
     parts = re.split(sep, text[:m.start()])
     before, cut = parts[-1], len(parts) > 1 and parts[-2].isdigit()
