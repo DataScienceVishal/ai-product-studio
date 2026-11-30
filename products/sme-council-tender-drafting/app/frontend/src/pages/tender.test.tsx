@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, EMAIL_IN_EXPORT } from "./tender";
+import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -336,6 +336,7 @@ describe("coverage and sign-off", () => {
     const { unmount } = render(<CoveragePage me={makeMe({}, "member")} />);
     expect(await screen.findByRole("button", { name: "Export Word document" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reopen for edits" })).toBeNull();
+    expect(screen.getByTestId("owner-only-reopen").textContent).toContain(OWNER_ONLY_REOPEN); // T-265: says why
     unmount();
     render(<CoveragePage me={makeMe({}, "owner")} />);
     expect(await screen.findByRole("button", { name: "Reopen for edits" })).toBeTruthy();
@@ -347,7 +348,6 @@ describe("coverage and sign-off", () => {
     render(<CoveragePage me={makeMe({}, "owner")} />);
     expect(await screen.findByTestId("email-in-export")).toBeTruthy();
     expect(screen.getByText(/account email will be printed in the header of the exported Word file/)).toBeTruthy();
-    expect(EMAIL_IN_EXPORT).toMatch(/email/);
   });
 
   it("an owner still gets the sign-off form (T-254)", async () => {

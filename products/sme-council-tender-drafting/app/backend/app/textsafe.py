@@ -12,6 +12,15 @@ LINE_BAD = re.compile(r"[\x00-\x1f\x7f]")  # any control character, newlines inc
 _TEXT_BAD = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")  # control characters except \t \n \r
 
 
+_SAFE_LOC = re.compile(r"^[A-Za-z0-9_]{1,40}$")
+
+
+def safe_loc(loc) -> str:
+    """A validation error location for logs or prompts: plain identifiers and indexes only. A dict key in `loc` is
+    input (document or model text), so anything else is shown as `?`."""
+    return ".".join(str(p) if isinstance(p, int) or _SAFE_LOC.match(str(p)) else "?" for p in loc)
+
+
 def _check(bad: re.Pattern, message: str):
     def check(value: str) -> str:
         if bad.search(value):

@@ -24,7 +24,8 @@ from sqlalchemy.orm import sessionmaker
 from ..ai import AIUnavailable, ensure_ai_enabled, reservation_estimate, reserve, settle
 from ..billing import LIMITED_PROVIDERS, PLANS
 from ..errors import AppError
-from ..tender_models import AICache
+from ..tender_models import AICache, TenderPack
+from ..textsafe import safe_loc
 
 log = logging.getLogger("app.tender.llm")
 
@@ -165,13 +166,9 @@ def _clean_output(output: BaseModel) -> BaseModel:
     return output if cleaned == data else type(output).model_validate(cleaned)
 
 
-_SAFE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
-
-
-def _safe_loc(loc) -> str:
-    """Error locations go outside the DATA block, so only plain identifiers and indexes are echoed (model-chosen
-    dict keys could carry injected text). The repair is a stateless re-ask: the previous answer is not repeated."""
-    return ".".join(str(p) if isinstance(p, int) or _SAFE.match(str(p)) else "?" for p in loc)
+# Error locations go outside the DATA block, so only plain identifiers and indexes are echoed (model-chosen dict keys
+# could carry injected text). The repair is a stateless re-ask: the previous answer is not repeated.
+_safe_loc = safe_loc
 
 
 def _cache_get(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, spec: TaskSpec) -> TaskResult | None:
@@ -187,8 +184,14 @@ def _cache_get(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, spec: Tas
         return None
 
 
-def _cache_put(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, output: BaseModel, tin: int, tout: int) -> None:
+def _cache_put(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, output: BaseModel, tin: int, tout: int,
+               pack_id: uuid.UUID | None = None) -> None:
     with sessions() as db:
+        # T-263 S3: a task that was waiting on the model when its pack was deleted must not leave a cache row derived
+        # from the deleted documents (the delete cleared the tenant's cache already).
+        if pack_id is not None and db.scalar(select(TenderPack.id).where(TenderPack.tenant_id == tenant_id,
+                                                                         TenderPack.id == pack_id)) is None:
+            return
         db.execute(pg_insert(AICache).values(tenant_id=tenant_id, key=key, output_json=output.model_dump(mode="json"),
                                              input_tokens=tin, output_tokens=tout).on_conflict_do_nothing())
         db.commit()
@@ -196,9 +199,10 @@ def _cache_put(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, output: B
 
 def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget, *, provider,
              sessions: sessionmaker, allow_double_cap: bool = False,
-             before_call: Callable[[], None] | None = None) -> TaskResult:
+             before_call: Callable[[], None] | None = None, pack_id: uuid.UUID | None = None) -> TaskResult:
     """`allow_double_cap` is for the eval harness only: in the app a truncated answer fails (R3).
-    `before_call` runs before every provider call (the job runner extends its lease there)."""
+    `before_call` runs before every provider call (the job runner extends its lease there).
+    `pack_id`: when given, the cache row is not written if that pack no longer exists (T-263 S3)."""
     schema = strict_schema(spec.output_model)
     key = canonical_key(spec, payload, schema)                         # 1. before any nonce (R1)
     hit = _cache_get(sessions, tenant_id, key, spec)                   # 2. per tenant
@@ -254,7 +258,7 @@ def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget
                 continue
             output = _clean_output(output)                                 # NUL out before cache and callers
             if getattr(provider, "cacheable", True):                       # 8.
-                _cache_put(sessions, tenant_id, key, output, total_in, total_out)
+                _cache_put(sessions, tenant_id, key, output, total_in, total_out, pack_id)
             return TaskResult(output, False, total_in, total_out, result.model)
     except AppError as error:  # tokens spent by the calls that did return, for the task total (T-207)
         error.task_tokens = (total_in, total_out)

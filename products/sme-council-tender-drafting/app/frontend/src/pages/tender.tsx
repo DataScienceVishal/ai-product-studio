@@ -728,6 +728,7 @@ export function CoveragePage({ me }: { me?: Me | null } = {}) {
 }
 
 export const EMAIL_IN_EXPORT = "Your account email will be printed in the header of the exported Word file, next to the name you type, so anyone who receives the file will see it.";
+export const OWNER_ONLY_REOPEN = "Only the account owner can reopen this pack for edits. Ask the owner of your account to reopen it.";
 export const OWNER_ONLY_SIGNOFF = "Only the account owner can sign off. Ask the owner of your account to open this pack and sign it off.";
 
 function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
@@ -821,6 +822,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
                 <Button type="button" busy={working} onClick={exportDoc}>Export Word document</Button>
                 {!isMember && <Button type="button" busy={working} onClick={reopen}>Reopen for edits</Button>}
               </div>
+              {isMember && <div data-testid="owner-only-reopen"><Alert kind="info">{OWNER_ONLY_REOPEN}</Alert></div>}
               </div>
           ) : isMember ? (
             <div className="space-y-4">

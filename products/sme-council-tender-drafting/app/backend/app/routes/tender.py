@@ -659,8 +659,7 @@ def sign_off(pack_id: uuid.UUID, body: SignoffIn, me: Current = Depends(owner), 
     Record a named sign-off on a digest of the answers. The gate is re-run here on the server with the sign-off the
     request would create; if anything else blocks export, no sign-off is stored (T-201)."""
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
-    pack = db.scalar(scoped(TenderPack, me.tenant.id).where(TenderPack.id == pack_id).with_for_update()
-                     .execution_options(populate_existing=True))  # T-201 item 8: a concurrent edit or check waits or is seen
+    pack = _lock_pack(db, me.tenant.id, pack_id)  # T-201 item 8: a concurrent edit or check waits or is seen; T-265: 404 if deleted
     if not body.accept_statement or body.statement_version != gate.STATEMENT_VERSION:
         raise AppError(422, "statement_required", "Tick the responsibility statement as shown to sign off.")
     if pack.status in ("signed", "exported"):
@@ -713,9 +712,10 @@ def export_docx(pack_id: uuid.UUID, request: Request, me: Current = Depends(curr
 
 @router.post("/packs/{pack_id}/reopen")
 def reopen_signed_pack(pack_id: uuid.UUID, me: Current = Depends(owner), db: Session = Depends(get_db)):
-    """Owner-only (T-264, matching owner-only sign-off): a member gets 403 `forbidden`, because voiding the owner's
-    sign-off is an owner-level act. Void the sign-off so the answers can be edited again. The sign-off row is kept (voided_at) for audit; the pack goes
-    back to `ready`, and export is refused until it is signed again."""
+    """Owner-only (T-264, matching owner-only sign-off): a member gets 403 `forbidden`, because voiding the
+    owner's sign-off is an owner-level act. Void the sign-off so the answers can be edited again. The sign-off
+    row is kept (voided_at) for audit; the pack goes back to `ready`, and export is refused until it is
+    signed again."""
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     pack = _lock_pack(db, me.tenant.id, pack_id)
     if pack.status not in ("signed", "exported"):
