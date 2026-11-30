@@ -200,7 +200,8 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
                                      max_file_chars=s.upload_max_file_chars)
     except ingest.Refused as refusal:
         log.info("upload refused", extra={"code": refusal.code, "kind": kind})
-        raise AppError(refusal.status, refusal.code, refusal.message)
+        raise AppError(refusal.status, refusal.code, refusal.message,
+                       headers={"Retry-After": str(refusal.retry_after)} if refusal.retry_after else None)
     if kind == "tender" and any(ingest.is_image_only_page(parsed.kind, p["text"]) for p in parsed.pages):
         raise AppError(*_refusal("image_only"))
     # Serialise this tenant's uploads for the checks and the write, so the size and page caps cannot be overshot by
@@ -213,7 +214,7 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
     since = datetime.now(timezone.utc) - timedelta(days=1)
     pages_today = db.scalar(select(func.coalesce(func.sum(SourceDocument.page_count), 0))
                             .where(SourceDocument.tenant_id == tenant_id, SourceDocument.created_at > since))
-    if pages_today + len(parsed.pages) > s.upload_pages_per_day:
+    if pages_today + parsed.quota_pages > s.upload_pages_per_day:
         raise AppError(429, "page_limit", "You've reached today's page limit for uploads. Try again tomorrow.")
     new_chars = sum(len(p["text"]) for p in parsed.pages)
     chars_today = db.scalar(select(func.coalesce(func.sum(DocumentPage.char_count), 0))
@@ -225,7 +226,7 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
         _check_evidence_library(db, s, tenant_id, len(data), new_chars)
     doc = SourceDocument(tenant_id=tenant_id, kind=kind, pack_id=pack_id,
                          filename=ingest.clean_filename(file.filename), category=category, sha256=sha, mime=parsed.mime,
-                         page_count=len(parsed.pages), page_mode=parsed.page_mode, size_bytes=len(data),
+                         page_count=parsed.quota_pages, page_mode=parsed.page_mode, size_bytes=len(data),
                          status="parsed", created_by=user_id)
     db.add(doc)
     try:

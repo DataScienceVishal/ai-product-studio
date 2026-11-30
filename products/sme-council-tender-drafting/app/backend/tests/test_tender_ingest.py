@@ -473,6 +473,7 @@ def test_busy_refusal_when_parse_slots_are_full(app, new_client, monkeypatch):
     assert entered.wait(20)
     r = up(b, "/api/evidence/documents", doc + b"2", "b.txt")  # a different tenant is refused too: the cap is process-wide
     assert r.status_code == 503 and r.json()["error"] == "busy"
+    assert r.headers["retry-after"] == "5"
     release.set(); t.join(30)
     assert result["r"].status_code == 201
     assert up(b, "/api/evidence/documents", doc + b"2", "b.txt").status_code == 201  # slot free again
@@ -806,6 +807,7 @@ def test_one_parse_per_tenant_but_other_tenants_queue_briefly(app, new_client, m
     assert entered.wait(20)
     r = up(a, "/api/evidence/documents", doc + b"2", "b.txt")  # the same tenant, although a global slot is free
     assert r.status_code == 503 and r.json()["error"] == "tenant_busy" and "One of your files" in r.json()["message"]
+    assert r.headers["retry-after"] == "30"
     release.set(); t.join(30)
     assert result["r"].status_code == 201
     assert not ingest._tenants_parsing
@@ -859,3 +861,172 @@ def test_zip_with_duplicate_entry_names_is_refused():
         pw.check_zip(path)
     assert e.value.code == "unsupported_type"
     pw.check_zip(_zip_with([clean]))  # a normal one still passes
+
+
+# --- T-260: Word and text pages are counted by characters (ceil(chars / 4000)), PDF pages stay physical ---
+
+def test_quota_fallback_by_kind():
+    long = [{"text": "x" * 9000, "headings": []}] * 3
+    assert ingest._quota("docx", long, None) == 7  # 27000 / 4000 -> 7
+    assert ingest._quota("txt", [{"text": "a", "headings": []}], None) == 1
+    assert ingest._quota("pdf", long, 99) == 3  # a PDF page is physical: the worker's figure is ignored
+
+
+def test_long_docx_without_page_breaks_is_not_over_counted(client):
+    # 120 paragraphs of ~600 chars = ~72k chars: about 18 real pages, but ~33 blocks of ~2.2k chars
+    paras = [(f"Requirement {i}. " + tf.words(95, str(i)), None) for i in range(120)]
+    data = tf.docx_bytes(paras)
+    pid = make_pack(client)
+    r = up(client, tender_url(pid), data, "t.docx")
+    assert r.status_code == 201, r.text
+    chars = sum(len(t) for t, _ in paras)
+    docs = client.get(f"/api/packs/{pid}/documents").json()["documents"]
+    assert 17 <= docs[0]["page_count"] <= 25 and docs[0]["page_count"] == -(-chars // 4000)
+
+
+def test_docx_text_cap_counts_characters_not_blocks(client):
+    # ~64 pages of text (256k chars) with no page breaks is over the 60-page cap; 40 pages' worth is not
+    big = tf.docx_bytes([(f"P{i}. " + tf.words(95, str(i)), None) for i in range(430)])
+    r = up(client, tender_url(make_pack(client)), big, "big.docx")
+    assert r.status_code == 422 and r.json()["error"] == "too_many_pages"
+    ok = tf.docx_bytes([(f"P{i}. " + tf.words(95, str(i)), None) for i in range(250)])
+    assert up(client, tender_url(make_pack(client)), ok, "ok.docx").status_code == 201
+
+
+def test_stored_page_count_is_the_quota_page_count(client, db):
+    txt = ("Policy line with some words in it. " * 20 + "\n\n") * 40  # ~28k chars -> 7 pages
+    r = up(client, "/api/evidence/documents", txt.encode(), "p.txt", category="policy")
+    assert r.status_code == 201, r.text
+    doc = db.scalar(select(SourceDocument).order_by(SourceDocument.created_at.desc()))
+    assert doc.page_count == -(-sum(len(x) for x in db.scalars(select(DocumentPage.text).where(DocumentPage.document_id == doc.id))) // 4000)
+
+
+def test_worker_ids_from_environment(monkeypatch):
+    monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
+    assert ingest.worker_ids() is None
+    monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    assert ingest.worker_ids() == (10002, 10002)
+    monkeypatch.setenv("PARSE_WORKER_GID", "10003")
+    assert ingest.worker_ids() == (10002, 10003)
+    monkeypatch.setenv("PARSE_WORKER_UID", "nope")
+    assert ingest.worker_ids() == (-1, -1)
+
+
+def test_worker_runs_under_the_configured_uid_and_fails_closed(monkeypatch):
+    seen = {}
+    real = ingest.subprocess.Popen
+
+    def spy(*a, **kw):
+        seen.update(kw)
+        return real(*a, **{k: v for k, v in kw.items() if k not in ("user", "group", "extra_groups")})
+    monkeypatch.setattr(ingest.subprocess, "Popen", spy)
+    monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    out = ingest.run_worker("txt", b"Some plain policy text that is long enough to count as text.", 60)
+    assert out["ok"] is True
+    assert seen["user"] == 10002 and seen["group"] == 10002 and seen["extra_groups"] == [] and seen["env"] == {}
+    monkeypatch.delenv("PARSE_WORKER_UID")
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60)["ok"] is True
+
+
+def test_worker_uid_switch_refused_fails_closed(monkeypatch):
+    def refuse(*a, **kw):
+        raise PermissionError("uid switch refused")
+    monkeypatch.setattr(ingest.subprocess, "Popen", refuse)
+    monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
+
+
+@pytest.mark.parametrize("bad", ["nope", "-5", "10002.5"])
+def test_invalid_worker_uid_is_parse_failed_not_500(monkeypatch, bad):
+    monkeypatch.setenv("PARSE_WORKER_UID", bad)
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
+
+
+def test_quota_is_clamped_to_the_text_returned():
+    pages = [{"text": "x" * 9000, "headings": []}] * 3
+    assert ingest._quota("docx", pages, 1) == 7
+    assert ingest._quota("docx", pages, True) == 7
+    assert ingest._quota("docx", pages, 20) == 20
+
+
+def _worker(kind, data, max_pages=60):
+    return ingest.run_worker(kind, data, max_pages)
+
+
+def test_worker_one_page_per_break_and_q_is_stripped():
+    paras = [(f"Para {i} " + tf.words(30, str(i)), None) for i in range(4)]
+    r = _worker("docx", tf.docx_bytes(paras, page_break_after={0, 1, 2}))
+    assert r["ok"] and r["page_mode"] == "docx_break" and len(r["pages"]) == 4 and r["quota_pages"] == 4
+    assert all("q" not in p for p in r["pages"])
+
+
+def test_worker_long_stretch_between_breaks_counts_by_characters():
+    paras = [("Intro " + tf.words(20), None)] + [(tf.words(95, str(i)), None) for i in range(30)]  # ~18k chars after the break
+    r = _worker("docx", tf.docx_bytes(paras, page_break_after={0}))
+    chars_after = sum(len(p["text"]) for p in r["pages"][1:])
+    assert r["ok"] and r["page_mode"] == "docx_break"
+    assert r["quota_pages"] == 1 + -(-chars_after // 4000) and len(r["pages"]) > 2
+    assert all("q" not in p for p in r["pages"])
+
+
+def _run_worker_main(monkeypatch, capsys, tmp_path, data, max_pages, factor=None):
+    """Run parse_worker.main in-process (no rlimits for the test process) and return its JSON result."""
+    import json
+    from app.tender import parse_worker as pw
+    monkeypatch.setattr(pw, "set_limits", lambda: None)
+    if factor is not None:
+        monkeypatch.setattr(pw, "MAX_PIECES_FACTOR", factor)
+    f = tmp_path / "in.docx"
+    f.write_bytes(data)
+    capsys.readouterr()
+    pw.main(["parse_worker.py", "docx", str(f), str(max_pages)])
+    return json.loads(capsys.readouterr().out)
+
+
+def _long_stretch_docx():
+    paras = [("Intro " + tf.words(20), None)] + [(tf.words(95, str(i)), None) for i in range(30)]  # quota 6, 9 pieces
+    return tf.docx_bytes(paras, page_break_after={0})
+
+
+def test_worker_piece_bound_is_what_refuses_many_pieces(monkeypatch, capsys, tmp_path):
+    from app.tender import parse_worker as pw
+    assert pw.MAX_PIECES_FACTOR == 5  # pinned: a huge factor would remove the only limit on stored pieces per file
+    data = _long_stretch_docx()
+    ok = _run_worker_main(monkeypatch, capsys, tmp_path, data, 6)  # real factor 5: 9 pieces <= 30, quota 6 <= 6
+    assert ok["ok"] and ok["quota_pages"] == 6 and len(ok["pages"]) == 9
+    # quota is within the cap, so only the pieces bound (9 > 6 * 1) can refuse this
+    assert _run_worker_main(monkeypatch, capsys, tmp_path, data, 6, factor=1) == {"ok": False, "code": "too_many_pages"}
+
+
+def _exact_page(seed, total):
+    """20 paragraphs of varied text whose "\n\n"-joined length is exactly `total` (not compressible, so no zip_bomb)."""
+    import random
+    rnd = random.Random(seed)
+    def para(n):
+        out = ""
+        while len(out) < n:
+            out += "".join(rnd.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(rnd.randint(2, 9))) + " "
+        out = out[:n]
+        return "q" + out[1:-1].strip().ljust(n - 2, "w") + "z"
+    body = total - 2 * 19
+    sizes = [body // 20] * 20
+    sizes[-1] += body - sum(sizes)
+    paras = [(para(n), None) for n in sizes]
+    assert len("\n\n".join(t for t, _ in paras)) == total
+    return paras
+
+
+def test_worker_counts_joined_text_at_the_exact_page_boundary(monkeypatch, capsys, tmp_path):
+    # 60 break-pages of exactly 4,000 chars once joined with "\n\n" (the app's count). Without the joins it is 3,962.
+    def doc(total):
+        paras = []
+        for k in range(60):
+            paras += _exact_page(k, total)
+        return tf.docx_bytes(paras, page_break_after={20 * k + 19 for k in range(60)})
+    r = _run_worker_main(monkeypatch, capsys, tmp_path, doc(4000), 60)
+    assert r["ok"] and r["page_mode"] == "docx_break" and len(r["pages"]) == 60
+    assert sum(len(p["text"]) for p in r["pages"]) == 60 * 4000
+    assert r["quota_pages"] == 60 == ingest._quota("docx", r["pages"], r["quota_pages"])  # the app charges the same
+    # one more character per page: the app would charge 61, so the worker must refuse at the 60-page cap
+    over = _run_worker_main(monkeypatch, capsys, tmp_path, doc(4001), 60)
+    assert over == {"ok": False, "code": "too_many_pages"}
