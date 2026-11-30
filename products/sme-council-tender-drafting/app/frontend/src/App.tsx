@@ -22,6 +22,17 @@ export default function App() {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  // Quiet refetch for focus and 403s: keeps the current session on a network blip (only a 401 ends it).
+  const refreshQuiet = useCallback(async () => {
+    try { setMe(await api<Me>("/api/auth/me")); } catch (err) { if (err instanceof ApiError && err.status === 401) setMe(null); }
+  }, []);
+  const signedIn = !!me;
+  useEffect(() => { // a user who verified their email in another tab gets unblocked when they come back to this one
+    if (!signedIn) return;
+    const onFocus = () => { void refreshQuiet(); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [signedIn, refreshQuiet]);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => { // any 401 from the API (expired session, removed member) ends the session here too
@@ -75,10 +86,10 @@ export default function App() {
         : path === "/settings" ? <Settings me={me} onDeleted={() => setMe(null)} />
         : path === "/team" ? <Team me={me} />
         : path === "/packs" ? <PacksPage />
-        : path === "/pack" ? <PackPage me={me} />
+        : path === "/pack" ? <PackPage me={me} onMeStale={refreshQuiet} />
         : path === "/checklist" ? <ChecklistPage />
         : path === "/evidence" ? <EvidencePage me={me} />
-        : path === "/draft" ? <DraftPage me={me} />
+        : path === "/draft" ? <DraftPage me={me} onMeStale={refreshQuiet} />
         : path === "/coverage" ? <CoveragePage />
         : path === "/help" ? <Help />
         : path === "/" ? <Dashboard me={me} />
