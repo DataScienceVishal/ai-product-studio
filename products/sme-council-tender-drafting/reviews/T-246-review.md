@@ -101,3 +101,56 @@ The scale, spoken-figure, numeric-date, S8, S11, S12 and S14 changes work, and e
 - Day-first numeric dates on both sides work, with range checks on day and month.
 - S12, S14 and the S13 docstring plus strict xfail are done.
 - The new tests have real negatives for every fix, and no earlier test was loosened.
+
+---
+
+## Re-review (head 4b810780)
+
+Reviewer: reviewer agent, 2026-11-30. Scope: `git diff 34843c6e 4b810780` (claimcheck.py +65/-12, test file +59, replay report +7). I did not open eval/probes/.
+
+### Verdict: PASS
+
+C1, C2 and C3 are fixed. Every silent false pass from the first round now flags. Each fix only ever withholds a pass, so none can open a new silent pass:
+- **C1:** the loose source-side year count can only make the source look multi-year, which disables the fallback.
+- **C2:** `_paren_backs` can only refuse an exemption that head used to grant. A refused figure then goes through main's ordinary neighbour rule.
+- **C3:** the dash lookbehind only stops a unit word from being read on its own.
+
+S15 is also fixed: the scans are now linear.
+
+### Evidence
+
+- **Full backend suite on exactly 4b810780** (same setup as above): **2317 passed, 1 skipped, 2 xfailed, 0 failed** (exit 0, 357 s). That is +23 on 34843c6e's 2294, all in test_tender_claimcheck_t246.py.
+- **Differential probe.** I ran 154 invented inputs on origin/main, 34843c6e and 4b810780: the 106 from round 1 plus 48 new ones aimed at the new rules.
+- **All 11 rows of the round-1 false-pass table now flag on 4b810780**, as on main:
+  - the four S7 sentence-start-year cases and the sickness-absence row;
+  - the from/to swap and the "increased" reversal against `PAREN`;
+  - "rose" against "(fell from ...)";
+  - "4 hours" against "(4 days)";
+  - "12 vans" against "(12 depots)";
+  - the en-dash "1 per cent".
+- **New C2 probes.** All of these flag on 4b810780, as main does:
+  - ", from 1.2% to 4.1%" with a comma;
+  - "12 depots and 40 vans" against "(12 vans, 40 depots)";
+  - the U+2011 hyphen "twenty‑one".
+
+  These pass, which is correct: "to 1.2%" and "fell to 1.2% from 4.1%" against `PAREN`, "(£412,000)" as a whole parenthesis, "(12 vans)" and "(4 hours)".
+- **Result changes since 34843c6e, other than the 11 fixes.** Only three, all correct:
+  - "Staff turnover was 8% in 2025" against ["Staff turnover (8%, 2024).", "Report year 2025."] now flags. Main and 34843c6e both pass it, so this is a new catch.
+  - "In 2026 ... 3 incidents" against "2000 bins recorded 3 incidents." plus "Report for 2026." now flags. Main passes it.
+  - "21 per cent" against "twenty–one per cent" now passes, as it should.
+- **Every other main-to-head difference is an intended round-1 change.** These are the spoken figures, the numeric dates, S7, S8 and S12.
+- **Remaining passes that main shares.** Some parenthesis cases still pass on main and on head alike:
+  - "rose to 1.2%" against "(down to 1.2%)";
+  - "4 hours" against "Average response time (4 days)" when the claim repeats the quote words;
+  - "12 vans" against "Our fleet (depots: 12)".
+
+  Each passes through the ordinary neighbour rule, because the claim and the source share the left word. That is the documented shared-neighbour limit and was not introduced by this branch.
+- **Performance.** With the same long-unit input as before (2.7k, 5.4k and 10.8k characters):
+  - `_norm_words` takes 0.001 s, 0.002 s and 0.004 s (it was 0.187 s at 10.8k);
+  - `_parens_after` takes 0.001 s, 0.002 s and 0.003 s (it was 0.151 s);
+  - `figures_supported` takes 0.013 s, 0.007 s and 0.011 s.
+
+### Suggestions (non-blocking, carried forward)
+
+- S16 (`_YEAR_RANGE` uses `\D+`), S17 (`_NUM_DATE` accepts spaced separators) and S18 ("one hundred per cent") are still open.
+- New, S20: the direction word is still not compared in the ordinary neighbour rule. "rose to 1.2%" passes against "(down to 1.2%)" and against prose "down to 1.2%", on main as well. Worth a follow-up task that compares up/down when both sides have one. Record it as a known limit in the meantime.
