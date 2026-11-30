@@ -1,5 +1,11 @@
 # T-244 STATUS (branch p/sme-council-tender-drafting/T-244; offline, no spend)
 
+# T-245 nits: R1/R2 fixed at 170dfc2c (suite 2203/1/0/1xf, replay_fallback 8/481, E4 A6a 40/40); needs reviewer re-check then merge
+# T-245 nits IN PROGRESS (run 7362, branch p/sme-council-tender-drafting/T-245-nits, code head 73c82667, review 9b2ac270)
+- Done: T-245 measurement on main (eval/probes/T-245/scores/REPORT.md, set SPENT). Branch fixes the three T-244 nits (1-to-1 phrase, own-label neighbour, years) plus review C1-C3. Suite 2187/1/0/1xf on 73c82667. Replays: fallback flags 11/484 -> 8/481, E4 40/40 kept, no catches lost.
+- Re-review CHANGES (reviews/T-245-nits-review.md, Re-review section): R1 `_near_words` (claimcheck.py ~308) drops the figure's following words whenever ': <digit>' follows; drop only when the figure itself directly follows `label:` ("We had 12 vans" vs "We had 12 depots in the region: 4 north, 8 south" and vs "12 depots: 3 staffed" must flag). R2 dates: day+month no longer checked; require the same day and month next to the year within the row/sentence ("Approved on 12 March 2026" vs "Approved: 12 January 2026" must flag). Suggestions S6-S9 (e.g. _RATIO two-digit cap lets 1:100 through) optional.
+- Then: reviewer re-check, full suite on the exact tree, merge to main. Do not open eval/probes/ while tuning.
+
 - Done: figure fallback needs the same neighbour word for each claim figure the quote lacks (`_missing_in_context`; bare table-cell numbers exempt); partial-count full-count sibling clause (`_full_sibling`; "1 of 3 bin complaints escalated; all 3 resolved" backs "All complaints were resolved within 5 days"; the cause was the `within` clause being dropped by the performance skip, not the cue); strict xfail for "Our fleet is all electric and Euro 6". Tests: tests/test_tender_claimcheck_t244.py. EVAL.md amendment; reviews/T-244-replay.md.
 - Suite on final tree: 2138 passed, 1 skipped, 1 xfailed, 0 failed.
 - Replay: L2 A6c 15/28 unchanged, 0 new flags L2/L3, A6a 40/40, E4 10/130, E2 L3 47 unchanged. replay_sheet cannot see the figure rule; see the replay report for limits.
