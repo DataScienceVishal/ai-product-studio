@@ -134,3 +134,27 @@ def test_c2_coshh_conjunct_claim_flagged_by_design(claim):
 def test_c2_unrelated_conjunct_word_does_not_match():
     ev = "Office and depot electricity: 100% renewable tariff. 61% of office waste is recycled."
     assert cc.partial_count_missing("Our office and depot run on a 100% renewable tariff [E-1].", ev) == []
+
+
+ENV = "Office and depot electricity: 100% renewable tariff. 61% of office waste is recycled."
+FLEET = "Fleet: 14 vans, all Euro 6; 4 of 14 vans are electric."
+
+
+@pytest.mark.parametrize("claim,evidence", [
+    ("All cleaning staff completed manual handling and cleaning staff also attend COSHH awareness refreshers [E-1].", MATRIX),
+    ("All cleaners completed manual handling and our COSHH awareness covers cleaning and grounds [E-1].", MATRIX),
+    ("All cleaning staff completed manual handling; COSHH awareness refreshers for cleaning and grounds teams run every 2 years [E-1].", MATRIX),
+])
+def test_c3_clause_without_absolute_does_not_pick_row(claim, evidence):
+    # T-242 C3: overlap with the absolute-carrying conjunct ranks first; the whole claim only breaks ties
+    assert cc.partial_count_missing(claim, evidence) == []
+
+
+@pytest.mark.parametrize("claim,evidence,count", [
+    ("All office waste is recycled and our depot runs on a renewable tariff [E-1].", ENV, "61%"),
+    ("Our depot runs on a renewable tariff and all office waste is recycled [E-1].", ENV, "61%"),
+    ("All staff, including cleaners, completed COSHH awareness [E-1].", MATRIX, "76 / 78"),
+])
+def test_c3_absolute_clause_still_caught(claim, evidence, count):
+    out = cc.partial_count_missing(claim, evidence)
+    assert len(out) == 1 and count in out[0], out

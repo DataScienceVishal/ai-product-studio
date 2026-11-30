@@ -133,3 +133,68 @@ The only reason "All cleaning and grounds staff completed COSHH awareness" is ca
 ### Minor
 - `parts` is reused for two different things (conjuncts, then partial counts). Rename one of them.
 - `if out: return out[:1]; return []` is just `return out[:1]`.
+
+## Re-review 2 at ba99c63 (2026-11-30)
+
+Verdict: **CHANGES**
+
+### Evidence on this exact tree (ba99c63, diffed against 59c2f0a)
+- `pytest -q -o addopts="" tests/test_tender_claimcheck*.py`: **251 passed**. The full suite was not run, because the maker was running it at the same time.
+- Replays, run from the product folder:
+  - `eval.replay_sheet --rows` and `eval.replay_checker` at HEAD are **byte-identical** to the same commands run with the 557a258 `partial_count_missing` swapped in. md5 for the sheet is b538ace0..., md5 for the checker is 46ac2cf8.
+  - L2 A6c is 15/28 and row 98 is caught. The maker's claim holds.
+- Adversarial set: 59 claims, run against 557a258 and HEAD side by side. They cover MATRIX, the licence, fleet and complaints fixtures, the office/depot fixture and three new fixtures. The cases and scripts are in the session scratchpad (`rr2/cases*.txt`, `rr2/cmp.py`). Nothing was added to the product tree.
+
+### C2: fixed
+- "All cleaning and grounds staff completed manual handling" is no longer flagged against MATRIX.
+- "All cleaning staff and grounds staff ..." and "All 78 cleaning and grounds staff ..." are also clear.
+- The COSHH variants are still caught. The office/depot "100% tariff" guard still holds.
+- Minor items: `parts` is now `conjuncts` and `counts`, and the function ends in `return out[:1]`. Both are resolved.
+
+### New critical issue: C3, a non-absolute clause now decides which row is matched
+`claimcheck.py:628-629`. `scored` ranks candidate rows by overlap with the **whole** claim. The anchor only gates which rows can be candidates. A second clause with no absolute in it can therefore outvote the clause that makes the absolute claim. This is the mirror image of C2, and it fails in both directions.
+
+**True claims that HEAD now flags (557a258 did not):**
+```
+"All cleaning staff completed manual handling and cleaning staff also attend COSHH awareness refreshers [E-1]."  vs MATRIX
+"All cleaning staff completed manual handling; COSHH awareness refreshers for cleaning and grounds teams run every 2 years [E-1]."  vs MATRIX
+  -> partial count 76 / 78 (awareness, clean, coshh)     # manual handling is 78/78; the COSHH clause makes no absolute claim
+"All 12 depot vehicles are GPS tracked, and office and depot waste is recycled [E-1]."
+  vs "Depot vehicles: all 12 tracked by GPS. 61% of office and depot waste is recycled."  -> 61%
+"All cleaning staff completed manual handling, and spill kit, COSHH awareness and storage training is under way [E-1]."
+  vs "Manual handling: all 40 cleaning staff trained. COSHH awareness and spill kits: 30 of 40 ..."  -> 30 / 40
+```
+In each case the anchor word ("clean", "depot") lets the partial row in as a candidate. The non-absolute clause then gives that row the higher whole-claim score. The office/depot guard only works when the pulling clause shares no anchor word at all.
+
+**False claims that 557a258 caught and HEAD misses:**
+```
+ev = "Office and depot electricity: 100% renewable tariff. 61% of office waste is recycled."
+"All office waste is recycled and our depot runs on a renewable tariff [E-1]."   557a258: 61%   HEAD: []
+"Our depot runs on a renewable tariff and all office waste is recycled [E-1]."   557a258: 61%   HEAD: []
+ev = "Fleet: 14 vans, all Euro 6; 4 of 14 vans are electric."
+"Our fleet is all electric and Euro 6 [E-1]."                                     557a258: 4 / 14 HEAD: []
+```
+This is ordinary tender wording. A false "all" claim now gets through because the true clause next to it overlaps more with a full row.
+
+HEAD also gains some catches. "All cleaning staff are trained in manual handling, COSHH awareness and lone working" and "All vans are Euro 6 compliant and electric" are both false, and both are now flagged. On balance, though, this is a regression: true claims are flagged and false claims slip past, and the replay sample happens to exercise neither direction.
+
+**Fix (checked in a sandbox only, not committed):** rank by overlap with the anchor first, and use whole-claim overlap only to break ties:
+```python
+scored = [((len(anchor & ts), len(claim_stems & ts)), unit, ts) for unit, ts in zip(units, unit_stems) if anchor & ts]
+best = max((n for n, _, _ in scored), default=(0, 0))
+```
+How the sandbox was run: I monkeypatched `partial_count_missing` in-process and left the repo untouched.
+- All 251 claimcheck tests pass, including the new C2 tests.
+- `replay_sheet --rows` and `replay_checker` are byte-identical to HEAD.
+- C2 stays fixed: COSHH and manual handling tie on the anchor ({clean}), and the whole-claim tiebreak picks manual handling.
+- It fixes all seven C3 cases above: the four false positives and the three misses.
+- It still misses "Our fleet is all electric and Euro 6". 557a258 caught it, but that wording is ambiguous.
+- It drops two catches that HEAD gained and 557a258 never had: "trained in manual handling, COSHH awareness and lone working" and "Euro 6 compliant and electric". Neither is a regression against 557a258.
+
+I also tried a stricter rule: suppress a partial row only when some non-partial row's shared words are a superset of the partial row's. It catches all of these cases, but it loses row 98 on the replay (L2 A6c 15 -> 14), so it is not a drop-in replacement.
+
+Add regression tests for the seven C3 cases: the four true claims expect no flag, and the two office/depot claims plus the fleet claim expect a flag, or mark the fleet claim xfail if you take the anchor-first fix.
+
+### Suggestions
+- This gap is not new; 557a258 has it too. When the absolute-carrying conjunct holds only generic words ("All staff, including cleaners, completed COSHH awareness", "All our staff and teams completed COSHH awareness"), `anchor` is empty and nothing is checked. Fall back to `claim_stems` in that case.
+- "All bin complaints were resolved" against the complaints fixture is a false positive (1 / 3) in every version, including the sandbox fix. Note it as a known limit.

@@ -616,17 +616,18 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     # the best-matching clause(s) decide (ties count): "cleaning staff completed manual handling" is about the manual handling row,
     # not the COSHH row; "All 40 operatives hold a licence; 25% of operatives are women" is backed by its first clause. A best clause
     # that says "all" (word or full count) while no tied best clause has a partial count backs it.
-    # Overlap is scored on the WHOLE claim, so the shared predicate counts: "All cleaning and grounds staff completed manual handling"
-    # matches the manual handling row (78/78), not the COSHH row (76/78) that shares only "cleaning, grounds" (T-242 C2). But only
-    # clauses that share a word with a conjunct carrying the absolute ("All supervisors", "a 100% tariff") are candidates, else
-    # "Our office and depot ... 100% tariff" would meet an unrelated "61% of office ..." line through the bare word "office".
+    # Candidates are clauses sharing a word with a conjunct that carries the absolute ("All supervisors", "a 100% tariff"), else
+    # "Our office and depot ... 100% tariff" would meet an unrelated "61% of office ..." line through the bare word "office". They are
+    # ranked by overlap with those conjuncts first (so a second clause without the absolute cannot pick the row: "All cleaning staff
+    # completed manual handling and cleaning staff also attend COSHH refreshers", T-242 C3), and by overlap with the whole claim to
+    # break ties, so the shared predicate counts: "All cleaning and grounds staff completed manual handling" matches the manual
+    # handling row (78/78), not the COSHH row (76/78) that shares only "cleaning, grounds" (T-242 C2). A carrying conjunct with only
+    # generic words ("All staff, including cleaners, ...") falls back to the whole claim.
     conjuncts = re.split(r"\band\b|\bbut\b|\bwhile\b|[,;]", text)
     carrying = [x for x in conjuncts if _has_absolute(x)] or [text]
-    anchor = set().union(*(set(_content_stems(c)) for c in carrying)) & claim_stems
-    if not anchor:
-        return []
-    scored = [(len(claim_stems & ts), unit, ts) for unit, ts in zip(units, unit_stems) if anchor & ts]
-    best = max((n for n, _, _ in scored), default=0)
+    anchor = set().union(*(set(_content_stems(c)) for c in carrying)) & claim_stems or claim_stems
+    scored = [((len(anchor & ts), len(claim_stems & ts)), unit, ts) for unit, ts in zip(units, unit_stems) if anchor & ts]
+    best = max((n for n, _, _ in scored), default=(0, 0))
     out = []
     for n, unit, ts in scored:
         if n != best:
