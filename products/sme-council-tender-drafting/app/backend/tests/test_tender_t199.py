@@ -11,7 +11,7 @@ from app.maintenance import purge
 from app.tender import draft as dr
 from app.tender_models import AITask, Claim, Draft, EvidenceItem, SourceDocument
 
-from .conftest import sign_up
+from .conftest import sign_up, verify_email
 from .test_tender_claimcheck import client, db, evidence_doc  # noqa: F401
 from .test_tender_draft import confirmed_pack, draft_now, latest
 from .test_tender_export import signed_pack
@@ -103,9 +103,10 @@ def test_purge_keeps_evidence_cited_only_through_outside_ids_or_the_text(client,
     assert purge(db)["soft_deleted_evidence"] == 1
 
 
-def test_one_tenants_export_does_not_protect_another_tenants_evidence_with_the_same_number(client, app, db, new_client):
+def test_one_tenants_export_does_not_protect_another_tenants_evidence_with_the_same_number(client, app, db, new_client, outbox):
     other = new_client()
     sign_up(other, email="b@acme.test", company="Beta Ltd")
+    verify_email(other, outbox)
     pid, _ = signed_pack(client, app)
     assert client.get(f"/api/packs/{pid}/export", headers={"X-Requested-With": "fetch"}).status_code == 200
     # tenant B: same evidence text, so the same display number, a ready pack that was never exported

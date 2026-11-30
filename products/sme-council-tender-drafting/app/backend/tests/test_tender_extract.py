@@ -130,7 +130,7 @@ def test_model_json_is_kept_and_user_edits_do_not_change_it(client, app, db):
     assert client.patch(f"/api/requirements/{rid}", json={"text": None}).status_code == 422
 
 
-def test_add_confirm_and_cross_tenant_404(client, app, new_client):
+def test_add_confirm_and_cross_tenant_404(client, app, new_client, outbox):
     pid, reqs = reqs_after(client, app, None)
     added = client.post(f"/api/packs/{pid}/requirements", json={"text": "Provide a business continuity plan", "kind": "mandatory"})
     assert added.status_code == 201 and added.json()["origin"] == "user"
@@ -141,6 +141,7 @@ def test_add_confirm_and_cross_tenant_404(client, app, new_client):
     assert len(listed) == 3 and {q["status"] for q in listed} == {"confirmed"}
     other = new_client()
     sign_up(other, email="b@b.test", company="B Ltd")
+    verify_email(other, outbox)
     assert other.get(f"/api/packs/{pid}/requirements").status_code == 404
     assert other.patch(f"/api/requirements/{reqs[0]['id']}", json={"text": "x"}).status_code == 404
     assert other.post(f"/api/packs/{pid}/extract").status_code == 404

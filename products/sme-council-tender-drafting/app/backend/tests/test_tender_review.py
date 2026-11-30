@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app.tender import gate
 from app.tender_models import Signoff, TenderPack
 
-from .conftest import sign_up
+from .conftest import sign_up, verify_email
 from .test_tender_claimcheck import Judge, check_now, client, db, evidence_doc, honest, pack_status  # noqa: F401
 from .test_tender_draft import confirmed_pack, draft_now, latest
 
@@ -107,10 +107,11 @@ def test_signoff_is_refused_when_cited_evidence_was_deleted_and_the_flag_is_stal
     assert r.status_code == 409 and "evidence_removed" in r.json()["message"] and db.scalar(select(Signoff)) is None
 
 
-def test_other_tenants_get_404_everywhere_and_nothing_is_signed(client, app, new_client, db):
+def test_other_tenants_get_404_everywhere_and_nothing_is_signed(client, app, new_client, db, outbox):
     pid, rid = ready_pack(client, app)
     other = new_client()
     sign_up(other, email="o7@o.test", company="O7")
+    verify_email(other, outbox)
     for method, url, kw in [("get", f"/api/packs/{pid}", {}), ("get", f"/api/packs/{pid}/coverage", {}),
                             ("post", f"/api/packs/{pid}/signoff", {"json": SIGN}), ("post", f"/api/packs/{pid}/check", {})]:
         assert getattr(other, method)(url, **kw).status_code == 404, url

@@ -256,7 +256,7 @@ def test_an_injected_tender_line_and_an_obedient_checker_are_still_blocked(clien
     assert all(inj not in system for system, _ in obedient.seen)  # the tender text is never in the system prompt
 
 
-def test_the_check_needs_a_draft_a_confirmed_pack_and_is_idempotent(client, app, new_client):
+def test_the_check_needs_a_draft_a_confirmed_pack_and_is_idempotent(client, app, new_client, outbox):
     pid, rid = confirmed_pack(client, app)
     assert client.post(f"/api/packs/{pid}/check").status_code == 409  # nothing drafted yet
     draft_now(client, app, pid)
@@ -267,6 +267,7 @@ def test_the_check_needs_a_draft_a_confirmed_pack_and_is_idempotent(client, app,
     fresh = make_pack(client)
     assert client.post(f"/api/packs/{fresh}/check").status_code == 409
     other = new_client(); sign_up(other, email="o2@o.test", company="O2")
+    verify_email(other, outbox)
     assert other.post(f"/api/packs/{pid}/check").status_code == 404
     assert other.get(f"/api/packs/{pid}/export-check").status_code == 404
     assert other.get(f"/api/requirements/{rid}/claims").status_code == 404

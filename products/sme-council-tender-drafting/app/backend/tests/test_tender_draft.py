@@ -203,11 +203,12 @@ def test_redraft_of_a_non_question_is_409(client, app):
     assert client.post(f"/api/requirements/{r.json()['id']}/redraft").status_code == 409
 
 
-def test_cross_tenant_ids_are_404(client, app, new_client):
+def test_cross_tenant_ids_are_404(client, app, new_client, outbox):
     pid, rid = confirmed_pack(client, app)
     draft_now(client, app, pid)
     other = new_client()
     sign_up(other, email="b@b.test", company="B Ltd")
+    verify_email(other, outbox)
     assert other.post(f"/api/packs/{pid}/draft").status_code == 404
     assert other.post(f"/api/requirements/{rid}/redraft").status_code == 404
     assert other.get(f"/api/requirements/{rid}/draft").status_code == 404
