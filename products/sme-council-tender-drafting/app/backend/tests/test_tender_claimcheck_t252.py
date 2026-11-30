@@ -56,7 +56,7 @@ def test_gap_marker_only_draft_is_not_flagged():
 
 @pytest.mark.parametrize("draft", [
     "Contract value:  [E-1]",
-    "Social Value\n[NEEDS FIRM INPUT: pledges]",
+    "Pledges\n[NEEDS FIRM INPUT: pledges]",
     "Gaps / points needing your input\n- [NEEDS FIRM INPUT: shift patterns]\n- [NEEDS FIRM INPUT: headcount]",
     "- [NEEDS FIRM INPUT: x]",
     "***",

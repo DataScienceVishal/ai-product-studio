@@ -1235,14 +1235,14 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
         if _COMMIT.search(ln) or re.search(r"\d", ln):
             return False
         if ln.count(":") == 1 and re.search(r":[\s.]*$", ln):
-            if len(ln.split()) <= 4:
+            if len(words) <= 4:
                 continue
             return False
         if re.search(r"[.!?:;,]$", ln) or ":" in ln:
             return False
         nxt = next((re.sub(_BULLET, "", x).strip() for x in orig[k + 1:] if x.strip()), "")
         shaped = all(w[0].isupper() or w.casefold() in _LABEL_SMALL for w in words) or bool({w.casefold() for w in words} & _GAP_WORDS)
-        if len(ln.split()) <= 6 and shaped and nxt.startswith("[NEEDS FIRM INPUT"):
+        if len(words) <= 6 and shaped and nxt.startswith("[NEEDS FIRM INPUT"):
             continue
         return False
     return True
