@@ -1,3 +1,7 @@
+# T-243 DONE (run 4543): figure-rule formatting fixes merged, reviewer PASS, suite 2116/1/0. Next: T-244 (neighbour-word test on the figure fallback, generic-predicate partial-count FP, fleet xfail). Venv recipe: python3.13 venv + app/backend requirements*.txt; Postgres 16 role studio/studio.
+
+---
+
 # T-242 DONE (run 4543, 2026-11-30): merged c826cce, reviewer PASS (re-review 3), suite 2095/1/0. T-242b scored once (eval/probes/T-242b/scores/REPORT.md): catch 14/27, ff 3/16 (figure rule). Next: T-243 (figure-rule formatting false flags), offline. Both probe sets T-242 and T-242b are SPENT.
 
 ---
