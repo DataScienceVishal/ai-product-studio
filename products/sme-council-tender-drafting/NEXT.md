@@ -1,8 +1,8 @@
 # T-253 STATUS (branch p/sme-council-tender-drafting/T-253; offline, no spend; NOT merged, needs reviewer)
 
 - Code head 65152618 (this status line added after). Done: caps (300 requirements/pack, 200 packs/tenant, 3 live ai_tasks/tenant -> 429 ai_queue_full + Retry-After), 60/min limit on search, coverage, export, export-check, extraction stops at cap (flag cap_reached), nits: bad_citation gate reason, text_truncated flag, citation_unusable flag, BH-4 test merged. Settings: tender_max_requirements_per_pack, tender_max_live_packs, tender_max_live_ai_tasks, tender_heavy_reads_per_minute. Tests: tests/test_tender_caps_t253.py.
-- Skipped: claimcheck.py:1383 pack_checked does not list bad_citation, so a pack citing an oversize id can read status ready (export and sign-off still blocked by the gate). Add it there.
-- Suite on final tree: 2383 passed, 1 skipped, 0 failed, 2 xfailed; vitest 244 passed, tsc clean.
+- Review fixes: gate.BLOCKING_CODES (incl. bad_citation) shared with claimcheck.pack_checked; un-removing a requirement checks the cap (409 requirement_limit); _rate below docstring.
+- Suite on final tree: 2384 passed, 1 skipped, 0 failed, 2 xfailed; vitest 244 passed, tsc clean.
 
 ---
 
