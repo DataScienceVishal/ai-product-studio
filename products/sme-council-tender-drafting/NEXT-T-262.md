@@ -7,3 +7,12 @@ State: branch p/sme-council-tender-drafting/T-262. Review CHANGES C1 and C2 addr
 Tests: tests/test_tender_claimcheck_t252.py (+16 cases, 109 total there). Full backend suite on this tree: 2529 passed, 1 skipped, 2 xfailed, 0 failed.
 Replay (offline, main vs branch): E4 A/B unchecked on non-seeded 0/0 vs 0/0 (seeded caught 40/40 both). E2 rule6 unchecked A 36 -> 37, B 39 -> 40 (partial-clause flags 1 / 2 remaining: honest-looking "Proposed team model: a mix of licensed ... drafted from our existing models" and "... 4 hours' notice) for short-notice cover" lines, where part of the sentence is genuinely uncovered).
 Left: reviewer re-review, merge. Parts 2-3 of T-262 stay open. Suggestions 1, 2, 4 of the review not done.
+
+## Run eebb handoff (2026-11-30T20:30Z)
+
+Head c89d657f: C1+C2 fixes at e4d60a9f (backend 2529/1/2xf/0, re-run by reviewer). Re-review: CHANGES (reviews/T-262-review.md "Re-review (e4d60a9f)").
+Do next, in order:
+1. R1 (critical, small, one function): `_uncovered_clause` drops `_STOP` words before building runs, so `_COMMIT` patterns with within/every/will/no/at/all never match. Keep stop words in the run span (not counted to `_FRAG_MIN_WORDS`); run `_COMMIT_CLAUSE` and the leading-name check on the raw draft text of the run. Blocking tests: "at no extra cost", "at no charge", ", within one hour", "every day", "and we will refund", "- no extra cost", "Weekend cover - no extra cost - <claimed>".
+2. S2: test where `unchecked_non_seeded` counts 1.
+3. Re-run offline replay (E4 unchecked non-seeded must stay 0/0; E2 A/B 37/40 or lower), full backend suite on exact tree, reviewer re-review, merge.
+Follow-up (new task, not blocking): S1 verbless heading-shaped commitments ("Price freeze for the contract term - ...") pass on main and branch; split lines in sentence_spans or run rule 6 per line.
