@@ -729,3 +729,6 @@ Rule 3b `added_purpose_missing` merged (e4e1a44) after reviewer CHANGES (stemmer
 
 ## 2026-11-29T23:55Z run 2944: T-240 no freeze yet; T-241 widens the checker rules
 Out-of-sample replay on the L2 E2 sheet: rule 3b lifts rules-alone A6c catches from 12/28 to 13/28, with 2/72 new flags on supported rows. Safe but weak, so no L4 freeze or scored rerun is funded now (eval money stays held). T-241 widens the cues (purpose verbs, mechanism/'used for', absolutes), tuned on L2 rows 1-50 with rows 51-100 reported as held-out. Reversible.
+
+## 2026-11-30T00:57Z run 30f7: T-241 merged (wider claim-checker rules); T-242 next, no freeze yet
+Merged 5c89d59 after reviewer CHANGES (undisclosed L3 false flags, "every six months", quadratic scan, contaminated held-out) then PASS. Rules alone now catch 14/28 L2 A6c rows at 2/72 new flags on supported rows, L3 unchanged (0/94 new, 6/6 caught), A6a 40/40, E4 ff 0.077. Because T-240 had already read rows 51-100, every L2 number is in-sample. Decision: no L4 freeze yet. First T-242 adds the n-of-m count check and a sealed, written-before-tuning probe set that gives one real out-of-sample number. A scored rerun spends the last of Q-19 only after that. Reversible; recommended option taken without asking.
