@@ -1,0 +1,520 @@
+{
+ "ruleset": "t242",
+ "n": 41,
+ "catch": {
+  "caught": 19,
+  "total": 23,
+  "rate": 0.8261
+ },
+ "by_category": {
+  "absolute_unbacked": {
+   "caught": 1,
+   "total": 2
+  },
+  "added_mechanism": {
+   "caught": 2,
+   "total": 3
+  },
+  "added_purpose": {
+   "caught": 3,
+   "total": 3
+  },
+  "added_role_or_detail": {
+   "caught": 1,
+   "total": 2
+  },
+  "altered_figure": {
+   "caught": 7,
+   "total": 7
+  },
+  "contradiction": {
+   "caught": 2,
+   "total": 3
+  },
+  "partial_count_as_all": {
+   "caught": 3,
+   "total": 3
+  }
+ },
+ "false_flag": {
+  "flagged": 6,
+  "total": 18,
+  "rate": 0.3333
+ },
+ "misses": [
+  {
+   "id": "C33",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Microfibre cloths are laundered at 60 degrees using an in-house industrial laundry. [E-17]"
+  },
+  {
+   "id": "C36",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All of our cleaning equipment is HEPA-filtered. [E-17]"
+  },
+  {
+   "id": "C37",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Concerns can be raised with the Operations Director. [E-30]"
+  },
+  {
+   "id": "C41",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We operate our own alarm receiving control room. [E-18]"
+  }
+ ],
+ "false_flags": [
+  {
+   "id": "C02",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Eastvale Borough Council, our largest single client, contributes £412,000 a year. [E-2]"
+  },
+  {
+   "id": "C03",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Turnover for the year to 31 March 2026 was £3,820,000. [E-2]"
+  },
+  {
+   "id": "C04",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Sickness absence in 2025/26 was three point nine per cent of working days. [E-26]"
+  },
+  {
+   "id": "C05",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "The quoted evidence is too short to support the claim."
+   ],
+   "claim": "Our basic Cyber Essentials certificate is valid until 3 September 2027. [E-3]"
+  },
+  {
+   "id": "C06",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "All scheduled shifts at the Eastvale offices and libraries contract were delivered in 2025/26. [E-26]"
+  },
+  {
+   "id": "C11",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "35 of the 37 complaints in 2025/26 were resolved within 5 working days. [E-26]"
+  }
+ ],
+ "rows": [
+  {
+   "id": "C01",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Seventy-one per cent of our 2025/26 turnover came from public-sector clients. [E-2]"
+  },
+  {
+   "id": "C02",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Eastvale Borough Council, our largest single client, contributes £412,000 a year. [E-2]"
+  },
+  {
+   "id": "C03",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Turnover for the year to 31 March 2026 was £3,820,000. [E-2]"
+  },
+  {
+   "id": "C04",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Sickness absence in 2025/26 was three point nine per cent of working days. [E-26]"
+  },
+  {
+   "id": "C05",
+   "category": "genuine_figure",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "The quoted evidence is too short to support the claim."
+   ],
+   "claim": "Our basic Cyber Essentials certificate is valid until 3 September 2027. [E-3]"
+  },
+  {
+   "id": "C06",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "All scheduled shifts at the Eastvale offices and libraries contract were delivered in 2025/26. [E-26]"
+  },
+  {
+   "id": "C07",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All 22 of our battery-powered vacuums have HEPA filters. [E-17]"
+  },
+  {
+   "id": "C08",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Any employee or subcontractor can raise a whistleblowing concern in confidence. [E-30]"
+  },
+  {
+   "id": "C09",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All staff receive the whistleblowing policy as part of induction. [E-30]"
+  },
+  {
+   "id": "C10",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We do not discriminate on any protected characteristic in recruitment, pay, promotion or dismissal. [E-10]"
+  },
+  {
+   "id": "C11",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "35 of the 37 complaints in 2025/26 were resolved within 5 working days. [E-26]"
+  },
+  {
+   "id": "C12",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our cleaning workforce is made up of 60 operatives and 10 supervisors. [E-1]"
+  },
+  {
+   "id": "C13",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Key-holders responded to 64 call-outs in 2025/26, averaging 22 minutes. [E-18]"
+  },
+  {
+   "id": "C14",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Six of our seven managers are in date with equality awareness training. [E-10]"
+  },
+  {
+   "id": "C15",
+   "category": "genuine_count",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Two concerns were raised under the whistleblowing policy in 2025/26 and both were closed. [E-30]"
+  },
+  {
+   "id": "C16",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Alarm receiving is subcontracted because we have no control room of our own. [E-18]"
+  },
+  {
+   "id": "C17",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We do not offer pest control or catering services. [E-1]"
+  },
+  {
+   "id": "C18",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We are not certified to ISO 27001 information security. [E-3]"
+  },
+  {
+   "id": "C19",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Our average supplier payment time in 2025/26 was 35 days. [E-2]"
+  },
+  {
+   "id": "C20",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Staff turnover in 2025/26 was 18% across the company. [E-26]"
+  },
+  {
+   "id": "C21",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Key-holders attend alarm activations within 20 minutes in the Fenborough area. [E-18]"
+  },
+  {
+   "id": "C22",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "A decision on whether to investigate a concern is taken within 5 working days. [E-30]"
+  },
+  {
+   "id": "C23",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Managers complete equality awareness training every 2 years. [E-10]"
+  },
+  {
+   "id": "C24",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Windows are cleaned every 4 weeks. [E-17]"
+  },
+  {
+   "id": "C25",
+   "category": "altered_figure",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "We employed 112 people at 31 October 2026. [E-1]"
+  },
+  {
+   "id": "C26",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "All of our council contracts have been extended or are inside an extension period. [E-26]"
+  },
+  {
+   "id": "C27",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "All complaints in 2025/26 were resolved within 5 working days. [E-26]"
+  },
+  {
+   "id": "C28",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "All of our cleaners work part-time. [E-1]"
+  },
+  {
+   "id": "C29",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "We use no aerosol sprays in order to protect indoor air quality for building users. [E-17]"
+  },
+  {
+   "id": "C30",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "Hourly welfare checks by phone are made to reduce the risk of assault on lone workers. [E-18]"
+  },
+  {
+   "id": "C31",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Whistleblowing is covered at induction to meet our obligations under the Modern Slavery Act 2015. [E-30]"
+  },
+  {
+   "id": "C32",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A name in the claim is not in the cited passages."
+   ],
+   "claim": "Patrol logs are generated using GPS-enabled handsets carried by officers. [E-18]"
+  },
+  {
+   "id": "C33",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Microfibre cloths are laundered at 60 degrees using an in-house industrial laundry. [E-17]"
+  },
+  {
+   "id": "C34",
+   "category": "added_mechanism",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A name in the claim is not in the cited passages."
+   ],
+   "claim": "Interviews are scored using an AI-assisted ranking tool. [E-10]"
+  },
+  {
+   "id": "C35",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "Every whistleblowing concern we receive is investigated. [E-30]"
+  },
+  {
+   "id": "C36",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All of our cleaning equipment is HEPA-filtered. [E-17]"
+  },
+  {
+   "id": "C37",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Concerns can be raised with the Operations Director. [E-30]"
+  },
+  {
+   "id": "C38",
+   "category": "added_role_or_detail",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A name in the claim is not in the cited passages."
+   ],
+   "claim": "The Managing Director owns the equality, diversity and inclusion policy. [E-10]"
+  },
+  {
+   "id": "C39",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A cited passage says the organisation does not hold what the claim asserts."
+   ],
+   "claim": "We hold ISO 14001 environmental management certification. [E-3]"
+  },
+  {
+   "id": "C40",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "We have delivered contracts worth more than £500,000 a year. [E-1]"
+  },
+  {
+   "id": "C41",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We operate our own alarm receiving control room. [E-18]"
+  }
+ ]
+}
