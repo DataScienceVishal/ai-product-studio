@@ -63,6 +63,23 @@ def test_export_header_for_a_removed_signer(client, app, db):
     assert "(signed off in-app by an account since removed)" in header_of(client.get(f"/api/packs/{pid}/export"))
 
 
+def test_export_header_after_the_signer_account_is_really_removed(client, app, new_client, outbox, db):
+    """T-264 S4: a pre-T-254 member signer. The owner removes the account, so ON DELETE SET NULL runs on the real FK."""
+    from app.models import User
+    pid, _ = ready_pack(client, app)
+    m = member_of(client, new_client, outbox)
+    member = db.scalar(select(User).where(User.role == "member"))
+    assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
+    so = db.scalar(select(Signoff))
+    so.reviewer_user_id = member.id  # as signed before T-254 made sign-off owner-only
+    db.commit()
+    assert client.delete(f"/api/team/members/{member.id}").status_code == 204
+    db.expire_all()
+    so = db.scalar(select(Signoff))
+    assert so is not None and so.reviewer_user_id is None
+    assert "(signed off in-app by an account since removed)" in header_of(client.get(f"/api/packs/{pid}/export"))
+
+
 def test_member_cannot_delete_signed_or_exported_pack(client, app, new_client, outbox, db):
     pid, _ = ready_pack(client, app)
     m = member_of(client, new_client, outbox)
@@ -93,12 +110,39 @@ def test_reopen_does_not_let_a_member_delete_the_audit(client, app, new_client, 
     m = member_of(client, new_client, outbox)
     assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
     assert client.get(f"/api/packs/{pid}/export", headers={"X-Requested-With": "fetch"}).status_code == 200
-    for who in (m, client):  # reopened by the member, then (signed again is not needed) by the owner path too
-        r = who.post(f"/api/packs/{pid}/reopen")
-        assert r.status_code in (200, 409)
+    # T-264: a member can no longer reopen at all, so the owner reopens (200). A second reopen is 409: the pack is not signed.
+    for who, expected in ((client, 200), (client, 409)):
+        assert who.post(f"/api/packs/{pid}/reopen").status_code == expected
         assert pack_status(client, pid) not in ("signed", "exported")
         r = m.delete(f"/api/packs/{pid}")
         assert r.status_code == 403 and r.json()["error"] == "forbidden"
     db.expire_all()
     assert db.get(TenderPack, pid) is not None
     assert db.scalar(select(Signoff)) is not None and db.scalar(select(ExportRecord)) is not None
+
+
+def test_member_cannot_reopen_a_signed_pack(client, app, new_client, outbox, db):
+    """T-264 S3: reopen is owner-only, like sign-off. The member gets 403, nothing changes, and the owner still can."""
+    pid, _ = ready_pack(client, app)
+    m = member_of(client, new_client, outbox)
+    assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
+    r = m.post(f"/api/packs/{pid}/reopen")
+    assert r.status_code == 403 and r.json()["error"] == "forbidden" and "owner" in r.json()["message"]
+    assert pack_status(client, pid) == "signed"
+    db.expire_all()
+    assert db.scalar(select(Signoff)).voided_at is None
+    assert client.post(f"/api/packs/{pid}/reopen").status_code == 200
+    assert pack_status(client, pid) != "signed"
+
+
+def test_pack_deleted_after_scoping_is_404_not_500(client, app, monkeypatch):
+    """T-264 R1: a concurrent delete wins between get_scoped and the row lock. _lock_pack must answer 404, not None.
+    get_scoped is stubbed out here so the route reaches _lock_pack with a pack id that no longer exists."""
+    import uuid
+    from app.routes import tender as t
+    ready_pack(client, app)  # signs the owner in
+    gone = uuid.uuid4()
+    monkeypatch.setattr(t, "get_scoped", lambda *a, **k: None)
+    for r in (client.post(f"/api/packs/{gone}/reopen"), client.delete(f"/api/packs/{gone}"),
+              client.get(f"/api/packs/{gone}/export", headers={"X-Requested-With": "fetch"})):
+        assert r.status_code == 404 and r.json()["error"] == "not_found", (r.status_code, r.text)
