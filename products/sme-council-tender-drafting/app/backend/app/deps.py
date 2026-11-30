@@ -70,7 +70,9 @@ def ai_unverified(settings, sub, user) -> bool:
 
 
 def tenant_ai_unverified(db: Session, tenant_id, settings, sub) -> bool:
-    """The same rule for a task that outlives its request: the tenant's owner must have verified the address."""
+    """The same rule for a task that outlives its request: the tenant's owner must have verified the address.
+    A task row records no user, so the handler asks about the owner. That matches the route rule in practice:
+    members can only be created by a verified owner's invite and are verified when they accept it."""
     if not (sub.status == "trialing" and settings.require_email_verification):
         return False
     verified = db.scalar(select(User.id).where(User.tenant_id == tenant_id, User.role == "owner",
@@ -79,12 +81,19 @@ def tenant_ai_unverified(db: Session, tenant_id, settings, sub) -> bool:
 
 
 def ai_allowed(request: Request, me: Current = Depends(current), db: Session = Depends(get_db)) -> Current:
-    """Dependency for routes that queue AI work: refuses unverified trial users (403) and applies the per-tenant
-    per-minute AI limit (429), both before anything is queued. Mirrors the starter's AI routes."""
+    """Dependency for routes that queue AI work: applies the per-tenant per-minute AI limit (429), refuses tenants
+    with no plan access (402) and unverified trial users (403), all before anything is queued. Same order as the
+    starter's AI routes. Every call counts against the limit, including repeats that return the live task and
+    requests that end in 404 or 409."""
+    from .billing import ai_access  # local import: billing imports this module
     settings = request.app.state.settings
     tenant_id = me.tenant.id
     request.app.state.limiter.check(f"ai:{tenant_id}", settings.ai_rate_limit_per_minute)
-    if ai_unverified(settings, subscription_of(db, tenant_id), me.user):
+    sub = subscription_of(db, tenant_id)
+    if not ai_access(sub, settings):
+        db.rollback()
+        raise AppError(402, "plan_required", "Your trial or plan has ended. Choose a plan to keep using AI features.")
+    if ai_unverified(settings, sub, me.user):
         db.rollback()
         raise AppError(403, "email_not_verified", "Confirm your email address to use the AI during your free trial.")
     return me

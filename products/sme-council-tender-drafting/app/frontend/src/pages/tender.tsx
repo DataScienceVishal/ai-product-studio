@@ -111,7 +111,20 @@ function ProgressLine({ status }: { status: PackStatus | null }) {
 function FailedTask({ status }: { status: PackStatus | null }) {
   const failed = status && !isBusy(status) ? status.tasks[0] : null;
   if (!failed || failed.status !== "failed") return null;
-  return <Alert>The last step ({TASK_LABEL[failed.kind] ?? failed.kind}) did not finish{failed.error_code ? ` (${failed.error_code})` : ""}. You can run it again.</Alert>;
+  return <Alert>{failedTaskText(failed.kind, failed.error_code)}</Alert>;
+}
+
+const FAILED_REASON: Record<string, string> = {
+  email_not_verified: "Confirm your email address, then run it again.",
+  plan_required: "Your trial or plan has ended. Choose a plan, then run it again.",
+  rate_limited: "Too many requests just now. Wait a minute, then run it again.",
+};
+
+/** Plain words for a failed task: known refusal codes get a reason, anything else keeps the generic text. */
+export function failedTaskText(kind: string, code: string | null | undefined): string {
+  const step = TASK_LABEL[kind] ?? kind;
+  if (code && FAILED_REASON[code]) return `The last step (${step}) did not run. ${FAILED_REASON[code]}`;
+  return `The last step (${step}) did not finish${code ? ` (${code})` : ""}. You can run it again.`;
 }
 
 /** Status of a pack, polled only while something is in progress. `onSettled` runs once when work stops. */

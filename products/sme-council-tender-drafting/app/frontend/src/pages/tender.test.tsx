@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText } from "./tender";
+import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -417,5 +417,17 @@ describe("coverage and sign-off", () => {
     expect(within(r).getByText("Over")).toBeTruthy();
     expect(within(r).getByText("1 unsupported")).toBeTruthy();
     expect(within(r).getAllByText("No").length).toBe(2);
+  });
+});
+
+describe("failedTaskText", () => {
+  it("explains refusal codes in plain words", () => {
+    expect(failedTaskText("claimcheck", "email_not_verified")).toBe("The last step (Checking claims) did not run. Confirm your email address, then run it again.");
+    expect(failedTaskText("draft", "plan_required")).toContain("Choose a plan");
+    expect(failedTaskText("extract", "rate_limited")).toContain("Wait a minute");
+  });
+  it("keeps the generic text for other codes and for none", () => {
+    expect(failedTaskText("draft", "internal")).toBe("The last step (Drafting answers) did not finish (internal). You can run it again.");
+    expect(failedTaskText("draft", null)).toBe("The last step (Drafting answers) did not finish. You can run it again.");
   });
 });

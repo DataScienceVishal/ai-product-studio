@@ -1392,13 +1392,14 @@ def claimcheck_handler(sessions: sessionmaker, task: AITask, heartbeat, provider
         todo = [(d.id, d.text, list(d.retrieved_ids)) for d in to_check(db, task.tenant_id, task.pack_id, task.target_id)]
         budget = AppBudget.for_subscription(sessions, task.tenant_id, sub, settings, "claimcheck")
         db.rollback()
-    if unverified:
-        raise AppError(403, "email_not_verified", "Confirm your email address to use the AI during your free trial.")
-    if not allowed:
-        raise AppError(402, "plan_required", "Your trial or plan has ended.")
     tin = tout = 0
     limits = Limits()
     try:
+        # Refusals sit inside the try so finish_check moves the pack out of `checking` (T-250 review item 1).
+        if unverified:
+            raise AppError(403, "email_not_verified", "Confirm your email address to use the AI during your free trial.")
+        if not allowed:
+            raise AppError(402, "plan_required", "Your trial or plan has ended.")
         for draft_id, body, retrieved in todo:
             heartbeat()
             ids = set(_cite.cited_ids(body))
