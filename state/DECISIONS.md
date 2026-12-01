@@ -794,3 +794,4 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 
 - 2026-11-30T23:32Z run 0f9a: merged T-268/T-270 (rule-6 verbless commitment lines, extra commitment vocab, Within <Name> exemption) to main after reviewer PASS; accepted the fail-closed cost on honest headings with listed words (no replay draft hit it); follow-ups queued as T-271.
 - 2026-11-30T23:50Z run 0f9a: T-267 reviewer CHANGES: upload temp file chmod after chown can 500, and the 0644 fallback defeats S5. Decided: fail closed (parse_failed) when chown fails, document CAP_CHOWN as required for PARSE_WORKER_UID (reversible).
+- 2026-12-01T00:18Z run 0f9a: full backend suite on main c811b086 (T-267 + T-268 combined): 2584 passed, 1 skipped, 2 xfailed, 0 failed (no model keys). Combined merge confirmed green; no revert needed.
