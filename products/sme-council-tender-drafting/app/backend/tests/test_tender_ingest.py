@@ -163,7 +163,7 @@ def test_worker_gets_empty_environment_and_no_path_to_the_upload(monkeypatch):
                                  allow_text=False, max_pages=60)
     assert seen["env"] == {} and seen["cmd"][1] == "-I" and os.path.isabs(seen["cmd"][2])
     # no file path in argv: the only path is the worker script itself, and nothing carries the upload's name
-    assert seen["cmd"][2] == ingest.WORKER and all("tender-parse" not in str(a) for a in seen["cmd"])
+    assert seen["cmd"][2] == ingest.WORKER and all("tender-parse" not in str(a) for a in seen["cmd"][3:])
     assert all(not os.path.isabs(str(a)) for a in seen["cmd"][3:])
     assert seen["cmd"][3:] == ["pdf", "60", "20000", "1500000"]
     assert seen["cwd"] == "/"

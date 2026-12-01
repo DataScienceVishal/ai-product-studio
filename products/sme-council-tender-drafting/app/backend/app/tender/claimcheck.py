@@ -1278,17 +1278,17 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
 # feeds the heading exemptions, which this widening must not tighten). Generic commitment, scope, exclusivity and superlative words.
 _COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|unlimited|complimentary|dedicated|same[- ]day|free\s+of\s+charge|"
                             r"uniquely|unique|only|offers?|offered|offering|cover|covers|covered|coverage|provid(?:e|es|ed|ing)|"
-                            r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|(?:around|round)[- ]the[- ]clock|24/7)\b"
+                            r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|(?:around|round)[- ]the[- ]clock|24/7(?!\s*[/‐‑-]\s*\d|\s+(?:19|20)\d\d\b))\b"
                             r"|\bno\s+(?:[\w'-]+\s+){0,2}(?:fees?|charges?|costs?|surcharges?|premium)\b"
                             r"|\bwithout\s+(?:any\s+)?(?:fees?|charges?|costs?|surcharges?)\b|\bwaiv(?:e[sd]?|ing|ers?)\b|\bnil\s+(?:cost|charge|fee)\b"
                             r"|\bat\s+all\s+times\b|\bany\s*time\b|\ball\s+(?:sites|cases|hours)\b"
-                            r"|\b(?:around|round)[\s‐‑-]+the[\s‐‑-]+clock\b|\ball[\s‐‑-]+year[\s‐‑-]+round\b|\bon\s+all\s+(?:[\w'-]+\s+){0,2}sites\b)")
+                            r"|\b(?:around|round)[\s‐‑-]+the[\s‐‑-]+clock\b|\ball[\s‐‑-]+year[\s‐‑-]+round(?![\w‐‑-])|\bon\s+all\s+(?:[\w'-]+\s+){0,2}sites\b)")
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
 # heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
 _HEAD_OK = frozenset("we our us you it its they their day week weeks month months year years will shall response when".split())
 _HEAD_COMMIT = re.compile(_COMMIT.pattern + r"|(?i:\b(?:unlimited|complimentary|dedicated|same[- ]day|uniquely|unique|only|best|leading|fastest|"
-                          r"cheapest|lowest|award[- ]winning|number\s+one|(?:around|round)[- ]the[- ]clock|all[- ]year[- ]round|24/7)\b)")
+                          r"cheapest|lowest|award[- ]winning|number\s+one|(?:around|round)[- ]the[- ]clock|all[- ]year[- ]round(?![\w‐‑-])|24/7(?!\s*[/‐‑-]\s*\d|\s+(?:19|20)\d\d\b))\b)")
 # T-268: verbless heading-shaped lines that are commitments ("Price freeze for the contract term", "Weekend cover at standard rates",
 # "Two-hour emergency response", "Service credits for missed cleans", "Penalty-free cancellation", "one hour" after "Response time:").
 # Generic commitment nouns (price/rate/credit/cover/cancellation/response terms) and "<number> <time unit>". A line that hits this is an
@@ -1296,17 +1296,18 @@ _HEAD_COMMIT = re.compile(_COMMIT.pattern + r"|(?i:\b(?:unlimited|complimentary|
 _VL_NUM = (r"(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty(?:[- ]four)?|thirty|forty|"
              r"fifty|sixty|ninety|hundred|half|single)")
 _HEAD_VERBLESS = re.compile(r"(?i)\b(?:freeze|frozen|rates?|credits?|penalt(?:y|ies)|cancell?ations?|refunds?|discounts?|rebates?|emergency|"
-                            r"weekends?|bank\s+holidays?|call-?outs?|neutral|24/7|sla)\b|\b" + _VL_NUM +
+                            r"weekends?|bank\s+holidays?|call-?outs?|neutral|24/7(?!\s*[/‐‑-]\s*\d|\s+(?:19|20)\d\d\b)|sla)\b|\b" + _VL_NUM +
                             r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b"
                             r"|\b(?:uplift|increases?|rises?)\s+(?:none|nil)\b|\bno\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)\b"
                             r"|\b(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)\b")
+# T-277: every 24/7 pattern carries a lookahead so a date (24-7-2026, 24/7/2026, and "24-7" + "2026" once split into tokens) is not "24/7 cover"
 # T-271b: STRONG verbless terms only (no weak heading nouns), used where main never looked: text inside brackets, the last segment after a
 # separator, and a later uncovered run. Honest headings with list words still block exactly as on main (fail closed).
 # T-273: one list of "state" words that make a commercial label a commitment ("fees frozen", "Fees: frozen"); shared by _VL_CORE and _LV_VALUE
 _VL_STATE = r"(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|protected|stable|static)"
-_VL_CORE = (r"(?i)\b(?:freeze|frozen|penalt(?:y|ies)|cancell?ations?|refunds?|call-?outs?|24/7|sla|surcharges?|priority|zero|"
+_VL_CORE = (r"(?i)\b(?:freeze|frozen|penalt(?:y|ies)|cancell?ations?|refunds?|call-?outs?|24/7(?!\s*[/‐‑-]\s*\d|\s+(?:19|20)\d\d\b)|sla|surcharges?|priority|zero|"
             # T-273: round-the-clock / around-the-clock / all-year-round and their hyphen or space variants (the commitment-clause list had them; this one did not)
-            r"(?:around|round)[\s\u2010\u2011-]+the[\s\u2010\u2011-]+clock|(?:(?:all|every)[\s\u2010\u2011-]+)?year[\s\u2010\u2011-]+round|day[\s\u2010\u2011-]+and[\s\u2010\u2011-]+night|24\s*[/\u2010\u2011-]\s*7|"
+            r"(?:around|round)[\s\u2010\u2011-]+the[\s\u2010\u2011-]+clock|(?:(?:all|every)[\s\u2010\u2011-]+)?year[\s\u2010\u2011-]+round(?![\w‐‑-])|day[\s\u2010\u2011-]+and[\s\u2010\u2011-]+night|24\s*[/\u2010\u2011-]\s*7(?!\s*[/‐‑-]\s*\d|\s+(?:19|20)\d\d\b)|"
             r"next\s+(?:working\s+)?days?|fixed\s+(?:pric\w*|rates?|fees?|costs?)|pric(?:e|es|ing)\s+(?:lock\w*|cap\w*|match\w*|promise\w*|guarantee\w*)|"
             r"lock(?:ed)?\s+in|(?:uplift|increases?|rises?)\s+(?:none|nil)|no\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)|"
             r"(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)|(?:uplifts?|rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+" + _VL_STATE + r")\b|\b" + _VL_NUM)
@@ -1371,6 +1372,40 @@ def _strong_hit(seg: list[tuple[str, int, int]]) -> bool:
     return bool(_VL_STRONG.search(out) or _VL_STRONG_IN.search(out) or _VL_STRONG_IN.search(_bracket_words(seg, True)))
 
 
+def _post_cite_tail(draft: str, a: int, b: int, toks: list[tuple[str, int, int]], covered: list[tuple[int, int]]) -> str | None:
+    """T-277: text that follows a citation as a "(...)" group or a "; ..." segment is checked like T-271b's last segment after ' - ' or ':'
+    ("<claimed> [E-1] (service credits).", "<claimed> [E-1]; weekend rates.", "<claimed> [E-1] (fees: none)."). Walks the groups that
+    follow each cite directly (a "(" group to its closing bracket, a ";" segment to the next ";" or the end) and stops at the first plain
+    word, which the run logic handles. A group blocks on a strong or weak verbless commitment, a commitment word or a label/value pair;
+    text a claim covers is skipped. Honest tails ("(see Appendix C)", "; see schedule") hold none of these."""
+    ends = [a + m.end() for m in _cite.CITE.finditer(draft[a:b])]
+    done: set[int] = set()
+    for c in ends:
+        j = next((n for n, t in enumerate(toks) if t[1] >= c), len(toks))
+        while j < len(toks) and toks[j][0] in ("(", ";") and j not in done:
+            k, depth = j + 1, 1 if toks[j][0] == "(" else 0
+            while k < len(toks):
+                w = toks[k][0]
+                if w == "(":
+                    depth += 1
+                elif w == ")":
+                    depth -= 1
+                    if depth <= 0 and toks[j][0] == "(":
+                        break
+                elif w == ";" and toks[j][0] == ";" and depth <= 0:
+                    break
+                k += 1
+            done.add(j)
+            grp = [t for t in toks[j + 1:k] if t[0] not in "();:" and not re.fullmatch(r"[-\u2013\u2014]", t[0])]
+            if grp and not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in grp):
+                txt = " ".join(t[0] for t in grp)
+                strong = _VL_STRONG_IN if toks[j][0] == "(" else _VL_STRONG
+                if strong.search(txt) or _HEAD_VERBLESS.search(txt) or _COMMIT_CLAUSE.search(txt):
+                    return " ".join(draft[grp[0][1]:grp[-1][2]].split())
+            j = k + (1 if toks[j][0] == "(" else 0)  # ";" stops AT the next ";", "(" after its ")"
+    return None
+
+
 def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
     """T-262 (security, T-252 review suggestion 4): a supported claim that covers only PART of a sentence must not vouch for
     the rest ("... trained to BICSc standards and we guarantee an emergency response within one hour"). Walk the sentence's
@@ -1414,6 +1449,9 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         if seg:
             prev_words = _outside_brackets(seg)
         i = k + 1
+    hit = _post_cite_tail(draft, a, b, toks, covered)   # T-277: "[E-1] (service credits).", "[E-1]; weekend rates."
+    if hit:
+        return hit
     runs: list[list[tuple[int, int, str]]] = [[]]
     for j, (w, s0, e0) in enumerate(toks):
         if j in drop:
