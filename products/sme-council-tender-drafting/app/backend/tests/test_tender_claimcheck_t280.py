@@ -22,9 +22,7 @@ def test_nested_alternation_with_a_late_commitment_blocks(tail):
 
 
 def _vl_strong_units() -> list[str]:
-    m = re.search(r"\[\\s\\u2010\\u2011-\]\+\(\?:([^)]*)\)s\?\\b$", cc._VL_STRONG.pattern)
-    assert m, cc._VL_STRONG.pattern[-80:]
-    return m.group(1).split("|")
+    return cc._VL_UNITS.split("|")
 
 
 def test_head_verbless_covers_every_vl_strong_unit():

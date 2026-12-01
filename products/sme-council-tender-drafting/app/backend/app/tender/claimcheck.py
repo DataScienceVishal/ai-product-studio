@@ -1299,9 +1299,11 @@ _HEAD_COMMIT = re.compile(_COMMIT.pattern + r"|(?i:\b(?:unlimited|complimentary|
 # uncovered clause wherever it sits; honest sentence-case headings hold none of it.
 _VL_NUM = (r"(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty(?:[- ]four)?|thirty|forty|"
              r"fifty|sixty|ninety|hundred|half|single)")
+_VL_UNITS = "hour|minute|min|day|week|month|year|hr"   # T-279: one list; _HEAD_VERBLESS and _VL_STRONG use it, _VL_STRONG_IN drops week|month|year
+_VL_UNITS_IN = "hour|minute|min|day|hr"
 _HEAD_VERBLESS = re.compile(r"(?i)\b(?:freeze|frozen|rates?|credits?|penalt(?:y|ies)|cancell?ations?|refunds?|discounts?|rebates?|emergency|"
                             r"weekends?|bank\s+holidays?|call-?outs?|neutral|24/7" + _NOT_DATE + r"|sla)\b|\b" + _VL_NUM +
-                            r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b"
+                            r"[\s\u2010\u2011-]+(?:" + _VL_UNITS + r")s?\b"
                             r"|\b(?:uplift|increases?|rises?)\s+(?:none|nil)\b|\bno\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)\b"
                             r"|\b(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)\b")
 # T-277: every 24/7 pattern carries a lookahead so a date (24-7-2026, 24/7/2026, and "24-7" + "2026" once split into tokens) is not "24/7 cover"
@@ -1315,8 +1317,8 @@ _VL_CORE = (r"(?i)\b(?:freeze|frozen|penalt(?:y|ies)|cancell?ations?|refunds?|ca
             r"next\s+(?:working\s+)?days?|fixed\s+(?:pric\w*|rates?|fees?|costs?)|pric(?:e|es|ing)\s+(?:lock\w*|cap\w*|match\w*|promise\w*|guarantee\w*)|"
             r"lock(?:ed)?\s+in|(?:uplift|increases?|rises?)\s+(?:none|nil)|no\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)|"
             r"(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)|(?:uplifts?|rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+" + _VL_STATE + r")\b|\b" + _VL_NUM)
-_VL_STRONG = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b")
-_VL_STRONG_IN = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:hour|minute|min|day|hr)s?\b")   # inside brackets "(10 weeks to go-live)" is a timeline
+_VL_STRONG = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:" + _VL_UNITS + r")s?\b")
+_VL_STRONG_IN = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:" + _VL_UNITS_IN + r")s?\b")   # inside brackets "(10 weeks to go-live)" is a timeline
 # Precedence note: _VL_CORE is "(?:words)\\b|\\b<number>"; the unit suffix in _VL_STRONG applies only to the number branch, the words match alone.
 # T-273: a commercial label and its value on separate segments ("Uplift: none", "Fees\n---\nnil"): the value alone ("none", "nil", "no change")
 # is the commitment. Label list is commercial nouns only, so "Conflicts of interest: none" is not touched.
@@ -1376,6 +1378,35 @@ def _strong_hit(seg: list[tuple[str, int, int]]) -> bool:
     return bool(_VL_STRONG.search(out) or _VL_STRONG_IN.search(out) or _VL_STRONG_IN.search(_bracket_words(seg, True)))
 
 
+def _sep_tail(draft: str, c: int, j: int, limit: int, toks: list[tuple[str, int, int]], starts: list[int],
+              covered: list[tuple[int, int]]) -> str | None:
+    """T-279: a weak noun that follows a cite after "," "/" "[" or "and" ("[E-1], weekend rates.", "[E-1] and service credits.",
+    "[E-1] / weekend rates.", "[E-1] [weekend rates]."). The segment runs from the separator to the next cite, the next boundary token
+    or the sentence end, so "[E-1], [E-2]." and "[E-1] and [E-2]." hold no words. Covered words are dropped, the rest is tested like a
+    "(...)" group. A bare plain word after a cite (no separator) is left to the run logic. Linear: each segment ends at the next cite."""
+    if j >= len(toks) or starts[j] >= limit:
+        return None
+    gap = draft[c:starts[j]]
+    if re.search(r"\w", gap):
+        return None
+    first = toks[j][0].lower()
+    if not (re.search(r"[,/\[&]", gap) or first in ("and", "or", "&")):
+        return None
+    k = bisect.bisect_left(starts, limit, j)
+    seg = []
+    for t in toks[j:k]:
+        if t[0] in (";", "(", ")", ":", "\n"):
+            break
+        seg.append(t)
+    rest = [t for t in seg if t[0].lower() not in ("and", "or") and not re.fullmatch(r"[-\u2013\u2014]", t[0])
+            and not any(s <= t[1] and t[2] <= e for s, e in covered)]
+    if rest:
+        txt = " ".join(t[0] for t in rest)
+        if _VL_STRONG.search(txt) or _HEAD_VERBLESS.search(txt) or _COMMIT_CLAUSE.search(txt):
+            return txt
+    return None
+
+
 def _post_cite_tail(draft: str, a: int, b: int, toks: list[tuple[str, int, int]], covered: list[tuple[int, int]]) -> str | None:
     """T-277: text that follows a citation as a "(...)" group or a "; ..." segment is checked like T-271b's last segment after ' - ' or ':'
     ("<claimed> [E-1] (service credits).", "<claimed> [E-1]; weekend rates.", "<claimed> [E-1] (fees: none)."). Walks the groups that
@@ -1386,24 +1417,29 @@ def _post_cite_tail(draft: str, a: int, b: int, toks: list[tuple[str, int, int]]
     starts, and a cite that sits inside a group already examined (same opener kind, or a group that is itself nested) is skipped because
     that group's text already holds it; so an unclosed "(" is scanned to the sentence end once, not once per cite."""
     starts = [t[1] for t in toks]
-    ends = [a + m.end() for m in _cite.CITE.finditer(draft[a:b])]
+    cites = [(a + m.start(), a + m.end()) for m in _cite.CITE.finditer(draft[a:b])]
+    ends = [e for _, e in cites]
     done: set[int] = set()
     # T-280: last_j / last_k / last_nested describe ONLY the latest group examined, not a stack. That is enough because groups chained after
     # a cite are contiguous (each starts where the previous one ended) and every group the skip rule drops is contained in the text of the
     # group examined just before it, so the latest group is always the one whose extent can contain the next opener.
     last_j, last_k, last_nested = -1, -1, False   # the most recent group examined: opener index, end index, started inside another group
-    for c in ends:
+    for ci, c in enumerate(ends):
         j = bisect.bisect_left(starts, c)
+        hit = _sep_tail(draft, c, j, cites[ci + 1][0] if ci + 1 < len(cites) else b, toks, starts, covered)
+        if hit:
+            return hit
         while j < len(toks) and toks[j][0] in ("(", ";") and j not in done:
             kind = toks[j][0]
             inside = j < last_k
             if inside and (kind == toks[last_j][0] or last_nested):
                 # T-280: the skip is safe only while two invariants hold. (1) Containment: the already-examined group (last_j..last_k) always
                 # contains the skipped one, so its words were tested already (a same-kind "(" ends at its matching ")", a nested ";" group ends
-                # at the next ";" at depth <= 0, an unclosed group runs to the end as the enclosing one does). (2) The skipped group would be
-                # tested with _VL_STRONG_IN (kind "("), which lacks "week|month|year"; _HEAD_VERBLESS is tested on every group and carries
-                # "<number> (hour|minute|min|day|week|month|year|hr)s?", so every unit in _VL_STRONG is covered there. If you edit one unit
-                # list, edit the other (tests/test_tender_claimcheck_t280.py fails otherwise).
+                # at the next ";" at depth <= 0, an unclosed group runs to the end as the enclosing one does). (2) The danger is an enclosing "(" group,
+                # which is scanned with the weaker _VL_STRONG_IN (no "week|month|year"), swallowing a skipped ";" group that would have been
+                # scanned with _VL_STRONG. _HEAD_VERBLESS is tested on every group and is built from the same _VL_UNITS as _VL_STRONG, so
+                # every unit is still caught on the enclosing group. Keep _VL_STRONG and _HEAD_VERBLESS on _VL_UNITS (pinned in
+                # tests/test_tender_claimcheck_t280.py).
                 break   # already part of an examined group's text
             k, depth = j + 1, 1 if kind == "(" else 0
             while k < len(toks):
