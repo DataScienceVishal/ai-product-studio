@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     upload_pages_per_day: int = Field(default=300, ge=1)  # per tenant
     # tender volume caps (T-253, security L3)
     tender_max_requirements_per_pack: int = Field(default=300, ge=1)  # non-removed rows; extraction stops at it
+    # T-261: removed rows stay in the table (audit), so add/remove loops are bounded too: all rows incl. removed <= this x the cap.
+    tender_requirement_rows_backstop_multiplier: int = Field(default=3, ge=1)
     tender_max_live_packs: int = Field(default=200, ge=1)  # per tenant
     tender_max_live_ai_tasks: int = Field(default=3, ge=1)  # queued or running ai_tasks per tenant
     tender_heavy_reads_per_minute: int = Field(default=60, ge=1)  # per tenant, per route: evidence search, coverage, export, export-check

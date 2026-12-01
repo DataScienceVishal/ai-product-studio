@@ -182,6 +182,22 @@ describe("checklist", () => {
     expect(await screen.findByText(/\(section 2\)/)).toBeTruthy();
   });
 
+  it("shows a pack-level note when the last extraction hit the cap, and not otherwise (T-261)", async () => {
+    at(`/checklist?id=${PID}`);
+    const task = (code: string | null) => ({ id: "t1", kind: "extract", status: "done", error_code: code, attempts: 1 });
+    const table = (code: string | null) => ({ ...list([req(), req({ id: "33333333-3333-4333-8333-333333333333", seq: 2, status: "removed" })]),
+      [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "review" }), tasks: [task(code)] } });
+    serve(table("cap_reached"));
+    const first = render(<ChecklistPage />);
+    expect(await screen.findByText(/The checklist is full \(1 item\), so some items found in the tender were not added/)).toBeTruthy();
+    first.unmount();
+    serve(table(null));
+    render(<ChecklistPage />);
+    await screen.findAllByText(/Describe your quality system/);
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText(/The checklist is full/)).toBeNull();
+  });
+
   it("edits the text and word limit", async () => {
     at(`/checklist?id=${PID}`);
     serve({ ...list([req()]), [`PATCH /api/requirements/${RID}`]: (init) => {

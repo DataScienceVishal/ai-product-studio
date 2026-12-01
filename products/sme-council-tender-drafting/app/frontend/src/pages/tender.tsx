@@ -404,6 +404,10 @@ export function ChecklistPage() {
   return UUID.test(id) ? <ChecklistPageView id={id} /> : <NoId what="Checklist" />;
 }
 
+/** Pack-level note when the last extraction dropped items because the checklist was full (T-261). */
+export const capNoticeText = (n: number) =>
+  `The checklist is full (${n} item${n === 1 ? "" : "s"}), so some items found in the tender were not added. Remove items you don't need and run extraction again.`;
+
 function ChecklistPageView({ id }: { id: string }) {
   const list = useLoad(() => api<{ requirements: Req[] }>(`/api/packs/${id}/requirements`), [id]);
   const { status, refresh } = usePackStatus(id, () => list.reload());
@@ -434,11 +438,14 @@ function ChecklistPageView({ id }: { id: string }) {
     } catch (err) { setProblem(errorText(err)); }
   };
   const flagged = rows.filter((r) => r.flags.length > 0).length;
+  const lastExtract = status && !isBusy(status) ? status.tasks.find((t) => t.kind === "extract") : undefined;
+  const full = lastExtract?.status === "done" && lastExtract.error_code === "cap_reached";
 
   return (
     <div className="space-y-6">
       <Title back={{ to: `/pack?id=${id}`, label: "Back to the pack" }}>Checklist</Title>
       <ProgressLine status={status} />
+      {full && <Alert kind="info">{capNoticeText(rows.filter((r) => r.status !== "removed").length)}</Alert>}
       {list.error && <Alert>{list.error}</Alert>}
       {problem && <Alert>{problem}</Alert>}
       {confirmed && <Alert kind="success">{confirmed}</Alert>}

@@ -381,11 +381,17 @@ def add_requirement(pack_id: uuid.UUID, request: Request, body: RequirementIn, m
     pack = _lock_pack(db, me.tenant.id, pack_id)
     if pack.status in ("signed", "exported"):
         raise AppError(409, "pack_locked", "This pack is already signed off.")
+    st = request.app.state.settings
     if db.scalar(select(func.count()).select_from(Requirement).where(
             Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id, Requirement.status != "removed")) \
-            >= request.app.state.settings.tender_max_requirements_per_pack:
+            >= st.tender_max_requirements_per_pack:
         db.rollback()
         raise AppError(409, "requirement_limit", "This pack has reached the limit on checklist items. Remove items you don't need.")
+    if db.scalar(select(func.count()).select_from(Requirement).where(
+            Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id)) \
+            >= st.tender_max_requirements_per_pack * st.tender_requirement_rows_backstop_multiplier:
+        db.rollback()
+        raise AppError(409, "requirement_limit", "This pack has too many checklist rows, counting removed ones. Edit or restore a removed item instead of adding a new one.")
     seq = (db.scalar(select(func.coalesce(func.max(Requirement.seq), 0)).where(
         Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id)) or 0) + 1
     r = Requirement(tenant_id=me.tenant.id, pack_id=pack_id, seq=seq, origin="user", status="proposed", edited_by=me.user.id,

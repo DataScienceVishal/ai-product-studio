@@ -1,5 +1,7 @@
 """T-253 (security L3): per-tenant volume caps and rate limits, plus the T-256 nits. No model calls: ScriptedFakeAI only.
 Every cap: under the cap is fine, at the cap is refused with a clear 4xx, another tenant is unaffected."""
+import uuid
+
 import pytest
 from sqlalchemy import select
 
@@ -221,3 +223,80 @@ def test_unremoving_a_requirement_respects_the_cap(client, other, app, monkeypat
     assert client.patch(f"/api/requirements/{first}", json={"status": "proposed"}).status_code == 200
     op = make_pack(other)   # other tenant unaffected
     assert other.post(f"/api/packs/{op}/requirements", json=req(1)).status_code == 201
+
+
+# ---------- T-261: pack-level cap note and the total-rows backstop ----------
+def _extract_task(db):
+    db.expire_all()
+    return db.scalar(select(AITask).where(AITask.kind == "extract").order_by(AITask.created_at.desc()))
+
+
+def test_cap_note_when_the_pack_is_already_full(client, app, db, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
+    pid = setup_pack(client)
+    for n in (1, 2):
+        assert client.post(f"/api/packs/{pid}/requirements", json=req(n)).status_code == 201
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    assert len(client.get(f"/api/packs/{pid}/requirements").json()["requirements"]) == 2   # nothing added
+    task = _extract_task(db)
+    assert task.status == "done" and task.error_code == "cap_reached"
+    tasks = client.get(f"/api/packs/{pid}/status").json()["tasks"]
+    assert [t["error_code"] for t in tasks if t["kind"] == "extract"] == ["cap_reached"]
+
+
+def test_cap_note_when_extraction_is_partly_capped(client, app, db, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
+    pid = setup_pack(client)  # three questions
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    task = _extract_task(db)
+    assert task.status == "done" and task.error_code == "cap_reached"
+
+
+def test_normal_extraction_has_no_cap_note(client, app, db):
+    pid = setup_pack(client)
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    task = _extract_task(db)
+    assert task.status == "done" and task.error_code is None
+
+
+def test_rerun_after_making_room_clears_the_note(client, app, db, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
+    pid = setup_pack(client)
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    assert _extract_task(db).error_code == "cap_reached"
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 10)
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    task = _extract_task(db)
+    assert task.status == "done" and task.error_code is None
+
+
+def test_add_requirement_total_rows_backstop(client, other, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 1)
+    monkeypatch.setattr(app.state.settings, "tender_requirement_rows_backstop_multiplier", 3)
+    pid, pid2 = make_pack(client), make_pack(other)
+    for n in (1, 2, 3):  # add and remove: live count stays under the cap, total rows grow to 3 x cap
+        rid = client.post(f"/api/packs/{pid}/requirements", json=req(n)).json()["id"]
+        assert client.patch(f"/api/requirements/{rid}", json={"status": "removed"}).status_code == 200
+    r = client.post(f"/api/packs/{pid}/requirements", json=req(4))
+    assert r.status_code == 409 and r.json()["error"] == "requirement_limit" and "removed" in r.json()["message"]
+    assert other.post(f"/api/packs/{pid2}/requirements", json=req(1)).status_code == 201
+
+
+def test_extraction_respects_the_total_rows_backstop(client, app, db, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
+    monkeypatch.setattr(app.state.settings, "tender_requirement_rows_backstop_multiplier", 2)
+    pid = setup_pack(client)  # three questions in the document; total rows may reach 4
+    for n in (1, 2, 3):  # three removed rows; the backstop is 2 x 2 = 4 rows in all
+        rid = client.post(f"/api/packs/{pid}/requirements", json=req(n)).json()["id"]
+        assert client.patch(f"/api/requirements/{rid}", json={"status": "removed"}).status_code == 200
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    db.expire_all()
+    all_rows = list(db.scalars(select(Requirement).where(Requirement.pack_id == uuid.UUID(pid))))
+    assert len(all_rows) == 4 and len([r for r in all_rows if r.status != "removed"]) == 1   # 3 removed + 1 fresh = the backstop
+    assert _extract_task(db).error_code == "cap_reached"

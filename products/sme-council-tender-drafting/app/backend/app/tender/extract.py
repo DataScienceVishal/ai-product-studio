@@ -24,6 +24,8 @@ from ..tender_models import AITask, DocumentPage, Requirement, SourceDocument, T
 from . import runner
 from .llm import AppBudget, TaskSpec, run_task
 
+CAP_REACHED = "cap_reached"  # AITask.error_code on a succeeded extract: items were dropped by the pack cap (T-261)
+
 log = logging.getLogger("app.tender.extract")
 
 CHUNK_PAGES = 5      # pages per chunk (about 6k tokens)
@@ -444,11 +446,16 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
             if merge_items([it], mine):
                 fresh.append((doc_id, it, pages))
         # Cap per pack (T-253 L3): stop at the cap and say so on the rows, instead of failing the whole task.
-        room = max(0, _settings.tender_max_requirements_per_pack - sum(1 for e in existing if e["status"] != "removed"))
+        live_rows = sum(1 for e in existing if e["status"] != "removed")
+        room = max(0, min(_settings.tender_max_requirements_per_pack - live_rows,
+                          _settings.tender_max_requirements_per_pack * _settings.tender_requirement_rows_backstop_multiplier
+                          - len(existing)))  # removed rows still count toward the backstop (T-261)
         capped = len(fresh) > room
         if capped:
             log.warning("extraction stopped at the requirement cap", extra={"pack_id": str(task.pack_id), "dropped": len(fresh) - room})
             fresh = fresh[:room]
+            # Pack-level note for the user (T-261): the task stays "done"; the runner keeps this code on success.
+            db.execute(update(AITask).where(*runner._owned(task)).values(error_code=CAP_REACHED))
         for n, (doc_id, it, pages) in enumerate(fresh, 1):
             verified, flags = check_item(it, pages)
             if len(it["text"]) > REQUIREMENT_TEXT_MAX:

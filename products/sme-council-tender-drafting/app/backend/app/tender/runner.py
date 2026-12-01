@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.orm import sessionmaker
 
 from ..errors import AppError
@@ -89,6 +89,8 @@ def extend_lease(sessions: sessionmaker, task: AITask, lease: timedelta) -> None
 
 
 def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int) -> bool:
+    if status == "done" and code is None:  # a handler may leave the informational note `cap_reached` (T-261); keep only that
+        code = case((AITask.error_code == "cap_reached", "cap_reached"), else_=None)
     with sessions() as db:
         result = db.execute(update(AITask).where(*_owned(task))
                             .values(status=status, error_code=code, lease_until=None,
