@@ -41,7 +41,7 @@ def run_probe(p: dict, passages: dict[int, str], ruleset: str) -> list[str]:
         res = cc.apply_rules(claim, [item], passages, set())
     finally:
         cc.added_purpose_missing = orig
-    return [str(c.reason) for c in res if c.verdict != "supported"]
+    return [str(c.reason) for c in res if cc.blocking([c])]
 
 
 def score(probes: list[dict], passages: dict[int, str], ruleset: str) -> dict:
