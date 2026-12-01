@@ -1280,8 +1280,9 @@ _COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|
                             r"uniquely|unique|only|offers?|offered|offering|cover|covers|covered|coverage|provid(?:e|es|ed|ing)|"
                             r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|round[- ]the[- ]clock|24/7)\b"
                             r"|\bno\s+(?:[\w'-]+\s+){0,2}(?:fees?|charges?|costs?|surcharges?|premium)\b"
-                            r"|\bwithout\s+(?:any\s+)?(?:fees?|charges?|costs?|surcharges?)\b|\bwaive[sd]?\b|\bnil\s+(?:cost|charge|fee)\b"
-                            r"|\bat\s+all\s+times\b|\bany\s*time\b|\ball\s+(?:sites|cases|hours)\b)")
+                            r"|\bwithout\s+(?:any\s+)?(?:fees?|charges?|costs?|surcharges?)\b|\bwaiv(?:e[sd]?|ing|ers?)\b|\bnil\s+(?:cost|charge|fee)\b"
+                            r"|\bat\s+all\s+times\b|\bany\s*time\b|\ball\s+(?:sites|cases|hours)\b"
+                            r"|\baround\s+the\s+clock\b|\ball\s+year\s+round\b|\bon\s+all\s+(?:[\w'-]+\s+){0,2}sites\b)")
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
 # heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
@@ -1296,7 +1297,18 @@ _VL_NUM = (r"(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten
              r"fifty|sixty|ninety|hundred|half|single)")
 _HEAD_VERBLESS = re.compile(r"(?i)\b(?:freeze|frozen|rates?|credits?|penalt(?:y|ies)|cancell?ations?|refunds?|discounts?|rebates?|emergency|"
                             r"weekends?|bank\s+holidays?|call-?outs?|neutral|24/7|sla)\b|\b" + _VL_NUM +
-                            r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b")
+                            r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b"
+                            r"|\b(?:uplift|increases?|rises?)\s+(?:none|nil)\b|\bno\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)\b"
+                            r"|\b(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)\b")
+# T-271b: STRONG verbless terms only (no weak heading nouns), used where main never looked: text inside brackets, the last segment after a
+# separator, and a later uncovered run. Honest headings with list words still block exactly as on main (fail closed).
+_VL_CORE = (r"(?i)\b(?:freeze|frozen|penalt(?:y|ies)|cancell?ations?|refunds?|call-?outs?|24/7|sla|surcharges?|priority|zero|"
+            r"next\s+(?:working\s+)?days?|fixed\s+(?:pric\w*|rates?|fees?|costs?)|pric(?:e|es|ing)\s+(?:lock\w*|cap\w*|match\w*|promise\w*|guarantee\w*)|"
+            r"lock(?:ed)?\s+in|(?:uplift|increases?|rises?)\s+(?:none|nil)|no\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)|"
+            r"(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)|(?:rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|"
+            r"protected|stable|static))\b|\b" + _VL_NUM)
+_VL_STRONG = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b")
+_VL_STRONG_IN = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:hour|minute|min|day|hr)s?\b")   # inside brackets "(10 weeks to go-live)" is a timeline
 _CLAUSE_TOK = re.compile(r"[^\W_][\w'&\u2010\u2011-]*|;|\n|(?<=\s)[-\u2013\u2014](?=\s)|:|[()]")
 _BOUNDARY = ("\n", ":")
 
@@ -1323,16 +1335,26 @@ def _heading_prefix(toks: list[tuple[str, int, int]], covered: list[tuple[int, i
     return not _HEAD_COMMIT.search(nw(inside))
 
 
-def _outside_brackets(seg: list[tuple[str, int, int]]) -> str:
-    """The words of a segment that sit outside parentheses ("Mobilisation plan (10 weeks to go-live)" holds no commitment word outside)."""
+def _bracket_words(seg: list[tuple[str, int, int]], want_inside: bool) -> str:
+    """The words of a segment outside (or inside) parentheses ("Mobilisation plan (10 weeks to go-live)" holds no commitment word outside)."""
     depth, out = 0, []
     for w, _, _ in seg:
         depth += w == "("
         if w == ")":
             depth = max(0, depth - 1)
-        elif w != "(" and not depth:
+        elif w != "(" and bool(depth) == want_inside:
             out.append(w)
     return " ".join(out)
+
+
+def _outside_brackets(seg: list[tuple[str, int, int]]) -> str:
+    return _bracket_words(seg, False)
+
+
+def _strong_hit(seg: list[tuple[str, int, int]]) -> bool:
+    """T-271b: a strong verbless commitment anywhere in the segment; bracket text counts for short time units only."""
+    out = _bracket_words(seg, False)
+    return bool(_VL_STRONG.search(out) or _VL_STRONG_IN.search(out) or _VL_STRONG_IN.search(_bracket_words(seg, True)))
 
 
 def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
@@ -1355,13 +1377,16 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         while k < len(toks) and toks[k][0] not in _BOUNDARY and not re.fullmatch(r"[-\u2013\u2014]", toks[k][0]):
             k += 1
         if k >= len(toks):
+            tail = toks[i:]   # T-271b: the last segment, after a ' - ', ':' or newline ("<claimed> [E-1] - price freeze.")
+            if i > 0 and tail and not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in tail) and _strong_hit(tail):
+                return " ".join(draft[tail[0][1]:tail[-1][2]].split())
             break
         seg = toks[i:k]
         line_start = i == 0 or toks[i - 1][0] == "\n" or (re.fullmatch(r"[-\u2013\u2014]", toks[i - 1][0]) and (i == 1 or toks[i - 2][0] == "\n"))
         # a segment right after a heading's own ' - ' / ':' separator continues that heading ("Case study 1 - Eastvale Borough Council (...)")
         gated = bool(seg) and (line_start or (prev_dropped and toks[k - 1 if not seg else i - 1][0] != "\n"))
         if gated and not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in seg) \
-                and _HEAD_VERBLESS.search(_outside_brackets(seg)):
+                and (_HEAD_VERBLESS.search(_outside_brackets(seg)) or _strong_hit(seg)):
             return " ".join(draft[seg[0][1]:seg[-1][2]].split())   # T-268: a verbless commitment line, wherever it sits
         if gated and _heading_prefix(seg, covered):
             drop.update(range(i, k))
@@ -1387,10 +1412,11 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         raw = draft[run[0][0]:run[-1][1]]   # includes the stop words, so _COMMIT_CLAUSE sees "within", "every", "will", "no extra", "at no"
         # T-270 (S6): "Within Eastvale ..." is a location phrase, not a time commitment ("within one hour", "within the hour", "within 2 hours")
         m_in = re.match(r"\s*within\s+([A-Z][\w'-]*)", raw, re.I) if n == 0 else None
-        raw_chk = raw[m_in.end(1):] if m_in and m_in.group(1)[0].isupper() and not re.fullmatch(rf"(?i:the|an?|{_VL_NUM})", m_in.group(1)) else raw
+        raw_chk = raw[m_in.end(1):] if m_in and m_in.group(1)[0].isupper() and not re.fullmatch(rf"(?i:the|an?|{_VL_NUM}|hours?|minutes?|days?|weeks?|months?|years?|all|each|any|no|per|next|same)", m_in.group(1).split("-")[0]) \
+            and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 
