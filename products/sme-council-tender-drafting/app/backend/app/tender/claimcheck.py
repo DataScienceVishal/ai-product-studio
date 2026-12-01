@@ -1388,6 +1388,9 @@ def _post_cite_tail(draft: str, a: int, b: int, toks: list[tuple[str, int, int]]
     starts = [t[1] for t in toks]
     ends = [a + m.end() for m in _cite.CITE.finditer(draft[a:b])]
     done: set[int] = set()
+    # T-280: last_j / last_k / last_nested describe ONLY the latest group examined, not a stack. That is enough because groups chained after
+    # a cite are contiguous (each starts where the previous one ended) and every group the skip rule drops is contained in the text of the
+    # group examined just before it, so the latest group is always the one whose extent can contain the next opener.
     last_j, last_k, last_nested = -1, -1, False   # the most recent group examined: opener index, end index, started inside another group
     for c in ends:
         j = bisect.bisect_left(starts, c)
@@ -1395,6 +1398,12 @@ def _post_cite_tail(draft: str, a: int, b: int, toks: list[tuple[str, int, int]]
             kind = toks[j][0]
             inside = j < last_k
             if inside and (kind == toks[last_j][0] or last_nested):
+                # T-280: the skip is safe only while two invariants hold. (1) Containment: the already-examined group (last_j..last_k) always
+                # contains the skipped one, so its words were tested already (a same-kind "(" ends at its matching ")", a nested ";" group ends
+                # at the next ";" at depth <= 0, an unclosed group runs to the end as the enclosing one does). (2) The skipped group would be
+                # tested with _VL_STRONG_IN (kind "("), which lacks "week|month|year"; _HEAD_VERBLESS is tested on every group and carries
+                # "<number> (hour|minute|min|day|week|month|year|hr)s?", so every unit in _VL_STRONG is covered there. If you edit one unit
+                # list, edit the other (tests/test_tender_claimcheck_t280.py fails otherwise).
                 break   # already part of an examined group's text
             k, depth = j + 1, 1 if kind == "(" else 0
             while k < len(toks):
