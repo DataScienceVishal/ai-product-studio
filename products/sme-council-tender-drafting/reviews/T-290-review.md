@@ -116,3 +116,70 @@ Either way, add deterministic regression cases: `"x\n12)" + " "*63 + "The Halver
 - Performance: the main S28 shapes are now linear and fast. The adversarial fallback is still quadratic (S1).
 - Maintainability: names and comments are clear and match the file's style and line length. The tests check behaviour
   against the old implementation, which is the right approach, but the fuzz misses the edge case.
+
+## Re-review (12a8f7f3)
+
+**Verdict: PASS.** C1 and S1 are fixed. The new `_starts_unit_at` gives the same result as the old `_starts_unit` on
+every input I could build, and it runs in linear time. There are two test-only follow-ups (R1, R2). Neither blocks the
+merge.
+
+### Equivalence argument (checked)
+
+- **Character set.** Every character a `_UNIT_END` match can hold is in `_UNIT_CH`:
+  - the anchors `.`, `!`, `?` and `\n` (`\n` is in `\s`)
+  - `[\s"'(]`, `[-*•]`, `\d`, `[.)]` and `\s`
+
+  Both patterns are `str` patterns with the same default flags, so `\s` and `\d` mean the same in each. I checked this
+  over the whole BMP: no character that `_UNIT_END` can consume is missing from `_UNIT_CH`, and `\s` agrees.
+- **Old match found by new search.** Any match in `s[:pos]` ends at `pos`, or at `pos-1` when `$` matches before a
+  final `\n`, which is itself in the run. All of its characters are in `_UNIT_CH`, so it starts at or after the start
+  `j` of the maximal run. `search(s, j, pos)` therefore finds it.
+- **`^` when `j > 0`.** Without MULTILINE, `^` matches only at the real start of `s`, not at `pos`. So a run that
+  begins after a letter cannot match through `^`, just as in the old code. When `j == 0`, `search(s, 0, pos)` behaves
+  exactly like `search(s[:pos])`.
+- **`$` with `endpos`.** The search treats the string as `pos` characters long, so `$`, and `$` before a trailing
+  `\n`, behave as they do on the slice.
+- **New match found by old search.** Every match of `search(s, j, pos)` is also a match in `s[:pos]`.
+- **Linear time.** Consecutive word starts in each loop are separated by letters, which are not in `_UNIT_CH`. So the
+  runs walked back over never overlap, and each loop does O(n) work in total.
+
+### Evidence
+
+```
+$ /tmp/claude-0/venv/bin/python -m pytest -q -p no:warnings tests/test_tender_claimcheck_t290.py tests/test_tender_claimcheck_t286.py
+..........................                                               [100%]   (26 passed)
+
+# Mutation: claimcheck.py swapped in from each revision, then restored (git status clean)
+== main:      FAILED all 5 ...names_in_linear_on_long_title_case[span0..span4]
+              (plus the _starts_unit_at tests, which fail with AttributeError because main has no _starts_unit_at)
+== 3df095d4:  FAILED test_s28_same_names_as_before[Our team:\n12)...The Halverton depot]
+              FAILED test_s28_same_names_as_before[x\n3)\t...Tesco]
+              FAILED test_s28_starts_unit_at_long_runs[x\n12)...]  and  [x\n3)\t...]
+              (span4, the new S1 timing case, PASSES on 3df095d4: see R1)
+
+# Reviewer probe (scratchpad script, product code untouched)
+chars consumable but not in _UNIT_CH: []
+\s agrees: True
+exhaustive len<=5 cases: 11886625 mismatches: 0
+    (alphabet: a . ! \n space \t NBSP U+3000 " ' ( ) - * bullet 1 Arabic-Indic-3 ,  -- every pos)
+random every-pos + names_in: ok   (3,000 strings up to 120 tokens, incl. 63-blank runs, "\n12)", "12.")
+S1 blanks  105000 chars  0.025 s   (3df095d4: 1.33 s)
+digits run 106500 chars  0.027 s
+punct run  117000 chars  0.028 s
+S28        100000 chars  0.025 s
+```
+
+### Follow-ups (test-only, not blocking)
+
+- **R1. The S1 timing case does not catch S1** (`tests/test_tender_claimcheck_t290.py`, the 5th timing span). Its
+  words are `"W" + "abcdefghij"[i % 10] + "abcdefghij"[i // 10 % 10] + "x"`, which gives only 100 distinct words. After
+  the first 100, the `seen` set skips each word before `_starts_unit_at` runs. So the case passes on 3df095d4, which
+  has the quadratic fallback. To fix it, make all 1,500 words distinct, for example with three letters as in this
+  review's probe (`"Q" + a + b + c`, 1,500 combinations of `string.ascii_lowercase`), and keep the 64 or more blanks
+  plus a lowercase separator before each word.
+- **R2. The handover says more than the commit does.** The coordinator's message says the random check "covers every
+  pos (tabs, NBSP and '!' added)". At 12a8f7f3, `test_s28_starts_unit_at_matches_full_prefix` still steps `pos` by 7,
+  and its alphabet has no tab, NBSP or `!`. `test_s28_same_names_as_before_random` is also unchanged. The new
+  parametrised `test_s28_starts_unit_at_long_runs` covers the C1 shapes, and the exhaustive probe above covers the
+  rest, so correctness is not in doubt. Still, either make the described change (`range(len(s) + 1)` and add `"\t"`,
+  `" "` and `"!"` to `chars`) or correct the record.
