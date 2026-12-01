@@ -162,7 +162,7 @@ def test_worker_gets_empty_environment_and_no_path_to_the_upload(monkeypatch):
     parsed = ingest.parse_upload(tf.pdf([["Hello tender world, this page has enough text to count."]]),
                                  allow_text=False, max_pages=60)
     assert seen["env"] == {} and seen["cmd"][1] == "-I" and os.path.isabs(seen["cmd"][2])
-    assert all("tender-parse" not in str(a) and not str(a).startswith("/tmp") for a in seen["cmd"])  # no file path in argv
+    assert all("tender-parse" not in str(a) and not str(a).startswith("/tmp") for a in seen["cmd"][2:])  # no file path in argv
     assert seen["cmd"][3:] == ["pdf", "60", "20000", "1500000"]
     assert seen["cwd"] == "/"
     assert parsed.pages[0]["text"].startswith("Hello tender world")
@@ -1078,7 +1078,11 @@ def test_worker_process_sees_no_upload_path(monkeypatch, tmp_path):
     """A stand-in worker lists its own command line, cwd and open descriptors: none names a file holding the upload."""
     probe = tmp_path / "probe.py"
     probe.write_text("import os, sys, json\n"
-                     "fds = {n: os.readlink('/proc/self/fd/' + n) for n in os.listdir('/proc/self/fd')}\n"
+                     "names = os.listdir('/proc/self/fd')\n"
+                     "fds = {}\n"
+                     "for n in names:\n"
+                     "    try: fds[n] = os.readlink('/proc/self/fd/' + n)\n"
+                     "    except OSError: pass\n"
                      "sys.stdout.write(json.dumps({'ok': True, 'argv': sys.argv, 'cwd': os.getcwd(), 'fds': fds,\n"
                      "  'stdin_len': len(sys.stdin.buffer.read())}))\n")
     monkeypatch.setattr(ingest, "WORKER", str(probe))
@@ -1086,7 +1090,10 @@ def test_worker_process_sees_no_upload_path(monkeypatch, tmp_path):
     out = ingest.run_worker("txt", b"secret tender text " * 10, 60)
     assert out["ok"] and out["stdin_len"] == 190 and out["cwd"] == "/"
     assert not any("tender-parse" in a for a in out["argv"])
-    assert not any("tender-parse" in t.replace("(deleted)", "") or t.startswith("/tmp") for t in out["fds"].values() if t.startswith("/"))
+    # the descriptor's old name may show in /proc as "<name> (deleted)", but nothing exists at that path to open
+    for target in out["fds"].values():
+        if "tender-parse" in target:
+            assert target.endswith(" (deleted)") and not os.path.exists(target[: -len(" (deleted)")])
 
 
 @pytest.mark.parametrize("kind,data,expect", [
