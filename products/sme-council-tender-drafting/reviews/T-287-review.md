@@ -140,3 +140,27 @@ The change is deterministic and local, with no new I/O or endpoints, so it adds 
 - **N3. A digit in any label cancels the weak rule.** `Cyber Essentials | 2024 | No` is no longer a credential row, so "We hold Cyber Essentials" passes. Add a strict xfail to record it.
 - **N4. Two-word Title-Case openers are read as names.** "Last Year, QMS-07" and "Following Review, QMS-07" flag, because two-word comma glue counts. This is rare in well-formed prose; record it in a test.
 - **N5.** S3, S5 and S6 from the first round are still open (the builder deferred them). Track them on the board.
+
+---
+
+## Re-review (2dd3bb6b)
+
+**Verdict: PASS**
+
+### Evidence
+- `pytest -n auto -p no:cacheprovider tests/ -k claimcheck`: **2856 passed, 11 xfailed in 76 s**. There are no failures.
+- **R2:** fixed. The unreachable old body of `negating_cell` is gone.
+- **R1:** fixed.
+  - The weak-cell gate now uses `_CODE` or `_CRED_NOUN` instead of `_NAMEISH`. Both of my R1 examples now pass: `ISO 9001 | Scope Exclusions | None` and `HSE Prohibition Notices | None`.
+  - I called `negating_cell` directly on the other three probes and it returns False for each. Through `apply_rules` they are flagged by the existing name check, because the one-line row lacks words like "Fire Marshal". That rule predates this branch and is out of scope here.
+- **S27 not reopened.** These still flag:
+  - "We hold Cyber Essentials" citing `Cyber Essentials | Not held | No`, and citing `Cyber Essentials | No`;
+  - `CHAS | No`, `SafeContractor | No`, `ISO 9001 | No`, `Asbestos Licence | No`, `Waste Carrier Registration | N/A`, `Living Wage scheme | No`;
+  - progress cells against "hold" or "certified" claims.
+- **S26:** unchanged. The possessive, bracket and multi-word/company comma glue still flag, and none of the one-word openers flags.
+- All of my first-round and second-round honest probes return `supported`, apart from the name-check cases noted above.
+
+### Non-blocking (carry to the board)
+- **N1 to N5 from the previous round still stand.** These are the `_FORWARD` breadth issue ("renewed annually"), "have" not counting as possession against a Pending cell, a digit label cancelling the weak rule, two-word Title-Case openers, and S3, S5 and S6.
+- **N6. Credentials missing from `_CODE` or `_CRED_NOUN` fail open, the same as on main.** Examples are `Investors in People Gold | No` and `Public Liability Insurance | None`. Consider adding "insurance" and "cover" to the noun list.
+- **N7. A broad noun can still pass the credential gate.** "Scheme" lets `Scheme Breaches | None` flag "We have a Scheme of Delegation in place". This is contrived and low-risk, but worth one honest test.
