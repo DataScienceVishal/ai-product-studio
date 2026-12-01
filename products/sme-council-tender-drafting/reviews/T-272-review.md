@@ -100,3 +100,37 @@ closes the T-267 review finding about a shared temp directory."
   500. `with _open_input(...)` closes the file on every path, and the inode is freed when the worker exits.
 - Label: `page_label` is a new key, so existing consumers are unaffected. The renamed export header ("Page or section")
   and the "section 1" cell text are intended visible changes, and the test is updated.
+
+## Re-review (93f807b7)
+
+Verdict: PASS
+
+Scope: `git diff 5996fab8..93f807b7`. This adds `make_undumpable()` in `parse_worker.py`, called first inside `main`'s
+try block, so a refusal becomes `parse_failed`. It also updates the SECURITY.md and DESIGN.md wording and adds two tests.
+
+**C1 is closed.**
+- **Two concurrent parses, with the uid switch.** I ran the probe as root. The victim imports the real
+  `parse_worker.make_undumpable`, reads its stdin and holds it. The attacker runs as the same uid 10002. Both
+  `/proc/<B>/mem` and `/proc/<B>/fd/0` gave **EACCES**. Before the fix, the attacker read the memory and found the upload.
+- **Two concurrent parses, default mode.** I repeated the probe with the app running as uid 10001 under
+  `setpriv --reuid=10001` and no uid switch. Both `/proc/<B>/mem` and `/proc/<B>/fd/0` gave **EACCES**.
+- **Real parses still work.** Under `setpriv --bounding-set=-all,+setuid,+setgid --inh-caps=-all` with
+  `PARSE_WORKER_UID=10002`, txt, pdf and docx all parse ok through `run_worker`, so prctl works under the reduced caps.
+- **The docs now match the behaviour.** The new SECURITY.md:1165 text says what is and is not closed, and it keeps
+  the app's own `/proc` as the known L4 exposure in default mode. The SECURITY.md:1163 and DESIGN.md:85-86 wording is
+  fixed, and the `page_mode` list now includes `text_block`.
+
+**Full backend suite** on head `93f807b78485756d5c849bd52b42b6f7429b755d`, using the same command as above with the
+model keys unset: **3522 passed, 1 skipped (`test_spa.py:166`), 8 xfailed, 0 failed** in 524 s. That matches the builder.
+
+**Do the new tests fail without the fix?** I checked in a worktree of 93f807b7:
+- With the `make_undumpable()` call removed from `main`, `test_worker_main_calls_make_undumpable_first_and_fails_closed`
+  **fails**, as it should.
+- With `make_undumpable()` turned into a no-op, `test_worker_is_not_dumpable_while_it_reads_the_upload` **still
+  passes** here. The suite runs as root, and `/proc/self` is root-owned for a root process whether or not it is
+  dumpable, so the `maps_owner == 0` assertion means nothing when the tests run as root. It does mean something as a
+  non-root user, as in CI. Not blocking, because the call-order test and my real-process probe cover the fix.
+
+Suggestions (not blocking):
+- In the probe test, assert `ctypes.CDLL(None).prctl(3, 0, 0, 0, 0) == 0` (`PR_GET_DUMPABLE`), which holds for any uid.
+- Remove the unused `dump`, `ppid_mem` and `self_mem` lines from the probe script.
