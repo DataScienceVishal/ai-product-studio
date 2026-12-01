@@ -1302,19 +1302,21 @@ _HEAD_VERBLESS = re.compile(r"(?i)\b(?:freeze|frozen|rates?|credits?|penalt(?:y|
                             r"|\b(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)\b")
 # T-271b: STRONG verbless terms only (no weak heading nouns), used where main never looked: text inside brackets, the last segment after a
 # separator, and a later uncovered run. Honest headings with list words still block exactly as on main (fail closed).
+# T-273: one list of "state" words that make a commercial label a commitment ("fees frozen", "Fees: frozen"); shared by _VL_CORE and _LV_VALUE
+_VL_STATE = r"(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|protected|stable|static)"
 _VL_CORE = (r"(?i)\b(?:freeze|frozen|penalt(?:y|ies)|cancell?ations?|refunds?|call-?outs?|24/7|sla|surcharges?|priority|zero|"
             # T-273: round-the-clock / around-the-clock / all-year-round and their hyphen or space variants (the commitment-clause list had them; this one did not)
-            r"(?:around|round)[\s\u2010\u2011-]+the[\s\u2010\u2011-]+clock|(?:all|every)[\s\u2010\u2011-]+year[\s\u2010\u2011-]+round|24[\s\u2010\u2011-]*[/-][\s\u2010\u2011-]*7|"
+            r"(?:around|round)[\s\u2010\u2011-]+the[\s\u2010\u2011-]+clock|(?:(?:all|every)[\s\u2010\u2011-]+)?year[\s\u2010\u2011-]+round|day[\s\u2010\u2011-]+and[\s\u2010\u2011-]+night|24\s*[/\u2010\u2011-]\s*7|"
             r"next\s+(?:working\s+)?days?|fixed\s+(?:pric\w*|rates?|fees?|costs?)|pric(?:e|es|ing)\s+(?:lock\w*|cap\w*|match\w*|promise\w*|guarantee\w*)|"
             r"lock(?:ed)?\s+in|(?:uplift|increases?|rises?)\s+(?:none|nil)|no\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)|"
-            r"(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)|(?:rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|"
-            r"protected|stable|static))\b|\b" + _VL_NUM)
+            r"(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)|(?:uplifts?|rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+" + _VL_STATE + r")\b|\b" + _VL_NUM)
 _VL_STRONG = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b")
 _VL_STRONG_IN = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:hour|minute|min|day|hr)s?\b")   # inside brackets "(10 weeks to go-live)" is a timeline
+# Precedence note: _VL_CORE is "(?:words)\\b|\\b<number>"; the unit suffix in _VL_STRONG applies only to the number branch, the words match alone.
 # T-273: a commercial label and its value on separate segments ("Uplift: none", "Fees\n---\nnil"): the value alone ("none", "nil", "no change")
 # is the commitment. Label list is commercial nouns only, so "Conflicts of interest: none" is not touched.
 _LV_LABEL = re.compile(r"(?i)\b(?:uplifts?|increases?|rises?|fees?|charges?|costs?|surcharges?|pric(?:e|es|ing)|rates?)\s*$")
-_LV_VALUE = re.compile(r"(?i)\s*(?:none|nil|nought|no\s+(?:change|uplift|increases?|rises?|fees?|charges?|costs?))\s*")
+_LV_VALUE = re.compile(r"(?i)\s*(?:" + _VL_STATE + r"|none|nil|nought|no\s+(?:change|uplift|increases?|rises?|fees?|charges?|costs?))\s*")
 
 
 def _label_value(prev: str, seg: list[tuple[str, int, int]]) -> bool:
