@@ -241,9 +241,24 @@ _STOP = _COMMON_FIRST | frozenset("is are was were be been have has had will can
                                   "your you us them he she his her".split())
 
 
+_UNIT_END = re.compile(r"(?:^|[.!?]|\n)[\s\"'(]*(?:[-*\u2022]\s+|\d+[.)]\s+)?$")
+_UNIT_CH = re.compile(r"[\s\"'()\d.!?*\u2022-]")   # every character a _UNIT_END match can hold
+
+
 def _starts_unit(before: str) -> bool:
     """The text before a word ends a sentence, or a line or a bullet: the word's capital is grammar, not a name (T-230)."""
-    return bool(re.search(r"(?:^|[.!?]|\n)[\s\"'(]*(?:[-*\u2022]\s+|\d+[.)]\s+)?$", before))
+    return bool(_UNIT_END.search(before))
+
+
+def _starts_unit_at(s: str, pos: int) -> bool:
+    """_starts_unit(s[:pos]) without copying or rescanning the prefix (T-290, review S28). A match only holds characters of
+    _UNIT_CH, so it lies inside the run of them that ends at pos; searching from the run's start is exact (^ still matches
+    only at the real start of s) and linear over a scan of every word, because the runs before different words do not
+    overlap."""
+    j = pos
+    while j and _UNIT_CH.match(s, j - 1):
+        j -= 1
+    return bool(_UNIT_END.search(s, j, pos))
 
 
 def names_in(span: str) -> list[str]:
@@ -251,22 +266,23 @@ def names_in(span: str) -> list[str]:
     "The") is not part of a name and is dropped from the front of a run that starts the span. Every other capitalised word
     that is not the first of a sentence and not a stop word is returned too, so a single-word name is checked."""
     s = strip_marks(span)
-    out = []
+    out, seen = [], set()                  # seen: every word of every name in out (T-290: no re-splitting per word)
     for m in _CAPS_RUN.finditer(s):
         words = m.group(0).split()
-        if _starts_unit(s[:m.start()]):
+        if _starts_unit_at(s, m.start()):
             while words and words[0].casefold() in _COMMON_FIRST:
                 words.pop(0)
         if words:
             out.append(" ".join(words))
+            seen.update(words)
     # one-word names and names split by a lowercase word ("Tesco", "University of Bristol"): every other capitalised word
     # that does not start a sentence and is not a stop word is checked on its own
     for m in re.finditer(r"\b[A-Z][A-Za-z]+\b", s):
-        before = s[:m.start()]
-        if _starts_unit(before) or m.group(0).casefold() in _STOP \
-                or any(m.group(0) in n.split() for n in out):
+        w = m.group(0)
+        if w in seen or w.casefold() in _STOP or _starts_unit_at(s, m.start()):
             continue
-        out.append(m.group(0))
+        out.append(w)
+        seen.add(w)
     return out
 
 
