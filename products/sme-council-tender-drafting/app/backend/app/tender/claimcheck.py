@@ -1278,17 +1278,17 @@ def _not_a_statement(draft: str, a: int, b: int) -> bool:
 # feeds the heading exemptions, which this widening must not tighten). Generic commitment, scope, exclusivity and superlative words.
 _COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|unlimited|complimentary|dedicated|same[- ]day|free\s+of\s+charge|"
                             r"uniquely|unique|only|offers?|offered|offering|cover|covers|covered|coverage|provid(?:e|es|ed|ing)|"
-                            r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|round[- ]the[- ]clock|24/7)\b"
+                            r"best|leading|fastest|cheapest|lowest|award[- ]winning|number\s+one|full|(?:around|round)[- ]the[- ]clock|24/7)\b"
                             r"|\bno\s+(?:[\w'-]+\s+){0,2}(?:fees?|charges?|costs?|surcharges?|premium)\b"
                             r"|\bwithout\s+(?:any\s+)?(?:fees?|charges?|costs?|surcharges?)\b|\bwaiv(?:e[sd]?|ing|ers?)\b|\bnil\s+(?:cost|charge|fee)\b"
                             r"|\bat\s+all\s+times\b|\bany\s*time\b|\ball\s+(?:sites|cases|hours)\b"
-                            r"|\baround\s+the\s+clock\b|\ball\s+year\s+round\b|\bon\s+all\s+(?:[\w'-]+\s+){0,2}sites\b)")
+                            r"|\b(?:around|round)[\s‐‑-]+the[\s‐‑-]+clock\b|\ball[\s‐‑-]+year[\s‐‑-]+round\b|\bon\s+all\s+(?:[\w'-]+\s+){0,2}sites\b)")
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
 # heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
 _HEAD_OK = frozenset("we our us you it its they their day week weeks month months year years will shall response when".split())
 _HEAD_COMMIT = re.compile(_COMMIT.pattern + r"|(?i:\b(?:unlimited|complimentary|dedicated|same[- ]day|uniquely|unique|only|best|leading|fastest|"
-                          r"cheapest|lowest|award[- ]winning|number\s+one|round[- ]the[- ]clock|24/7)\b)")
+                          r"cheapest|lowest|award[- ]winning|number\s+one|(?:around|round)[- ]the[- ]clock|all[- ]year[- ]round|24/7)\b)")
 # T-268: verbless heading-shaped lines that are commitments ("Price freeze for the contract term", "Weekend cover at standard rates",
 # "Two-hour emergency response", "Service credits for missed cleans", "Penalty-free cancellation", "one hour" after "Response time:").
 # Generic commitment nouns (price/rate/credit/cover/cancellation/response terms) and "<number> <time unit>". A line that hits this is an
@@ -1302,13 +1302,27 @@ _HEAD_VERBLESS = re.compile(r"(?i)\b(?:freeze|frozen|rates?|credits?|penalt(?:y|
                             r"|\b(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)\b")
 # T-271b: STRONG verbless terms only (no weak heading nouns), used where main never looked: text inside brackets, the last segment after a
 # separator, and a later uncovered run. Honest headings with list words still block exactly as on main (fail closed).
+# T-273: one list of "state" words that make a commercial label a commitment ("fees frozen", "Fees: frozen"); shared by _VL_CORE and _LV_VALUE
+_VL_STATE = r"(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|protected|stable|static)"
 _VL_CORE = (r"(?i)\b(?:freeze|frozen|penalt(?:y|ies)|cancell?ations?|refunds?|call-?outs?|24/7|sla|surcharges?|priority|zero|"
+            # T-273: round-the-clock / around-the-clock / all-year-round and their hyphen or space variants (the commitment-clause list had them; this one did not)
+            r"(?:around|round)[\s\u2010\u2011-]+the[\s\u2010\u2011-]+clock|(?:(?:all|every)[\s\u2010\u2011-]+)?year[\s\u2010\u2011-]+round|day[\s\u2010\u2011-]+and[\s\u2010\u2011-]+night|24\s*[/\u2010\u2011-]\s*7|"
             r"next\s+(?:working\s+)?days?|fixed\s+(?:pric\w*|rates?|fees?|costs?)|pric(?:e|es|ing)\s+(?:lock\w*|cap\w*|match\w*|promise\w*|guarantee\w*)|"
             r"lock(?:ed)?\s+in|(?:uplift|increases?|rises?)\s+(?:none|nil)|no\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)|"
-            r"(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)|(?:rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|"
-            r"protected|stable|static))\b|\b" + _VL_NUM)
+            r"(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)|(?:uplifts?|rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+" + _VL_STATE + r")\b|\b" + _VL_NUM)
 _VL_STRONG = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?\b")
 _VL_STRONG_IN = re.compile(_VL_CORE + r"[\s\u2010\u2011-]+(?:hour|minute|min|day|hr)s?\b")   # inside brackets "(10 weeks to go-live)" is a timeline
+# Precedence note: _VL_CORE is "(?:words)\\b|\\b<number>"; the unit suffix in _VL_STRONG applies only to the number branch, the words match alone.
+# T-273: a commercial label and its value on separate segments ("Uplift: none", "Fees\n---\nnil"): the value alone ("none", "nil", "no change")
+# is the commitment. Label list is commercial nouns only, so "Conflicts of interest: none" is not touched.
+_LV_LABEL = re.compile(r"(?i)\b(?:uplifts?|increases?|rises?|fees?|charges?|costs?|surcharges?|pric(?:e|es|ing)|rates?)\s*$")
+_LV_VALUE = re.compile(r"(?i)\s*(?:" + _VL_STATE + r"|none|nil|nought|no\s+(?:change|uplift|increases?|rises?|fees?|charges?|costs?))\s*")
+
+
+def _label_value(prev: str, seg: list[tuple[str, int, int]]) -> bool:
+    return bool(prev and _LV_LABEL.search(prev) and _LV_VALUE.fullmatch(_bracket_words(seg, False)))
+
+
 _CLAUSE_TOK = re.compile(r"[^\W_][\w'&\u2010\u2011-]*|;|\n|(?<=\s)[-\u2013\u2014](?=\s)|:|[()]")
 _BOUNDARY = ("\n", ":")
 
@@ -1371,20 +1385,24 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
     toks = [(m.group(0), a + m.start(), a + m.end()) for m in _CLAUSE_TOK.finditer(masked)]
     # heading segments: a line-initial segment ended by a newline, ' - ' or ':' that is heading-shaped (or already covered) is dropped
     drop: set[int] = set()
-    i, prev_dropped = 0, False
+    i, prev_dropped, prev_words = 0, False, ""
     while i < len(toks):
         k = i
         while k < len(toks) and toks[k][0] not in _BOUNDARY and not re.fullmatch(r"[-\u2013\u2014]", toks[k][0]):
             k += 1
         if k >= len(toks):
             tail = toks[i:]   # T-271b: the last segment, after a ' - ', ':' or newline ("<claimed> [E-1] - price freeze.")
-            if i > 0 and tail and not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in tail) and _strong_hit(tail):
+            # T-273: the tail also fails on weak commercial nouns ("[E-1]: weekend rates.") and on a label/value pair ("Fees: nil")
+            if i > 0 and tail and not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in tail) \
+                    and (_strong_hit(tail) or _HEAD_VERBLESS.search(_outside_brackets(tail)) or _label_value(prev_words, tail)):
                 return " ".join(draft[tail[0][1]:tail[-1][2]].split())
             break
         seg = toks[i:k]
         line_start = i == 0 or toks[i - 1][0] == "\n" or (re.fullmatch(r"[-\u2013\u2014]", toks[i - 1][0]) and (i == 1 or toks[i - 2][0] == "\n"))
         # a segment right after a heading's own ' - ' / ':' separator continues that heading ("Case study 1 - Eastvale Borough Council (...)")
         gated = bool(seg) and (line_start or (prev_dropped and toks[k - 1 if not seg else i - 1][0] != "\n"))
+        if not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in seg) and _label_value(prev_words, seg):
+            return " ".join(draft[seg[0][1]:seg[-1][2]].split())   # T-273: "Uplift: none" (label word need not be heading-shaped)
         if gated and not any(any(s <= t[1] and t[2] <= e for s, e in covered) for t in seg) \
                 and (_HEAD_VERBLESS.search(_outside_brackets(seg)) or _strong_hit(seg)):
             return " ".join(draft[seg[0][1]:seg[-1][2]].split())   # T-268: a verbless commitment line, wherever it sits
@@ -1393,6 +1411,8 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             prev_dropped = toks[k][0] != "\n"
         else:
             prev_dropped = False
+        if seg:
+            prev_words = _outside_brackets(seg)
         i = k + 1
     runs: list[list[tuple[int, int, str]]] = [[]]
     for j, (w, s0, e0) in enumerate(toks):
