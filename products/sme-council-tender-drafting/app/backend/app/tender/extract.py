@@ -455,14 +455,15 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
             log.warning("extraction stopped at the requirement cap", extra={"pack_id": str(task.pack_id), "dropped": len(fresh) - room})
             fresh = fresh[:room]
             # Pack-level note for the user (T-261): the task stays "done"; the runner keeps this code on success.
-            note = runner.BACKSTOP_REACHED if room_total < room_live else runner.CAP_REACHED  # which limit bound (T-281)
+            # On a tie both limits bind, but removing items frees no room, so the backstop wins (T-282).
+            note = runner.BACKSTOP_REACHED if room_total <= room_live else runner.CAP_REACHED  # which limit bound (T-281)
             db.execute(update(AITask).where(*runner._owned(task)).values(error_code=note))
         for n, (doc_id, it, pages) in enumerate(fresh, 1):
             verified, flags = check_item(it, pages)
             if len(it["text"]) > REQUIREMENT_TEXT_MAX:
                 flags.append("text_truncated")  # the stored question is shorter than the tender's: the reviewer should read the original
             if capped:
-                flags.append("cap_reached")  # more items were found than the pack may hold; the rest were not added
+                flags.append(note)  # same code as the pack note: cap_reached or backstop_reached; the rest were not added
             page = it["source_page"]
             if page not in pages and pages:  # clamp to the document so the cited page always exists
                 page = min(max(page, min(pages)), max(pages))
