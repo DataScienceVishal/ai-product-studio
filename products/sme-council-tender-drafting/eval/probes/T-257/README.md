@@ -26,3 +26,6 @@ Script check: every quote is a verbatim substring of its cited passage. Result: 
 
 ## Note
 Several unsupported quotes are the true passage text that contradicts the claim; others are on-topic but omit the altered figure. Not yet second-labelled. Do not tune rules against these probes; once used for tuning they are no longer held out.
+
+## Second labelling (2026-12-01, run 8a42)
+Validator labelled blind with labels stripped (second-label.md). Agreement 55/55. Scored set: 55 probes, 28 supported, 27 unsupported. Do not tune on this set.
