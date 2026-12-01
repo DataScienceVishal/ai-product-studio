@@ -198,3 +198,58 @@ and it is a common tender layout.
   They read as honest section titles, so this is acceptable, but note it.
 - Still open from round 1 on both trees: `Pricing (fixed for the term)`, `Cover (weekends included)`, `No uplift - `,
   `No price rises - `, `Inflation-proof pricing - `.
+
+## Round 3 (head f195a0b9)
+
+The delta is `git diff 4dd3bd2e..f195a0b9`. A line that contains ":" or a dash is now judged as one unit, using its uncovered
+words (`_uncovered_clause`, new block before the heading loop).
+
+**Round 3 verdict: CHANGES.** The round-2 blocker is fixed. The same split still hides a commitment when the label and its
+value sit on separate lines, which is the usual heading-plus-bullet layout. Those cases blocked on main and pass now.
+
+### Evidence
+
+- **Full suite** on the exact tree f195a0b9 (clean worktree, same venv, Postgres and command; model keys unset) gave
+  **2729 passed, 1 skipped, 2 xfailed, 0 failed** (344 s).
+- **Replay**: E4 seeded caught 40/40 in old, A and B, with unchecked non-seeded 0 in A and B. E2 rule-6 unchecked is A 37 and
+  B 40, and partial-clause flags are A 1 and B 2. Unchanged.
+- **Round-2 label:value probes now block:**
+  - `Rates: fixed for the term` (both before a newline and before " - "), `Rates: unchanged for the term`, `Rates: held`
+  - `Rates - fixed`, `Rates: fixed`, `Rates – fixed –`, `Rates — held`, `RATES: FIXED`, `Rates:fixed`
+  - `Rates: as tendered, fixed`, `Rates (all sites): fixed`
+  - `Weekend: included`, `Emergency: on call`, `Emergency - standby`, `Discounts: available`
+- **Newly blocked, not caught on main:** `Pricing: fixed for the term`, `Fees: capped`, `Charges: unchanged`, `Price: locked`,
+  `Cost: capped`.
+- **Honest headings still pass:**
+  - the finding-1 set
+  - `Section A: Emergency procedures - `, `Emergency procedures: `
+  - `Mobilisation plan: overview`, `Staffing: overview`, `Our approach: `
+- **ReDoS:** `apply_rules` at the 30k cap takes 0.08 s on `Rates: ` x4200 and on `a - ` x7500, and 0.002 s on ` :` x15000.
+  At 100k, `a - ` x25000 takes 0.28 s, which is linear. `Emergency\n` x3000 is 0.93 s, the known `names_in` cost, unchanged.
+
+### Critical issue (round 3)
+
+1. **A label on its own line followed by a value line or bullet passes.** In `claimcheck.py`, the new line-unit block resets
+   at every newline, and the heading loop judges each line on its own.
+   - **What happens:** a lone weak noun such as "Rates" or "Emergency" passes the weak tier because it has no other words.
+     The value line has no weak or strong word, so it passes too.
+   - **Probes, main vs branch:**
+     - `Rates\n- fixed for the term\n<claimed>`: BLOCK on main, pass on the branch
+     - `Rates\n* fixed for the term\n<claimed>`: BLOCK on main, pass on the branch
+     - `Rates:\nfixed for the term\n<claimed>`: BLOCK on main, pass on the branch
+     - `Rates\nfixed\n<claimed>` and `Rates\n- held\n<claimed>`: BLOCK on main, pass on the branch
+     - `Discounts\n- available on renewal\n<claimed>`: BLOCK on main, pass on the branch
+     - `Emergency\n- on call\n<claimed>`: BLOCK on main, pass on the branch
+     - `Weekend\n- included` and `## Rates\nFixed for the term.` still block
+     - `Pricing\n- fixed for the term` passes on both trees
+   - **Why it matters:** a heading followed by bullets is the most common layout for model drafts and user edits. An
+     unsupported price or availability commitment passes with no flag.
+   - **Fix:** when a gated segment or line is a lone weak noun, so that the rest is empty after `_VL_WEAK_ALL.sub`, do not
+     accept it. Judge it together with the next gated line or segment, after stripping bullet markers, by running
+     `_verbless_hit` on the joined words. If no next line exists, accept it. Add the probes above as tests that block, and keep
+     `Emergency\n- procedures` passing as the honest control. On the branch it passes now; on main it blocked.
+
+### Suggestions (round 3, not blocking)
+
+- `Pricing\n- fixed for the term`, `Uplift: none`, `Increases: none`, `Pricing: no increases`, `Fees: nil` and
+  `<claimed>; weekend rates.` pass on both trees. Fold them into the same follow-up.
