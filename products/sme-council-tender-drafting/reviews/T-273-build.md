@@ -42,3 +42,19 @@ a commitment such as "around the clock"; intended).
 - Weak nouns in the trailing segment now block ("... [E-1]: weekend rates.", "... [E-1] - service credits."). An honest tail such as
   "[E-1]: emergency procedures" now fails closed. This is the known finding-1 trade-off.
 - `_LV_LABEL` includes "rates" and "price": "Rates: none" blocks. Fails closed.
+
+## Review round 1 fixes (T-273-review.md, CHANGES)
+Code commit ccdff847, test hardening b238e00a; origin/main (T-275, 45ac112) merged in first.
+- C1: the `24` pattern is now `24\s*[/‐‑-]\s*7` (disjoint classes, linear). The other new regexes (around/round-the-clock,
+  year-round, day-and-night, `_LV_*`) have literal words between their separator classes or one class only, so no overlapping adjacent
+  quantifiers. Timing test: 29k hyphens, " -" x 14.5k, 29k U+2010, 29k spaces, best of 3, under 0.5 s (measured about 0.03 s; the old
+  pattern took 2.6 to 3.6 s). A single-run first version failed once under full-suite load (0.53 s), hence best-of-3.
+- C2: new shared `_VL_STATE` (fixed|frozen|held|locked|capped|unchanged|guaranteed|protected|stable|static) used by both `_VL_CORE`
+  and `_LV_VALUE`; `uplifts?` added to the `_VL_CORE` label list. Also `year[ -]round` (with or without all/every) and `day and night`.
+  Precedence comment added above `_LV_LABEL`.
+- Tests: `tests/test_tender_claimcheck_t273b.py` (456). Fail-before: with the previous claimcheck.py 291 failed, 165 passed; with the
+  fix all pass. Honest cases pass: "Conflicts of interest: none", "Subcontracting: none", "Increases in headcount: none",
+  "[E-1]: see Appendix B.", and a claim covering "Fees: nil" itself.
+- Still open (reviewer non-blocking): bracket and semicolon tails ("[E-1] (service credits).", "[E-1]; service credits.",
+  "[E-1] (fees: none).") and the `24-7-2026` reason wording.
+- Full backend suite on the final code tree (b238e00a, merged with main): **4557 passed, 1 skipped, 8 xfailed, 0 failed** (525 s).
