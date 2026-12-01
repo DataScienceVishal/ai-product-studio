@@ -95,3 +95,39 @@ small. The fallback question is covered in finding 2.
 Findings 1 and 2: remove the post-chown chmod, keep `_share_with_worker` failures inside the `parse_failed` path, and
 either fail closed with CAP_CHOWN documented (2a) or log the fallback and fix the docs (2b). Add one test for
 finding 1.
+
+## Re-review (5e9353e5)
+
+Verdict: PASS
+
+Reviewed `git diff 23f2caef..5e9353e5` (ingest.py, test_tender_ingest.py, SECURITY.md, DESIGN.md, Dockerfile comment,
+NEXT/build notes). HEAD verified as 5e9353e5cc9b341284fa18c23d14059c8fa05857.
+
+**Finding 1 (chmod after chown -> 500): resolved.** `_share_with_worker` no longer chmods the file after the chown; the
+dir chmod and the chown are both inside the try, and any OSError/ValueError/OverflowError returns False, which
+`run_worker` maps to `parse_failed` before the worker starts. The TemporaryDirectory still cleans up on the early return.
+Real-capability probe (as root, using `setpriv` to remove caps from the bounding set, calling `_share_with_worker`
+directly):
+- full caps: `share=True owner=10002 mode=0o600 dir=0o711`
+- no CAP_FOWNER, **old** ingest.py (23f2caef): `PermissionError ... os.chmod(path, 0o644)` (the original 500)
+- no CAP_FOWNER, **new** ingest.py: `share=True owner=10002 mode=0o600 dir=0o711`
+
+**Finding 2 (0644 fallback): resolved, option (a).** No 0644 anywhere in the code path. Probe without CAP_CHOWN:
+`share=False owner=0 mode=0o600`, with the operator log line naming CAP_CHOWN. SECURITY.md, DESIGN 4.1, the Dockerfile
+comment and the `worker_ids` docstring now say CAP_CHOWN is required and that the parse fails closed.
+
+**New test fails on the old code.** In a scratch copy with ingest.py from 23f2caef,
+`pytest tests/test_tender_ingest.py -k temp_upload` gives 1 failed, 2 passed:
+`test_temp_upload_fails_closed_when_chown_or_chmod_is_refused` fails (`{'ok': True} != {'ok': False, 'code': 'parse_failed'}`).
+Its second half (chown ok, chmod 0o600 refused) also catches the old code through the `mode == 0o600` assert.
+
+**Full backend suite at 5e9353e5** (Python 3.11 venv, local Postgres 16, AZURE_OPENAI_*, OPENAI_API_KEY and
+ANTHROPIC_API_KEY unset, `python -m pytest -o addopts= -q -p no:cacheprovider -rsx tests`):
+**2552 passed, 1 skipped, 2 xfailed, 0 failed** (524.87 s). Skip is test_spa.py:166 (frontend not built); xfails are
+the known t244/t246 claimcheck limits. +1 test against c4b62cab, as expected.
+
+No regressions found. Nits (no change needed before merge; carry to the deploy task):
+- SECURITY.md lists CAP_CHOWN under the "tiny launcher" advice, but the chown runs in the app process, not in the
+  launcher that execs the worker, so with a setpriv-style launcher the app itself needs CAP_CHOWN. Option 2(c) (pass an
+  open fd) removes the need entirely and also fixes finding 3; the deploy task should prefer it.
+- The fail-closed log line always names CAP_CHOWN, even when the cause is an invalid uid/gid (ValueError/OverflowError).
