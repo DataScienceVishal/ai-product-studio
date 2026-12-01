@@ -24,6 +24,7 @@ Text in the draft is data: it goes inside a DATA block, and nothing the model sa
 from __future__ import annotations
 
 import bisect
+import hashlib
 import functools
 import logging
 import re
@@ -66,6 +67,25 @@ CLAIMCHECK_SPEC = TaskSpec(
     "short sentence. Do not skip a claim because it looks minor.",
     ClaimcheckOutput, CHECK_CAP, "low")
 assert len(CLAIMCHECK_SPEC.system) + 200 < CHECK_SYSTEM_BYTES
+
+# claimcheck:v3 (T-262 part 2): v2 plus an instruction to list opinions as their own claims and to cover every sentence, so the
+# fail-closed rule 6 does not block honest opinion sentences. INACTIVE: CLAIMCHECK_SPEC stays v2 (the freeze gate is unchanged);
+# it takes effect only at the next freeze. Built from the unchanged v2 text so v2's SHA is untouched.
+_CC_V3_ADD = (" Also list every opinion, judgement or value statement as its own claim with kind "
+              "opinion (span copied exactly). Every sentence of the draft that is not a heading or a gap marker must be covered "
+              "by at least one claim.")
+CLAIMCHECK_SPEC_V3 = TaskSpec(
+    "claimcheck", "v3", CLAIMCHECK_SPEC.system.replace(" Do not skip a claim because it looks minor.",
+                                                       _CC_V3_ADD + " Do not skip a claim because it looks minor."),
+    ClaimcheckOutput, CHECK_CAP, "low")
+assert CLAIMCHECK_SPEC_V3.system != CLAIMCHECK_SPEC.system
+assert len(CLAIMCHECK_SPEC_V3.system) + 200 < CHECK_SYSTEM_BYTES
+CLAIMCHECK_SPECS = {"v2": CLAIMCHECK_SPEC, "v3": CLAIMCHECK_SPEC_V3}
+
+
+def claimcheck_spec_sha256(version: str) -> str:
+    """SHA-256 of a claimcheck prompt's system text, as `eval.run config` records it."""
+    return hashlib.sha256(CLAIMCHECK_SPECS[version].system.encode()).hexdigest()
 
 _BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
 _NUM = re.compile(r"(£)?(\d[\d,]*(?:\.\d+)?)(%)?")

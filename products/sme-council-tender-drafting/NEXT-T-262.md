@@ -23,3 +23,9 @@ R1 fixed in `_uncovered_clause`: stop words stay in the run as span positions (n
 Full backend suite on the exact tree: 2540 passed, 1 skipped, 2 xfailed, 0 failed.
 Replay (offline): E4 seeded 40/40 in A and B, unchecked non-seeded 0/0 (A flagged 49/130, B 31/130, same as before). E2 rule-6 unchecked A 37, B 40; partial-clause flags A 1, B 2 (unchanged: row 32 real partial coverage).
 Left: reviewer re-review, merge. Follow-up S1 (verbless heading-shaped commitments) as a new task.
+
+## Part 2 (run 90be)
+
+Branch p/sme-council-tender-drafting/T-262-part2. Added `claimcheck:v3` (sha prefix 070d1b53bb54) inactive; CLAIMCHECK_SPEC stays v2, freeze gate clean. v3 asks for opinion claims and sentence coverage.
+apply_rules needed a generic fix: an uncited opinion claim was always `unsupported` by rule 5, so v3 would not have unblocked honest drafts. Now a pure opinion (no fact tokens, no _COMMIT_CLAUSE in its span, no cite in its sentence) is verdict supported by rule; mixed sentences, hidden figures/codes/names still block (tests/test_tender_claimcheck_t262p2.py).
+Left: reviewer, then activate v3 only at the next freeze (needs a paid eval run, not done here). Verify: pytest tests/test_tender_claimcheck_t262p2.py.
