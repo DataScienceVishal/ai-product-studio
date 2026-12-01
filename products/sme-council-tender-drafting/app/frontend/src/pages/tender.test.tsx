@@ -167,6 +167,14 @@ describe("checklist", () => {
     await waitFor(() => expect(calls(m, `PATCH /api/requirements/${RID}`)).toBe(1));
   });
 
+  it("quotes a PDF requirement source as a page and a Word or text one as a section (T-274)", async () => {
+    at(`/checklist?id=${PID}`);
+    serve({ ...list([req({ source_page_label: "page" }), req({ id: "33333333-3333-4333-8333-333333333333", seq: 2, source_page: 5, source_page_label: "section" })]) });
+    render(<ChecklistPage />);
+    expect(await screen.findByText(/\(page 2\)/)).toBeTruthy();
+    expect(screen.getByText(/\(section 5\)/)).toBeTruthy();
+  });
+
   it("edits the text and word limit", async () => {
     at(`/checklist?id=${PID}`);
     serve({ ...list([req()]), [`PATCH /api/requirements/${RID}`]: (init) => {

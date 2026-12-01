@@ -178,6 +178,40 @@ def test_location_label_is_section_for_word_and_text_and_page_for_pdf():
         assert export.location_label(mode, 2, 2) == "section 2" and export.location_label(mode, 2, 5) == "section 2-5"
 
 
+def test_one_none_rule_for_the_label_helper_and_location_label():
+    from app.tender.labels import page_label
+    assert page_label("pdf_page") == "page"
+    for mode in (None, "", "docx_break", "docx_block", "text_block", "unknown"):
+        assert page_label(mode) == "section"
+        assert export.location_label(mode, 4, 4) == "section 4"
+    assert export.location_label("pdf_page", 4, 4) == "4"
+
+
+def test_search_and_requirement_evidence_and_source_quote_carry_the_label(client, app, db):
+    from app.tender_models import SourceDocument
+    pid, _ = signed_pack(client, app)
+    qid = next(r["id"] for r in client.get(f"/api/packs/{pid}/requirements").json()["requirements"] if r["kind"] == "question")
+    def labels():
+        s = client.get("/api/evidence/search", params={"q": "Describe your cleaning quality system and accreditations"}).json()["results"]
+        e = client.get(f"/api/requirements/{qid}/evidence").json()["results"]
+        return s, e
+    s, e = labels()
+    assert s and all(x["page_label"] == "section" for x in s + e)
+    for d in db.scalars(select(SourceDocument)):
+        d.page_mode = "pdf_page"
+    db.commit()
+    s, e = labels()
+    assert s and all(x["page_label"] == "page" for x in s + e)
+    reqs = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
+    assert reqs and all(r["source_page_label"] == "page" for r in reqs)
+    for d in db.scalars(select(SourceDocument)):
+        d.page_mode = "docx_block"
+    db.commit()
+    reqs = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
+    assert all(r["source_page_label"] == "section" for r in reqs)
+    assert client.get(f"/api/requirements/{qid}/draft").json()["requirement"]["source_page_label"] == "section"
+
+
 def test_export_and_passages_label_a_pdf_source_as_a_page(client, app, db):
     from app.tender_models import SourceDocument
     pid, _ = signed_pack(client, app)
