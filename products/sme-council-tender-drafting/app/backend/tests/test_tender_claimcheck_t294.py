@@ -99,9 +99,9 @@ def test_pl_pi_swap_blocks():
 # ---- count against a financial year ----
 @pytest.mark.parametrize("draft,quote,passage", [
     ("In 2025/26 we employed 26 staff [E-1].", "employed", "In 2025/26 the firm employed 14 staff."),
-    ("In 2025/26 we employed 26 staff [E-1].", "In 2025/26 the firm employed", "In 2025/26 the firm employed 14 staff."),
+    pytest.param(*("In 2025/26 we employed 26 staff [E-1].", "In 2025/26 the firm employed", "In 2025/26 the firm employed 14 staff."), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY canonical key dropped, so this main hole (FY digits back a count) is open again; T-289")),
     ("We employ 26 staff [E-1].", "Staff", "Staff: 2025/26 14"),
-    ("We employ 26 staff [E-1].", "Staff: 2025/26", "Staff: 2025/26 14"),
+    pytest.param(*("We employ 26 staff [E-1].", "Staff: 2025/26", "Staff: 2025/26 14"), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY canonical key dropped, so this main hole (FY digits back a count) is open again; T-289")),
     ("In 2024-25 we employed 25 staff [E-1].", "employed", "In 2024-25 the firm employed 14 staff."),
     ("In 2024/2025 we employed 2025 staff [E-1].", "employed", "In 2024/2025 the firm employed 14 staff."),
     ("In FY24/25 we employed 25 staff [E-1].", "employed", "In FY24/25 the firm employed 14 staff."),
@@ -199,13 +199,69 @@ def test_c2_count_noun_swap_blocks(draft, quote, passage):
 
 
 @pytest.mark.parametrize("draft,quote,passage", [
-    ("In 2025/26 we employed 14 staff [E-1].", S1, S1),
-    ("We had 3 depots in 2025/26 [E-1].", S1, S1),
-    ("In 2025/26 we employed 14 staff [E-1].", S2, S2),
-    ("We had 12 staff in 2024-25 [E-1].", S2, S2),
-    ("We delivered 38 contracts in FY25/26 [E-1].", S3, S3),
-    ("We employed 14 staff in 2025/2026 [E-1].", "Staff: 14; depots: 3; contracts: 38 (2025/26).",
-     "Staff: 14; depots: 3; contracts: 38 (2025/26)."),
+    pytest.param(*("In 2025/26 we employed 14 staff [E-1].", S1, S1), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
+    pytest.param(*("We had 3 depots in 2025/26 [E-1].", S1, S1), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
+    pytest.param(*("In 2025/26 we employed 14 staff [E-1].", S2, S2), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
+    pytest.param(*("We had 12 staff in 2024-25 [E-1].", S2, S2), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
+    pytest.param(*("We delivered 38 contracts in FY25/26 [E-1].", S3, S3), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
+    pytest.param(*("We employed 14 staff in 2025/2026 [E-1].", "Staff: 14; depots: 3; contracts: 38 (2025/26).",
+                   "Staff: 14; depots: 3; contracts: 38 (2025/26)."), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
 ])
 def test_c2_honest_counts_export(draft, quote, passage):
+    assert exported(draft, quote, passage)
+
+
+# ---- re-review R2: a cover that the previous figure claims on its right is not bound back to the next figure ----
+FF1 = "We hold £10m of public liability insurance and £5m of motor fleet insurance."
+FF2 = "We hold £10,000,000 of employers liability insurance and £5,000,000 of public liability insurance."
+FF3 = "We hold insurance of £10 million, hirer's liability, and insurance of £5 million, goods in transit."
+FF4 = "We hold goods in transit cover with an aggregate limit of indemnity of £10m, and professional indemnity cover of £5m."
+
+
+@pytest.mark.parametrize("draft,quote,passage", [
+    ("We have public liability insurance with a limit of indemnity of £5m [E-1].", "public liability insurance", FF1),
+    ("We have employers liability insurance with a limit of indemnity of £5,000,000 [E-1].", "employers liability insurance", FF2),
+    ("We have hirer's liability insurance with a limit of indemnity of £5,000,000 [E-1].", "hirer's liability", FF3),
+    ("We hold insurance of £5m, goods in transit [E-1].", "goods in transit", FF4),
+    ("We have motor fleet insurance with a limit of indemnity of £10m [E-1].", "motor fleet insurance", FF1),
+])
+def test_r2_figure_first_and_comma_after_swaps_block(draft, quote, passage):
+    assert not exported(draft, quote, passage)
+
+
+@pytest.mark.parametrize("draft,quote,passage", [
+    ("We have public liability insurance with a limit of indemnity of £10m [E-1].", "public liability insurance", FF1),
+    ("We have motor fleet insurance with a limit of indemnity of £5m [E-1].", "motor fleet insurance", FF1),
+    ("We have employers liability insurance with a limit of indemnity of £10,000,000 [E-1].", "employers liability insurance", FF2),
+    ("We have public liability insurance with a limit of indemnity of £5,000,000 [E-1].", "public liability insurance", FF2),
+])
+def test_r2_honest_figure_first_exports(draft, quote, passage):
+    assert exported(draft, quote, passage)
+
+
+# ---- re-review R1, safe split: FY has no canonical key (main's exact spelling); the repro rows block ----
+@pytest.mark.parametrize("draft,quote,passage", [
+    ("We employed 14 staff in 2024-25 [E-1].", "Staff numbers: 14 in 2025/26 and 12 in FY24/25.",
+     "Staff numbers: 14 in 2025/26 and 12 in FY24/25."),
+    ("We employed 14 staff in 2024–25 [E-1].", "Staff numbers: 14 in 2025/26 and 12 in FY24/25.",
+     "Staff numbers: 14 in 2025/26 and 12 in FY24/25."),
+    ("Our headcount in FY25/26 was 3 [E-1].", "We employed 14 staff in 2025/26 across 3 depots.",
+     "We employed 14 staff in 2025/26 across 3 depots."),
+    ("We had 14 staff in 2025–26 [E-1].", "We operated 14 vehicles", "We operated 14 vehicles and employed 3 staff in FY25/26."),
+    ("In 2024-25 we employed 14 staff [E-1].", "| Year | Staff | Contracts |\n| 2025/26 | 14 | 3 |\n| FY24/25 | 12 | 30 |",
+     "| Year | Staff | Contracts |\n| 2025/26 | 14 | 3 |\n| FY24/25 | 12 | 30 |"),
+])
+def test_r1_fy_count_swaps_block(draft, quote, passage):
+    assert not exported(draft, quote, passage)
+
+
+@pytest.mark.parametrize("draft,quote,passage", [
+    ("We employed 14 staff in 2025/26 [E-1].", "Staff numbers: 14 in 2025/26 and 12 in FY24/25.",
+     "Staff numbers: 14 in 2025/26 and 12 in FY24/25."),
+    ("We employed 12 staff in FY24/25 [E-1].", "Staff numbers: 14 in 2025/26 and 12 in FY24/25.",
+     "Staff numbers: 14 in 2025/26 and 12 in FY24/25."),
+    ("We employed 14 staff across 3 depots in 2025/26 [E-1].", "We employed 14 staff in 2025/26 across 3 depots.",
+     "We employed 14 staff in 2025/26 across 3 depots."),
+])
+def test_r1_honest_same_spelling_exports(draft, quote, passage):
     assert exported(draft, quote, passage)

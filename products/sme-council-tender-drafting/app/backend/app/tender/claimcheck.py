@@ -261,9 +261,8 @@ def _fy_spans(text: str) -> list[tuple[int, int]]:
 def fact_tokens(s: str) -> tuple[set[tuple[str, str, str]], set[str]]:
     """(numbers as (pound, digits, percent), codes in lower case without spaces or hyphens) for text without markers."""
     s = _no_phrases(strip_marks(s))
-    fys = {_fy_key(m) for m in _FY_TOKEN.finditer(s) if _fy_ok(m)}
-    s = _FY_TOKEN.sub(lambda m: " " if _fy_ok(m) else m.group(0), s)
-    nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)} | {("", k, "") for k in fys}
+    # T-294 R1 safe split: no FY canonical key here (main's exact spelling behaviour) until each count is checked against its own year
+    nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)}
     codes = {re.sub(r"[\s-]+", "", m.group(0)).lower() for m in _CODE.finditer(s)}
     return nums, codes
 
@@ -527,17 +526,40 @@ def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
     return sorted(out)
 
 
+def _attached_forward(text: str, pm: re.Match) -> tuple[int, int, frozenset[str]] | None:
+    """Span of the cover term that the pound figure `pm` claims for itself on its right: "\u00a310m of public liability" or
+    "\u00a310m, public liability" (a comma straight after the figure counts here), with no "and"/"or"/"plus"/"&" and at most two
+    words before it. T-294 R2: such a cover belongs to this figure, not to the next one."""
+    end = pm.start() + len(_fig_text(text, pm))   # the scale word ("million") belongs to the figure
+    nxt = _COVER_CUT.search(text, end)
+    tail = text[end:nxt.start() if nxt else len(text)]
+    n2 = _NUM.search(tail)
+    tail = tail[:n2.start()] if n2 else tail
+    for a, b, names in _covers(tail):
+        head = tail[:a].lstrip(" ,")
+        if len(re.findall(r"[^\W\d_]+", head)) <= 2 and not re.search(r"(?i),|\b(?:and|or|plus)\b|&", head):
+            return end + a, end + b, names
+        break
+    return None
+
+
 def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
     """The cover type(s) bound to the pound figure of `m`: the nearest cover term before it in its own clause (not crossing a
-    sentence end, a cell, or another figure), else one right after it with no "and" or comma between. None when it has none."""
+    sentence end, a cell, or another figure), else one right after it with no "and" or comma between. None when it has none.
+    T-294 R2: a cover term that the previous figure claims on its right ("\u00a310m of A and \u00a35m of B", "\u00a310m, A, and
+    \u00a35m, B") is not bound backwards to this figure; the figure then has only what follows it, else None."""
     cut = 0
     for c in _COVER_CUT.finditer(text, 0, m.start()):
         cut = c.end()
+    prev = None
     for n in _NUM.finditer(text, cut, m.start()):
-        cut = max(cut, n.end())
+        cut = max(cut, n.start() + len(_fig_text(text, n)))
+        prev = n
     cs = [c for c in _covers(text[cut:m.start()])]
     if cs:
-        return cs[-1][2]
+        a, b, names = cs[-1]
+        if prev is None or (_attached_forward(text, prev) or (0,))[:2] != (cut + a, cut + b):
+            return names
     nxt = _COVER_CUT.search(text, m.end())
     tail = text[m.end():nxt.start() if nxt else len(text)]
     n2 = _NUM.search(tail)
@@ -558,11 +580,18 @@ def _cover_conflict(span: str, quote: str, scope: str) -> bool:
     for m in _NUM.finditer(cs):
         if not m.group(1):
             continue
-        want = _bound_cover(cs, m)
-        if not want:
-            continue
+        want = _bound_cover(cs, m) or (_attached_forward(cs, m) or (0, 0, None))[2]
         key = _fig_key(cs, m)
         bound = [_bound_cover(src, m2) for m2 in _NUM.finditer(src) if m2.group(1) and _fig_key(src, m2) == key]
+        if not want:
+            # T-294 R2: "insurance of £5m, goods in transit": a label after the figure names a cover even without an insurance
+            # word; it conflicts when the source binds the figure only to covers none of whose words the label shares
+            tail = re.match(r"\s*,\s*((?:[^\W\d_]+['\u2019]?[^\W\d_]*\s*){1,4})(?=$|[,;.]|\bwith\b|\band\b)", cs[m.start() + len(_fig_text(cs, m)):])
+            lw = {_stem(w) for w in re.findall(r"[^\W\d_]+", tail.group(1).casefold()) if w not in _STOP} if tail else set()
+            if lw and bound and all(b and not any(_stem(w) in lw for n in b for w in re.findall(r"[^\W\d_]+", n.casefold()))
+                                    and not any(n in b for _a, _b, nn in _covers(tail.group(1)) for n in nn) for b in bound):
+                return True
+            continue
         if bound and all(b and not (b & want) for b in bound):
             return True
     return False
@@ -692,9 +721,7 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     filler = _cover_bound(span, quote, scope)
     s = _norm_words(_no_phrases(strip_marks(span)), filler)
     sc = _norm_words(_no_phrases(scope), filler)
-    fy = _fy_spans(sc)
-    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)
-                  if not any(a <= m2.start() < b for a, b in fy)]   # T-294: the digits of a financial year back no count
+    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]   # T-294 R1 safe split: as main
     for m in _NUM.finditer(s):
         if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m) \
                 or (free and _paren_backs(s, m, quote, free, span)):
