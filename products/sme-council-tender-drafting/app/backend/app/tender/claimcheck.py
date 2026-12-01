@@ -746,12 +746,11 @@ _CODE_LEAD = frozenset("see refer ref reference per quote code number no ref. re
 _CAP_WORD = r"[A-Z][A-Za-z]+"
 # T-287 (S26): a name is also glued to a code by a possessive 's ("Brindle's QMS-07"), an opening bracket ("Brindle (QMS-07)") or a
 # comma ("Brindle, QMS-07"): all three count as adjacent. Only the last 200 characters before a code are read, so the scan stays linear.
-_CAP_BEFORE = re.compile(rf"((?:{_CAP_WORD}\s+)*{_CAP_WORD})(?:['\u2019]s)?(?:\s*[(\[,]\s*|\s+)$")
+_CAP_BEFORE = re.compile(rf"((?:{_CAP_WORD}\s+)*{_CAP_WORD})(?:['\u2019]s)?(\s*[(\[,]\s*|\s+)$")
 _CAP_WINDOW = 200
-# Sentence-opening discourse words that are not names ("Furthermore, QMS-07 ...").
-_DISCOURSE = frozenset("furthermore moreover additionally specifically notably importantly currently overall finally firstly "
-                       "secondly thirdly therefore thus hence accordingly likewise similarly consequently namely however "
-                       "typically generally regularly annually".split())
+# A comma is weaker glue than 's or a bracket: a lone capitalised word before it is usually a sentence opener ("Meanwhile, QMS-07 ..."),
+# so comma glue counts only for a name of two or more words or one ending in a company word ("Brindle Ltd, QMS-07"). "Brindle, QMS-07"
+# is a known limit (T-287 review B3).
 _CAP_AFTER = re.compile(rf"^\s+({_CAP_WORD}(?:\s+{_CAP_WORD})*)")
 
 
@@ -781,7 +780,9 @@ def _blank_present_codes(span: str, evidence: str, have: frozenset[str] | None =
                 words = g.group(1).split()
                 while words and words[0].casefold() in _COMMON_FIRST:
                     words.pop(0)
-                if words and words[0].casefold() not in _STOP | _CODE_LEAD | _DISCOURSE:
+                if g is b and "," in g.group(2) and len(words) < 2 and not (words and words[-1].casefold() in SINGLE_ONLY_CAPS):
+                    continue
+                if words and words[0].casefold() not in _STOP | _CODE_LEAD:
                     touching.append(" ".join(words))
         out.append(s[last:m.start()])
         out.append(" ")
@@ -917,9 +918,13 @@ def negated_by_evidence(span: str, evidence: str) -> bool:
 #    they negate only a claim that asserts holding or having something (an assertion word or a certificate code/name), never a
 #    plain statement. A claim with its own negation ("We had no incidents", "We do not hold X") is never flagged.
 _CELL_SPLIT = re.compile(r"[|\t]")
-_STRONG_CELL = re.compile(r"(?i)^(?:not(?!\s+applicable\b)\s+[a-z][a-z ]{0,30}|expired|lapsed|withdrawn|suspended|revoked|pending|in\s+progress|applied\s+for|none\s+held)$")
+_STRONG_CELL = re.compile(r"(?i)^(?:not(?!\s+applicable\b)\s+[a-z][a-z ]{0,30}|expired|lapsed|withdrawn|suspended|revoked|none\s+held)$")
+_PROGRESS_CELL = re.compile(r"(?i)^(?:pending|in\s+progress|applied\s+for)$")
 _WEAK_CELL = re.compile(r"(?i)^(?:no|n|none|nil|n/a|na|not\s+applicable)$")
 _YES_CELL = re.compile(r"(?i)^(?:yes|y|true|held|achieved|certified|accredited|current|valid|active|compliant)\b")
+# a claim that says "none" itself, or that is forward-looking, agrees with a none / pending cell
+_ZERO_WORD = re.compile(r"(?i)\b(?:zero|nil|free|clean|0)\b|-free\b")
+_FORWARD = re.compile(r"(?i)\b(?:toward|towards|working|pursu\w*|appl(?:y|ied|ying|ication)|expect\w*|due|renew\w*|progress|pending|seeking|aim\w*|plan\w*|intend\w*|underway)\b")
 _HOLD_WORD = re.compile(r"(?i)\b(?:hold|holds|held|holding|have|has|having|possess|possesses|certified|accredited|registered|achieved|awarded|"
                         r"member|status|certificate|certification|accreditation)\b")
 
@@ -937,9 +942,34 @@ def negating_cell(span: str, quote: str, passages: list[str]) -> bool:
     if len(cells) < 2:
         return False
     strong = [c for c in cells if _STRONG_CELL.match(c)]
+    progress = [c for c in cells if _PROGRESS_CELL.match(c)]
     weak = [c for c in cells if _WEAK_CELL.match(c)]
-    if not (strong or weak):
+    if not (strong or progress or weak):
         return False
+    if any(_YES_CELL.match(c) for c in cells):
+        return False                           # the row also says yes: mixed, left to the other checks
+    negs = strong + progress + weak
+    labels = [c for c in cells if c not in negs]
+    label_stems = {_stem(w) for c in labels for w in match_tokens(c) if w.casefold() not in _STOP and len(w) > 2}
+    cell_words = {_stem(w) for c in strong if not c.casefold().startswith("not") for w in match_tokens(c)}
+    # a weak cell answers the claim only in a bare credential row: every other cell is a credential label (a code or a multi-word
+    # name), none carries a digit (year, date, certificate number), so "Expiry | N/A" or "Exclusions | None" negates nothing
+    credential_row = bool(labels) and all(_CODE.search(c) or _NAMEISH.search(c) for c in labels) and not any(
+        re.search(r"\d", c) and not _CODE.search(c) for c in labels)
+    for seg in _segments(span):
+        if _ANY_NEG.search(seg):
+            continue                           # the claim is itself negative: it agrees with the cell
+        seg_stems = {_stem(w) for w in match_tokens(seg) if w.casefold() not in _STOP and len(w) > 2}
+        if label_stems and not (label_stems & seg_stems):
+            continue                           # the claim is not about this row
+        asserts = bool(_HOLD_WORD.search(seg) or _CODE.search(seg) or _claimed_targets([seg]))
+        if strong and not cell_words & seg_stems and (asserts or label_stems):
+            return True
+        if progress and not strong and _POSITIVE.search(seg) and not _FORWARD.search(seg):
+            return True
+        if weak and not strong and not progress and credential_row and asserts and not _ZERO_WORD.search(seg) and not _FORWARD.search(seg):
+            return True
+    return False
     if any(_YES_CELL.match(c) for c in cells):
         return False                           # the row also says yes: mixed, left to the other checks
     labels = [c for c in cells if c not in strong and c not in weak]
