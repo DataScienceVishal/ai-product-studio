@@ -87,3 +87,57 @@ to the `_VL_CORE` adjacency label list. Add these cells to `test_label_value_spl
   "Conflicts of interest: none" and "Previous fees\nNone of our staff ..." handled as on main.
 - `prev_words` is not reset by empty segments, so `Fees\n\n---\n\nnil` is caught.
 - The build note includes honest fail-on-main evidence (253/576) and a superset grid with 0 newly passing probes.
+
+---
+
+## Round 2 (head d17291d7, code b238e00a, origin/main merged)
+
+**Verdict: PASS**
+
+Since round 1, the only code change is in `app/tender/claimcheck.py` (`git diff e8949e8b b238e00a -- app`). The branch's diff against
+origin/main touches only claimcheck, the t273 and t273b tests, and the reviews. The other files that changed came in with the merge
+from main.
+
+### C1, quadratic backtracking: fixed
+- The pattern is now `24\s*[/‐‑-]\s*7`. I re-ran the round-1 probe with `apply_rules` on drafts carrying 7,500, 15,000 and
+  29,000 hyphens. Every run took **0.00 to 0.01 s** (round 1: 0.25 / 1.31 / 3.62 s), and they all still block.
+- Is the timing test flaky? `test_c1_twentyfour_slash_seven_pattern_is_linear` takes the best of 3 runs against a 0.5 s limit. A
+  linear run takes about 0.01 s, so the margin is roughly 50x, and the old pattern took 2.6 to 3.6 s. I ran it 3 times in a row with
+  5 CPU-burning processes alongside, and all 4 cases passed each time (whole file selection 2.4 to 3.4 s, mostly collection). I
+  don't expect it to flake.
+
+### C2, label/value state words: fixed
+- `_VL_STATE` now feeds both `_VL_CORE` and `_LV_VALUE`, and `uplifts?` is in the adjacency label list.
+- I re-ran the round-1 grid of 6 labels x 10 values x 2 separators. Misses fell from 104 to 32. All 32 are values outside C2's
+  scope that I added as stretch probes: "none whatsoever", "nothing" and "n/a". "n/a" should arguably pass anyway. Every state
+  word now blocks with every label tested.
+
+### Honest negatives (branch vs main)
+| draft | main | branch |
+|---|---|---|
+| `Staff: stable team` / `Staff: stable` / `Team: stable` / `Workforce - stable` | pass | pass |
+| `Status: fixed`, `Supervisor: held`, `Data: protected`, `Access: locked` | pass | pass |
+| `<claimed> [E-1]: protected data.` / `- stable workforce.` / `: held quarterly.` | pass | pass |
+| `Prices: see schedule`, `Fees: as tendered`, `Conflicts of interest: none` | pass | pass |
+| `Rates: see Appendix C` | block | block (weak noun "rates" on main, unchanged) |
+| `Day and night shifts` (heading) | pass | **block** |
+| `Year round-up meeting` (heading) | pass | **block** |
+| `<claimed> [E-1]: emergency procedures.` | pass | block (accepted round 1) |
+
+The state words are only read when they follow a commercial label, so "stable team" and "Data: protected" are unaffected.
+"Day and night shifts" now blocking falls inside the accepted fail-closed trade-off: as a verbless heading it reads as a coverage
+commitment.
+
+### Tests
+- `tests/test_tender_claimcheck_t273b.py`, `test_tender_claimcheck_t273.py` and `test_tender_claimcheck_t271b.py`: **1961 passed,
+  6 xfailed** (100 s).
+- I did not re-run the full suite; the builder reports 4557/1/8/0 on the merged tree.
+- The new tests cover the round-1 suggestions too: honest pipeline negatives, the covered "Fees: nil" case, the uplift adjacency
+  and the precedence comment.
+
+### Remaining suggestions (not blocking)
+1. **"year round-up" false positive.** `year[\s‐‑-]+round\b` also matches "year round-up", because `\b` holds before the
+   `-`. Use `round(?![\w‐‑-])`, and add `Year round-up meeting` as a negative test.
+2. **Still open from round 1.** Bracket and semicolon tails (`[E-1] (service credits).`, `[E-1]; weekend rates.`,
+   `[E-1] (fees: none).`) and the misleading reason text for `24-7-2026` both remain, unchanged. They belong with the
+   finding-1 line-unit work.
