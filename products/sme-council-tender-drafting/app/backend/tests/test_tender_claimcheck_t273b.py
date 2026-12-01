@@ -12,11 +12,15 @@ from tests.test_tender_claimcheck_t271b import CL, PASSAGES, _CL, run
 
 @pytest.mark.parametrize("junk", ["-" * 29000, " -" * 14500, "‐" * 29000, " " * 29000])
 def test_c1_twentyfour_slash_seven_pattern_is_linear(junk):
-    t = time.perf_counter()
-    cc.apply_rules(f"{_CL[:-1]} - 24{junk}x.", [CL], PASSAGES, set())
-    cc._VL_STRONG.search("24" + junk + "x")
-    cc._VL_STRONG_IN.search("24" + junk + "x")
-    assert time.perf_counter() - t < 0.5
+    # best of 3 so a loaded CI box cannot fail it; the quadratic pattern took 2.6 to 3.6 s per run, linear takes about 0.03 s
+    best = 9.0
+    for _ in range(3):
+        t = time.perf_counter()
+        cc.apply_rules(f"{_CL[:-1]} - 24{junk}x.", [CL], PASSAGES, set())
+        cc._VL_STRONG.search("24" + junk + "x")
+        cc._VL_STRONG_IN.search("24" + junk + "x")
+        best = min(best, time.perf_counter() - t)
+    assert best < 0.5
 
 
 @pytest.mark.parametrize("label", ["Price", "Prices", "Pricing", "Fees", "Charges", "Costs", "Uplift", "Surcharges"])
