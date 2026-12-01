@@ -1,3 +1,19 @@
+# NEXT: T-294 R3 fix (review 3 CHANGES, reviews/T-294-review3.md). Do NOT merge.
+
+Fix (claimcheck.py): new `_forward_tail(text, end)` shared by `_attached_forward` and `_bound_cover` (S2). `_bound_cover` no longer
+binds backwards when the previous figure has a forward-attached cover (everything between belongs to it; falls to this figure's
+forward tail); and when the figure has its own forward cover that differs from a backward one it returns None (fail closed).
+Tests: 11 new rows in tests/test_tender_claimcheck_t294.py (6 review rows + or/each variants must block; honest cyber exports or fails closed).
+
+Results (harness in eval/t294_rereview_harness, outputs in a scratch dir, main = origin/main worktree):
+- g1: invented 404,928; exported main 117,229, branch 11,044; NEW 0; honest regressed 0 vs main (branch honest 94,794 vs main 90,747)
+- g2: invented 159,732; exported main 19,157, branch 10,909; NEW 0; honest regressed 2,427 (synonyms, fail closed, T-289)
+- adv: invented 6,959; exported main 3,270, branch 255; NEW 0; honest regressed 83 (was 260)
+- spot4: main [0,0,0,1,0,0], branch [0,0,0,0,0,0]
+- Full backend suite (pytest -n 4): 5163 passed, 1 skipped, 19 xfailed, 0 failed.
+Note: the forward tail in _bound_cover now also accepts a comma straight after the figure ("£5m, public liability"), as _attached_forward did.
+
+---
 # NEXT: T-294 (R1/R2 slice, safe split taken)
 
 State: R2 closed generically; R1 NOT closed, the documented safe split was taken (FY canonical key dropped, main's exact FY spelling
