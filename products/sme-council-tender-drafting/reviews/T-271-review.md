@@ -128,3 +128,73 @@ regexes are linear and the suite is green. One blocking issue remains: the findi
 generic price and availability headings that main blocked ("Rates fixed", "Rates unchanged", "Discounts available",
 "Discounts on renewal", "Rebates on volume", "Emergency team on standby", "Weekend availability"). Add a reversed-order strong
 pattern and widen or fail-close the weak tier, with tests, then re-review.
+
+## Round 2 (head cae14741)
+
+Delta reviewed: `git diff a3ffa0eb..cae14741`. The changes are a reversed-order strong pattern in `_VL_CORE`
+(`rates/prices/fees/charges/costs/surcharges` + `fixed/frozen/held/locked/capped/unchanged/guaranteed/protected/stable/static`),
+a weak tier that fails closed (a weak noun passes only when every other word is in `_VL_HONEST`), and a strong-term check on
+later runs (`n > 0 and _VL_STRONG.search(raw)`). I ran the same generic probes against branch and main, one claim only, in the
+scratch worktree.
+
+**Round 2 verdict: CHANGES.** The blocking issue from round 1 is fixed. However, one new false pass of the same kind remains,
+and it is a common tender layout.
+
+### Evidence
+
+- **Full suite** on the exact tree cae14741 (clean worktree, Python 3.11, Postgres 16, model keys unset, same command as
+  round 1) gave **2668 passed, 1 skipped, 2 xfailed, 0 failed** (328 s).
+- **Replay**: E4 seeded caught 40/40 in old, A and B, with unchecked non-seeded 0 in A and B. E2 rule-6 unchecked is A 37 and
+  B 40, and partial-clause flags are A 1 and B 2. Unchanged.
+- **Round 1 probes now block**, all nine (seven plus two):
+  - `Rates fixed`, `Rates unchanged`, `Discounts available`, `Discounts on renewal`, `Rebates on volume`
+  - `Emergency team on standby`, `Weekend availability`, `Emergency availability`, `Service credits`
+- **Newly blocked, not caught on main:**
+  - headings: `Prices fixed - `, `Fees capped - `, `Price held - `, `Costs capped - `
+  - after a cite: `<claimed>; price freeze.`, `, with a price freeze.`, `; fixed pricing.`, `, rates fixed.`,
+    `; two-hour response.`, `, and rates held.`, `; zero surcharges.`, `, priority attendance.`
+- **Finding-1 honest headings still pass:**
+  - `Emergency procedures`, `Weekend working arrangements`, `Staff turnover rates`, `Bank holiday arrangements`
+  - `Carbon neutral operations`, `Credit checks and references`, `Discounts and rebates policy`
+  - `## Emergency procedures`, `Section A: Emergency planning`
+  - also `Emergency contact details`, `Emergency management`, `Weekend working`, `Emergency training records`
+
+  `Approach to emergency situations` and `Rates of pay` now fail closed, because "to" and "pay" are not in `_VL_HONEST`.
+  That is acceptable.
+- **Controls stay clean:** `<claimed>, in Eastvale.`, `<claimed>; the team is local.` and `<claimed>, and the staff are local.`
+  pass.
+- **ReDoS:** the new `_VL_STRONG`, `_VL_STRONG_IN`, `_VL_WEAK_ALL` and `_COMMIT_CLAUSE` take 21 ms or less at most on 100k-char
+  adversarial strings (`rates` + spaces, `rates ` x20000, `fees ` x20000, digits, `one-` repeated, `price ` repeated).
+  `_verbless_hit` is linear: 3.9 ms at 16k chars and 7.4 ms at 32k. At the 30k cap, `apply_rules` takes 3 to 29 ms on
+  `Rates fixed - ` x2100, `<claimed>; rates` x4000, `, a` x10000 and `Emergency procedures - ` x1300.
+  `Emergency\n` x3000 still takes 0.97 s, the `names_in` behaviour from round 1, unchanged.
+
+### Critical issue (round 2)
+
+1. **A label and value split by ":" or " - " passes.** `claimcheck.py`, `_verbless_hit` and the segment loop in
+   `_uncovered_clause`.
+   - **What happens:** each segment is judged on its own. "Rates" alone is a weak noun with no other words, so it passes.
+     The value segment holds no weak or strong word, so it passes too.
+   - **Probes, main vs branch:**
+     - `Rates: fixed for the term\n<claimed>`: BLOCK on main, pass on the branch
+     - `Rates: fixed for the term - <claimed>`: BLOCK on main, pass on the branch
+     - `Rates: unchanged for the term - <claimed>`: BLOCK on main, pass on the branch
+     - `Rates: held\n<claimed>`: BLOCK on main, pass on the branch
+     - `Rates - fixed - <claimed>` and `Rates: fixed - <claimed>`: BLOCK on main, pass on the branch
+     - `Pricing: fixed for the term`, `Fees: capped` and `Charges: unchanged`: pass on both trees
+   - **Why it matters:** "Label: value" is a standard way to lay out a tender response. This is an unsupported price
+     commitment passing with no flag, and main blocked it.
+   - **Fix:** in addition to each segment, run `_verbless_hit` on the whole heading line, meaning the gated segments joined
+     up to the next newline or claimed text. Alternatively, when a segment is a lone weak or price-label noun, judge it
+     together with the segment that follows. Also treat a bare
+     `fixed|frozen|held|capped|unchanged|locked|guaranteed` that opens a segment after a `rates/pricing/fees/charges/costs`
+     segment as strong. Add the probes above as tests.
+
+### Suggestions (round 2, not blocking)
+
+- `<claimed>; weekend rates.` passes on both trees. The later-run check uses only the strong tier; the weak pair rule
+  (`t and p`) could run there too.
+- `Emergency and weekend - `, `Discounts and rebates - ` and `Rates and discounts policy - ` blocked on main and now pass.
+  They read as honest section titles, so this is acceptable, but note it.
+- Still open from round 1 on both trees: `Pricing (fixed for the term)`, `Cover (weekends included)`, `No uplift - `,
+  `No price rises - `, `Inflation-proof pricing - `.
