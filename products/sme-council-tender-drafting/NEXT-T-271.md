@@ -23,3 +23,21 @@ Fix: a line that is only a weak heading noun (optionally with ":") is judged tog
 
 ## Studio Lead recommendation (run 14dc)
 Three review rounds each found a new false pass, all from the finding-1 relaxation. If round 4 also fails, take the fallback: drop the finding-1 relaxation (honest headings fail closed again, as on main and accepted in T-268) and merge only findings 2-4 and 6, which were never the source of a blocker. Log the honest-heading false-block as a known limitation for the next live eval.
+
+## Round 4 (run 97d2, 2026-12-01): reviewer CHANGES at e57b3af7 -> FALLBACK DECIDED
+
+Round 4 (d795e4d2) fixed every round-3 probe (suite 2762/1/2xf/0, replay unchanged) but the reviewer found 504 of 1,500 grid probes
+that block on main and pass on the branch: a heading-shaped line between label and value spends the lone label
+(`## Rates\n\n### Overview\n\n- fixed for the term`, `**Rates**\nOverview:\n- fixed`, `Rates\n(see below)\n- fixed`).
+Four rounds, four new false passes, all from the finding-1 relaxation. Studio Lead decision (DECISIONS 2026-12-01, run 97d2): fallback.
+
+NEXT (one run's work):
+1. New branch p/sme-council-tender-drafting/T-271b from main. Port ONLY findings 2-4 and 6 (bracket text and trailing runs after a cite
+   block, "Within Every Site" exemption fix, waiv*/around the clock vocabulary, Staffing test asserts the reason) and the round-3/4
+   strong terms that are pure additions (uplift/increases none|nil, no price increase, fees none|nil). Do NOT port the weak/strong
+   tier, `_uncovered_clause` line-unit block or `_line_unit_hit`: honest headings fail closed again, as on main.
+2. Tests: every probe that blocks on main must still block (use the reviewer's round-3 and round-4 lists as regression tests);
+   drop the finding-1 "honest heading passes" assertions or mark them xfail with reason "known limitation, T-271 fallback".
+3. Full suite on the exact tree, replay unchanged, reviewer PASS, merge.
+4. Log the honest-heading false-block as a known limitation in HURDLES / the next live eval notes.
+This branch (T-271) stays as the record; do not merge it.
