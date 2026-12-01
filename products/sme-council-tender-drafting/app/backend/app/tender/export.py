@@ -7,7 +7,7 @@ import hashlib
 import io
 import re
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from docx import Document
@@ -42,6 +42,14 @@ class Rows:
     signer_email: str | None                       # account of Signoff.reviewer_user_id; None if that user was since removed
     live: set[int]                                 # display numbers of every live passage (item and document not removed)
     evidence: dict[int, tuple[EvidenceItem, str]]  # only the live passages the claims cite -> (item, document name)
+    page_modes: dict[int, str] = field(default_factory=dict)  # display number -> the document's page_mode (pdf_page, docx_break, docx_block)
+
+
+def location_label(page_mode: str | None, page_from: int, page_to: int) -> str:
+    """Where a passage is: a PDF page number, or "section N" for a Word or text file, whose stored pieces are not
+    physical pages (the quota counts characters, DESIGN 4.1)."""
+    span = str(page_from) if page_from == page_to else f"{page_from}-{page_to}"
+    return span if page_mode in (None, "pdf_page") else f"section {span}"
 
 
 def clean(text: str) -> str:
@@ -70,11 +78,12 @@ def load_rows(db: Session, tenant_id, pack_id) -> Rows:
     live_where = (EvidenceItem.tenant_id == tenant_id, EvidenceItem.deleted_at.is_(None), SourceDocument.deleted_at.is_(None))
     live = {n for (n,) in db.execute(select(EvidenceItem.display_no).join(SourceDocument, live_join).where(*live_where))}
     cited = {n for c in claims for n in c.cited_ids} | {n for d in drafts for n in cite.cited_ids(d.text)}
-    ev = {e.display_no: (e, name) for e, name in db.execute(
-        select(EvidenceItem, SourceDocument.filename).join(SourceDocument, live_join)
-        .where(*live_where, EvidenceItem.display_no.in_(cited & live)))} if cited & live else {}
+    got = list(db.execute(select(EvidenceItem, SourceDocument.filename, SourceDocument.page_mode).join(SourceDocument, live_join)
+                          .where(*live_where, EvidenceItem.display_no.in_(cited & live)))) if cited & live else []
+    ev = {e.display_no: (e, name) for e, name, _ in got}
+    modes = {e.display_no: mode for e, _, mode in got}
     live -= (cited & live) - set(ev)  # one snapshot: a passage deleted between the two reads counts as not live (gate refuses, 409)
-    return Rows(pack, tenant.name if tenant else "", reqs, drafts, claims, so, signer, live, ev)
+    return Rows(pack, tenant.name if tenant else "", reqs, drafts, claims, so, signer, live, ev, modes)
 
 
 def gate_inputs(rows: Rows):
@@ -135,7 +144,7 @@ def render(rows: Rows) -> bytes:
         by_draft.setdefault(str(c.draft_id), []).append(c)
     table = doc.add_table(rows=1, cols=5)
     table.style = "Table Grid"
-    for cell, h in zip(table.rows[0].cells, ["Claim", "Evidence", "Document", "Page", "Supporting quote"]):
+    for cell, h in zip(table.rows[0].cells, ["Claim", "Evidence", "Document", "Page or section", "Supporting quote"]):
         cell.text = h
     for r in sorted((r for r in rows.requirements if r.status == "confirmed" and r.kind == "question"), key=lambda r: r.seq):
         d = latest[str(r.id)]
@@ -149,7 +158,7 @@ def render(rows: Rows) -> bytes:
             cells[0].text = clean(f"{r.ref + ': ' if r.ref else ''}{c.span}")
             cells[1].text = ", ".join(f"[E-{n}]" for n in ids) or "no citation"
             cells[2].text = clean("; ".join(name for _, _, name in items))
-            cells[3].text = "; ".join(str(i.page_from) if i.page_from == i.page_to else f"{i.page_from}-{i.page_to}" for _, i, _ in items)
+            cells[3].text = "; ".join(location_label(rows.page_modes.get(n), i.page_from, i.page_to) for n, i, _ in items)
             cells[4].text = clean(c.evidence_quote or "")
     buf = io.BytesIO()
     doc.save(buf)

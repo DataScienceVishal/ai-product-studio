@@ -45,7 +45,7 @@ def test_export_docx_matches_the_database(client, app, db):
     assert header == f"Draft prepared with AI assistance; reviewed by Ann Lee (signed off in-app by the account owner@acme.test) on {so0.signed_at:%d %B %Y}"
     doc = Document(io.BytesIO(r.content))
     table = doc.tables[0]
-    assert [c.text for c in table.rows[0].cells] == ["Claim", "Evidence", "Document", "Page", "Supporting quote"]
+    assert [c.text for c in table.rows[0].cells] == ["Claim", "Evidence", "Document", "Page or section", "Supporting quote"]
     latest_ids = {d.id for d in db.scalars(select(Draft)) if d.version == max(
         x.version for x in db.scalars(select(Draft)) if x.requirement_id == d.requirement_id)}
     claims = db.scalars(select(Claim).where(Claim.draft_id.in_(latest_ids)).order_by(Claim.seq)).all()
@@ -55,7 +55,7 @@ def test_export_docx_matches_the_database(client, app, db):
         assert c.span in cells[0] and cells[4] == (c.evidence_quote or "")
         assert cells[1] == (", ".join(f"[E-{n}]" for n in sorted(set(c.cited_ids))) or "no citation")
         if c.cited_ids:
-            assert cells[2] == "quality.txt" and cells[3] == "1"
+            assert cells[2] == "quality.txt" and cells[3] == "section 1"  # a text file: pieces, not pages
     assert footer == gate.STATEMENT_TEXT
     rec = db.scalar(select(ExportRecord))
     so = db.scalar(select(Signoff))
@@ -170,6 +170,28 @@ def test_one_loader_feeds_export_signoff_and_claimcheck(client, app, db):
     pid, _ = signed_pack(client, app)
     tid = db.scalar(select(TenderPack.tenant_id))
     assert claimcheck.load_gate_inputs(db, tid, pid) == export.gate_inputs(export.load_rows(db, tid, pid))
+
+
+def test_location_label_is_section_for_word_and_text_and_page_for_pdf():
+    assert export.location_label("pdf_page", 3, 3) == "3" and export.location_label("pdf_page", 3, 4) == "3-4"
+    for mode in ("docx_break", "docx_block", "text_block"):
+        assert export.location_label(mode, 2, 2) == "section 2" and export.location_label(mode, 2, 5) == "section 2-5"
+
+
+def test_export_and_passages_label_a_pdf_source_as_a_page(client, app, db):
+    from app.tender_models import SourceDocument
+    pid, _ = signed_pack(client, app)
+    ids = ",".join(str(n) for n in sorted({n for c in db.scalars(select(Claim)) for n in c.cited_ids}))
+    assert ids
+    got = client.get("/api/evidence/passages", params={"ids": ids}).json()["passages"]
+    assert got and all(p["page_label"] == "section" for p in got)  # the fixture evidence is a text file
+    for d in db.scalars(select(SourceDocument).where(SourceDocument.kind == "evidence")):
+        d.page_mode = "pdf_page"
+    db.commit()
+    got = client.get("/api/evidence/passages", params={"ids": ids}).json()["passages"]
+    assert got and all(p["page_label"] == "page" for p in got)
+    doc = Document(io.BytesIO(client.get(f"/api/packs/{pid}/export").content))
+    assert {r.cells[3].text for r in doc.tables[0].rows[1:] if r.cells[1].text != "no citation"} == {"1"}
 
 
 def test_export_loads_only_the_cited_evidence_rows(client, app, db):
