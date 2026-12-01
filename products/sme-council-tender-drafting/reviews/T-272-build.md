@@ -48,3 +48,17 @@ Branch `p/sme-council-tender-drafting/T-272`, from origin/main. Not merged.
   screen renders them as "page" text today.
 - `SourceDocument.page_mode` comment lists `docx_block` but txt stores `text_block`; the label rule is "not pdf_page", so it holds.
 - Not tested on Azure or with a container launcher (deploy task).
+
+## Fix round 1 (review C1, S1, S2)
+
+- `parse_worker.make_undumpable()` (ctypes prctl PR_SET_DUMPABLE 0) runs first in the worker's try block, before stdin is read.
+  On Linux a refusal raises, so the parse is `parse_failed`; on a platform without prctl (not Linux) it is skipped.
+- SECURITY.md L4 paragraph now says what is and is not closed (with no uid switch the worker still shares the app's uid and can read
+  the app's own /proc files; the read-only reopen is read-write when /proc is missing). SECURITY.md:1163 and DESIGN.md:85-86 now say
+  "section N" and list `text_block`.
+- Two-concurrent-parse probe (a holder worker reading the upload; a sibling worker scanning it, same uid 10002):
+  uid switch, no dumpable fix: /proc/<pid>/mem READ-SECRET, fd/0 EACCES. With the fix: mem EACCES, fd/0 EACCES.
+  No uid switch (both as 10002): without the fix mem READ-SECRET and fd/0 OPEN; with the fix both EACCES.
+- New tests: `test_worker_is_not_dumpable_while_it_reads_the_upload`, `test_worker_main_calls_make_undumpable_first_and_fails_closed`.
+- Full backend suite on head 8c5d32b8: 3522 passed, 1 skipped, 8 xfailed, 0 failed (504 s).
+- Not done: S3 to S5 suggestions beyond the doc wording (location_label None rule, exact fd-set assert).
