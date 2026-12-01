@@ -114,7 +114,7 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
         if d.check_sha256 is None or d.check_sha256 != d.text_sha256 or d.text_sha256 != sha(d.text):
             reasons.append(f"not_checked: the latest answer to question {r.id} has no claim check for its current text")
         mine = by_draft.get(d.id, [])
-        bad = [c for c in mine if c.verdict != "supported"]  # unsupported, contradicted, unchecked or anything unknown
+        bad = [c for c in mine if c.verdict not in ("supported", "opinion")]  # opinion (T-291, rule-set, shown to the signer) does not block; unsupported, contradicted, unchecked or anything unknown
         if bad:
             reasons.append(f"claims_blocked: {len(bad)} claim(s) in question {r.id} are not supported by evidence")
         cited = _cite.mentioned_ids(d.text) | {int(n) for c in mine for n in c.cited_ids}

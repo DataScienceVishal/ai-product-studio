@@ -649,10 +649,13 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
     reqs = list(db.scalars(scoped(Requirement, me.tenant.id).where(Requirement.pack_id == pack_id, Requirement.status == "confirmed")
                            .order_by(Requirement.seq)))
     rows = []
+    opinions = []   # T-291: every sentence the rules exempted as an opinion, so the signer sees each one
     for r in reqs:
         d = db.scalar(scoped(Draft, me.tenant.id).where(Draft.requirement_id == r.id).order_by(Draft.version.desc()).limit(1))
         verdicts: dict[str, int] = {}
         if d is not None:
+            for oc in db.scalars(scoped(_Claim, me.tenant.id).where(_Claim.draft_id == d.id, _Claim.verdict == "opinion").order_by(_Claim.seq)):
+                opinions.append({"requirement_id": str(r.id), "ref": r.ref, "seq": r.seq, "span": oc.span, "reason": oc.reason})
             for v, n in db.execute(select(_Claim.verdict, func.count()).where(
                     _Claim.tenant_id == me.tenant.id, _Claim.draft_id == d.id).group_by(_Claim.verdict)):
                 verdicts[v] = n
@@ -665,7 +668,7 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
                      "claims": verdicts, "covered": (d is not None) if question else True})
     allowed, reasons = _check.export_check(db, me.tenant.id, pack_id)
     so = db.scalar(scoped(_Signoff, me.tenant.id).where(_Signoff.pack_id == pack_id, _Signoff.voided_at.is_(None)).order_by(_Signoff.signed_at.desc()).limit(1))
-    return {"pack": pack_out(pack), "rows": rows, "export": {"allowed": allowed, "reasons": reasons},
+    return {"pack": pack_out(pack), "rows": rows, "opinions": opinions, "export": {"allowed": allowed, "reasons": reasons},
             "statement": {"version": gate.STATEMENT_VERSION, "text": gate.STATEMENT_TEXT},
             "signoff": None if so is None else {"reviewer_name": so.reviewer_name, "statement_version": so.statement_version,
                                                 "signed_at": so.signed_at.isoformat()},

@@ -571,7 +571,9 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
 const VERDICT: Record<string, { label: string; tone: "green" | "red" | "amber" }> = {
   supported: { label: "Supported", tone: "green" }, unsupported: { label: "Unsupported", tone: "red" },
   contradicted: { label: "Contradicted", tone: "red" }, unchecked: { label: "Not checked", tone: "amber" },
+  opinion: { label: "Opinion — not checked", tone: "amber" },
 };
+const BLOCKING = (v: string) => v !== "supported" && v !== "opinion"; // T-291: an opinion is shown to the signer, not blocked
 const verdictOf = (v: string) => VERDICT[v] ?? { label: v, tone: "amber" as const };
 
 /** The answer with [E-n] markers shown as chips and every non-supported claim span marked. */
@@ -589,7 +591,7 @@ export function AnswerText({ text, claims }: { text: string; claims: Claim[] }) 
   let at = 0;
   marks.forEach((m, i) => {
     if (m.a > at) parts.push(<span key={`p${i}`}>{chips(text.slice(at, m.a), `p${i}`)}</span>);
-    parts.push(<mark key={`m${i}`} data-verdict={m.tone} className={m.tone === "unchecked" ? "bg-amber-200" : "bg-red-200"}>{chips(text.slice(m.a, m.b), `m${i}`)}</mark>);
+    parts.push(<mark key={`m${i}`} data-verdict={m.tone} className={m.tone === "unchecked" || m.tone === "opinion" ? "bg-amber-200" : "bg-red-200"}>{chips(text.slice(m.a, m.b), `m${i}`)}</mark>);
     at = m.b;
   });
   parts.push(<span key="end">{chips(text.slice(at), "end")}</span>);
@@ -636,7 +638,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   const redraft = () => aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); await refresh(); });
   const check = () => aiAct(async () => { await api(`/api/packs/${packId}/check`, { method: "POST" }); await refresh(); });
   const overLimit = !!d && d.word_limit != null && d.word_count > d.word_limit;
-  const unresolved = (claims.data?.claims ?? []).filter((c) => c.verdict !== "supported").length;
+  const unresolved = (claims.data?.claims ?? []).filter((c) => BLOCKING(c.verdict)).length;
 
   return (
     <div className="space-y-6">
@@ -704,7 +706,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
                   {claims.data.claims.map((c) => {
                     const v = verdictOf(c.verdict);
                     return (
-                      <tr key={c.seq} data-verdict={c.verdict} className={`border-b border-slate-200 align-top ${c.verdict === "supported" ? "" : c.verdict === "unchecked" ? "bg-amber-50" : "bg-red-50"}`}>
+                      <tr key={c.seq} data-verdict={c.verdict} className={`border-b border-slate-200 align-top ${c.verdict === "supported" ? "" : c.verdict === "unchecked" || c.verdict === "opinion" ? "bg-amber-50" : "bg-red-50"}`}>
                         <td className="py-2 pr-3">{c.span}</td>
                         <td className="pr-3"><Badge tone={v.tone}>{v.label}</Badge></td>
                         <td className="pr-3">{c.cited_ids.map((n) => `E-${n}`).join(", ")}{c.evidence_quote && <q className="block text-slate-600">{c.evidence_quote}</q>}</td>
@@ -728,7 +730,7 @@ export type CoverageRow = {
   word_limit: number | null; within_limit: boolean | null; gaps: number; checked: boolean; claims: Record<string, number>; covered: boolean;
 };
 export type Coverage = {
-  pack: Pack; rows: CoverageRow[]; export: { allowed: boolean; reasons: string[] }; statement: { version: string; text: string };
+  pack: Pack; rows: CoverageRow[]; opinions?: { requirement_id: string; ref: string; seq: number; span: string; reason: string }[]; export: { allowed: boolean; reasons: string[] }; statement: { version: string; text: string };
   signoff: { reviewer_name: string; signed_at: string } | null; notice: string;
 };
 const reasonText = (r: string) => r.split(": ").slice(1).join(": ") || r;
@@ -821,6 +823,14 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
               </tbody>
             </table>
           </div>
+        </Card>
+      )}
+      {c && (c.opinions ?? []).length > 0 && (
+        <Card title="Opinion sentences, not evidence-checked">
+          <p className="mb-2 text-sm text-slate-700">These sentences state an opinion with no checkable fact, so the checker did not test them against your evidence. You confirm them when you sign off.</p>
+          <ul className="list-disc pl-5 text-sm" data-testid="opinion-list">
+            {(c.opinions ?? []).map((o, i) => <li key={i}><Link to={`/draft?id=${o.requirement_id}`}>{o.ref || `Q${o.seq}`}</Link>: {o.span}</li>)}
+          </ul>
         </Card>
       )}
       {c && (
