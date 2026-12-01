@@ -104,3 +104,24 @@ The amendment's wording, "applies to the next freeze only", matches the house co
 - `/tmp/claude-0/-home-user-ai-product-studio/962d2de4-8b18-5b4c-84aa-d1abfa5c7a86/scratchpad/probe.py`: 43 single-sentence probes
 - `/tmp/claude-0/-home-user-ai-product-studio/962d2de4-8b18-5b4c-84aa-d1abfa5c7a86/scratchpad/probe2.py`: names, split spans, model `unsupported`
 - `/tmp/claude-0/-home-user-ai-product-studio/962d2de4-8b18-5b4c-84aa-d1abfa5c7a86/scratchpad/flips.py`: per-claim E2 replay diff between the two commits
+
+## Re-review (41f7ea23)
+
+Verdict: **PASS**
+
+- **C1, C2 and C3 are resolved.** `git diff abcbac35 41f7ea23 -- .../claimcheck.py` touches only the `hashlib` import, the v3 spec and the SHA helper. `apply_rules` is byte-identical to main, so the live v2 gate and the `replay_checker` numbers are unchanged by construction.
+- **Probes re-run on a `git archive` of 41f7ea23:**
+  - All 43 single-sentence probes block, whether the fake model verdict is `supported` or `unsupported`.
+  - The probe2 cases also all block: single-name sentences (Ofsted, Unilever, "Gold award", "certified to the relevant standard"), the split span "We are fully insured" plus "our staff are vetted", and the two-sentence draft.
+  - This matches main.
+- **v3 is still inactive.** The v2 SHA is `cdfda5647c84...`, unchanged. The v3 SHA prefix is `01def2a080c7`, which matches EVAL.md. `CLAIMCHECK_SPEC` is the only spec used by `run_task` and `eval.run`.
+- **Finding 4 is fixed.** The `%s` placeholder is replaced by the real prefix.
+- **Finding 5 is fixed.** "General description of approach" is removed from v3.
+- **C3 wording is fixed.** The amendment now says the live gate is unchanged and that v3 waits for the next freeze.
+- **Finding 7 is addressed.** test_a now asserts that uncited opinion sentences block (known limit), including three of the C1 probe sentences.
+
+Non-blocking leftovers:
+
+- **R1.** The comment at claimcheck.py:71-73 still says v3 exists "so the fail-closed rule 6 does not block honest opinion sentences". With `apply_rules` unchanged, rule 5 still makes an uncited opinion claim `unsupported`. Activating v3 alone therefore unblocks nothing: it only turns rule-6 `unchecked` flags into rule-5 `unsupported` ones. Reword the comment, and make sure the board follow-up (a safe opinion design, for example a non-blocking verdict shown at sign-off) is in place before v3 is activated.
+- **R2 (finding 6, open).** The `claimcheck_spec_sha256` docstring still says "as `eval.run config` records it", but `eval.run` does not call it.
+- **R3 (finding 9, open).** The import order is still `hashlib` before `functools`.
