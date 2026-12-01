@@ -34,7 +34,7 @@ Branch `p/sme-council-tender-drafting/T-271` off origin/main. Files: `app/backen
   failures plus the linearity test, which references new regex names). The 13 that pass on main are the honest-heading and
   within-place-name cases that were either already fine or are passed-on-both by design plus control cases.
 - t252 + t271 together: 198 passed.
-- Full backend suite on the final tree: see the head commit note below (result recorded in the final report).
+- Full backend suite on the final tree (code identical to the pushed head): 2630 passed, 1 skipped, 2 xfailed, 0 failed (323 s).
 - No new skip or xfail.
 
 ## Offline replay (`python -m eval.replay_checker`)
