@@ -19,7 +19,7 @@ export type Draft = {
   outside_ids: number[]; gap_count: number; flags: string[]; author: string; status: string;
 };
 export type Claim = { seq: number; span: string; kind: string; cited_ids: number[]; verdict: string; evidence_quote: string; reason: string };
-export type Passage = { display_no: number; label: string; document: string; page_from: number; page_to: number; heading: string | null; removed: boolean; text: string };
+export type Passage = { display_no: number; label: string; document: string; page_from: number; page_to: number; page_label?: string; heading: string | null; removed: boolean; text: string };
 
 export const errorText = (err: unknown) => (err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
 /** AI calls: plain-English text for the queue routes' refusals (403 email not verified, 429 per-minute limit). Other errors pass through. */
@@ -670,7 +670,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
               <ul className="space-y-4">
                 {passages.data.passages.map((p) => (
                   <li key={p.display_no} data-testid={`passage-${p.display_no}`}>
-                    <p className="text-sm font-semibold text-slate-800">{p.label} · {p.document}, page {p.page_from}{p.page_to !== p.page_from ? `-${p.page_to}` : ""}</p>
+                    <p className="text-sm font-semibold text-slate-800">{p.label} · {p.document}, {p.page_label === "section" ? "section" : "page"} {p.page_from}{p.page_to !== p.page_from ? `-${p.page_to}` : ""}</p>
                     {p.removed ? <Alert>This evidence was removed. Re-check this answer after you fix the citation.</Alert>
                       : <blockquote className="mt-1 border-l-4 border-blue-200 pl-3 text-sm text-slate-800">{p.text}</blockquote>}
                   </li>

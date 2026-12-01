@@ -100,7 +100,8 @@ def configure(parse_workers: int) -> None:
 
 def worker_ids() -> tuple[int, int] | None:
     """The uid and gid to run the parse worker as (PARSE_WORKER_UID, optional PARSE_WORKER_GID), or None to keep the
-    app's own. Setting it needs a process that may change uid (root or CAP_SETUID, CAP_SETGID and CAP_CHOWN); if the switch is
+    app's own. Setting it needs a process that may change uid (root, or CAP_SETUID and CAP_SETGID; nothing else, because the worker
+    reads the upload from an inherited descriptor and no file is chowned); if the switch is
     refused the parse fails closed (`parse_failed`) rather than running as the app user."""
     raw = os.environ.get("PARSE_WORKER_UID", "").strip()
     if not raw:
@@ -114,39 +115,43 @@ def worker_ids() -> tuple[int, int] | None:
     return uid, gid
 
 
-def _share_with_worker(tmp: str, path: str, ids: tuple[int, int]) -> bool:
-    """Let the worker uid read the input: give it the file and keep it 0600 (already the mode; no chmod, which would need
-    CAP_FOWNER once the worker owns the file). The directory is 0711, so others can pass through but not list it.
-    Fails closed: returns False if anything is refused (no CAP_CHOWN, bad id), and the file is never widened to 0644."""
+def _open_input(data: bytes):
+    """An anonymous, private, rewound file holding the upload. tempfile.TemporaryFile is O_TMPFILE on Linux (never has a
+    name in /tmp) and is unlinked at creation elsewhere; it is 0600 either way. The worker gets a read-only descriptor to it."""
+    fh = tempfile.TemporaryFile(prefix="tender-parse-")
     try:
-        os.chmod(tmp, 0o711)
-        os.chown(path, ids[0], ids[1])
-        return True
-    except (OSError, ValueError, OverflowError):
-        log.error("PARSE_WORKER_UID is set but the input file could not be given to the worker uid (chown needs "
-                  "CAP_CHOWN alongside CAP_SETUID and CAP_SETGID); the parse fails closed. See SECURITY.md.")
-        return False
+        fh.write(data)
+        fh.flush()
+        try:  # a fresh read-only description of the same inode (the worker cannot write to it); needs /proc, else the rw one
+            ro = open(f"/proc/self/fd/{fh.fileno()}", "rb")
+            fh.close()
+            return ro
+        except OSError:
+            fh.seek(0)
+            return fh
+    except BaseException:
+        fh.close()
+        raise
 
 
 def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_000, max_file_chars: int = 1_500_000) -> dict:
-    """Write the bytes to a temp file, parse in a child process, delete the file. Never raises for a bad document."""
-    with tempfile.TemporaryDirectory(prefix="tender-parse-") as tmp:
-        path = os.path.join(tmp, "input." + kind)
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # private from the first byte (umask-proof)
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(data)
-        ids = worker_ids()
-        if ids is not None:  # the worker's uid must be able to read the input and nothing else of ours
-            if not _share_with_worker(tmp, path, ids):
+    """Parse in a child process that reads the bytes from an inherited descriptor (stdin). The file has no path another
+    tenant's request or the worker could open, and the worker is never chowned anything. Never raises for a bad document."""
+    try:
+        with _open_input(data) as fh:
+            ids = worker_ids()
+            try:
+                out = _run(["-I", WORKER, kind, str(max_pages), str(max_page_chars), str(max_file_chars)], "/", ids, fh)
+            except subprocess.TimeoutExpired:
+                log.warning("parse worker timed out")
                 return {"ok": False, "code": "parse_failed"}
-        try:
-            out = _run(["-I", WORKER, kind, path, str(max_pages), str(max_page_chars), str(max_file_chars)], tmp, ids)
-        except subprocess.TimeoutExpired:
-            log.warning("parse worker timed out")
-            return {"ok": False, "code": "parse_failed"}
-        except (OSError, ValueError):  # ValueError: an invalid uid or gid in the configuration
-            log.exception("parse worker could not start")
-            return {"ok": False, "code": "parse_failed"}
+            except (OSError, ValueError):  # ValueError: an invalid uid or gid in the configuration (see worker_ids)
+                log.exception("parse worker could not start (a uid or gid that is not valid, or CAP_SETUID and "
+                              "CAP_SETGID are missing); the parse fails closed. See SECURITY.md")
+                return {"ok": False, "code": "parse_failed"}
+    except OSError:
+        log.exception("could not create the private input file for the parse worker")
+        return {"ok": False, "code": "parse_failed"}
     if out is None:
         return {"ok": False, "code": "parse_failed"}
     try:
@@ -156,11 +161,11 @@ def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_
     return result if isinstance(result, dict) else {"ok": False, "code": "parse_failed"}
 
 
-def _run(args: list[str], cwd: str, ids: tuple[int, int] | None = None) -> bytes | None:
+def _run(args: list[str], cwd: str, ids: tuple[int, int] | None = None, stdin=subprocess.DEVNULL) -> bytes | None:
     """Run the worker, reading stdout in chunks and killing it once the output passes MAX_WORKER_OUTPUT.
     Returns stdout on a clean exit, None on a failure or oversize output. Raises TimeoutExpired at the wall clock."""
     extra = {"user": ids[0], "group": ids[1], "extra_groups": []} if ids is not None else {}
-    proc = subprocess.Popen([sys.executable, *args], env={}, cwd=cwd, stdin=subprocess.DEVNULL,
+    proc = subprocess.Popen([sys.executable, *args], env={}, cwd=cwd, stdin=stdin,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **extra)
     expired = threading.Event()
 

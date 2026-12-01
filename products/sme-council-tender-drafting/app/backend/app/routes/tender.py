@@ -610,14 +610,14 @@ def evidence_passages(ids: str = Query(min_length=1, max_length=400), me: Curren
         numbers = sorted(n for n in {int(x) for x in ids.split(",") if x.strip()} if 0 < n <= _cite.MAX_ID)[:100]  # BH-1
     except ValueError:
         raise AppError(422, "invalid_input", "ids must be numbers separated by commas.")
-    rows = db.execute(select(EvidenceItem, SourceDocument.filename, SourceDocument.deleted_at).join(
+    rows = db.execute(select(EvidenceItem, SourceDocument.filename, SourceDocument.deleted_at, SourceDocument.page_mode).join(
         SourceDocument, (SourceDocument.tenant_id == EvidenceItem.tenant_id) & (SourceDocument.id == EvidenceItem.document_id))
         .where(EvidenceItem.tenant_id == me.tenant.id, EvidenceItem.display_no.in_(numbers))).all()
     out = []
-    for e, filename, doc_deleted in rows:
+    for e, filename, doc_deleted, page_mode in rows:
         removed = e.deleted_at is not None or doc_deleted is not None
         out.append({"display_no": e.display_no, "label": f"E-{e.display_no}", "document": filename, "page_from": e.page_from,
-                    "page_to": e.page_to, "heading": e.heading, "removed": removed, "text": "" if removed else e.text})
+                    "page_to": e.page_to, "page_label": "page" if page_mode == "pdf_page" else "section", "heading": e.heading, "removed": removed, "text": "" if removed else e.text})
     return {"passages": sorted(out, key=lambda p: p["display_no"])}
 
 
