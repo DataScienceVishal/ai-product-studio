@@ -300,6 +300,25 @@ def test_extraction_respects_the_total_rows_backstop(client, app, db, monkeypatc
     all_rows = list(db.scalars(select(Requirement).where(Requirement.pack_id == uuid.UUID(pid))))
     assert len(all_rows) == 4 and len([r for r in all_rows if r.status != "removed"]) == 1   # 3 removed + 1 fresh = the backstop
     assert _extract_task(db).error_code == "backstop_reached"   # the backstop, not the live cap, was the binding limit (T-281)
+    fresh = [r for r in all_rows if r.status != "removed"]
+    assert fresh and all("backstop_reached" in r.flags for r in fresh)   # row flag matches the pack note (T-282)
+    assert not any("cap_reached" in r.flags for r in all_rows)
+
+
+def test_extraction_tie_between_limits_picks_backstop(client, app, db, monkeypatch):
+    # cap 2, backstop 4: two removed rows leave room_live = 2 and room_total = 2. Both bind; removing items frees nothing (T-282).
+    monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
+    monkeypatch.setattr(app.state.settings, "tender_requirement_rows_backstop_multiplier", 2)
+    pid = setup_pack(client)
+    for n in (1, 2):
+        rid = client.post(f"/api/packs/{pid}/requirements", json=req(n)).json()["id"]
+        assert client.patch(f"/api/requirements/{rid}", json={"status": "removed"}).status_code == 200
+    client.post(f"/api/packs/{pid}/extract")
+    run(app)
+    db.expire_all()
+    assert _extract_task(db).error_code == "backstop_reached"
+    live = [r for r in db.scalars(select(Requirement).where(Requirement.pack_id == uuid.UUID(pid))) if r.status != "removed"]
+    assert len(live) == 2 and all("backstop_reached" in r.flags and "cap_reached" not in r.flags for r in live)
 
 
 # ---------- T-281: distinct backstop note, shared note codes, takeover clears the note ----------

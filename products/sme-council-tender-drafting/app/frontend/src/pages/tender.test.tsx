@@ -208,6 +208,15 @@ describe("checklist", () => {
     expect(screen.queryByText(/The checklist is full/)).toBeNull();
   });
 
+  it("shows plain text for the backstop_reached row flag, not the 'full' text (T-282)", async () => {
+    at(`/checklist?id=${PID}`);
+    serve(list([req({ flags: ["backstop_reached"] })]));
+    render(<ChecklistPage />);
+    expect(await screen.findByText(/overall item limit, so some items were not added/)).toBeTruthy();
+    expect(screen.queryByText(/backstop reached/)).toBeNull();
+    expect(screen.queryByText(/The checklist is full/)).toBeNull();
+  });
+
   it("edits the text and word limit", async () => {
     at(`/checklist?id=${PID}`);
     serve({ ...list([req()]), [`PATCH /api/requirements/${RID}`]: (init) => {
