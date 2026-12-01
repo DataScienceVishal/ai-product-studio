@@ -354,15 +354,47 @@ def test_note_codes_values_are_the_wire_codes():
     assert runner.NOTE_CODES == {"cap_reached", "backstop_reached"}
 
 
+def _strip_ts_comments(src):
+    """Remove // line and /* */ block comments, leaving "..." / '...' / `...` strings untouched."""
+    import re
+    return re.sub(
+        r'("(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`)|//[^\n]*|/\*.*?\*/',
+        lambda m: m.group(1) or "", src, flags=re.S)
+
+
+def _flag_text_entries(src):
+    import re
+    m = re.search(r"const FLAG_TEXT[^=]*=\s*\{(.*?)\n\};", _strip_ts_comments(src), re.S)
+    assert m, "FLAG_TEXT block not found in tender.tsx"
+    return dict(re.findall(r"\b([a-z_]+):\s*\"([^\"]+)\"", m.group(1)))
+
+
+def test_flag_text_parser_ignores_commented_out_entries():
+    # T-285: a commented-out entry must not count. Without _strip_ts_comments the line and block cases both parse as present.
+    src = (
+        "const FLAG_TEXT: Record<string, string> = {\n"
+        '  cap_reached: "Item limit reached",\n'
+        '  // backstop_reached: "Stored item limit reached",\n'
+        '  /* page_skip: "Some pages skipped" */\n'
+        '  url_note: "See https://example.com/a // not a comment",\n'
+        "  /* multi\n     line_code: \"hidden\" */\n"
+        "};\n"
+    )
+    entries = _flag_text_entries(src)
+    assert set(entries) == {"cap_reached", "url_note"}
+    assert entries["url_note"] == "See https://example.com/a // not a comment"  # // inside a string survives
+    import re
+    m = re.search(r"const FLAG_TEXT[^=]*=\s*\{(.*?)\n\};", src, re.S)
+    naive = dict(re.findall(r"\b([a-z_]+):\s*\"([^\"]+)\"", m.group(1)))
+    assert {"backstop_reached", "page_skip", "line_code"} <= set(naive)  # the old parser would have counted them
+
+
 def test_every_note_code_has_plain_english_flag_text_in_the_frontend(client):
     # T-284: a new NOTE_CODES code without a FLAG_TEXT entry would show users jargon ("backstop reached").
-    import re
     from pathlib import Path
     from app.tender import runner
     src = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "pages" / "tender.tsx").read_text()
-    m = re.search(r"const FLAG_TEXT[^=]*=\s*\{(.*?)\n\};", src, re.S)
-    assert m, "FLAG_TEXT block not found in tender.tsx"
-    entries = dict(re.findall(r"\b([a-z_]+):\s*\"([^\"]+)\"", m.group(1)))
+    entries = _flag_text_entries(src)
     assert {"cap_reached", "quote_unverified"} <= set(entries)  # the parser really sees the block
     for code in runner.NOTE_CODES:
         assert entries.get(code, "").strip(), f"{code} has no FLAG_TEXT entry in tender.tsx"
