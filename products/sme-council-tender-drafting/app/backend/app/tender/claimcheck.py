@@ -626,7 +626,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
     if figures_in(span, quote):
-        return _counts_ok(span, quote, scope_of())
+        return _counts_ok(span, quote, " | ".join(pool))
     if _conflicts(span, quote):
         return False
     scope = scope_of()
@@ -709,7 +709,13 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     return True
 
 
-def _counts_ok(span: str, quote: str, scope: str) -> bool:
+def _counts_ok(span: str, quote: str, passages: str) -> bool:
+    """The count test of `_counts_ok_in` against the quote first, then against the cited passages (a figure and its noun in
+    another sentence of the passages backs the claim, as the name and figure rules of T-230 allow)."""
+    return _counts_ok_in(span, quote) or _counts_ok_in(span, quote + " | " + passages)
+
+
+def _counts_ok_in(span: str, source: str) -> bool:
     """T-294 C2: a claimed count with a noun after it ("3 staff", "14 contracts") needs, in the quote or its row/sentence, the same
     figure with that noun beside it (after it, or as its "noun: 14" label), or with no word beside it at all. A count whose noun
     sits next to another figure there ("14 staff in 2025/2026 across 3 depots" for "3 staff") is not backed by the figure's digits
@@ -717,7 +723,8 @@ def _counts_ok(span: str, quote: str, scope: str) -> bool:
     them ("FY24/25: 12 staff. FY25/26: 14 staff." does not back "14 staff in 2024-25"). Pound figures, percentages, years,
     financial years, whole table cells and claim figures with no noun are left alone."""
     s = _norm_words(_no_phrases(strip_marks(span)))
-    src = _norm_words(_no_phrases(strip_marks(quote)) + " | " + _no_phrases(scope))
+    src = _norm_words(_no_phrases(strip_marks(source)))
+    codes = [m.span() for m in _CODE.finditer(s)]
     cfy = {_fy_key(m) for m in _FY_TOKEN.finditer(s) if _fy_ok(m)}
     fy = _fy_spans(src)
     cuts = [0] + [m.end() for m in re.finditer(r"[;|\n]|[.!?](?=\s|$)", src)] + [len(src)]
@@ -730,7 +737,7 @@ def _counts_ok(span: str, quote: str, scope: str) -> bool:
             if not any(a <= m2.start() < b for a, b in fy)]
     drop = lambda ws: {w for w in ws if w not in _STOP_STEMS}  # noqa: E731
     for m in _NUM.finditer(s):
-        if m.group(1) or m.group(3) or _is_year(s, m) or _bare_cell(m, src):
+        if m.group(1) or m.group(3) or _is_year(s, m) or _bare_cell(m, src) or any(a <= m.start() < b for a, b in codes):
             continue
         _, cr, _c = _near_words(s, m)
         cr = drop(cr)
