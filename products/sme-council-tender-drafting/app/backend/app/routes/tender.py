@@ -655,7 +655,9 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
         verdicts: dict[str, int] = {}
         if d is not None:
             for oc in db.scalars(scoped(_Claim, me.tenant.id).where(_Claim.draft_id == d.id, _Claim.verdict == "opinion").order_by(_Claim.seq)):
-                opinions.append({"requirement_id": str(r.id), "ref": r.ref, "seq": r.seq, "span": oc.span, "reason": oc.reason})
+                i = d.text.find(oc.span.strip())
+                sent = next((d.text[a:b].strip() for a, b in _check.sentence_spans(d.text) if a <= i < b), oc.span) if i >= 0 else oc.span
+                opinions.append({"requirement_id": str(r.id), "ref": r.ref, "seq": r.seq, "span": sent, "reason": oc.reason})
             for v, n in db.execute(select(_Claim.verdict, func.count()).where(
                     _Claim.tenant_id == me.tenant.id, _Claim.draft_id == d.id).group_by(_Claim.verdict)):
                 verdicts[v] = n

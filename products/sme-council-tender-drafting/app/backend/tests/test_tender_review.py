@@ -202,3 +202,18 @@ def test_a_requirement_edit_or_add_after_sign_off_is_locked(client, app):
     assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
     assert client.patch(f"/api/requirements/{rid}", json={"text": "x"}).status_code == 409
     assert client.post(f"/api/packs/{pid}/requirements", json={"text": "x", "kind": "other"}).status_code == 409
+
+
+def test_coverage_lists_opinion_sentences_in_full_for_the_signer(client, app, db):
+    """T-291: the signer sees the whole sentence of every rule-set opinion verdict, not just the claim span."""
+    from app.tender_models import Claim, Draft
+    pid, rid = ready_pack(client, app)
+    d = db.scalar(select(Draft).where(Draft.requirement_id == rid).order_by(Draft.version.desc()))
+    first = d.text.split(". ")[0].strip()
+    db.add(Claim(tenant_id=d.tenant_id, draft_id=d.id, seq=999, span=first.split()[0], kind="opinion", cited_ids=[],
+                 verdict="opinion", evidence_quote=None, reason="Opinion", decided_by="rule"))
+    db.commit()
+    c = client.get(f"/api/packs/{pid}/coverage").json()
+    assert len(c["opinions"]) == 1 and c["opinions"][0]["requirement_id"] == rid
+    assert c["opinions"][0]["span"].startswith(first) and len(c["opinions"][0]["span"]) >= len(first)
+    assert c["rows"][0]["claims"]["opinion"] == 1

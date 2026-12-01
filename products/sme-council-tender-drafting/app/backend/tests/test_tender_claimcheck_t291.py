@@ -160,3 +160,48 @@ def test_vocab_is_disjoint_from_scorer_claim_words_and_exclusions():
 def test_gate_does_not_block_opinion_but_blocks_unknown_verdicts():
     assert cc.blocking([cc.CheckedClaim("x", "opinion", [], "opinion", None, "r", "rule")]) is False
     assert cc.blocking([cc.CheckedClaim("x", "opinion", [], "bogus", None, "r", "rule")]) is True
+
+
+@pytest.mark.parametrize("sentence", ["We care about quality \u2605\u2605\u2605\u2605\u2605.", "\u2605\u2605\u2605\u2605\u2605 We care about quality.",
+                                      "We care about quality \U0001F3C6.", "We care about quality \u2713.", "We care about quality\u00ae.",
+                                      "We care about quality\u2122.", "We care about quality \U0001F4AF."])
+def test_symbols_outside_the_span_block(sentence):
+    # review C1: the span "We care about quality" matches the sentence words; symbols outside it must not pass
+    d, _ = with_cited(sentence)
+    span = sentence.replace("\u2605", "").replace("\U0001F3C6", "").replace("\u2713", "").replace("\u00ae", "").replace("\u2122", "") \
+        .replace("\U0001F4AF", "").replace(".", "").strip()
+    out = cc.apply_rules(d, [cited_claim(), op(span)], PASSAGES, set())
+    assert cc.blocking(out)
+    assert not any(c.verdict == "opinion" for c in out)
+
+
+@pytest.mark.parametrize("sentence", ["Our clients value our work.", "Our customers believe in our service.", "People value our work."])
+def test_third_party_subject_opinions_block(sentence):
+    d, c = with_cited(sentence)
+    assert cc.blocking(cc.apply_rules(d, c, PASSAGES, set()))
+
+
+def test_repeated_opinion_sentence_counts_every_occurrence():
+    s = "We care about quality."
+    d = f"{CITED} We hold ISO 9001 [E-1]. We hold ISO 9001 [E-1]. {s} {s} {s}"
+    out = cc.apply_rules(d, [cited_claim(), op(s)], PASSAGES, set())
+    assert cc.blocking(out) and not any(c.verdict == "opinion" for c in out)
+
+
+def test_gate_accepts_opinion_only_when_a_rule_decided_it():
+    from app.tender import gate as g
+    from .test_tender_gate import build
+    clean = {"verdict": "supported", "limit": None, "old_bad": False, "unchecked_draft": False, "stale_check": False,
+             "no_draft": False, "deleted": None, "req_added": False, "digest_bad": False, "no_signoff": False,
+             "stale_statement": False, "unconfirmed": False}
+
+    def allowed(extra):
+        pack, reqs, drafts, claims, so, live = build(clean)
+        claims = claims + [extra(drafts)]
+        return g.export_allowed(pack, reqs, drafts, claims, so, live)[0]
+
+    assert allowed(lambda d: g.GateClaim("r1-v2", "supported", (3,)))
+    assert allowed(lambda d: g.GateClaim("r1-v2", "opinion", (), "rule"))
+    assert not allowed(lambda d: g.GateClaim("r1-v2", "opinion", (), "model"))
+    assert not allowed(lambda d: g.GateClaim("r1-v2", "opinion", ()))
+    assert not allowed(lambda d: g.GateClaim("r1-v2", "bogus", (), "rule"))

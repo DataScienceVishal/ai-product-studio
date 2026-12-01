@@ -1784,7 +1784,7 @@ OPINION_VOCAB = frozenset(
     # evaluative adjectives ("dedicated" is deliberately absent: _COMMIT_CLAUSE)
     "thorough reliable friendly professional excellent careful responsive approachable high "
     # abstract nouns an opinion is about
-    "quality approach work service services standards clients customers team people".split())
+    "quality approach work service services standards team".split())
 # Documented exclusions (a test asserts none is in OPINION_VOCAB or in eval.score.CLAIM_WORDS / NEGATIONS): quantifiers, frequency
 # words, possession/state verbs, and the score claim words. Listed here so the vocabulary is never widened into them by accident.
 OPINION_NEVER = frozenset(
@@ -1886,6 +1886,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if (c.kind == "opinion" and c.verdict == "supported" and not in_sentence and not facts
                 and "[NEEDS FIRM INPUT" not in draft[sx:sy] and "[NEEDS FIRM INPUT" not in span
                 and _words_of(span) == _words_of(draft[sx:sy]) and _words_of(span)
+                and _opinion_words_ok(draft[sx:sy])
                 and not _COMMIT_CLAUSE.search(strip_marks(span)) and _opinion_words_ok(span)):
             opinion_cands.append((len(out), (sx, sy)))
         out.append(CheckedClaim(span, "factual" if factual else "opinion", cited, verdict, quote, reason, by,
@@ -1896,11 +1897,11 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # max(1, 25%) of the draft's sentences.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
-        sentences = {sp for _, sp in opinion_cands}
+        n_exempt = sum(len(_occurrences(draft, out[i].span)) for i in {i for i, _ in opinion_cands} )
         has_cited = any(c.verdict == "supported" for c in out)
         if not has_cited:
             why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
-        elif len(sentences) > limit:
+        elif n_exempt > limit:
             why = f"More than {limit} opinion sentence(s) of {n_sent} (cap: 25% of the draft, at least 1); not exempted."
         else:
             why = None
