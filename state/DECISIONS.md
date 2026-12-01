@@ -829,3 +829,5 @@ Review round 4 (e57b3af7) found a new false pass again: a heading line between a
 
 ## 2026-12-01T13:48Z run 20261201T132104Z-run-e37b: T-286 closed as tests-only
 - The S25 window fix was already on main from T-287, so T-286 adds only regression tests (timing and behaviour) instead of changing code again. The tests were mutation-checked and the reviewer gave PASS. S28 (names_in quadratic, found by the reviewer) is a new low task, T-290, not done now: the claim span is one model sentence, so the risk is low.
+
+- 2026-12-01T15:03Z run 9c43 | T-290 | Used the reviewer's exact "walk back over the run" approach instead of a fixed 64-char tail plus fallback: the tail missed a ")" bullet at the cut (C1), and the fallback stayed quadratic on adversarial input (S1). Test env for cloud runs: uv venv on /usr/bin/python3.12 with requirements-dev.txt, plus local Postgres 16 with a studio/studio role and a starter_test database. Run pytest without an extra -q, because pyproject addopts already has -q and -qq hides the summary line.
