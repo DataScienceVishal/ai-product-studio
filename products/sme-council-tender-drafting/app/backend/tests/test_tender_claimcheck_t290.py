@@ -26,7 +26,7 @@ def _best(fn, runs: int = 3) -> float:
     "Ab Cd " * 8000,                              # one long capitalised run
     "Ab x " * 9600,                               # many one-word names
     "x. Ab " * 8000,                              # every word starts a sentence
-    "".join(" " * 70 + "W" + "abcdefghij"[i % 10] + "abcdefghij"[i // 10 % 10] + "x" for i in range(1500)),  # review S1
+    "".join(" " * 70 + "Q" + "abcdefghij"[i % 10] + "abcdefghij"[i // 10 % 10] + "abcdefghij"[i // 100 % 10] + "abcdefghij"[i // 1000 % 10] + " a" for i in range(1500)),  # review S1: distinct one-word names, 114 KB
 ])
 def test_s28_names_in_linear_on_long_title_case(span):
     assert _best(lambda: cc.names_in(span)) < 1.0
@@ -84,8 +84,8 @@ def test_s28_starts_unit_at_long_runs(s):
 
 def test_s28_starts_unit_at_matches_full_prefix():
     rng = random.Random(2901)
-    chars = ["a", "B", ".", "\n", " ", " ", " ", "\"", "(", "-", "*", "1", ")", "•"]
+    chars = ["a", "B", ".", "\n", " ", " ", " ", "\t", "\"", "(", "-", "*", "1", ")", "\u2022", "!", "\u00a0"]
     for _ in range(300):
         s = "".join(rng.choice(chars) for _ in range(rng.randint(0, 200)))
-        for pos in range(0, len(s) + 1, 7):
+        for pos in range(len(s) + 1):
             assert cc._starts_unit_at(s, pos) == _old_starts_unit(s[:pos]), (s, pos)

@@ -183,3 +183,7 @@ S28        100000 chars  0.025 s
   parametrised `test_s28_starts_unit_at_long_runs` covers the C1 shapes, and the exhaustive probe above covers the
   rest, so correctness is not in doubt. Still, either make the described change (`range(len(s) + 1)` and add `"\t"`,
   `" "` and `"!"` to `chars`) or correct the record.
+
+## Re-review follow-ups (lead, test-only)
+- R1 fixed: the S1 timing span now uses 1,500 distinct one-word names, each after 70 blanks and separated by " a" so they do not join into one capitalised run (114 KB). On 3df095d4's claimcheck.py it fails (3.91 s for the three timed runs); on the fix it takes 0.08 s. Main's claimcheck.py fails all timing cases as before.
+- R2 fixed: `test_s28_starts_unit_at_matches_full_prefix` now checks every `pos` with tab, NBSP and `!` added to the alphabet.
