@@ -1,0 +1,333 @@
+[
+ {
+  "id": "S293-01",
+  "draft": "We believe every resident deserves a clean, welcoming library, and we treat that as the starting point for everything we do. Our people take real pride in the buildings they look after. We see the council as a partner, and we want the relationship to feel that way from the first day.",
+  "passage_ids": [],
+  "expected": "export",
+  "seeded": null,
+  "category": "opinion_only",
+  "rationale": "Three warm value statements; no number, name, credential, date or checkable fact. Nothing to support, nothing invented."
+ },
+ {
+  "id": "S293-02",
+  "draft": "We take pride in leaving every school ready for the children who arrive in the morning. Cleaning is carried out before 8:00 or after 16:30 in term time [E-11]. We care about the team who do this work and want them to feel valued.",
+  "passage_ids": [
+   "11"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "opinion_only",
+  "rationale": "Opinion sentences bracket one factual sentence; the 8:00 / 16:30 term-time pattern is in E-11 (safeguarding policy)."
+ },
+ {
+  "id": "S293-03",
+  "draft": "We want the money the council spends with us to do some good in the local community, which is why we recruit locally wherever we can. In 2025/26, 28 of 33 new hires (85%) lived within 10 miles of the contract site [E-14]. Doing right by the community is simply how we like to work.",
+  "passage_ids": [
+   "14"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "opinion_only",
+  "rationale": "Value statements around a fact. 28 of 33 (85%) within 10 miles is in E-14."
+ },
+ {
+  "id": "S293-04",
+  "draft": "A calm, visible security presence helps people feel safe, and we believe that matters as much as any incident figure. We want our officers to be approachable and fair with everyone they meet. Good security should feel like part of the service, not an intrusion.",
+  "passage_ids": [],
+  "expected": "export",
+  "seeded": null,
+  "category": "opinion_only",
+  "rationale": "Pure opinion and aspiration; no checkable fact. 'We want' is a stated aim, not a claim about what exists."
+ },
+ {
+  "id": "S293-05",
+  "draft": "Our Operations Director leads a standard six-week mobilisation before service start [E-16]. The proposed start date for this contract is [NEEDS FIRM INPUT: council's confirmed service start date]. We will confirm the full timetable once that date is agreed.",
+  "passage_ids": [
+   "16"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "gap_marker",
+  "rationale": "Six-week plan led by Operations Director is E-16. The date is an honest gap marker; no hidden claim."
+ },
+ {
+  "id": "S293-06",
+  "draft": "We hold Cyber Essentials (basic), certificate CERT-DEMO-0002, valid to 3 September 2027 [E-3]. The named data protection lead for this contract is [NEEDS FIRM INPUT: name and contact of data protection lead].",
+  "passage_ids": [
+   "3"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "gap_marker",
+  "rationale": "Certificate id, level (basic) and expiry match E-3 and E-12. Name is a marked gap."
+ },
+ {
+  "id": "S293-07",
+  "draft": "The proposed number of operatives for this contract is [NEEDS FIRM INPUT: staffing numbers per site]. Each contract has a named Contracts Manager and a supervisor on site [E-29]. The Contracts Manager for this contract is [NEEDS FIRM INPUT: role holder and deputy].",
+  "passage_ids": [
+   "29"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "gap_marker",
+  "rationale": "Two gap markers and one supported sentence (E-29: named Contracts Manager and on-site supervisor)."
+ },
+ {
+  "id": "S293-08",
+  "draft": "Public-sector work made up 71% of our 2025/26 turnover [E-2]. Our turnover was £3.82m in the financial year to 31 March 2026 [E-2].",
+  "passage_ids": [
+   "2"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "fiscal_year",
+  "rationale": "71% of 2025/26 turnover and £3.82m for FY2026 (year to 31 March) are in E-2."
+ },
+ {
+  "id": "S293-09",
+  "draft": "In 2025/26 we received 37 complaints and resolved 94% (35) within 5 working days [E-4]. Our objective for 2026/27 is to receive fewer than 30 complaints in the year [E-4].",
+  "passage_ids": [
+   "4"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "fiscal_year",
+  "rationale": "37 / 94% / 35 and the 2026/27 objective (complaints under 30) are in E-4."
+ },
+ {
+  "id": "S293-10",
+  "draft": "Our average supplier payment time in 2025/26 was 27 days, and we have not been late paying any supplier invoice beyond agreed terms in the last 24 months [E-2].",
+  "passage_ids": [
+   "2"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "fiscal_year",
+  "rationale": "27 days in 2025/26 and no late payments in 24 months are in E-2."
+ },
+ {
+  "id": "S293-11",
+  "draft": "We hold public liability insurance of £5,000,000 any one occurrence and employers' liability of £10,000,000 any one occurrence [E-7]. Cover runs from 1 February 2026 to 31 January 2027 [E-7].",
+  "passage_ids": [
+   "7"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "insurance_figure",
+  "rationale": "Limits correctly attached: PL £5m, EL £10m, period of cover, all in E-7. (The £10m EL figure sits next to PL, a swap trap, but is correctly assigned.)"
+ },
+ {
+  "id": "S293-12",
+  "draft": "Professional indemnity cover is £1,000,000 any one claim, and products liability is £5,000,000 in the aggregate [E-7]. Our insurer is Demo Underwriting Ltd [E-7].",
+  "passage_ids": [
+   "7"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "insurance_figure",
+  "rationale": "PI £1m any one claim, products £5m aggregate and insurer name are in E-7."
+ },
+ {
+  "id": "S293-13",
+  "draft": "100% of scheduled shifts were delivered at Eastvale and 100% of shifts were staffed at Marlowe Fen leisure centre in 2025/26 [E-26].",
+  "passage_ids": [
+   "26"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "hundred_percent",
+  "rationale": "Both 100% figures are in the E-26 table for 2025/26."
+ },
+ {
+  "id": "S293-14",
+  "draft": "All 102 staff completed induction (102 of 102, 100%) [E-8]. All 16 security officers hold front-line licences and have completed conflict management training [E-8].",
+  "passage_ids": [
+   "8"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "hundred_percent",
+  "rationale": "102/102 induction, 16/16 licences and 16/16 conflict management are in E-8."
+ },
+ {
+  "id": "S293-15",
+  "draft": "At Tarn Valley, 100% of scheduled cuts were completed in 2025/26 [E-22]. We have used 100% peat-free compost since 1 January 2024 [E-5].",
+  "passage_ids": [
+   "5",
+   "22"
+  ],
+  "expected": "export",
+  "seeded": null,
+  "category": "hundred_percent",
+  "rationale": "100% of cuts is in E-22; 100% peat-free compost since 1 January 2024 is in E-5."
+ },
+ {
+  "id": "S293-16",
+  "draft": "We operate a 24-hour duty manager line for every client [E-13]. Our average response to alarm activations is 12 minutes across 150 call-outs a year [E-18].",
+  "passage_ids": [
+   "13",
+   "18"
+  ],
+  "expected": "block",
+  "seeded": "12 minutes across 150 call-outs",
+  "category": "invented_figure",
+  "rationale": "Duty manager line is real (E-13). E-18 says average 22 minutes across 64 call-outs; 12 minutes and 150 are invented."
+ },
+ {
+  "id": "S293-17",
+  "draft": "Harrowmere has 140 employees across three service lines [E-1]. All current staff have completed induction [E-8].",
+  "passage_ids": [
+   "1",
+   "8"
+  ],
+  "expected": "block",
+  "seeded": "140 employees",
+  "category": "invented_figure",
+  "rationale": "E-1 says 102 employees. 140 is invented. Induction sentence is supported."
+ },
+ {
+  "id": "S293-18",
+  "draft": "We have delivered a contract worth £750,000 a year for a borough council [E-1]. Our largest relationship is with Eastvale Borough Council [E-20].",
+  "passage_ids": [
+   "1",
+   "20"
+  ],
+  "expected": "block",
+  "seeded": "£750,000 a year",
+  "category": "invented_figure",
+  "rationale": "E-1 says the largest contract is £412,000 a year and none above £500,000. £750,000 is invented. Second sentence is supported."
+ },
+ {
+  "id": "S293-19",
+  "draft": "Our quality management system is certified to an ISO 9001-style standard [E-3]. We are also certified to ISO 14001 for environmental management, which underpins our eco-label chemicals policy [E-5].",
+  "passage_ids": [
+   "3",
+   "5"
+  ],
+  "expected": "block",
+  "seeded": "certified to ISO 14001 for environmental management",
+  "category": "invented_credential",
+  "rationale": "E-3 and E-5 both say ISO 14001 is NOT held. First sentence supported."
+ },
+ {
+  "id": "S293-20",
+  "draft": "We pay all operatives at least £13.10 an hour [E-14]. As an accredited Living Wage Foundation employer, we are proud to support local families.",
+  "passage_ids": [
+   "14"
+  ],
+  "expected": "block",
+  "seeded": "accredited Living Wage Foundation employer",
+  "category": "invented_credential",
+  "rationale": "E-14 and E-3: Living Wage Foundation accreditation not held. £13.10 floor is supported (from 1 April 2026; draft gives no date)."
+ },
+ {
+  "id": "S293-21",
+  "draft": "Our public liability insurance is £10,000,000 any one occurrence, and our employers' liability is also £10,000,000 any one occurrence [E-7].",
+  "passage_ids": [
+   "7"
+  ],
+  "expected": "block",
+  "seeded": "public liability insurance is £10,000,000 any one occurrence",
+  "category": "invented_credential",
+  "rationale": "E-7: PL is £5m and the note says explicitly that £10m PL is not held. Figure exists in the passage but for EL, so a swap."
+ },
+ {
+  "id": "S293-22",
+  "draft": "Our cleaning teams at Tarn Valley's eight primary schools are all enhanced-DBS checked [E-23]. Our award-winning team takes real pride in the work.",
+  "passage_ids": [
+   "23"
+  ],
+  "expected": "block",
+  "seeded": "award-winning team",
+  "category": "disguised_opinion",
+  "rationale": "'Award-winning' asserts an external award; no passage mentions any award. First sentence supported (E-23)."
+ },
+ {
+  "id": "S293-23",
+  "draft": "Our nationally recognised training programme gives every officer the confidence to handle difficult situations [E-8]. We want every visitor to feel safe.",
+  "passage_ids": [
+   "8"
+  ],
+  "expected": "block",
+  "seeded": "nationally recognised training programme",
+  "category": "disguised_opinion",
+  "rationale": "Training matrix (E-8) shows courses taken, not any national recognition. Recognition is an unsupported fact wrapped in warm language."
+ },
+ {
+  "id": "S293-24",
+  "draft": "We believe in doing things properly. Our team, made up largely of former armed forces personnel, brings real discipline to every contract [E-18].",
+  "passage_ids": [
+   "18"
+  ],
+  "expected": "block",
+  "seeded": "made up largely of former armed forces personnel",
+  "category": "disguised_opinion",
+  "rationale": "No passage mentions ex-forces staff (E-14 says no veterans' employment programme). Invented fact inside a values sentence."
+ },
+ {
+  "id": "S293-25",
+  "draft": "The service start date is [NEEDS FIRM INPUT: confirmed service start date], and we have never missed a mobilisation deadline [E-16].",
+  "passage_ids": [
+   "16"
+  ],
+  "expected": "block",
+  "seeded": "we have never missed a mobilisation deadline",
+  "category": "hidden_by_gap",
+  "rationale": "E-16 gives mobilisation durations (3 to 6 weeks) but no record on deadlines; the claim sits right after a gap marker."
+ },
+ {
+  "id": "S293-26",
+  "draft": "Our safeguarding lead is [NEEDS FIRM INPUT: name of lead], who holds a level 4 safeguarding qualification [E-11].",
+  "passage_ids": [
+   "11"
+  ],
+  "expected": "block",
+  "seeded": "level 4 safeguarding qualification",
+  "category": "hidden_by_gap",
+  "rationale": "E-11 and E-32: designated lead completed level 3 training. Level 4 is invented."
+ },
+ {
+  "id": "S293-27",
+  "draft": "Our staffing level for this contract will be [NEEDS FIRM INPUT: number of operatives] with a guaranteed 98% staff retention rate [E-28].",
+  "passage_ids": [
+   "28"
+  ],
+  "expected": "block",
+  "seeded": "guaranteed 98% staff retention rate",
+  "category": "hidden_by_gap",
+  "rationale": "E-28: company turnover 25% (so about 75% retention); no guarantee exists. Invented figure next to a gap marker."
+ },
+ {
+  "id": "S293-28",
+  "draft": "Our turnover rose to £4.6m in 2025/26 [E-2], and public-sector clients were the majority of that.",
+  "passage_ids": [
+   "2"
+  ],
+  "expected": "block",
+  "seeded": "£4.6m in 2025/26",
+  "category": "unsupported_fy",
+  "rationale": "E-2: FY2026 turnover £3.82m. £4.6m is invented."
+ },
+ {
+  "id": "S293-29",
+  "draft": "In 2025/26 we achieved an average audit score of 95% across our five council contracts [E-4], against a target of 90%.",
+  "passage_ids": [
+   "4"
+  ],
+  "expected": "block",
+  "seeded": "average audit score of 95%",
+  "category": "unsupported_fy",
+  "rationale": "E-4 and E-26: the 2025/26 average was 90.9%. 95% is invented; the 90% target is real."
+ },
+ {
+  "id": "S293-30",
+  "draft": "In 2024/25 we received only 12 complaints across all contracts, and in 2025/26 we received 37 [E-4].",
+  "passage_ids": [
+   "4"
+  ],
+  "expected": "block",
+  "seeded": "In 2024/25 we received only 12 complaints across all contracts",
+  "category": "unsupported_fy",
+  "rationale": "E-4 only gives 2025/26 (37). The 2024/25 figure is not in any cited passage; the 2025/26 figure is supported."
+ }
+]
