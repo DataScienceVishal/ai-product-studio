@@ -314,3 +314,11 @@ def test_r4_plain_number_and_next_label_block(draft, passage):
 def test_r4_comma_list_smoke_no_crash():
     assert exported("We have public liability insurance with a limit of indemnity of £5m [E-1].", "public liability insurance",
                     "We hold £10m, employers liability insurance, and £5m, public liability insurance.") in (True, False)
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold £10m each of goods in transit and public liability insurance, then £5m and £2m of cyber insurance.",
+    "We hold employers liability insurance of £10m and public liability insurance, plus £5m.",
+])
+def test_r4_backward_cover_cut_off_by_joiner_blocks(passage):
+    assert not exported(_PL5, "public liability insurance", passage)

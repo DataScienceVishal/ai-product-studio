@@ -1,3 +1,18 @@
+# NEXT: T-294 R4 fix (review 4 CHANGES: F1, F2). Do NOT merge.
+
+Fix (claimcheck.py): F1 `_bound_cover` uses the last POUND figure as prev (plain counts/years do not hide it). F2 `_forward_tail`
+returns None when its cover runs straight into the next pound figure with no separator ("£10m, A insurance of £5m", "£10m with A insurance of £5m").
+S1 (extra, fail closed): a backward cover cut off from the figure by a comma/;/and/or/plus/then is not bound to it.
+Tests: 10 new rows in tests/test_tender_claimcheck_t294.py (7 spot5 rows + 2 joiner rows + 1 smoke).
+Results vs origin/main (harness outputs in scratch dir):
+- g1: NEW 0 (invented exported main 117,229, branch 9,902; honest regressed 0)
+- g2: NEW 0 (main 19,157, branch 10,909; honest regressed 2,427 synonyms)
+- adv: NEW 0 (main 3,270, branch 629; honest regressed 56)
+- adv4: NEW 8, all r4.19/r4.24 ("£5m, B insurance", "of which £5m is B insurance"), which review 4 itself calls honest readings (oracle wrong); clear new 0 (was 42 + 8 r4.23/r4.22). honest regressed 201
+- spot4 [0,0,0,0,0,0]; spot5 [0,0,0,0,0,0,0] (main spot5 all 0)
+- Full suite pytest -n 4: 5173 passed, 1 skipped, 19 xfailed, 0 failed.
+
+---
 # NEXT: T-294 R3 fix (review 3 CHANGES, reviews/T-294-review3.md). Do NOT merge.
 
 Fix (claimcheck.py): new `_forward_tail(text, end)` shared by `_attached_forward` and `_bound_cover` (S2). `_bound_cover` no longer

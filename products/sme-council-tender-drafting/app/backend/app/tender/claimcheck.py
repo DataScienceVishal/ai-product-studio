@@ -573,6 +573,9 @@ def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
     cs = _covers(text[cut:m.start()])
     if cs and (prev is None or _attached_forward(text, prev) is None):
         back = cs[-1][2]
+        # T-294 R4 S1: a backward cover cut off from the figure by a comma or joiner ("A insurance, plus \u00a35m") is not bound
+        if re.search(r"(?i),|;|\b(?:and|or|plus|then)\b|&", text[cut + cs[-1][1]:m.start()]):
+            back = None
     if back is not None:
         return back if fwd is None or fwd[2] == back else None
     return fwd[2] if fwd else None
