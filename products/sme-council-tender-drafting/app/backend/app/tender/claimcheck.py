@@ -24,8 +24,8 @@ Text in the draft is data: it goes inside a DATA block, and nothing the model sa
 from __future__ import annotations
 
 import bisect
-import hashlib
 import functools
+import hashlib
 import logging
 import re
 import unicodedata
@@ -68,9 +68,11 @@ CLAIMCHECK_SPEC = TaskSpec(
     ClaimcheckOutput, CHECK_CAP, "low")
 assert len(CLAIMCHECK_SPEC.system) + 200 < CHECK_SYSTEM_BYTES
 
-# claimcheck:v3 (T-262 part 2): v2 plus an instruction to list opinions as their own claims and to cover every sentence, so the
-# fail-closed rule 6 does not block honest opinion sentences. INACTIVE: CLAIMCHECK_SPEC stays v2 (the freeze gate is unchanged);
-# it takes effect only at the next freeze. Built from the unchanged v2 text so v2's SHA is untouched.
+# claimcheck:v3 (T-262 part 2): v2 plus an instruction to list opinions as their own claims and to cover every sentence. On its
+# own it unblocks nothing: an uncited opinion claim is made `unsupported` by rule 5, so v3 only turns rule-6 `unchecked` flags into
+# rule-5 `unsupported` ones. Opinions leave the blocking set only through the rule-based `opinion` verdict (T-291, `apply_rules`),
+# which is live with v2. INACTIVE: CLAIMCHECK_SPEC stays v2 (the freeze gate is unchanged); v3 takes effect only at the next
+# freeze. Built from the unchanged v2 text so v2's SHA is untouched.
 _CC_V3_ADD = (" Also list every opinion, judgement or value statement as its own claim with kind "
               "opinion (span copied exactly). Every sentence of the draft that is not a heading or a gap marker must be covered "
               "by at least one claim.")
@@ -84,7 +86,8 @@ CLAIMCHECK_SPECS = {"v2": CLAIMCHECK_SPEC, "v3": CLAIMCHECK_SPEC_V3}
 
 
 def claimcheck_spec_sha256(version: str) -> str:
-    """SHA-256 of a claimcheck prompt's system text, as `eval.run config` records it."""
+    """SHA-256 of a claimcheck prompt's system text. Used by tests and by hand when writing an EVAL.md amendment; `eval.run`
+    computes its own hash from CLAIMCHECK_SPEC and does not call this."""
     return hashlib.sha256(CLAIMCHECK_SPECS[version].system.encode()).hexdigest()
 
 _BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
@@ -1769,6 +1772,58 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
     return None
 
 
+# ---------- T-291: the rule-based, non-blocking `opinion` verdict ----------
+# An honest uncited value statement ("We care about quality.") has nothing to check. It is set ONLY by rule, never by the model,
+# and only through an ALLOWLIST: every word of the span must be in OPINION_VOCAB. Any unknown word keeps the claim blocking.
+# The signer sees every such sentence at sign-off (coverage page). Never `supported`: no evidence was checked.
+OPINION_VOCAB = frozenset(
+    # pronouns, articles, linking words
+    "we our us the a an to of and about in is are be being as that this it its for with also very really truly genuinely "
+    # value predicates ("committed" is deliberately absent: _COMMIT_CLAUSE treats it as a commitment)
+    "care cares believe value values aim strive proud pride passionate "
+    # evaluative adjectives ("dedicated" is deliberately absent: _COMMIT_CLAUSE)
+    "thorough reliable friendly professional excellent careful responsive approachable high "
+    # abstract nouns an opinion is about
+    "quality approach work service services standards team".split())
+# Documented exclusions (a test asserts none is in OPINION_VOCAB or in eval.score.CLAIM_WORDS / NEGATIONS): quantifiers, frequency
+# words, possession/state verbs, and the score claim words. Listed here so the vocabulary is never widened into them by accident.
+OPINION_NEVER = frozenset(
+    "all each any every none zero no not never nil without always daily weekly monthly immediately only have has had hold holds "
+    "operate operates carry carries deliver delivers pay pays employ employs replace replaces visit visits vetted insured "
+    "accredited certified approved registered licensed trained checked audited won award awarded guaranteed guarantee "
+    "committed dedicated free".split())
+assert not (OPINION_VOCAB & OPINION_NEVER)
+_OPINION_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\S")
+
+
+def _opinion_words_ok(span: str) -> bool:
+    """Every token of the span is a vocabulary word. Digits, hyphens, symbols and any capital except the first letter of the
+    first word (acronyms and names) are refused."""
+    toks = _OPINION_WORD.findall(strip_marks(span))
+    words = [t for t in toks if t[0].isalpha()]
+    if not words:
+        return False
+    for t in toks:
+        if not t[0].isalpha():
+            if t in ".!,":
+                continue          # sentence punctuation only
+            return False
+    for i, w in enumerate(words):
+        if w != w.casefold() and not (i == 0 and w[0].isupper() and w[1:] == w[1:].casefold()):
+            return False
+        if w.casefold() not in OPINION_VOCAB:
+            return False
+    return True
+
+
+def _words_of(text: str) -> list[str]:
+    return re.findall(r"\w+", strip_marks(text).casefold())
+
+
+OPINION_REASON = "Opinion with no checkable fact; not evidence-checked \u2014 the signer must confirm it."
+OPINION_CAP_FRACTION = 0.25
+
+
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
     """`passages` holds the text of every cited passage that is available (retrieved and not removed)."""
     spans = sentence_spans(draft)
@@ -1776,6 +1831,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     covered: list[tuple[int, int]] = []
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
+    opinion_cands: list[tuple[int, tuple[int, int]]] = []   # (index in out, its sentence span): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
         if not span or span not in draft:
@@ -1826,8 +1882,36 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             reason = reason or "The claim cites no evidence."
         if verdict != "supported":
             quote = None if verdict == "unsupported" else quote
+        sx, sy = sent_of(judged)
+        if (c.kind == "opinion" and c.verdict == "supported" and not in_sentence and not facts
+                and "[NEEDS FIRM INPUT" not in draft[sx:sy] and "[NEEDS FIRM INPUT" not in span
+                and _words_of(span) == _words_of(draft[sx:sy]) and _words_of(span)
+                and _opinion_words_ok(draft[sx:sy])
+                and not _COMMIT_CLAUSE.search(strip_marks(span)) and _opinion_words_ok(span)):
+            opinion_cands.append((len(out), (sx, sy)))
         out.append(CheckedClaim(span, "factual" if factual else "opinion", cited, verdict, quote, reason, by,
                                 c.verdict, c.evidence_quote))
+    if opinion_cands:
+        # T-291 (T-262 part 2 review C1-C3): the model's own `supported` on an uncited opinion sentence that passes the allowlist
+        # becomes the non-blocking `opinion` verdict, by rule. Cap: only in a draft that has a supported cited claim, and at most
+        # max(1, 25%) of the draft's sentences.
+        n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
+        limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
+        n_exempt = sum(len(_occurrences(draft, out[i].span)) for i in {i for i, _ in opinion_cands} )
+        has_cited = any(c.verdict == "supported" for c in out)
+        if not has_cited:
+            why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
+        elif n_exempt > limit:
+            why = f"More than {limit} opinion sentence(s) of {n_sent} (cap: 25% of the draft, at least 1); not exempted."
+        else:
+            why = None
+        for i, _ in opinion_cands:
+            c = out[i]
+            if why is None:
+                out[i] = CheckedClaim(c.span, "opinion", c.cited_ids, "opinion", None, OPINION_REASON, "rule",
+                                      c.model_verdict, c.model_quote)
+            else:
+                out[i] = CheckedClaim(c.span, c.kind, c.cited_ids, "unsupported", None, why, "rule", c.model_verdict, c.model_quote)
     for a, b in spans:  # rule 6
         sentence = draft[a:b]
         if not strip_marks(sentence).strip():
@@ -1871,7 +1955,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
 
 
 def blocking(claims: list[CheckedClaim]) -> bool:
-    return any(c.verdict != "supported" for c in claims)
+    """`opinion` (T-291) is the one non-supported verdict that does not block; it is set only by rule."""
+    return any(c.verdict not in ("supported", "opinion") for c in claims)
 
 
 # ---------- the task, the stored result and the gate's inputs ----------

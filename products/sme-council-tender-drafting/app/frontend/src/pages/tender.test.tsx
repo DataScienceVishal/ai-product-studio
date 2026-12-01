@@ -345,6 +345,17 @@ describe("draft with source passages and claims", () => {
     expect(screen.getByText(/2 claims are not supported/)).toBeTruthy();
   });
 
+  it("shows an opinion claim in amber and does not count it as unsupported (T-291)", async () => {
+    at(`/draft?id=${RID}`);
+    const op = { seq: 4, span: "We care about quality.", kind: "opinion", cited_ids: [], verdict: "opinion", evidence_quote: "", reason: "Opinion with no checkable fact", decided_by: "rule" };
+    serve(table({ [`GET /api/requirements/${RID}/claims`]: { draft_version: 2, checked: true, claims: [claims[0], op] } }));
+    render(<DraftPage />);
+    expect(await screen.findByText("Opinion — not checked")).toBeTruthy();
+    const rows = await screen.findAllByRole("row");
+    expect(rows.filter((r) => r.getAttribute("data-verdict") === "opinion")[0].className).toContain("amber");
+    expect(screen.queryByText(/not supported by your evidence/)).toBeNull();
+  });
+
   it("flags a removed passage and saves an edit against the shown version", async () => {
     at(`/draft?id=${RID}`);
     const m = serve(table({
@@ -392,6 +403,17 @@ describe("coverage and sign-off", () => {
   const cov = (over = {}) => ({ pack: pack({ status: "ready" }), rows: [row], export: { allowed: false, reasons: ["no_signoff: the pack has not been signed off"] },
     statement: { version: "v1", text: "My firm is responsible for every statement." }, signoff: null, notice: "This is a checklist. It does not say the bid is compliant.", ...over });
   const tbl = (c: Record<string, unknown>, extra: Record<string, Handler | Record<string, unknown>> = {}) => ({ [`GET /api/packs/${PID}/coverage`]: c, [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "ready" }), tasks: [] }, ...extra });
+
+  it("lists every opinion sentence for the signer, labelled as not checked (T-291)", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov({ rows: [{ ...row, claims: { supported: 2, opinion: 1 } }], opinions: [{ requirement_id: RID, ref: "Q1", seq: 1, span: "We care about quality.", reason: "Opinion" }],
+      export: { allowed: true, reasons: [] } })));
+    render(<CoveragePage />);
+    const list = await screen.findByTestId("opinion-list");
+    expect(within(list).getByText(/We care about quality\./)).toBeTruthy();
+    expect(screen.getByText("Opinion sentences, not evidence-checked")).toBeTruthy();
+    expect(screen.getByText(/1 opinion — not checked/)).toBeTruthy();
+  });
 
   it("a member sees why they cannot sign off, with no sign-off form (T-254)", async () => {
     at(`/coverage?id=${PID}`);

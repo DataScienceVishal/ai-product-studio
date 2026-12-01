@@ -46,10 +46,17 @@ def rows(name: str) -> list[dict]:
     return [json.loads(l) for l in (RESULTS / name).read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
+def _blocks(c) -> bool:
+    """A flag: any verdict but supported, except the non-blocking rule-set `opinion` (T-291)."""
+    return c["verdict"] not in ("supported", "opinion")
+
+
 def rule_of(c: dict) -> str:
     """The reason bucket of a stored (or replayed) claim."""
     if c["verdict"] == "supported":
         return "supported"
+    if c["verdict"] == "opinion":
+        return "opinion (rule, non-blocking)"
     if c["decided_by"] == "model":
         return "model:" + c["verdict"]
     r = (c.get("reason") or "").lower()
@@ -124,7 +131,7 @@ def e4(passages) -> dict:
     for name, fn in runs.items():
         checked = [{"draft": d, "span": c["span"], "verdict": c["verdict"]} for d in sorted(stored) for c in fn(d)]
         res = score_seeded_claims(seeded, checked, texts)
-        reasons = Counter(rule_of(c) for d in stored for c in fn(d) if c["verdict"] != "supported")
+        reasons = Counter(rule_of(c) for d in stored for c in fn(d) if _blocks(c))
         out[name] = {"caught": res["caught"], "total": res["total"], "per_type": res["per_type"], "false_flags": res["false_flags"],
                      "flags_by_reason": dict(sorted(reasons.items())), "misses": [m["id"] + " " + m["type"] for m in res["misses"]]}
     return out
@@ -134,18 +141,19 @@ def e2(passages) -> dict:
     out = {}
     data = rows("E2.jsonl")
     for name, resc in (("old (recorded)", None), ("new A (rule-2 flags kept)", False), ("new B (rule-2 flags rescued)", True)):
-        cnt, drafts_clean, nclaims, partial = Counter(), 0, 0, 0
+        cnt, drafts_clean, nclaims, partial, opinions = Counter(), 0, 0, 0, 0
         for r in data:
             res = r["result"]
             cl = res["claims"] if resc is None else replay(res["text"], res["retrieved_ids"], res["claims"], passages, resc)
             nclaims += len(cl)
-            bad = [c for c in cl if c["verdict"] != "supported"]
+            bad = [c for c in cl if _blocks(c)]
+            opinions += sum(c["verdict"] == "opinion" for c in cl)
             cnt.update(rule_of(c) for c in bad)
             partial += sum("covered part of this sentence" in (c.get("reason") or c.get("note") or "") for c in bad)
             drafts_clean += not bad
         out[name] = {"drafts": len(data), "claims": nclaims, "drafts_with_zero_flags": drafts_clean,
                      "flags": sum(cnt.values()), "unchecked": sum(v for k, v in cnt.items() if k.endswith("unchecked")),
-                     "partial_clause_flags": partial, "by_reason": dict(sorted(cnt.items()))}
+                     "partial_clause_flags": partial, "opinion_verdicts": opinions, "by_reason": dict(sorted(cnt.items()))}
     return out
 
 
@@ -167,13 +175,13 @@ def fixtures_raw(passages) -> dict:
         for label, pass_len in (("old", 1000), ("new", None)):
             avail = {n: (passages[n][:pass_len] if pass_len else passages[n]) for n in ids if n in passages and n not in outside}
             res = [asdict(c) for c in (_legacy if label == "old" else cc.apply_rules)(text, claims, avail, outside)]
-            (old if label == "old" else new).update(rule_of(c) for c in res if c["verdict"] != "supported")
+            (old if label == "old" else new).update(rule_of(c) for c in res if _blocks(c))
             if label == "old":
                 n_old = {c["span"]: c for c in res}
             else:
                 for c in res:
                     o = n_old.get(c["span"])
-                    if o and o["verdict"] != "supported" and c["verdict"] == "supported" and c["model_verdict"] == "supported":
+                    if o and _blocks(o) and c["verdict"] == "supported" and c["model_verdict"] == "supported":
                         flips.append((rule_of(o), c["span"][:90]))
         ntot += len(claims)
     return {"claims": ntot, "old_flags": dict(sorted(old.items())), "new_flags": dict(sorted(new.items())), "rescued": flips}

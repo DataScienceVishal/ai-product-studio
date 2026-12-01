@@ -90,7 +90,7 @@ def load_rows(db: Session, tenant_id, pack_id) -> Rows:
 def gate_inputs(rows: Rows):
     reqs = [gate.GateReq(str(r.id), r.kind, r.status, r.word_limit) for r in rows.requirements]
     drafts = [gate.GateDraft(str(d.id), str(d.requirement_id), d.version, d.text, d.text_sha256, d.check_sha256) for d in rows.drafts]
-    claims = [gate.GateClaim(str(c.draft_id), c.verdict, tuple(c.cited_ids)) for c in rows.claims]
+    claims = [gate.GateClaim(str(c.draft_id), c.verdict, tuple(c.cited_ids), c.decided_by) for c in rows.claims]
     so = gate.GateSignoff(rows.signoff.statement_version, rows.signoff.drafts_digest) if rows.signoff else None
     return gate.GatePack(rows.pack.status), reqs, drafts, claims, so, set(rows.live)
 

@@ -63,7 +63,7 @@ def flags_for(row: dict, variant: str, ruleset: str) -> list[str]:
         res = cc.apply_rules(draft, claims, passages, set())
     finally:
         cc.added_purpose_missing = orig
-    return [f"{c.reason}" for c in res if c.verdict != "supported"]
+    return [f"{c.reason}" for c in res if cc.blocking([c])]
 
 
 def replay_sheet(path: Path) -> list[dict]:
