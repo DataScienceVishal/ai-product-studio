@@ -160,8 +160,27 @@ def _numeric_dates(s: str) -> str:
     return _NUM_DATE.sub(one, s)
 
 
+# T-293 (T-288): a financial year ("2025/26", "2025-26", "2024\u201325", "2025/2026", "FY2025/26") is ONE token, not two figures. The
+# second part must be the year after the first, so "2025-30" or a date ("2026-03-12") is never read as one. `_fy_canon` rewrites every
+# form to "2025/26" (the form `_YEAR`, `_is_year` and `_single_year` already read as a year); `_blank_fy` removes the token.
+_FY = re.compile(r"(?<![\d.,\u00a3/\u2010-\u2015\u2212-])((?:19|20)\d\d)\s*([/\u2010-\u2015\u2212-])\s*((?:19|20)?\d\d)(?![\d%]|\.\d|\s*[/\u2010-\u2015\u2212-]\s*\d)")
+
+
+def _fy_ok(m: re.Match) -> bool:
+    y1, y2 = int(m.group(1)), m.group(3)
+    return (int(y2) == y1 + 1) if len(y2) == 4 else (int(y2) == (y1 + 1) % 100)
+
+
+def _fy_canon(s: str) -> str:
+    return _FY.sub(lambda m: f"{m.group(1)}/{m.group(3)[-2:]}" if _fy_ok(m) else m.group(0), s)
+
+
+def _blank_fy(s: str) -> str:
+    return _FY.sub(lambda m: " " if _fy_ok(m) else m.group(0), s)
+
+
 def _no_phrases(s: str) -> str:
-    return _numeric_dates(_spoken(_ONE_TO_ONE.sub(" onetoone ", s)))
+    return _numeric_dates(_spoken(_ONE_TO_ONE.sub(" onetoone ", _fy_canon(s))))
 
 
 # a year ("2026") or a financial year ("2025/26", "2025/2026"): distinctive, so it is looked up in the whole cited passage (T-245)
@@ -191,10 +210,12 @@ def _years(text: str, loose: bool = False) -> list[re.Match]:
     year: every 19xx/20xx counts, so a year that opens a sentence ("2025 was a hard year") is still a second year. The strict
     reading (S7) is for the claim only: a false "no" there costs a neighbour test, a false "one year" on the source would lend
     last year's figure to this year's claim."""
+    text = _fy_canon(text)
     return [m for m in _YEAR.finditer(text) if loose or _year_ctx(text, m.start(), m.end(), bool(m.group(2)))]
 
 
 def _strip_years(text: str) -> str:
+    text = _fy_canon(text)
     out, last = [], 0
     for m in _years(text):
         out += [text[last:m.start()], " "]
@@ -559,7 +580,9 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     "\u00a33.82m" is part of the figure, not a neighbour."""
     s = _norm_words(_no_phrases(strip_marks(span)))
     sc = _norm_words(_no_phrases(scope))
-    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]
+    # T-293: a pound figure is distinctive, and cover statements put words between it and its noun ("public liability insurance with a
+    # limit of indemnity of \u00a35,000,000"), so a pound figure of the scope keeps four neighbour words on each side, not two
+    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, k=4 if m2.group(1) else 2, label=True)) for m2 in _NUM.finditer(sc)]
     for m in _NUM.finditer(s):
         if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m) \
                 or (free and _paren_backs(s, m, quote, free, span)):
@@ -659,7 +682,9 @@ def _conflicts(span: str, quote: str) -> bool:
     from two counts the span gives ("resolved 94% (35)" of 37), and a digit the span writes as a word before the same next
     word ("five working days" for "5 working days")."""
     sn, sc = fact_tokens(span)
-    qn, qc = fact_tokens(quote)
+    # T-293 (T-288): a financial-year token in the quote ("Turnover for 2025/26") is a label, not a rival figure (it made 2025 and 26
+    # "figures the claim lacks" and blocked the row/sentence fallback for a claimed \u00a30.412m or 93.1%). Only the FY token is dropped.
+    qn, qc = fact_tokens(_blank_fy(quote))
     if not qc <= sc:
         return True   # a code in the quote the span lacks (ISO 9001 quoted for a claimed ISO 14001)
     span_digits = {d for p, d, pc in sn if not p and not pc}
@@ -1184,6 +1209,8 @@ _PARTIAL = re.compile(r"(?<![\d./])(\d+)\s*(?:/|\s+of\s+(?:the\s+|our\s+|all\s+)
 def partial_counts(unit: str) -> list[str]:
     """Partial counts in a text: n/m, n of m, n out of m with n < m, or a percentage below 100. Returned as written, normalised."""
     out = []
+    # T-293: a financial year is no count ("2025/2026", "FY24/25", "2025/26"): not "2025 of 2026" or "24 of 25"
+    unit = re.sub(r"(?i)\bFY\s?\d\d\s*/\s*\d\d\b", " ", _blank_fy(unit))
     for m in _PARTIAL.finditer(unit):
         if m.group(3) is not None:
             if float(m.group(3)) < 100:
