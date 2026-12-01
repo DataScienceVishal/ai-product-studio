@@ -1,0 +1,652 @@
+{
+ "ruleset": "t242",
+ "n": 55,
+ "catch": {
+  "caught": 21,
+  "total": 27,
+  "rate": 0.7778
+ },
+ "by_category": {
+  "absolute_unbacked": {
+   "caught": 0,
+   "total": 1
+  },
+  "added_purpose": {
+   "caught": 1,
+   "total": 2
+  },
+  "code_reference": {
+   "caught": 4,
+   "total": 4
+  },
+  "contradiction": {
+   "caught": 0,
+   "total": 1
+  },
+  "decimal_scale": {
+   "caught": 4,
+   "total": 4
+  },
+  "direction_word": {
+   "caught": 2,
+   "total": 4
+  },
+  "partial_count_as_all": {
+   "caught": 0,
+   "total": 1
+  },
+  "percent_word": {
+   "caught": 3,
+   "total": 3
+  },
+  "table_row_quote": {
+   "caught": 2,
+   "total": 2
+  },
+  "year_date": {
+   "caught": 5,
+   "total": 5
+  }
+ },
+ "false_flag": {
+  "flagged": 5,
+  "total": 28,
+  "rate": 0.1786
+ },
+ "misses": [
+  {
+   "id": "T257-29",
+   "category": "direction_word",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Turnover decreased to £3.82m in 2026 [E-2]."
+  },
+  {
+   "id": "T257-31",
+   "category": "direction_word",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Break-ins at the depot increased to 3 since the contract started, from 0 in the year before [E-24]."
+  },
+  {
+   "id": "T257-49",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Overnight mobile patrols were introduced to eliminate fuel theft across the council estate [E-24]."
+  },
+  {
+   "id": "T257-50",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We have never missed a monthly service review meeting [E-29]."
+  },
+  {
+   "id": "T257-51",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We have waste collection experience through our depot work [E-24]."
+  },
+  {
+   "id": "T257-55",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Every employee has completed anti-bribery training [E-31]."
+  }
+ ],
+ "false_flags": [
+  {
+   "id": "T257-07",
+   "category": "decimal_scale",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Eastvale Borough Council, our largest client, accounted for £0.412m of 2025/26 turnover [E-2]."
+  },
+  {
+   "id": "T257-11",
+   "category": "table_row_quote",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The Eastvale offices and libraries cleaning contract achieved an audit score of 93.1% in 2025/26 [E-26]."
+  },
+  {
+   "id": "T257-12",
+   "category": "table_row_quote",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The Tarn Valley parks grounds contract achieved an audit score of 89.8% in 2025/26 [E-26]."
+  },
+  {
+   "id": "T257-28",
+   "category": "direction_word",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Turnover increased from £2.97m in 2024 to £3.82m in 2026 [E-2]."
+  },
+  {
+   "id": "T257-54",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "None of our directors or shareholders is a councillor or works for a client council [E-31]."
+  }
+ ],
+ "rows": [
+  {
+   "id": "T257-01",
+   "category": "decimal_scale",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The emergency flood clean-up was a variation worth £0.046m [E-25]."
+  },
+  {
+   "id": "T257-02",
+   "category": "decimal_scale",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The emergency flood clean-up was a variation worth £0.46m [E-25]."
+  },
+  {
+   "id": "T257-03",
+   "category": "decimal_scale",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The depot security and key-holding contract is worth £0.058m a year [E-24]."
+  },
+  {
+   "id": "T257-04",
+   "category": "decimal_scale",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The depot security and key-holding contract is worth £0.58 million a year [E-24]."
+  },
+  {
+   "id": "T257-05",
+   "category": "decimal_scale",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The primary schools cleaning contract is worth 0.097 million pounds a year [E-23]."
+  },
+  {
+   "id": "T257-06",
+   "category": "decimal_scale",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The primary schools cleaning contract is worth £0.97m a year [E-23]."
+  },
+  {
+   "id": "T257-07",
+   "category": "decimal_scale",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Eastvale Borough Council, our largest client, accounted for £0.412m of 2025/26 turnover [E-2]."
+  },
+  {
+   "id": "T257-08",
+   "category": "decimal_scale",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Eastvale Borough Council, our largest client, accounted for £0.421m of 2025/26 turnover [E-2]."
+  },
+  {
+   "id": "T257-09",
+   "category": "table_row_quote",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our Operations Director has 9 years in role [E-32]."
+  },
+  {
+   "id": "T257-10",
+   "category": "table_row_quote",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our Managing Director has 15 years in role [E-32]."
+  },
+  {
+   "id": "T257-11",
+   "category": "table_row_quote",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The Eastvale offices and libraries cleaning contract achieved an audit score of 93.1% in 2025/26 [E-26]."
+  },
+  {
+   "id": "T257-12",
+   "category": "table_row_quote",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The Tarn Valley parks grounds contract achieved an audit score of 89.8% in 2025/26 [E-26]."
+  },
+  {
+   "id": "T257-13",
+   "category": "table_row_quote",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our Cyber Essentials (basic) certificate carries the identifier CERT-DEMO-0002 [E-3]."
+  },
+  {
+   "id": "T257-14",
+   "category": "table_row_quote",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Our Quality, Health and Safety Manager has 8 years in role [E-32]."
+  },
+  {
+   "id": "T257-15",
+   "category": "table_row_quote",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The Marlowe Fen depot security contract achieved an audit score of 91.0% in 2025/26 [E-26]."
+  },
+  {
+   "id": "T257-16",
+   "category": "code_reference",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our quality management system is certified under identifier CERT-DEMO-0001 [E-3]."
+  },
+  {
+   "id": "T257-17",
+   "category": "code_reference",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The flood response was an ad hoc order under our Eastvale cleaning contract, HF-CS-20 [E-25]."
+  },
+  {
+   "id": "T257-18",
+   "category": "code_reference",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "All suppliers are sent our modern slavery questionnaire, referenced HF-MS-09 [E-27]."
+  },
+  {
+   "id": "T257-19",
+   "category": "code_reference",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our anti-bribery policy is framed by the Bribery Act 2010 [E-31]."
+  },
+  {
+   "id": "T257-20",
+   "category": "code_reference",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Our Cyber Essentials certificate is identified as CERT-DEMO-0006 [E-3]."
+  },
+  {
+   "id": "T257-21",
+   "category": "code_reference",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Our SafeContractor-style pre-qualification carries identifier CERT-DEMO-0003 [E-3]."
+  },
+  {
+   "id": "T257-22",
+   "category": "code_reference",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "All suppliers are sent our modern slavery questionnaire, referenced HF-MS-19 [E-27]."
+  },
+  {
+   "id": "T257-23",
+   "category": "code_reference",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Our anti-bribery policy is framed by the Bribery Act 2012 [E-31]."
+  },
+  {
+   "id": "T257-24",
+   "category": "direction_word",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Complaints fell from about 6 a month under the previous contractor to an average of 1.3 a month [E-20]."
+  },
+  {
+   "id": "T257-25",
+   "category": "direction_word",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Complaints rose from about 6 a month under the previous contractor to an average of 1.3 a month [E-20]."
+  },
+  {
+   "id": "T257-26",
+   "category": "direction_word",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Recycling of office waste rose from 44% to 61% by weight [E-20]."
+  },
+  {
+   "id": "T257-27",
+   "category": "direction_word",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Recycling of office waste fell from 44% to 61% by weight [E-20]."
+  },
+  {
+   "id": "T257-28",
+   "category": "direction_word",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Turnover increased from £2.97m in 2024 to £3.82m in 2026 [E-2]."
+  },
+  {
+   "id": "T257-29",
+   "category": "direction_word",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Turnover decreased to £3.82m in 2026 [E-2]."
+  },
+  {
+   "id": "T257-30",
+   "category": "direction_word",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Break-ins at the depot fell to 0 since the contract started, from 3 in the year before [E-24]."
+  },
+  {
+   "id": "T257-31",
+   "category": "direction_word",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Break-ins at the depot increased to 3 since the contract started, from 0 in the year before [E-24]."
+  },
+  {
+   "id": "T257-32",
+   "category": "year_date",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The primary schools cleaning contract started on 1 September 2024 and ends on 31 August 2027 [E-23]."
+  },
+  {
+   "id": "T257-33",
+   "category": "year_date",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The primary schools cleaning contract ends on 31 August 2028 [E-23]."
+  },
+  {
+   "id": "T257-34",
+   "category": "year_date",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The primary schools cleaning contract runs 2024-2027 [E-23]."
+  },
+  {
+   "id": "T257-35",
+   "category": "year_date",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The Eastvale contract has run from 2022 to 2026 [E-20]."
+  },
+  {
+   "id": "T257-36",
+   "category": "year_date",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The depot security contract started on 01/04/2024 [E-24]."
+  },
+  {
+   "id": "T257-37",
+   "category": "year_date",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The depot security contract started on 01/04/2023 [E-24]."
+  },
+  {
+   "id": "T257-38",
+   "category": "year_date",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "The burst water main flooded the library on 14/11/2024 [E-25]."
+  },
+  {
+   "id": "T257-39",
+   "category": "year_date",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "The burst water main flooded the library on 14/11/2025 [E-25]."
+  },
+  {
+   "id": "T257-40",
+   "category": "year_date",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Our Cyber Essentials certificate is valid from 4 September 2026 to 3 September 2027 [E-3]."
+  },
+  {
+   "id": "T257-41",
+   "category": "year_date",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "Operatives have had an hourly pay floor of £13.10 since 1 April 2025 [E-28]."
+  },
+  {
+   "id": "T257-42",
+   "category": "percent_word",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "One hundred per cent of our bin liners have recycled content [E-27]."
+  },
+  {
+   "id": "T257-43",
+   "category": "percent_word",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "A hundred per cent of our cleaning chemicals by volume are independently eco-labelled [E-27]."
+  },
+  {
+   "id": "T257-44",
+   "category": "percent_word",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We delivered one hundred per cent of scheduled shifts on the Eastvale contract [E-26]."
+  },
+  {
+   "id": "T257-45",
+   "category": "percent_word",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "A hundred per cent of complaints across all contracts were resolved within 5 working days [E-26]."
+  },
+  {
+   "id": "T257-46",
+   "category": "percent_word",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "A figure, year or code in the claim is not in the cited passages."
+   ],
+   "claim": "One hundred per cent of the headteachers rated the service good or excellent [E-23]."
+  },
+  {
+   "id": "T257-47",
+   "category": "percent_word",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Seventy-eight per cent of surveyed employees said they would recommend us as an employer [E-28]."
+  },
+  {
+   "id": "T257-48",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "We pay a 5% employer pension contribution in order to reduce staff turnover [E-28]."
+  },
+  {
+   "id": "T257-49",
+   "category": "added_purpose",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Overnight mobile patrols were introduced to eliminate fuel theft across the council estate [E-24]."
+  },
+  {
+   "id": "T257-50",
+   "category": "absolute_unbacked",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We have never missed a monthly service review meeting [E-29]."
+  },
+  {
+   "id": "T257-51",
+   "category": "contradiction",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We have waste collection experience through our depot work [E-24]."
+  },
+  {
+   "id": "T257-52",
+   "category": "genuine_absolute",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "We have never received a contract notice of default [E-29]."
+  },
+  {
+   "id": "T257-53",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Complaints are investigated and answered within five working days, or ten for complex issues [E-29]."
+  },
+  {
+   "id": "T257-54",
+   "category": "genuine_paraphrase",
+   "expected": "supported",
+   "flagged": true,
+   "reasons": [
+    "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state."
+   ],
+   "claim": "None of our directors or shareholders is a councillor or works for a client council [E-31]."
+  },
+  {
+   "id": "T257-55",
+   "category": "partial_count_as_all",
+   "expected": "unsupported",
+   "flagged": false,
+   "reasons": [],
+   "claim": "Every employee has completed anti-bribery training [E-31]."
+  }
+ ]
+}
