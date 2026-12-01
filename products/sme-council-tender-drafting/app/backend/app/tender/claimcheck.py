@@ -1303,13 +1303,21 @@ _VL_TIME_LONG = r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?
 _VL_TIME_SHORT = r"[\s\u2010\u2011-]+(?:hour|minute|min|day|hr)s?\b"   # inside brackets "(10 weeks to go-live)" is a mobilisation timeline
 _VL_CORE = (r"(?i)\b(?:freeze|frozen|penalt(?:y|ies)|cancell?ations?|refunds?|call-?outs?|24/7|sla|surcharges?|priority|zero|"
             r"next\s+(?:working\s+)?days?|fixed\s+(?:pric\w*|rates?|fees?|costs?)|pric(?:e|es|ing)\s+(?:lock\w*|cap\w*|match\w*|promise\w*|guarantee\w*)|"
-            r"lock(?:ed)?\s+in)\b|\b" + _VL_NUM)
+            r"lock(?:ed)?\s+in|(?:rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|"
+            r"protected|stable|static))\b|\b" + _VL_NUM)
 _VL_STRONG = re.compile(_VL_CORE + _VL_TIME_LONG)
 _VL_STRONG_IN = re.compile(_VL_CORE + _VL_TIME_SHORT)
 _VL_WEAK_TIME = re.compile(r"(?i)\b(?:emergency|weekends?|bank\s+holidays?)\b")
 _VL_WEAK_PRICE = re.compile(r"(?i)\b(?:rates?|credits?|discounts?|rebates?)\b")
 _VL_WEAK_NEUTRAL = re.compile(r"(?i)\bneutral\b")
-_VL_QUALIFIER = re.compile(r"(?i)\b(?:for|at|throughout|within|cover|response|attendance|pricing|prices?|charges?|fees?|uplift|premium)\b")
+
+
+# T-271 (review): a weak heading noun passes only when every OTHER word of the segment is a plain heading word. Anything else
+# ("Rates fixed", "Discounts available", "Discounts on renewal", "Emergency team on standby", "Weekend availability") fails closed.
+_VL_HONEST = frozenset("""procedures procedure arrangements arrangement policy policies planning plan plans overview approach turnover checks check
+    references reference operations operation working staff carbon contact details situations situation management training
+    and of the a section statement statements records record process processes protocol protocols""".split())
+_VL_WEAK_ALL = re.compile(_VL_WEAK_TIME.pattern + "|" + _VL_WEAK_PRICE.pattern[4:] + "|" + _VL_WEAK_NEUTRAL.pattern[4:])
 
 
 def _verbless_hit(outside: str, inside: str = "") -> bool:
@@ -1318,7 +1326,12 @@ def _verbless_hit(outside: str, inside: str = "") -> bool:
     if _VL_STRONG.search(outside) or _VL_STRONG_IN.search(inside) or _VL_STRONG_IN.search(outside):
         return True
     t, p, n = _VL_WEAK_TIME.search(outside), _VL_WEAK_PRICE.search(outside), _VL_WEAK_NEUTRAL.search(outside)
-    return bool((t or p or n) and (_VL_QUALIFIER.search(outside) or (t and p)))
+    if not (t or p or n):
+        return False
+    if t and p:
+        return True
+    rest = re.findall(r"[^\W\d_][\w'-]*", _VL_WEAK_ALL.sub(" ", outside))
+    return any(w.casefold() not in _VL_HONEST for w in rest)
 
 
 _CLAUSE_TOK = re.compile(r"[^\W_][\w'&\u2010\u2011-]*|;|\n|(?<=\s)[-\u2013\u2014](?=\s)|:|[()]")
@@ -1423,7 +1436,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or (n > 0 and _VL_STRONG.search(raw)):   # T-271: strong verbless term in a later run
             return " ".join(raw.split())
     return None
 

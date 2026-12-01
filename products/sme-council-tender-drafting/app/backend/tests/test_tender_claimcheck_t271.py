@@ -98,7 +98,7 @@ def test_f4_vocabulary_blocks(tail):
 
 
 def test_regexes_stay_linear_on_adversarial_input():
-    rx = [cc._VL_STRONG, cc._VL_STRONG_IN, cc._VL_WEAK_TIME, cc._VL_WEAK_PRICE, cc._VL_QUALIFIER, cc._COMMIT_CLAUSE]
+    rx = [cc._VL_STRONG, cc._VL_STRONG_IN, cc._VL_WEAK_TIME, cc._VL_WEAK_PRICE, cc._VL_WEAK_ALL, cc._COMMIT_CLAUSE]
     for text in ["no a " * 20000, "one" + " " * 100000, "1" * 100000, "one-" * 25000, "price " * 20000, "within " + "A " * 50000]:
         t0 = time.perf_counter()
         for r in rx:
@@ -117,3 +117,17 @@ def test_f2_mobilisation_week_timelines_in_brackets_are_not_verbless_commitments
     a, b = cc.sentence_spans(draft)[0]
     covered = [(draft.index("Our staff"), draft.index(" [E-1]"))]
     assert cc._uncovered_clause(draft, a, b, covered) is None
+
+
+@pytest.mark.parametrize("head", [
+    "Rates fixed", "Rates unchanged", "Discounts available", "Discounts on renewal", "Rebates on volume", "Emergency team on standby",
+    "Weekend availability", "Prices held", "Fees capped", "Charges frozen", "Emergency callout included", "Credits guaranteed",
+])
+@pytest.mark.parametrize("sep", [" - ", ": ", "\n"])
+def test_review_weak_noun_with_any_other_content_word_fails_closed(head, sep):
+    assert cc.blocking(run(f"{head}{sep}{_CL}")), head
+
+
+@pytest.mark.parametrize("tail", ["; price freeze.", ", with a price freeze."])
+def test_trailing_strong_verbless_run_after_semicolon_or_comma_blocks(tail):
+    assert cc.blocking(run(f"Our staff are trained to BICSc standards [E-1]{tail}"))

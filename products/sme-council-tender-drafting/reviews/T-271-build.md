@@ -60,3 +60,17 @@ chars: well under 10 ms.
 - Honest headings that hold a digit or a number word ("Section 4: Emergency planning", "Section Four:") still block through the
   existing fact trigger or `_PREDICATE`, independent of this change; the task example with "4" therefore needs "Section A:" to pass.
 - "priority" and "zero" are strong, so honest headings "Priority areas", "Zero harm policy" now fail closed.
+
+## Round 2 (reviewer CHANGES, a3ffa0eb)
+
+- Weak tier now fails closed: after removing the weak words, every other word of the segment must be in a small honest-heading list
+  (procedures, arrangements, policy, planning, turnover, checks, references, operations, working, staff, carbon, and/of/the...). So
+  "Rates fixed", "Rates unchanged", "Discounts available", "Discounts on renewal", "Rebates on volume", "Emergency team on standby",
+  "Weekend availability" block (tests cover each, plus "Prices held", "Fees capped", "Charges frozen", with " - ", ": " and newline).
+  The `_VL_QUALIFIER` list is gone (subsumed).
+- Reversed price terms ("rates/prices/fees/charges/costs fixed|frozen|held|locked|capped|unchanged|guaranteed|protected|stable|static") are strong.
+- A later uncovered run (after ";" or ",") that holds a strong verbless term blocks: "<claimed> [E-1]; price freeze." and
+  ", with a price freeze." (strong tier only, so honest tails stay passing).
+- Finding-1 honest headings still pass (all 7 listed, tests unchanged). Bracket-inside weak tier (review suggestion 2) and `names_in` (3) left open.
+- Replay unchanged: E4 caught 40/40 old, A and B; unchecked non-seeded 0; E2 rule-6 unchecked A 37, B 40; partial-clause A 1, B 2.
+- t252 + t271: 236 passed. Full suite on the final code tree: 2668 passed, 1 skipped, 2 xfailed, 0 failed (333 s).
