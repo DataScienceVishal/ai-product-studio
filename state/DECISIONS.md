@@ -808,3 +808,5 @@ Review round 4 (e57b3af7) found a new false pass again: a heading line between a
 
 - 2026-12-01T05:46Z run 1df4 (T-275): a missing page_label in the frontend now falls back to "section", matching the backend rule that only pdf_page sources are "page". Merged after reviewer PASS. The reviewer's nit about the argv check went to T-276 instead of re-running the suite this run.
 - 2026-12-01T05:46Z run 1df4 (T-273): reviewer CHANGES. C1: the 24/7 regex backtracks quadratically on user-editable drafts. C2: the label/value values were fitted to none/nil. Decided to fix both on the branch: a linear regex with a timing test, and values drawn from the shared state-word list. The "[E-1]: emergency procedures" fail-closed trade-off is accepted as documented.
+
+- 2026-12-01T06:40Z run 7108: merged T-276+T-277 (tender claim-check leftovers) to main 6e7fe167 by fast-forward after reviewer PASS; branch already contained main so the merged tree is the one tested (4616/1/8xf/0). Accepted fail-closed side effect: an honest cite tail naming a weak noun, e.g. "(rates are in Appendix C)", now blocks. Review suggestions queued as T-278.
