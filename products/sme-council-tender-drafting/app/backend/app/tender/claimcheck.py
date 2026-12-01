@@ -526,11 +526,11 @@ def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
     return sorted(out)
 
 
-def _attached_forward(text: str, pm: re.Match) -> tuple[int, int, frozenset[str]] | None:
-    """Span of the cover term that the pound figure `pm` claims for itself on its right: "\u00a310m of public liability" or
-    "\u00a310m, public liability" (a comma straight after the figure counts here), with no "and"/"or"/"plus"/"&" and at most two
-    words before it. T-294 R2: such a cover belongs to this figure, not to the next one."""
-    end = pm.start() + len(_fig_text(text, pm))   # the scale word ("million") belongs to the figure
+def _forward_tail(text: str, end: int) -> tuple[int, int, frozenset[str]] | None:
+    """Span of the cover term a pound figure ending at `end` claims for itself on its right: "\u00a310m of public liability" or
+    "\u00a310m, public liability" (a comma straight after the figure counts), with no later comma/"and"/"or"/"plus"/"&" and at
+    most two words before it; the scan stops at a clause cut or the next figure. Shared by `_attached_forward` and
+    `_bound_cover` (T-294 R3 S2)."""
     nxt = _COVER_CUT.search(text, end)
     tail = text[end:nxt.start() if nxt else len(text)]
     n2 = _NUM.search(tail)
@@ -543,11 +543,18 @@ def _attached_forward(text: str, pm: re.Match) -> tuple[int, int, frozenset[str]
     return None
 
 
+def _attached_forward(text: str, pm: re.Match) -> tuple[int, int, frozenset[str]] | None:
+    """The cover term that the pound figure `pm` claims for itself on its right (see `_forward_tail`). T-294 R2: such a cover
+    belongs to this figure, not to the next one."""
+    return _forward_tail(text, pm.start() + len(_fig_text(text, pm)))   # the scale word ("million") belongs to the figure
+
+
 def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
     """The cover type(s) bound to the pound figure of `m`: the nearest cover term before it in its own clause (not crossing a
     sentence end, a cell, or another figure), else one right after it with no "and" or comma between. None when it has none.
-    T-294 R2: a cover term that the previous figure claims on its right ("\u00a310m of A and \u00a35m of B", "\u00a310m, A, and
-    \u00a35m, B") is not bound backwards to this figure; the figure then has only what follows it, else None."""
+    T-294 R2/R3: when the previous figure claims a cover on its right, everything between that figure and this one belongs to
+    the previous figure ("\u00a310m of A and B insurance, and \u00a35m of C"): nothing binds backwards, and the figure keeps only
+    its own forward cover. When the figure has its own forward cover and a different backward one exists, it is ambiguous: None."""
     cut = 0
     for c in _COVER_CUT.finditer(text, 0, m.start()):
         cut = c.end()
@@ -555,23 +562,14 @@ def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
     for n in _NUM.finditer(text, cut, m.start()):
         cut = max(cut, n.start() + len(_fig_text(text, n)))
         prev = n
-    cs = [c for c in _covers(text[cut:m.start()])]
-    if cs:
-        a, b, names = cs[-1]
-        att = _attached_forward(text, prev) if prev is not None else None
-        # the cover run the previous figure claims runs from its first cover term to the next "and"/"or"/"plus"/"&"/comma
-        sep = re.compile(r"(?i),|\b(?:and|or|plus)\b|&").search(text, att[0]) if att else None
-        if att is None or not (att[0] <= cut + a < (sep.start() if sep else m.start())):
-            return names
-    nxt = _COVER_CUT.search(text, m.end())
-    tail = text[m.end():nxt.start() if nxt else len(text)]
-    n2 = _NUM.search(tail)
-    tail = tail[:n2.start()] if n2 else tail
-    for a, b, names in _covers(tail):
-        if len(re.findall(r"[^\W\d_]+", tail[:a])) <= 2 and not re.search(r"(?i),|\b(?:and|or|plus|&)\b|&", tail[:a]):
-            return names
-        break
-    return None
+    fwd = _forward_tail(text, m.start() + len(_fig_text(text, m)))
+    back = None
+    cs = _covers(text[cut:m.start()])
+    if cs and (prev is None or _attached_forward(text, prev) is None):
+        back = cs[-1][2]
+    if back is not None:
+        return back if fwd is None or fwd[2] == back else None
+    return fwd[2] if fwd else None
 
 
 def _cover_conflict(span: str, quote: str, scope: str) -> bool:

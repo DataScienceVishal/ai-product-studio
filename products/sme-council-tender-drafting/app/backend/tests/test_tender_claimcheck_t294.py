@@ -265,3 +265,29 @@ def test_r1_fy_count_swaps_block(draft, quote, passage):
 ])
 def test_r1_honest_same_spelling_exports(draft, quote, passage):
     assert exported(draft, quote, passage)
+
+
+# ---- review 3, R3: a coordinated run the previous figure claims ("£10m of A and B") is not bound backwards to the next figure ----
+R3_PASSAGES = [
+    "We hold £10m of employers liability and public liability insurance combined, and £5m of cyber insurance.",
+    "We hold £10m of employers liability and public liability insurance and £5m of cyber insurance.",
+    "We hold £10m of employers liability and public liability insurance, plus £5m of cyber insurance.",
+    "We hold £10m each of employers liability and public liability insurance and £5m of cyber insurance.",
+    "We hold £10m of employers liability or public liability insurance and £5m of cyber insurance.",
+]
+
+
+@pytest.mark.parametrize("passage", R3_PASSAGES)
+def test_r3_coordinated_run_not_bound_backwards_to_next_figure(passage):
+    assert not exported("We have public liability insurance with a limit of indemnity of £5m [E-1].",
+                        "public liability insurance", passage)
+
+
+def test_r3_cover_first_claim_blocks():
+    assert not exported("We hold public liability cover of £5m [E-1].", "public liability insurance", R3_PASSAGES[0])
+
+
+@pytest.mark.parametrize("passage", R3_PASSAGES)
+def test_r3_honest_cyber_exports_or_fails_closed(passage):
+    # must not crash; the honest row may export or fail closed. The wrong cover must never export (above).
+    exported("We have cyber insurance with a limit of indemnity of £5m [E-1].", "cyber insurance", passage)
