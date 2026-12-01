@@ -322,3 +322,47 @@ def test_r4_comma_list_smoke_no_crash():
 ])
 def test_r4_backward_cover_cut_off_by_joiner_blocks(passage):
     assert not exported(_PL5, "public liability insurance", passage)
+
+
+# ---- review 5: G1 a cover that runs into ANY next figure is that figure's label; G2 backward bind only over limit wording ----
+@pytest.mark.parametrize("passage", [
+    "We hold £10m, public liability insurance of €5m.",
+    "We hold £10m, public liability insurance of 5m.",
+    "We hold £10m with public liability insurance of GBP 5m.",
+    "We hold £10m with public liability insurance at $5m.",
+    "We hold £10m, public liability insurance of 5 million pounds.",
+    "We hold £10m with public liability insurance of 50%.",
+    "We hold £10m, public liability insurance of EUR 5m.",
+])
+def test_r5_g1_cover_running_into_any_next_figure_is_not_bound(passage):
+    assert not exported(_PL10, "public liability insurance", passage)
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance but £5m in reserve.",
+    "We hold public liability insurance while £5m is held in reserve.",
+    "We hold public liability insurance whereas £5m is self-insured.",
+    "We hold public liability insurance although £5m is self-insured.",
+    "We hold public liability insurance except £5m held by the parent.",
+])
+def test_r5_g2_backward_bind_needs_limit_wording(passage):
+    assert not exported(_PL5, "public liability insurance", passage)
+
+
+@pytest.mark.parametrize("draft,passage", [
+    (_PL5, "We hold public liability insurance with a limit of indemnity of £5m."),
+    (_PL5, "We hold public liability insurance of £5m."),
+    (_PL5, "We hold public liability insurance cover of up to £5m."),
+    (_PL5, "Public liability insurance: £5m."),
+    ("We have professional indemnity insurance with a limit of indemnity of £5m [E-1].",
+     "We hold professional indemnity insurance with a limit of £5m."),
+])
+def test_r5_honest_limit_wording_still_binds_and_exports(draft, passage):
+    assert exported(draft, draft.split(" with ")[0].split("have ")[-1], passage) or exported(draft, passage.rstrip("."), passage)
+
+
+def test_r5_g2_claim_side_binds_through_insurance_word():
+    # the claim's own "professional indemnity insurance with a limit of indemnity of £5m" must bind PI, so a swap blocks
+    assert not exported("We have professional indemnity insurance with a limit of indemnity of £5m [E-1].",
+                        "professional indemnity insurance",
+                        "We hold £10m each of employers liability and professional indemnity insurance and £5m of cyber insurance.")
