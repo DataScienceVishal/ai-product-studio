@@ -744,7 +744,14 @@ def _name_forming(w: str) -> bool:
 _REF_CODE = re.compile(r"(?<![\w/-])(?=[A-Za-z0-9/-]*(?:\d|[A-Z]{2}))[A-Za-z][A-Za-z0-9]{0,40}(?:[-/][A-Za-z0-9]{1,40})+(?![\w-])")
 _CODE_LEAD = frozenset("see refer ref reference per quote code number no ref. ref: cf".split())   # "See QMS-07": a pointer, not a name
 _CAP_WORD = r"[A-Z][A-Za-z]+"
-_CAP_BEFORE = re.compile(rf"((?:{_CAP_WORD}\s+)*{_CAP_WORD})\s+$")
+# T-287 (S26): a name is also glued to a code by a possessive 's ("Brindle's QMS-07"), an opening bracket ("Brindle (QMS-07)") or a
+# comma ("Brindle, QMS-07"): all three count as adjacent. Only the last 200 characters before a code are read, so the scan stays linear.
+_CAP_BEFORE = re.compile(rf"((?:{_CAP_WORD}\s+)*{_CAP_WORD})(?:['\u2019]s)?(?:\s*[(\[,]\s*|\s+)$")
+_CAP_WINDOW = 200
+# Sentence-opening discourse words that are not names ("Furthermore, QMS-07 ...").
+_DISCOURSE = frozenset("furthermore moreover additionally specifically notably importantly currently overall finally firstly "
+                       "secondly thirdly therefore thus hence accordingly likewise similarly consequently namely however "
+                       "typically generally regularly annually".split())
 _CAP_AFTER = re.compile(rf"^\s+({_CAP_WORD}(?:\s+{_CAP_WORD})*)")
 
 
@@ -768,13 +775,13 @@ def _blank_present_codes(span: str, evidence: str, have: frozenset[str] | None =
     for m in _REF_CODE.finditer(s):
         if _text(match_tokens(m.group(0))) not in have:
             continue
-        b, a = _CAP_BEFORE.search(s[:m.start()]), _CAP_AFTER.match(s[m.end():])
+        b, a = _CAP_BEFORE.search(s[max(0, m.start() - _CAP_WINDOW):m.start()]), _CAP_AFTER.match(s[m.end():])
         for g in (b, a):
             if g:
                 words = g.group(1).split()
                 while words and words[0].casefold() in _COMMON_FIRST:
                     words.pop(0)
-                if words and words[0].casefold() not in _STOP | _CODE_LEAD:
+                if words and words[0].casefold() not in _STOP | _CODE_LEAD | _DISCOURSE:
                     touching.append(" ".join(words))
         out.append(s[last:m.start()])
         out.append(" ")
@@ -899,6 +906,57 @@ def negated_by_evidence(span: str, evidence: str) -> bool:
         return False
     segs = _segments(evidence)
     return any(_negates(seg, a, b) for kind, key, _ in targets for seg in segs for a, b in _hits(kind, key, seg))
+
+
+# ---- T-287 (S27): a table cell that negates. A positive claim whose cited quote is a table row with a negating cell ("Not held",
+# "Expired", "No") is unsupported. Generic rules, no document-specific words:
+#  - STRONG cells ("not <word>", expired, lapsed, withdrawn, suspended, revoked, pending, in progress, applied for) always negate a positive
+#    claim that shares a content word with the row's label cells; but when the claim itself uses the cell's own word ("renewal is
+#    pending") it agrees with the cell and is left alone.
+#  - WEAK cells (no, none, nil, n/a, not applicable) are bare answers to a column question ("Incidents in last 3 years | No"), so
+#    they negate only a claim that asserts holding or having something (an assertion word or a certificate code/name), never a
+#    plain statement. A claim with its own negation ("We had no incidents", "We do not hold X") is never flagged.
+_CELL_SPLIT = re.compile(r"[|\t]")
+_STRONG_CELL = re.compile(r"(?i)^(?:not(?!\s+applicable\b)\s+[a-z][a-z ]{0,30}|expired|lapsed|withdrawn|suspended|revoked|pending|in\s+progress|applied\s+for|none\s+held)$")
+_WEAK_CELL = re.compile(r"(?i)^(?:no|n|none|nil|n/a|na|not\s+applicable)$")
+_YES_CELL = re.compile(r"(?i)^(?:yes|y|true|held|achieved|certified|accredited|current|valid|active|compliant)\b")
+_HOLD_WORD = re.compile(r"(?i)\b(?:hold|holds|held|holding|have|has|having|possess|possesses|certified|accredited|registered|achieved|awarded|"
+                        r"member|status|certificate|certification|accreditation)\b")
+
+
+def _cell_text(c: str) -> str:
+    return re.sub(r"\s+", " ", c).strip().strip(".,;:*_ ").strip()
+
+
+def negating_cell(span: str, quote: str, passages: list[str]) -> bool:
+    """True when a positive claim cites a table row that carries a negating cell about the claim's subject (see above). The row is
+    the whole row of the quote when the quote is whole cells of one row, else the quote itself."""
+    row = quote_cell_row(quote, passages) or quote
+    cells = [_cell_text(c) for c in _CELL_SPLIT.split(row)]
+    cells = [c for c in cells if c]
+    if len(cells) < 2:
+        return False
+    strong = [c for c in cells if _STRONG_CELL.match(c)]
+    weak = [c for c in cells if _WEAK_CELL.match(c)]
+    if not (strong or weak):
+        return False
+    if any(_YES_CELL.match(c) for c in cells):
+        return False                           # the row also says yes: mixed, left to the other checks
+    labels = [c for c in cells if c not in strong and c not in weak]
+    label_stems = {_stem(w) for c in labels for w in match_tokens(c) if w.casefold() not in _STOP and len(w) > 2}
+    cell_words = {_stem(w) for c in strong if not c.casefold().startswith("not") for w in match_tokens(c)}
+    for seg in _segments(span):
+        if _ANY_NEG.search(seg):
+            continue                           # the claim is itself negative: it agrees with the cell
+        seg_stems = {_stem(w) for w in match_tokens(seg) if w.casefold() not in _STOP and len(w) > 2}
+        if label_stems and not (label_stems & seg_stems):
+            continue                           # the claim is not about this row
+        asserts = bool(_HOLD_WORD.search(seg) or _CODE.search(seg) or _claimed_targets([seg]))
+        if strong and not cell_words & seg_stems and (asserts or label_stems):
+            return True
+        if weak and not strong and asserts:
+            return True
+    return False
 
 
 # ---- T-239: an added purpose, mechanism, trigger or interpretation. A claim can copy every figure right and still add a reason
@@ -1698,6 +1756,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "The quoted evidence is not in the cited passages.", "rule"   # 2
             elif negated_by_evidence(span, evidence := " ".join(passages[n] for n in cited)):
                 verdict, reason, by = "unsupported", "A cited passage says the organisation does not hold what the claim asserts.", "rule"  # 3
+            elif negating_cell(span, quote, [passages[n] for n in cited]):
+                verdict, reason, by = "unsupported", "The quoted table row says the organisation does not hold what the claim asserts.", "rule"  # 3 (T-287)
             elif not figures_supported(span, quote, evidence, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):

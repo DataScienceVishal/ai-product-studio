@@ -1,0 +1,14 @@
+# T-287 build note
+
+Two fail-open fixes in `app/backend/app/tender/claimcheck.py`, generic rules only (nothing tuned on eval/probes).
+
+- S27 `negating_cell()`: a positive claim citing a table row with a negating cell is unsupported. Strong cells (`not <word>`, expired,
+  lapsed, withdrawn, suspended, revoked, pending, in progress, applied for) flag when the claim shares a content word with the row
+  label; a claim that uses the cell's own word ("renewal is pending") is left alone. Weak bare cells (no, none, nil, n/a, not applicable)
+  flag only a claim that asserts holding (assertion word or certificate code/name). Claims with their own negation never flag, so
+  "We had no incidents" against "Incidents | No" passes. Rows that also say yes are left to other checks.
+- S26 `_CAP_BEFORE`: a possessive 's, an opening bracket or a comma before a code counts as adjacent. The lookback is capped at 200
+  characters (linear scan kept). Sentence-opening discourse words ("Furthermore, QMS-07") are not read as names.
+
+Tests: `tests/test_tender_claimcheck_t287.py` (27; 16 fail on main). `tests/*claimcheck*`: 2813 passed, 8 xfailed.
+Full backend suite (`pytest -n auto`): 4795 passed, 1 skipped, 8 xfailed.
