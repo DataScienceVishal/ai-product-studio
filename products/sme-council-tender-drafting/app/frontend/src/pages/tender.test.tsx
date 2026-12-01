@@ -175,6 +175,13 @@ describe("checklist", () => {
     expect(screen.getByText(/\(section 5\)/)).toBeTruthy();
   });
 
+  it("quotes a requirement source as a section when source_page_label is missing (T-275)", async () => {
+    at(`/checklist?id=${PID}`);
+    serve({ ...list([req({ source_page_label: undefined })]) });
+    render(<ChecklistPage />);
+    expect(await screen.findByText(/\(section 2\)/)).toBeTruthy();
+  });
+
   it("edits the text and word limit", async () => {
     at(`/checklist?id=${PID}`);
     serve({ ...list([req()]), [`PATCH /api/requirements/${RID}`]: (init) => {
@@ -259,7 +266,7 @@ describe("draft with source passages and claims", () => {
   const table = (over: Record<string, Handler | Record<string, unknown>> = {}) => ({
     [`GET /api/requirements/${RID}/draft`]: { requirement: req({ status: "confirmed" }), draft, versions: [{ version: 2, author: "ai", word_count: 9 }] },
     [`GET /api/requirements/${RID}/claims`]: { draft_version: 2, checked: true, claims },
-    "GET /api/evidence/passages?ids=4": { passages: [{ display_no: 4, label: "E-4", document: "quality.txt", page_from: 1, page_to: 1, heading: null, removed: false, text: "We hold ISO 9001 certification across all sites." }] },
+    "GET /api/evidence/passages?ids=4": { passages: [{ display_no: 4, label: "E-4", document: "quality.txt", page_from: 1, page_to: 1, page_label: "page", heading: null, removed: false, text: "We hold ISO 9001 certification across all sites." }] },
     [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "drafting" }), tasks: [] }, ...over });
 
   it("labels a Word or text source as a section and a PDF source as a page (T-272)", async () => {
@@ -268,6 +275,14 @@ describe("draft with source passages and claims", () => {
     serve(table({ "GET /api/evidence/passages?ids=4": { passages: [{ ...p, page_label: "section" }] } }));
     render(<DraftPage />);
     expect(within(await screen.findByTestId("passage-4")).getByText(/E-4 · quality.txt, section 2-3/)).toBeTruthy();
+  });
+
+  it("falls back to section, not page, when page_label is missing (T-275)", async () => {
+    at(`/draft?id=${RID}`);
+    const p = { display_no: 4, label: "E-4", document: "quality.docx", page_from: 2, page_to: 2, heading: null, removed: false, text: "We hold ISO 9001 certification across all sites." };
+    serve(table({ "GET /api/evidence/passages?ids=4": { passages: [p] } }));
+    render(<DraftPage />);
+    expect(within(await screen.findByTestId("passage-4")).getByText(/E-4 · quality.docx, section 2/)).toBeTruthy();
   });
 
   it("shows a PDF passage as a page", async () => {
