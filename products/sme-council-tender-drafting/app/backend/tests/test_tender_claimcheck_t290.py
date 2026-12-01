@@ -26,6 +26,7 @@ def _best(fn, runs: int = 3) -> float:
     "Ab Cd " * 8000,                              # one long capitalised run
     "Ab x " * 9600,                               # many one-word names
     "x. Ab " * 8000,                              # every word starts a sentence
+    "".join(" " * 70 + "W" + "abcdefghij"[i % 10] + "abcdefghij"[i // 10 % 10] + "x" for i in range(1500)),  # review S1
 ])
 def test_s28_names_in_linear_on_long_title_case(span):
     assert _best(lambda: cc.names_in(span)) < 1.0
@@ -61,6 +62,8 @@ def _old_names_in(span: str) -> list[str]:
     "x." + " " * 200 + "The Halverton depot",          # sentence end beyond the tail
     "x." + " " * 30 + "(\"" + " " * 40 + "12) The Ab",  # bullet and quotes straddling the tail edge
     "Mr Ab said. Ab Cd works with Ab.",
+    "Our team:\n12)" + " " * 63 + "The Halverton depot",   # review C1: ')' of a bullet at the old 64-char cut
+    "x\n3)" + "\t" * 63 + "Tesco",                         # review C1
 ])
 def test_s28_same_names_as_before(span):
     assert cc.names_in(span) == _old_names_in(span)
@@ -72,6 +75,11 @@ def test_s28_same_names_as_before_random():
     for _ in range(400):
         span = " ".join(rng.choice(toks) for _ in range(rng.randint(1, 40)))
         assert cc.names_in(span) == _old_names_in(span), span
+
+
+@pytest.mark.parametrize("s", ["x\n12)" + " " * 63, "x\n3)" + "\t" * 63, "a\n- " + " " * 100, " " * 100, "x." + " " * 100])
+def test_s28_starts_unit_at_long_runs(s):
+    assert cc._starts_unit_at(s, len(s)) == _old_starts_unit(s) is True
 
 
 def test_s28_starts_unit_at_matches_full_prefix():

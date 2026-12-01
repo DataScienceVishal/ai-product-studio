@@ -242,7 +242,7 @@ _STOP = _COMMON_FIRST | frozenset("is are was were be been have has had will can
 
 
 _UNIT_END = re.compile(r"(?:^|[.!?]|\n)[\s\"'(]*(?:[-*\u2022]\s+|\d+[.)]\s+)?$")
-_UNIT_TAIL = 64
+_UNIT_CH = re.compile(r"[\s\"'()\d.!?*\u2022-]")   # every character a _UNIT_END match can hold
 
 
 def _starts_unit(before: str) -> bool:
@@ -251,14 +251,14 @@ def _starts_unit(before: str) -> bool:
 
 
 def _starts_unit_at(s: str, pos: int) -> bool:
-    """_starts_unit(s[:pos]) read from a bounded tail, so a scan over every word stays linear (T-290, review S28). Exact: a
-    match that starts at the tail's first character may be the pattern's ^ hitting the cut, so it is rechecked on the
-    whole prefix; that only happens when the last _UNIT_TAIL characters are all spaces, quotes, brackets or bullet marks."""
-    lo = max(0, pos - _UNIT_TAIL)
-    m = _UNIT_END.search(s[lo:pos])       # a slice, not search(s, lo, pos): there ^ never matches at lo
-    if m is None:
-        return False
-    return True if not lo or m.start() > 0 else _starts_unit(s[:pos])
+    """_starts_unit(s[:pos]) without copying or rescanning the prefix (T-290, review S28). A match only holds characters of
+    _UNIT_CH, so it lies inside the run of them that ends at pos; searching from the run's start is exact (^ still matches
+    only at the real start of s) and linear over a scan of every word, because the runs before different words do not
+    overlap."""
+    j = pos
+    while j and _UNIT_CH.match(s, j - 1):
+        j -= 1
+    return bool(_UNIT_END.search(s, j, pos))
 
 
 def names_in(span: str) -> list[str]:
