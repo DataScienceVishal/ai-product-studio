@@ -80,7 +80,7 @@ def strip_marks(s: str) -> str:
 # "1-to-1", "1 to 1", "1:1", "one-to-one": a phrase for a kind of meeting, not two figures (T-245)
 _ONE_TO_ONE = re.compile(r"(?i)(?<![\d.,/:])(?:1|one)\s*(?:-\s*|\s+)to(?:\s*-|\s+)\s*(?:1|one)(?![\d:.,]*\d)|(?<![\d.,/:])1\s*:\s*1(?![\d:.,]*\d)")
 _RATIO = re.compile(r"(?i)(?<![\d.,/:])\d+\s*(?::|\s+to\s+|\s*-\s*to\s*-\s*)\s*\d+(?![\d:.,]*\d)")
-_YEAR_RANGE = re.compile(r"(?:19|20)\d\d\D+(?:19|20)\d\d")
+_YEAR_RANGE = re.compile(r"(?:19|20)\d\d\s*(?:-\s*to\s*-|-|\u2013|to|/)\s*(?:19|20)\d\d")   # T-246 S16: "2025:2026" is a ratio
 
 
 def _ratios(text: str) -> list[str]:
@@ -98,6 +98,7 @@ _NOT_WORD = "(?<![\\w\u2010-\u2015\u2212-])"   # a unit word after a tens word a
 _NW = (rf"(?:{'|'.join(_TENS_W)})(?:[{_DASH}]+(?:{'|'.join(_UNIT_W)}))?|{'|'.join(_TEEN_W)}|{'|'.join(_UNIT_W)}|zero")
 _DIGIT_W = rf"(?:{'|'.join(_UNIT_W)}|zero|oh)"
 _SPOKEN_DEC = re.compile(rf"(?i){_NOT_WORD}\b({_NW}|\d+)\s+point\s+((?:{_DIGIT_W}|\d)(?:\s+(?:{_DIGIT_W}|\d))*)\b")
+_SPOKEN_HUNDRED = re.compile(rf"(?i){_NOT_WORD}\b(a|{'|'.join(_UNIT_W)})\s+hundred(?=\s+(?:per\s?cent|percent)\b)")   # T-257 (S18)
 _SPOKEN_PCT = re.compile(rf"(?i){_NOT_WORD}\b({_NW})(?=\s+(?:per\s?cent|percent)\b)")
 
 
@@ -115,11 +116,12 @@ def _spoken(s: str) -> str:
         frac = "".join(x if x.isdigit() else str(_NUM_WORDS_VAL[x.casefold()]) for x in m.group(2).split())
         return f"{whole}.{frac}"
     s = _SPOKEN_DEC.sub(dec, s)
+    s = _SPOKEN_HUNDRED.sub(lambda m: str(100 * (1 if m.group(1).casefold() == "a" else _word_value(m.group(1)))), s)
     return _SPOKEN_PCT.sub(lambda m: str(_word_value(m.group(1))), s)
 
 
 _MONTH_NAMES = "january february march april may june july august september october november december".split()
-_NUM_DATE = re.compile(r"(?<![\d.,\u00a3/:-])(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*((?:19|20)\d\d)(?![\d/:]|\.\d|%)"
+_NUM_DATE = re.compile(r"(?<![\d.,\u00a3/:-])(\d{1,2})[/.-](\d{1,2})[/.-]((?:19|20)\d\d)(?![\d/:]|\.\d|%)"
                        r"|(?<![\d.,\u00a3/:-])((?:19|20)\d\d)-(\d\d)-(\d\d)(?![\d/:-]|\.\d|%)")
 
 
@@ -355,7 +357,7 @@ def _paren_backs(s: str, m: re.Match, quote: str, parens: list[str], span: str) 
 
 
 def quote_cell_row(quote: str, passages: list[str]) -> str | None:
-    """T-246: when the quote is one whole cell of a table row that has a content word (the row's label, its first cell, or any cell
+    """T-246/T-257: when the quote is one whole cell, or a run of adjacent whole cells ("Cyber Essentials Plus | Held"), of a table row that has a content word (the row's label, its first cell, or any cell
     of two or more words: "Cyber Essentials Plus"), that row; else None. The row is then the evidence for the length test (the
     figure lookup already reads the row of a quote). A one-word value cell ("Held") is no label."""
     frags = quote_fragments(quote)
@@ -363,13 +365,73 @@ def quote_cell_row(quote: str, passages: list[str]) -> str | None:
         return None
     for p in passages:
         for row in _ROW_SPLIT.split(p):
-            cells = [c for c in row.split("|") if c.strip()]
-            if len(cells) >= 2 and any(_text(match_tokens(c)) == frags[0] and (i == 0 or " " in frags[0]) for i, c in enumerate(cells)):
-                return row
+            cells = [c for c in re.split(r"[|\t]", row) if c.strip()]
+            if len(cells) < 2:
+                continue
+            texts = [_text(match_tokens(c)) for c in cells]
+            for i in range(len(cells)):   # one cell, or a run of adjacent cells (a row label and the next cell), T-257
+                joined = ""
+                for j in range(i, len(cells)):
+                    joined = f"{joined} {texts[j]}".strip()
+                    if joined == frags[0] and (i == 0 or " " in frags[0]):
+                        return row
+                    if len(joined) >= len(frags[0]):
+                        break
     return None
 
 
 def figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
+    """`_figures_supported` plus the T-257 direction test: a figure the claim says rose where the source says it fell."""
+    if not _figures_supported(span, quote, evidence, passages):
+        return False
+    if not _DIR_WORD.search(span):
+        return True
+    pool = passages if passages is not None else [evidence]
+    return not _direction_conflict(span, quote, quote_scope(quote, pool) or evidence)
+
+
+_UP_W = frozenset("rose risen rise rises rising up increase increased increases increasing grew grown grow grows climbed climbing "
+                  "higher raised".split())
+_DOWN_W = frozenset("fell fallen fall falls falling down decrease decreased decreases decreasing dropped drop drops dropping "
+                    "declined decline declines declining reduced reduce reduces reducing cut lower lowered".split())
+_DIR_WORD = re.compile(r"(?i)\b(?:" + "|".join(sorted(_UP_W | _DOWN_W)) + r")\b")
+_DIR_TOK = re.compile(r"[^\W\d_]+|\d[\d,.]*\d|\d")
+
+
+def _directions(text: str, m: re.Match) -> set[str]:
+    """Direction words in the five words before the figure of `m`, inside its own clause ("rose to 1.2%", "down from 4.1% to 1.2%")."""
+    clause = re.split(r"[;|\n]|[.!?](?=\s|$)", text[max(0, m.start() - 60):m.start()])[-1]
+    out = set()
+    for w in _DIR_TOK.findall(clause)[-5:]:
+        w = w.casefold()
+        out.add("up" if w in _UP_W else "down" if w in _DOWN_W else "")
+    out.discard("")
+    return out
+
+
+def _direction_conflict(span: str, quote: str, scope: str) -> bool:
+    """T-257 (review S20): the claim gives a direction (rose, up to, increased) right before a figure, the source gives one
+    (fell, down to, decreased) right before the same figure in the quote or its row/sentence, and the two disagree on every
+    occurrence of that figure in the source. When only one side has a direction word, nothing is flagged (as before). A year is
+    not a figure here."""
+    cs = _no_phrases(strip_marks(span))
+    src = _no_phrases(strip_marks(quote)) + " . " + _no_phrases(strip_marks(scope))
+    for m in _NUM.finditer(cs):
+        if _YEAR.fullmatch(m.group(0)):
+            continue
+        want = _directions(cs, m)
+        if not want:
+            continue
+        seen = []
+        for m2 in _NUM.finditer(src):
+            if figures_in(_fig_text(cs, m), _fig_text(src, m2)):
+                seen.append(_directions(src, m2))
+        if seen and all(d and not (d & want) for d in seen):
+            return True
+    return False
+
+
+def _figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
     """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
     conflicts: 94.6 against a claimed 93.1), in the same table row or sentence as the quote (T-235; before: anywhere in the cited
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
@@ -667,6 +729,18 @@ def _name_forming(w: str) -> bool:
     return w in NAME_FORMING or w.removesuffix("'s") in NAME_FORMING or w.removesuffix("s") in NAME_FORMING
 
 
+# A reference or certificate code: hyphen/slash-joined alphanumerics that carry a digit or are all capitals ("CERT-ABCD-0001", "QMS/07")
+_REF_CODE = re.compile(r"(?<![\w-])(?=[A-Za-z0-9/-]*(?:\d|[A-Z]{2}))[A-Za-z][A-Za-z0-9]*(?:[-/][A-Za-z0-9]+)+(?![\w-])")
+
+
+def _blank_present_codes(span: str, evidence: str) -> str:
+    """T-257: a code-shaped token of the span that the evidence holds as a whole code (not a prefix of a longer one) is a
+    reference, not a name: it is blanked before names are read, so "CERT-QMS-0001" is not read as the missing names "CERT" and
+    "QMS", and does not join a capitalised run ("Certificate CERT"). A code the evidence lacks stays, and its parts still flag."""
+    have = {_text(match_tokens(m.group(0))) for m in _REF_CODE.finditer(strip_marks(evidence))}
+    return _REF_CODE.sub(lambda m: " " if _text(match_tokens(m.group(0))) in have else m.group(0), span)
+
+
 def names_missing(span: str, evidence: str) -> list[str]:
     """Proper names of `span` that the evidence text does not hold. Matching is case-insensitive. A multi-word name passes only
     when the whole run is in the evidence or every word is a role title or generic heading (GENERIC_CAPS); a one-word name
@@ -678,7 +752,7 @@ def names_missing(span: str, evidence: str) -> list[str]:
         return w in GENERIC_CAPS or w.removesuffix("'s") in GENERIC_CAPS or w.removesuffix("s") in GENERIC_CAPS
 
     missing = []
-    for name in names_in(span):
+    for name in names_in(_blank_present_codes(span, evidence)):
         words = match_tokens(name)
         if not words or (len(words) > 1 and f" {_text(words)} " in f" {hay} "):
             continue                       # the whole run is in the evidence
