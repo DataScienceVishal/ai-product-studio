@@ -27,4 +27,4 @@ run on origin/main and on this branch.
   (fails closed, clear reason).
 
 ## Suite
-From `app/backend`, `python -m pytest -o addopts= -q -p no:cacheprovider -rsx tests` on the final code tree (only this note added after): **4701 passed, 1 skipped, 8 xfailed, 0 failed** (772 s). T-278 baseline 4650; +51 (28 new in t279, 23 from other merged work).
+From `app/backend`, `python -m pytest -o addopts= -q -p no:cacheprovider -rsx tests` on the final code tree (only this note added after): **4701 passed, 1 skipped, 8 xfailed, 0 failed** (772 s). T-278 baseline 4650; +51 (28 new in t279; the rest is other work already on main since T-278).
