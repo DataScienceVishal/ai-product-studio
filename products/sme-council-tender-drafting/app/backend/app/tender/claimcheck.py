@@ -309,7 +309,7 @@ def names_in(span: str) -> list[str]:
     """Proper names in a span: each run of capitalised words, markers ignored. A sentence-initial common word ("We", "Our",
     "The") is not part of a name and is dropped from the front of a run that starts the span. Every other capitalised word
     that is not the first of a sentence and not a stop word is returned too, so a single-word name is checked."""
-    s = strip_marks(span)
+    s = re.sub(r"\bFY\s?(?=\d)", " ", strip_marks(span))   # T-293: "FY2025/26" names a financial year, not an organisation
     out, seen = [], set()                  # seen: every word of every name in out (T-290: no re-splitting per word)
     for m in _CAPS_RUN.finditer(s):
         words = m.group(0).split()
@@ -1847,6 +1847,22 @@ def _words_of(text: str) -> list[str]:
     return re.findall(r"\w+", strip_marks(text).casefold())
 
 
+_GAP_MARKER = re.compile(r"\[NEEDS FIRM INPUT:[^\]]*\]")
+
+
+def _marker_only(rngs: list[tuple[int, int]], draft: str, a: int, b: int) -> bool:
+    """T-293: draft[a:b] lies wholly inside gap markers (`rngs`): every character outside a marker is punctuation, a bullet or a
+    space (no word, digit or symbol that asserts anything), and at least one character is in a marker. A span that only partly
+    overlaps a marker and says something outside it is NOT marker-only."""
+    inside = False
+    for i in range(a, b):
+        if any(x <= i < y for x, y in rngs):
+            inside = True
+        elif re.match(r"[\w\u00a3$%]", draft[i]):
+            return False
+    return inside
+
+
 OPINION_REASON = "Opinion with no checkable fact; not evidence-checked \u2014 the signer must confirm it."
 OPINION_CAP_FRACTION = 0.25
 
@@ -1858,12 +1874,18 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     covered: list[tuple[int, int]] = []
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
-    opinion_cands: list[tuple[int, tuple[int, int]]] = []   # (index in out, its sentence span): see the T-291 pass below
+    gap_rngs = [m.span() for m in _GAP_MARKER.finditer(draft)]
+    opinion_cands: list[tuple[int, int]] = []   # (index in out, occurrences in uncited sentences): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
         if not span or span not in draft:
             continue  # rule 1
         occ = _occurrences(draft, span)
+        if all(_marker_only(gap_rngs, draft, a, b) for a, b in occ):
+            # T-293 (b): the model listed gap-marker text as a claim. Marker text asserts nothing (it asks the firm for input), so the
+            # claim is dropped and its place counts as covered. Only when EVERY occurrence is inside a marker.
+            covered += occ
+            continue
 
         def sent_of(o):
             return next(((x, y) for x, y in spans if x <= o[0] < y), o)
@@ -1910,21 +1932,24 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if verdict != "supported":
             quote = None if verdict == "unsupported" else quote
         sx, sy = sent_of(judged)
-        if (c.kind == "opinion" and c.verdict == "supported" and not in_sentence and not facts
+        if (c.verdict != "contradicted" and not in_sentence and not facts
                 and "[NEEDS FIRM INPUT" not in draft[sx:sy] and "[NEEDS FIRM INPUT" not in span
                 and _words_of(span) == _words_of(draft[sx:sy]) and _words_of(span)
                 and _opinion_words_ok(draft[sx:sy])
                 and not _COMMIT_CLAUSE.search(strip_marks(span)) and _opinion_words_ok(span)):
-            opinion_cands.append((len(out), (sx, sy)))
+            # T-293 (a): whatever the model's verdict or kind. The RULES decide that the sentence is a pure opinion: whole sentence,
+            # every word on the allowlist, no figure, code, name or commitment word.
+            opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o))))
         out.append(CheckedClaim(span, "factual" if factual else "opinion", cited, verdict, quote, reason, by,
                                 c.verdict, c.evidence_quote))
     if opinion_cands:
-        # T-291 (T-262 part 2 review C1-C3): the model's own `supported` on an uncited opinion sentence that passes the allowlist
-        # becomes the non-blocking `opinion` verdict, by rule. Cap: only in a draft that has a supported cited claim, and at most
-        # max(1, 25%) of the draft's sentences.
+        # T-291 (T-262 part 2 review C1-C3): an uncited sentence that passes the allowlist becomes the non-blocking `opinion`
+        # verdict, by rule. Cap: only in a draft that has a supported cited claim, and at most max(1, 25%) of the draft's sentences.
+        # T-293 (T-292): claims are deduplicated by span and only occurrences in UNCITED sentences count toward the cap.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
-        n_exempt = sum(len(_occurrences(draft, out[i].span)) for i in {i for i, _ in opinion_cands} )
+        by_span = {out[i].span: n for i, n in opinion_cands}
+        n_exempt = sum(by_span.values())
         has_cited = any(c.verdict == "supported" for c in out)
         if not has_cited:
             why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
@@ -1982,8 +2007,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
 
 
 def blocking(claims: list[CheckedClaim]) -> bool:
-    """`opinion` (T-291) is the one non-supported verdict that does not block; it is set only by rule."""
-    return any(c.verdict not in ("supported", "opinion") for c in claims)
+    """`opinion` (T-291) is the one non-supported verdict that does not block, and only when a rule decided it (T-293, like the gate)."""
+    return any(not (c.verdict == "supported" or (c.verdict == "opinion" and c.decided_by == "rule")) for c in claims)
 
 
 # ---------- the task, the stored result and the gate's inputs ----------
