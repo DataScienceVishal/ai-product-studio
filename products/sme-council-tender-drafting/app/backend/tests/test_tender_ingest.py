@@ -1152,3 +1152,43 @@ def test_word_and_text_page_count_is_the_quota_while_citations_use_stored_pieces
     assert doc.page_mode == "docx_block" and doc.page_count == -(-chars // 4000)
     assert nos == list(range(1, len(nos) + 1))  # citations number the pieces 1..N
     assert len(nos) > doc.page_count  # pieces are smaller than a quota page, so "page 30" can sit in an 18-page file
+
+
+def test_worker_is_not_dumpable_while_it_reads_the_upload(monkeypatch, tmp_path):
+    """T-272 review C1: prctl(PR_SET_DUMPABLE, 0) runs before stdin is read, so a same-uid sibling gets EACCES on /proc/<pid>/mem."""
+    if not sys.platform.startswith("linux"):
+        pytest.skip("prctl is Linux only")
+    probe = tmp_path / "probe.py"
+    probe.write_text("import sys, json\nsys.path.insert(0, %r)\n" % os.path.dirname(ingest.WORKER) +
+                     "import parse_worker as pw\npw.make_undumpable()\n"
+                     "dump = [l for l in open('/proc/self/status') if l.startswith('Umask') or True]\n"
+                     "import os\n"
+                     "try:\n    open('/proc/%d/mem' % os.getppid(), 'rb')\n    ppid_mem = 'open'\nexcept OSError as e:\n    ppid_mem = e.errno\n"
+                     "import subprocess\n"
+                     "sys.stdout.write(json.dumps({'ok': True, 'self_mem': (lambda: (open('/proc/self/mem','rb').close() or 'open'))(), "
+                     "'ppid_mem': ppid_mem, 'maps_owner': os.stat('/proc/self').st_uid}))\n")
+    monkeypatch.setattr(ingest, "WORKER", str(probe))
+    monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
+    out = ingest.run_worker("txt", b"x" * 50, 60)
+    assert out["ok"] and out["maps_owner"] == 0  # /proc/<pid> is root-owned for a non-dumpable process
+
+
+def test_worker_main_calls_make_undumpable_first_and_fails_closed(monkeypatch, capsys):
+    import json
+    from app.tender import parse_worker as pw
+    monkeypatch.setattr(pw, "set_limits", lambda: None)
+    order = []
+    monkeypatch.setattr(pw, "make_undumpable", lambda: order.append("dump"))
+
+    class Spy(io.BytesIO):
+        def read(self, *a):
+            order.append("read")
+            return super().read(*a)
+    pw.main(["w", "txt", "60"], Spy(b"Some plain policy text that is long enough."))
+    assert order[:2] == ["dump", "read"] and json.loads(capsys.readouterr().out)["ok"]
+
+    def refuse():
+        raise OSError(1, "refused")
+    monkeypatch.setattr(pw, "make_undumpable", refuse)
+    pw.main(["w", "txt", "60"], Spy(b"x"))
+    assert json.loads(capsys.readouterr().out)["code"] == "parse_failed"

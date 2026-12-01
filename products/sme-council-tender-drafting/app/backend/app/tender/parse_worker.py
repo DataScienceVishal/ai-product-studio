@@ -41,6 +41,18 @@ def clean(text: str) -> str:
     return unicodedata.normalize("NFC", _CONTROL.sub("", text))
 
 
+def make_undumpable() -> None:
+    """prctl(PR_SET_DUMPABLE, 0): a same-uid process (another parse worker) can no longer read this process's memory through
+    /proc/<pid>/mem or open /proc/<pid>/fd/0, so it cannot reach another tenant's upload. Linux only: where there is no
+    prctl (macOS, Windows, dev machines) it does nothing. On Linux a refusal raises, and the parse fails closed."""
+    if not sys.platform.startswith("linux"):
+        return
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(4, 0, 0, 0, 0) != 0:  # PR_SET_DUMPABLE = 4
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_DUMPABLE, 0) refused")
+
+
 def set_limits() -> None:
     import resource
     resource.setrlimit(resource.RLIMIT_AS, (MAX_AS_BYTES, MAX_AS_BYTES))
@@ -243,6 +255,7 @@ def main(argv: list[str], stream=None) -> int:
         stream = sys.stdin.buffer
     set_limits()
     try:
+        make_undumpable()  # before the upload is read; a failure is parse_failed below
         if kind == "pdf":
             mode, pages = parse_pdf(stream, max_pages, budget)
         elif kind == "docx":
