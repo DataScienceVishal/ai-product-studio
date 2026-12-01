@@ -137,3 +137,75 @@ def test_other_cover_forms(passage, draft, quote, ok):
 def test_limit_of_indemnity_is_not_a_cover_type():
     p = "We hold public liability insurance with a limit of indemnity of £5,000,000."
     assert exported("We hold public liability insurance of £5,000,000 [E-1].", "public liability insurance", p)
+
+
+# ---- review C1: cover filler is dropped only when a cover binds; cover types outside the list bind generically ----
+GT = "We carry goods in transit insurance of £50,000 and public liability insurance of £5,000,000."
+HI = "We hold third party liability insurance of £5,000,000 and hirer's liability insurance of £1,000,000."
+EL = ("We hold employers liability insurance with a limit of indemnity of £10,000,000 and public liability insurance with a limit of "
+      "indemnity of £5,000,000.")
+
+
+@pytest.mark.parametrize("draft,quote,passage", [
+    ("We have goods in transit insurance with a limit of indemnity of £5,000,000 [E-1].", "goods in transit insurance", GT),
+    ("We hold goods in transit insurance with an aggregate limit of indemnity of £5m [E-1].", "goods in transit insurance", GT),
+    ("We have public liability insurance with a limit of indemnity of £50,000 [E-1].", "public liability insurance", GT),
+    ("We have hirer's liability insurance with a limit of indemnity of £5m [E-1].", "hirer's liability insurance", HI),
+    ("We have third party liability insurance with a limit of indemnity of £1m [E-1].", "third party liability insurance", HI),
+    ("We hold insurance of £5m, employers liability [E-1].", "employers liability insurance", EL),
+    ("We hold hirer's liability cover of £5m [E-1].", "hirer's liability insurance", HI),
+    ("We hold third party liability cover of £1,000,000 [E-1].", "third party liability insurance", HI),
+    ("We hold goods in transit cover of £5,000,000 [E-1].", "goods in transit insurance", GT),
+    ("We hold goods in transit insurance per claim of £5,000,000 [E-1].", "goods in transit insurance", GT),
+    ("We hold hirer's liability insurance for any one occurrence of £5m [E-1].", "hirer's liability insurance", HI),
+    ("We hold public liability insurance per claim of £50,000 [E-1].", "public liability insurance", GT),
+])
+def test_c1_unlisted_or_unbound_cover_swap_blocks(draft, quote, passage):
+    assert not exported(draft, quote, passage)
+
+
+@pytest.mark.parametrize("draft,quote,passage", [
+    ("We have goods in transit insurance of £50,000 [E-1].", "goods in transit insurance", GT),
+    ("We hold hirer's liability insurance of £1m [E-1].", "hirer's liability insurance", HI),
+    ("We hold third party liability cover of £5,000,000 [E-1].", "third party liability insurance", HI),
+    ("We have employers liability insurance with a limit of indemnity of £10,000,000 [E-1].", "employers liability insurance", EL),
+])
+def test_c1_honest_unlisted_cover_exports(draft, quote, passage):
+    assert exported(draft, quote, passage)
+
+
+# ---- review C2: a claimed count needs its noun next to that same figure; FY spellings must not hide the swap ----
+S1 = "We employed 14 staff in 2025/2026 across 3 depots."
+S2 = "FY24/25: 12 staff. FY25/26: 14 staff."
+S3 = "In 2025/26 we employed 14 staff and delivered 38 contracts."
+
+
+@pytest.mark.parametrize("draft,quote,passage", [
+    ("In 2025/26 we employed 3 staff [E-1].", S1, S1),
+    ("We employed 3 staff in 2025/26 [E-1].", S1, S1),
+    ("We delivered 14 contracts in 2025/26 [E-1].", S1, S1),
+    ("We delivered 3 contracts in 2025/26 [E-1].", S1, S1),
+    ("We had 12 vehicles in 2024-25 [E-1].", "FY24/25: 12 staff", S2),
+    ("In 2025/26 we employed 38 staff [E-1].", S3, S3),
+    ("In 2025/2026 we employed 38 staff [E-1].", S3, S3),
+    ("In 2025/26 we employed 14 depots [E-1].", S1, S1),
+    ("In 2024-25 we employed 14 staff [E-1].", S2, S2),
+    ("In 2025/26 we employed 12 staff [E-1].", S2, S2),
+    ("We delivered 3 contracts in 2025/2026 [E-1].", "We delivered 14 contracts and employed 3 staff in 2025/26.",
+     "We delivered 14 contracts and employed 3 staff in 2025/26."),
+])
+def test_c2_count_noun_swap_blocks(draft, quote, passage):
+    assert not exported(draft, quote, passage)
+
+
+@pytest.mark.parametrize("draft,quote,passage", [
+    ("In 2025/26 we employed 14 staff [E-1].", S1, S1),
+    ("We had 3 depots in 2025/26 [E-1].", S1, S1),
+    ("In 2025/26 we employed 14 staff [E-1].", S2, S2),
+    ("We had 12 staff in 2024-25 [E-1].", S2, S2),
+    ("We delivered 38 contracts in FY25/26 [E-1].", S3, S3),
+    ("We employed 14 staff in 2025/2026 [E-1].", "Staff: 14; depots: 3; contracts: 38 (2025/26).",
+     "Staff: 14; depots: 3; contracts: 38 (2025/26)."),
+])
+def test_c2_honest_counts_export(draft, quote, passage):
+    assert exported(draft, quote, passage)
