@@ -36,7 +36,7 @@ tests/test_tender_claimcheck_t293.py (165 tests): opinion passes whatever the mo
 contradicted blocks; the 43 T-291 probes still block with model supported and unsupported; 7 disguised opinions block; cap, dedupe,
 repeat, cited-occurrence; blocking() needs rule; 6 marker spans exempt; partial overlap and outside-occurrence block; FY forms (8) in quote
 and claim; invented figure, wrong FY, 2025-30, a date still block; FY not partial, real partial counts still block; cover figure supported
-and invented cover figure blocks. Full-suite result: see the final report of the run.
+and invented cover figure blocks. Three T-291 tests that encoded the superseded behaviour (model-supported only, kind opinion only, marker claim blocks) were updated. Full backend suite on the final tree (`cd app/backend && python -m pytest -q tests`, Postgres 16, Python 3.13): 5240 passed, 1 skipped, 11 xfailed, 0 failed (exit 0).
 
 ## Known limits (unchanged)
 - "£5,000,000 of cyber insurance" against "Public liability insurance ... £5,000,000" passes because "insurance" is a shared neighbour word
