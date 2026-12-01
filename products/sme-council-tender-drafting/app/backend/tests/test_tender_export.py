@@ -204,12 +204,36 @@ def test_search_and_requirement_evidence_and_source_quote_carry_the_label(client
     assert s and all(x["page_label"] == "page" for x in s + e)
     reqs = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
     assert reqs and all(r["source_page_label"] == "page" for r in reqs)
+    assert client.get(f"/api/requirements/{qid}/draft").json()["requirement"]["source_page_label"] == "page"  # PDF-only state
     for d in db.scalars(select(SourceDocument)):
         d.page_mode = "docx_block"
     db.commit()
     reqs = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
     assert all(r["source_page_label"] == "section" for r in reqs)
     assert client.get(f"/api/requirements/{qid}/draft").json()["requirement"]["source_page_label"] == "section"
+
+
+def test_mixed_pdf_and_word_sources_are_each_labelled_by_their_own_kind(client, app, db):
+    """T-275: the tender document is a PDF and the evidence documents are Word, so the requirement says "page" while
+    each passage says "section"; and the other way round. A label keyed on the wrong document would swap them."""
+    from app.tender.labels import page_label
+    from app.tender_models import SourceDocument
+    pid, _ = signed_pack(client, app)
+    qid = next(r["id"] for r in client.get(f"/api/packs/{pid}/requirements").json()["requirements"] if r["kind"] == "question")
+    ids = ",".join(str(n) for n in sorted({n for c in db.scalars(select(Claim)) for n in c.cited_ids}))
+    for tender_mode, evidence_mode in (("pdf_page", "docx_block"), ("docx_block", "pdf_page")):
+        for d in db.scalars(select(SourceDocument)):
+            d.page_mode = tender_mode if d.kind == "tender" else evidence_mode
+        db.commit()
+        want_req, want_ev = page_label(tender_mode), page_label(evidence_mode)
+        assert want_req != want_ev
+        reqs = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
+        assert reqs and all(r["source_page_label"] == want_req for r in reqs)
+        assert client.get(f"/api/requirements/{qid}/draft").json()["requirement"]["source_page_label"] == want_req
+        got = client.get("/api/evidence/passages", params={"ids": ids}).json()["passages"]
+        assert got and all(p["page_label"] == want_ev for p in got)
+        found = client.get(f"/api/requirements/{qid}/evidence").json()["results"]
+        assert found and all(x["page_label"] == want_ev for x in found)
 
 
 def test_export_and_passages_label_a_pdf_source_as_a_page(client, app, db):
