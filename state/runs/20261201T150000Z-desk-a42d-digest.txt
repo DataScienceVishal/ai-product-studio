@@ -1,0 +1,17 @@
+🧪 <b>Studio update</b> · Tue 1 Dec, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $20–25 of $80 used
+
+<b>✨ What's new</b>
+• Fresh test: fact-checker catches 21 of 27 false claims, up from 16
+• It flags “we hold Cyber Essentials” when the evidence says “not held”
+• Full tender checklists now warn that some requirements weren't added
+
+<b>⚠️ One problem</b>
+• Demo still blocked until a fresh test on real drafts passes
+
+<b>📌 Also</b>
+• Small follow-up fixes now wait until that test is done
+• Still yours: 20-claim spot-check (~15 min); delete old Azure key
+
+<b>🧭 Next</b>
+• Preparing that fresh test, inside the approved $6 eval budget

@@ -5,7 +5,7 @@ One line per task:
 
 Status is one of todo, doing, review, blocked, done. Move done items older than 7 days to `state/archive/`. New task ids continue from the highest one used.
 
-**Priority (desk a42d, 2026-12-01T15:10Z, reversible, see DECISIONS):** until the tender demo gate has a fresh scored run, pick T-262 parts 2-3 and the freeze and scored rerun they lead to (T-229; inside the approved Q-19 $6 eval cap, about $1.47 left) before the low leftovers T-283, T-288 and T-289. Low findings from reviewing a low follow-up go into T-289, not a new task; one that lets an invented claim through on a realistic draft may still be raised to medium and taken.
+**Priority (desk a42d, 2026-12-01T15:04Z, reversible, see DECISIONS):** until the tender demo gate has a fresh scored run, pick T-262 parts 2-3 and the freeze and scored rerun they lead to (T-229; inside the approved Q-19 $6 eval cap, about $1.47 left) before the low leftovers T-283, T-288 and T-289. Low findings from reviewing a low follow-up go into T-289, not a new task; one that lets an invented claim through on a realistic draft may still be raised to medium and taken.
 
 ## Tasks
 
