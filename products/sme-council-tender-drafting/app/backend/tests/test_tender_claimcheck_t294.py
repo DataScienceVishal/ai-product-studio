@@ -118,3 +118,22 @@ def test_fy_digits_never_back_a_count(draft, quote, passage):
 ])
 def test_honest_fy_counts_export(draft, quote, passage):
     assert exported(draft, quote, passage)
+
+
+# ---- more cover types, figure-first and compound forms ----
+@pytest.mark.parametrize("passage,draft,quote,ok", [
+    ("Cover: £10,000,000 employers liability and £5,000,000 public liability.", "We hold public liability insurance of £10,000,000 [E-1].", "public liability", False),
+    ("Cover: £10,000,000 employers liability and £5,000,000 public liability.", "We hold public liability insurance of £5,000,000 [E-1].", "£5,000,000 public liability", True),
+    ("We hold product liability insurance of £2,000,000 and cyber insurance with a limit of £1,000,000.", "We hold cyber insurance of £2,000,000 [E-1].", "cyber insurance", False),
+    ("We hold product liability insurance of £2,000,000 and cyber insurance with a limit of £1,000,000.", "We hold cyber insurance of £1,000,000 [E-1].", "cyber insurance with a limit of £1,000,000", True),
+    ("Motor fleet insurance is £5,000,000 per claim; employers liability is £10,000,000 per claim.", "Our employers liability cover is £5,000,000 [E-1].", "employers liability", False),
+    ("We hold public and products liability insurance of £5,000,000.", "We hold products liability insurance of £5,000,000 [E-1].", "products liability insurance of £5,000,000", True),
+    ("We hold public liability insurance of £5,000,000.", "We hold professional indemnity insurance of £5,000,000 [E-1].", "public liability insurance of £5,000,000", False),
+])
+def test_other_cover_forms(passage, draft, quote, ok):
+    assert exported(draft, quote, passage) is ok
+
+
+def test_limit_of_indemnity_is_not_a_cover_type():
+    p = "We hold public liability insurance with a limit of indemnity of £5,000,000."
+    assert exported("We hold public liability insurance of £5,000,000 [E-1].", "public liability insurance", p)

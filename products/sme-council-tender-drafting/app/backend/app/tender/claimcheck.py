@@ -454,10 +454,85 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
     remove a flag the figure test raised, so it cannot make a claim pass (review S21)."""
     if not _figures_supported(span, quote, evidence, passages):
         return False
+    pool = passages if passages is not None else [evidence]
+    if _COVER_RX.search(span) and _cover_conflict(span, quote, quote_scope(quote, pool) or evidence):
+        return False
     if not _DIR_WORD.search(span):
         return True
-    pool = passages if passages is not None else [evidence]
     return not _direction_conflict(span, quote, quote_scope(quote, pool) or evidence)
+
+
+# T-294: a pound figure of an insurance claim is bound to a cover type. "limit of indemnity" is filler, never a cover type.
+_COVER_TYPES = (
+    ("employers", r"employer'?s?'?\s+liability|\bEL\b"),
+    ("public", r"public\s+(?:and|&|/)\s+products?\s+liability|public\s+liability|\bPL\b"),
+    ("product", r"public\s+(?:and|&|/)\s+products?\s+liability|products?\s+liability"),
+    ("professional", r"professional\s+(?:indemnity|liability)|\bPI\b"),
+    ("cyber", r"cyber(?:\s+(?:liability|insurance|cover|risks?))?"),
+    ("motor", r"motor|fleet|vehicle"),
+    ("works", r"contract(?:or)?s?\s+(?:all\s+risks|works)|\bCAR\b"),
+    ("property", r"property|buildings?|contents|stock|business\s+interruption|loss\s+of\s+(?:income|profits?)"),
+    ("crime", r"crime|fidelity|theft"),
+    ("do", r"directors?\s+(?:and|&)\s+officers?|\bD\s?&\s?O\b"),
+    ("environmental", r"environmental|pollution"),
+    ("abuse", r"abuse|molestation"),
+    ("legal", r"legal\s+expenses?"),
+    ("terrorism", r"terrorism"),
+    ("travel", r"travel"),
+)
+_COVER_RX = re.compile("|".join(f"(?P<{n}>{rx})" for n, rx in _COVER_TYPES), re.I)
+_COVER_CUT = re.compile(r"[;|\n]|[.!?](?=\s|$)")
+
+
+def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
+    """Cover-type terms of `text` with their span; a compound ("public and products liability") is one term holding both types."""
+    out = []
+    for m in re.finditer(_COVER_RX, text):
+        a, b = m.span()
+        names = {n for n, rx in _COVER_TYPES if re.fullmatch(rx, m.group(0), re.I)} or {m.lastgroup}
+        out.append((a, b, frozenset(names)))
+    return out
+
+
+def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
+    """The cover type(s) bound to the pound figure of `m`: the nearest cover term before it in its own clause (not crossing a
+    sentence end, a cell, or another figure), else one right after it with no "and" or comma between. None when it has none."""
+    cut = 0
+    for c in _COVER_CUT.finditer(text, 0, m.start()):
+        cut = c.end()
+    for n in _NUM.finditer(text, cut, m.start()):
+        cut = max(cut, n.end())
+    cs = [c for c in _covers(text[cut:m.start()])]
+    if cs:
+        return cs[-1][2]
+    nxt = _COVER_CUT.search(text, m.end())
+    tail = text[m.end():nxt.start() if nxt else len(text)]
+    n2 = _NUM.search(tail)
+    tail = tail[:n2.start()] if n2 else tail
+    for a, b, names in _covers(tail):
+        if len(re.findall(r"[^\W\d_]+", tail[:a])) <= 2 and not re.search(r"(?i),|\b(?:and|or|plus|&)\b|&", tail[:a]):
+            return names
+        break
+    return None
+
+
+def _cover_conflict(span: str, quote: str, scope: str) -> bool:
+    """T-294: a pound figure of the claim, bound to a cover type (employers, public, professional ...), is blocked when the figure
+    sits in the quote or its row/sentence only against other cover types ("public liability insurance of 10m" against "employers
+    liability ... 10m and public liability ... 5m"). A figure with no determinate cover on the source side is left to the other rules."""
+    cs = _no_phrases(strip_marks(span))
+    src = _no_phrases(strip_marks(quote)) + " \n " + _no_phrases(strip_marks(scope))
+    for m in _NUM.finditer(cs):
+        if not m.group(1):
+            continue
+        want = _bound_cover(cs, m)
+        if not want:
+            continue
+        key = _fig_key(cs, m)
+        bound = [_bound_cover(src, m2) for m2 in _NUM.finditer(src) if m2.group(1) and _fig_key(src, m2) == key]
+        if bound and all(b and not (b & want) for b in bound):
+            return True
+    return False
 
 
 _UP_W = frozenset("rose risen rise rises rising up increase increased increases increasing grew grown grow grows climbed climbing "
@@ -611,7 +686,12 @@ def _is_year(text: str, m: re.Match) -> bool:
 
 
 _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
-_UNIT_NORM = ((re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
+_COVER_FILLER = re.compile(r"(?i)\b(?:(?:with|has|have|at)\s+)?(?:an?\s+|the\s+)?(?:single\s+|overall\s+|aggregate\s+)?limits?\s+of\s+(?:indemnity|liability|cover)(?:\s+of)?"
+                           r"|\b(?:with|has|have)\s+(?:an?\s+)?limits?\s+of\b|\bper\s+(?:claim|occurrence|event)\b"
+                           r"|\bfor\s+any\s+one\s+(?:occurrence|claim|event)\b|\bany\s+one\s+(?:occurrence|claim|event)\b")
+_UNIT_NORM = ((_COVER_FILLER, " "),
+              (re.compile(r"(?i)\b(liability|indemnity|cyber|motor|fleet)\s+(?:cover|coverage)\b"), r"\1 insurance"),
+              (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
               (re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
               (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
               (re.compile(r"(?i)\b(?:rose|up|increased?|grew|higher)\b"), " up "))
