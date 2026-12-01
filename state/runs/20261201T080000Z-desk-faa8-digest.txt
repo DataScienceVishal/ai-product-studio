@@ -1,0 +1,17 @@
+🧪 <b>Studio update</b> · Tue 1 Dec, 08:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $20–25 of $80 used
+
+<b>✨ What's new</b>
+• Fact-checker now blocks hidden promises like “at no extra cost”
+• Safer uploads: reading one customer's file can't touch another's
+• Citations now say page for PDFs, section for Word files
+• Fact-checker about 70x faster on very long drafts
+
+<b>⚠️ One problem</b>
+• Demo still blocked: drafts don't always flag missing information
+
+<b>📌 Also</b>
+• Still yours: 20-claim spot-check (~15 min); delete old Azure key
+
+<b>🧭 Next</b>
+• Last small fact-checker fixes, then other code-review tidy-ups
