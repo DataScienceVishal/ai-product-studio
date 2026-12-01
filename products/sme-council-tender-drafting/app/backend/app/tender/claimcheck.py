@@ -238,10 +238,32 @@ def _fig_text(text: str, m: re.Match) -> str:
     return text[m.start():sc.end()] if sc else m.group(0)
 
 
+# T-294: a financial year ("2025/26", "2024-25", "2024/2025", "FY24/25") is ONE token: its digits never back a standalone figure
+_FY_TOKEN = re.compile(r"(?i)(?<![\d.,£/])(fy\s?)?((?:19|20)?\d\d)\s*[/\-\u2013]\s*((?:19|20)?\d\d)(?![\d/]|\.\d|%)")
+
+
+def _fy_ok(m: re.Match) -> bool:
+    a, b = m.group(2), m.group(3)
+    if not (m.group(1) or len(a) == 4):
+        return False
+    return (int(a[-2:]) + 1) % 100 == int(b[-2:])
+
+
+def _fy_key(m: re.Match) -> str:
+    a = m.group(2)
+    return f"{a if len(a) == 4 else '20' + a}/{m.group(3)[-2:]}"
+
+
+def _fy_spans(text: str) -> list[tuple[int, int]]:
+    return [m.span() for m in _FY_TOKEN.finditer(text) if _fy_ok(m)]
+
+
 def fact_tokens(s: str) -> tuple[set[tuple[str, str, str]], set[str]]:
     """(numbers as (pound, digits, percent), codes in lower case without spaces or hyphens) for text without markers."""
     s = _no_phrases(strip_marks(s))
-    nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)}
+    fys = {_fy_key(m) for m in _FY_TOKEN.finditer(s) if _fy_ok(m)}
+    s = _FY_TOKEN.sub(lambda m: " " if _fy_ok(m) else m.group(0), s)
+    nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)} | {("", k, "") for k in fys}
     codes = {re.sub(r"[\s-]+", "", m.group(0)).lower() for m in _CODE.finditer(s)}
     return nums, codes
 
@@ -559,7 +581,9 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     "\u00a33.82m" is part of the figure, not a neighbour."""
     s = _norm_words(_no_phrases(strip_marks(span)))
     sc = _norm_words(_no_phrases(scope))
-    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]
+    fy = _fy_spans(sc)
+    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)
+                  if not any(a <= m2.start() < b for a, b in fy)]   # T-294: the digits of a financial year back no count
     for m in _NUM.finditer(s):
         if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m) \
                 or (free and _paren_backs(s, m, quote, free, span)):
