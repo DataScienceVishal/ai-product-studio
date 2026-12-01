@@ -71,7 +71,7 @@ assert len(CLAIMCHECK_SPEC.system) + 200 < CHECK_SYSTEM_BYTES
 # claimcheck:v3 (T-262 part 2): v2 plus an instruction to list opinions as their own claims and to cover every sentence, so the
 # fail-closed rule 6 does not block honest opinion sentences. INACTIVE: CLAIMCHECK_SPEC stays v2 (the freeze gate is unchanged);
 # it takes effect only at the next freeze. Built from the unchanged v2 text so v2's SHA is untouched.
-_CC_V3_ADD = (" Also list every opinion, judgement, value statement or general description of approach as its own claim with kind "
+_CC_V3_ADD = (" Also list every opinion, judgement or value statement as its own claim with kind "
               "opinion (span copied exactly). Every sentence of the draft that is not a heading or a gap marker must be covered "
               "by at least one claim.")
 CLAIMCHECK_SPEC_V3 = TaskSpec(
@@ -1798,12 +1798,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         verdict, quote, reason, by = c.verdict, c.evidence_quote, c.reason, "model"
         facts = fact_tokens(span) != (set(), set()) or bool(_CAPS_RUN.search(strip_marks(span)))
         factual = c.kind == "factual" or facts
-        if c.kind == "opinion" and not factual and not in_sentence and verdict in ("supported", "unsupported") \
-                and not _COMMIT_CLAUSE.search(strip_marks(span)):
-            # T-262 part 2: a pure opinion (no figure, code, name or commitment word in its span) that cites nothing has no
-            # evidence to check. It covers its own words only; anything else in the sentence is still found by rule 6.
-            verdict, quote, reason, by = "supported", None, "An opinion; it states no checkable fact.", "rule"
-        elif verdict == "supported":
+        if verdict == "supported":
             if not in_sentence or not cited:
                 verdict, reason, by = "unsupported", "The claim cites no evidence in its own sentence.", "rule"       # 5
             elif any(n in outside_ids for n in cited):
