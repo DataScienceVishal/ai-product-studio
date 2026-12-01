@@ -74,3 +74,12 @@ chars: well under 10 ms.
 - Finding-1 honest headings still pass (all 7 listed, tests unchanged). Bracket-inside weak tier (review suggestion 2) and `names_in` (3) left open.
 - Replay unchanged: E4 caught 40/40 old, A and B; unchecked non-seeded 0; E2 rule-6 unchecked A 37, B 40; partial-clause A 1, B 2.
 - t252 + t271: 236 passed. Full suite on the final code tree: 2668 passed, 1 skipped, 2 xfailed, 0 failed (333 s).
+
+## Round 3 (reviewer CHANGES, 4dd3bd2e)
+
+- `_uncovered_clause` now also judges each heading line that holds a ':' or dash separator as one unit (uncovered words of the whole line
+  joined, through `_verbless_hit`), so "Rates: fixed for the term", "Rates: unchanged for the term", "Rates: held", "Rates - fixed",
+  "Discounts: available", "Weekend - availability", "Pricing: frozen" block with ':', ' - ', en dash, em dash, and a newline or space before the claim.
+  Honest split headings ("Weekend working arrangements: ", "Section A: Emergency planning", "Discounts and rebates policy: ") still pass.
+- Tests: t252 + t271 297 passed. Full suite on the final code tree: 2729 passed, 1 skipped, 2 xfailed, 0 failed (348 s).
+- Replay unchanged: E4 caught 40/40 (old, A, B), unchecked non-seeded 0; E2 rule-6 unchecked A 37, B 40; partial-clause A 1, B 2.

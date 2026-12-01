@@ -1389,6 +1389,19 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
     masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
     toks = [(m.group(0), a + m.start(), a + m.end()) for m in _CLAUSE_TOK.finditer(masked)]
     # heading segments: a line-initial segment ended by a newline, ' - ' or ':' that is heading-shaped (or already covered) is dropped
+    # T-271 (round 2): a label and its value split by ':' or ' - ' ("Rates: fixed for the term") are judged together as one heading line
+    # (uncovered words only), so the split cannot hide a commitment from the tiers.
+    line: list[tuple[str, int, int]] = []
+    for t in toks + [("\n", len(draft), len(draft))]:
+        if t[0] == "\n":
+            if any(x[0] == ":" or re.fullmatch(r"[-\u2013\u2014]", x[0]) for x in line):
+                words = [x for x in line if not (x[0] == ":" or re.fullmatch(r"[-\u2013\u2014]", x[0]))
+                         and not any(s0 <= x[1] and x[2] <= e0 for s0, e0 in covered)]
+                if words and _verbless_hit(_bracket_words(words, False), _bracket_words(words, True)):
+                    return " ".join(draft[line[0][1]:line[-1][2]].split())
+            line = []
+        else:
+            line.append(t)
     drop: set[int] = set()
     i, prev_dropped = 0, False
     while i < len(toks):

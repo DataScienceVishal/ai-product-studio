@@ -131,3 +131,20 @@ def test_review_weak_noun_with_any_other_content_word_fails_closed(head, sep):
 @pytest.mark.parametrize("tail", ["; price freeze.", ", with a price freeze."])
 def test_trailing_strong_verbless_run_after_semicolon_or_comma_blocks(tail):
     assert cc.blocking(run(f"Our staff are trained to BICSc standards [E-1]{tail}"))
+
+
+@pytest.mark.parametrize("label,value", [("Rates", "fixed for the term"), ("Rates", "unchanged for the term"), ("Rates", "held"),
+                                         ("Rates", "fixed"), ("Discounts", "available"), ("Weekend", "availability"),
+                                         ("Pricing", "frozen")])
+@pytest.mark.parametrize("sep", [": ", " - ", " – ", " — "])
+@pytest.mark.parametrize("end", ["\n", " "])
+def test_round2_label_and_value_split_by_separator_is_judged_together(label, value, sep, end):
+    assert cc.blocking(run(f"{label}{sep}{value}{end}{_CL}")), (label, sep, value)
+
+
+@pytest.mark.parametrize("draft", [
+    f"Weekend working arrangements: {_CL}", f"Section A: Emergency planning\n{_CL}", f"Staff turnover rates: policy\n{_CL}",
+    f"Emergency procedures – {_CL}", f"Discounts and rebates policy: {_CL}",
+])
+def test_round2_honest_split_headings_still_pass(draft):
+    assert not cc.blocking(run(draft)), draft
