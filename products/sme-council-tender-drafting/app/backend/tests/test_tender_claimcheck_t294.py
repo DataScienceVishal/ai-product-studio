@@ -291,3 +291,26 @@ def test_r3_cover_first_claim_blocks():
 def test_r3_honest_cyber_exports_or_fails_closed(passage):
     # must not crash; the honest row may export or fail closed. The wrong cover must never export (above).
     exported("We have cyber insurance with a limit of indemnity of £5m [E-1].", "cyber insurance", passage)
+
+
+# ---- review 4: F1 a plain number between the figures does not hide the previous pound figure; F2 the next figure's label ----
+_PL5 = "We have public liability insurance with a limit of indemnity of £5m [E-1]."
+_PL10 = "Our public liability insurance has a limit of £10m [E-1]."
+
+
+@pytest.mark.parametrize("draft,passage", [
+    (_PL5, "We hold £10m of employers liability insurance for 12 vans and public liability insurance, and £5m."),
+    (_PL5, "We hold £10m of employers liability insurance since 2019 and public liability insurance, plus £5m overall."),
+    (_PL5, "We hold £10m of employers liability insurance (2 policies) and public liability insurance, and £5m in reserve."),
+    (_PL5, "We hold £10m of employers liability insurance and public liability insurance, and £5m."),
+    (_PL10, "We hold £10m, public liability insurance of £5m."),
+    (_PL10, "We hold £10m with public liability insurance of £5m."),
+    ("Our public liability insurance has a limit of £10 million [E-1].", "We hold £10 million, public liability insurance of £5 million."),
+])
+def test_r4_plain_number_and_next_label_block(draft, passage):
+    assert not exported(draft, "public liability insurance", passage)
+
+
+def test_r4_comma_list_smoke_no_crash():
+    assert exported("We have public liability insurance with a limit of indemnity of £5m [E-1].", "public liability insurance",
+                    "We hold £10m, employers liability insurance, and £5m, public liability insurance.") in (True, False)

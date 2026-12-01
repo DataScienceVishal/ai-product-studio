@@ -534,10 +534,15 @@ def _forward_tail(text: str, end: int) -> tuple[int, int, frozenset[str]] | None
     nxt = _COVER_CUT.search(text, end)
     tail = text[end:nxt.start() if nxt else len(text)]
     n2 = _NUM.search(tail)
+    pound_next = bool(n2 and n2.group(1))
     tail = tail[:n2.start()] if n2 else tail
     for a, b, names in _covers(tail):
         head = tail[:a].lstrip(" ,")
         if len(re.findall(r"[^\W\d_]+", head)) <= 2 and not re.search(r"(?i),|\b(?:and|or|plus)\b|&", head):
+            # T-294 R4 F2: a cover that runs straight into the next pound figure ("\u00a310m, A insurance of \u00a35m") is that
+            # figure's own cover-first label, not this figure's: ambiguous, so none
+            if pound_next and not re.search(r"(?i),|;|\b(?:and|or|plus)\b|&", tail[b:]):
+                return None
             return end + a, end + b, names
         break
     return None
@@ -551,17 +556,18 @@ def _attached_forward(text: str, pm: re.Match) -> tuple[int, int, frozenset[str]
 
 def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
     """The cover type(s) bound to the pound figure of `m`: the nearest cover term before it in its own clause (not crossing a
-    sentence end, a cell, or another figure), else one right after it with no "and" or comma between. None when it has none.
+    sentence end, a cell, or another figure), else one right after it (a comma straight after the figure counts). None when it has none.
     T-294 R2/R3: when the previous figure claims a cover on its right, everything between that figure and this one belongs to
     the previous figure ("\u00a310m of A and B insurance, and \u00a35m of C"): nothing binds backwards, and the figure keeps only
     its own forward cover. When the figure has its own forward cover and a different backward one exists, it is ambiguous: None."""
     cut = 0
     for c in _COVER_CUT.finditer(text, 0, m.start()):
         cut = c.end()
-    prev = None
+    prev = None   # T-294 R4 F1: the last POUND figure in the clause; a count or year between the figures does not hide it
     for n in _NUM.finditer(text, cut, m.start()):
         cut = max(cut, n.start() + len(_fig_text(text, n)))
-        prev = n
+        if n.group(1):
+            prev = n
     fwd = _forward_tail(text, m.start() + len(_fig_text(text, m)))
     back = None
     cs = _covers(text[cut:m.start()])
