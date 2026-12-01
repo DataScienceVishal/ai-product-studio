@@ -1,8 +1,9 @@
 """Sandboxed document parser (DESIGN 4.1). Run as a standalone script by absolute path:
 
-    python -I /app/app/tender/parse_worker.py <pdf|docx|txt> <input-file> <max-pages> [<max-page-chars> <max-file-chars>]
+    python -I /app/app/tender/parse_worker.py <pdf|docx|txt> <max-pages> [<max-page-chars> <max-file-chars>]
 
-with an empty environment. It imports only the standard library, pypdf and python-docx, never `app` (`-I` drops the
+with an empty environment and the document on stdin: an already-unlinked, seekable file the parent wrote and rewound,
+so the worker is never given a path to any upload. It imports only the standard library, pypdf and python-docx, never `app` (`-I` drops the
 working directory from sys.path). It sets its own resource limits before importing the parsers, prints one JSON
 object on stdout and exits 0 for both success and a clean refusal:
 
@@ -19,7 +20,7 @@ import unicodedata
 
 MAX_AS_BYTES = 512 * 1024 * 1024
 MAX_CPU_SECONDS = 15  # page and file character caps (T-251) keep honest parses far under this
-MAX_PAGE_CHARS = 20_000  # defaults; the caller passes the configured values as argv[4] and argv[5]
+MAX_PAGE_CHARS = 20_000  # defaults; the caller passes the configured values as argv[3] and argv[4]
 MAX_FILE_CHARS = 1_500_000
 ZIP_MAX_ENTRIES = 2000
 ZIP_MAX_UNCOMPRESSED = 50 * 1024 * 1024
@@ -87,8 +88,8 @@ def blocks(paragraphs: list[tuple[str, bool]]) -> list[dict]:
     return pages
 
 
-def parse_txt(path: str) -> tuple[str, list[dict]]:
-    raw = open(path, "rb").read()
+def parse_txt(stream) -> tuple[str, list[dict]]:
+    raw = stream.read()
     if b"\x00" in raw:
         raise Refuse("unsupported_type")
     try:
@@ -113,9 +114,9 @@ class CharBudget:
             raise Refuse("file_too_dense")
 
 
-def parse_pdf(path: str, max_pages: int, budget: CharBudget | None = None) -> tuple[str, list[dict]]:
+def parse_pdf(stream, max_pages: int, budget: CharBudget | None = None) -> tuple[str, list[dict]]:
     from pypdf import PdfReader
-    reader = PdfReader(path, strict=False)
+    reader = PdfReader(stream, strict=False)
     if reader.is_encrypted:
         raise Refuse("encrypted")
     if len(reader.pages) > max_pages:
@@ -129,10 +130,10 @@ def parse_pdf(path: str, max_pages: int, budget: CharBudget | None = None) -> tu
     return "pdf_page", out
 
 
-def check_zip(path: str) -> None:
+def check_zip(source) -> None:  # a path or a seekable binary file object
     import zipfile
     try:
-        zf = zipfile.ZipFile(path)
+        zf = zipfile.ZipFile(source)
     except zipfile.BadZipFile:
         raise Refuse("unsupported_type")
     with zf:
@@ -177,11 +178,12 @@ def _has(body: bytes, *needles: str) -> bool:
     return False
 
 
-def parse_docx(path: str) -> tuple[str, list[dict]]:
-    check_zip(path)
+def parse_docx(stream) -> tuple[str, list[dict]]:
+    check_zip(stream)
+    stream.seek(0)
     import docx  # python-docx's parser is built with resolve_entities=False
     from docx.oxml.ns import qn
-    document = docx.Document(path)
+    document = docx.Document(stream)
     pages: list[list[tuple[str, bool]]] = [[]]
     saw_break = False
     heading_style: dict = {}
@@ -232,17 +234,21 @@ def parse_docx(path: str) -> tuple[str, list[dict]]:
     return "docx_block", blocks(pages[0])
 
 
-def main(argv: list[str]) -> int:
-    kind, path, max_pages = argv[1], argv[2], int(argv[3])
-    budget = CharBudget(int(argv[4]) if len(argv) > 4 else MAX_PAGE_CHARS, int(argv[5]) if len(argv) > 5 else MAX_FILE_CHARS)
+def main(argv: list[str], stream=None) -> int:
+    """argv: script, kind, max_pages, max_page_chars, max_file_chars. The document is read from `stream` (default: the
+    inherited stdin, a seekable file the parent opened and unlinked); the worker is never given a path to it."""
+    kind, max_pages = argv[1], int(argv[2])
+    budget = CharBudget(int(argv[3]) if len(argv) > 3 else MAX_PAGE_CHARS, int(argv[4]) if len(argv) > 4 else MAX_FILE_CHARS)
+    if stream is None:
+        stream = sys.stdin.buffer
     set_limits()
     try:
         if kind == "pdf":
-            mode, pages = parse_pdf(path, max_pages, budget)
+            mode, pages = parse_pdf(stream, max_pages, budget)
         elif kind == "docx":
-            mode, pages = parse_docx(path)
+            mode, pages = parse_docx(stream)
         elif kind == "txt":
-            mode, pages = parse_txt(path)
+            mode, pages = parse_txt(stream)
         else:
             raise Refuse("unsupported_type")
         if kind == "pdf":

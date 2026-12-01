@@ -1,6 +1,7 @@
 """S2: upload limits, sniffing, parse worker refusals, evidence chunking, numbering and retrieval (T-186)."""
 import io
 import os
+import sys
 import tempfile
 import uuid
 
@@ -148,20 +149,22 @@ def test_xxe_entity_is_not_expanded_by_python_docx_parser():
     assert host not in (el.text or "")
 
 
-def test_worker_gets_empty_environment_and_temp_file_removed(monkeypatch):
+def test_worker_gets_empty_environment_and_no_path_to_the_upload(monkeypatch):
     seen = {}
     real = ingest.subprocess.Popen
 
     def spy(cmd, **kw):
-        seen["env"], seen["cmd"] = kw["env"], cmd
-        seen["tmp"] = os.path.dirname(cmd[3])
+        seen["env"], seen["cmd"], seen["cwd"] = kw["env"], cmd, kw["cwd"]
+        seen["stdin"] = kw["stdin"]
         return real(cmd, **kw)
     monkeypatch.setattr(ingest.subprocess, "Popen", spy)
     monkeypatch.setenv("DATABASE_URL", "postgresql://secret")
     parsed = ingest.parse_upload(tf.pdf([["Hello tender world, this page has enough text to count."]]),
                                  allow_text=False, max_pages=60)
     assert seen["env"] == {} and seen["cmd"][1] == "-I" and os.path.isabs(seen["cmd"][2])
-    assert not os.path.exists(seen["tmp"])
+    assert all("tender-parse" not in str(a) and not str(a).startswith("/tmp") for a in seen["cmd"])  # no file path in argv
+    assert seen["cmd"][3:] == ["pdf", "60", "20000", "1500000"]
+    assert seen["cwd"] == "/"
     assert parsed.pages[0]["text"].startswith("Hello tender world")
 
 
@@ -976,10 +979,9 @@ def _run_worker_main(monkeypatch, capsys, tmp_path, data, max_pages, factor=None
     monkeypatch.setattr(pw, "set_limits", lambda: None)
     if factor is not None:
         monkeypatch.setattr(pw, "MAX_PIECES_FACTOR", factor)
-    f = tmp_path / "in.docx"
-    f.write_bytes(data)
+    import io
     capsys.readouterr()
-    pw.main(["parse_worker.py", "docx", str(f), str(max_pages)])
+    pw.main(["parse_worker.py", "docx", str(max_pages)], io.BytesIO(data))
     return json.loads(capsys.readouterr().out)
 
 
@@ -1032,16 +1034,31 @@ def test_worker_counts_joined_text_at_the_exact_page_boundary(monkeypatch, capsy
     assert over == {"ok": False, "code": "too_many_pages"}
 
 
-def test_temp_upload_is_private_while_the_worker_runs(monkeypatch):
+def _tmp_snapshot():
+    import tempfile
+    d = tempfile.gettempdir()
+    return {n for n in os.listdir(d)}
+
+
+def test_upload_has_no_path_while_the_worker_runs(monkeypatch):
+    """T-272: the worker gets an open read-only descriptor as stdin; no file for the upload exists in the temp dir,
+    nothing is chowned or chmodded, and the descriptor is read-only and rewound."""
     import stat
     seen = {}
+    before = _tmp_snapshot()
+    monkeypatch.setattr(ingest.os, "chown", lambda *a: seen.setdefault("chown", a), raising=False)
+    monkeypatch.setattr(ingest.os, "chmod", lambda *a, **k: seen.setdefault("chmod", a))
     real = ingest._run
 
-    def spy(args, cwd, ids=None):
-        path = args[3]  # args: -I, WORKER, kind, path, ...
-        seen["mode"] = stat.S_IMODE(os.stat(path).st_mode)
-        seen["dir"] = stat.S_IMODE(os.stat(cwd).st_mode)
-        return real(args, cwd, ids)
+    def spy(args, cwd, ids=None, stdin=None):
+        fd = stdin.fileno()
+        seen["mode"] = stat.S_IMODE(os.fstat(fd).st_mode)
+        seen["nlink"] = os.fstat(fd).st_nlink
+        seen["pos"] = os.lseek(fd, 0, os.SEEK_CUR)
+        seen["rdonly"] = os.O_ACCMODE & __import__("fcntl").fcntl(fd, __import__("fcntl").F_GETFL) == os.O_RDONLY
+        seen["new_in_tmp"] = _tmp_snapshot() - before
+        seen["args"] = args
+        return real(args, cwd, ids, stdin)
     monkeypatch.setattr(ingest, "_run", spy)
     monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
     old = os.umask(0o022)  # a permissive umask must not leak the file
@@ -1049,56 +1066,70 @@ def test_temp_upload_is_private_while_the_worker_runs(monkeypatch):
         assert ingest.run_worker("txt", b"Some plain policy text that is long enough to count as text.", 60)["ok"]
     finally:
         os.umask(old)
-    assert seen["mode"] == 0o600 and seen["dir"] == 0o700
+    assert seen["mode"] == 0o600 and seen["nlink"] == 0 and seen["pos"] == 0  # private, unlinked, rewound
+    if sys.platform.startswith("linux"):
+        assert seen["rdonly"]
+    assert not seen["new_in_tmp"] and "chown" not in seen and "chmod" not in seen
+    assert all("input." not in a and "tender-parse" not in a for a in seen["args"])
+    assert _tmp_snapshot() == before
 
 
-def test_temp_upload_with_worker_uid_is_owned_by_it(monkeypatch):
-    import stat
+def test_worker_process_sees_no_upload_path(monkeypatch, tmp_path):
+    """A stand-in worker lists its own command line, cwd and open descriptors: none names a file holding the upload."""
+    probe = tmp_path / "probe.py"
+    probe.write_text("import os, sys, json\n"
+                     "fds = {n: os.readlink('/proc/self/fd/' + n) for n in os.listdir('/proc/self/fd')}\n"
+                     "sys.stdout.write(json.dumps({'ok': True, 'argv': sys.argv, 'cwd': os.getcwd(), 'fds': fds,\n"
+                     "  'stdin_len': len(sys.stdin.buffer.read())}))\n")
+    monkeypatch.setattr(ingest, "WORKER", str(probe))
+    monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
+    out = ingest.run_worker("txt", b"secret tender text " * 10, 60)
+    assert out["ok"] and out["stdin_len"] == 190 and out["cwd"] == "/"
+    assert not any("tender-parse" in a for a in out["argv"])
+    assert not any("tender-parse" in t.replace("(deleted)", "") or t.startswith("/tmp") for t in out["fds"].values() if t.startswith("/"))
+
+
+@pytest.mark.parametrize("kind,data,expect", [
+    ("pdf", tf.pdf([["Hello tender world, this page has enough text to count."]]), "Hello tender world"),
+    ("docx", tf.docx_bytes([("Heading text here " + tf.words(20), None)]), "Heading text here"),
+    ("txt", b"Plain policy text that is long enough to count as text.", "Plain policy text"),
+])
+def test_parse_works_for_each_kind_from_the_descriptor(monkeypatch, kind, data, expect):
+    monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
+    r = ingest.run_worker(kind, data, 60)
+    assert r["ok"] and expect in r["pages"][0]["text"]
+
+
+def test_worker_uid_needs_no_chown(monkeypatch):
+    """With PARSE_WORKER_UID the only privileged calls are the uid and gid switch inside Popen: no chown, no chmod."""
     seen = {}
-    monkeypatch.setattr(ingest.os, "chown", lambda *a: seen.setdefault("chown", a[1:]))
+    monkeypatch.setattr(ingest.os, "chown", lambda *a: seen.setdefault("chown", a), raising=False)
+    monkeypatch.setattr(ingest.os, "chmod", lambda *a, **k: seen.setdefault("chmod", a))
+    real = ingest.subprocess.Popen
 
-    def spy(args, cwd, ids=None):
-        seen["mode"] = stat.S_IMODE(os.stat(args[3]).st_mode)
-        seen["dir"] = stat.S_IMODE(os.stat(cwd).st_mode)
-        return b'{"ok": false, "code": "parse_failed"}'
-    monkeypatch.setattr(ingest, "_run", spy)
+    def spy(*a, **kw):
+        seen["user"], seen["stdin"] = kw["user"], kw["stdin"]
+        return real(*a, **{k: v for k, v in kw.items() if k not in ("user", "group", "extra_groups")})
+    monkeypatch.setattr(ingest.subprocess, "Popen", spy)
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
-    ingest.run_worker("txt", b"x" * 100, 60)
-    assert seen["chown"] == (10002, 10002) and seen["mode"] == 0o600 and seen["dir"] == 0o711  # still private
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60)["ok"]
+    assert seen["user"] == 10002 and seen["stdin"] is not None and "chown" not in seen and "chmod" not in seen
 
 
-def test_temp_upload_fails_closed_when_chown_or_chmod_is_refused(monkeypatch, caplog):
-    import stat
-    ran = []
-    monkeypatch.setattr(ingest, "_run", lambda *a, **k: ran.append(a) or b'{"ok": true}')
+def test_uid_switch_refused_names_setuid_not_chown(monkeypatch, caplog):
+    def refuse(*a, **kw):
+        raise PermissionError("uid switch refused")
+    monkeypatch.setattr(ingest.subprocess, "Popen", refuse)
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
-    modes = []
-    real_chmod = os.chmod
-
-    def spy_chmod(p, m, *a, **k):
-        modes.append(m)
-        return real_chmod(p, m, *a, **k)
-    monkeypatch.setattr(ingest.os, "chmod", spy_chmod)
-
-    def no_chown(*a):
-        raise PermissionError("no CAP_CHOWN")
-    monkeypatch.setattr(ingest.os, "chown", no_chown)
     assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_failed"}
-    assert not ran and 0o644 not in modes  # never widened, worker never started
-    assert "CAP_CHOWN" in caplog.text
+    assert "CAP_SETUID" in caplog.text and "CAP_CHOWN" not in caplog.text
 
-    # chown works but chmod on the now-foreign file is refused (no CAP_FOWNER): the old code let this escape as a 500
-    monkeypatch.setattr(ingest.os, "chown", lambda *a: None)
 
-    def no_chmod(p, m, *a, **k):
-        if m == 0o600:
-            raise PermissionError("no CAP_FOWNER")
-        return real_chmod(p, m, *a, **k)
-    monkeypatch.setattr(ingest.os, "chmod", no_chmod)
-    seen = {}
-    monkeypatch.setattr(ingest, "_run", lambda args, cwd, ids=None: seen.setdefault("m", stat.S_IMODE(os.stat(args[3]).st_mode)) and b'{"ok": true}')
-    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": True}  # no chmod after chown, so nothing to refuse
-    assert seen["m"] == 0o600
+def test_input_file_creation_failure_is_parse_failed(monkeypatch):
+    def boom(*a, **k):
+        raise OSError("no space left")
+    monkeypatch.setattr(ingest.tempfile, "TemporaryFile", boom)
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_failed"}
 
 
 def test_word_and_text_page_count_is_the_quota_while_citations_use_stored_pieces(client, db):
