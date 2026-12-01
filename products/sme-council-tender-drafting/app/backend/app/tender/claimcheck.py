@@ -558,7 +558,10 @@ def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
     cs = [c for c in _covers(text[cut:m.start()])]
     if cs:
         a, b, names = cs[-1]
-        if prev is None or (_attached_forward(text, prev) or (0,))[:2] != (cut + a, cut + b):
+        att = _attached_forward(text, prev) if prev is not None else None
+        # the cover run the previous figure claims runs from its first cover term to the next "and"/"or"/"plus"/"&"/comma
+        sep = re.compile(r"(?i),|\b(?:and|or|plus)\b|&").search(text, att[0]) if att else None
+        if att is None or not (att[0] <= cut + a < (sep.start() if sep else m.start())):
             return names
     nxt = _COVER_CUT.search(text, m.end())
     tail = text[m.end():nxt.start() if nxt else len(text)]
@@ -809,8 +812,9 @@ _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|
 _COVER_FILLER = re.compile(r"(?i)\b(?:(?:with|has|have|at)\s+)?(?:an?\s+|the\s+)?(?:single\s+|overall\s+|aggregate\s+)?limits?\s+of\s+(?:indemnity|liability|cover)(?:\s+of)?"
                            r"|\b(?:with|has|have)\s+(?:an?\s+)?limits?\s+of\b|\bper\s+(?:claim|occurrence|event)\b"
                            r"|\bfor\s+any\s+one\s+(?:occurrence|claim|event)\b|\bany\s+one\s+(?:occurrence|claim|event)\b")
+_COVER_WORD = re.compile(r"(?i)\b(liability|indemnity|cyber|motor|fleet)\s+(?:cover|coverage)\b")
 _UNIT_NORM = ((_COVER_FILLER, " "),
-              (re.compile(r"(?i)\b(liability|indemnity|cyber|motor|fleet)\s+(?:cover|coverage)\b"), r"\1 insurance"),
+              (_COVER_WORD, r"\1 insurance"),
               (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
               (re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
               (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
@@ -836,7 +840,7 @@ def _cover_bound(span: str, quote: str, scope: str) -> bool:
 
 def _norm_words(text: str, filler: bool = True) -> str:
     for rx, rep in _UNIT_NORM:
-        if rx is _COVER_FILLER and not filler:
+        if rx in (_COVER_FILLER, _COVER_WORD) and not filler:   # T-294 R2: "cover" = "insurance" only when the cover binding is verified
             continue
         text = rx.sub(rep, text)
     # a cue word right before a year ("in 2026") stays, so `_is_year` still sees it; so does a function word right after one
