@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from ..models import Tenant, User
 from ..tender_models import Claim, Draft, EvidenceItem, Requirement, Signoff, SourceDocument, TenderPack
 from . import gate
+from .labels import page_label
 
 from . import cite
 _XML_BAD = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f￾￿\ud800-\udfff]")
@@ -49,7 +50,7 @@ def location_label(page_mode: str | None, page_from: int, page_to: int) -> str:
     """Where a passage is: a PDF page number, or "section N" for a Word or text file, whose stored pieces are not
     physical pages (the quota counts characters, DESIGN 4.1)."""
     span = str(page_from) if page_from == page_to else f"{page_from}-{page_to}"
-    return span if page_mode in (None, "pdf_page") else f"section {span}"
+    return span if page_label(page_mode) == "page" else f"section {span}"
 
 
 def clean(text: str) -> str:

@@ -64,6 +64,7 @@ class Hit:
     text: str
     rank: float
     score: float
+    page_mode: str | None = None  # the document's page_mode; see labels.page_label
 
 
 # BM25 over the full-text candidates (DESIGN 4.2). Terms are the question's own lexemes (to_tsvector('english'), so stopwords
@@ -92,7 +93,7 @@ LEFT JOIN (evidence_items e JOIN source_documents d ON d.tenant_id = e.tenant_id
 GROUP BY l.lex
 """)
 _CAND = text("""
-SELECT e.id, e.display_no, e.document_id, d.filename, e.page_from, e.page_to, e.heading, e.text, e.tsv::text AS tv
+SELECT e.id, e.display_no, e.document_id, d.filename, e.page_from, e.page_to, d.page_mode, e.heading, e.text, e.tsv::text AS tv
 FROM evidence_items e
 JOIN source_documents d ON d.tenant_id = e.tenant_id AND d.id = e.document_id
 WHERE e.tenant_id = :tenant AND e.deleted_at IS NULL AND d.tenant_id = :tenant AND d.kind = 'evidence' AND d.deleted_at IS NULL
@@ -191,7 +192,7 @@ def search_evidence(db: Session, tenant_id: uuid.UUID, question: str, *, limit: 
         if code:
             coded.add(r.id)
         hits.append(Hit(r.id, r.display_no, r.document_id, r.filename, r.page_from, r.page_to, r.heading, r.text,
-                        rank, rank2[r.id] + boost))
+                        rank, rank2[r.id] + boost, r.page_mode))
     hits.sort(key=lambda h: (-h.score, h.display_no))
     out, per = [], {}
     for h in hits:

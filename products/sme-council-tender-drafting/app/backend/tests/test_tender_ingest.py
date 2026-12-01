@@ -1084,12 +1084,14 @@ def test_worker_process_sees_no_upload_path(monkeypatch, tmp_path):
                      "    try: fds[n] = os.readlink('/proc/self/fd/' + n)\n"
                      "    except OSError: pass\n"
                      "sys.stdout.write(json.dumps({'ok': True, 'argv': sys.argv, 'cwd': os.getcwd(), 'fds': fds,\n"
-                     "  'stdin_len': len(sys.stdin.buffer.read())}))\n")
+                     "  'stdin_len': len(sys.stdin.buffer.read()), 'nnames': len(names)}))\n")
     monkeypatch.setattr(ingest, "WORKER", str(probe))
     monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
     out = ingest.run_worker("txt", b"secret tender text " * 10, 60)
     assert out["ok"] and out["stdin_len"] == 190 and out["cwd"] == "/"
     assert not any("tender-parse" in a for a in out["argv"])
+    # T-272 S4: exactly stdin, stdout, stderr, plus at most the descriptor listdir itself held (it is closed, so unreadable)
+    assert set(out["fds"]) == {"0", "1", "2"} and out["nnames"] - len(out["fds"]) <= 1
     # the descriptor's old name may show in /proc as "<name> (deleted)", but nothing exists at that path to open
     for target in out["fds"].values():
         if "tender-parse" in target:
@@ -1159,18 +1161,15 @@ def test_worker_is_not_dumpable_while_it_reads_the_upload(monkeypatch, tmp_path)
     if not sys.platform.startswith("linux"):
         pytest.skip("prctl is Linux only")
     probe = tmp_path / "probe.py"
-    probe.write_text("import sys, json\nsys.path.insert(0, %r)\n" % os.path.dirname(ingest.WORKER) +
+    probe.write_text("import sys, json, os, ctypes\nsys.path.insert(0, %r)\n" % os.path.dirname(ingest.WORKER) +
                      "import parse_worker as pw\npw.make_undumpable()\n"
-                     "dump = [l for l in open('/proc/self/status') if l.startswith('Umask') or True]\n"
-                     "import os\n"
-                     "try:\n    open('/proc/%d/mem' % os.getppid(), 'rb')\n    ppid_mem = 'open'\nexcept OSError as e:\n    ppid_mem = e.errno\n"
-                     "import subprocess\n"
-                     "sys.stdout.write(json.dumps({'ok': True, 'self_mem': (lambda: (open('/proc/self/mem','rb').close() or 'open'))(), "
-                     "'ppid_mem': ppid_mem, 'maps_owner': os.stat('/proc/self').st_uid}))\n")
+                     "sys.stdout.write(json.dumps({'ok': True, 'dumpable': ctypes.CDLL(None).prctl(3, 0, 0, 0, 0), "
+                     "'maps_owner': os.stat('/proc/self').st_uid}))\n")
     monkeypatch.setattr(ingest, "WORKER", str(probe))
     monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
     out = ingest.run_worker("txt", b"x" * 50, 60)
-    assert out["ok"] and out["maps_owner"] == 0  # /proc/<pid> is root-owned for a non-dumpable process
+    assert out["ok"] and out["dumpable"] == 0  # PR_GET_DUMPABLE: holds for any uid, root included
+    assert out["maps_owner"] == 0  # /proc/<pid> is root-owned for a non-dumpable process (only informative as non-root)
 
 
 def test_worker_main_calls_make_undumpable_first_and_fails_closed(monkeypatch, capsys):

@@ -27,6 +27,7 @@ from ..tender import extract as _extract  # noqa: F401  (registers the extract a
 from ..tender import gate
 from ..tender import cite as _cite
 from ..tender import export as _export
+from ..tender.labels import page_label
 from ..tender_models import Claim as _Claim, ExportRecord, Signoff as _Signoff, AITask, Draft, DocumentPage, EvidenceItem, Requirement, SourceDocument, TenderPack
 from ..textsafe import FreeText, StrippedLine
 
@@ -157,8 +158,8 @@ def evidence_search(request: Request, q: str = Query(min_length=1, max_length=20
     hits = search_evidence(db, me.tenant.id, q)
     return {"results": [{"id": str(h.id), "label": f"E-{h.display_no}", "display_no": h.display_no,
                          "document_id": str(h.document_id), "document": h.document_name, "page_from": h.page_from,
-                         "page_to": h.page_to, "heading": h.heading, "text": h.text, "rank": round(h.rank, 4),
-                         "score": round(h.score, 4)} for h in hits]}
+                         "page_to": h.page_to, "page_label": page_label(h.page_mode), "heading": h.heading, "text": h.text,
+                         "rank": round(h.rank, 4), "score": round(h.score, 4)} for h in hits]}
 
 
 @router.post("/packs/{pack_id}/documents", status_code=201)
@@ -300,8 +301,18 @@ class RequirementPatch(BaseModel):
     status: str | None = Field(default=None, pattern="^(proposed|confirmed|removed)$")
 
 
-def req_out(r: Requirement) -> dict:
-    return {"id": str(r.id), "pack_id": str(r.pack_id), "seq": r.seq, "ref": r.ref, "kind": r.kind, "text": r.text,
+def source_modes(db: Session, tenant_id: uuid.UUID, reqs) -> dict:
+    """document id -> page_mode for the source documents of these requirements (one query)."""
+    ids = {r.source_document_id for r in reqs if r.source_document_id}
+    if not ids:
+        return {}
+    return dict(db.execute(select(SourceDocument.id, SourceDocument.page_mode).where(
+        SourceDocument.tenant_id == tenant_id, SourceDocument.id.in_(ids))).all())
+
+
+def req_out(r: Requirement, modes: dict | None = None) -> dict:
+    """`source_page_label` ("page" or "section") says what source_page counts; modes is source_modes() for this row."""
+    return {"source_page_label": page_label((modes or {}).get(r.source_document_id)), "id": str(r.id), "pack_id": str(r.pack_id), "seq": r.seq, "ref": r.ref, "kind": r.kind, "text": r.text,
             "word_limit": r.word_limit, "page_limit": r.page_limit, "marks": r.marks, "weight_pct": r.weight_pct,
             "pass_fail": r.pass_fail, "source_document_id": str(r.source_document_id) if r.source_document_id else None,
             "source_page": r.source_page, "source_quote": r.source_quote, "quote_verified": r.quote_verified,
@@ -346,7 +357,9 @@ def list_requirements(pack_id: uuid.UUID, me: Current = Depends(current), db: Se
     get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     rows = db.scalars(scoped(Requirement, me.tenant.id).where(Requirement.pack_id == pack_id,
                                                               Requirement.status != "removed").order_by(Requirement.seq))
-    return {"requirements": [req_out(r) for r in rows]}
+    rows = list(rows)
+    modes = source_modes(db, me.tenant.id, rows)
+    return {"requirements": [req_out(r, modes) for r in rows]}
 
 
 def _lock_pack(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID) -> TenderPack:
@@ -380,7 +393,7 @@ def add_requirement(pack_id: uuid.UUID, request: Request, body: RequirementIn, m
     db.add(r)
     _check.reopen_pack(db, me.tenant.id, pack_id)
     db.commit()
-    return req_out(r)
+    return req_out(r, source_modes(db, me.tenant.id, [r]))
 
 
 @router.patch("/requirements/{req_id}")
@@ -407,7 +420,7 @@ def edit_requirement(req_id: uuid.UUID, request: Request, body: RequirementPatch
         r.edited_by = me.user.id
     _check.reopen_pack(db, me.tenant.id, pack.id)
     db.commit()
-    return req_out(r)
+    return req_out(r, source_modes(db, me.tenant.id, [r]))
 
 
 @router.post("/packs/{pack_id}/confirm")
@@ -501,8 +514,8 @@ def requirement_evidence(req_id: uuid.UUID, me: Current = Depends(current), db: 
     r, _ = _question(db, me, req_id)
     hits = search_evidence(db, me.tenant.id, r.text, limit=_draft.APP_PASSAGES, min_score=_draft.RETRIEVAL_FLOOR)
     return {"results": [{"id": str(h.id), "label": f"E-{h.display_no}", "display_no": h.display_no, "document": h.document_name,
-                         "page_from": h.page_from, "page_to": h.page_to, "heading": h.heading, "text": h.text,
-                         "rank": round(h.rank, 4), "score": round(h.score, 4)} for h in hits],
+                         "page_from": h.page_from, "page_to": h.page_to, "page_label": page_label(h.page_mode),
+                         "heading": h.heading, "text": h.text, "rank": round(h.rank, 4), "score": round(h.score, 4)} for h in hits],
             "message": None if hits else "No evidence found"}
 
 
@@ -517,7 +530,7 @@ def get_draft(req_id: uuid.UUID, version: int | None = Query(default=None, ge=1)
     if version is not None and want is None:
         raise AppError(404, "not_found", "That version doesn't exist.")
     chosen = db.scalar(scoped(Draft, me.tenant.id).where(Draft.requirement_id == req_id, Draft.version == want)) if want else None
-    return {"requirement": req_out(req), "draft": draft_out(chosen) if chosen else None,
+    return {"requirement": req_out(req, source_modes(db, me.tenant.id, [req])), "draft": draft_out(chosen) if chosen else None,
             "versions": [{"version": d.version, "author": d.author, "word_count": d.word_count,
                           "created_at": d.created_at.isoformat()} for d in rows]}
 
@@ -617,7 +630,7 @@ def evidence_passages(ids: str = Query(min_length=1, max_length=400), me: Curren
     for e, filename, doc_deleted, page_mode in rows:
         removed = e.deleted_at is not None or doc_deleted is not None
         out.append({"display_no": e.display_no, "label": f"E-{e.display_no}", "document": filename, "page_from": e.page_from,
-                    "page_to": e.page_to, "page_label": "page" if page_mode == "pdf_page" else "section", "heading": e.heading, "removed": removed, "text": "" if removed else e.text})
+                    "page_to": e.page_to, "page_label": page_label(page_mode), "heading": e.heading, "removed": removed, "text": "" if removed else e.text})
     return {"passages": sorted(out, key=lambda p: p["display_no"])}
 
 

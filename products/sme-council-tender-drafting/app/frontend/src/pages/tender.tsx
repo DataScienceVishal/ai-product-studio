@@ -11,7 +11,7 @@ export type Doc = { id: string; kind: string; filename: string; category: string
 export type Task = { id: string; kind: string; status: string; error_code: string | null; attempts: number };
 export type Req = {
   id: string; pack_id: string; seq: number; ref: string; kind: string; text: string; word_limit: number | null; marks: number | null;
-  source_page: number | null; source_quote: string | null; quote_verified: boolean; origin: string; status: string; flags: string[];
+  source_page: number | null; source_page_label?: string; source_quote: string | null; quote_verified: boolean; origin: string; status: string; flags: string[];
   edited: boolean;
 };
 export type Draft = {
@@ -384,7 +384,7 @@ function ReqRow({ r, locked, onChanged }: { r: Req; locked: boolean; onChanged: 
       ) : (
         <>
           <p className="mt-2 whitespace-pre-wrap text-slate-900">{r.text}</p>
-          {r.source_quote && <blockquote className="mt-2 border-l-4 border-slate-300 pl-3 text-sm text-slate-600">{r.source_quote}{r.source_page ? ` (page ${r.source_page})` : ""}</blockquote>}
+          {r.source_quote && <blockquote className="mt-2 border-l-4 border-slate-300 pl-3 text-sm text-slate-600">{r.source_quote}{r.source_page ? ` (${r.source_page_label === "section" ? "section" : "page"} ${r.source_page})` : ""}</blockquote>}
         </>
       )}
       {problem && <div className="mt-2"><Alert>{problem}</Alert></div>}
