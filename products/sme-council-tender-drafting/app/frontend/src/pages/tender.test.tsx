@@ -266,7 +266,7 @@ describe("draft with source passages and claims", () => {
   const table = (over: Record<string, Handler | Record<string, unknown>> = {}) => ({
     [`GET /api/requirements/${RID}/draft`]: { requirement: req({ status: "confirmed" }), draft, versions: [{ version: 2, author: "ai", word_count: 9 }] },
     [`GET /api/requirements/${RID}/claims`]: { draft_version: 2, checked: true, claims },
-    "GET /api/evidence/passages?ids=4": { passages: [{ display_no: 4, label: "E-4", document: "quality.txt", page_from: 1, page_to: 1, heading: null, removed: false, text: "We hold ISO 9001 certification across all sites." }] },
+    "GET /api/evidence/passages?ids=4": { passages: [{ display_no: 4, label: "E-4", document: "quality.txt", page_from: 1, page_to: 1, page_label: "page", heading: null, removed: false, text: "We hold ISO 9001 certification across all sites." }] },
     [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "drafting" }), tasks: [] }, ...over });
 
   it("labels a Word or text source as a section and a PDF source as a page (T-272)", async () => {
