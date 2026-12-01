@@ -76,7 +76,11 @@ def test_dates_are_still_not_24_7(date):
         assert not rx.search(date), (rx.pattern[:30], date)
 
 
-def test_not_date_constant_is_shared():
-    src = open(cc.__file__, encoding="utf-8").read()
-    assert src.count("(?:19|20)\\d\\d\\b)") == 1   # the lookahead body lives in _NOT_DATE only
-    assert src.count("_NOT_DATE") >= 6
+@pytest.mark.parametrize("rx_name", ["_COMMIT_CLAUSE", "_HEAD_COMMIT", "_HEAD_VERBLESS", "_VL_STRONG"])
+def test_not_date_rule_is_shared_behaviour(rx_name):
+    # every 24/7 pattern applies the same date exemption: 24/7 and 24/7/365 match, dates do not (behaviour, not a source grep)
+    rx = getattr(cc, rx_name)
+    for ok in ("24/7", "24/7/365", "24/7 cover"):
+        assert rx.search(ok), (rx_name, ok)
+    for date in ("24-7-2026", "24/7/2026", "24/7 2026", "24/7/3652"):
+        assert not rx.search(date), (rx_name, date)
