@@ -1,3 +1,34 @@
+# NEXT: T-294 (R1/R2 slice, safe split taken)
+
+State: R2 closed generically; R1 NOT closed, the documented safe split was taken (FY canonical key dropped, main's exact FY spelling
+behaviour restored). Do NOT merge before re-review.
+
+## What changed (claimcheck.py)
+- R2: `_bound_cover` no longer binds a figure to a cover that the previous figure claims on its right ("£10m of A and £5m of B",
+  "£10m, A, and £5m, B"; helper `_attached_forward`, scale word "million" counted as part of the figure). The figure then has only
+  what follows it, else None, so `_cover_bound` is False and the filler stays (main behaviour). `_cover_conflict` also reads a
+  comma-after label ("insurance of £5m, goods in transit") against the source's bound cover. The "liability/indemnity cover" ->
+  "insurance" normalisation is now applied only when the cover binding is verified (same flag as the filler); before it unmasked
+  main's neighbour-word rule (found by the harness, 18 new exports).
+- R1 safe split: `fact_tokens` has no FY canonical key; `_missing_in_context` no longer strips FY digits from scope figures.
+  `_counts_ok` stays (it only blocks more). So the scope path equals main, apart from the cover rules.
+- Consequence: main's FY-digits hole ("We employ 26 staff" vs "Staff: 2025/26 14") is open again, as on main; 2 tests that pinned it
+  and 6 honest differently-spelled FY rows are strict xfail with reason (go to T-289).
+
+## Numbers (reviewer harness, T294_HARNESS_DIR scratch, main = origin/main ce061ad7 worktree, branch = this head)
+| set | invented | exported main | exported branch | NEW invented exports | closed |
+| g1 insurance | 404,928 | 117,229 | 15,111 | 0 | 102,118 |
+| g2 FY/counts | 159,732 | 19,157 | 10,909 | 0 | 8,248 |
+Honest regressed (export main, block branch): g1 897 (was 4,541 in the re-review), g2 2,427 (mostly staff/employees synonyms; fail closed).
+Builder's own differential harness was scratch and is not in the repo, so it was NOT re-run; only the reviewer's harness was.
+Grid: 0/72 invented, 24/24 honest (tests). tests/test_tender_claimcheck_t294.py: 77 passed, 8 xfailed (9 new R1/R2 test groups).
+Full backend suite (pytest -n 4, local Postgres 16, Python 3.13) on the final tree: 5152 passed, 1 skipped, 19 xfailed, 0 failed.
+
+## Left for later (T-289)
+Per-figure FY binding (table row/column, multi-FY sentence, noun-less counts, scope path) so the FY key can return; synonym set
+(staff/employees/people).
+
+---
 # NEXT: T-294 (run 34fa hand-off, 2026-12-01T21:00Z)
 
 State: branch head after re-review 9b0b0725 + this note. Re-review CHANGES (reviews/T-294-rereview.md). Do NOT merge.
