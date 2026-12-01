@@ -100,7 +100,7 @@ def configure(parse_workers: int) -> None:
 
 def worker_ids() -> tuple[int, int] | None:
     """The uid and gid to run the parse worker as (PARSE_WORKER_UID, optional PARSE_WORKER_GID), or None to keep the
-    app's own. Setting it needs a process that may change uid (root or CAP_SETUID and CAP_SETGID); if the switch is
+    app's own. Setting it needs a process that may change uid (root or CAP_SETUID, CAP_SETGID and CAP_CHOWN); if the switch is
     refused the parse fails closed (`parse_failed`) rather than running as the app user."""
     raw = os.environ.get("PARSE_WORKER_UID", "").strip()
     if not raw:
@@ -114,16 +114,31 @@ def worker_ids() -> tuple[int, int] | None:
     return uid, gid
 
 
+def _share_with_worker(tmp: str, path: str, ids: tuple[int, int]) -> bool:
+    """Let the worker uid read the input: give it the file and keep it 0600 (already the mode; no chmod, which would need
+    CAP_FOWNER once the worker owns the file). The directory is 0711, so others can pass through but not list it.
+    Fails closed: returns False if anything is refused (no CAP_CHOWN, bad id), and the file is never widened to 0644."""
+    try:
+        os.chmod(tmp, 0o711)
+        os.chown(path, ids[0], ids[1])
+        return True
+    except (OSError, ValueError, OverflowError):
+        log.error("PARSE_WORKER_UID is set but the input file could not be given to the worker uid (chown needs "
+                  "CAP_CHOWN alongside CAP_SETUID and CAP_SETGID); the parse fails closed. See SECURITY.md.")
+        return False
+
+
 def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_000, max_file_chars: int = 1_500_000) -> dict:
     """Write the bytes to a temp file, parse in a child process, delete the file. Never raises for a bad document."""
     with tempfile.TemporaryDirectory(prefix="tender-parse-") as tmp:
         path = os.path.join(tmp, "input." + kind)
-        with open(path, "wb") as fh:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # private from the first byte (umask-proof)
+        with os.fdopen(fd, "wb") as fh:
             fh.write(data)
         ids = worker_ids()
         if ids is not None:  # the worker's uid must be able to read the input and nothing else of ours
-            os.chmod(tmp, 0o755)
-            os.chmod(path, 0o644)
+            if not _share_with_worker(tmp, path, ids):
+                return {"ok": False, "code": "parse_failed"}
         try:
             out = _run(["-I", WORKER, kind, path, str(max_pages), str(max_page_chars), str(max_file_chars)], tmp, ids)
         except subprocess.TimeoutExpired:

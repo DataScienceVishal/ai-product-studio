@@ -1002,16 +1002,16 @@ def _exact_page(seed, total):
     """20 paragraphs of varied text whose "\n\n"-joined length is exactly `total` (not compressible, so no zip_bomb)."""
     import random
     rnd = random.Random(seed)
-    def para(n):
-        out = ""
-        while len(out) < n:
-            out += "".join(rnd.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(rnd.randint(2, 9))) + " "
-        out = out[:n]
-        return "q" + out[1:-1].strip().ljust(n - 2, "w") + "z"
     body = total - 2 * 19
     sizes = [body // 20] * 20
     sizes[-1] += body - sum(sizes)
-    paras = [(para(n), None) for n in sizes]
+    paras = []
+    for n in sizes:
+        # random letters with a space every ~6 chars; first and last char are letters so nothing is stripped
+        raw = rnd.choices("abcdefghijklmnopqrstuvwxyz", k=n)
+        for i in range(5, n - 1, 6):
+            raw[i] = " "
+        paras.append(("".join(raw), None))
     assert len("\n\n".join(t for t, _ in paras)) == total
     return paras
 
@@ -1030,3 +1030,87 @@ def test_worker_counts_joined_text_at_the_exact_page_boundary(monkeypatch, capsy
     # one more character per page: the app would charge 61, so the worker must refuse at the 60-page cap
     over = _run_worker_main(monkeypatch, capsys, tmp_path, doc(4001), 60)
     assert over == {"ok": False, "code": "too_many_pages"}
+
+
+def test_temp_upload_is_private_while_the_worker_runs(monkeypatch):
+    import stat
+    seen = {}
+    real = ingest._run
+
+    def spy(args, cwd, ids=None):
+        path = args[3]  # args: -I, WORKER, kind, path, ...
+        seen["mode"] = stat.S_IMODE(os.stat(path).st_mode)
+        seen["dir"] = stat.S_IMODE(os.stat(cwd).st_mode)
+        return real(args, cwd, ids)
+    monkeypatch.setattr(ingest, "_run", spy)
+    monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
+    old = os.umask(0o022)  # a permissive umask must not leak the file
+    try:
+        assert ingest.run_worker("txt", b"Some plain policy text that is long enough to count as text.", 60)["ok"]
+    finally:
+        os.umask(old)
+    assert seen["mode"] == 0o600 and seen["dir"] == 0o700
+
+
+def test_temp_upload_with_worker_uid_is_owned_by_it(monkeypatch):
+    import stat
+    seen = {}
+    monkeypatch.setattr(ingest.os, "chown", lambda *a: seen.setdefault("chown", a[1:]))
+
+    def spy(args, cwd, ids=None):
+        seen["mode"] = stat.S_IMODE(os.stat(args[3]).st_mode)
+        seen["dir"] = stat.S_IMODE(os.stat(cwd).st_mode)
+        return b'{"ok": false, "code": "parse_failed"}'
+    monkeypatch.setattr(ingest, "_run", spy)
+    monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    ingest.run_worker("txt", b"x" * 100, 60)
+    assert seen["chown"] == (10002, 10002) and seen["mode"] == 0o600 and seen["dir"] == 0o711  # still private
+
+
+def test_temp_upload_fails_closed_when_chown_or_chmod_is_refused(monkeypatch, caplog):
+    import stat
+    ran = []
+    monkeypatch.setattr(ingest, "_run", lambda *a, **k: ran.append(a) or b'{"ok": true}')
+    monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    modes = []
+    real_chmod = os.chmod
+
+    def spy_chmod(p, m, *a, **k):
+        modes.append(m)
+        return real_chmod(p, m, *a, **k)
+    monkeypatch.setattr(ingest.os, "chmod", spy_chmod)
+
+    def no_chown(*a):
+        raise PermissionError("no CAP_CHOWN")
+    monkeypatch.setattr(ingest.os, "chown", no_chown)
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_failed"}
+    assert not ran and 0o644 not in modes  # never widened, worker never started
+    assert "CAP_CHOWN" in caplog.text
+
+    # chown works but chmod on the now-foreign file is refused (no CAP_FOWNER): the old code let this escape as a 500
+    monkeypatch.setattr(ingest.os, "chown", lambda *a: None)
+
+    def no_chmod(p, m, *a, **k):
+        if m == 0o600:
+            raise PermissionError("no CAP_FOWNER")
+        return real_chmod(p, m, *a, **k)
+    monkeypatch.setattr(ingest.os, "chmod", no_chmod)
+    seen = {}
+    monkeypatch.setattr(ingest, "_run", lambda args, cwd, ids=None: seen.setdefault("m", stat.S_IMODE(os.stat(args[3]).st_mode)) and b'{"ok": true}')
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": True}  # no chmod after chown, so nothing to refuse
+    assert seen["m"] == 0o600
+
+
+def test_word_and_text_page_count_is_the_quota_while_citations_use_stored_pieces(client, db):
+    # Documented difference (DESIGN 4.1, SECURITY.md): for Word and text, `page_count` is the quota figure
+    # ceil(chars / 4000), but a citation's "page N" is the number of the stored piece (page_no), which for a
+    # no-break file is a block of about 400 words. So the two scales differ on purpose; a PDF has one scale.
+    paras = [(f"Requirement {i}. " + tf.words(95, str(i)), None) for i in range(120)]
+    pid = make_pack(client)
+    assert up(client, tender_url(pid), tf.docx_bytes(paras), "t.docx").status_code == 201
+    doc = db.scalar(select(SourceDocument).order_by(SourceDocument.created_at.desc()))
+    nos = sorted(db.scalars(select(DocumentPage.page_no).where(DocumentPage.document_id == doc.id)))
+    chars = sum(len(t) for t, _ in paras)
+    assert doc.page_mode == "docx_block" and doc.page_count == -(-chars // 4000)
+    assert nos == list(range(1, len(nos) + 1))  # citations number the pieces 1..N
+    assert len(nos) > doc.page_count  # pieces are smaller than a quota page, so "page 30" can sit in an 18-page file
