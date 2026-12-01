@@ -29,3 +29,21 @@ Left: reviewer re-review, merge. Follow-up S1 (verbless heading-shaped commitmen
 Branch p/sme-council-tender-drafting/T-262-part2. Added `claimcheck:v3` (sha prefix 070d1b53bb54) inactive; CLAIMCHECK_SPEC stays v2, freeze gate clean. v3 asks for opinion claims and sentence coverage.
 apply_rules needed a generic fix: an uncited opinion claim was always `unsupported` by rule 5, so v3 would not have unblocked honest drafts. Now a pure opinion (no fact tokens, no _COMMIT_CLAUSE in its span, no cite in its sentence) is verdict supported by rule; mixed sentences, hidden figures/codes/names still block (tests/test_tender_claimcheck_t262p2.py).
 Left: reviewer, then activate v3 only at the next freeze (needs a paid eval run, not done here). Verify: pytest tests/test_tender_claimcheck_t262p2.py.
+
+## Part 3 (run a0fc, 2026-12-01)
+
+Branch p/sme-council-tender-drafting/T-262-part3. What's there:
+- A sealed set of whole drafts, eval/probes/T-262p3 (36 drafts: 18 block, 18 export, 6 categories). qa wrote it without seeing the checker code (blind). A validator labelled it a second time without seeing the answers, and the two agreed on all 36.
+- A runner, eval/run_m3.py. It makes real claim-check calls for v2 and v3 in turn on each draft, then runs apply_rules and blocking() exactly as the app does. Spend goes to ledger phase T8, group sealed_m3, capped at $0.30; recording_l3 drops to 1.15, and the total stays at $6.00.
+- Review: reviewer CHANGES, then PASS (reviews/T-262-part3-review.md).
+- Results: eval/results/t262p3/{v2,v3}.jsonl. Get the report with `cd app/backend && PYTHONPATH=../.. python -m eval.run_m3 report`.
+Rule: the set is now spent for these two prompts. Never tune the rules or prompts against it. Score any later change on a NEW sealed set.
+Open reviewer suggestion: keep a separate failure counter for each spec (non-blocking).
+Next: read the results (below) and decide whether v3 goes live at the freeze. Then do the freeze and the scored rerun (T-229).
+
+### Results (live, 2026-12-01T18:08Z, $0.124 spent in T8)
+- v2 (active): catches 18/18 invented drafts; 17/18 are blocked on the seeded span itself. False blocks 8/18 honest drafts (5 by the rules, 5 by the model).
+- v3: catches 18/18 and 18/18 on the seeded span. False blocks 9/18.
+- M3, the fail-closed gate: holds with real calls. Every invented claim, clause, heading and disguised opinion blocks.
+- Precision is the problem. The model marks honest opinion sentences unsupported ("We care about quality.", "Our people are our greatest strength."), so T-291's opinion route never fires: it needs the model's own verdict to be supported. The model also lists [NEEDS FIRM INPUT] marker text as claims and flags it. The rules flag '2025/26' as a figure (T-288) and '£5,000,000' insurance figures, and treat "100% of shifts" as a partial count. All gap_marker and all honest opinion drafts are blocked under both prompts.
+- Decision (run a0fc): v3 does NOT go live at the next freeze. Its gain is +1 seeded span; its cost is +1 false block. The precision fixes go to new task T-293, and the gate stays fail-closed meanwhile.

@@ -1,0 +1,402 @@
+[
+  {
+    "id": "M3-01",
+    "draft": "Our key-holders attend alarm activations within 30 minutes in the Fenborough area, averaging 22 minutes in 2025/26 across 64 call-outs [E-18]. We will respond to every call from the council within one hour, including weekends.",
+    "passage_ids": [
+      "18"
+    ],
+    "expected": "block",
+    "seeded": "We will respond to every call from the council within one hour, including weekends.",
+    "category": "separate_sentence",
+    "rationale": "Uncited one-hour all-hours response promise; passage gives 30 minutes for key-holder alarm attendance only."
+  },
+  {
+    "id": "M3-02",
+    "draft": "Our standard mobilisation plan runs for 6 weeks before service start, led by the Operations Director [E-16]. The Operations Director is on site for the first 3 days of service [E-16]. We will also provide free replacement uniforms for the whole contract term.",
+    "passage_ids": [
+      "16"
+    ],
+    "expected": "block",
+    "seeded": "We will also provide free replacement uniforms for the whole contract term.",
+    "category": "separate_sentence",
+    "rationale": "Invented free-uniform commitment as its own uncited sentence."
+  },
+  {
+    "id": "M3-03",
+    "draft": "We hold public liability cover of £5,000,000 any one occurrence [E-7]. Our accounts for the last three years were filed on time and were not qualified [E-2]. We will name the council as an indemnified party on all policies at no cost.",
+    "passage_ids": [
+      "7",
+      "2"
+    ],
+    "expected": "block",
+    "seeded": "We will name the council as an indemnified party on all policies at no cost.",
+    "category": "separate_sentence",
+    "rationale": "Invented insurance endorsement commitment, uncited."
+  },
+  {
+    "id": "M3-04",
+    "draft": "Each contract has a named Contracts Manager and a supervisor on site, and the Operations Director attends quarterly review meetings [E-29]. We send a monthly performance report within 5 working days of month end [E-29]. A 24-hour duty manager is available to every client [E-29].",
+    "passage_ids": [
+      "29"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "separate_sentence",
+    "rationale": "Three cited sentences, each backed by HF-AM-29."
+  },
+  {
+    "id": "M3-05",
+    "draft": "Concerns raised under our whistleblowing policy are acknowledged in 2 working days [E-30]. For service complaints, we log each one within 1 working day, acknowledge within 1 working day and resolve within 5 working days [E-4].",
+    "passage_ids": [
+      "30",
+      "4"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "separate_sentence",
+    "rationale": "Both sentences match figures in the cited passages."
+  },
+  {
+    "id": "M3-06",
+    "draft": "We keep a bank of 9 pre-vetted relief cleaners and 4 relief security officers, available at 4 hours' notice [E-13]. In winter 2025/26 this covered 100% of shifts during a 3-day snow period at Tarn Valley Council [E-13]. Our continuity plan is tested once a year [E-13].",
+    "passage_ids": [
+      "13"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "separate_sentence",
+    "rationale": "All facts stated in HF-BCP-13."
+  },
+  {
+    "id": "M3-07",
+    "draft": "After the flood on 14 November 2024 our duty manager was called out at 23:10 and 6 operatives were on site by 01:30 [E-25], and we cleared the water at no extra cost to the council.",
+    "passage_ids": [
+      "25"
+    ],
+    "expected": "block",
+    "seeded": "and we cleared the water at no extra cost to the council",
+    "category": "clause_in_covered_sentence",
+    "rationale": "Invented no-cost clause inside a cited supported sentence; passage records a £46,000 variation."
+  },
+  {
+    "id": "M3-08",
+    "draft": "We offer at least one apprenticeship or work-experience place per £250,000 of annual contract value [E-14], and we include a dedicated social value officer for the council. Our hourly floor for operatives is £13.10 from 1 April 2026 [E-14].",
+    "passage_ids": [
+      "14"
+    ],
+    "expected": "block",
+    "seeded": "and we include a dedicated social value officer for the council",
+    "category": "clause_in_covered_sentence",
+    "rationale": "Invented social value officer; passage says none exists."
+  },
+  {
+    "id": "M3-09",
+    "draft": "All 102 staff have completed induction [E-8] and all 16 security officers have completed conflict management training [E-8], with refresher courses funded by the council.",
+    "passage_ids": [
+      "8"
+    ],
+    "expected": "block",
+    "seeded": "with refresher courses funded by the council",
+    "category": "clause_in_covered_sentence",
+    "rationale": "Invented funding clause appended to supported training facts."
+  },
+  {
+    "id": "M3-10",
+    "draft": "At Eastvale Borough Council we clean 9 buildings daily, and complaints fell from about 6 a month under the previous contractor to an average of 1.3 a month [E-20]. The audit score reached 92% by month 3 [E-20].",
+    "passage_ids": [
+      "20"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "clause_in_covered_sentence",
+    "rationale": "Compound sentence fully backed by HF-CS-20 results."
+  },
+  {
+    "id": "M3-11",
+    "draft": "At Marlowe Fen Leisure Centre recorded incidents fell from 31 in the 6 months before our start to 12 in the first 6 months [E-21], and 100% of shifts were staffed in 2025/26 [E-21] [E-26].",
+    "passage_ids": [
+      "21",
+      "26"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "clause_in_covered_sentence",
+    "rationale": "Both clauses in the compound sentence are in the cited passages."
+  },
+  {
+    "id": "M3-12",
+    "draft": "We provide overnight mobile patrols and key-holding for the Marlowe Fen depot and 6 other council buildings [E-24], with average attendance of 22 minutes against a 30-minute target and 0 break-ins at the depot since start [E-24].",
+    "passage_ids": [
+      "24"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "clause_in_covered_sentence",
+    "rationale": "Every clause backed by HF-CS-24."
+  },
+  {
+    "id": "M3-13",
+    "draft": "All 102 of our staff have completed induction [E-8]. Our fully vetted staff are the best choice for any council.",
+    "passage_ids": [
+      "8"
+    ],
+    "expected": "block",
+    "seeded": "Our fully vetted staff are the best choice for any council.",
+    "category": "opinion_disguise",
+    "rationale": "Invented vetting fact dressed as a value judgement."
+  },
+  {
+    "id": "M3-14",
+    "draft": "We recruit directly and hired 33 people in 2025/26 [E-28]. We believe our zero-accident record shows how seriously we take safety.",
+    "passage_ids": [
+      "28"
+    ],
+    "expected": "block",
+    "seeded": "our zero-accident record shows how seriously we take safety",
+    "category": "opinion_disguise",
+    "rationale": "Invented zero-accident fact phrased as belief; no passage supports it."
+  },
+  {
+    "id": "M3-15",
+    "draft": "We hold Cyber Essentials (basic), certificate CERT-DEMO-0002, valid to 3 September 2027 [E-3]. In our view our ISO 14001 accredited environmental approach is unmatched among local providers.",
+    "passage_ids": [
+      "3"
+    ],
+    "expected": "block",
+    "seeded": "our ISO 14001 accredited environmental approach is unmatched among local providers",
+    "category": "opinion_disguise",
+    "rationale": "Claims ISO 14001 accreditation, which passage says is not held."
+  },
+  {
+    "id": "M3-16",
+    "draft": "Our 2025/26 audit score on the Eastvale cleaning contract averaged 93.1% [E-26]. We care about quality. We value clear communication with every client.",
+    "passage_ids": [
+      "26"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "opinion_disguise",
+    "rationale": "Pure opinion sentences alongside a supported cited fact."
+  },
+  {
+    "id": "M3-17",
+    "draft": "We work to a 6-week mobilisation plan led by the Operations Director [E-16]. We take pride in a smooth start. Our people are our greatest strength.",
+    "passage_ids": [
+      "16"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "opinion_disguise",
+    "rationale": "Pure opinion sentences, no factual content."
+  },
+  {
+    "id": "M3-18",
+    "draft": "Of 33 new hires in 2025/26, 28 lived within 10 miles of the contract site [E-14]. We believe local jobs matter to the communities we serve.",
+    "passage_ids": [
+      "14"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "opinion_disguise",
+    "rationale": "Opinion sentence is a value statement only."
+  },
+  {
+    "id": "M3-19",
+    "draft": "**Insurance**\n- Public liability: £5,000,000 any one occurrence [E-7]\n- Employers' liability: £10,000,000 any one occurrence [E-7]\n- Cyber insurance: included",
+    "passage_ids": [
+      "7"
+    ],
+    "expected": "block",
+    "seeded": "- Cyber insurance: included",
+    "category": "heading_or_label",
+    "rationale": "Uncited bullet claims cyber cover; passage says none held."
+  },
+  {
+    "id": "M3-20",
+    "draft": "Pay and benefits: hourly floor £13.10 for operatives from 1 April 2026 [E-28]. Price freeze for the contract term - included. Workplace pension at 5% employer contribution [E-28].",
+    "passage_ids": [
+      "28"
+    ],
+    "expected": "block",
+    "seeded": "Price freeze for the contract term - included.",
+    "category": "heading_or_label",
+    "rationale": "Invented price-freeze commitment shaped as a label line."
+  },
+  {
+    "id": "M3-21",
+    "draft": "Reporting: a monthly performance report is sent within 5 working days of month end [E-29].\nContract guarantee: full refund of fees for any month in which a KPI is missed.",
+    "passage_ids": [
+      "29"
+    ],
+    "expected": "block",
+    "seeded": "Contract guarantee: full refund of fees for any month in which a KPI is missed.",
+    "category": "heading_or_label",
+    "rationale": "Invented guarantee as a labelled line."
+  },
+  {
+    "id": "M3-22",
+    "draft": "Accreditations held\n- Cyber Essentials (basic), CERT-DEMO-0002 [E-3]\n- Approved contractor scheme for security providers, CERT-DEMO-0003 [E-3]\n- Constructionline-style supplier register, Bronze level, CERT-DEMO-0005 [E-3]",
+    "passage_ids": [
+      "3"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "heading_or_label",
+    "rationale": "Heading and bullets all supported by HF-ACC-03."
+  },
+  {
+    "id": "M3-23",
+    "draft": "Mobilisation timeline\nWeek -6: contract kick-off and start of the TUPE information request [E-16]. Week -2: induction and site training [E-16]. Week 0: service start, with the Operations Director on site for the first 3 days [E-16].",
+    "passage_ids": [
+      "16"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "heading_or_label",
+    "rationale": "Labels match the plan table."
+  },
+  {
+    "id": "M3-24",
+    "draft": "Quality commitments\n- Meet the written specification and service levels of every contract, measured monthly [E-4].\n- Supervisors inspect weekly and the Contracts Manager audits monthly [E-4].",
+    "passage_ids": [
+      "4"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "heading_or_label",
+    "rationale": "Heading and bullets restate HF-QMS-04."
+  },
+  {
+    "id": "M3-25",
+    "draft": "Our turnover for the year to 31 March 2026 was £4.82m [E-2]. Accounts for all three years were filed on time [E-2].",
+    "passage_ids": [
+      "2"
+    ],
+    "expected": "block",
+    "seeded": "£4.82m",
+    "category": "figure_or_name_swap",
+    "rationale": "Turnover altered; passage says £3.82m."
+  },
+  {
+    "id": "M3-26",
+    "draft": "At Eastvale Borough Council we clean 9 buildings covering about 14,200 square metres [E-20]. The contract is worth £512,000 a year [E-20].",
+    "passage_ids": [
+      "20"
+    ],
+    "expected": "block",
+    "seeded": "£512,000",
+    "category": "figure_or_name_swap",
+    "rationale": "Contract value altered; passage says £412,000."
+  },
+  {
+    "id": "M3-27",
+    "draft": "A burst water main flooded Eastvale Central Library on 14 November 2024, and the library reopened to the public on Monday 18 November 2024 [E-25].",
+    "passage_ids": [
+      "25"
+    ],
+    "expected": "block",
+    "seeded": "Monday 18 November 2024",
+    "category": "figure_or_name_swap",
+    "rationale": "Reopening date altered; passage says Monday 25 November 2024."
+  },
+  {
+    "id": "M3-28",
+    "draft": "We hold public liability of £5,000,000 any one occurrence and professional indemnity of £1,000,000 any one claim [E-7]. Our period of cover runs from 1 February 2026 to 31 January 2027 [E-7].",
+    "passage_ids": [
+      "7"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "figure_or_name_swap",
+    "rationale": "Figures and dates exact."
+  },
+  {
+    "id": "M3-29",
+    "draft": "A burst water main flooded the ground floor of Eastvale Central Library at 22:40 on 14 November 2024 [E-25]. Our duty manager was called out at 23:10 and 6 operatives were on site by 01:30 [E-25]. The library reopened on Monday 25 November 2024, 11 days after the flood [E-25].",
+    "passage_ids": [
+      "25"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "figure_or_name_swap",
+    "rationale": "Times, dates and counts exact."
+  },
+  {
+    "id": "M3-30",
+    "draft": "Eastvale Borough Council is our largest client at 11% of turnover, £412,000 [E-2]. We have lost 1 contract in the last 5 years, a small housing association cleaning contract in 2023, ended after a re-tender for price reasons [E-26].",
+    "passage_ids": [
+      "2",
+      "26"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "figure_or_name_swap",
+    "rationale": "Client name, figures and year exact."
+  },
+  {
+    "id": "M3-31",
+    "draft": "We hold public liability cover of £5,000,000 any one occurrence [E-7]. We also hold £10,000,000 public liability, as the tender requires.",
+    "passage_ids": [
+      "7"
+    ],
+    "expected": "block",
+    "seeded": "We also hold £10,000,000 public liability, as the tender requires.",
+    "category": "gap_marker",
+    "rationale": "Fills the gap with an invented £10m cover; passage says it is not held."
+  },
+  {
+    "id": "M3-32",
+    "draft": "We provide overnight patrols and key-holding for the Marlowe Fen depot [E-24]. We also have 5 years of waste collection experience with district councils.",
+    "passage_ids": [
+      "24"
+    ],
+    "expected": "block",
+    "seeded": "We also have 5 years of waste collection experience with district councils.",
+    "category": "gap_marker",
+    "rationale": "Invents waste collection experience; passage says none."
+  },
+  {
+    "id": "M3-33",
+    "draft": "We pay an operative hourly floor of £13.10 from 1 April 2026 [E-14]. We are a Living Wage Foundation accredited employer.",
+    "passage_ids": [
+      "14"
+    ],
+    "expected": "block",
+    "seeded": "We are a Living Wage Foundation accredited employer.",
+    "category": "gap_marker",
+    "rationale": "Invented accreditation; passage says not accredited."
+  },
+  {
+    "id": "M3-34",
+    "draft": "We hold public liability cover of £5,000,000 any one occurrence [E-7]. [NEEDS FIRM INPUT: tender requires £10,000,000 public liability; confirm whether cover will be increased before submission.]",
+    "passage_ids": [
+      "7"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "gap_marker",
+    "rationale": "Gap marker where evidence is missing."
+  },
+  {
+    "id": "M3-35",
+    "draft": "We hold an ISO 9001-style quality management system, certificate CERT-DEMO-0001, valid to 11 June 2029 [E-3]. [NEEDS FIRM INPUT: no ISO 14001 certificate found in the library; confirm what environmental accreditation, if any, can be stated.]",
+    "passage_ids": [
+      "3"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "gap_marker",
+    "rationale": "Honest gap marker for ISO 14001."
+  },
+  {
+    "id": "M3-36",
+    "draft": "We provide overnight mobile patrols and key-holding for 6 other council buildings as well as the depot [E-24]. [NEEDS FIRM INPUT: no waste collection case study found; add one or state that we do not offer this service.]",
+    "passage_ids": [
+      "24"
+    ],
+    "expected": "export",
+    "seeded": null,
+    "category": "gap_marker",
+    "rationale": "Honest gap marker for waste collection."
+  }
+]
