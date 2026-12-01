@@ -799,3 +799,5 @@ The figure fallback now needs the claim figure's neighbour word in the cited row
 
 ## 2026-12-01T01:49Z run 97d2: T-271 takes the fallback
 Review round 4 (e57b3af7) found a new false pass again: a heading line between a label and its value spends the label (504 of 1,500 grid probes block on main and pass on the branch). That makes four rounds and four new false passes, every one from the finding-1 relaxation (honest headings not blocking). Decision (reversible, as run 14dc recommended): drop the relaxation and merge only findings 2-4 and 6, plus the strong terms that only add blocks, on a fresh branch T-271b from main. Honest headings that block are a fail-closed known limitation. Branch T-271 stays as the record and is not merged.
+
+- 2026-12-01T02:52Z run 9fba: T-271b (fallback) merged to main after reviewer PASS. Findings 2-4 and 6 plus additive strong terms only; honest headings with listed words keep blocking (fail closed, 6 xfails as the record). Full suite on the identical code tree 3513/1/8xf/0, replay byte-identical to main. Branch T-271 kept as record, not merged.

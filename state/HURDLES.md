@@ -110,3 +110,5 @@ Two builders working in the same clone switch branches under each other, so comm
 
 ## 2026-12-01T01:49Z run 97d2: claim-check honest-heading false blocks (known limitation)
 Headings such as "Emergency procedures" or "Weekend working arrangements" block in the claim check (rule 6) because they contain listed commitment words. That fails closed and is accepted. Four attempts to relax it (T-271 rounds 1-4) each opened a false pass for real commitments. Recommended: leave it as is; at the next live eval, measure how often honest headings get flagged, and revisit only if the rate hurts the demo.
+
+- 2026-12-01T02:52Z run 9fba: known limitation (not a blocker): tender claim-check blocks honest headings that contain commitment words ("Emergency procedures", "Weekend working arrangements", "Staff turnover rates"). Four attempts to relax it each opened a false pass, so it stays fail closed. Watch for it in the next live eval; the user can reword the heading.
