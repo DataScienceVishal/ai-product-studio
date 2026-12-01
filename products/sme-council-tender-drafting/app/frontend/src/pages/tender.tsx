@@ -408,6 +408,9 @@ export function ChecklistPage() {
 export const capNoticeText = (n: number) =>
   `The checklist is full (${n} item${n === 1 ? "" : "s"}), so some items found in the tender were not added. Remove items you don't need and run extraction again.`;
 
+export const backstopNoticeText =
+  "This pack has reached its limit of stored items, including removed ones, so some items found in the tender were not added. Start a new pack for this tender if you need more.";
+
 function ChecklistPageView({ id }: { id: string }) {
   const list = useLoad(() => api<{ requirements: Req[] }>(`/api/packs/${id}/requirements`), [id]);
   const { status, refresh } = usePackStatus(id, () => list.reload());
@@ -439,13 +442,14 @@ function ChecklistPageView({ id }: { id: string }) {
   };
   const flagged = rows.filter((r) => r.flags.length > 0).length;
   const lastExtract = status && !isBusy(status) ? status.tasks.find((t) => t.kind === "extract") : undefined;
-  const full = lastExtract?.status === "done" && lastExtract.error_code === "cap_reached";
+  const noteCode = lastExtract?.status === "done" ? lastExtract.error_code : null;
 
   return (
     <div className="space-y-6">
       <Title back={{ to: `/pack?id=${id}`, label: "Back to the pack" }}>Checklist</Title>
       <ProgressLine status={status} />
-      {full && <Alert kind="info">{capNoticeText(rows.filter((r) => r.status !== "removed").length)}</Alert>}
+      {noteCode === "cap_reached" && <Alert kind="info">{capNoticeText(rows.filter((r) => r.status !== "removed").length)}</Alert>}
+      {noteCode === "backstop_reached" && <Alert kind="info">{backstopNoticeText}</Alert>}
       {list.error && <Alert>{list.error}</Alert>}
       {problem && <Alert>{problem}</Alert>}
       {confirmed && <Alert kind="success">{confirmed}</Alert>}

@@ -198,6 +198,16 @@ describe("checklist", () => {
     expect(screen.queryByText(/The checklist is full/)).toBeNull();
   });
 
+  it("shows a distinct message when the total-rows backstop dropped items (T-281)", async () => {
+    at(`/checklist?id=${PID}`);
+    serve({ ...list([req()]),
+      [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "review" }),
+        tasks: [{ id: "t1", kind: "extract", status: "done", error_code: "backstop_reached", attempts: 1 }] } });
+    render(<ChecklistPage />);
+    expect(await screen.findByText(/reached its limit of stored items, including removed ones.*Start a new pack for this tender/)).toBeTruthy();
+    expect(screen.queryByText(/The checklist is full/)).toBeNull();
+  });
+
   it("edits the text and word limit", async () => {
     at(`/checklist?id=${PID}`);
     serve({ ...list([req()]), [`PATCH /api/requirements/${RID}`]: (init) => {

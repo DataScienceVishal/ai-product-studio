@@ -299,4 +299,61 @@ def test_extraction_respects_the_total_rows_backstop(client, app, db, monkeypatc
     db.expire_all()
     all_rows = list(db.scalars(select(Requirement).where(Requirement.pack_id == uuid.UUID(pid))))
     assert len(all_rows) == 4 and len([r for r in all_rows if r.status != "removed"]) == 1   # 3 removed + 1 fresh = the backstop
-    assert _extract_task(db).error_code == "cap_reached"
+    assert _extract_task(db).error_code == "backstop_reached"   # the backstop, not the live cap, was the binding limit (T-281)
+
+
+# ---------- T-281: distinct backstop note, shared note codes, takeover clears the note ----------
+def _task(db, kind="extract", **kw):
+    from app.tender_models import TenderPack
+    pack = db.scalar(select(TenderPack))
+    t = AITask(tenant_id=pack.tenant_id, pack_id=pack.id, kind=kind, **kw)
+    db.add(t); db.commit()
+    return t
+
+
+@pytest.mark.parametrize("start,status,code,expected", [
+    ("cap_reached", "done", None, "cap_reached"),
+    ("backstop_reached", "done", None, "backstop_reached"),
+    ("something_else", "done", None, None),
+    (None, "done", None, None),
+    ("cap_reached", "failed", "internal", "internal"),
+    ("backstop_reached", "failed", "no_handler", "no_handler"),
+])
+def test_finish_keeps_only_note_codes_on_done(client, app, db, start, status, code, expected):
+    from app.tender import runner
+    make_pack(client)
+    t = _task(db, status="running", attempts=1, error_code=start)
+    assert runner._finish(app.state.db.sessions, t, status, code, 1, 2) is True
+    db.refresh(t)
+    assert t.status == status and t.error_code == expected and t.input_tokens == 1 and t.output_tokens == 2
+
+
+def test_note_codes_are_shared_between_runner_and_extract():
+    from app.tender import extract, runner
+    assert runner.NOTE_CODES == {"cap_reached", "backstop_reached"}
+    assert extract.runner is runner
+
+
+def test_takeover_clears_a_stale_note(client, app, db):
+    from datetime import datetime, timedelta, timezone
+    from app.tender import runner
+    make_pack(client)
+    t = _task(db, status="running", attempts=1, error_code="cap_reached",
+              lease_until=datetime.now(timezone.utc) - timedelta(minutes=5))
+    got = runner.claim_next(app.state.db.sessions, timedelta(minutes=5))
+    assert got is not None and got.id == t.id and got.attempts == 2 and got.error_code is None
+    db.refresh(t)
+    assert t.error_code is None
+    assert runner._finish(app.state.db.sessions, got, "done", None, 0, 0)
+    db.refresh(t)
+    assert t.error_code is None   # the stale note did not survive
+
+
+def test_exhausted_task_still_fails_with_attempts_exhausted(client, app, db):
+    from datetime import timedelta
+    from app.tender import runner
+    make_pack(client)
+    t = _task(db, status="queued", attempts=runner.MAX_ATTEMPTS, error_code="cap_reached")
+    assert runner.claim_next(app.state.db.sessions, timedelta(minutes=5)) is None
+    db.refresh(t)
+    assert t.status == "failed" and t.error_code == "attempts_exhausted"

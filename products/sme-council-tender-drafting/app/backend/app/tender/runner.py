@@ -40,6 +40,12 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# Informational codes a handler may leave on a task that still ends "done" (T-261/T-281). Single source of truth.
+CAP_REACHED = "cap_reached"          # the live-item cap dropped extracted items
+BACKSTOP_REACHED = "backstop_reached"  # the total-rows backstop (incl. removed rows) dropped extracted items
+NOTE_CODES = frozenset({CAP_REACHED, BACKSTOP_REACHED})
+
+
 def claim_next(sessions: sessionmaker, lease: timedelta, now: datetime | None = None) -> AITask | None:
     """Take the oldest queued task, or a running one whose lease has expired. Returns a detached row or None."""
     now = now or _now()
@@ -57,7 +63,8 @@ def claim_next(sessions: sessionmaker, lease: timedelta, now: datetime | None = 
                 db.expunge(task)
                 _run_failure_hook(sessions, task)
                 continue
-            task.status, task.lease_until, task.attempts = "running", now + lease, task.attempts + 1
+            # error_code=None: a note left by a dead earlier attempt must not survive a takeover (T-281)
+            task.status, task.lease_until, task.attempts, task.error_code = "running", now + lease, task.attempts + 1, None
             db.commit()
             db.refresh(task)
             db.expunge(task)
@@ -89,8 +96,8 @@ def extend_lease(sessions: sessionmaker, task: AITask, lease: timedelta) -> None
 
 
 def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int) -> bool:
-    if status == "done" and code is None:  # a handler may leave the informational note `cap_reached` (T-261); keep only that
-        code = case((AITask.error_code == "cap_reached", "cap_reached"), else_=None)
+    if status == "done" and code is None:  # a handler may leave an informational note (NOTE_CODES, T-261/T-281); keep only those
+        code = case((AITask.error_code.in_(sorted(NOTE_CODES)), AITask.error_code), else_=None)
     with sessions() as db:
         result = db.execute(update(AITask).where(*_owned(task))
                             .values(status=status, error_code=code, lease_until=None,
