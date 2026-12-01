@@ -526,7 +526,7 @@ def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
     return sorted(out)
 
 
-def _forward_tail(text: str, end: int) -> tuple[int, int, frozenset[str]] | None:
+def _forward_tail(text: str, end: int, guard: bool = True) -> tuple[int, int, frozenset[str]] | None:
     """Span of the cover term a pound figure ending at `end` claims for itself on its right: "\u00a310m of public liability" or
     "\u00a310m, public liability" (a comma straight after the figure counts), with no later comma/"and"/"or"/"plus"/"&" and at
     most two words before it; the scan stops at a clause cut or the next figure. Shared by `_attached_forward` and
@@ -541,17 +541,17 @@ def _forward_tail(text: str, end: int) -> tuple[int, int, frozenset[str]] | None
             # T-294 R4 F2 / R5 G1: a cover that runs straight into the next figure of ANY kind ("\u00a310m, A insurance of
             # \u00a35m", "... of \u20ac5m", "... of 5m", "... of 50%") is that figure's own cover-first label, not this
             # figure's: ambiguous, so none (fail closed; "\u00a310m, A insurance for 12 vans" blocks too)
-            if n2 is not None and not re.search(r"(?i),|;|\b(?:and|or|plus)\b|&", tail[b:]):
+            if guard and n2 is not None and not re.search(r"(?i),|;|\b(?:and|or|plus)\b|&", tail[b:]):
                 return None
             return end + a, end + b, names
         break
     return None
 
 
-def _attached_forward(text: str, pm: re.Match) -> tuple[int, int, frozenset[str]] | None:
+def _attached_forward(text: str, pm: re.Match, guard: bool = True) -> tuple[int, int, frozenset[str]] | None:
     """The cover term that the pound figure `pm` claims for itself on its right (see `_forward_tail`). T-294 R2: such a cover
     belongs to this figure, not to the next one."""
-    return _forward_tail(text, pm.start() + len(_fig_text(text, pm)))   # the scale word ("million") belongs to the figure
+    return _forward_tail(text, pm.start() + len(_fig_text(text, pm)), guard)   # the scale word ("million") belongs to the figure
 
 
 _BACK_GAP_W = frozenset("of at is was are were for to up least with a an the limit limits limited indemnity insurance cover coverage "
@@ -578,7 +578,9 @@ def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
     fwd = _forward_tail(text, m.start() + len(_fig_text(text, m)))
     back = None
     cs = _covers(text[cut:m.start()])
-    if cs and (prev is None or _attached_forward(text, prev) is None):
+    # T-294 R6: the previous figure owns the words after it even when its own label is ambiguous (guard off): "\u00a310m of A
+    # insurance (12 vans) and B insurance with \u00a35m" must not hand B to \u00a35m backwards
+    if cs and (prev is None or _attached_forward(text, prev, guard=False) is None):
         back = cs[-1][2]
         # T-294 R4 S1 / R5 G2: a backward cover binds only when the gap to the figure is made of limit wording ("of", "at",
         # "with a limit of indemnity of", "cover of up to", ":"); any other word or a comma ("but", "while", "whereas",

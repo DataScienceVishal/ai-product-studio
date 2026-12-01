@@ -366,3 +366,12 @@ def test_r5_g2_claim_side_binds_through_insurance_word():
     assert not exported("We have professional indemnity insurance with a limit of indemnity of £5m [E-1].",
                         "professional indemnity insurance",
                         "We hold £10m each of employers liability and professional indemnity insurance and £5m of cyber insurance.")
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold £10m of employers liability insurance (12 vans) and public liability insurance with £5m in reserve.",
+    "We hold £10m of employers liability insurance in 2024 public liability insurance £5m.",
+    "We hold £10m of employers liability insurance (since 2019) public liability insurance £5m.",
+])
+def test_r5_previous_figure_keeps_its_forward_run_when_a_number_follows(passage):
+    assert not exported(_PL5, "public liability insurance", passage)
