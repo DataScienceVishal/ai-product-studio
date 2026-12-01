@@ -925,6 +925,10 @@ _YES_CELL = re.compile(r"(?i)^(?:yes|y|true|held|achieved|certified|accredited|c
 # a claim that says "none" itself, or that is forward-looking, agrees with a none / pending cell
 _ZERO_WORD = re.compile(r"(?i)\b(?:zero|nil|free|clean|0)\b|-free\b")
 _FORWARD = re.compile(r"(?i)\b(?:toward|towards|working|pursu\w*|appl(?:y|ied|ying|ication)|expect\w*|due|renew\w*|progress|pending|seeking|aim\w*|plan\w*|intend\w*|underway)\b")
+# a label is a credential only when it is a known scheme code or names a credential noun; a Title-Case metric ("Scope Exclusions",
+# "HSE Prohibition Notices") is not one (T-287 re-review R1)
+_CRED_NOUN = re.compile(r"(?i)\b(?:certificat\w*|accreditation|accredited|registration|registered|licen[cs]e\w*|membership|scheme|standard|cyber\s+essentials|"
+                        r"constructionline|safecontractor)\b")
 _HOLD_WORD = re.compile(r"(?i)\b(?:hold|holds|held|holding|have|has|having|possess|possesses|certified|accredited|registered|achieved|awarded|"
                         r"member|status|certificate|certification|accreditation)\b")
 
@@ -954,7 +958,7 @@ def negating_cell(span: str, quote: str, passages: list[str]) -> bool:
     cell_words = {_stem(w) for c in strong if not c.casefold().startswith("not") for w in match_tokens(c)}
     # a weak cell answers the claim only in a bare credential row: every other cell is a credential label (a code or a multi-word
     # name), none carries a digit (year, date, certificate number), so "Expiry | N/A" or "Exclusions | None" negates nothing
-    credential_row = bool(labels) and all(_CODE.search(c) or _NAMEISH.search(c) for c in labels) and not any(
+    credential_row = bool(labels) and all(_CODE.search(c) or _CRED_NOUN.search(c) for c in labels) and not any(
         re.search(r"\d", c) and not _CODE.search(c) for c in labels)
     for seg in _segments(span):
         if _ANY_NEG.search(seg):
@@ -968,23 +972,6 @@ def negating_cell(span: str, quote: str, passages: list[str]) -> bool:
         if progress and not strong and _POSITIVE.search(seg) and not _FORWARD.search(seg):
             return True
         if weak and not strong and not progress and credential_row and asserts and not _ZERO_WORD.search(seg) and not _FORWARD.search(seg):
-            return True
-    return False
-    if any(_YES_CELL.match(c) for c in cells):
-        return False                           # the row also says yes: mixed, left to the other checks
-    labels = [c for c in cells if c not in strong and c not in weak]
-    label_stems = {_stem(w) for c in labels for w in match_tokens(c) if w.casefold() not in _STOP and len(w) > 2}
-    cell_words = {_stem(w) for c in strong if not c.casefold().startswith("not") for w in match_tokens(c)}
-    for seg in _segments(span):
-        if _ANY_NEG.search(seg):
-            continue                           # the claim is itself negative: it agrees with the cell
-        seg_stems = {_stem(w) for w in match_tokens(seg) if w.casefold() not in _STOP and len(w) > 2}
-        if label_stems and not (label_stems & seg_stems):
-            continue                           # the claim is not about this row
-        asserts = bool(_HOLD_WORD.search(seg) or _CODE.search(seg) or _claimed_targets([seg]))
-        if strong and not cell_words & seg_stems and (asserts or label_stems):
-            return True
-        if weak and not strong and asserts:
             return True
     return False
 

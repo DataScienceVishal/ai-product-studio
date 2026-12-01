@@ -22,3 +22,9 @@ Full backend suite (`pytest -n auto`): 4795 passed, 1 skipped, 8 xfailed.
   ("Brindle Ltd, QMS-07"); "Brindle, QMS-07" is an xfail known limit. 's and bracket glue unchanged.
 - Tests: 49 passed + 3 strict xfails (known limits, S1); YES-guard and label-overlap mutants killed (S2); linearity is now a ratio test on `_blank_present_codes` (S4).
 - Counts: claimcheck subset 2835 passed, 11 xfailed; full suite 4817 passed, 1 skipped, 11 xfailed.
+
+## Re-review (R1, R2)
+- R1: a weak-cell label counts as a credential only if it matches `_CODE` or a credential noun (`_CRED_NOUN`: certificate, accreditation,
+  registration, licence, membership, scheme, standard, Cyber Essentials, Constructionline, SafeContractor). Title-Case metric labels no longer do.
+- R2: removed the unreachable old body of `negating_cell`.
+- Counts: claimcheck subset 2840 passed, 11 xfailed; full suite 4822 passed, 1 skipped, 11 xfailed.

@@ -118,10 +118,22 @@ def test_code_scan_still_linear():
     ("We have a clean enforcement record [E-1].", "Enforcement notices | None"),
     ("We have reported zero data breaches to the ICO [E-1].", "Data breaches reported to ICO | Nil"),
     ("We have been accident-free for 3 years [E-1].", "Accidents (3 years) | Nil"),
+    ("We hold ISO 9001 [E-1].", "ISO 9001 | Scope Exclusions | None"),
+    ("We have an unblemished record on HSE Prohibition Notices [E-1].", "HSE Prohibition Notices | None"),
     ("We have a pending application for Cyber Essentials [E-1].", "Cyber Essentials | Pending"),
 ])
 def test_honest_claims_against_none_and_progress_cells_pass(claim, row):
     assert run(claim, row, row).verdict == "supported"
+
+
+@pytest.mark.parametrize("claim,row", [
+    ("We have satisfied every Contract Termination clause", "Contract Terminations | None"),
+    ("We have a fully trained Fire Marshal team; Outstanding Actions are closed", "Fire Risk Assessment Outstanding Actions | None"),
+    ("Our Data Protection Officer has logged every ICO Reportable Breach; there were none", "ICO Reportable Breaches | None"),
+])
+def test_title_case_metric_labels_are_not_credentials(claim, row):
+    # the claims also fail other checks (names absent from the one-line row); this pins that the cell rule itself stays silent
+    assert not cc.negating_cell(claim, row, [row])
 
 
 def test_progress_cell_flags_a_claim_of_current_possession():
