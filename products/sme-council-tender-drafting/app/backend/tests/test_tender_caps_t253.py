@@ -347,10 +347,26 @@ def test_finish_keeps_only_note_codes_on_done(client, app, db, start, status, co
     assert t.status == status and t.error_code == expected and t.input_tokens == 1 and t.output_tokens == 2
 
 
-def test_note_codes_are_shared_between_runner_and_extract():
-    from app.tender import extract, runner
+def test_note_codes_values_are_the_wire_codes():
+    # Behaviour of extraction under each limit is covered by the cap/backstop tests above; this pins the wire values.
+    from app.tender import runner
+    assert (runner.CAP_REACHED, runner.BACKSTOP_REACHED) == ("cap_reached", "backstop_reached")
     assert runner.NOTE_CODES == {"cap_reached", "backstop_reached"}
-    assert extract.runner is runner
+
+
+def test_every_note_code_has_plain_english_flag_text_in_the_frontend(client):
+    # T-284: a new NOTE_CODES code without a FLAG_TEXT entry would show users jargon ("backstop reached").
+    import re
+    from pathlib import Path
+    from app.tender import runner
+    src = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "pages" / "tender.tsx").read_text()
+    m = re.search(r"const FLAG_TEXT[^=]*=\s*\{(.*?)\n\};", src, re.S)
+    assert m, "FLAG_TEXT block not found in tender.tsx"
+    entries = dict(re.findall(r"\b([a-z_]+):\s*\"([^\"]+)\"", m.group(1)))
+    assert {"cap_reached", "quote_unverified"} <= set(entries)  # the parser really sees the block
+    for code in runner.NOTE_CODES:
+        assert entries.get(code, "").strip(), f"{code} has no FLAG_TEXT entry in tender.tsx"
+        assert entries[code].replace(" ", "_") != code and "_" not in entries[code]
 
 
 def test_takeover_clears_a_stale_note(client, app, db):

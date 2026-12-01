@@ -391,7 +391,7 @@ def add_requirement(pack_id: uuid.UUID, request: Request, body: RequirementIn, m
             Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id)) \
             >= st.tender_max_requirements_per_pack * st.tender_requirement_rows_backstop_multiplier:
         db.rollback()
-        raise AppError(409, "requirement_limit", "This pack has too many checklist rows, counting removed ones. Edit or restore a removed item instead of adding a new one.")
+        raise AppError(409, "requirement_limit", "This pack has reached its limit of stored items, including removed ones. Edit or restore a removed item instead, or start a new pack for this tender.")
     seq = (db.scalar(select(func.coalesce(func.max(Requirement.seq), 0)).where(
         Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id)) or 0) + 1
     r = Requirement(tenant_id=me.tenant.id, pack_id=pack_id, seq=seq, origin="user", status="proposed", edited_by=me.user.id,
