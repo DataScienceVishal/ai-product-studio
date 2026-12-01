@@ -1,3 +1,27 @@
+# NEXT: T-294 (run 34fa hand-off, 2026-12-01T21:00Z)
+
+State: branch head after re-review 9b0b0725 + this note. Re-review CHANGES (reviews/T-294-rereview.md). Do NOT merge.
+The builder's C1/C2 fixes (f3cf885e) close the 12 named review rows, but the reviewer's independent harness
+(eval/t294_rereview_harness/, set T294_HARNESS_DIR for outputs; gen.py -> run.py on each tree -> an.py) still finds
+1,454 invented claims that block on main and export on the branch (insurance 175, FY/count 1,279).
+Full suite on f3cf885e: 5143 pass / 1 skip / 11 xfail.
+
+Must-fix:
+1. R1 (C2 open), claimcheck.py: :634 figure-in-cited-sentence-but-not-in-quote path skips _counts_ok; :732-736 seg_fys
+   checks FY per sentence, not per figure; :740/:744 skip table cells and noun-less counts.
+   Repros (must block): "We employed 14 staff in 2024-25" vs "Staff numbers: 14 in 2025/26 and 12 in FY24/25.";
+   "Our headcount in FY25/26 was 3" vs "We employed 14 staff in 2025/26 across 3 depots."
+2. R2 (C1 open), claimcheck.py: _bound_cover :530-551 binds a figure to the previous figure's cover in figure-first and
+   comma-after passages, so _cover_bound (:793) strips filler at :692.
+   Repro (must block): "We have public liability insurance with a limit of indemnity of £5m" vs
+   "We hold £10m of public liability insurance and £5m of motor fleet insurance."
+Recommended (Studio Lead, run 34fa): if R1 does not close in one slice, take the reviewer's safe split: ship the cover
+fix and keep main's exact FY spelling (drop the FY canonical key) until each count is checked against its own year.
+Accept on: differential 0 new invented exports on BOTH harnesses (builder's and reviewer's), grid 0/72 + 24/24, full suite green.
+Known, fails closed (OK for now, log to T-289): ~2,100 honest synonym blocks ("14 staff" vs "14 employees").
+
+---
+Previous note (builder, run 34fa):
 # T-294 build note (after review CHANGES: C1 and C2 fixed)
 
 Branch p/sme-council-tender-drafting/T-294. Do not merge before re-review.
