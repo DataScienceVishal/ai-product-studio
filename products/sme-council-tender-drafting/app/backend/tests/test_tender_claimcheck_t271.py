@@ -148,3 +148,36 @@ def test_round2_label_and_value_split_by_separator_is_judged_together(label, val
 ])
 def test_round2_honest_split_headings_still_pass(draft):
     assert not cc.blocking(run(draft)), draft
+
+
+# ---- round 4: a lone weak heading noun is judged with the NEXT non-empty line, bullet marker stripped ----
+@pytest.mark.parametrize("head,value", [
+    ("Rates", "- fixed for the term"), ("Rates", "* fixed for the term"), ("Rates", "1. fixed for the term"),
+    ("Rates", "1) fixed for the term"), ("Rates", "a) fixed for the term"), ("Rates", "• fixed for the term"),
+    ("Rates:", "fixed for the term"), ("Rates", "fixed"), ("Rates", "- held"), ("Discounts", "- available on renewal"),
+    ("Emergency", "- on call"), ("Weekend", "- included"), ("## Rates", "Fixed for the term."),
+    ("Pricing", "- fixed for the term"), ("Rates -", "fixed for the term"), ("Rates\n", "- fixed for the term"),
+])
+def test_round4_lone_weak_heading_with_next_line_blocks(head, value):
+    assert cc.blocking(run(f"{head}\n{value}\n{_CL}")), (head, value)
+
+
+@pytest.mark.parametrize("draft", [
+    f"Emergency\n- procedures\n{_CL}", f"Emergency\nprocedures\n{_CL}", f"Rates\n- overview\n{_CL}", f"Pricing\n- overview\n{_CL}",
+    f"Emergency procedures\n{_CL}", f"Weekend working arrangements\n{_CL}", f"Staff turnover rates\n{_CL}",
+    f"Mobilisation plan: overview\n{_CL}", f"Staffing: overview\n{_CL}",
+])
+def test_round4_honest_lone_headings_still_pass(draft):
+    assert not cc.blocking(run(draft)), draft
+
+
+@pytest.mark.parametrize("draft", [f"Uplift: none\n{_CL}", f"Increases: none\n{_CL}", f"Pricing: no increases\n{_CL}", f"Fees: nil\n{_CL}"])
+def test_round4_suggested_verbless_terms_block(draft):
+    assert cc.blocking(run(draft)), draft
+
+
+@pytest.mark.parametrize("unit", ["Rates\n", "Emergency\n", "Rates\n- ", "a - "])
+def test_round4_repeated_lone_headings_are_linear(unit):
+    t0 = time.perf_counter()
+    run((unit * (30000 // len(unit)))[:29900] + _CL)
+    assert time.perf_counter() - t0 < 2.0

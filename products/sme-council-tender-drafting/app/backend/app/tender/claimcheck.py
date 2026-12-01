@@ -1303,7 +1303,8 @@ _VL_TIME_LONG = r"[\s\u2010\u2011-]+(?:hour|minute|min|day|week|month|year|hr)s?
 _VL_TIME_SHORT = r"[\s\u2010\u2011-]+(?:hour|minute|min|day|hr)s?\b"   # inside brackets "(10 weeks to go-live)" is a mobilisation timeline
 _VL_CORE = (r"(?i)\b(?:freeze|frozen|penalt(?:y|ies)|cancell?ations?|refunds?|call-?outs?|24/7|sla|surcharges?|priority|zero|"
             r"next\s+(?:working\s+)?days?|fixed\s+(?:pric\w*|rates?|fees?|costs?)|pric(?:e|es|ing)\s+(?:lock\w*|cap\w*|match\w*|promise\w*|guarantee\w*)|"
-            r"lock(?:ed)?\s+in|(?:rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|"
+            r"lock(?:ed)?\s+in|(?:uplift|increases?|rises?)\s+(?:none|nil)|no\s+(?:price\s+|fee\s+|cost\s+)?(?:uplift|increases?|rises?)|"
+            r"(?:fees?|charges?|costs?|pric(?:e|es|ing))\s+(?:none|nil)|(?:rates?|pric(?:e|es|ing)|fees?|charges?|costs?|surcharges?)\s+(?:fixed|frozen|held|locked|capped|unchanged|guaranteed|"
             r"protected|stable|static))\b|\b" + _VL_NUM)
 _VL_STRONG = re.compile(_VL_CORE + _VL_TIME_LONG)
 _VL_STRONG_IN = re.compile(_VL_CORE + _VL_TIME_SHORT)
@@ -1375,6 +1376,69 @@ def _bracket_words(seg: list[tuple[str, int, int]], want_inside: bool) -> str:
 def _outside_brackets(seg: list[tuple[str, int, int]]) -> str:
     return _bracket_words(seg, False)
 
+# T-271 (round 4): a label alone on its line ("Rates", "Emergency", "Pricing:") is judged WITH the next non-empty line, bullet marker
+# stripped, so a heading-plus-bullet layout cannot hide a commitment ("Rates\n- fixed for the term"). Label nouns that are not weak words
+# but are commitment companions on their own are listed here.
+_VL_LABEL_NOUNS = frozenset("pricing price prices fee fees charge charges cost costs uplift increase increases rise rises".split())
+_SEP_TOK = re.compile(r"[-\u2013\u2014]")
+
+
+def _is_sep(w: str) -> bool:
+    return w == ":" or bool(_SEP_TOK.fullmatch(w))
+
+
+def _strip_marker(line: list[tuple[str, int, int]], draft: str) -> list[tuple[str, int, int]]:
+    """Drop a leading list marker from a line's tokens: '-' / dashes, '1.', '1)', 'a)', 'a.' ('*' and bullets are not tokens)."""
+    i = 0
+    while i < len(line) and _SEP_TOK.fullmatch(line[i][0]):
+        i += 1
+    if i < len(line) and re.fullmatch(r"\d{1,3}|[A-Za-z]", line[i][0]) and line[i][2] < len(draft) and draft[line[i][2]] in ".)":
+        i += 1
+        if i < len(line) and line[i][0] == ")":
+            i += 1
+    return line[i:]
+
+
+def _line_unit_hit(draft: str, toks: list[tuple[str, int, int]], covered: list[tuple[int, int]]) -> str | None:
+    """Judge each line as one unit (label and value split by ':' or a dash), and a lone label with the next non-empty line."""
+    lines: list[list[tuple[str, int, int]]] = [[]]
+    for t in toks:
+        if t[0] == "\n":
+            lines.append([])
+        else:
+            lines[-1].append(t)
+    isc = lambda x: any(s0 <= x[1] and x[2] <= e0 for s0, e0 in covered)
+    units = []   # (uncovered words of the line without separators, words of its last non-empty segment, first token, last token)
+    for ln in lines:
+        ln = _strip_marker(ln, draft)
+        words = [x for x in ln if not _is_sep(x[0]) and not isc(x)]
+        segs, cur = [], []
+        for x in ln:
+            if _is_sep(x[0]):
+                segs.append(cur)
+                cur = []
+            elif not isc(x):
+                cur.append(x)
+        segs.append(cur)
+        last = next((sg for sg in reversed(segs) if sg), [])
+        units.append((words, last, ln[0] if ln else None, ln[-1] if ln else None, any(_is_sep(x[0]) for x in ln)))
+    nxt = None   # next non-empty unit, filled right to left so the scan stays linear
+    for idx in range(len(units) - 1, -1, -1):
+        words, last, first, lastt, has_sep = units[idx]
+        if has_sep and words and _verbless_hit(_bracket_words(words, False), _bracket_words(words, True)):
+            return " ".join(draft[first[1]:lastt[2]].split())
+        if last and nxt is not None:
+            outside = _bracket_words(last, False)
+            lone = not re.findall(r"[^\W\d_][\w'-]*", _VL_WEAK_ALL.sub(" ", outside)) and bool(_VL_WEAK_ALL.search(outside)) \
+                or outside.casefold().strip() in _VL_LABEL_NOUNS
+            if lone:
+                jw = last + nxt[0]
+                if _verbless_hit(_bracket_words(jw, False), _bracket_words(jw, True)):
+                    return " ".join(draft[last[0][1]:nxt[0][-1][2]].split())
+        if words:
+            nxt = (words, units[idx])
+    return None
+
 
 def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
     """T-262 (security, T-252 review suggestion 4): a supported claim that covers only PART of a sentence must not vouch for
@@ -1391,17 +1455,9 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
     # heading segments: a line-initial segment ended by a newline, ' - ' or ':' that is heading-shaped (or already covered) is dropped
     # T-271 (round 2): a label and its value split by ':' or ' - ' ("Rates: fixed for the term") are judged together as one heading line
     # (uncovered words only), so the split cannot hide a commitment from the tiers.
-    line: list[tuple[str, int, int]] = []
-    for t in toks + [("\n", len(draft), len(draft))]:
-        if t[0] == "\n":
-            if any(x[0] == ":" or re.fullmatch(r"[-\u2013\u2014]", x[0]) for x in line):
-                words = [x for x in line if not (x[0] == ":" or re.fullmatch(r"[-\u2013\u2014]", x[0]))
-                         and not any(s0 <= x[1] and x[2] <= e0 for s0, e0 in covered)]
-                if words and _verbless_hit(_bracket_words(words, False), _bracket_words(words, True)):
-                    return " ".join(draft[line[0][1]:line[-1][2]].split())
-            line = []
-        else:
-            line.append(t)
+    hit = _line_unit_hit(draft, toks, covered)
+    if hit:
+        return hit
     drop: set[int] = set()
     i, prev_dropped = 0, False
     while i < len(toks):
