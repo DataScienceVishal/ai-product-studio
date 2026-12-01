@@ -90,3 +90,53 @@ Fail-opens that remain (not blocking, see S1):
 ## Spec and safety
 
 The change is deterministic and local, with no new I/O or endpoints, so it adds no security surface. No eval or probe data was read by the code. I found no signs of probe tuning beyond the risk in B3's hand-written word list.
+
+---
+
+## Re-review (8028ee0b)
+
+**Verdict: CHANGES** (2 blocking; R2 is a one-minute fix)
+
+### Evidence
+- `pytest -n auto -p no:cacheprovider tests/ -k claimcheck`: **2851 passed, 11 xfailed in 81 s**. There are no failures, and the three new xfails are strict.
+- I re-ran all of my first-round probes (scratchpad `probe.py`). Every B1, B2 and B3 honest probe (a to j) now returns `supported`, and every target fail-open still flags:
+  - `Not held | No`, `Expired`, `CHAS | No`;
+  - `Brindle (QMS-07)`, `Brindle's QMS-07`, `Brindle Ltd, QMS-07`.
+- I wrote 45 fresh probes (`probe2.py`, invented). Results are below.
+
+### Original items
+- **B1:** fixed for lowercase metric labels, but still open for Title-Case labels (see R1).
+- **B2:** fixed. "Working towards", "applied for", "underway" and "expected" all pass. "We hold / are certified" still flags against Pending and In progress.
+- **B3:** fixed. The word list is gone, and none of the 8 one-word openers flags.
+- **Single-word comma glue ("Brindle, QMS-07") as a known limit:** **acceptable**.
+  - main behaves the same way, so it isn't a regression.
+  - Possessive, bracket and multi-word/company comma glue cover the realistic cases.
+  - The strict xfail records the limit.
+
+### Blocking
+**R1. B1 is still open for Title-Case table labels.** `claimcheck.py:956-957`, where `credential_row` accepts any `_NAMEISH` cell.
+- **What happens:** tender evidence tables are usually Title Case, so a metric label such as "Scope Exclusions", "HSE Prohibition Notices", "Contract Terminations" or "Fire Risk Assessment Outstanding Actions" counts as a "credential". These honest claims still flag:
+  - "We hold ISO 9001" citing `ISO 9001 | Scope Exclusions | None`;
+  - "We have an unblemished record on HSE Prohibition Notices" citing `HSE Prohibition Notices | None`;
+  - "We have satisfied every Contract Termination clause" citing `Contract Terminations | None`;
+  - "We have a fully trained Fire Marshal team; Outstanding Actions are closed" citing `Fire Risk Assessment Outstanding Actions | None`;
+  - "Our Data Protection Officer has logged every ICO Reportable Breach; there were none" citing `ICO Reportable Breaches | None`.
+- **Fix:** a label counts as a credential only if it:
+  - matches `_CODE` (the known-scheme list), or
+  - contains a credential noun (accreditation, certification, certificate, membership, scheme, standard, licence, registration).
+
+  Do not use `_NAMEISH` for this. A credential named in none of these ways becomes a fail-open, as it is on main. Add the five probes above as tests that must stay `supported`.
+
+**R2. Unreachable leftover code.** `claimcheck.py:971-987`: the old body of `negating_cell` (including the old weak rule) still sits after `return False`. Delete it. It misleads anyone who reads the function.
+
+### Non-blocking
+- **N1. `_FORWARD` is too broad, so some claims fail open (none of these flagged on main either):**
+  - "We hold Cyber Essentials, renewed annually" citing `Cyber Essentials | No`;
+  - "...as part of our working practices" citing the same row;
+  - "We have achieved ISO 14001, with renewal planned" citing `Pending`.
+
+  Bare `renew\w*`, `working`, `due` and `plan\w*` cancel the flag wherever they appear in the segment. Limit the forward-looking cues to phrases about the credential itself, such as "working towards", "applied for", "pursuing", "expected", "aim(ing) to" and "plan(ning) to".
+- **N2. A plain "have" isn't treated as a possession claim.** "We have ISO 14001" citing `ISO 14001 | Pending` passes, because `_POSITIVE` lacks have/has. Consider letting `have|has` plus a `_CODE` count as possession for progress cells.
+- **N3. A digit in any label cancels the weak rule.** `Cyber Essentials | 2024 | No` is no longer a credential row, so "We hold Cyber Essentials" passes. Add a strict xfail to record it.
+- **N4. Two-word Title-Case openers are read as names.** "Last Year, QMS-07" and "Following Review, QMS-07" flag, because two-word comma glue counts. This is rare in well-formed prose; record it in a test.
+- **N5.** S3, S5 and S6 from the first round are still open (the builder deferred them). Track them on the board.
