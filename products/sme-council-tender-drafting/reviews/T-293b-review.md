@@ -609,3 +609,68 @@ Optional fix: widen the fragment lookahead to `(?=[£\d(\['"])` and strip bracke
 **CHANGES.** R6-H1 and R6-L1 are fixed, the row path is intact and the fix opened no new hole (prev-block / branch-export = 0).
 One High remains in the same family: R7-H1, a nil value glued to the clause (`:-`, `-`, `:/`) or an empty value after a colon or
 delimiter (`:`, `,,`, `;;`, tabs). The fix is a few more patterns in `_dash_like`, plus tests. R7-L1 is an optional follow-up.
+
+## Re-check 8: head 8dc6fe22 (R7-H1: `_GLUED_NIL`, `_DOUBLE_DELIM`, tabs refuse the rule path; R7-L1: bracketed or quoted bare-figure neighbours qualify)
+
+Method: detached worktrees at 8dc6fe22 (branch), origin/main 4564b892 and 4d96d0be (the re-check 7 head, "prev"; its code is the
+same as 342a2b90). The same `apply_rules` + `blocking()` input runs on all three trees, with no model call. The recorded set is
+the union of the re-check 7 recording and a new recording of the branch's claimcheck, draft, export and tender tests at
+8dc6fe22, which adds the 40 new tests. The fresh set is the re-check 7 `fresh.jsonl`, unchanged.
+
+### Differential
+
+| Set | Cases | main-block / branch-export | prev-block / branch-export (new holes) | main-export / branch-block | prev-export / branch-block |
+|---|---|---|---|---|---|
+| Every recorded `apply_rules` input (re-check 7 + 8dc6fe22 tests) | 4888 | 26, all honest: the 23 rows from re-check 7 plus 3 honest PL controls from the new tests. 0 invented | 0 | 0 | 71 |
+| Fresh rows (re-check 7 probe set) | 2672 | 172: 171 honest (whitespace-only tails such as `\t`, `\n\n`, `\r`, ` `, `\x0b`, `\x0c`; a neighbour that repeats the clause's own `£5,000,000`; honest controls). 1 stray figure (`We hold PL.\n0/5 Employers' ...`), Low, R7-L1 family. **0 invented** | 0 | 0 | 105 |
+
+In re-check 7 the same fresh set gave 277 (62 invented, 21 stray-figure). The fix opened no new export: prev-block /
+branch-export is 0 on both sets.
+
+- **R7-H1 is fixed.** All the re-check 7 rows now block on the branch (they exported at prev). These are `PLC:-`, `PLC:-.`, `PLC:/`, `PLC-`,
+  `PLC.:-`, `We hold <PL>:-`, `PLC:`, `PLC: `, `PLC:.`, `PLC,,`, `PLC;;` and `PLC\t\t`. The honest controls `PLC.` and
+  `We hold <PL>.` still export.
+- **R7-L1 is fixed.** `(0).`, `(£0).` and `'0'.` before `We hold <PL>.` now block.
+
+### R8-H1 (High, R5/R6/R7-H1 family). A bracketed or quoted nil glued to the label still exports (claimcheck.py:2165 `_GLUED_NIL`)
+
+Same setup as R7-H1: E-3 = `Employers' liability insurance of £10,000,000. ` + the line below, and the draft claims PL of £5m.
+The first number is the placements that export on the branch, out of 3 (EL first / PL first / EL then a newline). Main blocks
+all of them.
+
+- `PLC:(-)` 2/3, `PLC:(-).` **3/3**, `PLC:(£-)` 2/3. These are the bracketed nil that accounts and schedules use.
+- `PLC:'-'` 2/3, `PLC:’-’` 2/3, `PLC:-'` 2/3, `PLC:-)` 2/3
+- `PLC:()`, `PLC:''`, `PLC:’’`, `PLC,'',''` (empty bracket or quote cells), 2/3 each
+- `PLC:%` 2/3, `PLC:%.` 3/3, `PLC:-%` 2/3, `PLC:)`, `PLC:'`, `PLC'` 2/3 each
+
+Cause: `_GLUED_NIL`'s first branch lets a unit end in `)`, `'`, `’` or `%`. Its second branch needs a glued run to come after
+`[\w:;,.)]` and before whitespace or the end. So `-` inside `(...)` or quotes after a colon slips through. `PLC (-)`, `PLC (-).`,
+`PLC:‘-’`, `PLC:"-"`, `PLC:[-]`, `PLC:£-` and `PLC:___` block. `PLC:(-).` exports in all three placements. It is a realistic way
+to mark a nil cover in a schedule, so this is the same failure as R7-H1. The branch exports a claim the passage marks as nil,
+and main blocks it.
+
+### Convergence judgement
+
+The path is not converging. Each round (R5, R6, R7, now R8) adds a denylist pattern for one punctuation shape, and the next probe
+finds a neighbouring shape: brackets, quotes, `%`. The punctuation and quote characters in `_PLAIN_CHARS` give too many
+combinations for a denylist to close. The honest value of the path is small and well known. In the recorded set it is 26 rows,
+all of them a plain clause line (`PLC`, `PLC.`, `We hold <PL>.`, `We also hold <PL>.`) or an opinion/frame sentence. So the
+studio should **narrow the path and fail closed** rather than patch again. For a cover or label line, `_clause_backed` should
+accept a unit only when what is left after removing the clause matches a short positive allowlist: an empty prefix or
+`We (also )?hold `, then nothing or a single final `.`. Anything else (a colon, a bracket, a quote, `%`, a tab, a second
+delimiter) does not back the claim, and it goes back to the model verdict or blocks, as on main. This replaces `_PUNCT_TOKEN`,
+`_GLUED_NIL` and `_DOUBLE_DELIM` for this path with one rule that can be checked, and it ends this family by construction.
+
+### Re-check 8 suite
+
+`bash scripts/test-env.sh` reported "test env ready". Then I ran `/usr/bin/python3 -m pytest -q -n 4` in `app/backend` on the
+exact tree 8dc6fe22. The progress output shows **5660 passed, 1 skipped, 16 xfailed, 0 failed, 0 errors** (5677 results). The
+project's addopts suppress the summary line, so I counted the results from the progress output.
+
+### Re-check 8 verdict
+
+**CHANGES.** R7-H1 and R7-L1 are fixed. Both differential sets show 0 invented main-block / branch-export rows and 0 new holes
+against prev, and the suite is green. One High remains in the same family: R8-H1, a bracketed or quoted nil glued to the label
+(`PLC:(-).` exports in every placement). Recommended fix: replace the denylist with the whole-unit allowlist above, and do not
+add another pattern. Add the R8-H1 rows as blocking tests, and keep `PLC`, `PLC.`, `We hold <PL>.` and `We also hold <PL>.`
+as exporting controls.
