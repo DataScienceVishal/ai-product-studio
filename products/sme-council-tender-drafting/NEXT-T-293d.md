@@ -79,3 +79,13 @@
 - Harness /tmp/h293d_r6 vs origin/main: 0 INVENTED in every set; grid 5 flips (honest M3-11, M3-35, S293-06); recorded 26 flips (all honest exact-header ref-code rows).
 - Full suite (`pytest -o addopts="" -n auto`, app/backend): 8041 passed, 1 skipped, 16 xfailed, exit 0.
 - NEXT: reviewer re-check 6; merge on PASS.
+
+## Run (re-check 6 CHANGES fix, code commit 5a63c4c2)
+- Left half: every standalone raw occurrence of the figure must be preceded by `(?:\)|\b[A-Z]\w-*)\s(?:employs|runs|operates|has|covers|holds)\s` right up to the figure
+  (`_LEAD_FRAME`), so comparators, negation, tense, modifiers, `lost/cut`, `>`/`~`/`+` block. Tail: only `)?` then `.` or end (comma clause dropped).
+  Plural: `_header_word` adds s/es; a trailing single s may be dropped only if >3 letters remain (Class never matches clas).
+- Tests: 181 pass in test_tender_claimcheck_t293d.py (R6_BLOCK 53 rows = r6 invented rows minus r6 37, 52-54 which export on main too; R6_HONEST 4). With the old claimcheck.py: 37 failed.
+- Moved to over-block: `employs 30 staff, as the depot grew` (R5_HONEST -> R5_OVERBLOCK).
+- Attack r0-r6 vs origin/main: 0 invented rows block on main and export on branch. Honest newly blocked vs main: r2 `vehicles 12, staff 30`, r3 two rows (as before).
+- Harness /tmp/h293d_r7: 0 INVENTED all sets; grid 5 honest flips; recorded 28 (honest). Full suite 8098 passed, 1 skipped, 16 xfailed, exit 0.
+- NEXT: reviewer re-check 7, merge on PASS.
