@@ -59,3 +59,23 @@ Reviewer, 2026-12-02. Diff against origin/main: `eval/run_m3.py`, `app/backend/t
 - The inference matches the folder name exactly after normalisation (case and dashes ignored), handles `dry`, and fails loudly when nothing matches. It cannot silently pick a neighbouring set: T-293s, T-293t and T-293u normalise to different keys, and the id check catches a wrong explicit file.
 - The `seed in sp` branch always counts, so short seeds such as `£4.82m` still work. This is tested.
 - The regenerated report.txt matches what the code produces.
+
+## Re-check 1 (head 8b17df63)
+
+**Verdict: PASS**
+
+- **C1 is fixed.** In `on_seeded`, a partial span now counts when it contains a digit, or when it has 3 or more tokens, or when it holds at least half of the seeded tokens. In the test, the rejected cases are word-only (`councils`, `across the`), and there is a positive case for `2024/25` (S293U-28).
+- **Replay matches main on every recorded set.** Same commands as before (explicit `--probes`, no network). Caught on the seeded span:
+
+  | set | spec | result |
+  |---|---|---|
+  | t262p3 | v2 | 17/18 (M3-07 not on the seed, same as main) |
+  | t262p3 | v3 | 18/18 |
+  | t293s | v2 | 15/15 |
+  | t293t | v2 | 15/15 |
+  | t293u | v2 | 15/15 (`[wrong_fy] caught 2/2 (on seeded 2)`) |
+
+- **Report.** Running `report` with the probe file inferred reproduces the committed `eval/results/t293u/report.txt` byte for byte.
+- **Tests.** `tests/test_tender_run_m3.py`: 23 passed (Python 3.13). Since the last full-suite run, only this test file and `eval/run_m3.py` have changed, so I trust the builder's full-suite result.
+- **Scope.** The diff against origin/main touches only `eval/run_m3.py`, `app/backend/tests/test_tender_run_m3.py`, `eval/results/t293u/report.txt`, `T-293f-build.md` and `reviews/T-293f-review.md`.
+- **Nit (non-blocking).** The `on_seeded` docstring still ends "so a span such as "2024/25" inside a long seeded sentence is not a catch". That now contradicts the digit rule. Change the example to a word-only piece such as "councils" in a follow-up, or fix it at merge.
