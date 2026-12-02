@@ -253,3 +253,52 @@ Honest controls:
 - **Over-block 52:** "vehicles" names both `Owned vehicles` and `Hired vehicles`, so `len(named) != 1`. Picking the single column with the most matching stems would keep it, and would also give the head-noun rule in C3 a place to live.
 - **Over-block 64 (and invented 35):** in the label form `vehicles 12, staff 30`, the word after 12 is the next figure's label. `_near_words` already handles this for `:`. Treat `, <word> <figure>` the same way, so that 12 reads its label "vehicles" from before.
 - **Missed gains 55 and 56:** the `names` set picks up capitalised header words (`Vehicles`, `Contract`). Exclude words that appear in a header unit.
+
+## Re-check 3 (reviewer, code commit bf8dbb2e, compared with origin/main f6d7964c)
+
+**Verdict: CHANGES**
+
+The re-check 2 rows (r2 12 and 13) now block, and the new tests bite: with `claimcheck.py` reverted to 16d92cf1, 4 tests in `test_tender_claimcheck_t293d.py` fail. But `_head_noun` can now settle on a **modifier**, and the `others` fail-closed check misses a counted noun that names no column. Together they let new invented rows export that main blocks.
+
+### Blocking: invented rows that main blocks and the branch exports (`reviews/T-293d-attack-r3.py`)
+
+Table `OWN` = `| Contract | Ref | Owned vehicles | Hired vehicles |` / `| Eastvale | REF-0042 | 12 | 30 |`. Table `TOT` = `| Contract | Ref | Vehicles | Total staff |` / `| Eastvale | REF-0042 | 12 | 30 |`. Each claim ends `[E-2].`; A/B as in r2.
+
+| r3 # | claim | table | main | branch | why it passes |
+|---|---|---|---|---|---|
+| 1 | `Eastvale (REF-0042) runs 30 hired staff 12 owned vehicles` | OWN | BB | **ee** | (a) trailing-word trim: the run `[hire, staff]` is followed by a digit, so it is trimmed to `hire`. That picks `Hired vehicles` = 30. `staff` names no column, so `others` does not fire |
+| 2 | `Eastvale (REF-0042) runs 30 hired staff, 12 owned vehicles` | OWN | BB | **ee** | same (a comma is not a separator) |
+| 3 | `Eastvale (REF-0042) runs 30 hired staff and 12 owned vehicles` | OWN | BB | **ee** | same (the "and" is blanked). The most natural phrasing of the three |
+| 14 | `Eastvale (REF-0042) staff hired 30` | OWN | BB | **ee** | no words after the figure, so the head is the last word before it: `hire`, a modifier |
+| 15 | `Eastvale (REF-0042) staff: 30 hired` | OWN | BB | **ee** | head `hire`; the colon hides `staff` from `cl` |
+| 11 | `Eastvale (REF-0042) runs 12 vehicles and vehicles, 30 in total` | TOT | BB | **ee** | (b) laundering: an earlier figure (12) sets `cut`, so the "vehicles" right before 30 is dropped from `others`. Head `total` picks `Total staff` |
+| 12 | `Eastvale (REF-0042) runs 12 owned and staff 30 hired` | OWN | BB | **ee** | (b) plus a modifier head |
+| 29 | `Eastvale (REF-0042) runs 30 hired staff vehicles` | OWN | BB | ee | borderline ("vehicles for hired staff"). Not counted as a blocker |
+
+Where: `app/backend/app/tender/claimcheck.py`, `_head_noun` (the trim `run = run[:-1]` and the before-figure fallback) and `_ref_row_fit` (`cand = [k ... if head in h]`, plus `others` restricted to `cr` when `cut`).
+
+**Suggested fix (fail closed):** match the claim's head noun to the column header's own head noun, meaning the last content stem of the header (`Hired vehicles` gives `vehicl`, `Total staff` gives `staff`). Do not match it against any word of the header. When the trim fires, or the head comes from before the figure, also require that every other content stem between the code and the figure that is not in the chosen header is either a verb or stop word, or names no header noun. The simpler choice is to treat the trim as "not backed". With the first rule alone, rows 1-3, 11, 12, 14 and 15 all block. It costs over-blocking honest `30 hired and 12 owned vehicles` (r3 31), which already blocks on main. Add rows 1, 3, 11, 14 and 15 to `R1_BLOCK`.
+
+### Other attack groups (no blocker)
+
+- (c) ref-code digits: `Eastvale (REF-30) runs 30 vehicles` and `... runs vehicles, 30 in total` with `| Eastvale | REF-30 | 12 | 30 |` export on main and **block** on the branch (gains). Honest `Eastvale (REF-30) runs 12 vehicles` blocks on the branch (over-block, ee on main).
+- (d) compound and plural nouns: `30 staff vehicles` and `12 staff vehicles` against `Vehicles | Staff vehicles`, `30 vans` and `12 van drivers` against `Vans | Van drivers`, `30 of its vehicles`, `30 total staff vehicles`: all BB on both. `30 drivers' vans` (DRV) and `30 hired drivers and 12 owned vehicles` (OWN) export on **both** trees: an existing hole, not new.
+- Year before the code (`in 2026 ... vehicles, 30 in total`, `Since 2019 ...`): BB on both.
+- Branch gains: r3 5 (`30 owned and 12 hired vehicles`), r3 13, and r3 32 (honest, now blocks: `has 12 owned vehicles and 30 hired vehicles`, a new over-block). r3 33 (`runs 12 vehicles and 30 staff`) and r3 34 (honest `30 staff vehicles`) now export (gains).
+
+### Attack scripts, origin/main vs branch
+
+- `T-293d-attack.py` (38 rows): 0 new exports. Row 13 is a gain. Row 18 (`1500-sqm ... SITE-1500`) exports on both trees, as before.
+- `T-293d-attack-r1.py`: every flip is a gain (invented rows 10, 14 and 24 now block; honest rows export).
+- `T-293d-attack-r2.py`: every flip is a gain, apart from over-block 64. Rows 12 and 13 are BB on both.
+- `T-293d-attack-r3.py` (37 rows): **7 invented rows go from main-block to branch-export** (table above).
+
+### Harness case 6747
+
+`We hold ISO 9001 [E-1]. We hold Safe Handling, certificate CERT-DEMO-0002, valid to 3 September 2027 [E-2].` was checked against `| Safe Handling (basic) | CERT-DEMO-0002 | Demo Assessor Ltd (fictional) | 4 September 2026 | 3 September 2027 |`. It is **honest**: the date and code match the row. Its invented siblings, rec:2711 (`3 September 2028`) and rec:2713 (`for 40 sites`), are not among the flips, so they block on both trees. The other recorded flips are honest too, including rec:3854 `Northgate (REF-004) runs 12 vehicles` (Northgate/REF-004 Vehicles = 12). Source: `/tmp/h293d_r2/compare.txt`, written 19:44, after bf8dbb2e at 19:23. It shows 0 invented in every set. The harness does not contain the r3 shapes.
+
+### Tests
+
+- `tests/test_tender_claimcheck*.py` on bf8dbb2e: 5969 passed, 16 xfailed.
+- With `claimcheck.py` reverted to 16d92cf1: 4 failed in `test_tender_claimcheck_t293d.py` (the TOT and OWN rows in `R1_BLOCK` and `R1_HONEST`), 48 passed.
+- Full suite not rerun.
