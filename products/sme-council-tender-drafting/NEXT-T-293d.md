@@ -98,3 +98,11 @@
   Moved: R6_HONEST `holds 30 classes` -> `holds 30 class` (header Class; plural es no longer added to a word ending in s).
 - Attack r0-r7 vs origin/main: 0 invented flips. Harness /tmp/h293d_r8: 0 INVENTED; grid 5, recorded 28 (honest). Full suite 8108 passed, 1 skipped, 16 xfailed, exit 0.
 - NEXT: reviewer re-check 8, merge on PASS.
+
+## Run fcf5 (re-check 8 CHANGES fix, code commit 723b85d5)
+- Ref path only, in `claimcheck.py`: tail now `\s*\.?\s*\Z` (after the `)` allowed only for an unclosed `(`); cell is the bare unsigned figure (no `-`, minus, en dash, em dash); subject name = cells[0] or a header that fullmatches `contract( name)?`; lead anchored at `\A` only (no `[.;]\s+`).
+- Tests: `test_tender_claimcheck_t293d.py` 205 pass (R8_BLOCK = r8 29, 30, 67, 68, 71-79, 81 = 14 rows). With the previous claimcheck.py: 14 failed, 191 passed. No row moved to over-block.
+- Attack r0-r8 vs origin/main: 0 invented rows block on main and export on branch. Honest newly blocked vs main: r2 2, r3 4, r8 2 (H4 `Eastvale employs 30 staff (REF-0042)`), all over-blocks.
+- Out of scope, not fixed: `_bare_cell` signed-cell hole on main (r8 65, 66: `-30`/`−30` under Net hires / Staff change export on both trees).
+- Full backend suite: 8122 passed, 1 skipped, 16 xfailed, 0 failed.
+- NEXT: reviewer re-check 9, merge on PASS.
