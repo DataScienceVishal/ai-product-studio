@@ -911,3 +911,5 @@ Re-check 2 showed an FY in the quote's sentence is not proof the FY belongs to t
 
 ## 2026-12-02T13:55Z run 3e09: T-293c re-check 3 H2 fix shape (reversible)
 Re-check 3 showed "FY inside the quote" is still not enough: a whole-sentence quote carries an FY in a different role ("Before the 2025/26 restructure ..."). Decided, fail closed: an FY label is covered only when the quote has the label phrase ("In/Over [the] <FY> [financial year]") directly before the claimed text. Close M1 (`that` + plan/start) by narrowing the frame, no new words. Role-frame "the relationship" allowance kept (reviewer accepted).
+
+- 2026-12-02T15:02Z run 1a90: handed off T-293 at the 45-minute mark instead of applying the re-check 4 patch untested; the patch and the reviewer's attack generators are committed on the branch so nothing is lost (reversible).

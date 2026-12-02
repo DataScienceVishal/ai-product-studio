@@ -11,3 +11,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 7008 (12:20-13:10Z): tender checker opinion fix (T-293c) reworked twice under review; now uses sentence shapes, harness of ~9,000 cases shows 0 invented claims newly exported; honest opinion lines exporting 21 of 25. Re-check 2 pending, then new blind set T-293u + live v2 (T8 ~$0.09).
 - run 7008: re-check 2 found 14 more invented rows (incumbency via 'we are pleased to support your team', FY not tied to figure); fixes specified, next run builds them.
 - run 3e09 (T-293c, tender gate): re-check 2 fixes built (offer-verb frame, FY in quote), harness 0 invented flips, suite green; reviewer re-check 3 CHANGES on one remaining FY leak (whole-sentence quotes). Fix shape decided; next run builds it, then re-check 4, merge and the new blind set.
+
+- run 1a90 (T-293): re-check 3 fixes on T-293c2 (FY label must be attached to the claim in the quote) passed harness and suite; reviewer re-check 4 found one more High (wrong-year figure via truncated quote) with a verified 3-line fix, committed as a patch for the next run. Merge is close.
