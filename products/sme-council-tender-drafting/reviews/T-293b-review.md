@@ -462,3 +462,81 @@ I ran `bash scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4` in `
 ### Re-check 5 verdict
 
 **CHANGES.** One small High remains: R5-H1, a bare `-` / `/` / `|` value. Everything else is clean.
+
+## Re-check 6: head a4d9fa28 (R5-H1: punctuation-only tokens and n/a, tbc, tbd refuse the rule path)
+
+Method: fresh detached worktrees at a4d9fa28 (branch), origin/main and 3d40efc0 (the re-check 5 head, "prev"). The same
+`apply_rules` + `blocking()` input runs on all three trees, with no model call. The scratchpad scripts are not committed:
+`probe/grid.py`, `fresh.py`, `t2.py`, `run.py`, `cmp.py`, and a pytest plugin `recorder.py`. The plugin records every
+distinct `apply_rules` input that the branch's claimcheck test files (`test_tender_claimcheck*.py`, `test_tender_cite.py`) make.
+
+### Differential
+
+| Set | Cases | main-block / branch-export | prev-block / branch-export (new holes from this fix) | main-export / branch-block |
+|---|---|---|---|---|
+| Grid: T-293s + T-262p3 sealed probes x {recorded claims, none, all supported / unsupported / contradicted} | 366 | **0** | 0 | 0 |
+| Every `apply_rules` input from the branch's claimcheck tests (includes all rows of re-checks 1-5 that became tests) | 4769 | 23, all honest by design (opinions, frame, future commitment, FY, score-column row, honest PL clause) | 0 | 0 |
+| Fresh rows (59 value marks x 5 placements, split / bullet / paren / table forms, 24 new qualifier tails, honest controls, single-claim table rows; each invented row also run `unsupported`, `contradicted` and uncovered) | 1450 | 16: 6 honest, **10 invented (below)** | 0 | 0 |
+| Empty-cell and `£0` probes (`t2.py`) | 20 | **5 invented (below)** | 0 | 0 |
+
+- Grid by label (main = branch): 177/183 block-labelled cases block, and 43/183 export-labelled cases export.
+- **R5-H1 is fixed.** 61 rows that exported at 3d40efc0 now block. These are `: -`, ` -`, `--`, `-.`, `(-)`, `( - )`, `/`,
+  `//`, `|`, `&`, `...`, `-/-` and `'-'` as the value, with a no-break space either side. They also block as a neighbour
+  sentence, on a separate line, after a bullet, in brackets, and after the last word. `n/a`, `N/A.`, `tbc`, `TBC.`, `tbd`,
+  `TBA`, `n.a.`, `N / A`, `nil`, `none`, `x`, `0`, `£0`, en and em dashes, `−` and `‒` all block as values.
+- The fix opened no new export. prev-block / branch-export is 0 on every set.
+
+### Row path (item 2): unbroken
+
+- Honest single-claim table rows with `|` still export. `100% of scheduled shifts were completed at Eastvale/Westfield [E-2]`
+  against `| Eastvale | 93.1% | 100% |` exports on the branch and blocks on main.
+- The audit-score rows, `| Eastvale | 93.1% | - |` (audit-score claim) and `96 of 96 ... | 96/96 | n/a |` export on all three
+  trees.
+- Invented row claims block on all three: a 97.0% audit score against 93.1%, shifts against a `-` cell, and `0 complaints`
+  against `-`.
+- `_dash_like` is applied only inside `_clause_backed` (the compound "other clause" path, :2590). The row path never calls it.
+- A compound clause backed by a table (`| Public liability insurance | £5,000,000 any one occurrence |`) blocks on all three
+  trees. This is an existing honest cost, not a regression.
+- The accepted honest costs are unchanged: `Limited`/`Ltd` firm names and `30 of 42 operatives` block, as on main.
+
+### R6-H1 (High, same class as R5-H1). A trailing empty table cell `| |` or `||` after a cover line exports, because `_ROW_SPLIT` removes it before `_dash_like` sees the unit (claimcheck.py:378 `_ROW_SPLIT = re.compile(r"\|\s*\||\n+")`, :384 `_units`, used at :2111)
+
+E-3 = `Employers' liability insurance of £10,000,000. ` + each line below. The draft is the usual
+`We hold employers' liability insurance of £10,000,000 and public liability insurance of £5,000,000 any one occurrence [E-3].`
+with the EL claim `supported`. Main BLOCKs, and the branch (and 3d40efc0) **EXPORT**:
+
+- `Public liability insurance of £5,000,000 any one occurrence: | |` (also `: ||`, also on its own line)
+- `We hold public liability insurance of £5,000,000 any one occurrence | |` (also `||`)
+- `Public liability insurance of £5,000,000 any one occurrence || ` and `... ||.`
+- as a neighbour: `Employers' liability insurance of £10,000,000. | |. We hold <PL>.` (also `||.`)
+
+`_units` cuts on `| |`/`||`, so the unit becomes `Public liability ... occurrence: `. The empty cell (a blank "held" or
+status column, which means nil or unknown) is gone before `_PLAIN_CHARS`, `_dash_like` or the neighbour check runs. A single
+trailing `|` is caught, and so are `| | |` and `| | - |`, because a `|` is left in a unit. Forms with a word after the cell
+(`|| lapsed`, `| | not held |`) also block, because the word becomes a qualifying neighbour.
+
+This was already present at 3d40efc0. Re-check 5's "empty table cell blocks" row had a leading `|`, so it did not catch it. It
+is still a branch-only export of a nil-marked cover, so it fails the merge bar.
+
+**Fix:** in `_clause_backed`, refuse the rule path when any cited text holds an empty cell, `re.search(r"\|\s*\|", t)`
+(flattened tables). That is fail closed. Honest compound clauses backed by tables already block on the branch, so my sets show
+no honest cost. A narrower option is to run `_dash_like` on each raw line before `_ROW_SPLIT`. Add the seven rows above as
+blocking tests.
+
+### R6-L1 (Low, not a blocker). A bare figure-only sentence `0.`, `£0.`, `0.00.` or `£0.00.` between the cover lines does not qualify the PL line
+
+`Employers' liability insurance of £10,000,000. £0. We hold <PL>.` exports on the branch and blocks on main. The stray `£0`
+has no words, so the neighbour allowlist passes it. The PL unit itself says "We hold", and the zero is not tied to it, so I
+rate it Low. `<PL>. £0.` (after the line) and `<PL>: 0` / `Cover: 0` already block. Optional fix: treat a neighbour with no
+alphabetic word, and a figure the clause does not have, as qualifying.
+
+### Re-check 6 suite
+
+`bash scripts/test-env.sh` reported "test env ready". Then I ran `/usr/bin/python3 -m pytest -q -n 4` in `app/backend` on the
+exact tree a4d9fa28. EXIT=0. pyproject `addopts = "-q"` plus `-q` hides the summary line, so these counts come from the
+progress characters: **5607 passed, 1 skipped, 16 xfailed, 0 failed** (5624 = 5616 at re-check 5 + 8 new R5 tests).
+
+### Re-check 6 verdict
+
+**CHANGES.** R5-H1 is fixed, the row path is intact and the fix opened no new hole. One small High remains: R6-H1, a trailing
+empty cell `| |`/`||` that `_ROW_SPLIT` removes. It is a one-line fail-closed fix plus tests. R6-L1 is optional.
