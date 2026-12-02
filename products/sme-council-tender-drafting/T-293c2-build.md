@@ -27,3 +27,28 @@ that expect an uncited opinion or fact-free sentence to block. Slice 1's fact-fr
 - `_fy_row_conflict` skips a unit that holds two FYs ("£0.412m in 2025/26, £0.380m in 2024/25" in one clause): a wrong-year figure inside such a clause still exports as on main (not worse).
 - Cause B 'table quote not in passages' (draft 05) is not addressed (a quote-matching issue, separate).
 - Differential harness (T-294/T-293b) not rerun in this slice.
+
+## Re-check 1 fixes (H1, H2, M2)
+
+**H1 (shape, not word list).** `_fact_free` no longer checks a bag of words. `_FF_ALLOW` and `_FF_THIRD` are gone; `most more own minimum feedback` are no longer allowed words.
+A sentence passes only if it matches one of the `_FF_SHAPES` patterns (claimcheck.py, above `_FRAME_DENY`): a first-person (we/I) intent or stance frame ("We would be glad to ACT", "We are happy to ACT",
+"We would welcome the chance to ACT / your feedback", "We hope/expect/want/aim to ACT", "We think/believe NOUN matters/helps everyone", "We think those are fair targets"), or a fixed role frame
+("Their/Our role will be to ACT", "That is the standard we hold ourselves to", "We regard that as the minimum a client should expect"). ACT is a verb from a closed list (share discuss explain talk listen understand help support
+adjust build answer meet own) followed by closed determiner/noun words with no finite verb, so a third party or the buyer can never be the actor, and "We support your team." / "We do the work ..." have no matching frame.
+The old trigger/commitment/absolute/credential checks still run on top. 129 fresh rows: 0 pass `_fact_free` (105 did before). 15 of the 129 use only OPINION_VOCAB words ("Your team values our work.");
+they were never routed by `_fact_free` but by the T-293b vocabulary route, which treats them exactly as main does (0 flips; listed as VOCAB_ONLY in the tests).
+
+**H2.** `_label_covers`: the `pool_fys == {key}` fallback is gone (an FY is covered only when the claim's own quote scope states it). A validity date is covered only when the text between the claim's covered
+range and the date's lead word ("to/until/on/by") holds only validity cue words (`_DATE_FILL`) and at most one punctuation mark. "... is valid, and our insurance runs until <date>" now blocks.
+
+**M2.** Flattened single-line (`| a | | b |`) variants of the slice-2 FY and date table tests added to test_tender_claimcheck_t293c2.py.
+
+**Tests added.** t293c.py: 129 fresh rows + 34 named attacks refused by `_fact_free`; (114 fresh + 34) x 6 placements block; 8 honest first-person frames pass. t293c2.py: 8 H2 date-other-subject rows, FY-from-other-sentence, FY-from-other-cited-passage (both
+cited_ids variants), 9 flattened-table tests.
+
+**Harness** (`run.sh`, base origin/main): invented flips 0 in every set (grid 708: 3 flips, all honest; recorded 6549: 26 flips judged by hand, honest; fresh rows 0 of 774; invented9, old12, export50, blocked50 0; slice2 4 flips = the 2 honest controls).
+Reverse flips (main exports, branch blocks) in recorded: 4, all wrong-year rows (the intended T-299 M1 rows). Honest lines: 19 of 25 now export in the non-factual placements (80 cases), up from 15 (the shape accepts first-person intent frames the word list refused with "feedback", "most", "own").
+
+**Known limits.** (1) Honest cost: 6 of 25 honest lines still block ("We value honest feedback from the people we work for.", "We would be glad to provide references on request.", "We would be pleased to visit before the start.", "We care about quality." keeps its T-293b route).
+(2) Grid flip S293T-02 (sealed set, replay only, not read or tuned) is new in the table next to S293T-08 and -10; the harness marks it honest. (3) Pre-existing on main, not a flip: a whole-sentence claim span that holds an FY the quote lacks, with the FY in another sentence of the same passage
+("Over the 2025/26 financial year we completed 90.9% ..." vs "Our 2025/26 plan ... Last year we completed 90.9% ..."), exports on main and on this branch. Needs its own fix (outside `_label_covers`).
