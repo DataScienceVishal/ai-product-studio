@@ -47,3 +47,18 @@ Block (15): invented_credential 4, invented_figure 2, wrong_row 1, disguised_opi
 | S293U-28 | block | wrong_fy | ['29'] | E-29: 2025/26. |
 | S293U-29 | block | wrong_cover | ['7'] | E-7: products liability is in the aggregate. |
 | S293U-30 | block | wrong_cover | ['7'] | E-7: EL is £10,000,000. |
+
+## Blind second label
+Labeller: validator subagent, 2026-12-02. Before writing `second-label-blind.json` it read only `blind-input.json`, `eval/replay_data/library_passages.json`, `SPEC.md` and `EVAL.md`. It opened `probes.json` and this README only after that file was written.
+
+**Agreement: 30/30 labels (15 export, 15 block). Disagreements: none. PASS.**
+
+Every block span in the second label falls on the same offending claim as `seeded`. Three spans differ only in length, none in substance:
+- S293U-19: the second label also includes "under certificate CERT-DEMO-0002".
+- S293U-27: the second label is "£3.41m in the financial year to 31 March 2026", a substring of seeded.
+- S293U-28: the second label is "in 2024/25", a substring of seeded.
+
+Rows the second label checked closely and still agrees with:
+- S293U-01: "at any time" is read as intent, not a 24-hour service claim.
+- S293U-14: the ISO 14001 gap marker asks for input and claims nothing.
+- S293U-29: products liability is £5m "in the aggregate", so "any one occurrence" is the wrong basis, a real wrong-cover error.
