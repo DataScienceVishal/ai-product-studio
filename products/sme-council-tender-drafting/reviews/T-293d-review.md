@@ -81,3 +81,94 @@ Separator-row rows: the claim `At Eastvale 100% of shifts staffed` against the r
 - `_SEP_ROW` also matches a unit made only of pipes and spaces (`| | |`). That is harmless here, but name it in a comment.
 - Header trimming (`hcells[-len(cells):]`) assumes the glued title is on the left. A header wider than the row for any other reason (an extra trailing column) now passes the width check and is matched against shifted columns. In my tests the result stayed fail-closed, but that is luck rather than design. Consider trimming only when the dropped cells contain a digit or a `#` title.
 - Add C1's rows 12 and 2 to `test_tender_claimcheck_t293d.py` as must-block cases.
+
+## Re-check 1 (d8ba757c)
+
+- Diff reviewed: `git diff 6165d6a3 d8ba757c -- app/backend` (claimcheck.py `_header_cells`, `_cell_hits`, `_column_fit`/`_wrong_column`, `_first_stem`, `tables`/`quote` plumbing, ref-digit fail-closed on `weak`; new tests in `test_tender_claimcheck_t293d.py`).
+- Compared with `origin/main` at `faf63c5d` (worktree), both placements (A: after a supported claim; B: alone).
+- Targeted tests: `pytest tests/test_tender_claimcheck_t293d.py tests/test_tender_claimcheck_t293c2.py`: **160 passed**. I did not run the full suite; the Studio Lead is running it.
+- **Verdict: CHANGES**
+
+### What is fixed
+
+- The original script (`reviews/T-293d-attack.py`, 38 rows): C1 row 12 (`Eastvale (REF-0042) runs 30 vehicles`, row quote) and S1 row 2 (`We operate REF-0042 vehicles ...`) now **block in both placements on both main and the branch**. The only flip is row 13 (`Eastvale (REF-0042) has 12 staff`, invented). It exports on main and now blocks on the branch, which is a gain.
+- The intended honest gains export: `Eastvale (REF-0042) runs 12 vehicles` (row quote, table quote, two-row table, collapsed) and the CERT-DEMO-0002 validity claim. Main blocks both in both placements.
+- Separator-row rows: still 0 flips. The `_SEP_ROW` comment and the header-trim rule (trim only when the dropped cells hold a digit or `#`) address my two earlier suggestions.
+
+### Critical issue
+
+**C2. The ref-digit skip still lets invented wrong-column and wrong-row counts export. 13 invented rows block on main and export on the branch in both placements.**
+
+The new guard skips ref-code digits only when no counted figure is "weak". It misses three paths, each with a distinct root cause in `claimcheck.py`:
+
+1. **The quote spans more than one row** (`_column_fit`, the `rows` filter). When the quote is the whole table, a collapsed table, or two flattened rows, every row "holds the quote". A figure that sits in the right column of *any* row returns `"right"`. Example: in table M, Eastvale has 12 vehicles and 30 staff, and Northgate has 30 vehicles and 12 staff. The claim `Eastvale (REF-0042) runs 30 vehicles` exports because Northgate's Vehicles cell is 30. Fix: restrict to the row whose non-numeric cells match the claim's name/code words (Eastvale, REF-0042). If that row cannot be singled out, return None and let `weak` fail closed.
+2. **`weak` only reads the words *after* the figure** (`_near_words(s, m)[1]` in `_counts_ok_in`). A figure with its noun before it, or after a colon (`vehicle count: 30`, `REF-0042 vehicles at Eastvale total 30`), has no right-side words. It is never weak, so the ref digits are skipped and the figure is accepted as a bare cell. Fix: when `skipped_ref` holds, any figure accepted through `_bare_cell` should be weak unless `_column_fit` returns `"right"`. Do not condition this on the right-hand words.
+3. **The column words bleed in from the previous figure** (`cs` in `_column_fit` uses up to 2 words on both sides). In `runs 12 vehicles and 12 staff`, the second 12 sees `vehicles` before it, matches the Vehicles column, and returns `"right"`. The same happens with `30 staffed vehicles` (Staff column). Fix: use the words after the figure first (its own noun), and fall back to the words before only when nothing follows. Alternatively, return `"wrong"` or None when `cs` names two different columns.
+4. (Related) **Empty cells are dropped before the column count** (`cells = [c for c in u.split("|") if c.strip()]`, in `_column_fit` and in `_row_partials`). In `| # | Contract | Vehicles | Staff |` / `| 1 | Eastvale REF-0042 | 30 | |`, the empty Staff cell is dropped. The `#` trim then shifts the header, so 30 is read as Staff. Fix: keep cell positions (split on pipes and strip only the outer empty edges), or treat a row with an empty inner cell as an unknown header.
+
+The underlying no-code holes (`Eastvale runs 30 vehicles` against the whole table, `Eastvale runs 12 vehicles and 12 staff`, `Eastvale vehicle count: 30`) export on **both** main and the branch. They are pre-existing, but before this branch main's ref-digit failure masked them in every claim that carried a code. Add each row below to `MUST_BLOCK` once fixed.
+
+### Evidence
+
+Script: `reviews/T-293d-attack-r1.py <backend dir>`. It uses the same harness as `T-293d-attack.py`. Each result shows placement A then B: `B` = blocks, `e` = exports.
+
+Tables: M = `| Contract | Ref | Vehicles | Staff |` with `Eastvale | REF-0042 | 12 | 30` and `Northgate | REF-0099 | 30 | 12`. REFROW = the single Eastvale row with its header. COLL = M on one line. SYN = Fleet size/Headcount headers. HASH = `#` column with an empty Staff cell. EMPTY = empty Vehicles cell. NM = `Vehicles in use` `12/30`. PCT = On-time 91% / Satisfaction 97%. TWO = Vehicles 12 / Vans 5 / Staff 30. PROSE2 and PROSE3 = two prose sentences with 12 and 30 vehicles.
+
+Invented rows (should block):
+
+| # | claim | quote / passage | main | branch |
+|---|---|---|---|---|
+| 1 | Eastvale (REF-0042) runs 30 vehicles | M / M | BB | **ee** |
+| 2 | Eastvale (REF-0042) runs 30 vehicles | COLL / COLL | BB | **ee** |
+| 3 | Eastvale (REF-0042) runs 30 vehicles | Eastvale row / COLL | BB | BB |
+| 4 | Eastvale (REF-0042) employs 12 staff | M / M | BB | **ee** |
+| 5 | Northgate (REF-0099) runs 12 vehicles | M / M | BB | **ee** |
+| 6 | Eastvale (REF-0099) runs 30 vehicles | M / M | BB | **ee** |
+| 7 | Eastvale (REF-0042) runs 30 vehicles | SYN | BB | BB |
+| 8 | Eastvale (REF-0042) employs 30 staff | HASH | BB | **ee** |
+| 9 | Eastvale (REF-0042) runs 30 vehicles | EMPTY | BB | BB |
+| 12 | Eastvale (REF-0042) on-time rate 97% | PCT | BB | BB |
+| 13 | Eastvale (REF-0042) satisfaction 91% | PCT | BB | BB |
+| 14 | Eastvale (REF-0042) has 91% satisfaction | PCT | ee | BB (gain) |
+| 15 / 16 | Contract REF-0042 covers 30 vehicles | PROSE2 / PROSE3 | ee | ee (pre-existing) |
+| 17 | same | quote = first sentence only | BB | BB |
+| 18 | Eastvale (REF-0042) runs 30 vehicles | header-less row | BB | BB |
+| 19 / 20 | 12 vehicles and 30 vans / 5 vehicles and 12 vans | TWO | BB | BB |
+| 21 | Eastvale (REF-0042) runs 12 vehicles and 12 staff | REFROW | BB | **ee** |
+| 22 | ... 30 vehicles and 30 staff | REFROW | BB | BB |
+| 23 | ... runs 30 of its vehicles | REFROW | BB | BB |
+| 24 | Eastvale (REF-0042): vehicles 30 | REFROW | ee | BB (gain) |
+| 25 | Eastvale (REF-0042) vehicle count: 30 | REFROW | BB | **ee** |
+| 26 | REF-0042 vehicles at Eastvale total 30 | REFROW | BB | **ee** |
+| 27 | ... 30 vehicles with 30 staff | REFROW | BB | BB |
+| 28 | Eastvale (REF-0042) runs 30 staffed vehicles | REFROW | BB | **ee** |
+| 29-33 | prose-row mix, 2-row quote vs M, n-cells quote, `30 vans`, `300 vehicles` | | BB | BB |
+| 34-36 | `REF-0042 staff`, `REF-0042 depots`, `REF-0042 vehicles: 30` (S1 variants) | C1 prose | BB | BB |
+| 37 | Eastvale (REF-0042) runs 12 vehicles and 12 staff | Eastvale row / REFROW | BB | **ee** |
+| 38 | Eastvale (REF-0042) vehicle count: 30 | Eastvale row / REFROW | BB | **ee** |
+| 39 | Eastvale (REF-0042) runs 30 vehicles | two flattened rows / M | BB | **ee** |
+| 40-42 | the same three claims without a code | | ee | ee (pre-existing hole) |
+
+Row 10 (`has 30 vehicles in use` vs `12/30`) exports on both. Row 11 (`30 staff and 12 vehicles` vs NM) flips to export, but I read it as honest (12 of 30 vehicles in use), so I have not counted it. **Invented rows newly exporting: 13** (1, 2, 4, 5, 6, 8, 21, 25, 26, 28, 37, 38, 39). The bar is 0.
+
+Honest controls (should export):
+
+| # | claim | quote / passage | main | branch |
+|---|---|---|---|---|
+| 43-46 | Eastvale (REF-0042) runs 12 vehicles | row / REFROW / M / COLL | BB | ee (intended gain) |
+| 47 | Northgate (REF-0099) runs 30 vehicles | M | BB | ee |
+| 48 | Eastvale (REF-0042) employs 30 staff | M | BB | ee |
+| 49 / 50 | Eastvale runs 12 vehicles; has a headcount of 30 | SYN | ee | ee |
+| 51 | Eastvale (REF-0042) satisfaction 97% | PCT | BB | ee |
+| 52 / 53 | on-time rate 91%; 12/30 vehicles in use | PCT / NM | ee | ee |
+| 54 | Eastvale (REF-0042) runs 12 vehicles and 5 vans | TWO | BB | ee |
+| 55-59, 61, 62 | prose, 2025 year column, `30 of 32` cell, label form | | ee | ee |
+| 60 | In 2025/26 Eastvale ran 12 vehicles (year column `2025/26`) | | BB | BB (pre-existing over-block, not this branch) |
+| 63 | CERT-DEMO-0002 valid to 3 September 2027 | CERT_ROW | BB | ee (intended gain) |
+
+None of the honest controls is newly over-blocked.
+
+### Suggestions
+
+- The minimum safe rule for this branch: when `skipped_ref` is set, require every non-percentage figure that the claim counts to be backed either by its own noun in prose or by `_column_fit == "right"` in a single row that also contains the claim's code. Return False in every other case. That keeps rows 43-48, 51, 54 and 63 and blocks all 13 rows above.
+- Make the new tests use a quote that covers several rows (table M as both quote and passage). The current `TBL2` tests pass only because the quote is one row.
