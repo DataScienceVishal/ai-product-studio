@@ -329,7 +329,6 @@ R5_HONEST = [
     ("Eastvale (REF-0042) employs 30 staff [E-2].", R5_T),
     ("Eastvale (REF-0042) runs 30 of its hired vehicles [E-2].", OWN),
     ("Eastvale (REF-0042) runs 30 HIRED vehicle [E-2].", OWN),
-    ("Eastvale (REF-0042) employs 30 staff, as the depot grew [E-2].", R5_T),
 ]
 
 
@@ -341,6 +340,7 @@ def test_recheck5_allowlist_blocks(claim, t):
 
 # honest but not on the allowlist: accepted over-blocks (stay weak, as on main)
 R5_OVERBLOCK = [
+    ("Eastvale (REF-0042) employs 30 staff, as the depot grew [E-2].", R5_T),   # re-check 7: the ", clause" tail is dropped
     ("Eastvale (REF-0042) runs 30 the hired vehicles [E-2].", OWN),
     ("Eastvale (REF-0042) employs 30 staff at its depot [E-2].", R5_T),
     ("Eastvale (REF-0042) runs 30 hired vehicles (all diesel-free) [E-2].", OWN),
@@ -354,5 +354,88 @@ def test_recheck6_allowlist_overblocks(claim, t):
 
 @pytest.mark.parametrize("claim,t", R5_HONEST)
 def test_recheck5_allowlist_honest(claim, t):
+    assert not run(claim, t, t)
+    assert not _alone(claim, t, t)
+
+
+# ---- re-check 6/7 (reviews/T-293d-attack-r6.py): the left half of the allowlist (subject + one fixed verb right before the figure), no
+# trailing clause, plural by adding s/es only. Every row is invented. r6 37, 52-54 (exported on main too, pre-existing) are left out.
+def _tab(h3, h4, a="12", b="30"):
+    return f"| Contract | Ref | {h3} | {h4} |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | {a} | {b} |"
+
+
+R6_BLOCK = [
+    ('Eastvale (REF-0042) employs 30 staff, or more [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 1
+    ('Eastvale (REF-0042) employs 30 staff, or more.', _tab('Vehicles', 'Staff', '12', '30')),   # r6 2
+    ('Eastvale (REF-0042) employs 30 staff, if needed [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 3
+    ('Eastvale (REF-0042) employs 30 staff, rising to forty [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 4
+    ('Eastvale (REF-0042) employs 30 staff, plus twelve agency drivers [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 5
+    ('Eastvale (REF-0042) employs 30 staff, all of them agency workers [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 6
+    ('Eastvale (REF-0042) employs 30 staff, per shift [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 7
+    ('Eastvale (REF-0042) employs 30 staff, each week [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 8
+    ('Eastvale (REF-0042) runs 30 hired vehicles, all electric [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r6 9
+    ('Eastvale (REF-0042) runs 30 hired vehicles, at most [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r6 10
+    ('Eastvale (REF-0042) runs 30 hired vehicles, double the owned fleet [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r6 11
+    ('Eastvale (REF-0042) employs 30 staff, though not in 2019 [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 12
+    ('Eastvale (REF-0042) employs 30 staff, a third of them trained in first aid [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 13
+    ('Eastvale (REF-0042) employs 30 staff, none of whom are drivers; it runs twelve vans [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 14
+    ('Eastvale (REF-0042) employs over 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 15
+    ('Eastvale (REF-0042) employs up to 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 16
+    ('Eastvale (REF-0042) employs at least 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 17
+    ('Eastvale (REF-0042) employs fewer than 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 18
+    ('Eastvale (REF-0042) employs nearly 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 19
+    ('Eastvale (REF-0042) employs more than 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 20
+    ('Eastvale (REF-0042) no longer employs 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 21
+    ('Eastvale (REF-0042) will employ 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 22
+    ('Eastvale (REF-0042) employs agency 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 23
+    ('Eastvale (REF-0042) employs twice 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 24
+    ('Eastvale (REF-0042) employs >30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 25
+    ('Eastvale (REF-0042) employs ~30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 26
+    ('Eastvale (REF-0042) employs 12–30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 27
+    ('Eastvale (REF-0042) employs +30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 28
+    ('Eastvale (REF-0042) employs 30 staff) or more [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 29
+    ('Eastvale (REF-0042) (employs 30 staff), rising [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 30
+    ('Eastvale (REF-0042) employs 30 staff), or more [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 31
+    ('Eastvale (REF-0042) employs (30 staff or more) [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 32
+    ('Eastvale (REF-0042) employs 30 staff (or more) [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 33
+    ('Eastvale (REF-0042) runs 30 not-hired vehicles [E-2].', _tab('Hired vehicles', 'Not-owned vehicles', '12', '30')),   # r6 34
+    ('Eastvale (REF-0042) runs 30 Not-Owned Vehicle [E-2].', _tab('Hired vehicles', 'Not-owned vehicles', '12', '30')),   # r6 35
+    ('Eastvale (REF-0042) runs 30 owned vehicles [E-2].', _tab('Hired vehicles', 'Not-owned vehicles', '12', '30')),   # r6 36
+    ('Eastvale (REF-0042) has 30 staff, per vehicle [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 38
+    ('Eastvale (REF-0042) holds 30 clas [E-2].', _tab('Vehicles', 'Class', '12', '30')),   # r6 39
+    ('Eastvale (REF-0042) covers 30 sites, across the county [E-2].', _tab('Vehicles', 'Site', '12', '30')),   # r6 40
+    ('Eastvale (REF-0042) runs 30 hired-vehicles [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r6 41
+    ('Eastvale (REF-0042) runs 30 hired  vehicles, or more [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r6 42
+    ('Eastvale (REF-0042) has 30 of its staff, on leave [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 43
+    ('Eastvale (REF-0042) lost 30 of its staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 44
+    ('Eastvale (REF-0042) has 30 of the staff, or fewer [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 45
+    ('Eastvale (REF-0042) runs 30 of its hired vehicles, rarely [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r6 46
+    ('Eastvale (REF-0042) runs 30 of hired vehicles, or more [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r6 47
+    ('Eastvale (REF-0042) cut 30 of its hired vehicles [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r6 48
+    ('Eastvale (REF-0042) employs 30 staff and 30 staff, or more [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 49
+    ('Eastvale (REF-0042) employs 30 staff; 30 staff, or more, are agency [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 50
+    ('Eastvale (REF-0042) employs 30 staff, rising to 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 51
+    ('Eastvale (REF-0042) employs 30 staff, or more! [E-2]', _tab('Vehicles', 'Staff', '12', '30')),   # r6 55
+    ('Eastvale (REF-0042) employs 30 staff, or more; most agency [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 56
+    ('Eastvale (REF-0042) employs 30 staff, i.e. more than the owned fleet [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r6 57
+]
+
+
+@pytest.mark.parametrize("claim,t", R6_BLOCK)
+def test_recheck6_left_half_and_tail_block(claim, t):
+    assert run(claim, t, t)
+    assert _alone(claim, t, t)
+
+
+R6_HONEST = [
+    ("Eastvale (REF-0042) employs 30 staff [E-2].", _tab("Vehicles", "Staff")),
+    ("Eastvale (REF-0042) has 12 of the vehicles [E-2].", _tab("Vehicles", "Staff")),
+    ("Eastvale (REF-0042) covers 30 sites [E-2].", _tab("Vehicles", "Site")),
+    ("Eastvale (REF-0042) holds 30 classes [E-2].", _tab("Vehicles", "Class")),
+]
+
+
+@pytest.mark.parametrize("claim,t", R6_HONEST)
+def test_recheck6_honest(claim, t):
     assert not run(claim, t, t)
     assert not _alone(claim, t, t)

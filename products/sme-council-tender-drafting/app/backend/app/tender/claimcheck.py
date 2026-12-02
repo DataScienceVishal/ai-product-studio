@@ -1064,21 +1064,33 @@ def _pcells(u: str) -> list[str]:
     return parts
 
 
+def _header_word(w: str) -> str:
+    """One header word as a pattern: the word, or with "s"/"es" added; a word ending in a single "s" may lose it only when
+    more than 3 letters remain ("Vehicles" -> "vehicle", never "Class" -> "clas")."""
+    alts = [re.escape(w), re.escape(w + "s"), re.escape(w + "es")]
+    if len(w) > 4 and w[-1] in "sS" and w[-2] not in "sS" and w[:-1].isalpha():
+        alts.append(re.escape(w[:-1]))
+    return "(?:" + "|".join(alts) + ")"
+
+
+_LEAD_FRAME = re.compile(r"(?:\)|\b[A-Z][\w-]*)\s(?:employs|runs|operates|has|covers|holds)\s\Z")
+
+
 def _header_phrase(h: str) -> re.Pattern | None:
-    """T-293d re-check 6: the exact-header allowlist. The text right after a figure must be, word for word, the column header's full
-    text (case-insensitive; a plural 's' may differ; single spaces; hyphens as in the header), optionally led by "of" / "of its" /
-    "of the", and followed only by the end of the sentence (".", ")", the end) or ", " and a clause with no further figure. No
-    stemming and no stop-word removal: a header of "Not-owned vehicles", "Once-hired vehicles" or "Staff per vehicle" is matched whole."""
+    """T-293d re-check 6/7: the right half of the exact-header allowlist. The text right after a figure must be, word for word, the
+    column header's full text (case-insensitive; plural by adding s/es, see `_header_word`; single spaces; hyphens as in the header),
+    optionally led by "of" / "of its" / "of the", and followed only by an optional ")" and the end of the sentence (".", the end).
+    No stemming, no stop-word removal, no trailing clause."""
     words = h.split()
     if not words:
         return None
-    parts = [re.escape(w[:-1] if len(w) > 3 and w[-1] in "sS" else w) + ("[sS]?" if w[-1:].isalpha() else "") for w in words]
-    return re.compile(r"\s+(?:of\s+(?:its\s+|the\s+)?)?" + r"\s".join(parts) + r"(?![\w-])"
-                      r"(?:\)?\s*(?:\.(?=\s|$)|$)|\)?,\s+[^\d|\[\]]*?(?:[.;!?](?=\s|$)|$))", re.I)
+    return re.compile(r"\s+(?:of\s+(?:its\s+|the\s+)?)?" + r"\s".join(_header_word(w) for w in words) + r"(?![\w-])"
+                      r"\)?\s*(?:\.(?=\s|$)|$)", re.I)
 
 
 def _raw_after_ok(m: re.Match, raw: str, phrase: re.Pattern) -> bool:
-    """Every standalone raw occurrence of the figure (not inside a reference code) is followed by exactly the header phrase."""
+    """Every standalone raw occurrence of the figure (not inside a reference code) is preceded by the subject (")" or a capitalised name)
+    and one fixed verb, and followed by exactly the header phrase. Comparators, negation, tense, modifiers and symbols before the figure: not backed."""
     codes = [x.span() for x in _REF_CODE.finditer(raw)]
     pct = r"\s*%" if m.group(3) else ""
     seen = False
@@ -1086,7 +1098,7 @@ def _raw_after_ok(m: re.Match, raw: str, phrase: re.Pattern) -> bool:
         if any(a <= x.start() < b for a, b in codes):
             continue
         seen = True
-        if not phrase.match(raw, x.end()):
+        if not _LEAD_FRAME.search(raw[:x.start()]) or not phrase.match(raw, x.end()):
             return False
     return seen
 
