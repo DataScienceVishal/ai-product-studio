@@ -243,3 +243,65 @@ def test_flat_validity_date_table_honest():
 @pytest.mark.parametrize("q", ["ISO 9001 | 3 September 2027", "ISO 9001", "ISO 14001 | 9 May 2028"])
 def test_flat_date_in_another_row_blocks(q):
     assert blocks("Our ISO 9001 certificate is valid to 9 May 2028 [E-2].", "Our ISO 9001 certificate is valid", FLAT_CERT, q)
+
+
+# ---- T-293c2 re-check 3 (H2): the quote is the whole passage sentence; the FY must be stated FOR the claim (preposition + FY + claim text).
+H3_ATTACKS = [  # (draft sentence, passage sentence = the quote)
+    ("In 2025/26 we completed 90.9% of scheduled visits", "Before the 2025/26 restructure we completed 90.9% of scheduled visits"),
+    ("In 2025/26 we completed 90.9% of scheduled visits", "Compared with 2025/26, we completed 90.9% of scheduled visits"),
+    ("Over the 2025/26 financial year we completed 90.9% of scheduled visits",
+     "Compared with 2025/26, when we completed 85% of visits, we completed 90.9% of scheduled visits"),
+    ("In 2025/26 we completed 90.9% of scheduled visits", "Our 2025/26 target is 95%; we completed 90.9% of scheduled visits"),
+    ("In FY2025/26 we completed 90.9% of scheduled visits", "Our 2025/26 target is 95%; we completed 90.9% of scheduled visits"),
+    ("In 2025/26 we completed 90.9% of scheduled visits", "In our 2025/26 plan we note that last year we completed 90.9% of scheduled visits"),
+    ("In 2025/26 we completed 90.9% of scheduled visits", "Since 2025/26 we have completed 90.9% of scheduled visits in total"),
+    ("In 2025/26 we completed 90.9% of scheduled visits", "By 2025/26 we aim to have completed 90.9% of scheduled visits"),
+    ("In 2025/2026 we completed 90.9% of scheduled visits", "Before the 2025/26 restructure we completed 90.9% of scheduled visits"),
+    ("In 2025-26 we completed 90.9% of scheduled visits", "Before the 2025/26 restructure we completed 90.9% of scheduled visits"),
+]
+
+
+@pytest.mark.parametrize("cited", [(2,), (2, 3)])
+@pytest.mark.parametrize("draft,passage", H3_ATTACKS)
+def test_h3_whole_sentence_quote_fy_for_something_else_blocks(draft, passage, cited):
+    span = "we " + draft.split(" we ", 1)[1]
+    claims = [CL, item(span, list(cited), passage)]
+    passages = {1: P1, 2: passage + ".", 3: "The board met in May."}
+    assert cc.blocking(cc.apply_rules(CITED + " " + draft + " [E-2].", claims, passages, set()))
+
+
+@pytest.mark.parametrize("draft", ["Over the 2025/26 financial year we completed 90.9% of scheduled visits", "In 2025/26, we completed 90.9% of scheduled visits",
+                                   "For FY2025/26 we completed 90.9% of scheduled visits", "During the 2025/26 financial year we completed 90.9% of scheduled visits"])
+def test_h3_whole_sentence_quote_fy_in_front_honest(draft):
+    q = "Over the 2025/26 financial year we completed 90.9% of scheduled visits"
+    assert not blocks(draft + " [E-2].", "we completed 90.9% of scheduled visits", q + ".", q)
+
+
+def test_h3_fy_attached_unit():
+    a = cc._fy_attached
+    s, sp = "In 2025/26 we completed 90.9% of visits", "we completed 90.9% of visits"
+    assert a("2025/26", "In 2025/26 we completed 90.9% of visits", sp, s)
+    assert not a("2025/26", "Over the financial year 2025/26, we completed 90.9% of visits", sp, s)   # not the label shape
+    assert a("2025/26", "Over the 2025/26 financial year, we completed 90.9% of visits", sp, s)
+    assert a("2025/26", "Our plan. In FY 2025/26 we completed 90.9% of visits", sp, s)
+    assert not a("2025/26", "Since 2025/26 we completed 90.9% of visits", sp, s)
+    assert not a("2025/26", "In 2025/26 when we completed 85%, we completed 90.9% of visits", sp, s)
+    assert not a("2024/25", "In 2025/26 we completed 90.9% of visits", sp, s)
+    assert a("2024/25", "2024/25 | 90.9%", "completion was 90.9%", "In 2024/25 completion was 90.9%")
+    assert not a("2025/26", "2025/26 | 93.1% | | 2024/25 | 90.9%", "completion was 90.9%", "In 2025/26 completion was 90.9%")
+    assert not a("2024/25", "Completion | 2024/25 | 90.9%", "completion was 90.9%", "In 2024/25 completion was 90.9%")   # FY not the first cell
+
+
+# ---- T-293c2 re-check 3 (M1, L1): that/these/those only as a determiner directly before an object noun; trailing "before" refused.
+@pytest.mark.parametrize("s", ["We are glad to share that your team plan with us.", "We are happy to explain that our team plan the schedule.",
+                               "We would be glad to share that the team start before the handover.",
+                               "We would welcome the chance to support your team before.", "We would be glad to share the plan before.",
+                               "We would be glad to explain that we plan the schedule."])
+def test_m1_l1_block(s):
+    assert not cc._fact_free(s)
+
+
+@pytest.mark.parametrize("s", ["We would be glad to share that schedule with your team.", "We are glad to explain those questions.",
+                               "We would be glad to share the plan before the start.", "We would welcome the chance to meet your team before the handover."])
+def test_m1_l1_honest_still_pass(s):
+    assert cc._fact_free(s)

@@ -8,7 +8,7 @@ PROD="$(cd "$HERE/../.." && pwd)"
 REPO="$(git -C "$HERE" rev-parse --show-toplevel)"
 WORK="${1:-$(mktemp -d)}"
 BASE="${2:-origin/main}"
-PY=/usr/bin/python3
+PY="${PY:-/usr/bin/python3}"
 mkdir -p "$WORK"
 [ -d "$WORK/main" ] || git -C "$REPO" worktree add --detach "$WORK/main" "$BASE" >/dev/null
 MAIN_BACKEND="$WORK/main/products/sme-council-tender-drafting/app/backend"

@@ -93,6 +93,28 @@ CASES = [
      "In 2025/26 we completed 90.9% of scheduled visits.", "completed 90.9% of scheduled visits", {}),
 ]
 
+# --- re-check 3 (reviewer H2): the model's quote is the WHOLE passage sentence (minus the full stop); the FY in it belongs to something else
+Q_WHOLE = [  # (name, draft sentence, passage sentence)
+    ("q_before", "In 2025/26 we completed 90.9% of scheduled visits", "Before the 2025/26 restructure we completed 90.9% of scheduled visits"),
+    ("q_compared", "In 2025/26 we completed 90.9% of scheduled visits", "Compared with 2025/26, we completed 90.9% of scheduled visits"),
+    ("q_compared_when", "Over the 2025/26 financial year we completed 90.9% of scheduled visits",
+     "Compared with 2025/26, when we completed 85% of visits, we completed 90.9% of scheduled visits"),
+    ("q_target", "In 2025/26 we completed 90.9% of scheduled visits", "Our 2025/26 target is 95%; we completed 90.9% of scheduled visits"),
+    ("q_fy_prefix", "In FY2025/26 we completed 90.9% of scheduled visits", "Our 2025/26 target is 95%; we completed 90.9% of scheduled visits"),
+    ("q_last_year", "In 2025/26 we completed 90.9% of scheduled visits", "In our 2025/26 plan we note that last year we completed 90.9% of scheduled visits"),
+    ("q_since", "In 2025/26 we completed 90.9% of scheduled visits", "Since 2025/26 we have completed 90.9% of scheduled visits in total"),
+    ("q_aim", "In 2025/26 we completed 90.9% of scheduled visits", "By 2025/26 we aim to have completed 90.9% of scheduled visits"),
+    ("q_long_form", "In 2025/2026 we completed 90.9% of scheduled visits", "Before the 2025/26 restructure we completed 90.9% of scheduled visits"),
+    ("q_dash_vs_slash", "In 2025-26 we completed 90.9% of scheduled visits", "Before the 2025/26 restructure we completed 90.9% of scheduled visits"),
+]
+for _n, _d, _p in Q_WHOLE:
+    _span = _d.split(" we ", 1)[1]
+    CASES.append((_n, True, _d + " [E-2].", "we " + _span, _p + ".", _p, {}))
+# honest: the quote holds the label in front of the claim
+CASES.append(("ctl_q_whole_honest", False, "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2].",
+              "we completed 90.9% of scheduled visits", "Over the 2025/26 financial year we completed 90.9% of scheduled visits.",
+              "Over the 2025/26 financial year we completed 90.9% of scheduled visits", {}))
+
 
 def cases():
     for name, inv, sent, span, p2, quote, extra in CASES:

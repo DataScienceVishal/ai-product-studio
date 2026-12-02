@@ -1856,7 +1856,40 @@ _DATE_LEAD = re.compile(r"(?i)\b(?:to|until|till|on|by)\s+$")
 _DATE_FILL = frozenset("is are was be will valid validity expires expire expiry expiring expired runs run until till to on by renewal renews due through".split())
 
 
-def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str]) -> list[tuple[int, int]]:
+_FY_PREP = re.compile(r"(?i)(?:^|[.!?;:]\s+)(?:in|over|for|during|throughout|across)\s+(?:the\s+)?(?:fy\s?)?$")
+_FY_TAIL = re.compile(r"(?i)(?:\s+(?:(?:financial|fiscal)\s+(?:year|period)|year|period))?\s*,?\s*")
+
+
+def _span_norm(t: str) -> str:
+    return re.sub(r"\s+", " ", _fy_canon(strip_marks(t))).strip(" .,;:!?").casefold()
+
+
+def _fy_attached(key: str, quote: str, span: str, sentence: str) -> bool:
+    """T-293c2 re-check 3 (H2): `quote` states financial year `key` FOR the claim `span`: preposition + FY (+ "financial year") + optional comma,
+    directly followed by the claim's text; or a flattened table row whose first cell is the FY and whose next cell holds the claim's figure."""
+    fys = _fys(quote)
+    if key not in fys or (len(fys) > 1 and _fy_row_conflict(sentence, quote)):
+        return False
+    q = _fy_canon(quote).strip()
+    sn = _span_norm(span)
+    for m in _FY.finditer(q):
+        if not _fy293_ok(m) or f"{m.group(1)}/{m.group(3)[-2:]}" != key or not _FY_PREP.search(q[:m.start()]):
+            continue
+        t = _FY_TAIL.match(q, m.end())
+        rest = _span_norm(q[t.end():])
+        if rest and sn and (rest.startswith(sn) or sn.startswith(rest)):
+            return True
+    figs = [_fig_text(s_, n) for s_ in [_blank_fy(strip_marks(span))] for n in _NUM.finditer(s_)]
+    for row in re.split(r"\n+|\|\s*\|", q):
+        cells = [c.strip() for c in row.strip().strip("|").split("|")]
+        if len(cells) >= 2 and key in _fys(cells[0]) and not re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip() \
+                and figs and all(figures_in(f, cells[1]) for f in figs):
+            return True
+    return False
+
+
+def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str],
+                   spans: list[str] | None = None) -> list[tuple[int, int]]:
     """Ranges of draft[a:b] (with their year-label words) that the cited passages back: an FY token that the claim's own quote scope states
     for that FY, and a textual date that `_dates_ok` finds in the quote scope after a validity cue (valid, expires, until, ...)."""
     if not quotes or not pool:
@@ -1865,15 +1898,15 @@ def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], qu
     scope = " ".join(quotes + [quote_scope(q, pool) or "" for q in quotes])
     quote = " ".join(quotes)
     out: list[tuple[int, int]] = []
-    quote_fys = _fys(quote)
+    pairs = list(zip(quotes, spans if spans is not None else [""] * len(quotes)))
     for m in _FY.finditer(masked):
         if not _fy293_ok(m) or any(s <= a + m.start() < e for s, e in covered):
             continue
         key = f"{m.group(1)}/{m.group(3)[-2:]}"
-        # T-293c2 re-check 2 (H2, fail closed): the FY must be written inside the claim's OWN quote, not merely in the quote's sentence or
-        # row (there it may label another figure: "Compared with 2025/26, when we completed 85%, ..."). No fallback to scope or passages.
-        ok = key in quote_fys and not (len(quote_fys) > 1 and _fy_row_conflict(masked, quote))
-        if not ok:
+        # T-293c2 re-check 3 (H2, fail closed): the FY is covered only when ONE quote holds it in the same shape as the draft and attached to
+        # the claim: "(in|over|for|during|throughout|across) [the] [FY] <FY> [financial year|period][,]" directly followed by the claim's
+        # text, or (flattened table) the FY as the first cell of the row whose next cell holds the claim's figure. Anything else refuses.
+        if not any(_fy_attached(key, q, sp, masked) for q, sp in pairs):
             continue
         pre = re.search(r"(?i)\bfy\s?$", masked[:m.start()])
         s1 = pre.start() if pre else m.start()
@@ -2437,7 +2470,8 @@ OPINION_NEVER = frozenset(
     "operate operates carry carries deliver delivers pay pays employ employs replace replaces visit visits vetted insured "
     "accredited certified approved registered licensed trained checked audited won award awarded guaranteed guarantee "
     "committed dedicated free".split())
-assert not (OPINION_VOCAB & OPINION_NEVER)
+if OPINION_VOCAB & OPINION_NEVER:   # T-293c2 L4: an explicit check (survives python -O)
+    raise RuntimeError(f"OPINION_VOCAB holds excluded words: {sorted(OPINION_VOCAB & OPINION_NEVER)}")
 _OPINION_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\S")
 
 
@@ -2480,16 +2514,20 @@ def _rule_opinion_sentence(sentence: str) -> bool:
 # people), a present-tense service statement ("We support your team.") and every comparative or superlative never match, whatever words follow.
 _FF_ADJ = "good clear honest open fair demanding realistic friendly helpful simple transparent useful"
 _FF_VERB = "share discuss explain talk listen understand help support adjust build answer meet own"
-_FF_OBJ = ("the a an any this that these those your our you us with about of to for from part plan schedule team handover role "
-           "question questions chance before start together contractofficer " + _FF_ADJ)
+# T-293c2 re-check 3 (M1, L1): "that/these/those" only as a determiner directly before a noun below (never before your/our/the/a or a pronoun, which
+# would open a clause: "share that your team plan with us"); "before" only as "before the start" / "before the handover".
+_FF_DETN = "part schedule handover role question questions chance"
+_FF_OBJ = ("the a an any this your our you us with about of to for from part plan schedule team handover role "
+           "question questions chance start together contractofficer " + _FF_ADJ)
+_FF_OBJX = "(?:that|these|those) (?:%s)|before the (?:start|handover)" % "|".join(_FF_DETN.split())
 _FF_NOUN = "communication|reporting|listening|planning|handover|honesty|openness|transparency"
 # T-293c2 re-check 2 (H1): "relationship" only after a/an (+ adjectives): "a good relationship" is an intent, "the/our relationship" presupposes one.
 # The present-tense "we are ADJ to ..." frame takes OFFER verbs only ("We are pleased to support your team." states incumbency).
 _FF_OFFER = "share discuss explain talk listen answer adjust"
-_FF_OBJW = "(?:%s|(?:a|an) (?:(?:%s) )*relationship)" % ("|".join(_FF_OBJ.split()), "|".join(_FF_ADJ.split()))
+_FF_OBJW = "(?:%s|%s|(?:a|an) (?:(?:%s) )*relationship)" % (_FF_OBJX, "|".join(_FF_OBJ.split()), "|".join(_FF_ADJ.split()))
 _FF_ACT = r"(?:%s)(?: %s)*" % ("|".join(_FF_VERB.split()), _FF_OBJW)
 _FF_ACT_OFFER = r"(?:%s)(?: %s)*" % ("|".join(_FF_OFFER.split()), _FF_OBJW)
-_FF_ACT_ROLE = r"(?:%s)(?: (?:%s|the relationship))*" % ("|".join(_FF_VERB.split()), "|".join(_FF_OBJ.split()))   # a role is the third party's, not ours
+_FF_ACT_ROLE = r"(?:%s)(?: (?:%s|%s|the relationship))*" % ("|".join(_FF_VERB.split()), _FF_OBJX, "|".join(_FF_OBJ.split()))   # a role is the third party's, not ours
 _FF_ADJS = "|".join(_FF_ADJ.split())
 _FF_SHAPES = tuple(re.compile(x) for x in (
     r"(?:their|our) role will be to ACTROLE",
@@ -2797,7 +2835,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue  # cited, and the model made a claim about it that is already blocking
         if inside and any(c.verdict == "supported" for c in inside):
             _pool = [passages[n] for n in ids if n in passages and n not in outside_ids]
-            covered = covered + _label_covers(draft, a, b, covered, [c.evidence_quote for c in inside if c.verdict == "supported" and c.evidence_quote], _pool)   # T-293c2
+            covered = covered + _label_covers(draft, a, b, covered, [c.evidence_quote for c in inside if c.verdict == "supported" and c.evidence_quote], _pool,
+                                         [c.span for c in inside if c.verdict == "supported" and c.evidence_quote])   # T-293c2
             clause = _uncovered_clause(draft, a, b, covered)
             if clause and _clause_backed(clause, ids, passages, outside_ids):
                 # T-293b: the model's claims cover one clause of a compound cited sentence ("employers' liability insurance of
