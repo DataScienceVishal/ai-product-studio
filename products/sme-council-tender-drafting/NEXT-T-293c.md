@@ -43,3 +43,7 @@ NEXT (builder, then reviewer re-check 3; same convergence rule: narrow, do not a
 3. L3 stale comment at claimcheck.py ~2473; check re-check 1 follow-ups 1-4 (L4).
 4. Harness 0 invented flips in all sets, full suite exit 0 on exact tree, re-check 3, merge on PASS, then blind set T-293u + live v2 (T8 ~$0.09).
 L1 (VOCAB_ONLY third-party rows export on main in p3/p5) and L2 (date of another item in same passage sentence) are pre-existing: board T-301.
+
+## State (run 3e09, 2026-12-02): re-check 2 CHANGES fixed, ready for re-check 3
+H1: `we are ADJ to ...` takes offer verbs only (share discuss explain talk listen answer adjust); `on` and bare `relationship` dropped from the object list; "relationship" only after a/an (+adjectives), and "the relationship" only in the role frame ("Their role will be to own the relationship ..."). H2: an FY label is covered only when the FY is written inside the claim's own quote (fail closed; honest cost: FY only in the quote's sentence blocks). L3/L4: stale comments fixed (allowlist note, `opinion_cands`, `unc_ops`); tests updated (FRESH count 149; FY tests split into quote-has-FY honest / FY-only-in-sentence blocks). Not changed: `sys.path.insert` in t293c2 test (needed for eval import), import-time asserts (module-level invariants).
+Harness (`/tmp/h3e09a`): 0 invented flips in every set (grid, recorded, export50, blocked50, invented9, old12, all fresh incl. recheck2_act_slot 120 cases, slice2). Honest set: 20/24 distinct rows export in some placement (main 1/24; before this fix 21/25 as counted by the builder).
