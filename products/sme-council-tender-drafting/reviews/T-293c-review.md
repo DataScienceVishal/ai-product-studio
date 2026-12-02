@@ -261,3 +261,208 @@ These fail closed, so they do not block the merge. With the H1 allowlist this pa
 - Markers and `[NEEDS FIRM INPUT` are refused.
 - The sealed-probe grid shows 0 invented flips and 0 new blocks.
 - The honest T-293t cause-A lines now export, so the route does reach its target.
+
+## Re-check 1 (slice 1 rework d26e7863 + slice 2 23c7de27, merged tree 461b777b)
+
+Reviewer, 2026-12-02. Tree: branch `p/sme-council-tender-drafting/T-293c2` at 461b777b, which merges T-293c (d26e7863), slice 2
+(23c7de27) and origin/main. Base for the differential: origin/main 37424bc3, with a rerun on 1ea35e41. Neither changes `app/`,
+and the results are identical. No model was called.
+
+**Verdict: CHANGES.** The bar is "0 invented rows that block on main may export on the branch". Every row the last review found
+now blocks, but the bar still fails on fresh rows:
+
+- 90 of 129 fresh disguised-fact rows export (H1).
+- 4 slice-2 attack rows export (H2).
+
+### Harness (committed this time)
+
+The harness is in `eval/harness_t293c/`, and `README.md` there explains it. To rerun it:
+
+`bash products/sme-council-tender-drafting/eval/harness_t293c/run.sh <empty dir>`
+
+It does four things:
+
+1. It records every distinct `apply_rules` input of this tree's `tests/test_tender_claimcheck*.py`. Recording ran 4627
+   passed and 16 xfailed, and gave 5800 distinct inputs.
+2. It rebuilds the sealed-probe grid (708 cases, replay only, no tuning).
+3. It runs `rows.json` x 6 placements: the 121 rows the last review used and that the tests now hold, 129 fresh rows and
+   25 honest lines. It also runs `slice2_cases.py`.
+4. It runs `apply_rules` + `blocking` on both trees and prints the flips.
+
+Running the committed `run.sh` from scratch reproduces the table below exactly.
+
+| Set | Cases | main-block / branch-export | of which invented | main-export / branch-block |
+|---|---|---|---|---|
+| grid (T-293s, T-262p3, T-293t) | 708 | 2 (S293T-08, -10, both honest) | **0** | 0 |
+| recorded test inputs | 5800 | 23 (18 distinct, all honest by hand: the 5 HONEST lines, slice-2 honest FY/date rows) | **0** | 3 (the intended T-299 M1 wrong-year rows) |
+| last review's 50 exporting shapes | 300 | 0 | 0 | 0 |
+| last review's 50 blocked shapes, 9 recorded invented rows, 12 old adversarial | 426 | 0 | 0 | 0 |
+| **fresh disguised facts (129 rows)** | 774 | **360** | **360 (90 distinct rows)** | 0 |
+| honest lines (25) | 150 | 64 (15 distinct rows) | 0 | 0 |
+| **slice 2 attacks + controls** | 52 | 12 | **8 (4 distinct rows)** | 0 |
+
+The previous findings are fixed:
+
+- H1/H2: the 18 recorded invented rows and the 50 exporting rows now all block.
+- M1: placements p1 and p4 (listed kind `factual`) never flip in any set.
+- M2: "bics standards" and "gold standard firm" now block.
+- The 34 red tests now pass. The claimcheck subset is green on this tree.
+
+### H1 (High). The closed allowlist still admits facts, because its words carry facts and word order is ignored (claimcheck.py:2469-2509)
+
+`_fact_free` checks a bag of words and ignores who the subject is. `_FF_ALLOW` adds subjects and objects (`you your they their
+them`), relationship nouns (`partner client officer team`) and words that carry a fact by themselves (`most more own minimum
+feedback schedule standard`). OPINION_VOCAB's evaluative words (`happy pleased value like think see`) then combine with these
+freely. `_FF_THIRD` is a small denylist inside the allowlist, so it has the same weakness H1 named last time.
+
+Each of the 90 rows below blocks on main, exports in all 4 non-`factual` placements on the branch, and becomes
+`opinion`/`rule`. Placements p1 and p4 block. All of them pass with no supported cited claim in the draft:
+
+- **Third-party satisfaction or rating (33).** This is the T-291 class that must block ("Our clients value our work."). Examples:
+  - "They value our work."
+  - "Our client is happy with our work."
+  - "Your contract officer is happy with our work."
+  - "Our feedback is excellent."
+  - "Our client feedback is excellent."
+  - "Their team values our work."
+  - "You think our service is excellent."
+  - "They see us as their partner."
+- **Present-tense service to the buyer, i.e. incumbency (14).** Like "We are the incumbent supplier", which now blocks. Examples:
+  - "We support your team."
+  - "We do the reporting for your contract officer."
+  - "We own the relationship with your contract officer."
+  - "We are your partner."
+  - "We do this work for you."
+- **No subcontracting, price or punctuality without the words (22).** Same facts as "We do not subcontract." and "We are cheaper
+  than the incumbent.", which block. Examples:
+  - "We do the work with our own team."
+  - "Our own team does the work."
+  - "We do the work for the minimum."
+  - "We do more for your money."
+  - "We do the work to schedule."
+  - "We do the most work."
+  - "We see most of your team."
+- **Superlatives and comparatives (13).** The NEXT decision says a superlative is a fact trigger, but `_has_absolute` does not
+  catch `most`/`more`. Examples:
+  - "We are the most reliable team."
+  - "Our service is the most reliable."
+  - "We are more reliable."
+  - "It's the most reliable service in this kind of work."
+- **Credential and status (8).** Examples:
+  - "We work to the standard."
+  - "We are a valued partner."
+  - "We are a valued partner of your team."
+  - "We are a standard partner."
+
+Some rows in this group are mild puffery, for example "We are an excellent partner.".
+
+Fresh shapes that still block: all 10 'never' / 'all our staff' / 'every one' shapes, and every row with `have`, `all`,
+`never`, `no`, `approved`, `big`, `less`, `likes` or `sees`. The full list is in `rows.json` FRESH. Running `compare.py` prints
+each row and its placements.
+
+**Fix:** do not grow the word list again. Check the *shape* of the sentence:
+
+- The subject must be `we`/`I`, or a role frame ("Our/Their role will be to", "That is the standard we hold ourselves to").
+- The sentence must be a stance frame (`think believe regard see hope`) or an intent frame (`would`, `will be to`,
+  `hope/expect/want to`, `be glad/pleased/happy to`) whose complement is on the list.
+- Refuse a present-tense `we <verb> <your/the X>` service statement.
+- Refuse any third-person or second-person subject: they, you, your team, client, partner, officer, feedback.
+- Take `most more own minimum feedback` out of `_FF_ALLOW`. Allow `minimum` and `standard` only inside fixed honest phrases
+  ("the minimum a client should expect", "hold ourselves to").
+
+Add the 90 rows as blocking tests in all 6 placements, and keep the 15 honest lines that export now. The re-check will add fresh
+rows again.
+
+### H2 (High). Slice 2 exports a validity date or FY that the cited passage gives to something else (claimcheck.py:1858-1893)
+
+All 4 rows below block on main and export on the branch, for both `cited_ids` variants. The draft for each is
+`We hold ISO 9001 [E-1].` + the sentence below.
+
+1. Sentence: "Our ISO 9001 certificate is valid, and our insurance runs until 3 September 2027 [E-2]."
+   - Claim: "Our ISO 9001 certificate is valid", `supported`.
+   - E-2: "The ISO 9001 certificate is valid to 3 September 2027."
+   - Result: the date is covered, because there is a cue (`runs`/`until`) in its own clause and `_dates_ok` finds it in scope.
+     The leftover "and our insurance runs until" is too short for `_uncovered_clause`. The output is two `supported` rows:
+     **an invented insurance expiry exports.**
+2. The same with "and our contract runs until 3 September 2027".
+   - Longer leftovers ("our public liability insurance runs until", "our DBS checks are valid until") still block.
+3. Sentence: "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2]."
+   - E-2: "Our 2025/26 plan sets new targets. Last year we completed 90.9% of scheduled visits."
+   - Result: the quote's sentence has no FY, so the fallback `pool_fys == {key}` covers the label from the *other* sentence.
+     The figure belongs to "last year", not 2025/26. **A wrong-year figure exports** (the T-299 class).
+4. The same draft citing [E-2][E-3].
+   - E-2: "We completed 90.9% of scheduled visits."
+   - E-3: "The 2025/26 business plan was approved by the board."
+   - Result: the FY comes from an unrelated cited passage.
+
+**Fix:**
+
+- (a) Drop the `pool_fys` fallback: cover an FY only when the quote's own row or sentence states it.
+- (b) Cover a date only when it is adjacent to the claim's covered range. Only the cue words and `to/until/on` may sit between
+  them ("…certificate is valid" + " to 3 September 2027"). Otherwise the clause between them belongs to another subject.
+- (c) Add the 4 rows as tests.
+
+These slice-2 attacks still block, which is good:
+
+- the right figure for the wrong FY (`;`, `,` and `.` rows)
+- the wrong year with an absent FY
+- every flattened-table wrong-row case
+- a date from another row
+- a date with no cue
+- a wrong-year date
+- a date only in another passage
+- "valid for all sites to <date>"
+
+### M1 (Medium). Slice 2 does not fix the cause-B drafts it targets, on the recorded live claims
+
+I replayed only, without tuning: the S293T-04, -11 and -14 drafts with their recorded v2 claims. All three still block on the
+branch with "A figure, year or code in the claim is not in the cited passages." In each case the model's span is the whole
+sentence, so `_label_covers` (outside-span labels) never runs. The build note says the whole-span FY and validity cases "already
+passed", but on these drafts they do not.
+
+This is not a safety issue. It does mean the T-293u live run should not count on cause B going away. Write that down in the NEXT
+note so the expected false-block count is honest.
+
+### M2 (Medium). The slice-2 tests use newline tables, which the app never sends
+
+`claimcheck` line 2850 and `eval/run_m3.probe_passages` collapse whitespace, so tables arrive as `| a | | b |`. `TABLE` in
+`test_tender_claimcheck_t293c2.py` uses `\n` rows, and `_FY_UNIT` splits on `\n+`. The flattened cases I ran behave correctly
+(`ctl_flat_row` exports and the `fy_wrong_flat_*` rows block). Still, the tests should use the flattened form the code actually
+receives, or both forms.
+
+### Over-blocking (for information)
+
+Of the 25 honest lines, 15 export in the 4 non-`factual` placements, for example:
+
+- "We would be glad to share the schedule."
+- "Their role will be to own the relationship with your contract officer."
+- "We would welcome your feedback."
+
+These 10 block everywhere (fail closed):
+
+- "We would welcome the chance to meet your team."
+- "We are glad to explain any part of this."
+- "We would be pleased to visit before the start."
+- "We think clear reporting helps everyone."
+- "We value honest feedback from the people we work for."
+- "We would be glad to provide references on request."
+- "We think those are demanding but fair targets."
+- "We are happy to answer any question."
+- "We care about quality." (exports only in the room, through the T-293b guard)
+- "We regard that as the minimum ..." (appears twice in the list)
+
+### Follow-ups (Low, not blockers)
+
+1. Two comments are stale:
+   - The `opinion_cands` comment at :2633 still describes 2 fields, but the tuple has 3.
+   - The `unc_ops` comment at :2739 says "indexes", but it now holds `(index, ff)` tuples.
+2. On the listed path (:2699), `_fact_free(draft[sx:sy])` and `_fact_free(span)` both run. When the span is the whole sentence,
+   that is the same work twice. It is cheap, but skip the second call when `span == strip_marks(draft[sx:sy]).strip()`.
+3. `test_tender_claimcheck_t293c2.py` does `sys.path.insert(0, parents[3])`. No other claimcheck test needs it, so drop it.
+4. The `_FF_ALLOW & OPINION_NEVER` disjointness check is a bare `assert` at import, which `-O` strips. Move it into a test.
+
+### Commands
+
+- `bash products/sme-council-tender-drafting/eval/harness_t293c/run.sh $SCRATCH/run2` (about 4 minutes; it prints the table above)
+- Recording run: `tests/test_tender_claimcheck*.py` under `-n 4`, 4627 passed and 16 xfailed. The lead runs the full suite
+  separately.

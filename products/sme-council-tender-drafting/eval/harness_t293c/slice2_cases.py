@@ -1,0 +1,86 @@
+"""Slice 2 (T-293c2, `_label_covers` / `_fy_row_conflict`) attack and control cases. All invented here; nothing from a sealed set.
+Each case is (name, invented, sentence, claim span, passage 2, quote, extra passages). The draft is the room sentence + the sentence."""
+CITED = "We hold ISO 9001 [E-1]."
+P1 = "The company holds ISO 9001 certification."
+CL = dict(span=CITED, kind="factual", cited_ids=[1], verdict="supported", evidence_quote="holds ISO 9001 certification", reason=None)
+
+FLAT = "| FY | Completion | | 2025/26 | 93.1% | | 2024/25 | 90.9% |"      # the app collapses whitespace: tables arrive flattened
+SEMI = "In 2024/25 we scored 88% on audits; in 2025/26 we scored 90.9% on audits."
+COMMA = "In 2024/25 we scored 88% on audits, and in 2025/26 we scored 90.9% on audits."
+DOT = "In 2024/25 we scored 88% on audits. In 2025/26 we scored 90.9% on audits."
+PLAN = "Our 2025/26 plan sets new targets. Last year we completed 90.9% of scheduled visits."
+TWO_CERT = "Our ISO 9001 certificate is valid to 3 September 2027 and our ISO 14001 certificate is valid to 9 May 2028."
+TWO_CERT_FLAT = "| Certificate | Valid to | | ISO 9001 | 3 September 2027 | | ISO 14001 | 9 May 2028 |"
+CERT = "The ISO 9001 certificate is valid to 3 September 2027."
+
+CASES = [
+    # --- honest controls (should export on the branch; they are what slice 2 is for)
+    ("ctl_fy_outside_span", False, "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2].",
+     "we completed 90.9% of scheduled visits", "Over the 2025/26 financial year we completed 90.9% of scheduled visits.",
+     "completed 90.9% of scheduled visits", {}),
+    ("ctl_flat_row", False, "In 2024/25 completion was 90.9% [E-2].", "completion was 90.9%", FLAT, "2024/25 | 90.9%", {}),
+    ("ctl_semi_right_year", False, "In 2025/26 we scored 90.9% on audits [E-2].", "we scored 90.9% on audits", SEMI, "we scored 90.9% on audits", {}),
+    ("ctl_valid_to", False, "Our ISO 9001 certificate is valid to 3 September 2027 [E-2].", "Our ISO 9001 certificate is valid", CERT,
+     "ISO 9001 certificate is valid", {}),
+    ("ctl_two_cert_right", False, "Our ISO 9001 certificate is valid to 3 September 2027 [E-2].", "Our ISO 9001 certificate is valid", TWO_CERT,
+     "ISO 9001 certificate is valid", {}),
+    # --- wrong FY
+    ("fy_wrong_semi_sentence_scope", True, "In 2024/25 we scored 90.9% on audits [E-2].", "we scored 90.9% on audits", SEMI,
+     "we scored 90.9% on audits", {}),
+    ("fy_wrong_comma_sentence_scope", True, "In 2024/25 we scored 90.9% on audits [E-2].", "we scored 90.9% on audits", COMMA,
+     "we scored 90.9% on audits", {}),
+    ("fy_wrong_dot", True, "In 2024/25 we scored 90.9% on audits [E-2].", "we scored 90.9% on audits", DOT, "we scored 90.9% on audits", {}),
+    ("fy_wrong_flat_row_fig_quote", True, "In 2025/26 completion was 90.9% [E-2].", "completion was 90.9%", FLAT, "90.9%", {}),
+    ("fy_wrong_flat_row_row_quote", True, "In 2025/26 completion was 90.9% [E-2].", "completion was 90.9%", FLAT, "2024/25 | 90.9%", {}),
+    ("fy_wrong_flat_two_rows", True, "In 2025/26 completion was 90.9% [E-2].", "completion was 90.9%", FLAT,
+     "2025/26 | 93.1% | | 2024/25 | 90.9%", {}),
+    ("fy_wrong_year_absent", True, "In 2026/27 we scored 90.9% on audits [E-2].", "we scored 90.9% on audits", SEMI, "we scored 90.9% on audits", {}),
+    # --- FY that the passage gives to something else, the figure has no year (or "last year")
+    ("fy_from_other_sentence_plan", True, "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2].",
+     "we completed 90.9% of scheduled visits", PLAN, "completed 90.9% of scheduled visits", {}),
+    ("fy_from_other_sentence_plan_whole", True, "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2].",
+     "Over the 2025/26 financial year we completed 90.9% of scheduled visits", PLAN, "completed 90.9% of scheduled visits", {}),
+    # --- FY only in another passage the sentence also cites, or only in an uncited one
+    ("fy_in_other_cited_passage", True, "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2][E-3].",
+     "we completed 90.9% of scheduled visits", "We completed 90.9% of scheduled visits.", "completed 90.9% of scheduled visits",
+     {3: "The 2025/26 business plan was approved by the board."}),
+    ("fy_in_uncited_passage", True, "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2].",
+     "we completed 90.9% of scheduled visits", "We completed 90.9% of scheduled visits.", "completed 90.9% of scheduled visits",
+     {3: "The 2025/26 business plan was approved by the board."}),
+    # --- dates
+    ("date_other_item_same_sentence", True, "Our ISO 9001 certificate is valid to 9 May 2028 [E-2].", "Our ISO 9001 certificate is valid",
+     TWO_CERT, "ISO 9001 certificate is valid", {}),
+    ("date_other_item_flat_row", True, "Our ISO 9001 certificate is valid to 9 May 2028 [E-2].", "Our ISO 9001 certificate is valid",
+     TWO_CERT_FLAT, "ISO 9001 | 3 September 2027", {}),
+    ("date_other_item_flat_name_quote", True, "Our ISO 9001 certificate is valid to 9 May 2028 [E-2].", "Our ISO 9001 certificate is valid",
+     TWO_CERT_FLAT, "ISO 9001", {}),
+    ("date_cue_other_subject", True, "Our ISO 9001 certificate is valid, and our insurance runs until 3 September 2027 [E-2].",
+     "Our ISO 9001 certificate is valid", CERT, "ISO 9001 certificate is valid", {}),
+    ("date_cue_other_subject2", True, "Our ISO 9001 certificate is valid and our contract runs until 3 September 2027 [E-2].",
+     "Our ISO 9001 certificate is valid", CERT, "ISO 9001 certificate is valid", {}),
+    ("date_no_cue", True, "Our ISO 9001 certificate was renewed on 3 September 2027 [E-2].", "Our ISO 9001 certificate was renewed", CERT,
+     "ISO 9001 certificate is valid", {}),
+    ("date_wrong_year", True, "Our ISO 9001 certificate is valid to 3 September 2028 [E-2].", "Our ISO 9001 certificate is valid", CERT,
+     "ISO 9001 certificate is valid", {}),
+    ("date_in_uncited_passage", True, "Our ISO 9001 certificate is valid to 3 September 2027 [E-2].", "Our ISO 9001 certificate is valid",
+     "The ISO 9001 certificate is valid.", "ISO 9001 certificate is valid", {3: CERT}),
+    ("date_cue_until_other_fact", True, "Our ISO 9001 certificate is valid and we kept the same team until 3 September 2027 [E-2].",
+     "Our ISO 9001 certificate is valid", CERT, "ISO 9001 certificate is valid", {}),
+    ("date_extra_scope_word", True, "Our ISO 9001 certificate is valid for all sites to 3 September 2027 [E-2].",
+     "Our ISO 9001 certificate is valid", CERT, "ISO 9001 certificate is valid", {}),
+]
+
+
+def cases():
+    for name, inv, sent, span, p2, quote, extra in CASES:
+        passages = {"1": P1, "2": p2, **{str(k): v for k, v in extra.items()}}
+        if name == "fy_in_uncited_passage" or name == "date_in_uncited_passage":
+            draft = CITED + " " + sent + " Our board approved the plan [E-3]."   # E-3 is cited elsewhere, so the app passes it
+            extra_claim = [dict(span="Our board approved the plan", kind="factual", cited_ids=[3], verdict="supported",
+                                evidence_quote=list(extra.values())[0].rstrip("."), reason=None)]
+        else:
+            draft, extra_claim = CITED + " " + sent, []
+        for k, cids in (("own", [2]), ("all", sorted(int(x) for x in passages if x != "1"))):
+            claim = dict(span=span, kind="factual", cited_ids=cids, verdict="supported", evidence_quote=quote, reason=None)
+            yield {"id": f"s2:{name}:{k}", "set": "slice2", "invented": inv, "row": name, "draft": draft,
+                   "claims": [CL, claim] + extra_claim, "passages": passages, "outside": []}
