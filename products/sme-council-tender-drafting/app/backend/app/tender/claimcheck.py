@@ -259,9 +259,30 @@ def _fig_text(text: str, m: re.Match) -> str:
     return text[m.start():sc.end()] if sc else m.group(0)
 
 
+# T-294: a financial year ("2025/26", "2024-25", "2024/2025", "FY24/25") is ONE token: its digits never back a standalone figure
+_FY_TOKEN = re.compile(r"(?i)(?<![\d.,£/])(fy\s?)?((?:19|20)?\d\d)\s*[/\-\u2013]\s*((?:19|20)?\d\d)(?![\d/]|\.\d|%)")
+
+
+def _fy_ok(m: re.Match) -> bool:
+    a, b = m.group(2), m.group(3)
+    if not (m.group(1) or len(a) == 4):
+        return False
+    return (int(a[-2:]) + 1) % 100 == int(b[-2:])
+
+
+def _fy_key(m: re.Match) -> str:
+    a = m.group(2)
+    return f"{a if len(a) == 4 else '20' + a}/{m.group(3)[-2:]}"
+
+
+def _fy_spans(text: str) -> list[tuple[int, int]]:
+    return [m.span() for m in _FY_TOKEN.finditer(text) if _fy_ok(m)]
+
+
 def fact_tokens(s: str) -> tuple[set[tuple[str, str, str]], set[str]]:
     """(numbers as (pound, digits, percent), codes in lower case without spaces or hyphens) for text without markers."""
     s = _no_phrases(strip_marks(s))
+    # T-294 R1 safe split: no FY canonical key here (main's exact spelling behaviour) until each count is checked against its own year
     nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)}
     codes = {re.sub(r"[\s-]+", "", m.group(0)).lower() for m in _CODE.finditer(s)}
     return nums, codes
@@ -453,10 +474,207 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
     remove a flag the figure test raised, so it cannot make a claim pass (review S21)."""
     if not _figures_supported(span, quote, evidence, passages):
         return False
+    pool = passages if passages is not None else [evidence]
+    if (_COVER_RX.search(span) or _COVER_KW.search(span)) and _cover_conflict(span, quote, quote_scope(quote, pool) or evidence):
+        return False
     if not _DIR_WORD.search(span):
         return True
-    pool = passages if passages is not None else [evidence]
     return not _direction_conflict(span, quote, quote_scope(quote, pool) or evidence)
+
+
+# T-294: a pound figure of an insurance claim is bound to a cover type. "limit of indemnity" is filler, never a cover type.
+_COVER_TYPES = (
+    ("employers", r"employer'?s?'?\s+liability|\bEL\b"),
+    ("public", r"public\s+(?:and|&|/)\s+products?\s+liability|public\s+liability|\bPL\b"),
+    ("product", r"public\s+(?:and|&|/)\s+products?\s+liability|products?\s+liability"),
+    ("professional", r"professional\s+(?:indemnity|liability)|\bPI\b"),
+    ("cyber", r"cyber(?:\s+(?:liability|insurance|cover|risks?))?"),
+    ("motor", r"motor|fleet|vehicle"),
+    ("works", r"contract(?:or)?s?\s+(?:all\s+risks|works)|\bCAR\b"),
+    ("property", r"property|buildings?|contents|stock|business\s+interruption|loss\s+of\s+(?:income|profits?)"),
+    ("crime", r"crime|fidelity|theft"),
+    ("do", r"directors?\s+(?:and|&)\s+officers?|\bD\s?&\s?O\b"),
+    ("environmental", r"environmental|pollution"),
+    ("abuse", r"abuse|molestation"),
+    ("legal", r"legal\s+expenses?"),
+    ("terrorism", r"terrorism"),
+    ("travel", r"travel"),
+)
+_COVER_RX = re.compile("|".join(f"(?P<{n}>{rx})" for n, rx in _COVER_TYPES), re.I)
+# T-294 R7: the full stop of an approximation abbreviation ("approx. £5m", "(c. £5m)") does not end the sentence
+_COVER_CUT = re.compile(r"[;|\n]|(?<!\bapprox)(?<!\bapx)(?<!\bca)(?<!\bc)(?<!\best)[.!?](?=\s|$)")
+
+
+_COVER_KW = re.compile(r"(?i)\b(?:insurance|cover(?:age)?|liability|indemnity)\b")
+_COVER_NOT_NAME = frozenset(_STOP | set(
+    "hold holds held carry carries carried maintain maintains maintained have provide provides purchase purchased own owns include "
+    "includes offer offers arrange arranged also limit limits limited per full adequate appropriate required relevant current "
+    "valid separate additional overall aggregate single total each any one".split()))
+
+
+def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
+    """Cover-type terms of `text` with their span; a compound ("public and products liability") is one term holding both types.
+    T-294 C1: a cover type outside the list ("goods in transit insurance", "hirer's liability cover", "third party liability") is
+    a generic term named by the 1-3 words before the insurance/cover/liability/indemnity word, so it binds a figure and conflicts
+    with another type like a listed one; "insurance of" or "limit of indemnity" alone names nothing."""
+    out = []
+    for m in re.finditer(_COVER_RX, text):
+        a, b = m.span()
+        names = {n for n, rx in _COVER_TYPES if re.fullmatch(rx, m.group(0), re.I)} or {m.lastgroup}
+        out.append((a, b, frozenset(names)))
+    for m in _COVER_KW.finditer(text):
+        if any(a <= m.start() < b for a, b, _ in out):
+            continue
+        words = []
+        pos = m.start()
+        for w in reversed(list(re.finditer(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\d+|\S", text[:m.start()]))):
+            t = w.group(0)
+            if len(words) >= 3 or not re.fullmatch(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?", t) or _COVER_KW.fullmatch(t) \
+                    or any(a <= w.start() < b for a, b, _ in out):
+                break
+            if t.casefold() in _COVER_NOT_NAME:
+                if words and t.casefold() in ("in", "of", "for"):
+                    words.append(t)   # "goods in transit": a joining word inside the name
+                    pos = w.start()
+                    continue
+                break
+            words.append(t)
+            pos = w.start()
+        while words and words[-1].casefold() in ("in", "of", "for"):
+            words.pop()
+        if words:
+            name = " ".join(re.sub(r"['\u2019]s?$", "", x.casefold()) for x in reversed(words))
+            out.append((pos, m.end(), frozenset({"g:" + name})))
+    return sorted(out)
+
+
+def _forward_tail(text: str, end: int, guard: bool = True) -> tuple[int, int, frozenset[str]] | None:
+    """Span of the cover term a pound figure ending at `end` claims for itself on its right: "\u00a310m of public liability" or
+    "\u00a310m, public liability" (a comma straight after the figure counts), with no later comma/"and"/"or"/"plus"/"&" and at
+    most two words before it; the scan stops at a clause cut or the next figure. Shared by `_attached_forward` and
+    `_bound_cover` (T-294 R3 S2)."""
+    nxt = _COVER_CUT.search(text, end)
+    tail = text[end:nxt.start() if nxt else len(text)]
+    n2 = _NUM.search(tail)
+    tail = tail[:n2.start()] if n2 else tail
+    for a, b, names in _covers(tail):
+        head = tail[:a].lstrip(" ,")
+        if len(re.findall(r"[^\W\d_]+", head)) <= 2 and not re.search(r"(?i),|\b(?:and|or|plus)\b|&", head):
+            # T-294 R4 F2 / R5 G1: a cover that runs straight into the next figure of ANY kind ("\u00a310m, A insurance of
+            # \u00a35m", "... of \u20ac5m", "... of 5m", "... of 50%") is that figure's own cover-first label, not this
+            # figure's: ambiguous, so none (fail closed; "\u00a310m, A insurance for 12 vans" blocks too)
+            if guard and n2 is not None and not re.search(r"(?i),|;|\b(?:and|or|plus)\b|&", tail[b:]):
+                return None
+            return end + a, end + b, names
+        break
+    return None
+
+
+def _attached_forward(text: str, pm: re.Match, guard: bool = True) -> tuple[int, int, frozenset[str]] | None:
+    """The cover term that the pound figure `pm` claims for itself on its right (see `_forward_tail`). T-294 R2: such a cover
+    belongs to this figure, not to the next one."""
+    return _forward_tail(text, pm.start() + len(_fig_text(text, pm)), guard)   # the scale word ("million") belongs to the figure
+
+
+_BACK_GAP_W = frozenset("of at is was are were for to up least with a an the limit limits limited indemnity insurance cover coverage "
+                        "policy worth totalling totaling valued set amounting amount sum value has have had carries carry provides provide "
+                        "its our their this in excess minimum maximum aggregate overall total single".split())
+_BACK_GAP = re.compile(r"(?i)[\s:(\-\u2013\u2014]*(?:(?:" + "|".join(sorted(_BACK_GAP_W, key=len, reverse=True))
+                       + r")\b[\s:(\-\u2013\u2014]*)*")
+
+
+# T-294 R7 H1: a real clause separator in the gap lets a backward cover fall through to the forward one ("A insurance but
+# £5m of B insurance"); any other non-limit word without one ("currently", "approximately", "(about") is ambiguous: None
+_GAP_SEP = re.compile(r"(?i),|;|&|\b(?:and|or|plus|but|while|whereas|besides|also|then|yet|although|though)\b")
+# T-294 R7 H3: the stricter licence for dropping the claim's filler words: a phrase grammar for the gap, not a word bag, and the
+# figure must end its clause (or run on into a limit qualifier)
+_LIM_NP = (r"(?:(?:with|has|have|carries|carry|provides|provide|at|is|was|are)\s+)?(?:(?:an?|the|our|its|their)\s+)?"
+           r"(?:(?:single|overall|aggregate|total|maximum|minimum|policy)\s+)*(?:limits?|cover(?:age)?)"
+           r"(?:\s+of)?(?:\s+(?:indemnity|liability))?(?:\s+of)?(?:\s+up\s+to)?")
+_CONN = (r"(?:(?:is|was|are)\s+)?(?:of\s+up\s+to|up\s+to|of|at|limited\s+to|worth|valued\s+at|totall?ing|set\s+at|amounting\s+to"
+         r"|(?:to\s+)?the\s+value\s+of|in\s+the\s+(?:sum|amount)\s+of)?")
+# the cover span ends before the product word, so the gap may start with "insurance" / "cover" / "policy" ("insurance cover of up to")
+_STRICT_GAP = re.compile(r"(?i)(?:(?:insurance|policy|cover(?:age)?)(?:\s+(?:insurance|policy|cover(?:age)?))*\s*)?"
+                         r"(?:|" + _CONN + "|" + _LIM_NP + ")")
+# T-297 F2: the words right after the figure. A limit qualifier may follow directly; an opening bracket or dash licenses only a
+# qualifier, a closing bracket or a further figure ("(any one claim)", "(excess £250)", "(2024)" are honest; "(excess)", "- in reserve",
+# "[deductible]" are not). "," stays as before (borderline).
+_QUAL = (r"per\s+(?:claim|occurrence|event)\b|(?:for\s+)?(?:each|every|any\s+one)\s+(?:and\s+every\s+)?(?:claim|occurrence|event)\b|"
+         r"in\s+(?:the\s+)?aggregate\b|aggregate\b|limit\b|of\s+indemnity\b|cover\b|coverage\b")
+_STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]]|\band\b|\bor\b|\bplus\b|&|" + _QUAL +
+                           r"|[\-\u2013\u2014(\[]\s*(?:[)\]]|(?:\w+\s+)?[\u00a3$\u20ac]?\d|" + _QUAL + r"))")
+
+
+def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str] | None:
+    """The cover type(s) bound to the pound figure of `m`: the nearest cover term before it in its own clause (not crossing a
+    sentence end, a cell, or another figure), else one right after it (a comma straight after the figure counts). None when it has none.
+    T-294 R2/R3: when the previous figure claims a cover on its right, everything between that figure and this one belongs to
+    the previous figure ("\u00a310m of A and B insurance, and \u00a35m of C"): nothing binds backwards, and the figure keeps only
+    its own forward cover. When the figure has its own forward cover and a different backward one exists, it is ambiguous: None.
+    `strict` (T-294 R7 H3, the source side of the filler licence): a backward bind needs a phrase-grammar gap and a clause end
+    after the figure, else None."""
+    cut = 0
+    for c in _COVER_CUT.finditer(text, 0, m.start()):
+        cut = c.end()
+    prev = None   # T-294 R4 F1: the last POUND figure in the clause; a count or year between the figures does not hide it
+    for n in _NUM.finditer(text, cut, m.start()):
+        cut = max(cut, n.start() + len(_fig_text(text, n)))
+        if n.group(1):
+            prev = n
+    fend = m.start() + len(_fig_text(text, m))
+    fwd = _forward_tail(text, fend)
+    fwd_any = _forward_tail(text, fend, guard=False)   # T-294 R7 H2: ambiguous (guarded off) is not the same as absent
+    back = None
+    cs = _covers(text[cut:m.start()])
+    # T-294 R6: the previous figure owns the words after it even when its own label is ambiguous (guard off): "\u00a310m of A
+    # insurance (12 vans) and B insurance with \u00a35m" must not hand B to \u00a35m backwards
+    if cs and (prev is None or _attached_forward(text, prev, guard=False) is None):
+        back = cs[-1][2]
+        # T-294 R4 S1 / R5 G2: a backward cover binds only when the gap to the figure is made of limit wording ("of", "at",
+        # "with a limit of indemnity of", "cover of up to", ":"); any other word or a comma ("but", "while", "whereas",
+        # "A insurance, plus \u00a35m") cuts the bind. An allowlist, so new joiners fail closed
+        gap = text[cut + cs[-1][1]:m.start()]
+        if not _BACK_GAP.fullmatch(gap):
+            if not _GAP_SEP.search(gap):
+                return None   # T-294 R7 H1: "currently", "approximately", "(about": neither bound nor cut, so ambiguous
+            back = None
+        elif strict:
+            if len(cs) > 1 and re.fullmatch(r"(?i)\s*(?:insurance|policy|cover(?:age)?)?\s*[:\-\u2013\u2014,(]*\s*",
+                                            text[cut + cs[-2][1]:cut + cs[-1][0]]):
+                return None   # T-294 R7: "A insurance - B insurance - \u00a35m": a bare cover list, so the figure's owner is unclear
+            g = re.sub(r"\s+", " ", gap.strip(" \t:(-\u2013\u2014"))
+            if not _STRICT_GAP.fullmatch(g) or not _STRICT_AFTER.match(text, fend):
+                return None
+    if back is not None:
+        o = fwd_any if strict else fwd   # T-297 F1: the unguarded forward cover only licenses on the strict side
+        return back if o is None or o[2] == back else None
+    return fwd[2] if fwd else None
+
+
+def _cover_conflict(span: str, quote: str, scope: str) -> bool:
+    """T-294: a pound figure of the claim, bound to a cover type (employers, public, professional ...), is blocked when the figure
+    sits in the quote or its row/sentence only against other cover types ("public liability insurance of 10m" against "employers
+    liability ... 10m and public liability ... 5m"). A figure with no determinate cover on the source side is left to the other rules."""
+    cs = _no_phrases(strip_marks(span))
+    src = _no_phrases(strip_marks(quote)) + " \n " + _no_phrases(strip_marks(scope))
+    for m in _NUM.finditer(cs):
+        if not m.group(1):
+            continue
+        want = _bound_cover(cs, m) or (_attached_forward(cs, m) or (0, 0, None))[2]
+        key = _fig_key(cs, m)
+        bound = [_bound_cover(src, m2) for m2 in _NUM.finditer(src) if m2.group(1) and _fig_key(src, m2) == key]
+        if not want:
+            # T-294 R2: "insurance of £5m, goods in transit": a label after the figure names a cover even without an insurance
+            # word; it conflicts when the source binds the figure only to covers none of whose words the label shares
+            tail = re.match(r"\s*,\s*((?:[^\W\d_]+['\u2019]?[^\W\d_]*\s*){1,4})(?=$|[,;.]|\bwith\b|\band\b)", cs[m.start() + len(_fig_text(cs, m)):])
+            lw = {_stem(w) for w in re.findall(r"[^\W\d_]+", tail.group(1).casefold()) if w not in _STOP} if tail else set()
+            if lw and bound and all(b and not any(_stem(w) in lw for n in b for w in re.findall(r"[^\W\d_]+", n.casefold()))
+                                    and not any(n in b for _a, _b, nn in _covers(tail.group(1)) for n in nn) for b in bound):
+                return True
+            continue
+        if bound and all(b and not (b & want) for b in bound):
+            return True
+    return False
 
 
 _UP_W = frozenset("rose risen rise rises rising up increase increased increases increasing grew grown grow grows climbed climbing "
@@ -517,7 +735,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
     if figures_in(span, quote):
-        return True
+        return _counts_ok(span, quote, " | ".join(pool))
     if _conflicts(span, quote):
         return False
     scope = scope_of()
@@ -578,11 +796,12 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     claim's noun and the verb is not compared (pinned by a strict xfail in tests/test_tender_claimcheck_t246.py). T-246: a figure
     inside a parenthesis that follows the quote directly (`free`, see `_parens_after`) needs no neighbour word; the scale word of
     "\u00a33.82m" is part of the figure, not a neighbour."""
-    s = _norm_words(_no_phrases(strip_marks(span)))
-    sc = _norm_words(_no_phrases(scope))
-    # T-293: a pound figure is distinctive, and cover statements put words between it and its noun ("public liability insurance with a
-    # limit of indemnity of \u00a35,000,000"), so a pound figure of the scope keeps four neighbour words on each side, not two
-    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, k=4 if m2.group(1) else 2, label=True)) for m2 in _NUM.finditer(sc)]
+    # T-294 C1: cover filler ("with a limit of indemnity of", "per claim") is dropped only when every pound figure of the claim
+    # is bound to a cover type that the source binds the same figure to; otherwise its words stay, as before T-294 (fail closed)
+    filler = _cover_bound(span, quote, scope)
+    s = _norm_words(_no_phrases(strip_marks(span)), filler)
+    sc = _norm_words(_no_phrases(scope), filler)
+    scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]   # T-294 R1 safe split: as main
     for m in _NUM.finditer(s):
         if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m) \
                 or (free and _paren_backs(s, m, quote, free, span)):
@@ -595,6 +814,63 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
                    for m2, k, (sl, sr, slc) in scope_figs):
             return False
     return True
+
+
+def _counts_ok(span: str, quote: str, passages: str) -> bool:
+    """The count test of `_counts_ok_in` against the quote first, then against the cited passages (a figure and its noun in
+    another sentence of the passages backs the claim, as the name and figure rules of T-230 allow)."""
+    return _counts_ok_in(span, quote) or _counts_ok_in(span, quote + " | " + passages)
+
+
+def _counts_ok_in(span: str, source: str) -> bool:
+    """T-294 C2: a claimed count with a noun after it ("3 staff", "14 contracts") needs, in the quote or its row/sentence, the same
+    figure with that noun beside it (after it, or as its "noun: 14" label), or with no word beside it at all. A count whose noun
+    sits next to another figure there ("14 staff in 2025/2026 across 3 depots" for "3 staff") is not backed by the figure's digits
+    alone. When the claim also names a financial year and the source sentence of that figure names others, the year must be one of
+    them ("FY24/25: 12 staff. FY25/26: 14 staff." does not back "14 staff in 2024-25"). Pound figures, percentages, years,
+    financial years, whole table cells and claim figures with no noun are left alone."""
+    s = _norm_words(_no_phrases(strip_marks(span)))
+    src = _norm_words(_no_phrases(strip_marks(source)))
+    codes = [m.span() for m in _CODE.finditer(s)]
+    cfy = {_fy_key(m) for m in _FY_TOKEN.finditer(s) if _fy_ok(m)}
+    fy = _fy_spans(src)
+    cuts = [0] + [m.end() for m in re.finditer(r"[;|\n]|[.!?](?=\s|$)", src)] + [len(src)]
+
+    def seg_fys(pos: int) -> set[str]:
+        a = max(c for c in cuts if c <= pos)
+        b = min((c for c in cuts if c > pos), default=len(src))
+        return {_fy_key(m) for m in _FY_TOKEN.finditer(src, a, b) if _fy_ok(m)}
+    cand = [(_fig_key(src, m2), _near_words(src, m2, label=True), m2.start()) for m2 in _NUM.finditer(src)
+            if not any(a <= m2.start() < b for a, b in fy)]
+    drop = lambda ws: {w for w in ws if w not in _STOP_STEMS}  # noqa: E731
+    for m in _NUM.finditer(s):
+        if m.group(1) or m.group(3) or _is_year(s, m) or _bare_cell(m, src) or any(a <= m.start() < b for a, b in codes):
+            continue
+        _, cr, _c = _near_words(s, m)
+        cr = drop(cr)
+        if not cr:
+            continue
+        key = _fig_key(s, m)
+        same = [(sl, sr, slc, pos) for k, (sl, sr, slc), pos in cand if k == key]
+        if not same:
+            continue   # the figure is not in the source as a count (handled elsewhere)
+        if not any((not (drop(sl) or drop(sr)) or (cr & drop(sr)) or (not slc and cr & drop(sl)))
+                   and (not cfy or not seg_fys(pos) or cfy <= seg_fys(pos)) for sl, sr, slc, pos in same):
+            return False
+    return True
+
+
+class _StopStems:
+    """Stems of the stop words, built on first use (`_stem` is defined further down the module)."""
+    _v: frozenset[str] | None = None
+
+    def __contains__(self, w: str) -> bool:
+        if self._v is None:
+            self._v = frozenset(_stem(x) for x in _STOP) | frozenset(_STOP)
+        return w in self._v
+
+
+_STOP_STEMS = _StopStems()
 
 
 def _is_year(text: str, m: re.Match) -> bool:
@@ -610,14 +886,39 @@ def _is_year(text: str, m: re.Match) -> bool:
 
 
 _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
-_UNIT_NORM = ((re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
+_COVER_FILLER = re.compile(r"(?i)\b(?:(?:with|has|have|at)\s+)?(?:an?\s+|the\s+)?(?:single\s+|overall\s+|aggregate\s+)?limits?\s+of\s+(?:indemnity|liability|cover)(?:\s+of)?"
+                           r"|\b(?:with|has|have)\s+(?:an?\s+)?limits?\s+of\b|\bper\s+(?:claim|occurrence|event)\b"
+                           r"|\bfor\s+any\s+one\s+(?:occurrence|claim|event)\b|\bany\s+one\s+(?:occurrence|claim|event)\b")
+_COVER_WORD = re.compile(r"(?i)\b(liability|indemnity|cyber|motor|fleet)\s+(?:cover|coverage)\b")
+_UNIT_NORM = ((_COVER_FILLER, " "),
+              (_COVER_WORD, r"\1 insurance"),
+              (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
               (re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
               (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
               (re.compile(r"(?i)\b(?:rose|up|increased?|grew|higher)\b"), " up "))
 
 
-def _norm_words(text: str) -> str:
+def _cover_bound(span: str, quote: str, scope: str) -> bool:
+    """True when the claim holds a pound figure and each one is bound to a determinate cover type that also binds the same
+    figure somewhere in the quote or its scope."""
+    cs = _no_phrases(strip_marks(span))
+    src = _no_phrases(strip_marks(quote)) + " \n " + _no_phrases(strip_marks(scope))
+    figs = [m for m in _NUM.finditer(cs) if m.group(1)]
+    if not figs:
+        return False
+    for m in figs:
+        want = _bound_cover(cs, m)
+        key = _fig_key(cs, m)
+        if not want or not any((b := _bound_cover(src, m2, strict=True)) and (b & want)
+                               for m2 in _NUM.finditer(src) if m2.group(1) and _fig_key(src, m2) == key):
+            return False
+    return True
+
+
+def _norm_words(text: str, filler: bool = True) -> str:
     for rx, rep in _UNIT_NORM:
+        if rx in (_COVER_FILLER, _COVER_WORD) and not filler:   # T-294 R2: "cover" = "insurance" only when the cover binding is verified
+            continue
         text = rx.sub(rep, text)
     # a cue word right before a year ("in 2026") stays, so `_is_year` still sees it; so does a function word right after one
     # ("In 2026 we ran 12 vans": "we" is a stop word that shows 2026 is a year, not a count; T-246 S8)

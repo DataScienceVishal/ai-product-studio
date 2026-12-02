@@ -176,3 +176,4 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Options: A) qa pre-fills a judgement per row with a one-line reason; you spot-check 20 rows in about 15 minutes; results labelled "qa-judged, owner spot-checked" (recommended) B) You judge all 120 rows yourself (about 1.5 hours) C) qa judges alone, reported with a "model judging model" caveat
 - Recommended: A, because it keeps a human check on the result without eating your limited review time.
 - If no answer: A after 12 hours; your spot-check stays open until you do it.
+- Spot-check (L2 sheet): done 2026-12-01 by Vishal in chat, "spot-check: agree all": all 20 sampled qa verdicts confirmed (reviews/E2-spot-check-20.md). EVAL.md L2 rows and reviews/E2-sheet-qa.md relabelled "qa-judged, owner spot-checked". The L3 sheet (reviews/T-229-L3E2-sheet-qa.md) has its own 20-row list, still pending; folded into the next sealed-set test's sheet so Vishal checks once (T-295).

@@ -217,3 +217,47 @@ def test_coverage_lists_opinion_sentences_in_full_for_the_signer(client, app, db
     assert len(c["opinions"]) == 1 and c["opinions"][0]["requirement_id"] == rid
     assert c["opinions"][0]["span"].startswith(first) and len(c["opinions"][0]["span"]) >= len(first)
     assert c["rows"][0]["claims"]["opinion"] == 1
+
+
+def test_coverage_query_count_does_not_grow_with_requirements(client, app, db):
+    """T-292: the coverage route used three queries per requirement; it now runs a bounded number whatever the pack size."""
+    import uuid
+    from sqlalchemy import event
+    from app.tender_models import Claim, Draft, Requirement
+    pid, rid = ready_pack(client, app)
+    base = db.scalar(select(Requirement).where(Requirement.id == rid))
+    d0 = db.scalar(select(Draft).where(Draft.requirement_id == rid).order_by(Draft.version.desc()))
+
+    def run():
+        n = []
+        eng = app.state.db.engine
+        def count(conn, cur, stmt, *a):
+            n.append(stmt)
+        event.listen(eng, "before_cursor_execute", count)
+        try:
+            body = client.get(f"/api/packs/{pid}/coverage").json()
+        finally:
+            event.remove(eng, "before_cursor_execute", count)
+        return body, len(n)
+
+    one, q1 = run()
+    for k in range(5):
+        r = Requirement(id=uuid.uuid4(), tenant_id=base.tenant_id, pack_id=pid, seq=100 + k, ref=f"X{k}", kind="question",
+                        text=f"Extra {k}", status="confirmed")
+        db.add(r); db.flush()
+        for v in (1, 2):   # two versions: only the newest one counts
+            d = Draft(id=uuid.uuid4(), tenant_id=base.tenant_id, requirement_id=r.id, version=v, text=f"Answer {k} v{v}. Second.",
+                      text_sha256="a" * 64, word_count=3)
+            db.add(d); db.flush()
+            db.add(Claim(tenant_id=d.tenant_id, draft_id=d.id, seq=1, span="Answer", kind="opinion", cited_ids=[],
+                         verdict="opinion" if v == 2 else "supported", reason="Opinion", decided_by="rule"))
+        db.add(Claim(tenant_id=d.tenant_id, draft_id=d.id, seq=2, span="Second", kind="factual", cited_ids=[],
+                     verdict="unsupported", reason="x", decided_by="model"))
+    db.commit()
+    six, q6 = run()
+    assert q6 == q1 and q1 <= 18, (q1, q6)
+    assert one["rows"][0] == six["rows"][0]
+    assert [r["seq"] for r in six["rows"]] == [1] + [100 + k for k in range(5)] or len(six["rows"]) == 6
+    extra = six["rows"][1:]
+    assert all(r["claims"] == {"opinion": 1, "unsupported": 1} and r["words"] == 3 and r["answered"] is True for r in extra)
+    assert len(six["opinions"]) == 5 and all(o["span"].startswith("Answer") for o in six["opinions"])

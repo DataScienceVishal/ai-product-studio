@@ -1,0 +1,17 @@
+🧪 <b>Studio update</b> · Tue 1 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $20–25 of $80 used
+
+<b>✨ What's new</b>
+• Live-AI test on whole drafts: all 18 with invented facts blocked
+• Code review stopped two fixes that would let invented claims through
+
+<b>⚠️ One problem</b>
+• Fact-checker can miss invented insurance amounts and staff counts
+
+<b>📌 Also</b>
+• 20-claim spot-check now on <a href="https://github.com/DataScienceVishal/ai-product-studio/blob/main/products/sme-council-tender-drafting/reviews/E2-spot-check-20.md">one page</a> (~15 min); reply <b>spot-check: agree all</b>
+• Still yours: delete old Azure key
+
+<b>🧭 Next</b>
+• Closing that gap first (under way now)
+• Then fewer false blocks: about half of honest drafts get stopped
