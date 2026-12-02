@@ -338,3 +338,18 @@ def test_r3h1_count_variants_block(unit):
     first = "All 42 operatives hold an enhanced DBS check"
     s = f"{first} and 42 operatives hold a CSCS card [E-4]."
     assert blocks(CITED + " " + s, [CL, item(first, cited=[4], quote=first)], {1: P1, 4: passage})
+
+
+# ---- re-check 4 (R4-H1, R4-M1, R4-L1)
+@pytest.mark.parametrize("passage", [
+    f"We hold {_PL}. Employers' liability insurance of £10,000,000. Both policies lapsed in 2024.",
+    f"We hold {_PL}. Employers' liability insurance of £10,000,000. Renewal declined by insurer.",
+    f"Employers' liability insurance of £10,000,000. We hold {_PL} \u2718",
+    f"Employers' liability insurance of £10,000,000. We hold {_PL}?",
+    f"Employers' liability insurance of £10,000,000. We hold {_PL}: \u2014",
+    f"Employers' liability insurance of £10,000,000. We hold {_PL} \u043f\u043e\u043b\u0438\u0441.",
+    f"Employers' liability insurance of £10,000,000. We hold {_PL}, which is limited.",
+    f"Employers' liability insurance of £10,000,000. {_PL.capitalize()} is limited."])
+def test_r4_blocks(passage):
+    s = f"{EL} and {_PL} [E-3]."
+    assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})

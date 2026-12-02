@@ -2133,19 +2133,24 @@ _NT = re.compile(r"n['\u2019]t\b", re.I)
 _RISK_WORDS = frozenset(
     """no not never none nor neither cannot without lack lacks lacking lapsed lapse expired expire expires cancelled canceled
     terminated withdrawn revoked suspended previously formerly formerly once until pending applying apply applied seeking seek
-    quote quoted quotation require requires required requiring requirement requirements must should shall may might could would
+    limited limit limits capped restricted quote quoted quotation require requires required requiring requirement requirements must should shall may might could would
     will if unless intend intends intended plan plans planned proposed proposing target expect expected aim aims hope hopes
     had was were ceased ended since subcontractor subcontractors sub-contractor sub-contractors subcontracted supplier suppliers
     bidder bidders tenderer tenderers partner partners third party parties""".split())
-_UNIT_ALLOW = frozenset("we our the company ltd limited hold holds have has is are currently also with a an of and in for any one per".split())
+_UNIT_ALLOW = frozenset("we our the company ltd hold holds have has is are currently also with a an of and in for any one per".split())
 _COVER_NOUNS = frozenset("employers employer employers' public professional products product insurance liability indemnity cyber motor fleet limit cover operatives staff all".split())
 _BACKREF = frozenset("this that it its these those they them their then policy policies cover covers card cards certificate certificates cert".split())
+
+
+_PLAIN_CHARS = re.compile(r"[A-Za-z0-9\s\u00a3%.,:;'\u2019()/&|\-]*")
 
 
 def _unit_words_allowed(clause: str, unit: str) -> bool:
     """R3-H1 (allowlist, fail closed): every alphabetic word of the unit, after cover filler is removed, is a word of the clause
     (by stem) or one of `_UNIT_ALLOW`. Any other word (a negator, a tense, a third party, a requirement) means the unit does not back
     the clause."""
+    if not _PLAIN_CHARS.fullmatch(unit):
+        return False   # R4-M1: a symbol, a question mark or a non-Latin letter is off-list
     cw = {_stem(w) for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
     for w in re.findall(r"[A-Za-z][A-Za-z'-]*", _COVER_FILLER.sub(" ", unit)):
         if w.casefold() in _UNIT_ALLOW or _stem(w) in cw or w.casefold() in cw:
@@ -2160,10 +2165,10 @@ def _neighbour_qualifies(unit: str, texts: list[str], clause: str = "") -> bool:
         for i, u in enumerate(us):
             if u != unit:
                 continue
-            for n in us[max(0, i - 1):i] + us[i + 1:i + 2]:
+            for n in us[:i] + us[i + 1:]:   # R4-H1: every other unit of the passage
                 ws = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", n)}
                 cw = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
-                if ws & (_BACKREF | _RISK_WORDS) or _NT.search(n) or ws - (_UNIT_ALLOW | _COVER_NOUNS | cw):   # allowlist: any other word may qualify
+                if not _PLAIN_CHARS.fullmatch(n) or ws & (_BACKREF | _RISK_WORDS) or _NT.search(n) or ws - (_UNIT_ALLOW | _COVER_NOUNS | cw):   # allowlist: any other word may qualify
                     return True
     return False
 

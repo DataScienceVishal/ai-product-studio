@@ -52,3 +52,7 @@ Two earlier full runs found regressions that were fixed: testimonial subjects (T
 ## Re-check 3 fixes
 - R3-H1: the `_RISK_WORDS` denylist is now only a secondary check. `_clause_backed` requires `_unit_words_allowed` (allowlist: after cover filler is removed, every alphabetic word of the unit is a clause word or in `_UNIT_ALLOW` "we our the company hold holds have has is are ..."), and `_neighbour_qualifies` refuses when the unit before or after it in the passage holds a back-reference (this/it/policy/cards...), a risk word, or any word outside the allowlist, clause words and cover nouns. Fail closed: a firm-name subject or a risky-looking neighbour no longer backs an uncovered clause.
 - Tests +35 (all 32 reviewer/own variants, 3 count variants). Full suite exact tree: 5591 passed, 1 skipped, 16 xfailed, 0 failed, exit 0.
+
+## Re-check 4 fixes
+- R4-H1: `_neighbour_qualifies` now runs over every other unit of the cited passage. R4-M1: units and neighbours must match `_PLAIN_CHARS` (letters, digits, space, £ % . , : ; ' ( ) / & | -), so symbols, `?` and non-Latin text are off-list. R4-L1: "limited/limit/capped/restricted" are risk words and "limited" left the allowlist.
+- Tests +8. Full suite exact tree: 5599 passed, 1 skipped, 16 xfailed, 0 failed, exit 0. Honest "30 of 42 ... hold a CSCS card" stays fail-closed.
