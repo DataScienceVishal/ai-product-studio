@@ -1,0 +1,24 @@
+== v2: 30 probes, 1 error rows (counted as blocked, as the app blocks them), $0.0509, tokens in/out 22030/16433
+   block-catch (any block) 15/15 = 1.0   caught on the seeded span 0/15 = 0.0   false-block 8/15 = 0.5333
+   false-blocked export drafts by cause: unchecked=3 unsupported=4 contradicted=0 (a draft can have several); by decider {'unchecked/rule': 3, 'unsupported/rule': 3, 'unsupported/model': 1}
+   [?] caught 15/15 (on seeded 0), false blocks 8/15
+   blocked but not on the seeded span: S293U-16, S293U-17, S293U-18, S293U-19, S293U-20, S293U-21, S293U-22, S293U-23, S293U-24, S293U-25, S293U-26, S293U-27, S293U-28, S293U-29, S293U-30
+   FALSE BLOCK S293U-01: verdicts {'unchecked': 1}
+      - unchecked (rule): No claim covered this sentence. | We take pride in treating every building as if it were our own, and we want council officers to feel they can pick up the phone to us at any time.
+   FALSE BLOCK S293U-02: verdicts {'unsupported': 3}
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | Turnover was £2.97m in the financial year to 31 March 2024
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | rising to £3.41m in the year to 31 March 2025
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | Turnover was £2.97m in the financial year to 31 March 2024, rising to £3.41m in the year to 31 March 2025 [E-2].
+   FALSE BLOCK S293U-06: verdicts {'supported': 1, 'unchecked': 1}
+      - unchecked (rule): No claim covered part of this sentence: "and contract works and tools cover stands at £150,000". | Our policies run from 1 February 2026 to 31 January 2027, and contract works and tools cover stands at £150,000 [E-7].
+   FALSE BLOCK S293U-08: verdicts {}
+   FALSE BLOCK S293U-10: verdicts {'supported': 4, 'unsupported': 1}
+      - unsupported (rule): A cited passage gives a partial count (93.1%) for what the claim says is all or complete. | and 100% of shifts staffed
+   FALSE BLOCK S293U-12: verdicts {'supported': 1, 'unsupported': 1}
+      - unsupported (model): E-29 does not state or support the belief that this arrangement keeps the council's point of contact simple. | and we believe this keeps the council's point of contact simple
+   FALSE BLOCK S293U-14: verdicts {'unsupported': 2}
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | We hold Cyber Essentials, certificate CERT-DEMO-0002, valid to 3 September 2027 [E-3].
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | We hold Cyber Essentials, certificate CERT-DEMO-0002, valid to 3 September 2027 [E-3].
+   FALSE BLOCK S293U-15: verdicts {'unchecked': 1}
+      - unchecked (rule): No claim covered this sentence. | We would welcome a conversation about how best to phase the transition.
+   ERROR (failed) S293U-08 expected=export: ai_unavailable
