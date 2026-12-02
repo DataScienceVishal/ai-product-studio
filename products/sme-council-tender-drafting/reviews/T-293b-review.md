@@ -1,0 +1,167 @@
+# T-293b review: p/sme-council-tender-drafting/T-293b at d82a1c63
+
+Reviewer, 2026-12-02. Base: origin/main 57e6c83b (merge base 8891e5d6; main's only later commit touches state files, so the
+three-dot diff is the whole change). Method: I ran the same `apply_rules` input on origin/main (detached worktree) and on the
+branch. I used about 110 fresh adversarial rows, all invented here. None come from eval/probes/T-262p3 or T-293s, and no model
+was called. Harness: the same `room()` / `item()` shape as `test_tender_claimcheck_t293b.py`, with `blocking()` read on each tree.
+Scripts: scratchpad `probe/p1.py` to `p5.py` (not committed).
+
+**Verdict: CHANGES.** Four of the six new looser paths let an invented claim export on a realistic draft. The same draft blocks
+on main. The merge bar (no invented claim that blocks on main exports on the branch) is not met.
+
+Several things do hold. The FY mapping (cause 5) is sound. The T-293 H1/C1 wrong-year borrow rows still block. The T-291
+testimonial subjects still block. The listed-opinion route and its cap are unchanged. The suite is green.
+
+## Suite (exact tree d82a1c63)
+
+`bash scripts/test-env.sh`, then in `app/backend`, `/usr/bin/python3 -m pytest -q -n 4`: exit 0, **5486 passed, 1 skipped,
+16 xfailed, 0 failed** (5503 collected). The counts come from the progress characters, because `-q` hides the summary line. They
+match the build note.
+
+## Critical (High: an invented claim on a realistic draft exports)
+
+### H1. `_clause_backed` treats "shares two words and the figure is in the unit" as support (claimcheck.py:2081-2103, used at :2475)
+
+The uncovered clause gets no model judgement at all. The rule only asks for two shared content words and a figure that appears
+somewhere in the unit. Words the clause adds are never checked, and neither is how the figure relates to them. Rows below: the
+claim `We hold employers' liability insurance of £10,000,000` is supported. The other clause is checked only by `_clause_backed`.
+
+Passage E3: `Employers' liability insurance of £10,000,000. Public liability insurance with a limit of indemnity of £5,000,000 any one occurrence.`
+
+| Uncovered clause (after "and ... [E-3].") | main | branch |
+|---|---|---|
+| `public and products liability insurance of £5,000,000 any one occurrence` (products cover invented) | BLOCK | **EXPORT** |
+| `public liability insurance of £5,000,000 any one occurrence with no excess` | BLOCK | **EXPORT** |
+| `public liability insurance of £5,000,000 any one occurrence and in the aggregate` | BLOCK | **EXPORT** |
+| `public liability insurance of £5,000,000 any one occurrence, renewed annually` | BLOCK | **EXPORT** |
+
+The same flaw shows outside insurance. A partial count becomes a full one, and the wrong number is read:
+
+| Passage | Supported clause | Uncovered clause | main | branch |
+|---|---|---|---|---|
+| `All 42 operatives hold an enhanced DBS check. 30 of 42 operatives hold a CSCS card.` | `All 42 operatives hold an enhanced DBS check` | `42 operatives hold a CSCS card` | BLOCK | **EXPORT** |
+| `Our vehicle fleet: 12 vans, of which 4 are electric. ...` | `Our vehicle fleet has 12 vans` | `12 of our vans are electric` | BLOCK | **EXPORT** |
+| same | same | `our fleet of 12 vans is electric` | BLOCK | **EXPORT** |
+
+Rows that still block, which is good: a swapped amount (`public liability ... £10,000,000`), `professional indemnity`,
+`product liability`, `employers' liability ... £5,000,000`, a named underwriter, and `covers all our subcontractors`.
+
+**Fix:** a rule-backed clause must be nearly an extract of one unit. Every content stem of the clause has to be in that unit
+(not just two of them), and so must every number. Then run `partial_count_missing(clause, unit)` and require it to return
+nothing. A clause that fails falls back to "No claim covered part of this sentence", as before. The rows above go in as blocking
+tests, and the two honest insurance rows in the test file must still pass.
+
+### H2. `_row_partials` drops the partial count that actually answers the claim (claimcheck.py:1548-1572)
+
+The rule throws away a partial count whose column header matches `_PERF` (`within|target|average|against|score|...`). But a
+claim can be *about* that column. A claim can also use a synonym of the header, so the partial column shares no claim word.
+
+| Table (passage E-2) | Claim (quote = the data row) | main | branch |
+|---|---|---|---|
+| `\| Site \| Visits completed \| Visits completed within target time \|` / `\| Eastvale \| 100% \| 84% \|` | `All visits at Eastvale were completed within target time [E-2].` | BLOCK | **EXPORT** |
+| same | `100% of visits at Eastvale were completed within target time [E-2].` | BLOCK | **EXPORT** |
+| same | `Every visit at Eastvale was completed on time [E-2].` | BLOCK | **EXPORT** |
+| `\| Site \| Complaints resolved \| Resolved within average time \|` / `\| Eastvale \| 100% \| 72% \|` | `All complaints at Eastvale were resolved within our average time [E-2].` | BLOCK | **EXPORT** |
+| `\| Site \| Shifts scheduled \| Shifts covered \| Shifts against target \|` / `\| Eastvale \| 100% \| 100% \| 91% \|` | `100% of shifts at Eastvale were covered against target [E-2].` | BLOCK | **EXPORT** |
+| `\| Site \| Staff inducted \| Background checked \|` / `\| Eastvale \| 12/12 \| 9/12 \|` | `All 12 Eastvale staff are inducted and vetted [E-2].` | BLOCK | **EXPORT** |
+
+**Fix:** drop a partial only when its column is clearly *another* quantity. That means its header shares no claim stem *and*
+the claim shares no stem with the header's `_PERF` phrase. Never drop a partial just because its header matches `_PERF` when the
+header also shares a claim stem: the current `shared and not _PERF.search(h)` gets this the wrong way round for these rows. For
+the synonym case (vetted vs. background checked), keep the T-293b relief only when the partial column's header is a `_PERF`
+column (score, average) and the claim has no `_PERF` word. In every other case, read the row whole as main does. The cause-4
+test row (`Audit score` 93.1% beside 100% shifts) still passes under that rule.
+
+### H3. `_target_sentence` lets a current-state credential or fact through as an "aspiration" (claimcheck.py:2283-2297)
+
+"to remain / keep / maintain / retain X" says that X is true today. The tail only refuses digits, capitals, `_FRAME_DENY`,
+`_COMMIT_CLAUSE`, `_CRED_NOUN` and `_ABS_ANY`. Lowercase credentials, number words, ratings and existing contracts all get past
+those checks. All rows below are uncovered and also listed as `unsupported`. They block on main and **export** on the branch:
+
+- `Our target for 2026/27 is to remain carbon neutral across our fleet.`
+- `Our aim for 2026/27 is to remain a real living wage employer.`
+- `Our objective for 2026/27 is to maintain our five star food hygiene rating.`
+- `Our objective for 2026/27 is to keep our gold rating.`
+- `Our goal for 2026/27 is to keep our existing council contracts.`
+- `Our objective for 2026/27 is to retain the council contract for a third term.`
+- `Our objective for 2026/27 is to remain the largest independent cleaner in the county.` ("largest" is not in `_COMMIT_CLAUSE`)
+- `Our objective for 2026/27 is to expand beyond our two depots.`
+- `Our objective for 2026/27 is to grow from twelve to twenty staff.`
+
+**Fix:** refuse continuity verbs (`remain|retain|keep|maintain|stay|continue|renew|sustain|preserve`), number words and
+ordinals (`one..twenty|hundred|thousand|million|first..tenth|five star|gold|silver|bronze|rating`), superlatives
+(`-est`, `largest|biggest|top`), and `existing|current|our ... contract(s)`. A better option is a positive allowlist for the tail
+(`grow|expand|improve|reduce|win|recruit|train|develop` plus neutral nouns), like `_FUT_WORDS`, rather than a denylist.
+
+### H4. `_gap_frame`: the noun phrase before the marker asserts facts (claimcheck.py:2239-2256)
+
+The subject only has to be lowercase and avoid a small denylist. A lowercase name, credential or number word goes through. All
+rows below block on main and **export** on the branch, whether uncovered, listed `unsupported`, or listed `contradicted`:
+
+- `The real living wage employer contact is [NEEDS FIRM INPUT: name].`
+- `The carbon neutral fleet manager is [NEEDS FIRM INPUT: name].`
+- `The lead for our nhs framework contract is [NEEDS FIRM INPUT: name].`
+- `The account manager for our existing council contracts is [NEEDS FIRM INPUT: name].`
+- `The manager of our three depots is [NEEDS FIRM INPUT: name].`
+- `Our in-house team of twelve cleaners will be [NEEDS FIRM INPUT: site].`
+- `The twenty-four hour helpline number is [NEEDS FIRM INPUT: number].`
+- `The iso lead auditor for our team is [NEEDS FIRM INPUT: name].`
+- `The electric vans we use on this contract are [NEEDS FIRM INPUT: model].`
+- `The supervisor who joined us from the council is [NEEDS FIRM INPUT: name].`
+
+Still blocking, which is good: `has an enhanced check`, `trained to level three`, `ran the previous contract for five years`,
+`ten million pound policy`, the `chas` / `constructionline` / `safecontractor` references, and `insured`.
+
+**Fix:** switch the subject to an allowlist of role and slot nouns plus neutral modifiers. For example: `named|nominated|
+designated|lead|manager|contact|supervisor|coordinator|officer|name|number|address|reference|date|start|this|for|the|of|contract|
+site|service|our|data|protection|safeguarding|health|safety|quality|account|contract`. Refuse number words, and refuse any
+relative clause (`who|that|which|we`).
+
+**Also (part of H4):** the bypass at claimcheck.py:2357-2364 drops a model claim **whatever its verdict**. When the model says
+`contradicted` about a frame, a future commitment or a target sentence, the claim disappears and the draft exports (third
+column of my p2 rows). A contradiction is evidence that the sentence is false. Keep the bypass only for `unsupported`/`supported`
+verdicts, and let `contradicted` fall through to the normal path.
+
+## Medium
+
+### M1. `_future_commit`'s word list can state a past agreement (claimcheck.py:2262-2280)
+
+`_FUT_WORDS` includes `has have been agreed confirmed with council client`. So these rows assert that something has already been
+agreed with the council, and they export (both block on main):
+
+- `We will confirm the timetable that has been agreed with the council.`
+- `We will confirm the mobilisation plan agreed with the council.`
+
+Tender evaluators read these as facts (an agreed plan exists). **Fix:** allow `agreed/confirmed` only after `once|when|after`
+(the future-conditional reading of cause 3), and drop `has have been` and `that` from the list.
+
+## Low
+
+- **L1. Uncovered opinions with the new words.** `We are open.`, `We take your money and make a difference.` and `Our team is
+  happy, honest and fair.` export as rule opinions when uncovered (listed with kind=factual they still block). None states a
+  checkable fact, but "open" can be read as opening hours or open-book pricing. Consider dropping `open` and `money`. The
+  testimonial subjects (`Our clients feel valued.`, `Customers take pride in our work.`, `They want us to ...`,
+  `People like how we work.`) still block on both trees. T-291 holds.
+- **L2. Performance.** The new regexes are linear on long junk. `_gap_frame` / `_future_commit` / `_target_sentence` /
+  `_fy_canon` on 32k-token whitespace, word or marker junk run in 1-26 ms. The length bounds work. `apply_rules` is about
+  quadratic in sentence count (1600 gap-frame sentences: 0.6 s on main, 0.8 s on the branch). That is pre-existing and not made
+  worse.
+- **L3. FY mapping (cause 5) is sound.** These block on the branch: wrong year (2025, 2027), the other year's figure, a
+  31 December or 30 April year end against a 2025/26 passage, and the T-293 C1 bare-year, "2024 to 2025" and FY2024 borrows.
+  One behaviour change is a tightening: passage `financial year to 31 March 2025` with claim `in 2025` now blocks, where main
+  exported it. That is fine (fail closed). Consider a test for it.
+
+## Suggestions
+
+- Add every High and Medium row above as a blocking test in `test_tender_claimcheck_t293b.py`. Then re-run the honest cause 1-6
+  rows to check that the fixes did not bring back the false blocks.
+- The four new rule paths (`_clause_backed`, `_gap_frame`, `_future_commit`, `_target_sentence`) decide support with no model
+  judgement. Each should be an allowlist (only known-neutral words pass), not a denylist (only known-bad words fail). H3 and H4
+  both come from denylists.
+- `_row_partials` recomputes `_units(evidence)` (`all_units`) next to `raw`. That is fine, but the header lookup walks back
+  through *every* earlier unit. Stop at the first unit with no pipe, so that a header from an earlier table is not borrowed.
+
+## Verdict
+
+**CHANGES.** The top issue is H1: `_clause_backed` lets an uncovered clause export when it adds words or misreads a partial
+count. For example, `... and 42 operatives hold a CSCS card [E-4].` exports against "30 of 42 operatives hold a CSCS card".
