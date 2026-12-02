@@ -13,3 +13,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 
 - Run eecb (02:20-02:30Z): fixed a flaky tender test that sometimes failed when the suite runs in parallel (it watched the shared temp folder). Reviewer PASS, full suite green (5081 pass), merged to main as T-296. T-294 waits: its last run stopped mid-way and its claim frees at 03:21Z.
 - Run eecb also added scripts/test-env.sh: one command readies a fresh container for product tests.
+- Run eecb also merged T-292 slice 1: the tender coverage page now uses a fixed 16 database queries however many requirements a tender has (before, each added 3 more). Reviewer PASS, suite green.
