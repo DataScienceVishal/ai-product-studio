@@ -1139,7 +1139,9 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str], raw: str) -> bool:
         if len(hcells) != len(cells):
             return False
         rowcodes = [c for c in codes if re.search(rf"(?<![\w/-]){re.escape(c.casefold())}(?![\w-])", u.casefold())]
-        rnames = [cells[0].strip()] + [cells[k].strip() for k, h in enumerate(hcells) if k and re.fullmatch(r"contract(?: name)?", h.strip(), re.I)]
+        # T-293d re-check 9: the first column names the contract only when its header is empty or a short name header
+        first = [cells[0].strip()] if re.fullmatch(r"\s*|\s*(?:contract(?: name)?|client|project|name)\s*", hcells[0], re.I) else []
+        rnames = first + [cells[k].strip() for k, h in enumerate(hcells) if k and re.fullmatch(r"contract(?: name)?", h.strip(), re.I)]
         rnames = [n for n in rnames if n and n.casefold() not in {c.casefold() for c in codes}]
         named = [k for k, h in enumerate(hcells) if h.strip() and _raw_after_ok(m, raw, h.strip(), rnames, rowcodes)]
         if len(named) != 1 or not re.fullmatch(single, cells[named[0]]) \

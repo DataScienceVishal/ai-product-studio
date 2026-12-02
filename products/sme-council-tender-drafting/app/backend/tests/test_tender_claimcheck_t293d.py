@@ -489,3 +489,16 @@ R8_BLOCK = [
 def test_recheck8_ref_path_fails_closed(claim, t):
     assert run(claim, t, t)
     assert _alone(claim, t, t)
+
+
+# ---- re-check 9 (reviews/T-293d-attack-r9.py): the first column names the contract only under an empty / contract / client / project / name header.
+R9_BLOCK = [
+    ('Terminated (REF-0042) employs 30 staff [E-2].', "| Status | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Terminated | REF-0042 | 12 | 30 |"),   # r9 2
+    ('Acme Agency (REF-0042) employs 30 staff [E-2].', "| Subcontractor | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Acme Agency | REF-0042 | 12 | 30 |"),   # r9 3
+]
+
+
+@pytest.mark.parametrize("claim,t", R9_BLOCK)
+def test_recheck9_first_column_must_be_a_name(claim, t):
+    assert run(claim, t, t)
+    assert _alone(claim, t, t)
