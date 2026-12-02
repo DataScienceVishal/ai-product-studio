@@ -1067,38 +1067,47 @@ def _pcells(u: str) -> list[str]:
 def _header_word(w: str) -> str:
     """One header word as a pattern: the word, or with "s"/"es" added; a word ending in a single "s" may lose it only when
     more than 3 letters remain ("Vehicles" -> "vehicle", never "Class" -> "clas")."""
-    alts = [re.escape(w), re.escape(w + "s"), re.escape(w + "es")]
+    alts = [re.escape(w)] if w[-1] in "sS" else [re.escape(w), re.escape(w + "s"), re.escape(w + "es")]
     if len(w) > 4 and w[-1] in "sS" and w[-2] not in "sS" and w[:-1].isalpha():
         alts.append(re.escape(w[:-1]))
     return "(?:" + "|".join(alts) + ")"
 
 
-_LEAD_FRAME = re.compile(r"(?:\)|\b[A-Z][\w-]*)\s(?:employs|runs|operates|has|covers|holds)\s\Z")
+_VERBS = r"(?:employs|runs|operates|has|covers|holds)"
 
 
-def _header_phrase(h: str) -> re.Pattern | None:
+def _header_phrase(h: str, paren: bool = False) -> re.Pattern | None:
     """T-293d re-check 6/7: the right half of the exact-header allowlist. The text right after a figure must be, word for word, the
     column header's full text (case-insensitive; plural by adding s/es, see `_header_word`; single spaces; hyphens as in the header),
-    optionally led by "of" / "of its" / "of the", and followed only by an optional ")" and the end of the sentence (".", the end).
-    No stemming, no stop-word removal, no trailing clause."""
+    optionally led by "of" / "of its" / "of the", and followed only by the end of the sentence (".", the end); a ")" first only when
+    the claim has an unclosed "(" (`paren`). No stemming, no stop-word removal, no trailing clause."""
     words = h.split()
     if not words:
         return None
     return re.compile(r"\s+(?:of\s+(?:its\s+|the\s+)?)?" + r"\s".join(_header_word(w) for w in words) + r"(?![\w-])"
-                      r"\)?\s*(?:\.(?=\s|$)|$)", re.I)
+                      + (r"\)?" if paren else "") + r"\s*(?:\.(?=\s|$)|$)", re.I)
 
 
-def _raw_after_ok(m: re.Match, raw: str, phrase: re.Pattern) -> bool:
-    """Every standalone raw occurrence of the figure (not inside a reference code) is preceded by the subject (")" or a capitalised name)
-    and one fixed verb, and followed by exactly the header phrase. Comparators, negation, tense, modifiers and symbols before the figure: not backed."""
-    codes = [x.span() for x in _REF_CODE.finditer(raw)]
+def _raw_after_ok(m: re.Match, raw: str, header: str, names: list[str], codes: list[str]) -> bool:
+    """Every standalone raw occurrence of the figure (not inside a reference code) is preceded, from the start of the claim or of its
+    sentence, by exactly "<Name> (<CODE>) <verb> " or "<Name> <verb> " (the contract-name cell of the code's row, the claim's own code,
+    one fixed verb), and followed by exactly the header phrase. Any other prefix (an aside, a negation, a condition, another entity,
+    a comparator, a symbol): not backed."""
+    code_spans = [x.span() for x in _REF_CODE.finditer(raw)]
     pct = r"\s*%" if m.group(3) else ""
+    nm = "(?:" + "|".join(re.escape(n) for n in names) + ")"
+    cd = "(?:" + "|".join(re.escape(c) for c in codes) + ")"
+    lead = re.compile(rf"(?:\A|[.;]\s+){nm}\s(?:\({cd}\)\s)?{_VERBS}\s\Z", re.I) if names and codes else None
     seen = False
     for x in re.finditer(rf"(?<![\w/.,-]){re.escape(m.group(2))}{pct}(?![\w%])", raw):
-        if any(a <= x.start() < b for a, b in codes):
+        if any(a <= x.start() < b for a, b in code_spans):
             continue
         seen = True
-        if not _LEAD_FRAME.search(raw[:x.start()]) or not phrase.match(raw, x.end()):
+        before = raw[:x.start()]
+        phrase = _header_phrase(header, before.count("(") > before.count(")"))
+        if not lead or not lead.search(before):
+            return False
+        if not phrase or not phrase.match(raw, x.end()):
             return False
     return seen
 
@@ -1129,8 +1138,10 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str], raw: str) -> bool:
         hcells = _pcells(hu) if hu else []
         if len(hcells) != len(cells):
             return False
-        named = [k for k, h in enumerate(hcells)
-                 if (ph := _header_phrase(h.strip())) and _raw_after_ok(m, raw, ph)]
+        rowcodes = [c for c in codes if re.search(rf"(?<![\w/-]){re.escape(c.casefold())}(?![\w-])", u.casefold())]
+        rnames = [cells[0].strip()] + [cells[k].strip() for k, h in enumerate(hcells) if k and h.strip().casefold().startswith("contract")]
+        rnames = [n for n in rnames if n and n.casefold() not in {c.casefold() for c in codes}]
+        named = [k for k, h in enumerate(hcells) if h.strip() and _raw_after_ok(m, raw, h.strip(), rnames, rowcodes)]
         if len(named) != 1 or not re.fullmatch(single, cells[named[0]]) \
                 or any(not re.search(rf"\b{re.escape(n)}\b", u.casefold()) for n in names):
             return False

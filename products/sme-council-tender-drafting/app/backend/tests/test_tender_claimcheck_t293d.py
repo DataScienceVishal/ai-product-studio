@@ -431,7 +431,7 @@ R6_HONEST = [
     ("Eastvale (REF-0042) employs 30 staff [E-2].", _tab("Vehicles", "Staff")),
     ("Eastvale (REF-0042) has 12 of the vehicles [E-2].", _tab("Vehicles", "Staff")),
     ("Eastvale (REF-0042) covers 30 sites [E-2].", _tab("Vehicles", "Site")),
-    ("Eastvale (REF-0042) holds 30 classes [E-2].", _tab("Vehicles", "Class")),
+    ("Eastvale (REF-0042) holds 30 class [E-2].", _tab("Vehicles", "Class")),
 ]
 
 
@@ -439,3 +439,25 @@ R6_HONEST = [
 def test_recheck6_honest(claim, t):
     assert not run(claim, t, t)
     assert not _alone(claim, t, t)
+
+
+# ---- re-check 7 (reviews/T-293d-attack-r7.py): the text before the figure must be, from the claim or sentence start,
+# "<Name> (<CODE>) <verb> " or "<Name> <verb> " with the code's own row name; the tail takes ")" only after an unclosed "(".
+R7_BLOCK = [
+    ('Eastvale (REF-0042) No-longer employs 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r7 6
+    ('Eastvale (REF-0042) partner X runs 30 hired vehicles [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r7 10
+    ('Eastvale (REF-0042) (formerly) employs 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r7 11
+    ('Eastvale (REF-0042) (not) employs 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r7 12
+    ('Eastvale (REF-0042) (in future) has 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r7 15
+    ('If Eastvale (REF-0042) runs 30 hired vehicles [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r7 17
+    ('It is false that Eastvale (REF-0042) runs 30 hired vehicles [E-2].', _tab('Owned vehicles', 'Hired vehicles', '12', '30')),   # r7 18
+    ('Next year Eastvale (REF-0042) employs 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r7 22
+    ('Eastvale (REF-0042) runs 30 vehicleses [E-2].', _tab('Staff', 'Vehicles', '12', '30')),   # r7 42
+    ('Eastvale (REF-0042) employs 30 staff) [E-2].', _tab('Vehicles', 'Staff', '12', '30')),   # r7 44
+]
+
+
+@pytest.mark.parametrize("claim,t", R7_BLOCK)
+def test_recheck7_anchored_lead_blocks(claim, t):
+    assert run(claim, t, t)
+    assert _alone(claim, t, t)
