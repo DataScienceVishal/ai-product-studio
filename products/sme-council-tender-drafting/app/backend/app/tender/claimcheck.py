@@ -171,15 +171,28 @@ def _fy293_ok(m: re.Match) -> bool:
     return (int(y2) == y1 + 1) if len(y2) == 4 else (int(y2) == (y1 + 1) % 100)
 
 
+# T-293b: "the financial year to 31 March 2026" / "financial year ended 31 March 2026" IS financial year 2025/26 (a UK March year end). Mapped on
+# every side (claim, quote, passages) to the "2025/26" form, so it is compared as a financial year like any other spelling.
+_FY_END = re.compile(r"(?i)\b(?:the\s+)?(?:financial|fiscal)\s+year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?31(?:st)?\s+March,?\s+"
+                     r"((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
+
+
+def _fy_end_canon(s: str) -> str:
+    return _FY_END.sub(lambda m: f"{int(m.group(1)) - 1}/{m.group(1)[-2:]}", s)
+
+
 def _fy_canon(s: str) -> str:
+    s = _fy_end_canon(s)
     return _FY.sub(lambda m: f"{m.group(1)}/{m.group(3)[-2:]}" if _fy293_ok(m) else m.group(0), s)
 
 
 def _blank_fy(s: str) -> str:
+    s = _fy_end_canon(s)
     return _FY.sub(lambda m: " " if _fy293_ok(m) else m.group(0), s)
 
 
 def _fys(s: str) -> set[str]:
+    s = _fy_end_canon(s)
     return {f"{m.group(1)}/{m.group(3)[-2:]}" for m in _FY.finditer(s) if _fy293_ok(m)}
 
 
@@ -771,10 +784,10 @@ def _dates_ok(span: str, quote: str, scope, pool: list[str], evidence: str) -> b
     scope, next to the same year; a scope date with no year counts only when the cited passages hold exactly that one year.
     T-246 S11: numeric dates are read UK day first ("12/03/2026", "2026-03-12" are 12 March 2026) on both sides. `scope` is a
     function: it is only called (T-246 S14) when the span holds a date."""
-    mine = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(_numeric_dates(strip_marks(span)))]
+    mine = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(_numeric_dates(_fy_end_canon(strip_marks(span))))]
     if not mine:
         return True
-    hay = _numeric_dates(strip_marks(quote + " \n " + scope()))
+    hay = _numeric_dates(_fy_end_canon(strip_marks(quote + " \n " + scope())))
     found = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(hay)]
     text = _numeric_dates(" ".join(pool) + " " + evidence)
     years = {m.group(1) for m in _years(text, loose=True)}
@@ -1532,6 +1545,46 @@ def partial_counts(unit: str) -> list[str]:
     return out
 
 
+def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set[str], claim_text: tuple = ()) -> list[str]:
+    """T-293b: partial counts of `unit`, compared within the same quantity. In a table row whose header row is the nearest earlier
+    unit with no digit, a partial count in a cell counts only when that column's header shares a content word with the claim and is
+    not a score/target/average column (_PERF): an audit score of 93.1% beside "100% of scheduled shifts" is another quantity. A row
+    with no header, a header of another width, or a unit with no '|' is read whole, as before."""
+    if unit.count("|") < 2:
+        return partial_counts(unit)
+    cells = [c for c in unit.split("|") if c.strip()]
+    header = None
+    for j in range(min(origin, len(all_units)) - 1, -1, -1):   # stop at the first unit with no pipe: no header of an earlier table
+        if all_units[j].count("|") < 2:
+            break
+        if not re.search(r"\d", all_units[j]):
+            header = all_units[j]
+            break
+    hcells = [c for c in header.split("|") if c.strip()] if header else []
+    if len(hcells) != len(cells):
+        return partial_counts(unit)
+    hs = [{_stem(w) for w in match_tokens(h)} & claim_stems for h in hcells]
+    # relief only when another column gives a FULL count under a header about the claim, and the partial column is a score/target/
+    # average column the claim shares no word with and does not mention ("Audit score": 93.1% beside "Scheduled shifts": 100%).
+    # Anything else (shared word, synonym, a claim that itself says "within target") reads the row whole, as before.
+    full_cols = [i for i, c in enumerate(cells) if _FULL_COUNT.search(c) and hs[i]]
+    if not full_cols or _PERF.search(" ".join(claim_text)):
+        return partial_counts(unit)
+    # R1-H2: the claim may add nothing beyond the full-count column: every claim word except the row label and generic words is in that
+    # column's header ("completed punctually" / "on time" against a "Punctuality score" column adds words, so the row is read whole)
+    label = {_stem(w) for w in re.findall(r"\b[A-Z][\w'-]*", cells[0])}   # R2-L1: only capitalised label words (names) are exempt
+    full_h = set().union(*({_stem(w) for w in match_tokens(hcells[i])} for i in full_cols))
+    raw = set(_content_stems(" ".join(claim_text))) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV}
+    if (raw - label - (_GENERIC - {_stem(x) for x in _ABS_TIME})) - full_h:
+        return partial_counts(unit)
+    out: list[str] = []
+    for cell, h, shared in zip(cells, hcells, hs):
+        pc = partial_counts(cell)
+        if pc and not (_PERF.search(h) and not shared):
+            out.extend(pc)
+    return out
+
+
 def _row_backed(claim_stems: set[str], evidence: str, level: int = 3) -> bool:
     """An equivalent of "all" (the word, or a full count) inside one table row or sentence of the evidence that also shares a content
     word with the claim: "| Induction | All 102 | 102 / 102 | 100% |" backs "All operatives receive induction"."""
@@ -1605,6 +1658,7 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     raw = [(i, c) for i, u in enumerate(_units(evidence)) for c in re.split(r";\s+|(?<=[.!?])\s+(?=\d)", u) if c.strip()]
     units = [c for _, c in raw if not _PERF.search(c)]
     origin = [i for i, c in raw if not _PERF.search(c)]
+    all_units = _units(evidence)
     unit_stems = [set(_stem(w) for w in match_tokens(u)) for u in units]
     common = {t for t in set().union(*unit_stems) if sum(t in s for s in unit_stems) * 3 > len(units)} if len(units) >= 6 else set()
     claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV} - _GENERIC - common
@@ -1628,7 +1682,7 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     for k, n, unit, ts in scored:
         if n != best:
             continue
-        counts = partial_counts(unit)
+        counts = _row_partials(unit, origin[k], all_units, claim_stems, (text,))
         if any(set(re.findall(r"\d+(?:\.\d+)?", c)) <= claim_nums for c in counts):
             continue   # the claim states the partial count itself
         if counts and _full_sibling(claim_stems, unit, evidence_clauses=[c for o, c in raw if o == origin[k]]):
@@ -2038,6 +2092,167 @@ def _post_cite_tail(draft: str, a: int, b: int, toks: list[tuple[str, int, int]]
     return None
 
 
+_EMPTY_CELL = re.compile(r"\|\s*\|")
+
+
+def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[int]) -> bool:
+    """T-293b: the uncovered clause of a cited sentence is itself backed by one sentence or row of a cited, available passage: that unit
+    shares two content words with it and passes the figure, name, negation and added-purpose rules exactly as a supported claim
+    does ("insurance of \u00a35,000,000 any one occurrence" against "Public liability insurance with a limit of indemnity of
+    \u00a35,000,000 any one occurrence"). A clause with no cited passage, or whose figure or name no unit holds, is not backed."""
+    clause = re.sub(r"(?i)^[\s,;]*(?:and|or|plus|also|as well as)\b[\s,]*", "", clause).strip(" ,;.")
+    pass_ids = [n for n in ids if n in passages and n not in outside_ids]
+    if not clause or not pass_ids or any(n not in passages or n in outside_ids for n in ids):
+        return False
+    texts = [passages[n] for n in pass_ids]
+    if any(_EMPTY_CELL.search(t) for t in texts):
+        return False   # R6-H1: an empty table cell ("| |", "||") is a blank or nil value that _units would drop: fail closed
+    evidence = " ".join(texts)
+    # R1-H1: qualifier and negation words change what a figure means ("over \u00a35m", "each", "no cover"): never dropped as stop words
+    ctoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", clause)) if (w not in _STOP or w.casefold() in _QUALIFIERS) and w != "\u00a3"]
+    if len(ctoks) < 2:
+        return False
+    cnums = {t for t in ctoks if t[0].isdigit()}
+    for unit in (u for t in texts for u in _units(t)):
+        utoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", unit))]
+        if ({w.casefold() for w in match_tokens(clause)} & _BASIS) - {w.casefold() for w in match_tokens(unit)}:
+            continue   # R1-L1: "per claim" is not "any one occurrence": a basis word of the clause must be in the unit itself
+        if not _unit_words_allowed(clause, unit):
+            continue   # R3-H1: outside the clause's own words the unit may hold only a plain "we hold" frame
+        if not _unit_is_bare_clause(clause, unit):
+            continue   # R8-H1: fail-closed allowlist, see _unit_is_bare_clause
+        if _neighbour_qualifies(unit, texts, clause):
+            continue   # R3-H1: an adjacent unit with a back-reference or risk word may qualify the unit ("This policy was cancelled")
+        if not _extract_of(ctoks, cnums, utoks) or partial_count_missing(clause, unit) or not quote_big_enough(clause, unit):
+            continue
+        # a partial count in the unit ("30 of 42 hold a CSCS card") is never lent to a clause that states only the whole
+        if any(not set(re.findall(r"\d+(?:\.\d+)?", pc)) <= set(re.findall(r"\d+(?:\.\d+)?", clause)) for pc in partial_counts(unit)):
+            continue
+        if (figures_supported(clause, unit, evidence, texts) and not names_missing(clause, evidence)
+                and not negated_by_evidence(clause, evidence) and not negating_cell(clause, unit, texts)
+                and not added_purpose_missing(clause, evidence)):
+            return True
+    return False
+
+
+_QUALIFIERS = frozenset("no not never over under than per each only up least most".split())
+_NT = re.compile(r"n['\u2019]t\b", re.I)
+_RISK_WORDS = frozenset(
+    """no not never none nor neither cannot without lack lacks lacking lapsed lapse expired expire expires cancelled canceled
+    terminated withdrawn revoked suspended previously formerly formerly once until pending applying apply applied seeking seek
+    limited limit limits capped restricted quote quoted quotation require requires required requiring requirement requirements must should shall may might could would
+    will if unless intend intends intended plan plans planned proposed proposing target expect expected aim aims hope hopes
+    had was were ceased ended since subcontractor subcontractors sub-contractor sub-contractors subcontracted supplier suppliers
+    bidder bidders tenderer tenderers partner partners third party parties""".split())
+_UNIT_ALLOW = frozenset("we our the company ltd hold holds have has is are currently also with a an of and in for any one per".split())
+_COVER_NOUNS = frozenset("employers employer employers' public professional products product insurance liability indemnity cyber motor fleet limit cover operatives staff all".split())
+_BACKREF = frozenset("this that it its these those they them their then policy policies cover covers card cards certificate certificates cert".split())
+
+
+_PLAIN_CHARS = re.compile(r"[A-Za-z0-9\s\u00a3%.,:;'\u2019()/&|\-]*")
+
+
+_PUNCT_TOKEN = re.compile(r"(?:^|\s)[^\w\s]+(?=\s|$)|(?i:\bn/?a\b|\btbc\b|\btbd\b)")
+
+
+def _dash_like(u: str) -> bool:
+    """R5-H1: a bare dash, slash, pipe or other punctuation-only token (a schedule's "nil"), or n/a, tbc, tbd, is off-list. A sentence-final "." is fine."""
+    s = re.sub(r"\.\s*$", "", u.strip())
+    return bool(_PUNCT_TOKEN.search(s) or _GLUED_NIL.search(s) or "\t" in u or _DOUBLE_DELIM.search(s))
+
+
+# R7-H1 (fail closed): a nil or empty value glued to the label ("PLC:-", "PLC-", "PLC:/", "PLC:", "PLC,,", "PLC;;", "PLC\t\t"). After the
+# sentence-final full stop is removed, a unit may not end in punctuation (other than a closing bracket, quote or %), hold a tab or two
+# delimiters in a row, or hold a punctuation-only run glued to a word or delimiter.
+_GLUED_NIL = re.compile(r"[^\w\s%)'\u2019]\s*$|(?<=[\w:;,.)])[^\w\s%.,:;()'\u2019\u00a3]+(?=\s|$)")
+_DOUBLE_DELIM = re.compile(r"[,;:]\s*[,;:]")
+
+
+# R8-H1 (fail closed, replaces the R5-R7 denylist of nil shapes for this path): a cover/label line backs a clause only when, once the
+# clause is removed, what is left is an optional "We hold " / "We also hold " BEFORE it and an optional final full stop AFTER it,
+# whitespace only. A colon, bracket, quote, "%", dash, empty cell, tab, second delimiter, trailing word or any other text is not on the
+# list, so it can never be read as backing ("PLC:(-).", "PLC:()", "PLC:%"). The clause and the unit are both put through _COVER_FILLER
+# first, so "with a limit of indemnity of" on one side and not the other does not matter.
+_BARE_BEFORE = re.compile(r"(?:we\s+(?:also\s+)?hold)?", re.I)
+_BARE_AFTER = re.compile(r"\.?")
+
+
+def _unit_is_bare_clause(clause: str, unit: str) -> bool:
+    if "\t" in unit:
+        return False   # R7-H1: a tab is a column separator (an empty cell), never plain spacing
+    cwords = [w for w in _COVER_FILLER.sub(" ", clause).split() if w.casefold() != "of"]
+    if not cwords:
+        return False
+    flat = _COVER_FILLER.sub(" ", unit)
+    # "of" may be present on one side only once the filler is gone ("insurance with a limit of indemnity of" -> "insurance")
+    m = re.search(r"(?:\s+of)?\s+".join(re.escape(w) for w in cwords), flat, re.I)
+    if not m:
+        return False   # the clause is not in the unit as one run of words: not a bare line, fail closed
+    return bool(_BARE_BEFORE.fullmatch(flat[:m.start()].strip()) and _BARE_AFTER.fullmatch(flat[m.end():].strip()))
+
+
+def _unit_words_allowed(clause: str, unit: str) -> bool:
+    """R3-H1 (allowlist, fail closed): every alphabetic word of the unit, after cover filler is removed, is a word of the clause
+    (by stem) or one of `_UNIT_ALLOW`. Any other word (a negator, a tense, a third party, a requirement) means the unit does not back
+    the clause."""
+    if not _PLAIN_CHARS.fullmatch(unit):
+        return False   # R4-M1: a symbol, a question mark or a non-Latin letter is off-list
+    cw = {_stem(w) for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
+    for w in re.findall(r"[A-Za-z][A-Za-z'-]*", _COVER_FILLER.sub(" ", unit)):
+        if w.casefold() in _UNIT_ALLOW or _stem(w) in cw or w.casefold() in cw:
+            continue
+        return False
+    return True
+
+
+def _neighbour_qualifies(unit: str, texts: list[str], clause: str = "") -> bool:
+    for t in texts:
+        us = _units(t)
+        for i, u in enumerate(us):
+            if u != unit:
+                continue
+            for n in us[:i] + us[i + 1:]:   # R4-H1: every other unit of the passage
+                ws = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", n)}
+                cw = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
+                for frag in re.split(r"(?<=[.!?])\s+(?=[\u00a3\d(\[\'\"\u2018\u201c])", n):   # R6-L1/R7-L1: a wordless figure ("\u00a30.", "0.", "(0).", "'0'.") the clause lacks qualifies, fail closed
+                    if not re.search(r"[A-Za-z]", frag) and set(re.findall(r"\d+(?:\.\d+)?", frag.replace(",", ""))) - set(re.findall(r"\d+(?:\.\d+)?", clause.replace(",", ""))):
+                        return True
+                lead = re.match(r"[(\[\'\"\u2018\u201c\s]*\u00a3?(\d[\d,]*(?:\.\d+)?)%?[)\]\'\"\u2019\u201d]*\s+[A-Za-z]", n)   # R7-L1: a bare figure glued to the front of the line
+                if lead and lead.group(1).replace(",", "") not in set(re.findall(r"\d+(?:\.\d+)?", clause.replace(",", ""))):
+                    return True
+                if not _PLAIN_CHARS.fullmatch(n) or _dash_like(n) or ws & (_BACKREF | _RISK_WORDS) or _NT.search(n) or ws - (_UNIT_ALLOW | _COVER_NOUNS | cw):   # allowlist: any other word may qualify
+                    return True
+    return False
+
+
+_BASIS = frozenset("claim occurrence event aggregate annum annual annually".split())
+
+
+def _extract_of(ctoks: list[str], cnums: set[str], utoks: list[str]) -> bool:
+    """T-293b (review H1): the clause's content words and numbers, in order, are an extract of one unit: at most 4 unit tokens between
+    two of them, no figure inside a gap, and no figure of the unit within 3 tokens either side that the clause lacks. So every word
+    and number of the clause is in the unit; a word it adds ("no excess", "products") or a figure it misreads ("12 of our vans
+    are electric" against "12 vans, of which 4 are electric") fails."""
+    cset = set(ctoks)
+    for i0, t in enumerate(utoks):
+        if t != ctoks[0]:
+            continue
+        pos, last, ok = [i0], i0, True
+        for c in ctoks[1:]:
+            j = next((j for j in range(last + 1, min(len(utoks), last + 6)) if utoks[j] == c), None)
+            if j is None:
+                ok = False
+                break
+            if any(x[0].isdigit() and x not in cnums for x in utoks[last + 1:j]) or any(x[0].isdigit() for x in utoks[last + 1:j] if x not in cset):
+                ok = False
+                break
+            pos.append(j)
+            last = j
+        if ok and not any(x[0].isdigit() and x not in cnums for x in utoks[max(0, i0 - 3):i0] + utoks[last + 1:last + 4]):
+            return True
+    return False
+
+
 def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
     """T-262 (security, T-252 review suggestion 4): a supported claim that covers only PART of a sentence must not vouch for
     the rest ("... trained to BICSc standards and we guarantee an emergency response within one hour"). Walk the sentence's
@@ -2123,7 +2338,13 @@ OPINION_VOCAB = frozenset(
     # evaluative adjectives ("dedicated" is deliberately absent: _COMMIT_CLAUSE)
     "thorough reliable friendly professional excellent careful responsive approachable high "
     # abstract nouns an opinion is about
-    "quality approach work service services standards team".split())
+    "quality approach work service services standards team "
+    # T-293b: generic value phrases ("We take pride in our work", "We want them to feel valued", "We want the money to do some good",
+    # "Doing the job properly is simply how we like to work"). Still fail closed: no figure, capital, quantifier, frequency word,
+    # possession or credential word (OPINION_NEVER) is added, and "always"/"all"/"every" stay out.
+    "take taking pride want wants feel feels valued them your money some good well right properly simply how like "
+    "doing do does job difference make enjoy happy helpful honest "
+    "fair clear transparent courteous respectful supportive".split())
 # Documented exclusions (a test asserts none is in OPINION_VOCAB or in eval.score.CLAIM_WORDS / NEGATIONS): quantifiers, frequency
 # words, possession/state verbs, and the score claim words. Listed here so the vocabulary is never widened into them by accident.
 OPINION_NEVER = frozenset(
@@ -2153,6 +2374,86 @@ def _opinion_words_ok(span: str) -> bool:
         if w.casefold() not in OPINION_VOCAB:
             return False
     return True
+
+
+def _rule_opinion_sentence(sentence: str) -> bool:
+    """T-293b: the RULES alone say this whole, uncited sentence is a pure opinion: no marker or cite, every word on the allowlist,
+    no figure, code, name, absolute or commitment word. Used for sentences no model claim covers."""
+    if "[" in sentence or "]" in sentence:
+        return False
+    plain = strip_marks(sentence)
+    return bool(_opinion_words_ok(sentence) and not _COMMIT_CLAUSE.search(plain) and not _CAPS_RUN.search(plain)
+                and fact_tokens(plain) == (set(), set()))
+
+
+_FRAME_DENY = OPINION_NEVER | frozenset("insured covered insurance policy liability indemnity".split())
+_GAP_FRAME = re.compile(r"(The|Our|Your|This)\s+(.+?)\s+(?:is|are|will\s+be)\s+((?:\[NEEDS FIRM INPUT:[^\]]*\](?:\s*(?:,|and|or|/)\s*)?)+)\s*[.!]?")
+
+
+_FRAME_SUBJ = frozenset("named nominated designated lead manager contact supervisor coordinator officer name number address reference date start "
+                        "this for the of contract site service our data protection safeguarding health safety quality account and".split())
+
+
+def _gap_frame(sentence: str) -> bool:
+    """T-293b: "The named data protection lead for this contract is [NEEDS FIRM INPUT: name]." The only content outside the marker is a
+    plain lowercase noun phrase: no digit, capital, credential, commitment, absolute, possession or insurance word. The marker holds the
+    content, so nothing is asserted. "We are insured [NEEDS FIRM INPUT: insurer]" is not a frame (pronoun subject, "insured")."""
+    t = re.sub(_BULLET, "", sentence[:400]).strip()
+    if len(sentence) > 400 or "[NEEDS FIRM INPUT:" not in t:   # a frame is short; the bound keeps the match linear
+        return False
+    m = _GAP_FRAME.fullmatch(t)
+    if not m:
+        return False
+    subj = m.group(2)
+    return bool(re.fullmatch(r"[a-z ]+", subj)) and len(subj.split()) <= 9 and all(w in _FRAME_SUBJ for w in subj.split())
+
+
+_FUT_VERB = "confirm|agree|share|provide|finalise|finalize|discuss|notify|update|inform|send|set out"
+_FUT_HEAD = frozenset("the a full final detailed timetable programme program plan schedule dates date details arrangements mobilisation".split())
+# past agreement ("has been agreed with the council") is a fact; "agreed/confirmed" is allowed only after once/when/after
+_FUT_TAIL = frozenset("the a that this those these is are agreed confirmed date dates timetable programme plan schedule with you us together council".split())
+
+
+def _future_commit(sentence: str) -> bool:
+    """T-293b: a pure future commitment with no fact ("We will confirm the full timetable once that date is agreed."): "We will <verb>"
+    then only neutral scheduling words. No digit, capital, marker, cite, time limit, "within", "free", "guarantee" or credential."""
+    if "[" in sentence or len(sentence) > 300:
+        return False
+    m = re.fullmatch(rf"We\s+will\s+(?:{_FUT_VERB})\s+(.+?)\s*[.!]?", sentence.strip())
+    if not m:
+        return False
+    words = re.findall(r"[A-Za-z']+", m.group(1))
+    if not words or not all(w.islower() for w in words) or re.search(r"[^A-Za-z' .,]", m.group(1)):
+        return False
+    k = next((i for i, w in enumerate(words) if w in ("once", "when", "after")), None)
+    head, tail = (words, []) if k is None else (words[:k], words[k + 1:])
+    return all(w in _FUT_HEAD for w in head) and all(w in _FUT_TAIL for w in tail)
+
+
+_TARGET_FY = r"(?:(?:19|20)\d\d\s*[/\u2010-\u2015\u2212-]\s*(?:19|20)?\d\d|(?:19|20)\d\d)"
+_TARGET = re.compile(rf"(?:Our|The)\s+(?:objective|target|aim|goal|ambition|aspiration)s?\s+(?:for|in)\s+(?:FY\s?)?{_TARGET_FY}\s+(?:is|are)\s+to\s+(.+?)\s*[.!]?")
+
+
+_TARGET_VERBS = frozenset("grow expand improve reduce win recruit train develop increase strengthen deepen build support invest".split())
+_TARGET_WORDS = frozenset("our the and more further better new team service services quality approach work standards training skills "
+                          "capacity business offer".split())
+
+
+def _target_sentence(sentence: str) -> bool:
+    """T-293b: "Our objective for 2026/27 is to grow our team." A forward target year is a label of an aspiration, not a figure the
+    evidence must hold. Only this shape: nothing after "is to" may be a digit, capital, quantifier/absolute, commitment, possession or
+    credential word, and it must be a plain lowercase phrase of at most 14 words. An achieved figure, a target figure ("to reach
+    \u00a35m") or a name keeps it a claim."""
+    if "[" in sentence or len(sentence) > 300:
+        return False
+    m = _TARGET.fullmatch(sentence.strip())
+    if not m:
+        return False
+    tail = m.group(1)
+    words = re.findall(r"[a-z']+", tail)
+    if not re.fullmatch(r"[a-z' ]+", tail) or not words or len(words) > 10:
+        return False
+    return words[0] in _TARGET_VERBS and all(w in _TARGET_VERBS or w in _TARGET_WORDS for w in words)
 
 
 def _words_of(text: str) -> list[str]:
@@ -2212,6 +2513,13 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if not span or span not in draft:
             continue  # rule 1
         occ = _occurrences(draft, span)
+        if all(_gap_frame(draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _future_commit(
+                draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _target_sentence(
+                draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) for a, b in occ) \
+                and not _cite.cited_ids(span) and span in draft and c.verdict != "contradicted":
+            # T-293b: the model claimed the WHOLE frame of a gap sentence or a pure future commitment: nothing to check.
+            covered += occ
+            continue
         if all(_marker_only(gap_rngs, draft, a, b) for a, b in occ) and all(
                 not _content_beside_marker(draft, a, b, spans, model_claims, c, gap_rngs) for a, b in occ):
             # T-293 (b): the model listed gap-marker text as a claim. Marker text asserts nothing (it asks the firm for input), so the
@@ -2296,6 +2604,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                                       c.model_verdict, c.model_quote)
             else:
                 out[i] = CheckedClaim(c.span, c.kind, c.cited_ids, "unsupported", None, why, "rule", c.model_verdict, c.model_quote)
+    unc_ops: list[int] = []   # T-293b: indexes in `out` of uncovered sentences that the rules say are pure opinions
     for a, b in spans:  # rule 6
         sentence = draft[a:b]
         if not strip_marks(sentence).strip():
@@ -2307,8 +2616,14 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # an exempt label or heading only escapes THIS flag; it still goes through every check main runs (digits, signs, codes, names)
         if not inside and (_norm_sentence(sentence), frozenset(ids)) not in repeats and not _not_a_statement(draft, a, b):
             # T-252 (security M3): fail closed. A sentence that no model claim overlaps was not checked at all, whatever words
-            # it holds ("We guarantee an emergency response within one hour at no extra cost."). An opinion needs its own
-            # kind="opinion" claim from the model.
+            # it holds ("We guarantee an emergency response within one hour at no extra cost.").
+            # T-293b: two shapes are no gap: a pure future commitment with no fact, and a gap-marker frame (the model did not list
+            # them, or listed only part). A pure opinion (allowlist, no figure/entity/credential/absolute) takes the same capped,
+            # rule-decided `opinion` route as a listed one; see the pass after this loop.
+            if not ids and (_future_commit(sentence) or _gap_frame(sentence) or _target_sentence(sentence)):
+                continue
+            if not ids and _rule_opinion_sentence(sentence):
+                unc_ops.append(len(out))
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered this sentence.", "rule"))
             continue
@@ -2316,6 +2631,14 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue  # cited, and the model made a claim about it that is already blocking
         if inside and any(c.verdict == "supported" for c in inside):
             clause = _uncovered_clause(draft, a, b, covered)
+            if clause and _clause_backed(clause, ids, passages, outside_ids):
+                # T-293b: the model's claims cover one clause of a compound cited sentence ("employers' liability insurance of
+                # \u00a310,000,000 and public liability insurance of \u00a35,000,000 any one occurrence"); the other clause is checked here
+                # by rule against the cited passages and holds. Its text then counts as covered for the fact check below.
+                pos = re.search(r"\s+".join(re.escape(w) for w in clause.split()), draft[a:b])
+                if pos:
+                    covered = covered + [(a + pos.start(), a + pos.end())]
+                clause = None
             if clause:
                 out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                         f"No claim covered part of this sentence: \"{clause}\".", "rule"))
@@ -2335,6 +2658,16 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if missing:
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered the facts in this sentence.", "rule"))
+    if unc_ops:
+        # T-293b: same cap as the listed opinions (the two together stay within max(1, 25%) of the sentences), and only in a
+        # draft that holds a supported cited claim.
+        n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
+        limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
+        n_now = sum(1 for c in out if c.verdict == "opinion")
+        if any(c.verdict == "supported" for c in out) and n_now + len(unc_ops) <= limit:
+            for i in unc_ops:
+                c = out[i]
+                out[i] = CheckedClaim(c.span, "opinion", [], "opinion", None, OPINION_REASON, "rule")
     return out
 
 
