@@ -89,3 +89,12 @@
 - Attack r0-r6 vs origin/main: 0 invented rows block on main and export on branch. Honest newly blocked vs main: r2 `vehicles 12, staff 30`, r3 two rows (as before).
 - Harness /tmp/h293d_r7: 0 INVENTED all sets; grid 5 honest flips; recorded 28 (honest). Full suite 8098 passed, 1 skipped, 16 xfailed, exit 0.
 - NEXT: reviewer re-check 7, merge on PASS.
+
+## Run (re-check 7 CHANGES fix, code commit c8d32cc4)
+- `_raw_after_ok` now anchors the whole lead: text before each figure must match `(?:\A|[.;]\s+)<Name>\s(?:\(<CODE>\)\s)?<verb>\s\Z`, Name = the first cell (or a
+  "Contract..." header cell) of the code's row, CODE = the claim's own code found in that row, escaped, case-insensitive. `_LEAD_FRAME` removed.
+  `_header_word` adds no s/es to a word already ending in s; the tail takes `)` only when the text before the figure has an unclosed `(`.
+- Tests: 191 pass (R7_BLOCK = r7 6, 10, 11, 12, 15, 17, 18, 22, 42, 44; all block now). With the previous claimcheck.py: 10 failed.
+  Moved: R6_HONEST `holds 30 classes` -> `holds 30 class` (header Class; plural es no longer added to a word ending in s).
+- Attack r0-r7 vs origin/main: 0 invented flips. Harness /tmp/h293d_r8: 0 INVENTED; grid 5, recorded 28 (honest). Full suite 8108 passed, 1 skipped, 16 xfailed, exit 0.
+- NEXT: reviewer re-check 8, merge on PASS.
