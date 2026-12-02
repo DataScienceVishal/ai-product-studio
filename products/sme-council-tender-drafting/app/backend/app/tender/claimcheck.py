@@ -561,12 +561,30 @@ _BACK_GAP = re.compile(r"(?i)[\s:(\-\u2013\u2014]*(?:(?:" + "|".join(sorted(_BAC
                        + r")\b[\s:(\-\u2013\u2014]*)*")
 
 
-def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
+# T-294 R7 H1: a real clause separator in the gap lets a backward cover fall through to the forward one ("A insurance but
+# £5m of B insurance"); any other non-limit word without one ("currently", "approximately", "(about") is ambiguous: None
+_GAP_SEP = re.compile(r"(?i),|;|&|\b(?:and|or|plus|but|while|whereas|besides|also|then|yet|although|though)\b")
+# T-294 R7 H3: the stricter licence for dropping the claim's filler words: a phrase grammar for the gap, not a word bag, and the
+# figure must end its clause (or run on into a limit qualifier)
+_LIM_NP = (r"(?:(?:with|has|have|carries|carry|provides|provide|at|is|was|are)\s+)?(?:(?:an?|the|our|its|their)\s+)?"
+           r"(?:(?:single|overall|aggregate|total|maximum|minimum|policy)\s+)*(?:limits?|cover(?:age)?)"
+           r"(?:\s+of)?(?:\s+(?:indemnity|liability))?(?:\s+of)?(?:\s+up\s+to)?")
+_CONN = (r"(?:(?:is|was|are)\s+)?(?:of\s+up\s+to|up\s+to|of|at|limited\s+to|worth|valued\s+at|totall?ing|set\s+at|amounting\s+to"
+         r"|(?:to\s+)?the\s+value\s+of|in\s+the\s+(?:sum|amount)\s+of)?")
+_STRICT_GAP = re.compile(r"(?i)(?:|" + _CONN + "|" + _LIM_NP + ")")
+_STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]\-\u2013\u2014(\[]|\band\b|\bor\b|\bplus\b|&|per\s+(?:claim|occurrence|event)\b|"
+                           r"(?:for\s+)?(?:each|every|any\s+one)\s+(?:and\s+every\s+)?(?:claim|occurrence|event)\b|"
+                           r"in\s+(?:the\s+)?aggregate\b|aggregate\b|limit\b|of\s+indemnity\b|cover\b|coverage\b)")
+
+
+def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str] | None:
     """The cover type(s) bound to the pound figure of `m`: the nearest cover term before it in its own clause (not crossing a
     sentence end, a cell, or another figure), else one right after it (a comma straight after the figure counts). None when it has none.
     T-294 R2/R3: when the previous figure claims a cover on its right, everything between that figure and this one belongs to
     the previous figure ("\u00a310m of A and B insurance, and \u00a35m of C"): nothing binds backwards, and the figure keeps only
-    its own forward cover. When the figure has its own forward cover and a different backward one exists, it is ambiguous: None."""
+    its own forward cover. When the figure has its own forward cover and a different backward one exists, it is ambiguous: None.
+    `strict` (T-294 R7 H3, the source side of the filler licence): a backward bind needs a phrase-grammar gap and a clause end
+    after the figure, else None."""
     cut = 0
     for c in _COVER_CUT.finditer(text, 0, m.start()):
         cut = c.end()
@@ -575,7 +593,9 @@ def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
         cut = max(cut, n.start() + len(_fig_text(text, n)))
         if n.group(1):
             prev = n
-    fwd = _forward_tail(text, m.start() + len(_fig_text(text, m)))
+    fend = m.start() + len(_fig_text(text, m))
+    fwd = _forward_tail(text, fend)
+    fwd_any = _forward_tail(text, fend, guard=False)   # T-294 R7 H2: ambiguous (guarded off) is not the same as absent
     back = None
     cs = _covers(text[cut:m.start()])
     # T-294 R6: the previous figure owns the words after it even when its own label is ambiguous (guard off): "\u00a310m of A
@@ -585,10 +605,17 @@ def _bound_cover(text: str, m: re.Match) -> frozenset[str] | None:
         # T-294 R4 S1 / R5 G2: a backward cover binds only when the gap to the figure is made of limit wording ("of", "at",
         # "with a limit of indemnity of", "cover of up to", ":"); any other word or a comma ("but", "while", "whereas",
         # "A insurance, plus \u00a35m") cuts the bind. An allowlist, so new joiners fail closed
-        if not _BACK_GAP.fullmatch(text[cut + cs[-1][1]:m.start()]):
+        gap = text[cut + cs[-1][1]:m.start()]
+        if not _BACK_GAP.fullmatch(gap):
+            if not _GAP_SEP.search(gap):
+                return None   # T-294 R7 H1: "currently", "approximately", "(about": neither bound nor cut, so ambiguous
             back = None
+        elif strict:
+            g = re.sub(r"\s+", " ", gap.strip(" \t:(-\u2013\u2014"))
+            if not _STRICT_GAP.fullmatch(g) or not _STRICT_AFTER.match(text, fend):
+                return None
     if back is not None:
-        return back if fwd is None or fwd[2] == back else None
+        return back if fwd_any is None or fwd_any[2] == back else None
     return fwd[2] if fwd else None
 
 
@@ -850,7 +877,7 @@ def _cover_bound(span: str, quote: str, scope: str) -> bool:
     for m in figs:
         want = _bound_cover(cs, m)
         key = _fig_key(cs, m)
-        if not want or not any((b := _bound_cover(src, m2)) and (b & want)
+        if not want or not any((b := _bound_cover(src, m2, strict=True)) and (b & want)
                                for m2 in _NUM.finditer(src) if m2.group(1) and _fig_key(src, m2) == key):
             return False
     return True
