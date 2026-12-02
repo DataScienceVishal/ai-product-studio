@@ -748,6 +748,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
     `passages` the scope is `evidence` as one text."""
     pool = passages if passages is not None else [evidence]
+    if _fy_row_conflict(span, quote):
+        return False   # T-299 M1: a figure of another FY row, claimed for this FY
     if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(r) for r in _ratios(" ".join(pool) + " " + evidence)):
         return False   # "1:1 supervision" against "1:4 ratio": the phrase must not hide an altered ratio
     cache: list[str] = []
@@ -1816,6 +1818,81 @@ def _num_in_context(masked: str, m: re.Match, evidence: str) -> bool:
     return bool((prev and f"{prev.group(1).casefold()} {num}" in ev) or (nxt and f"{num} {nxt.group(1).casefold()}" in ev))
 
 
+# T-293c slice 2 (T-288, T-299 M1): a financial-year token and a validity date that sit in a cited sentence but outside the model's claim span are
+# LABELS of the claimed figure, not figures of their own. They count as covered only when the cited passages back them, tied to the row or
+# sentence of the claim's own quote; anything else stays uncovered and blocks exactly as before.
+_FY_UNIT = re.compile(r"\|\s*\||\n+|;|(?<=[.!?])\s+")
+
+
+def _fy_row_conflict(span: str, quote: str) -> bool:
+    """T-299 M1: the claim names ONE financial year and the quote spans several FY rows. A claim figure that sits only in a row of ANOTHER
+    FY is a wrong-year figure. Only ever adds a flag: units that hold two FYs, or a quote with fewer than two FYs, are left alone."""
+    sf = _fys(span)
+    if len(sf) != 1 or len(_fys(quote)) < 2:
+        return False
+    fy = next(iter(sf))
+    own: list[str] = []
+    other: list[str] = []
+    for u in _FY_UNIT.split(_fy_end_canon(quote)):
+        uf = _fys(u)
+        if len(uf) > 1:
+            return False
+        if uf:
+            (own if fy in uf else other).append(_blank_fy(u))
+    if not own or not other:
+        return False
+    s = _blank_fy(strip_marks(span))
+    for m in _NUM.finditer(s):
+        ft = _fig_text(s, m)
+        if any(figures_in(ft, u) for u in other) and not any(figures_in(ft, u) for u in own):
+            return True
+    return False
+
+
+_LABEL_LEAD = re.compile(r"(?i)(?:\b(?:over|in|for|during|throughout|across|the|our|of|fy)\s+){0,3}$")
+_LABEL_TAIL = re.compile(r"(?i)\s+(?:(?:financial|fiscal)\s+)?(?:year|period)\b")
+_VALID_CUE = re.compile(r"(?i)\b(?:valid|validity|expir\w*|until|till|renewal|runs)\b")
+_DATE_LEAD = re.compile(r"(?i)\b(?:to|until|till|on|by)\s+$")
+
+
+def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str]) -> list[tuple[int, int]]:
+    """Ranges of draft[a:b] (with their year-label words) that the cited passages back: an FY token that the claim's own quote scope states
+    for that FY, and a textual date that `_dates_ok` finds in the quote scope after a validity cue (valid, expires, until, ...)."""
+    if not quotes or not pool:
+        return []
+    masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
+    scope = " ".join(quotes + [quote_scope(q, pool) or "" for q in quotes])
+    quote = " ".join(quotes)
+    out: list[tuple[int, int]] = []
+    pool_fys = set().union(*(_fys(x) for x in pool))
+    scope_fys = _fys(scope)
+    for m in _FY.finditer(masked):
+        if not _fy293_ok(m) or any(s <= a + m.start() < e for s, e in covered):
+            continue
+        key = f"{m.group(1)}/{m.group(3)[-2:]}"
+        if scope_fys:
+            ok = key in scope_fys and not (len(scope_fys) > 1 and _fy_row_conflict(masked, scope))
+        else:
+            ok = pool_fys == {key}
+        if not ok:
+            continue
+        pre = re.search(r"(?i)\bfy\s?$", masked[:m.start()])
+        s1 = pre.start() if pre else m.start()
+        lead = _LABEL_LEAD.search(masked[:s1])
+        s0 = s1 - (len(lead.group(0)) if lead else 0)
+        tail = _LABEL_TAIL.match(masked, m.end())
+        out.append((a + s0, a + (tail.end() if tail else m.end())))
+    for m in _DATE.finditer(masked):
+        before = re.split(r"(?i),|;|\b(?:and|but|while|whereas|which)\b", masked[max(0, m.start() - 60):m.start()])[-1]   # same clause as the date
+        if any(s <= a + m.start() < e for s, e in covered) or not _VALID_CUE.search(before):
+            continue
+        if not _dates_ok(m.group(0), quote, lambda: scope, pool, " ".join(pool)):
+            continue
+        lead = _DATE_LEAD.search(masked[:m.start()])
+        out.append((a + (lead.start() if lead else m.start()), a + m.end()))
+    return out
+
+
 def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scope: str | None = None) -> bool:
     """True when an uncovered trigger in draft[a:b] is a figure, code or name that `evidence` does not hold. A number must also
     be in `scope` (the quote and the row or sentence of the quote) with a word next to it that matches (T-235)."""
@@ -2675,6 +2752,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if ids and inside and not any(c.verdict == "supported" for c in inside):
             continue  # cited, and the model made a claim about it that is already blocking
         if inside and any(c.verdict == "supported" for c in inside):
+            _pool = [passages[n] for n in ids if n in passages and n not in outside_ids]
+            covered = covered + _label_covers(draft, a, b, covered, [c.evidence_quote for c in inside if c.verdict == "supported" and c.evidence_quote], _pool)   # T-293c2
             clause = _uncovered_clause(draft, a, b, covered)
             if clause and _clause_backed(clause, ids, passages, outside_ids):
                 # T-293b: the model's claims cover one clause of a compound cited sentence ("employers' liability insurance of
