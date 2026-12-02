@@ -882,7 +882,7 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
             continue
         if _bare_cell(m, src):
             # re-check 1: with a reference code in the claim, a bare cell is weak unless its code's row and its own noun pin the column
-            weak = weak or not _ref_row_fit(m, tables or src, ref_texts) or not _lead_words_ok(m, strip_marks(span))
+            weak = weak or not _ref_row_fit(m, tables or src, ref_texts, strip_marks(span))
             continue
         ref = next(((a, b) for a, b in refs if a <= m.start() < b), None)
         if len(re.sub(r"\D", "", m.group(0))) >= 3 and ref and not (_first_stem(s[ref[1]:]) & src_count_nouns):
@@ -1064,76 +1064,42 @@ def _pcells(u: str) -> list[str]:
     return parts
 
 
-def _head_noun(m: re.Match) -> str | None:
-    run = _head_run(m)
-    return run[-1] if run else None
+def _header_phrase(h: str) -> re.Pattern | None:
+    """T-293d re-check 6: the exact-header allowlist. The text right after a figure must be, word for word, the column header's full
+    text (case-insensitive; a plural 's' may differ; single spaces; hyphens as in the header), optionally led by "of" / "of its" /
+    "of the", and followed only by the end of the sentence (".", ")", the end) or ", " and a clause with no further figure. No
+    stemming and no stop-word removal: a header of "Not-owned vehicles", "Once-hired vehicles" or "Staff per vehicle" is matched whole."""
+    words = h.split()
+    if not words:
+        return None
+    parts = [re.escape(w[:-1] if len(w) > 3 and w[-1] in "sS" else w) + ("[sS]?" if w[-1:].isalpha() else "") for w in words]
+    return re.compile(r"\s+(?:of\s+(?:its\s+|the\s+)?)?" + r"\s".join(parts) + r"(?![\w-])"
+                      r"(?:\)?\s*(?:\.(?=\s|$)|$)|\)?,\s+[^\d|\[\]]*?(?:[.;!?](?=\s|$)|$))", re.I)
 
 
-def _head_run(m: re.Match) -> list[str]:
-    """The head-noun run of a figure (T-293d row 29): the content words of the phrase after it, else the one head word before it.
-    Its last word is the head noun (leading stop words skipped, "30 hired staff" is staff, "30 in total" is total), else the last content word before it ("vehicles: 30", "vehicles at Eastvale total 30")."""
-    s = m.string
-    sc = _scale_at(m, s)
-    end = sc.end() if sc else m.end()
-    sep = r"(?:\[|\||[.;:!?](?:\s|$)|\d)"
-    after = re.split(sep, s[end:], maxsplit=1)[0]
-    ws = [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", after)]
-    run: list[str] = []
-    partitive = {_stem(x) for x in ("of", "its", "the")}
-    for w in ws:
-        if w in _STOP_STEMS:
-            if run:
-                if w == _stem("than"):
-                    return []   # re-check 4: "30 hired vehicles than owned" is a comparison, fail closed
-                break
-            if w not in partitive:
-                return []   # re-check 4: a linking word before the run (in, on, per, from, under ...) changes what the figure counts
+def _raw_after_ok(m: re.Match, raw: str, phrase: re.Pattern) -> bool:
+    """Every standalone raw occurrence of the figure (not inside a reference code) is followed by exactly the header phrase."""
+    codes = [x.span() for x in _REF_CODE.finditer(raw)]
+    pct = r"\s*%" if m.group(3) else ""
+    seen = False
+    for x in re.finditer(rf"(?<![\w/.,-]){re.escape(m.group(2))}{pct}(?![\w%])", raw):
+        if any(a <= x.start() < b for a, b in codes):
             continue
-        run.append(w)
-    if run:
-        # "12 vehicles and employs 30 staff" (the "and" is blanked in the claim): when another figure follows at once, the run's last
-        # word is that figure's verb or label, not this figure's noun
-        if len(run) > 1 and re.match(r"\d", s[end + len(after):end + len(after) + 1]):
-            run = run[:-1]
-        return run
-    return []   # re-check 4: a noun before the figure is not backed (fail closed; "hired staff 30" invents "hired")
+        seen = True
+        if not phrase.match(raw, x.end()):
+            return False
+    return seen
 
 
-def _lead_words_ok(m: re.Match, raw: str) -> bool:
-    """Re-check 4 (fail closed): `_norm_words` blanks "in/on/at/for/by/to/with/our ..." so `_head_run` cannot see them. In the raw claim, the
-    words right after the figure that are stop words must be only the plain partitive "of", "its", "the" ("30 of its hired vehicles"); any
-    other linking word ("30 in / on / across / per / from / under hired vehicles", "30 than ...") changes what the figure counts."""
-    ok = {_stem(w) for w in ("of", "its", "the")}
-    for x in re.finditer(re.escape(m.group(2)) + r"\s*%?(?![\w.])", raw):
-        for w in re.findall(r"[^\W\d_]+|[^\w\s]", raw[x.end():x.end() + 60]):
-            if not w.isalpha():
-                break
-            st = _stem(w.casefold())
-            if st in _STOP_STEMS or w.casefold() in {"in", "on", "at", "to", "for", "by", "with", "no", "not"}:
-                if st not in ok:
-                    return False
-                continue
-            break
-    return True
-
-
-def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
-    """T-293d re-check 1 (fail closed): a bare-cell figure of a claim that also names a reference code is backed only when every
-    table row holding that code has the figure in the one column whose header the figure's own noun names (the words after the
-    figure; the words before it only when none follow), with a header (as in `_header_cells`, untrimmed) of exactly the row's width
-    and cells by position. Rows of other codes, a header the noun does not name or names twice, or a shifted row: not backed."""
+def _ref_row_fit(m: re.Match, tables: str, codes: list[str], raw: str) -> bool:
+    """T-293d re-check 1 (fail closed), re-check 6 (allowlist): a bare-cell figure of a claim that also names a reference code is
+    backed only when every table row holding that code has the figure alone in the one column whose full header text is, word for
+    word, what follows the figure in the raw claim (`_header_phrase`), with a header (as in `_header_cells`, untrimmed) of exactly
+    the row's width and cells by position. Rows of other codes, a header that is not matched whole or matched twice, or a shifted
+    row: not backed."""
     s = m.string
-    cl, cr, cut = _near_words(s, m)
-    cs = {w for w in cr if w not in _STOP_STEMS} or {w for w in cl if w not in _STOP_STEMS}
-    run = _head_run(m)
-    head = run[-1] if run else None
-    if not cs or not head or "|" not in tables or not codes:
+    if "|" not in tables or not codes:
         return False
-    # words before a figure that follows another figure belong to that earlier figure ("12 vehicles employs 30 staff")
-    spans = [x.span() for k in codes for x in re.finditer(re.escape(k), s)]   # a digit inside a ref code is not an earlier figure
-    prev = [x for x in _NUM.finditer(s, 0, m.start()) if not any(a <= x.start() < b for a, b in spans)]
-    cut = cut and bool(prev)
-    others = {w for w in (cr if cut else cl | cr) if w not in _STOP_STEMS} - {head}   # modifiers and other nouns of the claim beside the figure
     units = _table_units(tables)
     keys = {c.casefold() for c in codes}
     # a name of the claim ("Eastvale") that a row of the tables holds must be in the code's row too (no other contract's code)
@@ -1151,20 +1117,9 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
         hcells = _pcells(hu) if hu else []
         if len(hcells) != len(cells):
             return False
-        hst = [{_stem(w) for w in match_tokens(h)} for h in hcells]
-        # the figure's head noun must be in the column header (a modifier alone, "hired staff" vs "Hired vehicles", never picks one);
-        # when several headers hold it the one sharing most claim words wins, a tie is not backed
-        # re-check 3: the claim's head noun must be the header's own head (its last content stem: "Hired vehicles" is vehicles, never
-        # hired), so a modifier taken as the head ("30 hired staff 12 ...", "staff hired 30") matches no column
-        hh = [next((w for w in reversed([_stem(x) for x in match_tokens(h)]) if w not in _STOP_STEMS), None) for h in hcells]
-        cand = [k for k, w in enumerate(hh) if w == head]
-        best = max((len(hst[k] & cs) for k in cand), default=0)
-        named = [k for k in cand if len(hst[k] & cs) == best]
-        # fail closed: another claim word naming a different column ("vehicles, 30 in total" under Vehicles | Total staff)
-        if len(named) == 1 and any(h & others for k, h in enumerate(hst) if k != named[0]):
-            return False
-        # row 29 / re-check 4: the head-noun run ("hired staff vehicles") must EQUAL the header's content words, else a word is invented or dropped
-        if len(named) != 1 or set(run) != {w for w in hst[named[0]] if w not in _STOP_STEMS} or not re.fullmatch(single, cells[named[0]]) \
+        named = [k for k, h in enumerate(hcells)
+                 if (ph := _header_phrase(h.strip())) and _raw_after_ok(m, raw, ph)]
+        if len(named) != 1 or not re.fullmatch(single, cells[named[0]]) \
                 or any(not re.search(rf"\b{re.escape(n)}\b", u.casefold()) for n in names):
             return False
         ok = True

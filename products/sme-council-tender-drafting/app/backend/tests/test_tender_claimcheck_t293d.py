@@ -120,11 +120,17 @@ MUST_BLOCK = [
 HONEST = [
     ("Eastvale (REF-0042) runs 12 vehicles [E-2].", TROW, TBL),
     ("Eastvale runs 12 vehicles and employs 30 staff [E-2].", TROW, TBL),
-    ("Eastvale (REF-0042) runs 12 vehicles and employs 30 staff [E-2].", TROW, TBL),
     ("Eastvale has 30 staff [E-2].", TBL, TBL),
     ("Northgate runs 30 vehicles [E-2].", "| Northgate | 30 | 12 |", TBL2),
     ("Eastvale has 12 vehicles [E-2].", "| Eastvale | 12 | 30 |", TBL2),
     ("Contract REF-0042 covers 12 vehicles [E-2].", C1P, C1P),
+]
+
+
+# re-check 6: honest, but "and employs ..." after the header is not on the exact-header allowlist (", " + clause only), so the ref-code
+# path no longer backs the figure (it stays weak, as on main). Accepted over-block; moved out of HONEST.
+OVERBLOCK6 = [
+    ("Eastvale (REF-0042) runs 12 vehicles and employs 30 staff [E-2].", TROW, TBL),
 ]
 
 
@@ -135,6 +141,12 @@ def _alone(claim, quote, passage):
 
 @pytest.mark.parametrize("claim,quote,passage", MUST_BLOCK)
 def test_wrong_column_or_ref_count_blocks(claim, quote, passage):
+    assert run(claim, quote, passage)
+    assert _alone(claim, quote, passage)
+
+
+@pytest.mark.parametrize("claim,quote,passage", OVERBLOCK6)
+def test_recheck6_accepted_overblock(claim, quote, passage):
     assert run(claim, quote, passage)
     assert _alone(claim, quote, passage)
 
@@ -252,9 +264,10 @@ R4_BLOCK = [
 R4_OVERBLOCK = [
     ("Eastvale (REF-0042) hired vehicles 30 [E-2].", OWN),
     ("Eastvale (REF-0042) employs staff of 30 [E-2].", R4_T),
-    ("Eastvale (REF-0042) runs 30 sub-contracted vehicles [E-2].", R4_SUB),
+    ("Eastvale (REF-0042) has 30 sub-contracted vehicles and 12 owned vehicles [E-2].", R4_SUB),
 ]
 R4_HONEST = [
+    ("Eastvale (REF-0042) runs 30 sub-contracted vehicles [E-2].", R4_SUB),   # re-check 6: the exact header, now backed (was an over-block)
     ("Eastvale (REF-0042) has 30 of its hired vehicles [E-2].", OWN),
     ("Eastvale (REF-0042) has 30 hired vehicles [E-2].", OWN),
     ("Eastvale (REF-0042) has 30 non-hired vehicles [E-2].", R4_NONH),
@@ -269,5 +282,77 @@ def test_recheck4_blocks(claim, t):
 
 @pytest.mark.parametrize("claim,t", R4_HONEST)
 def test_recheck4_honest(claim, t):
+    assert not run(claim, t, t)
+    assert not _alone(claim, t, t)
+
+
+# ---- re-check 5/6 (reviews/T-293d-attack-r5.py): the ref-code path is a fail-closed allowlist. A figure is backed only when the raw text
+# right after it is exactly the column header's full text (optional "of"/"of its"/"of the", then the end of the sentence or ", " + a clause
+# with no figure). Every row is invented: each blocked on main, and all but r5 7/11/13/24/28 exported on 486729cf.
+R5_OWN = OWN
+R5_T = _t("Vehicles", "Staff")
+R5_BLOCK = [
+    ("Eastvale (REF-0042) employs 30 (on hired vehicles) [E-2].", OWN),                    # r5 1
+    ("Eastvale (REF-0042) employs 30 - on hired vehicles [E-2].", OWN),                    # r5 2
+    ("Eastvale (REF-0042) employs 30 — in hired vehicles [E-2].", OWN),               # r5 3
+    ("Eastvale (REF-0042) employs 30 , for hired vehicles [E-2].", OWN),                   # r5 4
+    ("Eastvale (REF-0042) employs 30 \"on\" hired vehicles [E-2].", OWN),                  # r5 5
+    ("Eastvale (REF-0042) charges 30 – by hired vehicle [E-2].", OWN),                # r5 6
+    ("Eastvale (REF-0042) employs 30 ... on hired vehicles [E-2].", OWN),                  # r5 7
+    ("Eastvale (REF-0042) employs 30 (with hired vehicles) [E-2].", OWN),                  # r5 8
+    ("Eastvale (REF-0042) runs 30 owned vehicles [E-2].", _t("Hired vehicles", "Not owned vehicles")),     # r5 11
+    ("Eastvale (REF-0042) runs 30 owned vehicles [E-2].", _t("Hired vehicles", "Not-owned vehicles")),     # r5 12
+    ("Eastvale (REF-0042) runs 30 hired vehicles [E-2].", _t("Owned vehicles", "Not hired vehicles")),     # r5 13
+    ("Eastvale (REF-0042) runs 30 hired vehicles [E-2].", _t("Owned vehicles", "Once-hired vehicles")),    # r5 14
+    ("Eastvale (REF-0042) runs 30 hired vehicles [E-2].", _t("Owned vehicles", "Once hired vehicles")),    # r5 15
+    ("Eastvale (REF-0042) runs 30 hired vehicles [E-2].", _t("Owned vehicles", "All but hired vehicles")),  # r5 16
+    ("Eastvale (REF-0042) runs 30 staff vehicles [E-2].", _t("Vehicles", "Staff per vehicle")),            # r5 17
+    ("Eastvale (REF-0042) has 30 staff vehicles [E-2].", _t("Vehicles", "Staff per vehicle")),             # r5 18
+    ("Eastvale (REF-0042) employs 30 training staff [E-2].", _t("Vehicles", "Trained staff")),             # r5 19
+    ("Eastvale (REF-0042) employs 30 planning staff [E-2].", _t("Vehicles", "Planned staff")),             # r5 20
+    ("Eastvale (REF-0042) employs 30 staff per shift [E-2].", R5_T),                       # r5 21
+    ("Eastvale (REF-0042) employs 30 staff each week [E-2].", R5_T),                       # r5 22
+    ("Eastvale (REF-0042) employs 30 staff from agencies [E-2].", R5_T),                   # r5 23
+    ("Eastvale (REF-0042) employs 30 staff, all agency [E-2].", R5_T),                     # r5 24
+    ("Eastvale (REF-0042) employs 30 staff over two shifts [E-2].", R5_T),                 # r5 25
+    ("Eastvale (REF-0042) employs 30 staff or more [E-2].", R5_T),                         # r5 26
+    ("Eastvale (REF-0042) runs 12 vehicles under five years old [E-2].", R5_T),            # r5 27
+    ("Eastvale (REF-0042) runs 12 vehicles but none diesel [E-2].", R5_T),                 # r5 28
+    ("Eastvale (REF-0042) runs 12 vehicles after the merger [E-2].", R5_T),                # r5 29
+    ("Eastvale (REF-0042) runs 30 hired vehicles if needed [E-2].", OWN),                  # r5 30
+    ("Eastvale (REF-0042) runs 30 hired vehicles during peaks [E-2].", OWN),               # r5 31
+    ("Eastvale (REF-0042) runs 30 hired vehicles since the tender [E-2].", OWN),           # r5 32
+]
+# honest rows that are on the allowlist: still exported
+R5_HONEST = [
+    ("Eastvale (REF-0042) runs 30 hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) employs 30 staff [E-2].", R5_T),
+    ("Eastvale (REF-0042) runs 30 of its hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) runs 30 HIRED vehicle [E-2].", OWN),
+    ("Eastvale (REF-0042) employs 30 staff, as the depot grew [E-2].", R5_T),
+]
+
+
+@pytest.mark.parametrize("claim,t", R5_BLOCK)
+def test_recheck5_allowlist_blocks(claim, t):
+    assert run(claim, t, t)
+    assert _alone(claim, t, t)
+
+
+# honest but not on the allowlist: accepted over-blocks (stay weak, as on main)
+R5_OVERBLOCK = [
+    ("Eastvale (REF-0042) runs 30 the hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) employs 30 staff at its depot [E-2].", R5_T),
+    ("Eastvale (REF-0042) runs 30 hired vehicles (all diesel-free) [E-2].", OWN),
+]
+
+
+@pytest.mark.parametrize("claim,t", R5_OVERBLOCK)
+def test_recheck6_allowlist_overblocks(claim, t):
+    assert run(claim, t, t)
+
+
+@pytest.mark.parametrize("claim,t", R5_HONEST)
+def test_recheck5_allowlist_honest(claim, t):
     assert not run(claim, t, t)
     assert not _alone(claim, t, t)
