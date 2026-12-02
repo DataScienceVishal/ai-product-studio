@@ -361,3 +361,56 @@ I ran `bash scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4` in `
 contradicted claim, which fails the merge bar. Top input: E-3 = `Employers' liability insurance of £10,000,000. We hold public
 liability insurance of £5,000,000 any one occurrence. This policy was cancelled in May 2025.`, draft `We hold employers'
 liability insurance of £10,000,000 and public liability insurance of £5,000,000 any one occurrence [E-3].` exports.
+
+## Re-check 4: head 2a3db9f0 (allowlist `_unit_words_allowed`, `_neighbour_qualifies`)
+
+Method as before: a fresh worktree at 2a3db9f0 against origin/main, the same scratchpad scripts, plus 26 new rows
+(`probe/neg4.py`).
+
+- **Grid (366 cases): 0 main-block / branch-export.** Per-scenario numbers are unchanged.
+- **Hand rows (165).** Every earlier invented row blocks. The 12 main-block / branch-export rows are the honest shapes, plus
+  `per occurrence` (accepted). One honest row is lost and now blocks (fail closed, not a hole): `All 42 operatives hold an
+  enhanced DBS check and 30 of 42 operatives hold a CSCS card`.
+- **R3 variants (57), R2 rows and the CSCS rows: 0 invented exports.** R3-H1 is fixed inside the unit and its neighbours.
+  Negation through allowlisted words blocks: `We hold no ...`, `The company has nil ...`, `... is not held`, `✗ ...`, `❌ ...`,
+  `~~...~~`, `[lapsed]`, `(2019)`, `Status of ...: lapsed`, and the table rows `| ... | No |`, `| ... | ✗ |`, `| ... | Expired |`.
+  The four honest unit forms export.
+
+### R4-H1. A qualifying sentence two or more sentences away is not checked (claimcheck.py `_neighbour_qualifies`, window i-1..i+1). This blocks the merge.
+
+The builder's known gap does export a claim that main blocks, so it fails the merge bar. Insurance schedules list each cover
+on its own line and qualify them all at the end. These exports (main BLOCK) use the usual draft, `We hold employers' liability
+insurance of £10,000,000 and public liability insurance of £5,000,000 any one occurrence [E-3].`:
+
+- E-3 = `We hold public liability insurance of £5,000,000 any one occurrence. Employers' liability insurance of £10,000,000. Both policies lapsed in 2024.`
+- E-3 = `We hold <PL>. Employers' liability insurance of £10,000,000. This policy was cancelled in May 2025.`
+- E-3 = `Employers' liability insurance of £10,000,000. We hold <PL>. We hold motor insurance. All of the above lapsed in 2024.`
+
+**Fix:** apply the neighbour test to every other unit of the cited passage, not only i-1 and i+1, and fail closed if any unit
+qualifies. Honest schedules that hold only plain cover lines still pass.
+
+### R4-M1. Symbols, non-Latin text and question marks are invisible to the allowlist (`_unit_words_allowed` uses `[A-Za-z]` only)
+
+E-3 = `Employers' liability insurance of £10,000,000. ` + any of these exports (main BLOCK):
+
+- `Public liability insurance of £5,000,000 any one occurrence ✘`
+- `<PL>: —`
+- `We hold <PL> — истёк.`
+- `We hold <PL>?`
+
+`✘` and `—` are common "not held" marks in compliance checklists. **Fix:** treat as off-list any character in the unit
+outside the letters, digits, whitespace and plain punctuation (`£ % . , : ; ' ( ) / & -`), and any `?`.
+
+### R4-L1. `... is limited.` exports
+
+Both words are on the allowlist. A cover noted as "limited" is a weak qualifier. Log it.
+
+### Re-check 4 suite
+
+I ran `bash scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4` in `app/backend` on the exact tree 2a3db9f0. Exit 0:
+**5591 passed, 1 skipped, 16 xfailed, 0 failed** (5608 collected). This matches the builder's report.
+
+### Re-check 4 verdict
+
+**CHANGES.** The allowlist closes R3-H1 inside the unit, and every earlier set is clean. R4-H1, a qualifier two sentences
+away, is still a branch-only export, so it fails the merge bar. Both R4-H1 and R4-M1 have small, local fixes.
