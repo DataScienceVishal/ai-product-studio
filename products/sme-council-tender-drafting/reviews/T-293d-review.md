@@ -74,7 +74,7 @@ Separator-row rows: the claim `At Eastvale 100% of shifts staffed` against the r
 ## Suite and harness
 
 - `pytest -n 4 -p no:cacheprovider -q -rN`: still running at commit time (16% done after about 6 minutes, all dots so far, 1 xfail). The exit code was not captured within the review time box. The verdict does not depend on it: C1 is enough for CHANGES. Rerun before the fix is re-reviewed.
-- `eval/harness_t293c/run.sh`: still recording at commit time (recorder pytest pass not finished), so no flip table yet. The hand-written attack above is the evidence.
+- `eval/harness_t293c/run.sh`: exit 0. 0 INVENTED rows in m-blk/b-exp across the existing corpus. Grid flips: 3 honest rows (M3-11, M3-35, S293-06). Recorded flips: 1 (the CERT-DEMO-0002 test claim, intended). The existing corpus has no ref-code plus wrong-column case, which is why C1 does not show up here.
 
 ## Suggestions
 
