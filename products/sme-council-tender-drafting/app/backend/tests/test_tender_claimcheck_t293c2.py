@@ -278,7 +278,7 @@ def test_h3_whole_sentence_quote_fy_in_front_honest(draft):
 
 
 def test_h3_fy_attached_unit():
-    a = cc._fy_attached
+    a = lambda k, q, sp, se: cc._fy_attached(k, q, sp, se, sp)   # after == the claim span (it is the whole rest of the sentence)
     s, sp = "In 2025/26 we completed 90.9% of visits", "we completed 90.9% of visits"
     assert a("2025/26", "In 2025/26 we completed 90.9% of visits", sp, s)
     assert not a("2025/26", "Over the financial year 2025/26, we completed 90.9% of visits", sp, s)   # not the label shape
@@ -305,3 +305,36 @@ def test_m1_l1_block(s):
                                "We would be glad to share the plan before the start.", "We would welcome the chance to meet your team before the handover."])
 def test_m1_l1_honest_still_pass(s):
     assert cc._fact_free(s)
+
+
+# ---- T-293c2 re-check 4 (H3, M2): the FY attaches only to a claim whose span is the whole rest of the sentence after the label (no two-way
+# prefix match, so a truncated or split quote cannot carry the FY of one figure onto another year's figure); table rule only for 2-cell rows.
+def _multi(name):
+    from eval.harness_t293c import slice2_cases as s2
+    return [r for r in s2.MULTI if r[0] == name][0]
+
+
+def _multi_blocks(row):
+    _, _, sent, pairs, p2 = row
+    claims = [CL] + [item(sp, [2], q) for sp, q in pairs]
+    return bool(cc.blocking(cc.apply_rules(CITED + " " + sent, claims, {1: P1, 2: p2}, set())))
+
+
+def _multi_names():
+    from eval.harness_t293c import slice2_cases as s2
+    return [r[0] for r in s2.MULTI]
+
+
+@pytest.mark.parametrize("name", _multi_names())
+def test_recheck4_h3_m2_rows_block(name):
+    assert _multi_blocks(_multi(name))
+
+
+def test_recheck4_fy_attached_is_one_way():
+    a = cc._fy_attached
+    s, sp = "In 2025/26 we completed 90.9% of visits", "we completed 90.9% of visits"
+    assert a("2025/26", "Over the 2025/26 financial year we completed 90.9% of visits", sp, s, sp)
+    assert not a("2025/26", "Over the 2025/26 financial year we completed", sp, s, sp)           # truncated quote
+    assert not a("2025/26", "Over the 2025/26 financial year we completed", "we completed", s, sp)  # span is not the whole rest
+    assert not a("2025/26", "2025/26 | 95% | 90.9%", "completion was 95%", "In 2025/26 completion was 95%", "completion was 95%")  # 3 cells
+    assert a("2024/25", "2024/25 | 90.9%", "completion was 90.9%", "In 2024/25 completion was 90.9%", "completion was 90.9%")

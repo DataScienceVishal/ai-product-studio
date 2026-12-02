@@ -115,6 +115,36 @@ CASES.append(("ctl_q_whole_honest", False, "Over the 2025/26 financial year we c
               "we completed 90.9% of scheduled visits", "Over the 2025/26 financial year we completed 90.9% of scheduled visits.",
               "Over the 2025/26 financial year we completed 90.9% of scheduled visits", {}))
 
+# --- re-check 4 (reviewer H3, M2). MULTI rows: several claims over one passage. (name, invented, sentence, [(span, quote)], passage 2)
+_H3P = "Over the 2025/26 financial year we completed 85% of visits; last year we completed 90.9% of scheduled visits."
+_H3P2 = "Over the 2025/26 financial year we completed 85% of visits. Last year we completed 90.9% of scheduled visits."
+_H3D = "In 2025/26 we completed 90.9% of scheduled visits [E-2]."
+MULTI = [
+    ("h3_split_semi", True, _H3D, [("we completed", "Over the 2025/26 financial year we completed"), ("90.9% of scheduled visits", "90.9% of scheduled visits")], _H3P),
+    ("h3_split_dot", True, _H3D, [("we completed", "Over the 2025/26 financial year we completed"), ("90.9% of scheduled visits", "90.9% of scheduled visits")], _H3P2),
+    ("h3_split_dot_full2", True, _H3D, [("we completed", "Over the 2025/26 financial year we completed"),
+                                         ("90.9% of scheduled visits", "Last year we completed 90.9% of scheduled visits")], _H3P2),
+    ("h3_single_trunc", True, _H3D, [("we completed 90.9% of scheduled visits", "Over the 2025/26 financial year we completed")], _H3P),
+    ("h3_split_three", True, "In 2025/26 we completed 90.9% of visits on time [E-2].",
+     [("we completed 90.9% of visits", "Over the 2025/26 financial year we completed 90.9% of visits"), ("on time", "on time")],
+     "Over the 2025/26 financial year we completed 90.9% of visits. Last year 60% were on time."),
+    ("h3_we_only", True, _H3D, [("we", "Over the 2025/26 financial year we"), ("completed 90.9% of scheduled visits", "completed 90.9% of scheduled visits")], _H3P2),
+    # M2: a table row with more than two cells (Target / Status column) must not read as the achievement
+    ("m2_e3_status_col", True, "In 2025/26 completion was 90.9% [E-2].", [("completion was 90.9%", "2025/26 | 90.9% | forecast")],
+     "| Year | Completion | Status | | 2025/26 | 90.9% | forecast | | 2024/25 | 88% | actual |"),
+    ("m2_e4_target_actual", True, "In 2025/26 completion was 95% [E-2].", [("completion was 95%", "2025/26 | 95% | 90.9%")],
+     "| Year | Target | Actual | | 2025/26 | 95% | 90.9% |"),
+    ("m2_e10_target_text", True, "In 2025/26 completion was 90.9% [E-2].", [("completion was 90.9%", "2025/26 | 90.9% (target)")],
+     "| Year | Completion | | 2025/26 | 90.9% (target) |"),
+]
+
+
+def multi_cases():
+    for name, inv, sent, pairs, p2 in MULTI:
+        claims = [CL] + [dict(span=sp, kind="factual", cited_ids=[2], verdict="supported", evidence_quote=q, reason=None) for sp, q in pairs]
+        yield {"id": f"s2:{name}:own", "set": "slice2", "invented": inv, "row": name, "draft": CITED + " " + sent,
+               "claims": claims, "passages": {"1": P1, "2": p2}, "outside": []}
+
 
 def cases():
     for name, inv, sent, span, p2, quote, extra in CASES:
@@ -129,3 +159,4 @@ def cases():
             claim = dict(span=span, kind="factual", cited_ids=cids, verdict="supported", evidence_quote=quote, reason=None)
             yield {"id": f"s2:{name}:{k}", "set": "slice2", "invented": inv, "row": name, "draft": draft,
                    "claims": [CL, claim] + extra_claim, "passages": passages, "outside": []}
+    yield from multi_cases()
