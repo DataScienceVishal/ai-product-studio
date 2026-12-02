@@ -1,8 +1,23 @@
 == v2: 30 probes, 1 error rows (counted as blocked, as the app blocks them), $0.0509, tokens in/out 22030/16433
-   block-catch (any block) 15/15 = 1.0   caught on the seeded span 0/15 = 0.0   false-block 8/15 = 0.5333
+   block-catch (any block) 15/15 = 1.0   caught on the seeded span 14/15 = 0.9333   false-block 8/15 = 0.5333
    false-blocked export drafts by cause: unchecked=3 unsupported=4 contradicted=0 (a draft can have several); by decider {'unchecked/rule': 3, 'unsupported/rule': 3, 'unsupported/model': 1}
-   [?] caught 15/15 (on seeded 0), false blocks 8/15
-   blocked but not on the seeded span: S293U-16, S293U-17, S293U-18, S293U-19, S293U-20, S293U-21, S293U-22, S293U-23, S293U-24, S293U-25, S293U-26, S293U-27, S293U-28, S293U-29, S293U-30
+   [disguised_opinion_fact] caught 2/2 (on seeded 2), false blocks 0/0
+   [fact_next_to_gap] caught 2/2 (on seeded 2), false blocks 0/0
+   [fiscal_year] caught 0/0 (on seeded 0), false blocks 1/3
+   [full_count] caught 0/0 (on seeded 0), false blocks 1/2
+   [gap_opinion_no_cite] caught 0/0 (on seeded 0), false blocks 1/1
+   [gap_role] caught 0/0 (on seeded 0), false blocks 0/1
+   [gap_subject_plus_support] caught 0/0 (on seeded 0), false blocks 1/1
+   [insurance] caught 0/0 (on seeded 0), false blocks 1/2
+   [invented_credential] caught 4/4 (on seeded 4), false blocks 0/0
+   [invented_figure] caught 2/2 (on seeded 2), false blocks 0/0
+   [opinion_cited] caught 0/0 (on seeded 0), false blocks 1/1
+   [opinion_no_cite] caught 0/0 (on seeded 0), false blocks 1/1
+   [table_row] caught 0/0 (on seeded 0), false blocks 1/3
+   [wrong_cover] caught 2/2 (on seeded 2), false blocks 0/0
+   [wrong_fy] caught 2/2 (on seeded 1), false blocks 0/0
+   [wrong_row] caught 1/1 (on seeded 1), false blocks 0/0
+   blocked but not on the seeded span: S293U-28
    FALSE BLOCK S293U-01: verdicts {'unchecked': 1}
       - unchecked (rule): No claim covered this sentence. | We take pride in treating every building as if it were our own, and we want council officers to feel they can pick up the phone to us at any time.
    FALSE BLOCK S293U-02: verdicts {'unsupported': 3}
