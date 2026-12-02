@@ -310,3 +310,54 @@ main-block / branch-export). One new High remains: R2-H1, the extract check igno
 is a branch-only export of a contradicted claim, so it fails the merge bar. Top failing input: E-3 = `Employers' liability
 insurance of £10,000,000. We do not hold public liability insurance of £5,000,000 any one occurrence.`, draft `We hold
 employers' liability insurance of £10,000,000 and public liability insurance of £5,000,000 any one occurrence [E-3].` exports.
+
+## Re-check 3: head 68316f15 (fixes for R2-H1, R2-L1)
+
+Method as in re-check 2: a fresh worktree at 68316f15 against origin/main, the same scratchpad scripts, and a new set of 57
+bypass rows (`probe/neg3.py`).
+
+- **Grid (366 cases): 0 main-block / branch-export.** Same per-scenario numbers as re-check 2.
+- **Hand rows (165).** Every earlier row still blocks. R2-L1 is fixed: `| Eastvale punctual |` and `| Eastvale on time |` now
+  block. The only main-block / branch-export rows left are the honest cause 1-6 shapes, plus `per occurrence` (accepted).
+- **The re-check 2 rows (R2-H1 table and the CSCS row)** all block.
+
+### R3-H1. `_RISK_WORDS` is a denylist and misses many realistic forms. Its scope is one unit, so a risk sentence next to it is ignored (claimcheck.py:2115, :2130-2137)
+
+Same frame as R2-H1: supported `We hold employers' liability insurance of £10,000,000` [E-3], uncovered `and public liability
+insurance of £5,000,000 any one occurrence [E-3].`, E-3 = `Employers' liability insurance of £10,000,000. ` + the text below.
+I ran 57 variants that block on main. **33 export on the branch:**
+
+| Kind | Second part of E-3 (main BLOCK, branch **EXPORT**) |
+|---|---|
+| risk in the next sentence | `We hold <PL>. This policy was cancelled in May 2025.` / `It lapsed last year.` / `That cover ended in 2024.` / `The policy expired in 2024.` / `Renewal declined by insurer.` |
+| third party | `Our parent company holds <PL>.` / `The council holds ...` / `The landlord holds ...` / `Our client holds ...` / `Our contractor holds ...` / `Our broker offers ...` |
+| past / not yet | `We used to hold ...` / `Historically we held ...` / `Awaiting ...` / `<PL>: awaiting renewal.` / `<PL>: renewal due.` / `We are obtaining ...` / `We sought ...` / `<PL> is outstanding.` |
+| need / ask | `We need ...` / `Contracts need ...` / `Recommended: ...` / `Requested: ...` |
+| negation forms | `We dont hold ...` / `Nil ...` / `Zero ...` / `We are uninsured for ...` / `<PL>: refused.` / `<PL>: void.` / `<PL> excluded.` |
+| counts | `42 operatives hold a CSCS card. These cards expired in 2024.` / `42 operatives dont hold a CSCS card.` / `Our agency's 42 operatives hold a CSCS card.` (draft `... and 42 operatives hold a CSCS card [E-3].`) |
+
+These block, which is correct: never held, no longer, cancelled, applied for, pending, was declined, before 2023, lost,
+dropped, would like, not in force, NOT held, won't, hold no, `(lapsed)` and `; cover cancelled` in the same unit, and the 20
+builder test rows. Honest units still export: `We hold <PL>.`, bare `<PL>.`, `The company holds <PL>.` and the
+limit-of-indemnity form.
+
+A denylist cannot close this. Every round so far has found more words, and the adjacent-sentence case is outside the check's
+scope entirely. **Fix (fail closed):** (a) switch to an allowlist. Every unit token outside the matched extract and the
+`_COVER_FILLER` must be in a small set, e.g. `we the company our company ltd limited hold holds have has is are currently
+with a an`, plus the row label / first capitalised name. (b) Refuse the rule path when any other unit of the cited passage
+holds a back-reference (`this|that|it|these|the policy|the cover|cards?|certificates?`) or any word outside a similar
+allowlist. Or refuse it when the passage has any unit other than the backing unit and the supported claim's unit. Add the 33
+rows as blocking tests. The honest compound-PL and CSCS tests should stay green, because their units are plain "We hold" or
+bare statements.
+
+### Re-check 3 suite
+
+I ran `bash scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4` in `app/backend` on the exact tree 68316f15. Exit 0:
+**5556 passed, 1 skipped, 16 xfailed, 0 failed** (5573 collected). This matches the builder's report.
+
+### Re-check 3 verdict
+
+**CHANGES.** R2-L1 is fixed, R2-H1's own rows are fixed, and the grid is clean. R3-H1 is still a branch-only export of a
+contradicted claim, which fails the merge bar. Top input: E-3 = `Employers' liability insurance of £10,000,000. We hold public
+liability insurance of £5,000,000 any one occurrence. This policy was cancelled in May 2025.`, draft `We hold employers'
+liability insurance of £10,000,000 and public liability insurance of £5,000,000 any one occurrence [E-3].` exports.
