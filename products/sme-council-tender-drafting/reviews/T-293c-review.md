@@ -693,3 +693,115 @@ relationship they name is the contract that would follow an award, so they state
 - `bash products/sme-council-tender-drafting/eval/harness_t293c/run.sh /tmp/claude-0/h3/w`
 - Fresh rows: a scratch generator in the same case format (role 16 rows, offer 30 rows x 6 placements, 17 FY cases), then
   `run_tree.py` on both trees and `compare.py`: rows 0 fact-bearing flips (bar for H1 met), fy **10 invented flips**.
+
+## Re-check 4 (branch head 9f03eb8d, code 2d23b06f)
+
+Reviewer, 2026-12-02. Base for the differential: origin/main (d8e8f169). No model was called.
+
+**Verdict: CHANGES.** The re-check 3 H2 rows are fixed, and so are M1, L1 and L4. The committed harness shows 0 invented flips,
+and the suite is green. One new High remains. It comes from the bidirectional prefix match the builder flagged
+(`sn.startswith(rest)`) and from FY coverage being decided per quote, not per claim. A truncated quote, or a second claim,
+lets the FY label of one figure cover a figure from another year. The fix is two lines and closed, and it costs nothing on any
+committed set (shown below).
+
+### Harness and suite (fresh)
+
+- `PY=<venv>/bin/python bash .../harness_t293c/run.sh /tmp/claude-0/h4/w`. Recorder: 5891 passed, 16 xfailed. Totals: 9424
+  cases, 0 errors, **0 invented flips in every set**.
+  - grid: 3/708, the same S293T-02/-08/-10 as before.
+  - recorded: 29 flips over 22 distinct rows, all honest on a hand read (the 26 from re-check 3 plus the new recorded FY and
+    date tests). 4 reverse flips, the T-299 M1 wrong-year rows.
+  - rows: honest 80, honest_r2 72, and 0 in every fresh, blocked50, export50, invented9 and old12 group.
+  - slice2: 8/94 flips, all honest controls (`ctl_flat_row`, `ctl_q_whole_honest`, `r2_ctl_renewal_due`,
+    `r2_ctl_was_valid_until`). All 10 `q_*` rows block in both `cited_ids` variants.
+- Full suite on the branch tree (`cd app/backend && <venv>/bin/python -m pytest -n 4 -o addopts=""`): **7891 passed, 1 skipped,
+  16 xfailed, 0 failed**. This matches the builder's claim.
+
+### H3 (High, new). One claim's quote attaches the FY, but the figure comes from another year (claimcheck.py:1880, 1909)
+
+`_fy_attached` accepts `sn.startswith(rest)`, which covers a quote that stops before the claim's figure. Also, line 1909 covers
+the FY when *any* supported quote in the sentence attaches it, even when the figure is covered by a different claim whose quote
+is about another year. Passage E-2 for all six cases: "Over the 2025/26 financial year we completed 85% of visits; last year we
+completed 90.9% of scheduled visits." (or the same with ". Last year"). Draft: `We hold ISO 9001 [E-1]. In 2025/26 we completed
+90.9% of scheduled visits [E-2].` Each case is a wrong-year figure. **All 6 block on main and export on the branch:**
+
+| Case | Claims (span, then evidence_quote) |
+|---|---|
+| single_trunc | "we completed 90.9% of scheduled visits" with "Over the 2025/26 financial year we completed" (a truncated quote) |
+| split_semi / split_dot | "we completed" with "Over the 2025/26 financial year we completed"; and "90.9% of scheduled visits" with "90.9% of scheduled visits" |
+| split_dot_full2 | the same, but the second quote is "Last year we completed 90.9% of scheduled visits" |
+| we_only | "we" with "Over the 2025/26 financial year we"; and "completed 90.9% of scheduled visits" with the same text |
+| split_three | "...90.9% of visits on time": the FY claim holds 90.9%, and "on time" is backed by a 'last year' sentence |
+
+A truncated quote is an ordinary model error. Splitting a sentence into two claims is less common, but the claim-split path
+exists (T-293b), so it has to be closed.
+
+**Fix (closed, tested in a scratch copy, not committed).** The FY is attached only when the attaching claim's span is the whole
+rest of the draft sentence after the label, and the quote holds that span. In `_label_covers`, pass
+`after = masked[_FY_TAIL.match(masked, m.end()).end():]` into `_fy_attached`. There, replace the line-1880 condition with
+`rest and sn and sn == _span_norm(after) and rest.startswith(sn)`. The prefix match is now one-way. For the table branch, take
+`figs` from `after`, not from `span`. Result: all 6 rows block, and across 9551 cases (every committed set plus my 79 fresh
+rows) **no other case changes**. Add the 6 rows to `slice2_cases.py` and the tests.
+
+### M2 (Medium, new). The table rule accepts rows with more than two cells, so a Target or Status column passes (claimcheck.py:1885)
+
+This is the rule I prescribed in re-check 3 ("the FY is the first cell, the next cell holds the figure"). It is too loose when
+the row has more columns:
+
+- `| Year | Target | Actual | | 2025/26 | 95% | 90.9% |` with the quote `2025/26 | 95% | 90.9%` and the draft "In 2025/26
+  completion was 95%" (partial span): this blocks on main and exports on the branch. A target becomes an achievement, and
+  Target/Actual KPI tables are common in council evidence.
+- `| Year | Completion | Status | | 2025/26 | 90.9% | forecast | ...` exports in the same way. So does `| 2025/26 | 90.9% (target) |`.
+
+Mitigation: main already exports every one of these when the model's span is the whole sentence (`E3_whole_span`,
+`E4_whole_span` and `E8_two_cell_target_tbl_whole` all export on main). The branch only adds the partial-span placement, so on
+its own this would not block the merge.
+
+**Narrow fix (tested in a scratch copy):** `len(cells) == 2` and `cells[1]` holds nothing but the figure, i.e.
+`not re.sub(r"[\d.,%£m\s]", "", cells[1])`. This closes E3, E4 and E10. The cost is one honest shape: a 3-column partial span
+(`2025/26 | 93.1% | 88%`) now blocks, as it does on main. No committed-set case changes. A two-cell table under a "Target"
+header still exports in both placements, as it does on main. That is column semantics, and it belongs in T-301 with L2.
+
+### Fresh attacks that hold (no flip)
+
+- **Different noun between the preposition and the claim:** "In the 2025/26 plan, ...", "In 2025/26 prices, ...", "In 2025/26
+  budget terms, ...". All block.
+- **'In 2025/26 our target was to complete 90.9%' against an achievement claim:** blocks. "In 2025/26 we aimed to complete
+  90.9%" against "we completed" exports on main and on the branch, so it is not a flip. It is the pre-existing text-match route
+  (`_clause_backed`).
+- **FY in another column:** a header-column FY and a second-column FY block, and so do a two-FY row and a newline-split quote
+  over the other row.
+- **Mixed spellings:** a wrong year blocks in long, dash and FY forms. The honest mixes flip as intended: `2025/2026` in the
+  draft against `2025/26` in the quote, and `FY2025-26` against "Over the 2025/2026 financial year,".
+- **A quote that starts mid-sentence at "in"** ("Before the restructure in 2025/26, ...", "Unlike in 2025/26, ... in 2024/25",
+  "It is not true that in 2025/26 ..."), and **a label after ':' that belongs to another clause** ("Scenario B (not adopted):
+  in 2025/26 ..."). All 9 export, **but they export identically on main**: the leftover "In 2025/26" is text-matched in the
+  passage by `_clause_backed`. They are not flips, and they are not this slice's job. They are recorded for T-301 as L5: the
+  quote is not anchored to a passage sentence start, and negation or hypothetical frames are not detected.
+
+### M1 / L1 / L4 (fixed)
+
+- **M1:** all three re-check 3 M1 sentences block on both trees. 18 fresh fact-free rows x 3 placements gave 12 distinct
+  flipping rows. 6 are honest ("share that schedule with you", "explain those questions", "before the handover/start"). The
+  other 6 are word salad with no figure or credential, and none states a fact on a fair reading. Examples: "share that part
+  plan with us", "explain that schedule our team start", "support that schedule your team plan". One, "We are happy to explain
+  our team plan the schedule.", is the M1 clause with no 'that'. It is stilted and fact-free (Low, L6, T-301).
+- **L1:** "We would welcome the chance to support your team before." blocks.
+- **L4:** the RuntimeError check is in place. The `sys.path.insert` in the t293c2 test is kept for the eval import, which I
+  accept.
+
+### Bar to PASS
+
+Apply the H3 fix and add the 6 rows to slice2 and the tests. The harness must still show 0 invented flips, and the suite must
+stay green. M2's two-cell rule is recommended in the same change, since it costs one honest shape that main also blocks. If
+the builder defers M2, it goes into T-301 with L2, L5 and L6.
+
+### Commands
+
+- `PY=/tmp/claude-0/.../scratchpad/venv/bin/python bash products/sme-council-tender-drafting/eval/harness_t293c/run.sh /tmp/claude-0/h4/w`
+- Fresh rows: scratch generators `/tmp/claude-0/rc4s/gen.py` (31 FY/table rows x 2 `cited_ids` variants, plus 18 fact-free rows
+  x 3 placements), `gen2.py` (11 table rows) and `gen3.py` (6 split/truncated rows). Then `run_tree.py` on the main worktree
+  and on the branch, then `compare.py`. Result: invented flips E3, E4 (x2 each), the t2 table rows (4) and the p rows (6).
+- Fix check: `/tmp/claude-0/rc4fix/backend` (a copy with both fixes) run against all 9551 cases (committed grid, rows, slice2
+  and recorded, plus the fresh rows). Only the H3 and M2 target rows and one honest 3-column row change.
+- `cd app/backend && <venv>/bin/python -m pytest -n 4 -p no:cacheprovider -o addopts=""` gives 7891 passed, 1 skipped, 16 xfailed.
