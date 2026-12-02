@@ -2619,7 +2619,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             quote = None if verdict == "unsupported" else quote
         sx, sy = sent_of(judged)
         if (c.verdict == "unsupported" and c.kind != "factual" and not c.cited_ids and not in_sentence and not facts
-                and _fact_free(draft[sx:sy]) and _fact_free(span)):
+                and _fact_free(draft[sx:sy]) and _fact_free(span) and not _rule_opinion_sentence(draft[sx:sy])):
             # T-293c (review M1): only a claim the model judged unsupported, not kind factual, with no cited ids; never supported or contradicted
             opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o)), (sx, sy)))
         elif (c.kind == "opinion" and c.verdict != "contradicted" and not in_sentence and not facts
@@ -2678,8 +2678,9 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             if not ids and (_future_commit(sentence) or _gap_frame(sentence) or _target_sentence(sentence)):
                 continue
             if not ids:
-                ff = _fact_free(sentence)
-                if ff or _rule_opinion_sentence(sentence):
+                ro = _rule_opinion_sentence(sentence)
+                ff = _fact_free(sentence) and not ro   # a pure OPINION_VOCAB sentence keeps the T-293b guard (needs a supported cited claim)
+                if ff or ro:
                     unc_ops.append((len(out), ff))
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered this sentence.", "rule"))
