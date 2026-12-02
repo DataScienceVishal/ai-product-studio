@@ -873,6 +873,7 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
             if not any(a <= m2.start() < b for a, b in fy)]
     drop = lambda ws: {w for w in ws if w not in _STOP_STEMS}  # noqa: E731
     skipped_ref = weak = False
+    ref_texts = [s[a:b] for a, b in refs]
     src_count_nouns = {w for m2 in _NUM.finditer(src) for w in _first_stem(src[m2.end():]) if w not in _STOP_STEMS}
     for m in _NUM.finditer(s):
         if not m.group(1) and _wrong_column(m, tables or src, quote):
@@ -880,7 +881,8 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
         if m.group(1) or m.group(3) or _is_year(s, m) or any(a <= m.start() < b for a, b in codes):
             continue
         if _bare_cell(m, src):
-            weak = weak or (bool(drop(_near_words(s, m)[1])) and _column_fit(m, tables or src, quote) != "right")   # a counted claim figure backed by a bare cell names no column
+            # re-check 1: with a reference code in the claim, a bare cell is weak unless its code's row and its own noun pin the column
+            weak = weak or not _ref_row_fit(m, tables or src, ref_texts)
             continue
         ref = next(((a, b) for a, b in refs if a <= m.start() < b), None)
         if len(re.sub(r"\D", "", m.group(0))) >= 3 and ref and not (_first_stem(s[ref[1]:]) & src_count_nouns):
@@ -1050,6 +1052,51 @@ def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
             return "right"   # the claim names this figure's own column
         wrong = True
     return "wrong" if wrong else None
+
+
+def _pcells(u: str) -> list[str]:
+    """The cells of a table unit by position: empty inner cells are kept, only the empty outer edges are dropped."""
+    parts = u.split("|")
+    if parts and not parts[0].strip():
+        parts = parts[1:]
+    if parts and not parts[-1].strip():
+        parts = parts[:-1]
+    return parts
+
+
+def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
+    """T-293d re-check 1 (fail closed): a bare-cell figure of a claim that also names a reference code is backed only when every
+    table row holding that code has the figure in the one column whose header the figure's own noun names (the words after the
+    figure; the words before it only when none follow), with a header (as in `_header_cells`, untrimmed) of exactly the row's width
+    and cells by position. Rows of other codes, a header the noun does not name or names twice, or a shifted row: not backed."""
+    s = m.string
+    cl, cr, _ = _near_words(s, m)
+    cs = {w for w in cr if w not in _STOP_STEMS} or {w for w in cl if w not in _STOP_STEMS}
+    if not cs or "|" not in tables or not codes:
+        return False
+    units = _table_units(tables)
+    keys = {c.casefold() for c in codes}
+    # a name of the claim ("Eastvale") that a row of the tables holds must be in the code's row too (no other contract's code)
+    names = {w.casefold() for w in re.findall(r"\b[A-Z][a-z]{2,}\b", s)
+             if any(re.search(rf"\b{re.escape(w)}\b", u) for u in units if "|" in u)}
+    d = re.escape(m.group(2))
+    pct = r"\s*%" if m.group(3) else ""
+    single = rf"\s*[-\u2212\u2013]?\s*{d}{pct}\s*"   # one figure only: no n/m cell
+    ok = False
+    for i, u in enumerate(units):
+        if "|" not in u or not any(k in u.casefold() for k in keys):
+            continue
+        cells = _pcells(u)
+        hu = _header_unit(i, units)
+        hcells = _pcells(hu) if hu else []
+        if len(hcells) != len(cells):
+            return False
+        named = [k for k, h in enumerate(hcells) if {_stem(w) for w in match_tokens(h)} & cs]
+        if len(named) != 1 or not re.fullmatch(single, cells[named[0]]) \
+                or any(not re.search(rf"\b{re.escape(n)}\b", u.casefold()) for n in names):
+            return False
+        ok = True
+    return ok
 
 
 def _bare_cell(m: re.Match, scope: str) -> bool:
@@ -1628,22 +1675,24 @@ def partial_counts(unit: str) -> list[str]:
 _SEP_ROW = re.compile(r"[\s|:\-]+")   # a markdown separator row (|---|:--:|); also matches a unit of pipes and spaces only ("| | |")
 
 
+def _header_unit(origin: int, all_units: list[str]) -> str | None:
+    """The header unit of the table row `all_units[origin]` (see `_header_cells`), or None."""
+    for j in range(min(origin, len(all_units)) - 1, -1, -1):
+        if all_units[j].count("|") < 2:
+            break
+        if _SEP_ROW.fullmatch(all_units[j].strip()):
+            return all_units[j - 1] if j > 0 and all_units[j - 1].count("|") >= 2 else None
+        if not re.search(r"\d", all_units[j]):
+            return all_units[j]
+    return None
+
+
 def _header_cells(origin: int, all_units: list[str], width: int) -> list[str]:
     """The header cells of the table row `all_units[origin]`: the nearest earlier unit with no digit, or the unit before a markdown
     separator row (T-293d: even when a collapsed passage glued a title line with digits to it). A header wider than the row is
     trimmed from the left only when the dropped cells hold a digit or a '#' (a glued title); otherwise it is returned as is and
     the caller's width check fails. [] when no header is found (stops at the first unit with no pipe)."""
-    header = None
-    for j in range(min(origin, len(all_units)) - 1, -1, -1):
-        if all_units[j].count("|") < 2:
-            break
-        if _SEP_ROW.fullmatch(all_units[j].strip()):
-            if j > 0 and all_units[j - 1].count("|") >= 2:
-                header = all_units[j - 1]
-            break
-        if not re.search(r"\d", all_units[j]):
-            header = all_units[j]
-            break
+    header = _header_unit(origin, all_units)
     hcells = [c for c in header.split("|") if c.strip()] if header else []
     if len(hcells) > width and re.search(r"[\d#]", " ".join(hcells[:len(hcells) - width])):
         hcells = hcells[-width:]

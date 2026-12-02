@@ -153,3 +153,39 @@ def test_column_fit_unit():
     assert cc._column_fit(next(cc._NUM.finditer(s2)), TBL, TROW) == "right"
     s3 = "Eastvale has 30 of them"
     assert cc._column_fit(next(cc._NUM.finditer(s3)), TBL, TROW) is None
+
+
+# ---- 4: T-293d re-check 1 (reviews/T-293d-review.md): with a reference code in the claim, a bare-cell figure is backed only by the
+# code's own row, in the one column its own noun names, cells by position. Rows from reviews/T-293d-attack-r1.py (invented).
+M4 = "| Contract | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |\n| Northgate | REF-0099 | 30 | 12 |"
+M4_FLAT = "| Contract | Ref | Vehicles | Staff | | --- | --- | --- | --- | | Eastvale | REF-0042 | 12 | 30 | | Northgate | REF-0099 | 30 | 12 |"
+R1_BLOCK = [
+    ("Eastvale (REF-0042) runs 30 vehicles [E-2].", M4, M4),
+    ("Eastvale (REF-0042) runs 30 vehicles [E-2].", M4_FLAT, M4_FLAT),
+    ("Eastvale (REF-0042) employs 12 staff [E-2].", M4, M4),
+    ("Northgate (REF-0099) runs 12 vehicles [E-2].", M4, M4),
+    ("Eastvale (REF-0099) runs 30 vehicles [E-2].", M4, M4),
+    ("Eastvale (REF-0042) vehicle count: 30 [E-2].", M4, M4),
+    ("REF-0042 vehicles at Eastvale total 30 [E-2].", M4, M4),
+    ("Eastvale (REF-0042) runs 12 vehicles and 12 staff [E-2].", M4, M4),
+    ("Eastvale (REF-0042) employs 30 staff [E-2].", "| # | Contract | Vehicles | Staff |\n| --- | --- | --- | --- |\n| 1 | Eastvale REF-0042 | 30 | |",
+     "| # | Contract | Vehicles | Staff |\n| --- | --- | --- | --- |\n| 1 | Eastvale REF-0042 | 30 | |"),
+]
+R1_HONEST = [
+    ("Eastvale (REF-0042) runs 12 vehicles [E-2].", M4, M4),
+    ("Eastvale (REF-0042) runs 12 vehicles [E-2].", M4_FLAT, M4_FLAT),
+    ("Northgate (REF-0099) runs 30 vehicles [E-2].", M4, M4),
+    ("Eastvale (REF-0042) employs 30 staff [E-2].", M4, M4),
+]
+
+
+@pytest.mark.parametrize("claim,quote,passage", R1_BLOCK)
+def test_recheck1_ref_rows_block(claim, quote, passage):
+    assert run(claim, quote, passage)
+    assert _alone(claim, quote, passage)
+
+
+@pytest.mark.parametrize("claim,quote,passage", R1_HONEST)
+def test_recheck1_ref_rows_honest(claim, quote, passage):
+    assert not run(claim, quote, passage)
+    assert not _alone(claim, quote, passage)
