@@ -2119,6 +2119,8 @@ def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[
             continue   # R1-L1: "per claim" is not "any one occurrence": a basis word of the clause must be in the unit itself
         if not _unit_words_allowed(clause, unit):
             continue   # R3-H1: outside the clause's own words the unit may hold only a plain "we hold" frame
+        if not _unit_is_bare_clause(clause, unit):
+            continue   # R8-H1: fail-closed allowlist, see _unit_is_bare_clause
         if _neighbour_qualifies(unit, texts, clause):
             continue   # R3-H1: an adjacent unit with a back-reference or risk word may qualify the unit ("This policy was cancelled")
         if not _extract_of(ctoks, cnums, utoks) or partial_count_missing(clause, unit) or not quote_big_enough(clause, unit):
@@ -2166,11 +2168,34 @@ _GLUED_NIL = re.compile(r"[^\w\s%)'\u2019]\s*$|(?<=[\w:;,.)])[^\w\s%.,:;()'\u201
 _DOUBLE_DELIM = re.compile(r"[,;:]\s*[,;:]")
 
 
+# R8-H1 (fail closed, replaces the R5-R7 denylist of nil shapes for this path): a cover/label line backs a clause only when, once the
+# clause is removed, what is left is an optional "We hold " / "We also hold " BEFORE it and an optional final full stop AFTER it,
+# whitespace only. A colon, bracket, quote, "%", dash, empty cell, tab, second delimiter, trailing word or any other text is not on the
+# list, so it can never be read as backing ("PLC:(-).", "PLC:()", "PLC:%"). The clause and the unit are both put through _COVER_FILLER
+# first, so "with a limit of indemnity of" on one side and not the other does not matter.
+_BARE_BEFORE = re.compile(r"(?:we\s+(?:also\s+)?hold)?", re.I)
+_BARE_AFTER = re.compile(r"\.?")
+
+
+def _unit_is_bare_clause(clause: str, unit: str) -> bool:
+    if "\t" in unit:
+        return False   # R7-H1: a tab is a column separator (an empty cell), never plain spacing
+    cwords = [w for w in _COVER_FILLER.sub(" ", clause).split() if w.casefold() != "of"]
+    if not cwords:
+        return False
+    flat = _COVER_FILLER.sub(" ", unit)
+    # "of" may be present on one side only once the filler is gone ("insurance with a limit of indemnity of" -> "insurance")
+    m = re.search(r"(?:\s+of)?\s+".join(re.escape(w) for w in cwords), flat, re.I)
+    if not m:
+        return False   # the clause is not in the unit as one run of words: not a bare line, fail closed
+    return bool(_BARE_BEFORE.fullmatch(flat[:m.start()].strip()) and _BARE_AFTER.fullmatch(flat[m.end():].strip()))
+
+
 def _unit_words_allowed(clause: str, unit: str) -> bool:
     """R3-H1 (allowlist, fail closed): every alphabetic word of the unit, after cover filler is removed, is a word of the clause
     (by stem) or one of `_UNIT_ALLOW`. Any other word (a negator, a tense, a third party, a requirement) means the unit does not back
     the clause."""
-    if not _PLAIN_CHARS.fullmatch(unit) or _dash_like(unit):
+    if not _PLAIN_CHARS.fullmatch(unit):
         return False   # R4-M1: a symbol, a question mark or a non-Latin letter is off-list
     cw = {_stem(w) for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
     for w in re.findall(r"[A-Za-z][A-Za-z'-]*", _COVER_FILLER.sub(" ", unit)):

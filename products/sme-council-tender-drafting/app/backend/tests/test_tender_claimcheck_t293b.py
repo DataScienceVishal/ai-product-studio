@@ -424,3 +424,28 @@ def test_r7_figure_glued_to_front_of_line_blocks():
 def test_r7_honest_e3_line_still_exports(tail):
     s = f"{EL} and {_PL} [E-3]."
     assert not blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: _EL3 + tail})
+
+
+# ---- re-check 8 (R8-H1): cover/label lines are a fail-closed ALLOWLIST (optional "We (also) hold " + optional final ".")
+@pytest.mark.parametrize("tail", [
+    # the reviewer's R8-H1 examples
+    f"{_PLU}:(-).", f"{_PLU}:(-)", f"{_PLU}:(£-)", f"{_PLU}:'-'", f"{_PLU}:’-’", f"{_PLU}:-'", f"{_PLU}:-)",
+    f"{_PLU}:()", f"{_PLU}:''", f"{_PLU}:’’", f"{_PLU},'',''", f"{_PLU}:%", f"{_PLU}:%.", f"{_PLU}:-%", f"{_PLU}:)",
+    f"{_PLU}:'", f"{_PLU}'",
+    # our own adversarial shapes
+    f"{_PLU}:[-]", f"{_PLU}:{{-}}", f"{_PLU}:(nil)", f"{_PLU}:(n/a).", f"{_PLU} (-)", f"{_PLU}:\"-\"", f"{_PLU}:£-", f"{_PLU}:___",
+    f"{_PLU}:(0)", f"{_PLU}:‘-’.", f"{_PLU} - nil", f"{_PLU}.(-)", f"{_PLU}:…", f"{_PLU} -", f"{_PLU}: none",
+    f"We hold {_PLC}:(-).", f"We also hold {_PLC}:()", f"We hold {_PLC}%", f"We hold, {_PLC}.", f"We hold we hold {_PLC}.",
+    f"Not: {_PLU}.", f"{_PLU}.. ", f"{_PLU}.."])
+def test_r8_allowlist_blocks(tail):
+    s = f"{EL} and {_PL} [E-3]."
+    for passage in (_EL3 + tail, tail + "\n" + _EL3, _EL3 + "\n" + tail):
+        assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})
+
+
+@pytest.mark.parametrize("tail", [
+    f"{_PLU}.", f"{_PLU}", f"We hold {_PLC}.", f"We hold {_PLC}", f"We also hold {_PLC}.",
+    f"Public liability insurance with a limit of indemnity of £5,000,000 any one occurrence."])
+def test_r8_honest_lines_still_export(tail):
+    s = f"{EL} and {_PL} [E-3]."
+    assert not blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: _EL3 + tail})
