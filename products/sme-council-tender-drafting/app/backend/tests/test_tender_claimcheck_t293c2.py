@@ -278,7 +278,7 @@ def test_h3_whole_sentence_quote_fy_in_front_honest(draft):
 
 
 def test_h3_fy_attached_unit():
-    a = lambda k, q, sp, se: cc._fy_attached(k, q, sp, se, sp)   # after == the claim span (it is the whole rest of the sentence)
+    a = lambda k, q, sp, se, pool=None: cc._fy_attached(k, q, sp, se, sp, pool)   # after == the claim span (it is the whole rest of the sentence)
     s, sp = "In 2025/26 we completed 90.9% of visits", "we completed 90.9% of visits"
     assert a("2025/26", "In 2025/26 we completed 90.9% of visits", sp, s)
     assert not a("2025/26", "Over the financial year 2025/26, we completed 90.9% of visits", sp, s)   # not the label shape
@@ -287,7 +287,7 @@ def test_h3_fy_attached_unit():
     assert not a("2025/26", "Since 2025/26 we completed 90.9% of visits", sp, s)
     assert not a("2025/26", "In 2025/26 when we completed 85%, we completed 90.9% of visits", sp, s)
     assert not a("2024/25", "In 2025/26 we completed 90.9% of visits", sp, s)
-    assert a("2024/25", "2024/25 | 90.9%", "completion was 90.9%", "In 2024/25 completion was 90.9%")
+    assert a("2024/25", "2024/25 | 90.9%", "completion was 90.9%", "In 2024/25 completion was 90.9%", ["| Year | Completion | | 2024/25 | 90.9% |"])
     assert not a("2025/26", "2025/26 | 93.1% | | 2024/25 | 90.9%", "completion was 90.9%", "In 2025/26 completion was 90.9%")
     assert not a("2024/25", "Completion | 2024/25 | 90.9%", "completion was 90.9%", "In 2024/25 completion was 90.9%")   # FY not the first cell
 
@@ -337,4 +337,38 @@ def test_recheck4_fy_attached_is_one_way():
     assert not a("2025/26", "Over the 2025/26 financial year we completed", sp, s, sp)           # truncated quote
     assert not a("2025/26", "Over the 2025/26 financial year we completed", "we completed", s, sp)  # span is not the whole rest
     assert not a("2025/26", "2025/26 | 95% | 90.9%", "completion was 95%", "In 2025/26 completion was 95%", "completion was 95%")  # 3 cells
-    assert a("2024/25", "2024/25 | 90.9%", "completion was 90.9%", "In 2024/25 completion was 90.9%", "completion was 90.9%")
+    assert a("2024/25", "2024/25 | 90.9%", "completion was 90.9%", "In 2024/25 completion was 90.9%", "completion was 90.9%", ["| Year | Completion | | 2024/25 | 90.9% |"])
+
+
+# ---- T-301 (re-check 5 M2b, L7): a table row is accepted only when every row of the passage table holding it has exactly 2 cells; the
+# one-way FY prefix match is word-bounded.
+def test_t301_m2b_l7_rows_block():
+    for name in [n for n in _multi_names() if n.startswith(("m2b_", "l7_"))]:
+        assert _multi_blocks(_multi(name)), name
+
+
+@pytest.mark.parametrize("name", ["m2b_trunc_target", "m2b_trunc_target_pipe", "m2b_trunc_target_nl", "m2b_trunc_status", "m2b_empty_actual", "l7_prefix_char_9"])
+def test_t301_m2b_l7_block(name):
+    assert name in _multi_names() and _multi_blocks(_multi(name))
+
+
+def test_t301_m2b_honest_two_col_controls_export():
+    from eval.harness_t293c import slice2_cases as s2
+    assert len(s2.MULTI_HONEST) == 2
+    for row in s2.MULTI_HONEST:
+        assert not _multi_blocks(row), row[0]
+
+
+def test_t301_two_col_table_unit():
+    t = cc._two_col_table
+    assert t("2025/26 | 90.9%", ["| Year | Completion | | 2025/26 | 90.9% | | 2024/25 | 88% |"])
+    assert not t("2025/26 | 95%", ["| Year | Target | Actual | | 2025/26 | 95% | 90.9% |"])
+    assert not t("2025/26 | 95%", [])
+
+
+def test_t301_l7_word_boundary_prefix():
+    a = cc._fy_attached
+    q = "Over the 2025/26 financial year we completed 90.9% of visits across 9 sites"
+    assert not a("2025/26", q, "we completed 9", "In 2025/26 we completed 9", "we completed 9")
+    assert a("2025/26", "Over the 2025/26 financial year we completed 90.9% of visits", "we completed 90.9% of visits",
+             "In 2025/26 we completed 90.9% of visits", "we completed 90.9% of visits")
