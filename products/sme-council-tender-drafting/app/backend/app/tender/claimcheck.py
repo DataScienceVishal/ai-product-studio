@@ -1128,7 +1128,10 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
         hst = [{_stem(w) for w in match_tokens(h)} for h in hcells]
         # the figure's head noun must be in the column header (a modifier alone, "hired staff" vs "Hired vehicles", never picks one);
         # when several headers hold it the one sharing most claim words wins, a tie is not backed
-        cand = [k for k, h in enumerate(hst) if head in h]
+        # re-check 3: the claim's head noun must be the header's own head (its last content stem: "Hired vehicles" is vehicles, never
+        # hired), so a modifier taken as the head ("30 hired staff 12 ...", "staff hired 30") matches no column
+        hh = [next((w for w in reversed([_stem(x) for x in match_tokens(h)]) if w not in _STOP_STEMS), None) for h in hcells]
+        cand = [k for k, w in enumerate(hh) if w == head]
         best = max((len(hst[k] & cs) for k in cand), default=0)
         named = [k for k in cand if len(hst[k] & cs) == best]
         # fail closed: another claim word naming a different column ("vehicles, 30 in total" under Vehicles | Total staff)

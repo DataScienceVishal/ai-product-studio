@@ -162,6 +162,14 @@ M4_FLAT = "| Contract | Ref | Vehicles | Staff | | --- | --- | --- | --- | | Eas
 TOT = "| Contract | Ref | Vehicles | Total staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |"
 OWN = "| Contract | Ref | Owned vehicles | Hired vehicles |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |"
 R1_BLOCK = [
+    # re-check 3 (reviews/T-293d-attack-r3.py rows 1-3, 11, 12, 14, 15): a modifier taken as the head noun must not pick a column
+    ("Eastvale (REF-0042) runs 30 hired staff 12 owned vehicles [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) runs 30 hired staff, 12 owned vehicles [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) runs 30 hired staff and 12 owned vehicles [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) runs 12 vehicles and vehicles, 30 in total [E-2].", TOT, TOT),
+    ("Eastvale (REF-0042) runs 12 owned and staff 30 hired [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) staff hired 30 [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) staff: 30 hired [E-2].", OWN, OWN),
     # re-check 2 C3: a modifier or another claim word must not select the column
     ("Eastvale (REF-0042) runs vehicles, 30 in total [E-2].", TOT, TOT),
     ("Eastvale (REF-0042) runs 30 hired staff [E-2].", OWN, OWN),

@@ -17,11 +17,16 @@
 - Suite 7969 passed, 1 skipped, 16 xfailed. Attack scripts: r2 0 invented exports; r1 5 and original 1 export, all identical to main
   (no ref code, pre-existing `_bare_cell` hole, not newly exported). Harness (/tmp/h293d_r2, origin/main): 0 invented in every set.
 
-## Open
-- Row 64 label form `vehicles 12, staff 30` still over-blocks; rows 55/56 capitalised header words treated as names (over-block only).
-- Over-block: `runs 12 vehicles and 5 vans` (attack.py honest row) now blocks.
-- Known soft spot: "and" is blanked in the claim, so a trailing word before a following figure is trimmed from the head-noun run.
-- Then: reviewer re-check 3, merge on PASS.
+## Done (re-check 3 fix)
+- `_ref_row_fit`: the claim's head noun must equal the column header's own head (last content stem; "Hired vehicles" is vehicles), so a
+  modifier taken as head (trim, before-figure head) matches no column. r3 rows 1-3, 11, 12, 14, 15 added to R1_BLOCK (7 fail with fix reverted).
+- Run: claimcheck test files 5976 passed, 16 xfailed; attack, -r1, -r2, -r3 scripts: no new invented export vs main (r3 row 29
+  `30 hired staff vehicles` still exports, borderline per reviewer; r1 5 / original 1 are the pre-existing no-ref-code holes).
+
+## Open (still to do)
+- Full suite on the exact tree (`pytest -o addopts="" -n auto`), harness (`PY=/tmp/v13/bin/python bash eval/harness_t293c/run.sh <dir> origin/main`),
+  reviewer re-check 4, merge on PASS.
+- Optional: block r3 row 29 (require every run word in the chosen header); row 64 label form; rows 55/56 capitalised header words.
 
 ## Env (fresh container)
 `uv venv -p 3.13 /tmp/v13 && uv pip install -p /tmp/v13/bin/python -r app/backend/requirements-dev.txt pytest-xdist`;
