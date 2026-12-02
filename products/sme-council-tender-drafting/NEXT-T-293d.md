@@ -48,3 +48,17 @@
 ## Env (fresh container)
 `uv venv -p 3.13 /tmp/v13 && uv pip install -p /tmp/v13/bin/python -r app/backend/requirements-dev.txt pytest-xdist`;
 `service postgresql start`; create role studio/studio superuser and db starter_test.
+
+## Run a526 (2026-12-02T21:00Z): re-check 4 fixed, re-check 5 CHANGES -> switch to allowlist
+- 04fc496e: row 29 fixed. Re-check 4 (80bb06c1) CHANGES, 15 rows; fixed at 486729cf (head run == header stems, noun-before-figure
+  not backed, `_lead_words_ok`). Suite 8002/1/16xf/0 exit 0; harness 0 invented; attack r0-r4 0 invented flips.
+- Re-check 5 (1aca25d9, reviews/T-293d-review.md Re-check 5, reviews/T-293d-attack-r5.py): CHANGES, 24 invented rows block on main
+  and export on the branch, all on the ref-code path: punctuation before a linking word, header stop words dropped (Not-owned, Once-hired,
+  Staff per vehicle), trailing qualifiers ('per shift', 'or more', 'if needed'), stem collisions (training/trained).
+- DECIDED (run a526, same as T-293b re-check 8): the denylist-style patching is not converging. Replace the ref-code relaxation with a
+  FAIL-CLOSED ALLOWLIST. The ref-code path backs a figure only when the text right after the figure is, word for word (case-insensitive,
+  plural 's' only, single spaces/one hyphen form as in the header), exactly the column header's full text, optionally preceded by
+  'of'/'of its'/'of the', and followed only by end of sentence ('.', ')', end, or ', ' + next clause with no further figure). Nothing
+  before the figure except the existing verb frame. No stemming, no stop-word removal in either direction. Everything else: not backed.
+- NEXT: build that allowlist (keep all R1/R4 tests; add r5 1, 4, 8, 12, 14, 16, 17, 20, 21, 23, 26 to block tests), attack r0-r5 0
+  invented flips vs main, harness 0 invented, full suite exit 0, reviewer re-check 6, merge on PASS. Honest over-blocks are acceptable.
