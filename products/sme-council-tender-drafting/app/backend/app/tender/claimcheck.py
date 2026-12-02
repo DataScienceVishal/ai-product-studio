@@ -858,6 +858,7 @@ def _counts_ok_in(span: str, source: str) -> bool:
     s = _norm_words(_no_phrases(strip_marks(span)))
     src = _norm_words(_no_phrases(strip_marks(source)))
     codes = [m.span() for m in _CODE.finditer(s)]
+    refs = [m.span() for m in _REF_CODE.finditer(s)]   # T-293d: digits of an identifier ("CERT-DEMO-0002") are not a count
     cfy = {_fy_key(m) for m in _FY_TOKEN.finditer(s) if _fy_ok(m)}
     fy = _fy_spans(src)
     cuts = [0] + [m.end() for m in re.finditer(r"[;|\n]|[.!?](?=\s|$)", src)] + [len(src)]
@@ -872,6 +873,8 @@ def _counts_ok_in(span: str, source: str) -> bool:
     for m in _NUM.finditer(s):
         if m.group(1) or m.group(3) or _is_year(s, m) or _bare_cell(m, src) or any(a <= m.start() < b for a, b in codes):
             continue
+        if len(re.sub(r"\D", "", m.group(0))) >= 3 and any(a <= m.start() < b for a, b in refs):
+            continue   # the identifier itself is still matched against the quote by figures_in
         _, cr, _c = _near_words(s, m)
         cr = drop(cr)
         if not cr:
@@ -1547,6 +1550,9 @@ def partial_counts(unit: str) -> list[str]:
     return out
 
 
+_SEP_ROW = re.compile(r"[\s|:\-]+")
+
+
 def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set[str], claim_text: tuple = ()) -> list[str]:
     """T-293b: partial counts of `unit`, compared within the same quantity. In a table row whose header row is the nearest earlier
     unit with no digit, a partial count in a cell counts only when that column's header shares a content word with the claim and is
@@ -1559,10 +1565,18 @@ def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set
     for j in range(min(origin, len(all_units)) - 1, -1, -1):   # stop at the first unit with no pipe: no header of an earlier table
         if all_units[j].count("|") < 2:
             break
+        if _SEP_ROW.fullmatch(all_units[j].strip()):
+            # T-293d: a markdown separator row (|---|---|) is not the header: the unit before it is, even when a collapsed passage
+            # glued a title line (with digits) to it; the header is then trimmed to the row's width below
+            if j > 0 and all_units[j - 1].count("|") >= 2:
+                header = all_units[j - 1]
+            break
         if not re.search(r"\d", all_units[j]):
             header = all_units[j]
             break
     hcells = [c for c in header.split("|") if c.strip()] if header else []
+    if len(hcells) > len(cells):
+        hcells = hcells[-len(cells):]   # T-293d: a header glued to a title line in a collapsed passage: keep the row's width
     if len(hcells) != len(cells):
         return partial_counts(unit)
     hs = [{_stem(w) for w in match_tokens(h)} & claim_stems for h in hcells]
