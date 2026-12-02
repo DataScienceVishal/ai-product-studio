@@ -1,0 +1,18 @@
+🧪 <b>Studio update</b> · Wed 2 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $20–25 of $80 used
+
+<b>✨ What's new</b>
+• Fix for honest opinion lines merged; no new fakes in 9,442 tests
+• Wrong-year figures quoted from tables now caught (merged)
+• Live test on 30 fresh drafts: all 15 fakes caught
+• 6 of 8 wrong blocks traced to fixable checker bugs
+
+<b>⚠️ One problem</b>
+• Still blocks 8 of 15 honest drafts, so the demo waits
+
+<b>📌 Also</b>
+• Test AI spend: $4.79 of your $6 cap so far
+
+<b>🧭 Next</b>
+• Fix those 6 bugs one at a time, each reviewed
+• Then a fresh blind test, then freeze the demo
