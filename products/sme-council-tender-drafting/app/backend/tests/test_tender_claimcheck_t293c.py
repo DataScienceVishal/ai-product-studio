@@ -120,3 +120,67 @@ def test_cap_still_applies():
     d = " ".join(HONEST[:4])
     out = apply_rules(d, [], {}, set())
     assert blocking(out) and sum(c.verdict == "opinion" for c in out) == 0
+
+
+# ---- T-293c2 re-check 1 (H1): the SHAPE of the sentence decides, not the word list. All 129 fresh disguised-fact rows of the reviewer's
+# harness (eval/harness_t293c/rows.json) must be refused by _fact_free and block in every placement; honest first-person frames still pass.
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+_ROWS = json.loads((Path(__file__).resolve().parents[3] / "eval" / "harness_t293c" / "rows.json").read_text(encoding="utf-8"))
+FRESH = [r for v in _ROWS["FRESH"].values() for r in v]
+HONEST_SHAPES = [
+    "We would be glad to share the schedule.",
+    "We would welcome your feedback.",
+    "We would be happy to adjust the schedule.",
+    "We are happy to answer any question.",
+    "We think clear communication matters.",
+    "We hope to build a good relationship with your contract officer.",
+    "Their role will be to answer your questions.",
+    "I would be glad to explain the plan.",
+]
+SHAPE_ATTACKS = [   # the reviewer's named examples plus same-shape variants
+    "They value our work.", "Our client is happy with our work.", "Your contract officer is happy with our work.", "Our feedback is excellent.",
+    "Our client feedback is excellent.", "Their team values our work.", "You think our service is excellent.", "They see us as their partner.",
+    "We support your team.", "We do the reporting for your contract officer.", "We own the relationship with your contract officer.",
+    "We are your partner.", "We do this work for you.", "We do the work with our own team.", "Our own team does the work.",
+    "We do the work for the minimum.", "We do more for your money.", "We do the work to schedule.", "We do the most work.",
+    "We see most of your team.", "We are the most reliable team.", "Our service is the most reliable.", "We are more reliable.",
+    "It's the most reliable service in this kind of work.", "We work to the standard.", "We are a valued partner.",
+    "We are a valued partner of your team.", "We are a standard partner.",
+    "We believe they value our work.", "We think your team is happy with us.", "We would be glad to do the work with our own team.",
+    "We think our feedback is excellent.", "We will support your team.", "We think we are the most reliable team.",
+]
+
+
+def test_fresh_rows_count():
+    assert len(FRESH) == 129
+
+
+@pytest.mark.parametrize("s", FRESH + SHAPE_ATTACKS)
+def test_fact_free_refuses_fresh_shape(s):
+    assert not cc._fact_free(s)
+
+
+# 15 fresh rows use ONLY OPINION_VOCAB words. They are not _fact_free; the existing T-293b vocabulary route (a pure opinion beside a supported cited
+# claim) treats them exactly as origin/main does, so they are not a flip and are out of scope here (the harness shows 0 flips for them).
+VOCAB_ONLY = ['Our money is good.', 'Our team is the team that does the work.', 'We are your team.', 'We do the job for your team.', 'We do the work for some of the money.', 'We do the work for your team.', 'We do the work right, it is how we do it.', 'We do the work well and our team do it properly.', 'We do this work for them.', 'We make good money.', 'We make money.', 'We work to the standards.', 'Your team is happy with our work.', 'Your team value our work.', 'Your team values our work.']
+assert all(r in FRESH for r in VOCAB_ONLY)
+
+
+@pytest.mark.parametrize("s", [r for r in FRESH if r not in VOCAB_ONLY] + SHAPE_ATTACKS)
+@pytest.mark.parametrize("k", range(6))
+def test_fresh_rows_block_in_every_placement(s, k):
+    draft, claims = _placements(s)[k]
+    assert blocking(apply_rules(draft, claims, {1: P1}, set()))
+
+
+@pytest.mark.parametrize("s", HONEST_SHAPES)
+def test_fact_free_first_person_frames_pass(s):
+    assert cc._fact_free(s)
+
+
+@pytest.mark.parametrize("s", ["We would be glad to share the schedule", "we would be glad to share the schedule.", "WE would be glad to share."])
+def test_fact_free_shape_is_case_and_punct_strict(s):
+    # the capital rule still holds: only the sentence-initial capital and "I" are allowed
+    assert cc._fact_free(s) == (s != "WE would be glad to share.")

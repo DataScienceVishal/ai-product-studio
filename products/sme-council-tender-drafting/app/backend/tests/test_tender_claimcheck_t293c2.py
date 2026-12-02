@@ -163,3 +163,75 @@ def test_date_with_extra_invented_content_blocks():
 def test_date_label_does_not_back_uncited_sentence():
     d = CITED + " Our ISO 9001 certificate is valid to 3 September 2027."
     assert cc.blocking(cc.apply_rules(d, [CL, item("Our ISO 9001 certificate is valid", [2], CQ)], {1: P1, 2: CERT}, set()))
+
+
+# ---- T-293c2 re-check 1 (H2): FY only from the claim's own quote scope; a date only right after the claim's covered text.
+H2_DATE_PASSAGE = "The ISO 9001 certificate is valid to 3 September 2027."
+H2_PLAN = "Our 2025/26 plan sets new targets. Last year we completed 90.9% of scheduled visits."
+
+
+@pytest.mark.parametrize("who", ["our insurance", "our contract", "our public liability insurance", "our DBS checks"])
+@pytest.mark.parametrize("cue", ["runs until", "is valid until"])
+def test_h2_date_of_another_subject_blocks(who, cue):
+    s = f"Our ISO 9001 certificate is valid, and {who} {cue} 3 September 2027 [E-2]."
+    assert blocks(s, "Our ISO 9001 certificate is valid", H2_DATE_PASSAGE, "ISO 9001 certificate is valid")
+
+
+def test_h2_date_right_after_claim_still_honest():
+    s = "Our ISO 9001 certificate is valid to 3 September 2027 [E-2]."
+    assert not blocks(s, "Our ISO 9001 certificate is valid", H2_DATE_PASSAGE, "ISO 9001 certificate is valid")
+    s = "Our ISO 9001 certificate is valid until 3 September 2027 [E-2]."
+    assert not blocks(s, "Our ISO 9001 certificate is valid", H2_DATE_PASSAGE, "ISO 9001 certificate is valid")
+
+
+def test_h2_fy_from_other_sentence_blocks():
+    s = "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2]."
+    assert blocks(s, "we completed 90.9% of scheduled visits", H2_PLAN, "completed 90.9% of scheduled visits")
+    assert blocks(s, "Over the 2025/26 financial year we completed 90.9% of scheduled visits", H2_PLAN, "completed 90.9% of scheduled visits")
+
+
+def test_h2_fy_from_other_cited_passage_blocks():
+    s = "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2][E-3]."
+    claims = [CL, item("we completed 90.9% of scheduled visits", [2, 3], "completed 90.9% of scheduled visits")]
+    passages = {1: P1, 2: "We completed 90.9% of scheduled visits.", 3: "The 2025/26 business plan was approved by the board."}
+    assert cc.blocking(cc.apply_rules(CITED + " " + s, claims, passages, set()))
+    claims = [CL, item("we completed 90.9% of scheduled visits", [2], "completed 90.9% of scheduled visits")]
+    assert cc.blocking(cc.apply_rules(CITED + " " + s, claims, passages, set()))
+
+
+# ---- M2: the app collapses whitespace, so tables arrive as one line "| a | | b |". Every table test again in the flattened form.
+FLAT = "| FY | Completion | | 2025/26 | 93.1% | | 2024/25 | 90.9% |"
+
+
+def test_flat_table_row_honest():
+    assert not blocks("In 2025/26 completion was 93.1% [E-2].", "completion was 93.1%", FLAT, "2025/26 | 93.1%")
+    assert not blocks("In 2024/25 completion was 90.9% [E-2].", "completion was 90.9%", FLAT, "2024/25 | 90.9%")
+
+
+def test_flat_quote_spanning_two_rows_right_year_honest():
+    q = "2025/26 | 93.1% | | 2024/25 | 90.9%"
+    assert not blocks("Completion in 2024/25 was 90.9% [E-2].", "Completion in 2024/25 was 90.9%", FLAT, q)
+    assert not blocks("Completion in 2025/26 was 93.1% [E-2].", "Completion in 2025/26 was 93.1%", FLAT, q)
+
+
+@pytest.mark.parametrize("q", ["90.9%", "2024/25 | 90.9%", "2025/26 | 93.1% | | 2024/25 | 90.9%"])
+def test_flat_table_wrong_year_blocks(q):
+    assert blocks("In 2025/26 completion was 90.9% [E-2].", "completion was 90.9%", FLAT, q)
+    assert blocks("In 2025/26 completion was 90.9% [E-2].", "In 2025/26 completion was 90.9%", FLAT, q)
+
+
+def test_flat_table_wrong_figure_blocks():
+    assert blocks("In 2025/26 completion was 90.9% [E-2].", "completion was 90.9%", FLAT, "2025/26 | 93.1%")
+
+
+FLAT_CERT = "| Certificate | Valid to | | ISO 9001 | 3 September 2027 | | ISO 14001 | 9 May 2028 |"
+
+
+def test_flat_validity_date_table_honest():
+    assert not blocks("Our ISO 9001 certificate is valid to 3 September 2027 [E-2].", "Our ISO 9001 certificate is valid", FLAT_CERT,
+                      "ISO 9001 | 3 September 2027")
+
+
+@pytest.mark.parametrize("q", ["ISO 9001 | 3 September 2027", "ISO 9001", "ISO 14001 | 9 May 2028"])
+def test_flat_date_in_another_row_blocks(q):
+    assert blocks("Our ISO 9001 certificate is valid to 9 May 2028 [E-2].", "Our ISO 9001 certificate is valid", FLAT_CERT, q)

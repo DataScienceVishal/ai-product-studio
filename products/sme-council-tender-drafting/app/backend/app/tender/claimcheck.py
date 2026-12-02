@@ -1853,6 +1853,7 @@ _LABEL_LEAD = re.compile(r"(?i)(?:\b(?:over|in|for|during|throughout|across|the|
 _LABEL_TAIL = re.compile(r"(?i)\s+(?:(?:financial|fiscal)\s+)?(?:year|period)\b")
 _VALID_CUE = re.compile(r"(?i)\b(?:valid|validity|expir\w*|until|till|renewal|runs)\b")
 _DATE_LEAD = re.compile(r"(?i)\b(?:to|until|till|on|by)\s+$")
+_DATE_FILL = frozenset("is are was be will valid validity expires expire expiry expiring expired runs run until till to on by renewal renews due through".split())
 
 
 def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str]) -> list[tuple[int, int]]:
@@ -1864,16 +1865,13 @@ def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], qu
     scope = " ".join(quotes + [quote_scope(q, pool) or "" for q in quotes])
     quote = " ".join(quotes)
     out: list[tuple[int, int]] = []
-    pool_fys = set().union(*(_fys(x) for x in pool))
     scope_fys = _fys(scope)
     for m in _FY.finditer(masked):
         if not _fy293_ok(m) or any(s <= a + m.start() < e for s, e in covered):
             continue
         key = f"{m.group(1)}/{m.group(3)[-2:]}"
-        if scope_fys:
-            ok = key in scope_fys and not (len(scope_fys) > 1 and _fy_row_conflict(masked, scope))
-        else:
-            ok = pool_fys == {key}
+        # T-293c2 re-check 1 (H2): the FY must be stated in the claim's OWN quote scope. No fallback to the other cited passages.
+        ok = key in scope_fys and not (len(scope_fys) > 1 and _fy_row_conflict(masked, scope))
         if not ok:
             continue
         pre = re.search(r"(?i)\bfy\s?$", masked[:m.start()])
@@ -1886,10 +1884,19 @@ def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], qu
         before = re.split(r"(?i),|;|\b(?:and|but|while|whereas|which)\b", masked[max(0, m.start() - 60):m.start()])[-1]   # same clause as the date
         if any(s <= a + m.start() < e for s, e in covered) or not _VALID_CUE.search(before):
             continue
+        lead = _DATE_LEAD.search(masked[:m.start()])
+        p0 = lead.start() if lead else m.start()
+        # T-293c2 re-check 1 (H2): the date belongs to the claim only when it sits right after the claim's covered text; only validity
+        # cue words may sit between ("... certificate is valid" + " to 3 September 2027"), never another subject ("and our insurance runs").
+        prev = [e for s_, e in covered if e <= a + p0 and e >= a]
+        if not prev:
+            continue
+        gap = masked[max(prev) - a:p0]
+        if any(w not in _DATE_FILL for w in re.findall(r"[^\W\d_]+", gap.casefold())) or len(re.findall(r"[,;.:!?]", gap)) > 1:
+            continue
         if not _dates_ok(m.group(0), quote, lambda: scope, pool, " ".join(pool)):
             continue
-        lead = _DATE_LEAD.search(masked[:m.start()])
-        out.append((a + (lead.start() if lead else m.start()), a + m.end()))
+        out.append((a + p0, a + m.end()))
     return out
 
 
@@ -2466,22 +2473,45 @@ def _rule_opinion_sentence(sentence: str) -> bool:
 # T-293c (review H1): a CLOSED, fail-closed allowlist. A sentence is fact-free opinion only if EVERY word is here (or in OPINION_VOCAB).
 # Nothing that names an organisation, place, contract, rating, product, time, quantity or property of the firm may be added: "council",
 # "borough", "incumbent", "framework", "electric", "praised", "rated" stay out. Plural "clients" stays out (third-party subject).
-_FF_ALLOW = frozenset(
-    "would should could might may can will you your their they them that's it's we'd we're i "
-    "glad pleased share schedule think regard see hope welcome discuss explain talk listen understand help helps support adjust build "
-    "informed expect own relationship role plan handover feedback partner minimum client standard communication kind matter matters "
-    "most more question questions answer reporting contract officer chance".split())
-assert not (_FF_ALLOW & OPINION_NEVER)
-_FF_PHRASE = re.compile(r"(?i)\bhold ourselves to\b|\bwill be to\b|\bcontract officer\b")
-_FF_THIRD = re.compile(r"(?i)\b(?:client|officer|partner)\s+(?:\w+\s+)?(?:value|values|believe|believes|like|likes|think|thinks|trust|trusts|"
-                       r"rate|rates|want|wants|love|loves)\b")
+# T-293c2 re-check 1 (H1): the shape of the sentence is checked, not a bag of words. Only two kinds of sentence pass: (a) a FIRST-PERSON
+# stance or intent frame ("We would be glad to ...", "We think clear communication matters.") whose complement is built from the closed
+# lists below, and (b) the fixed role frames. A third-party or second-person subject (they, you, your team, client, partner, feedback,
+# people), a present-tense service statement ("We support your team.") and every comparative or superlative never match, whatever words follow.
+_FF_ADJ = "good clear honest open fair demanding realistic friendly helpful simple transparent useful"
+_FF_VERB = "share discuss explain talk listen understand help support adjust build answer meet own"
+_FF_OBJ = ("the a an any this that these those your our you us with about of to for on from part plan schedule team handover relationship role "
+           "question questions chance before start together contractofficer " + _FF_ADJ)
+_FF_NOUN = "communication|reporting|listening|planning|handover|honesty|openness|transparency"
+_FF_ACT = r"(?:%s)(?: (?:%s))*" % ("|".join(_FF_VERB.split()), "|".join(_FF_OBJ.split()))
+_FF_ADJS = "|".join(_FF_ADJ.split())
+_FF_SHAPES = tuple(re.compile(x) for x in (
+    r"(?:their|our) role will be to ACT",
+    r"that is the standard we hold ourselves to",
+    r"we regard that as the minimum a client should expect",
+    r"we (?:would|will) be (?:glad|pleased|happy|delighted|keen|eager) to ACT",
+    r"we are (?:glad|pleased|happy|delighted|keen|eager) to ACT",
+    r"we would (?:welcome (?:the chance to ACT|your feedback)|like to ACT|love to ACT)",
+    r"we (?:hope|expect|want|aim|intend) to ACT",
+    r"we (?:see|regard) the handover as an? (?:chance|opportunity) to ACT",
+    r"we (?:think|believe|feel) (?:that )?(?:(?:ADJS) )*(?:NOUN) (?:matters(?: most)?(?: in this kind of work)?|helps everyone|is (?:very |really )?(?:ADJS))",
+    r"we (?:think|believe|feel) (?:that )?(?:those|these) are (?:(?:ADJS)(?:,| but| and)? )+targets",
+))
+_FF_SHAPES = tuple(re.compile(r"^" + x.pattern.replace("ACT", _FF_ACT).replace("ADJS", _FF_ADJS).replace("NOUN", _FF_NOUN) + r"$") for x in _FF_SHAPES)
+
+
+def _ff_shape(plain: str) -> bool:
+    t = plain.casefold().replace("\u2019", "'").strip().rstrip(".!").strip()
+    t = re.sub(r"\b(we|i)'d\b", r"we would", t)
+    t = re.sub(r"\bi\b", "we", t)
+    t = re.sub(r"\bcontract officer\b", "contractofficer", t)
+    t = re.sub(r"\s+", " ", t)
+    return any(r.match(t) for r in _FF_SHAPES)
 
 
 def _fact_free(sentence: str) -> bool:
-    """T-293c: the RULES say this uncited, marker-free sentence carries no fact: every word is on the closed allowlist (_FF_ALLOW or
-    OPINION_VOCAB; "contract" only in "contract officer"), no digit or symbol, no capital beyond the first letter of the sentence and "I",
-    no fact trigger, commitment, absolute, credential noun or possession word, and no third-party subject who values or rates us.
-    An intent or role sentence ("We would be glad to share the schedule.") qualifies. Anything this refuses keeps the existing path."""
+    """T-293c: the RULES say this uncited, marker-free sentence carries no fact: it has the SHAPE of a first-person stance or intent
+    frame or a fixed role frame (_FF_SHAPES), no digit or symbol, no capital beyond the first letter of the sentence and "I", no fact
+    trigger, commitment, absolute, credential noun or possession word. Anything this refuses keeps the existing path."""
     if "[" in sentence or "]" in sentence or len(sentence) > 400:
         return False
     plain = strip_marks(sentence).strip()
@@ -2490,20 +2520,14 @@ def _fact_free(sentence: str) -> bool:
         return False
     for i, t in enumerate(toks):
         if not t[0].isalpha():
-            if t in ".!,":
+            if t in ".!":
                 continue
             return False
         if t != t.casefold() and not (i == 0 and t[0].isupper() and t[1:] == t[1:].casefold()) and t != "I":
             return False
-    if _FF_THIRD.search(plain):
+    if not _ff_shape(plain):
         return False
-    core = _FF_PHRASE.sub(" ", plain)   # "contract officer" etc. removed whole; the bare words must not appear elsewhere
-    if re.search(r"(?i)\b(?:contract|officer)\b", core):
-        return False
-    for t in _OPINION_WORD.findall(core):
-        if t[0].isalpha() and t.casefold() not in OPINION_VOCAB and t.casefold() not in _FF_ALLOW:
-            return False
-    chk = re.sub(r"(?i)\bstandards?\b", " ", core)
+    chk = re.sub(r"(?i)\bstandards?\b|\bhold ourselves to\b", " ", plain)
     return bool(not fact_triggers(plain, 0, len(plain)) and not _CRED_NOUN.search(chk) and not _HOLD_WORD.search(chk)
                 and not _COMMIT_CLAUSE.search(re.sub(r"(?i)\bwill be to\b", " ", plain))
                 and not _has_absolute(plain) and not _CAPS_RUN.search(plain) and fact_tokens(plain) == (set(), set()))
