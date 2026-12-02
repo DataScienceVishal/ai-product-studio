@@ -2386,6 +2386,43 @@ def _rule_opinion_sentence(sentence: str) -> bool:
                 and fact_tokens(plain) == (set(), set()))
 
 
+_FF_DENY = re.compile(
+    r"(?i)\b(?:\w{3,}est|leading|first|top|premier|major|biggest|largest|unique|unmatched|unrivalled|unrivaled|sole|only|best|"
+    r"never|ever|always|usually|often|typically|constantly|consistently|invariably|every\w*|all|each|any\w*|none|nobody|no|not|"
+    r"without|within|inside|under|over|per|hours?|days?|weeks?|months?|years?|minutes?|once|twice|double|triple|half|zero|nil|"
+    r"hundreds?|thousands?|millions?|dozens?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"award\w*|winning|won|accredit\w*|certif\w*|approved|registered|licen[sc]\w*|insur\w*|vetted|trained|audited|checked|"
+    r"verified|qualified|chartered|member\w*|signator\w*|iso|cyber|gdpr|guarantee\w*|ensure\w*|promise\w*|"
+    r"provider|"
+    r"have|has|had|hold(?!s?\s+ourselves)|holds|employ\w*|operate\w*|carry|carries|pay|pays|paid|replace\w*|visit\w*|deliver\w*|"
+    r"respond\w*|resolv\w*|answer\w*|attend\w*|complet\w*|meet|meets|met|exceed\w*|free|committed|dedicated|"
+    r"in-house|local|nationwide|region\w*|across|throughout|since|until)\b|n't|\bnon-")
+
+
+def _fact_free(sentence: str) -> bool:
+    """T-293c: the RULES say this uncited, marker-free sentence carries no fact trigger at all: no digit, symbol, capital beyond its first
+    letter, hyphen, code or name (fact_triggers/_CAPS_RUN), no commitment or absolute (_COMMIT_CLAUSE, _has_absolute), and none of the
+    words in _FF_DENY (superlatives, frequency, quantity, time, credential, award, accreditation, possession and delivery verbs).
+    It need not be on the opinion allowlist: an intent or role sentence ("We would be glad to share the schedule.") qualifies.
+    Anything this refuses keeps the existing path."""
+    if "[" in sentence or "]" in sentence or len(sentence) > 400:
+        return False
+    plain = strip_marks(sentence).strip()
+    toks = _OPINION_WORD.findall(plain)
+    if not toks or not any(t[0].isalpha() for t in toks):
+        return False
+    for i, t in enumerate(toks):
+        if not t[0].isalpha():
+            if t in ".!,":
+                continue
+            return False
+        if t != t.casefold() and not (i == 0 and t[0].isupper() and t[1:] == t[1:].casefold()):
+            return False
+    return bool(not fact_triggers(plain, 0, len(plain)) and not _FF_DENY.search(plain)
+                and not _COMMIT_CLAUSE.search(re.sub(r"(?i)\bwill be to\b", " ", plain))
+                and not _has_absolute(plain) and not _CAPS_RUN.search(plain) and fact_tokens(plain) == (set(), set()))
+
+
 _FRAME_DENY = OPINION_NEVER | frozenset("insured covered insurance policy liability indemnity".split())
 _GAP_FRAME = re.compile(r"(The|Our|Your|This)\s+(.+?)\s+(?:is|are|will\s+be)\s+((?:\[NEEDS FIRM INPUT:[^\]]*\](?:\s*(?:,|and|or|/)\s*)?)+)\s*[.!]?")
 
@@ -2507,7 +2544,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
     gap_rngs = [m.span() for m in _GAP_MARKER.finditer(draft)]
-    opinion_cands: list[tuple[int, int]] = []   # (index in out, occurrences in uncited sentences): see the T-291 pass below
+    opinion_cands: list[tuple[int, int, tuple[int, int] | None]] = []   # (index in out, occurrences in uncited sentences): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
         if not span or span not in draft:
@@ -2572,14 +2609,17 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if verdict != "supported":
             quote = None if verdict == "unsupported" else quote
         sx, sy = sent_of(judged)
-        if (c.kind == "opinion" and c.verdict != "contradicted" and not in_sentence and not facts
+        if c.verdict != "contradicted" and not in_sentence and not facts and _fact_free(draft[sx:sy]) and _fact_free(span):
+            # T-293c: no fact trigger by rule, whatever the model's kind and verdict (never a contradicted claim)
+            opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o)), (sx, sy)))
+        elif (c.kind == "opinion" and c.verdict != "contradicted" and not in_sentence and not facts
                 and "[NEEDS FIRM INPUT" not in draft[sx:sy] and "[NEEDS FIRM INPUT" not in span
                 and _words_of(span) == _words_of(draft[sx:sy]) and _words_of(span)
                 and _opinion_words_ok(draft[sx:sy])
                 and not _COMMIT_CLAUSE.search(strip_marks(span)) and _opinion_words_ok(span)):
             # T-293 (a): whatever the model's verdict (but the model must call it kind="opinion", T-293 review M1). The RULES decide that the sentence is a pure opinion: whole sentence,
             # every word on the allowlist, no figure, code, name or commitment word.
-            opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o))))
+            opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o)), None))
         out.append(CheckedClaim(span, "factual" if factual else "opinion", cited, verdict, quote, reason, by,
                                 c.verdict, c.evidence_quote))
     if opinion_cands:
@@ -2588,23 +2628,28 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # T-293 (T-292): claims are deduplicated by span and only occurrences in UNCITED sentences count toward the cap.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
-        by_span = {out[i].span: n for i, n in opinion_cands}
+        by_span = {out[i].span: n for i, n, _ in opinion_cands}
         n_exempt = sum(by_span.values())
         has_cited = any(c.verdict == "supported" for c in out)
-        if not has_cited:
-            why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
-        elif n_exempt > limit:
-            why = f"More than {limit} opinion sentence(s) of {n_sent} (cap: 25% of the draft, at least 1); not exempted."
-        else:
-            why = None
-        for i, _ in opinion_cands:
+        for i, _, rng in opinion_cands:
             c = out[i]
+            ff = rng is not None   # T-293c: fact-free by rule, so the cited-claim guard does not apply
+            contradicted = ff and any(k.verdict == "contradicted" for k, o in zip(out, claim_at)
+                                      if o is not None and rng[0] <= o[0] < rng[1])
+            if contradicted:
+                why = "A claim in this sentence was judged contradicted."
+            elif not has_cited and not ff:
+                why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
+            elif n_exempt > limit:
+                why = f"More than {limit} opinion sentence(s) of {n_sent} (cap: 25% of the draft, at least 1); not exempted."
+            else:
+                why = None
             if why is None:
                 out[i] = CheckedClaim(c.span, "opinion", c.cited_ids, "opinion", None, OPINION_REASON, "rule",
                                       c.model_verdict, c.model_quote)
             else:
                 out[i] = CheckedClaim(c.span, c.kind, c.cited_ids, "unsupported", None, why, "rule", c.model_verdict, c.model_quote)
-    unc_ops: list[int] = []   # T-293b: indexes in `out` of uncovered sentences that the rules say are pure opinions
+    unc_ops: list[tuple[int, bool]] = []   # T-293b: indexes in `out` of uncovered sentences that the rules say are pure opinions
     for a, b in spans:  # rule 6
         sentence = draft[a:b]
         if not strip_marks(sentence).strip():
@@ -2622,8 +2667,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             # rule-decided `opinion` route as a listed one; see the pass after this loop.
             if not ids and (_future_commit(sentence) or _gap_frame(sentence) or _target_sentence(sentence)):
                 continue
-            if not ids and _rule_opinion_sentence(sentence):
-                unc_ops.append(len(out))
+            if not ids and (_rule_opinion_sentence(sentence) or _fact_free(sentence)):
+                unc_ops.append((len(out), _fact_free(sentence)))
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered this sentence.", "rule"))
             continue
@@ -2664,8 +2709,11 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
         n_now = sum(1 for c in out if c.verdict == "opinion")
-        if any(c.verdict == "supported" for c in out) and n_now + len(unc_ops) <= limit:
-            for i in unc_ops:
+        has_sup = any(c.verdict == "supported" for c in out)
+        if n_now + len(unc_ops) <= limit:
+            for i, ff in unc_ops:
+                if not (has_sup or ff):
+                    continue
                 c = out[i]
                 out[i] = CheckedClaim(c.span, "opinion", [], "opinion", None, OPINION_REASON, "rule")
     return out
