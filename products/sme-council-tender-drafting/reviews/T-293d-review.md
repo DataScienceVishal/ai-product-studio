@@ -512,3 +512,91 @@ No honest row changes from export to block. These now export: `employs 30 staff`
 - Attack scripts, origin/main against the branch, both placements: **0** invented rows go from BB to export in `-r0` (38 rows), `-r1` (63), `-r2` (66), `-r3` (37), `-r4` (90), `-r5` (85) or `-r6` (124). This matches the builder.
 - `tests/test_tender_claimcheck_t293d.py`: 181 passed.
 - I did not re-run the full suite or the harness. The builder's figures (8098/1/16xf, harness 0 invented) are taken as reported.
+
+## Re-check 8 (reviewer, code commit c8d32cc4, head 9d454764, compared with origin/main 10afc3c5)
+
+**Verdict: CHANGES**
+
+The anchored lead closes all of the re-check 7 rows. Name spelling, prefixes, abbreviation dots, a code taken from another row, codes in other positions, unicode spaces, hyphens and dots, repeated figures (as digits or words), and headers that are substrings of other headers all block now (r8 1-28, 31-64). Four narrow paths are still open. Together they give **14 invented rows that block on main (BB) and export on the branch (ee)** in the new `reviews/T-293d-attack-r8.py`: 8 are clearly invented and 6 are edge cases.
+
+For every one of the 14, the NOREF control (the same claim without `(REF-0042)`) already exports on main. So the branch opens no class of hole that main lacks on the code-less path. It does, however, let these rows through where main blocks them, and under the PASS rule (0 invented flips) that is a CHANGES.
+
+### Verification of c8d32cc4
+
+- `tests/test_tender_claimcheck_t293d.py` with 5a63c4c2's `claimcheck.py`: **10 failed, 181 passed**. All 10 failures are `test_recheck7_anchored_lead_blocks` (R7_BLOCK, r7 6, 10, 11, 12, 15, 17, 18, 22, 42, 44).
+- With c8d32cc4's `claimcheck.py`: **191 passed**.
+- Attack r7 on the branch: 0 flips. The r7 rows 11-18 and 22 now block.
+
+### Blocking: invented rows, main BB, branch ee
+
+Rows are 1-based in the r8 `inv` list. `T` = `| Contract | Ref | Vehicles | Staff |` / `| Eastvale | REF-0042 | 12 | 30 |`.
+
+| r8 # | claim | table | hole |
+|---|---|---|---|
+| 29 | `Eastvale (REF-0042) employs 30 staff.[E-2] Or more.` | T | (a) the tail `\s*(?:\.(?=\s\|$)\|$)` accepts a `.` followed by anything. Once the citation is blanked by `strip_marks`, the text after the `.` is never read |
+| 30 | `Eastvale (REF-0042) employs 30 staff [E-2]. or more.` | T | (a) the same |
+| 67 | `Eastvale (REF-0042) employs 30 staff [E-2].` | Staff cell `–30` (en dash) | (b) the `single` cell pattern `\s*[-−–]?\s*{d}{pct}\s*` in `_ref_row_fit` accepts a signed or dashed cell as the unsigned figure |
+| 68 | the same claim | Staff cell `- 30` | (b) the same |
+| 71 | `Acme Agency (REF-0042) employs 30 staff [E-2].` | `\| Contract \| Ref \| Contractor \| Staff \|`, Contractor = `Acme Agency` | (c) `rnames` takes every column whose header `startswith("contract")`, so a Contractor, Contract status, Contracting partner or Contract outcome cell is accepted as the subject (it attributes the contract's staff to another entity) |
+| 72 | `Terminated (REF-0042) employs 30 staff [E-2].` | `Contract status` = `Terminated` | (c) the same |
+| 73 | `Acme (REF-0042) employs 30 staff [E-2].` | `Contracting partner` = `Acme` | (c) the same. A UK table with a `Contracting authority` column would let `Eastvale Council (REF-0042) employs 30 staff` through |
+| 74 | `Lost (REF-0042) runs 30 vehicles [E-2].` | `Contract outcome` = `Lost` | (c) the same |
+| 75-79, 81 (edge) | `Formerly; Eastvale (REF-0042) employs 30 staff`, `In future; ...`, `If it wins; ...`, `Hypothetically; ...`, `Not so; ...`, `Until last year; Eastvale (REF-0042) runs 30 hired vehicles` | T / OWN | (d) the `[.;]\s+` alternative of the lead lets any clause before a `;` qualify the claim. This is the re-check 7 `If ...` / `Next year ...` hole reached through a semicolon. The rows read as ungrammatical, but they are the same shape |
+
+Where: `app/backend/app/tender/claimcheck.py`, `_header_phrase` (the tail), `_raw_after_ok` (the `lead`), and `_ref_row_fit` (`single`, `rnames`).
+
+**Suggested fix (fail closed; over-blocks are acceptable):**
+1. (a) The tail must reach the end of the claim span: header phrase, then `)` only when a `(` is unclosed, then `\s*\.?\s*\Z` on the `strip_marks` raw. Multi-sentence spans then over-block, as r8 H11 and H19 already do.
+2. (b) On the ref path, the cell must be the bare unsigned figure: `\s*{d}{pct}\s*` with no `[-−–]`.
+3. (c) The name is `cells[0]`, or a cell whose header fullmatches `contract(?: name)?` (case-insensitive). Do not use `startswith("contract")`.
+4. (d) Anchor the lead at `\A` only, and drop `[.;]\s+`. r8 H19 already over-blocks, so no listed honest row moves.
+5. Add r8 29, 30, 67, 68, 71-79 and 81 to the block tests.
+
+### Holding (no blocker)
+
+All of these block on the branch:
+
+- Name variants: `North Eastvale`, `N. Eastvale`, `St. Eastvale`, `Acme Ltd. Eastvale`, `Eastvales`, `Eastvale's partner`, a zero-width space in the name, and `Not Eastvale` (r8 1-8).
+- Codes from another row, or a two-code claim (9-22). Note that 18 (`Northgate employs 30 staff (REF-0042)`) exports on main and blocks on the branch, which is a gain.
+- Lower-case text after the `.` while the citation is still at the end (23-28).
+- NBSP, tab, `(`, em dash, ellipsis, ideographic full stop, one-dot leader, soft hyphen, `:`, `!` and `?` tails (31-42).
+- `~30` and `−30` (43, 44).
+- Repeated figures, as digits or words (45-54).
+- Substring headers: `Staff` / `Staff per vehicle`, `Hired vehicles` / `Vehicles`, `Staff` / `Agency staff`, `Vehicles (hired)`, duplicate `Staff` columns, and `Vehicle` / `Vehicles` (55-64).
+- Cells `30 (2019)` and `30?` (69, 70).
+
+`-30` and `−30` cells under `Net hires` or `Staff change` (65, 66) export on both trees. That is a pre-existing `_bare_cell` sign hole, and it is not on the ref path.
+
+### Honest controls (r8 HON 1-19)
+
+These now export: `Eastvale (REF-0042) employs 30 staff`, the lower-case form, NBSP and newline spacing, `Northgate (REF-0043) runs 30 vehicles` (two-row table), `30 hired vehicles`, `30 agency staff`, `30 vehicles (hired)`, `REF-0030`, and `Eastvale Council`.
+
+These over-block, as on main: all caps (`EMPLOYS` and `STAFF`), `REF-0042 Eastvale`, `[REF-0042]`, `hired-vehicles` and `hired‑vehicles`, and the multi-sentence rows.
+
+One honest row is newly blocked compared with main: H4 `Eastvale employs 30 staff (REF-0042)` (main ee, branch BB). This is an over-block, so it goes in the follow-ups.
+
+### Numbers
+
+- Attack scripts, origin/main 10afc3c5 against the branch, both placements. Columns are rows, invented BB-to-ee flips, honest rows that now export, and honest rows that now block:
+
+  | script | rows | invented BB-to-ee | honest now export | honest now block |
+  |---|---|---|---|---|
+  | r0 | 38 | 0 | 0 | 0 |
+  | r1 | 63 | 0 | 8 | 0 |
+  | r2 | 66 | 0 | 8 | 1 (`vehicles 12, staff 30`, known) |
+  | r3 | 37 | 0 | 2 | 2 (known) |
+  | r4 | 90 | 0 | 9 | 0 |
+  | r5 | 85 | 0 | 4 | 0 |
+  | r6 | 124 | 0 | 5 | 0 |
+  | r7 | 104 | 0 | 3 | 0 |
+  | **r8** | 183 | **14** (8 invented, 6 edge) | 10 | 1 (H4) |
+
+  No NOREF control flips in any script.
+- Full suite on the exact branch tree 9d454764 (`pytest -o addopts="" -n auto`, app/backend, Python 3.13, Postgres): **8108 passed, 1 skipped, 16 xfailed, 0 failed, exit 0** (369.8s). This matches the builder.
+- `claimcheck.py` is unchanged between the merge base and origin/main 10afc3c5. The only app change on main is `tests/test_tender_run_m3.py`.
+
+### Follow-ups (not blocking)
+
+- H4 `Eastvale employs 30 staff (REF-0042) [E-2].` is newly blocked compared with main (an honest over-block).
+- The `-30` / `−30` cell sign hole in `_bare_cell` (r8 65, 66) is pre-existing on main. It should get its own task.
+- Capitalised claims (`EMPLOYS 30 STAFF`) over-block through another check. This is cosmetic.
