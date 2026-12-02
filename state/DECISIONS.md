@@ -905,3 +905,6 @@ Built the review-5 allowlist (G2) and the any-next-figure guard (G1); a lead-run
 
 ## 2026-12-02T12:36Z run 7008: T-293c H1 fix shape (reversible)
 Reviewer re-check 1 (CHANGES) showed the closed word allowlist in `_fact_free` still lets disguised facts export when its words combine (90 invented rows). Decided: check sentence shape instead (first-person subject with stance/intent frame or fixed role frame only; refuse other subjects and present-tense service statements), drop `most more own minimum feedback`; for slice 2 drop the any-single-FY-in-passages fallback and tie date cover to the claim's covered text. Same convergence rule as T-293b: if re-check 2 still finds invented exports from new word combinations, narrow the route further rather than add words.
+
+## 2026-12-02T13:00Z run 7008: T-293c re-check 2 H2 fix, fail closed (reversible)
+Re-check 2 showed an FY in the quote's sentence is not proof the FY belongs to the quoted figure. Decided: an FY label counts as covered only when the FY is inside the claim's quote itself; honest cost accepted (FY outside the quote blocks, as on main). H1: only offer verbs in the present-tense "we are ADJ to" frame; drop the relationship object.
