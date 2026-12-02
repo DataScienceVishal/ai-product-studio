@@ -95,3 +95,29 @@ s = "Turnover was £0.412m in 2024 to 2025 [E-1]."
 c = cc.ClaimItem(span=s, kind="factual", cited_ids=[1], verdict="supported", evidence_quote="Turnover: 2025/26 £0.412m", reason=None)
 assert cc.blocking(cc.apply_rules(s, [c], {1: "Turnover: 2025/26 £0.412m; 2024/25 £0.380m."}, set()))  # fails on 734f0cd6, passes on main
 ```
+
+## Re-check 2026-12-02 at 2b2bd4ac: PASS
+
+Tree: 2b2bd4ac, compared with origin/main 72154803 (app code identical to 60ec186a). Suite on the exact tree, run with
+`/usr/bin/python3 -m pytest -q -n 4` (and `-o addopts=""` so the summary line shows): **5427 passed, 1 skipped, 16 xfailed, 0 failed**,
+exit 0.
+
+The new code diff is two lines:
+- `_blank_fy_for` takes the suggested condition: `(not sf and not _years(span, loose=True)) or (sf and qf <= sf)`.
+- `_content_beside_marker` uses the `_marker_only` allowed set: any character outside `[\s•*.,;:!?()\-–—]` counts as content.
+
+The same differential harness was re-run on both trees, with all 546 rows (81 + 15 + 450):
+
+| Set | main→branch changes |
+|---|---|
+| 81 fresh rows | 4: three honest rows that now export (`£0.412m in 2025/2026`, a marker alone, a bullet marker) and one invented row (`We hold ISO 9001 [E-1] and are insured [NEEDS FIRM INPUT: insurer].`, where the model lists the whole clause as a cited claim). That row is L2 above: a main defect in the claim-level check, deferred to a follow-up. |
+| 15 bare-year rows (C1) | **0**. Every C1 row blocks on the branch, including `2024 to 2025`, `In 2024`, `FY2024`, `the 2024 to 2025 financial year` and `14 staff in 2024`. |
+| 450-row spelling sweep | 5, all M1 (the quote spans two rows, with `2025/2026 ... 2024/2025` spellings). Deferred to a follow-up. The 6 C1 rows from the first run now block. |
+
+- **L1 fixed.** `We hold ISO 9001 [E-1]. ✓ [NEEDS FIRM INPUT: insurer].` with the marker listed now blocks.
+- **H1 honest rows still export.** `£0.412m in 2025/26`, `2025-26`, `FY2025/26` and `2025/2026` all export.
+- **Side effect checked.** The builder reports that the honest `£0.412m in 2025 to 2026` now blocks. It blocks on main too, so this
+  is not a new false block. It fails closed, and it can go to the follow-up together with M1.
+
+As agreed with the coordinator, review2 M1 and L2 go to a follow-up task and do not block this merge. Nothing that blocks on main
+exports on the branch outside those two known families. **Verdict: PASS.**
