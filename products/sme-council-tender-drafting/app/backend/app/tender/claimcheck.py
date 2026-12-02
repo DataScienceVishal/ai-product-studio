@@ -171,15 +171,28 @@ def _fy293_ok(m: re.Match) -> bool:
     return (int(y2) == y1 + 1) if len(y2) == 4 else (int(y2) == (y1 + 1) % 100)
 
 
+# T-293b: "the financial year to 31 March 2026" / "year ended 31 March 2026" IS financial year 2025/26 (a UK March year end). Mapped on
+# every side (claim, quote, passages) to the "2025/26" form, so it is compared as a financial year like any other spelling.
+_FY_END = re.compile(r"(?i)\b(?:(?:the\s+)?(?:financial|fiscal)\s+year|year)\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?31(?:st)?\s+March,?\s+"
+                     r"((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
+
+
+def _fy_end_canon(s: str) -> str:
+    return _FY_END.sub(lambda m: f"{int(m.group(1)) - 1}/{m.group(1)[-2:]}", s)
+
+
 def _fy_canon(s: str) -> str:
+    s = _fy_end_canon(s)
     return _FY.sub(lambda m: f"{m.group(1)}/{m.group(3)[-2:]}" if _fy293_ok(m) else m.group(0), s)
 
 
 def _blank_fy(s: str) -> str:
+    s = _fy_end_canon(s)
     return _FY.sub(lambda m: " " if _fy293_ok(m) else m.group(0), s)
 
 
 def _fys(s: str) -> set[str]:
+    s = _fy_end_canon(s)
     return {f"{m.group(1)}/{m.group(3)[-2:]}" for m in _FY.finditer(s) if _fy293_ok(m)}
 
 
@@ -771,10 +784,10 @@ def _dates_ok(span: str, quote: str, scope, pool: list[str], evidence: str) -> b
     scope, next to the same year; a scope date with no year counts only when the cited passages hold exactly that one year.
     T-246 S11: numeric dates are read UK day first ("12/03/2026", "2026-03-12" are 12 March 2026) on both sides. `scope` is a
     function: it is only called (T-246 S14) when the span holds a date."""
-    mine = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(_numeric_dates(strip_marks(span)))]
+    mine = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(_numeric_dates(_fy_end_canon(strip_marks(span))))]
     if not mine:
         return True
-    hay = _numeric_dates(strip_marks(quote + " \n " + scope()))
+    hay = _numeric_dates(_fy_end_canon(strip_marks(quote + " \n " + scope())))
     found = [(m.group(1).lstrip("0"), m.group(2)[:3].casefold(), m.group(3)) for m in _DATE.finditer(hay)]
     text = _numeric_dates(" ".join(pool) + " " + evidence)
     years = {m.group(1) for m in _years(text, loose=True)}
@@ -1532,6 +1545,30 @@ def partial_counts(unit: str) -> list[str]:
     return out
 
 
+def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set[str]) -> list[str]:
+    """T-293b: partial counts of `unit`, compared within the same quantity. In a table row whose header row is the nearest earlier
+    unit with no digit, a partial count in a cell counts only when that column's header shares a content word with the claim and is
+    not a score/target/average column (_PERF): an audit score of 93.1% beside "100% of scheduled shifts" is another quantity. A row
+    with no header, a header of another width, or a unit with no '|' is read whole, as before."""
+    if unit.count("|") < 2:
+        return partial_counts(unit)
+    cells = [c for c in unit.split("|") if c.strip()]
+    header = next((h for h in (all_units[j] for j in range(min(origin, len(all_units)) - 1, -1, -1))
+                   if h.count("|") >= 2 and not re.search(r"\d", h)), None)
+    hcells = [c for c in header.split("|") if c.strip()] if header else []
+    if len(hcells) != len(cells):
+        return partial_counts(unit)
+    out: list[str] = []
+    for cell, h in zip(cells, hcells):
+        pc = partial_counts(cell)
+        if not pc:
+            continue
+        if _PERF.search(h) or not ({_stem(w) for w in match_tokens(h)} & claim_stems):
+            continue
+        out.extend(pc)
+    return out
+
+
 def _row_backed(claim_stems: set[str], evidence: str, level: int = 3) -> bool:
     """An equivalent of "all" (the word, or a full count) inside one table row or sentence of the evidence that also shares a content
     word with the claim: "| Induction | All 102 | 102 / 102 | 100% |" backs "All operatives receive induction"."""
@@ -1605,6 +1642,7 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     raw = [(i, c) for i, u in enumerate(_units(evidence)) for c in re.split(r";\s+|(?<=[.!?])\s+(?=\d)", u) if c.strip()]
     units = [c for _, c in raw if not _PERF.search(c)]
     origin = [i for i, c in raw if not _PERF.search(c)]
+    all_units = _units(evidence)
     unit_stems = [set(_stem(w) for w in match_tokens(u)) for u in units]
     common = {t for t in set().union(*unit_stems) if sum(t in s for s in unit_stems) * 3 > len(units)} if len(units) >= 6 else set()
     claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV} - _GENERIC - common
@@ -1628,7 +1666,7 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     for k, n, unit, ts in scored:
         if n != best:
             continue
-        counts = partial_counts(unit)
+        counts = _row_partials(unit, origin[k], all_units, claim_stems)
         if any(set(re.findall(r"\d+(?:\.\d+)?", c)) <= claim_nums for c in counts):
             continue   # the claim states the partial count itself
         if counts and _full_sibling(claim_stems, unit, evidence_clauses=[c for o, c in raw if o == origin[k]]):
@@ -2038,6 +2076,31 @@ def _post_cite_tail(draft: str, a: int, b: int, toks: list[tuple[str, int, int]]
     return None
 
 
+def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[int]) -> bool:
+    """T-293b: the uncovered clause of a cited sentence is itself backed by one sentence or row of a cited, available passage: that unit
+    shares two content words with it and passes the figure, name, negation and added-purpose rules exactly as a supported claim
+    does ("insurance of \u00a35,000,000 any one occurrence" against "Public liability insurance with a limit of indemnity of
+    \u00a35,000,000 any one occurrence"). A clause with no cited passage, or whose figure or name no unit holds, is not backed."""
+    clause = re.sub(r"(?i)^[\s,;]*(?:and|or|plus|also|as well as)\b[\s,]*", "", clause).strip(" ,;.")
+    pass_ids = [n for n in ids if n in passages and n not in outside_ids]
+    if not clause or not pass_ids or any(n not in passages or n in outside_ids for n in ids):
+        return False
+    texts = [passages[n] for n in pass_ids]
+    evidence = " ".join(texts)
+    want = {_stem(w) for w in _content_stems(clause)}
+    if len(want) < 2:
+        return False
+    for unit in (u for t in texts for u in _units(t)):
+        have = {_stem(w) for w in match_tokens(unit)}
+        if len(want & have) < 2 or not quote_big_enough(clause, unit):
+            continue
+        if (figures_supported(clause, unit, evidence, texts) and not names_missing(clause, evidence)
+                and not negated_by_evidence(clause, evidence) and not negating_cell(clause, unit, texts)
+                and not added_purpose_missing(clause, evidence)):
+            return True
+    return False
+
+
 def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]) -> str | None:
     """T-262 (security, T-252 review suggestion 4): a supported claim that covers only PART of a sentence must not vouch for
     the rest ("... trained to BICSc standards and we guarantee an emergency response within one hour"). Walk the sentence's
@@ -2209,6 +2272,27 @@ def _future_commit(sentence: str) -> bool:
     return bool(words) and all(w.islower() and w in _FUT_WORDS for w in words) and not re.search(r"[^A-Za-z' .,]", m.group(1))
 
 
+_TARGET_FY = r"(?:(?:19|20)\d\d\s*[/\u2010-\u2015\u2212-]\s*(?:19|20)?\d\d|(?:19|20)\d\d)"
+_TARGET = re.compile(rf"(?:Our|The)\s+(?:objective|target|aim|goal|ambition|aspiration)s?\s+(?:for|in)\s+(?:FY\s?)?{_TARGET_FY}\s+(?:is|are)\s+to\s+(.+?)\s*[.!]?")
+
+
+def _target_sentence(sentence: str) -> bool:
+    """T-293b: "Our objective for 2026/27 is to grow our team." A forward target year is a label of an aspiration, not a figure the
+    evidence must hold. Only this shape: nothing after "is to" may be a digit, capital, quantifier/absolute, commitment, possession or
+    credential word, and it must be a plain lowercase phrase of at most 14 words. An achieved figure, a target figure ("to reach
+    \u00a35m") or a name keeps it a claim."""
+    if "[" in sentence:
+        return False
+    m = _TARGET.fullmatch(sentence.strip())
+    if not m:
+        return False
+    tail = m.group(1)
+    words = re.findall(r"[a-z']+", tail)
+    if not re.fullmatch(r"[a-z',\- ]+", tail) or not words or len(words) > 14:
+        return False
+    return not ({w.strip("'") for w in words} & _FRAME_DENY or _COMMIT_CLAUSE.search(tail) or _CRED_NOUN.search(tail) or _ABS_ANY.search(tail))
+
+
 def _words_of(text: str) -> list[str]:
     return re.findall(r"\w+", strip_marks(text).casefold())
 
@@ -2267,6 +2351,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue  # rule 1
         occ = _occurrences(draft, span)
         if all(_gap_frame(draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _future_commit(
+                draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _target_sentence(
                 draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) for a, b in occ) \
                 and not _cite.cited_ids(span) and span in draft:
             # T-293b: the model claimed the WHOLE frame of a gap sentence or a pure future commitment: nothing to check.
@@ -2372,7 +2457,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             # T-293b: two shapes are no gap: a pure future commitment with no fact, and a gap-marker frame (the model did not list
             # them, or listed only part). A pure opinion (allowlist, no figure/entity/credential/absolute) takes the same capped,
             # rule-decided `opinion` route as a listed one; see the pass after this loop.
-            if not ids and (_future_commit(sentence) or _gap_frame(sentence)):
+            if not ids and (_future_commit(sentence) or _gap_frame(sentence) or _target_sentence(sentence)):
                 continue
             if not ids and _rule_opinion_sentence(sentence):
                 unc_ops.append(len(out))
@@ -2383,6 +2468,14 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue  # cited, and the model made a claim about it that is already blocking
         if inside and any(c.verdict == "supported" for c in inside):
             clause = _uncovered_clause(draft, a, b, covered)
+            if clause and _clause_backed(clause, ids, passages, outside_ids):
+                # T-293b: the model's claims cover one clause of a compound cited sentence ("employers' liability insurance of
+                # \u00a310,000,000 and public liability insurance of \u00a35,000,000 any one occurrence"); the other clause is checked here
+                # by rule against the cited passages and holds. Its text then counts as covered for the fact check below.
+                pos = re.search(r"\s+".join(re.escape(w) for w in clause.split()), draft[a:b])
+                if pos:
+                    covered = covered + [(a + pos.start(), a + pos.end())]
+                clause = None
             if clause:
                 out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                         f"No claim covered part of this sentence: \"{clause}\".", "rule"))
