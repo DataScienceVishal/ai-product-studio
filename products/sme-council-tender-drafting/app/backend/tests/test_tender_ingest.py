@@ -1042,10 +1042,17 @@ def _tmp_snapshot():
     return {n for n in os.listdir(d)}
 
 
-def test_upload_has_no_path_while_the_worker_runs(monkeypatch):
+def test_upload_has_no_path_while_the_worker_runs(monkeypatch, tmp_path):
     """T-272: the worker gets an open read-only descriptor as stdin; no file for the upload exists in the temp dir,
     nothing is chowned or chmodded, and the descriptor is read-only and rewound."""
     import stat
+    import tempfile
+    # T-296: a private temp dir for this test (app and worker), so other xdist workers' files in /tmp cannot fail it
+    private = tmp_path / "tmp"
+    private.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(private))
+    monkeypatch.setenv("TMPDIR", str(private))
+    assert tempfile.gettempdir() == str(private)
     seen = {}
     before = _tmp_snapshot()
     monkeypatch.setattr(ingest.os, "chown", lambda *a: seen.setdefault("chown", a), raising=False)
