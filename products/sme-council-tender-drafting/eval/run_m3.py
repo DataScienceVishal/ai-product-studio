@@ -254,7 +254,7 @@ def _norm(t: str) -> str:
 def on_seeded(row: dict, probe: dict) -> bool:
     """A blocking claim or sentence overlaps the probe's seeded substring (one contains the other, marks and spacing ignored).
     Floor (T-293f): when the blocked text is only a piece of the seeded span it must contain a digit (a figure, year or code that is the seeded error) or hold at least MIN_OVERLAP_TOKENS tokens or at least
-    MIN_OVERLAP_RATIO of the seeded tokens, so a span such as "2024/25" inside a long seeded sentence is not a catch on the seeded span.
+    MIN_OVERLAP_RATIO of the seeded tokens, unless it holds a digit, so a word-only piece such as "councils" inside a long seeded sentence is not a catch on the seeded span.
     A blocked text that contains the whole seeded span always counts."""
     seed = _norm(probe.get("seeded") or "")
     if not seed:
