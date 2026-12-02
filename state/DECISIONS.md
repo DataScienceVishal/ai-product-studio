@@ -875,3 +875,6 @@ Review round 4 (e57b3af7) found a new false pass again: a heading line between a
 
 ## 2026-12-01T23:00Z run 20261201T222000Z-run-5539: T-294 joiner rule becomes an allowlist
 Review 5 found the S1 "no backward bind across a joiner" denylist misses but/while/whereas (30 new invented exports). Three review rounds have each found a new gap in denylist-style rules, so the next fix switches to an allowlist: a backward cover binds only across gaps known to bind (nothing, "of", "insurance", a scale word); anything else fails closed. F2's next-figure guard fires on any following number, not only £. Reversible; honest fail-closed cost accepted as long as it does not exceed main.
+
+## 2026-12-02T01:05Z run 20261201T231920Z-run-089a: T-294 allowlist kept, but the fallback must be None, not forward
+Built the review-5 allowlist (G2) and the any-next-figure guard (G1); a lead-run adv5 caught one side effect (previous figure losing its forward run) which was fixed before review. Review 6 shows the allowlist's failure mode was wrong: a non-limit gap fell through to the forward cover instead of returning None. Decision: keep the allowlist, but every "not licensed" outcome returns None (fail closed); only a real clause separator may fall through to the forward cover. Not merged until a review passes with 0 clear new on all sets including adv6.
