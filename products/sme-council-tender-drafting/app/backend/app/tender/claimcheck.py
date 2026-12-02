@@ -2123,7 +2123,13 @@ OPINION_VOCAB = frozenset(
     # evaluative adjectives ("dedicated" is deliberately absent: _COMMIT_CLAUSE)
     "thorough reliable friendly professional excellent careful responsive approachable high "
     # abstract nouns an opinion is about
-    "quality approach work service services standards team".split())
+    "quality approach work service services standards team "
+    # T-293b: generic value phrases ("We take pride in our work", "We want them to feel valued", "We want the money to do some good",
+    # "Doing the job properly is simply how we like to work"). Still fail closed: no figure, capital, quantifier, frequency word,
+    # possession or credential word (OPINION_NEVER) is added, and "always"/"all"/"every" stay out.
+    "take taking pride want wants feel feels valued them they their you your money some good well right properly simply how like "
+    "doing do does job difference make people staff colleagues customers residents community clients enjoy happy helpful honest "
+    "fair clear transparent courteous respectful supportive open".split())
 # Documented exclusions (a test asserts none is in OPINION_VOCAB or in eval.score.CLAIM_WORDS / NEGATIONS): quantifiers, frequency
 # words, possession/state verbs, and the score claim words. Listed here so the vocabulary is never widened into them by accident.
 OPINION_NEVER = frozenset(
@@ -2153,6 +2159,54 @@ def _opinion_words_ok(span: str) -> bool:
         if w.casefold() not in OPINION_VOCAB:
             return False
     return True
+
+
+def _rule_opinion_sentence(sentence: str) -> bool:
+    """T-293b: the RULES alone say this whole, uncited sentence is a pure opinion: no marker or cite, every word on the allowlist,
+    no figure, code, name, absolute or commitment word. Used for sentences no model claim covers."""
+    if "[" in sentence or "]" in sentence:
+        return False
+    plain = strip_marks(sentence)
+    return bool(_opinion_words_ok(sentence) and not _COMMIT_CLAUSE.search(plain) and not _CAPS_RUN.search(plain)
+                and fact_tokens(plain) == (set(), set()))
+
+
+_FRAME_DENY = OPINION_NEVER | frozenset("insured covered insurance policy liability indemnity".split())
+_GAP_FRAME = re.compile(r"(The|Our|Your|This)\s+(.+?)\s+(?:is|are|will\s+be)\s+((?:\[NEEDS FIRM INPUT:[^\]]*\](?:\s*(?:,|and|or|/)\s*)?)+)\s*[.!]?")
+
+
+def _gap_frame(sentence: str) -> bool:
+    """T-293b: "The named data protection lead for this contract is [NEEDS FIRM INPUT: name]." The only content outside the marker is a
+    plain lowercase noun phrase: no digit, capital, credential, commitment, absolute, possession or insurance word. The marker holds the
+    content, so nothing is asserted. "We are insured [NEEDS FIRM INPUT: insurer]" is not a frame (pronoun subject, "insured")."""
+    t = re.sub(_BULLET, "", sentence).strip()
+    m = _GAP_FRAME.fullmatch(t)
+    if not m:
+        return False
+    subj = m.group(2)
+    if not re.fullmatch(r"[a-z][a-z'\-/ ]*", subj) or len(subj.split()) > 9:
+        return False
+    if {w.strip("'-/") for w in subj.split()} & _FRAME_DENY or _COMMIT_CLAUSE.search(subj) or _CRED_NOUN.search(subj) or _CODE.search(subj):
+        return False
+    return True
+
+
+_FUT_VERB = "confirm|agree|share|provide|finalise|finalize|discuss|notify|update|inform|send|set out"
+_FUT_WORDS = frozenset("the a full final detailed timetable programme program plan schedule dates date details arrangements once when after "
+                       "that this those these is are has have been agreed confirmed with you us together jointly in writing council "
+                       "client contract start mobilisation".split())
+
+
+def _future_commit(sentence: str) -> bool:
+    """T-293b: a pure future commitment with no fact ("We will confirm the full timetable once that date is agreed."): "We will <verb>"
+    then only neutral scheduling words. No digit, capital, marker, cite, time limit, "within", "free", "guarantee" or credential."""
+    if "[" in sentence:
+        return False
+    m = re.fullmatch(rf"We\s+will\s+(?:{_FUT_VERB})\s+(.+?)\s*[.!]?", sentence.strip())
+    if not m:
+        return False
+    words = re.findall(r"[A-Za-z']+", m.group(1))
+    return bool(words) and all(w.islower() and w in _FUT_WORDS for w in words) and not re.search(r"[^A-Za-z' .,]", m.group(1))
 
 
 def _words_of(text: str) -> list[str]:
@@ -2212,6 +2266,12 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if not span or span not in draft:
             continue  # rule 1
         occ = _occurrences(draft, span)
+        if all(_gap_frame(draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _future_commit(
+                draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) for a, b in occ) \
+                and not _cite.cited_ids(span) and span in draft:
+            # T-293b: the model claimed the WHOLE frame of a gap sentence or a pure future commitment: nothing to check.
+            covered += occ
+            continue
         if all(_marker_only(gap_rngs, draft, a, b) for a, b in occ) and all(
                 not _content_beside_marker(draft, a, b, spans, model_claims, c, gap_rngs) for a, b in occ):
             # T-293 (b): the model listed gap-marker text as a claim. Marker text asserts nothing (it asks the firm for input), so the
@@ -2296,6 +2356,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                                       c.model_verdict, c.model_quote)
             else:
                 out[i] = CheckedClaim(c.span, c.kind, c.cited_ids, "unsupported", None, why, "rule", c.model_verdict, c.model_quote)
+    unc_ops: list[int] = []   # T-293b: indexes in `out` of uncovered sentences that the rules say are pure opinions
     for a, b in spans:  # rule 6
         sentence = draft[a:b]
         if not strip_marks(sentence).strip():
@@ -2307,8 +2368,14 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # an exempt label or heading only escapes THIS flag; it still goes through every check main runs (digits, signs, codes, names)
         if not inside and (_norm_sentence(sentence), frozenset(ids)) not in repeats and not _not_a_statement(draft, a, b):
             # T-252 (security M3): fail closed. A sentence that no model claim overlaps was not checked at all, whatever words
-            # it holds ("We guarantee an emergency response within one hour at no extra cost."). An opinion needs its own
-            # kind="opinion" claim from the model.
+            # it holds ("We guarantee an emergency response within one hour at no extra cost.").
+            # T-293b: two shapes are no gap: a pure future commitment with no fact, and a gap-marker frame (the model did not list
+            # them, or listed only part). A pure opinion (allowlist, no figure/entity/credential/absolute) takes the same capped,
+            # rule-decided `opinion` route as a listed one; see the pass after this loop.
+            if not ids and (_future_commit(sentence) or _gap_frame(sentence)):
+                continue
+            if not ids and _rule_opinion_sentence(sentence):
+                unc_ops.append(len(out))
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered this sentence.", "rule"))
             continue
@@ -2335,6 +2402,16 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if missing:
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered the facts in this sentence.", "rule"))
+    if unc_ops:
+        # T-293b: same cap as the listed opinions (the two together stay within max(1, 25%) of the sentences), and only in a
+        # draft that holds a supported cited claim.
+        n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
+        limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
+        n_now = sum(1 for c in out if c.verdict == "opinion")
+        if any(c.verdict == "supported" for c in out) and n_now + len(unc_ops) <= limit:
+            for i in unc_ops:
+                c = out[i]
+                out[i] = CheckedClaim(c.span, "opinion", [], "opinion", None, OPINION_REASON, "rule")
     return out
 
 
