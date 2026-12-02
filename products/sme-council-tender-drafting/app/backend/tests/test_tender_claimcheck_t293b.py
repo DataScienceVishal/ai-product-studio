@@ -146,7 +146,7 @@ def test_financial_year_to_31_march(year, bad):
 
 
 def test_year_ended_form():
-    s = "Our turnover was £3.82m in the year ended 31 March 2026 [E-2]."
+    s = "Our turnover was £3.82m in the financial year ended 31 March 2026 [E-2]."
     assert not blocks(CITED + " " + s, [CL, item(s, cited=[2], quote=Q2)], {1: P1, 2: E2})
 
 

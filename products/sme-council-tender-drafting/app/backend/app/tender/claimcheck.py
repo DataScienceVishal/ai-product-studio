@@ -171,9 +171,9 @@ def _fy293_ok(m: re.Match) -> bool:
     return (int(y2) == y1 + 1) if len(y2) == 4 else (int(y2) == (y1 + 1) % 100)
 
 
-# T-293b: "the financial year to 31 March 2026" / "year ended 31 March 2026" IS financial year 2025/26 (a UK March year end). Mapped on
+# T-293b: "the financial year to 31 March 2026" / "financial year ended 31 March 2026" IS financial year 2025/26 (a UK March year end). Mapped on
 # every side (claim, quote, passages) to the "2025/26" form, so it is compared as a financial year like any other spelling.
-_FY_END = re.compile(r"(?i)\b(?:(?:the\s+)?(?:financial|fiscal)\s+year|year)\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?31(?:st)?\s+March,?\s+"
+_FY_END = re.compile(r"(?i)\b(?:the\s+)?(?:financial|fiscal)\s+year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?31(?:st)?\s+March,?\s+"
                      r"((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
 
 
@@ -1558,14 +1558,16 @@ def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set
     hcells = [c for c in header.split("|") if c.strip()] if header else []
     if len(hcells) != len(cells):
         return partial_counts(unit)
+    hs = [{_stem(w) for w in match_tokens(h)} & claim_stems for h in hcells]
+    # only when another column of the row gives a FULL count under a header that is about the claim ("Scheduled shifts completed":
+    # 100%) is a partial count in a column that is not about the claim another quantity ("Audit score": 93.1%); else read whole
+    if not any(_FULL_COUNT.search(c) and hs[i] for i, c in enumerate(cells)):
+        return partial_counts(unit)
     out: list[str] = []
-    for cell, h in zip(cells, hcells):
+    for cell, h, shared in zip(cells, hcells, hs):
         pc = partial_counts(cell)
-        if not pc:
-            continue
-        if _PERF.search(h) or not ({_stem(w) for w in match_tokens(h)} & claim_stems):
-            continue
-        out.extend(pc)
+        if pc and shared and not _PERF.search(h):
+            out.extend(pc)
     return out
 
 
@@ -2190,8 +2192,8 @@ OPINION_VOCAB = frozenset(
     # T-293b: generic value phrases ("We take pride in our work", "We want them to feel valued", "We want the money to do some good",
     # "Doing the job properly is simply how we like to work"). Still fail closed: no figure, capital, quantifier, frequency word,
     # possession or credential word (OPINION_NEVER) is added, and "always"/"all"/"every" stay out.
-    "take taking pride want wants feel feels valued them they their you your money some good well right properly simply how like "
-    "doing do does job difference make people staff colleagues customers residents community clients enjoy happy helpful honest "
+    "take taking pride want wants feel feels valued them your money some good well right properly simply how like "
+    "doing do does job difference make enjoy happy helpful honest "
     "fair clear transparent courteous respectful supportive open".split())
 # Documented exclusions (a test asserts none is in OPINION_VOCAB or in eval.score.CLAIM_WORDS / NEGATIONS): quantifiers, frequency
 # words, possession/state verbs, and the score claim words. Listed here so the vocabulary is never widened into them by accident.
@@ -2242,7 +2244,9 @@ def _gap_frame(sentence: str) -> bool:
     """T-293b: "The named data protection lead for this contract is [NEEDS FIRM INPUT: name]." The only content outside the marker is a
     plain lowercase noun phrase: no digit, capital, credential, commitment, absolute, possession or insurance word. The marker holds the
     content, so nothing is asserted. "We are insured [NEEDS FIRM INPUT: insurer]" is not a frame (pronoun subject, "insured")."""
-    t = re.sub(_BULLET, "", sentence).strip()
+    t = re.sub(_BULLET, "", sentence[:400]).strip()
+    if len(sentence) > 400 or "[NEEDS FIRM INPUT:" not in t:   # a frame is short; the bound keeps the match linear
+        return False
     m = _GAP_FRAME.fullmatch(t)
     if not m:
         return False
@@ -2263,7 +2267,7 @@ _FUT_WORDS = frozenset("the a full final detailed timetable programme program pl
 def _future_commit(sentence: str) -> bool:
     """T-293b: a pure future commitment with no fact ("We will confirm the full timetable once that date is agreed."): "We will <verb>"
     then only neutral scheduling words. No digit, capital, marker, cite, time limit, "within", "free", "guarantee" or credential."""
-    if "[" in sentence:
+    if "[" in sentence or len(sentence) > 300:
         return False
     m = re.fullmatch(rf"We\s+will\s+(?:{_FUT_VERB})\s+(.+?)\s*[.!]?", sentence.strip())
     if not m:
@@ -2281,7 +2285,7 @@ def _target_sentence(sentence: str) -> bool:
     evidence must hold. Only this shape: nothing after "is to" may be a digit, capital, quantifier/absolute, commitment, possession or
     credential word, and it must be a plain lowercase phrase of at most 14 words. An achieved figure, a target figure ("to reach
     \u00a35m") or a name keeps it a claim."""
-    if "[" in sentence:
+    if "[" in sentence or len(sentence) > 300:
         return False
     m = _TARGET.fullmatch(sentence.strip())
     if not m:

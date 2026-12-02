@@ -1,0 +1,28 @@
+# T-293b build note: fewer false blocks of honest drafts (claim-check gate)
+
+Branch `p/sme-council-tender-drafting/T-293b`, from origin/main. Offline only, no model call. Nothing read or tuned on eval/probes/T-262p3 or T-293s;
+examples are invented (shapes from NEXT-T-293.md). All six causes done. File: `app/backend/app/tender/claimcheck.py`; tests: `app/backend/tests/test_tender_claimcheck_t293b.py` (59).
+
+1. Coverage rule runs the opinion test: an uncovered, uncited sentence that passes `_rule_opinion_sentence` (allowlist, no marker/cite, no figure, code, name, commitment word)
+   becomes `opinion` (decided_by rule) instead of `unchecked`. Same conditions as listed opinions: draft needs a supported cited claim; listed + uncovered opinions together stay within max(1, 25%) of sentences.
+2. Allowlist widened with 30 neutral words (take, pride, want, feel, valued, money, good, properly, simply, how, like, doing, job, ...). OPINION_NEVER untouched; third-party subjects
+   (people, customers, clients, they) deliberately NOT added (T-291 testimonial tests still block). "always/all/every", digits, capitals, credential words keep it a claim.
+3. Gap markers: `_gap_frame` ("The/Our/Your/This <lowercase noun phrase> is/are/will be [NEEDS FIRM INPUT: ...]", no digit, capital, credential, commitment, possession or insurance word) and
+   `_future_commit` ("We will confirm/agree/share ... <neutral scheduling words only>") are dropped whether the model claims the whole sentence or nothing covers it. `_content_beside_marker` is untouched
+   ("... and are insured [NEEDS FIRM INPUT: insurer]" still blocks). Both helpers are length-bounded (400/300 chars) to stay linear.
+4. Partial counts in table rows: `_row_partials`. When another cell of the row gives a full count under a header that shares a word with the claim, a partial count is kept only if its own column header shares
+   a claim word and is not a score/target/average column. Otherwise (no header, header width differs, no full count) the row is read whole, as before.
+5. `_FY_END`: "financial/fiscal year to|ended|ending 31 March YYYY" maps to FY (YYYY-1)/YY in `_fy_canon`, `_blank_fy`, `_fys`, `_dates_ok` (bare "Year to 31 March 2026" is NOT mapped: an existing T-245 test needs it as a date).
+   Wrong year (2025, 2027) and wrong figure still block; the H1/C1 wrong-year borrow logic is unchanged. `_target_sentence`: "Our objective/target/aim for 2026/27 is to <plain lowercase aspiration>" is no figure claim; a figure,
+   achieved statement ("turnover in 2026/27 was"), name, credential, superlative or absolute keeps it blocking.
+6. Compound cited sentence: when claims cover one clause, `_clause_backed` checks the other clause by rule against sentence/row units of the cited passages (two shared content words, figures, names, negation,
+   added purpose). Backed: its range counts as covered; not backed (wrong amount, cover type absent): still "No claim covered part of this sentence".
+
+## Tests
+Full backend suite on the exact tree (`bash scripts/test-env.sh`; `cd app/backend && /usr/bin/python3 -m pytest -q -n 4 --junitxml=...`): 5503 tests, 0 failures, 0 errors, 17 skipped/xfailed (1 skip + 16 xfail) = 5486 passed.
+Two earlier full runs found regressions that were fixed: testimonial subjects (T-291), flattened-table headers (T-242), bare "Year to 31 March" (T-245), quadratic regex on whitespace junk (T-273b).
+
+## For the reviewer
+- `_clause_backed` and `_row_partials` are the new looser paths: try invented clauses whose figure appears in another cover type's unit.
+- `_future_commit` / `_target_sentence` / `_gap_frame` are allowlist-shaped; try to smuggle a fact through the neutral word lists.
+- Not measured live: needs a new sealed set (see NEXT-T-293.md "Then").
