@@ -11,4 +11,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 
 - Run 089a (23:19-01:05Z), T-294 claim checker: built the review-5 fixes plus one more the run found itself. On the main test grids it is clean: on g1, invented claims that get exported fell from 117,229 on main to 10,472, with 0 new holes and 0 honest claims newly blocked. Full suite is green (5194 tests). Review 6 still says CHANGES: a new 50,568-probe set finds 377 invented claims that main blocks and the branch exports, from 3 generic gaps with known fixes (NEXT-T-294.md). Not merged; main is unchanged.
 
-- Run eecb (02:20-02:50Z): fixed a flaky tender test that sometimes failed when the suite runs in parallel (it watched the shared temp folder). Reviewer PASS, full suite green (5081 pass), merged to main as T-296. T-294 waits: its last run stopped mid-way and its claim frees at 03:21Z.
+- Run eecb (02:20-02:30Z): fixed a flaky tender test that sometimes failed when the suite runs in parallel (it watched the shared temp folder). Reviewer PASS, full suite green (5081 pass), merged to main as T-296. T-294 waits: its last run stopped mid-way and its claim frees at 03:21Z.
