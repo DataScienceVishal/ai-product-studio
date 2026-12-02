@@ -674,3 +674,93 @@ against prev, and the suite is green. One High remains in the same family: R8-H1
 (`PLC:(-).` exports in every placement). Recommended fix: replace the denylist with the whole-unit allowlist above, and do not
 add another pattern. Add the R8-H1 rows as blocking tests, and keep `PLC`, `PLC.`, `We hold <PL>.` and `We also hold <PL>.`
 as exporting controls.
+
+## Re-check 9: head 50694b7e (R8-H1: fail-closed allowlist `_unit_is_bare_clause` for cover/label lines)
+
+Method: I read the diff 8dc6fe22..50694b7e (claimcheck.py +27/-2, 46 new tests). Then I ran 110 hand-written probes through
+`apply_rules` + `blocking()` with no model call. I used the same setup as R7-H1 and R8-H1: E-3 = `Employers' liability insurance
+of £10,000,000. ` + the probe line, and the draft claims EL £10m and PL £5m any one occurrence. Each probe runs in 3 placements
+(EL first / probe first / EL then a newline). Every probe also ran on a detached worktree at 8dc6fe22 ("prev") to compare.
+
+### Is the allowlist fail-closed? Yes
+
+`_unit_is_bare_clause` takes the clause's words, after `_COVER_FILLER` and with `of` dropped. It needs them as one
+whitespace-separated run in the unit (an `of` may be inserted between words). It then needs the text before the run to fullmatch
+`(we (also )?hold)?`, and the text after it to fullmatch `\.?`, once each is stripped. Probe results are exports out of 3; every
+probe in this list blocks in all 3 placements (0/3):
+
+- **Nil and junk glued to the label:** `PLC:(-).`, `PLC: nil.`, `PLC|-`, `PLC |`, `PLC/`, `PLC;`, `PLC,`, `PLC%`, `PLC 0%.`,
+  `PLC.)`, `PLC.’`, `PLC..`, `PLC...`, `PLC. .`, `(PLC).`, `'PLC'.`, `“PLC.”`, `| PLC |`, `| PLC | |`
+- **Unicode:** a zero-width space, `–`, ` —`, `　-`, `\r-`, `\x0b-`, `\x0c(-)`, `\x85(-)`, ` (-)`, ` nil`, a soft
+  hyphen after the stop, `。`, `．`, `￡` (fullwidth pound), `‚` (low quote) as a thousands separator
+- **Negation and extra text:** `Not PLC.`, `No PLC.`, `We hold no PLC.`, `We do not hold PLC.`, `We hold PLC (lapsed).`,
+  `We hold: PLC.`, `We hold - PLC.`, `We hold, also PLC.`, `We also hold also PLC.`, `with no limit of indemnity of`,
+  `... with a limit of cover of £0.`
+- **Extra figure:** `PLC. 0`, `PLC 0.`, `0 PLC.`, `£5,000,000,000`, `occurrences`
+- **Clause matched in an unexpected place:** `XpublicPLC`, `PLC PLC.`, `We hold PLC of PLC.`, `of of £5,000,000`
+- **Prefixes:** `- PLC.`, `* PLC.`, `# PLC.`, `[-] PLC.`, `We\nhold PLC.`
+
+Unicode spaces inside the run (NBSP, em space, ideographic space) export. That is correct: `split()` and `\s` treat them as
+spaces, and the line is honest. The remainders that export only because `_COVER_FILLER` removes them are all cover wording:
+`... any one occurrence limit of liability of`, `... with limit of indemnity of.`, `... per claim any one occurrence.`,
+`with an aggregate limit of indemnity of £5m any one occurrence`, and `Public of liability of insurance`. None of them adds a
+negation, a figure or a nil, so they are honest or harmless (R9-L2). Against prev, the only changes are export to block. This
+commit opens no new export.
+
+### Honest cost
+
+These lines still export 3/3: `PLC`, `PLC.`, `We hold <PL>.`, `We also hold <PL>.`, upper case, `with a limit of indemnity of`,
+`has limits of`, `at a limit of cover of`, `for any one occurrence`, and a trailing NBSP. These honest lines now block. They
+exported at prev and go to the model verdict, as on main: `The company holds <PL>.`, `We have <PL>.`, `We currently hold <PL>.`,
+`- PLC.` and `* PLC.` (bullets), and `We\nhold`. This is the price the studio chose. It is a follow-up (R9-L1), not a blocker.
+
+### R1-R8 tests and dead code
+
+The diff only adds tests; it changes no earlier test. Every R1-R8 test passes in the suite below. The 40 R8 blocking rows pass
+in all 3 placements, and the 6 honest controls export. `_dash_like` is gone from `_unit_words_allowed`. `_PUNCT_TOKEN`,
+`_GLUED_NIL` and `_DOUBLE_DELIM` are not dead: `_neighbour_qualifies` still uses all three through `_dash_like` (line 2223).
+But the R7-H1 comment above `_GLUED_NIL` still says "a unit may not end in punctuation". On the unit path the new allowlist
+now does that job, so the comment is stale. `_unit_words_allowed` is mostly subsumed by the bare check. Only its
+`_PLAIN_CHARS` gate adds anything (R9-L3).
+
+### R9-L1 (Low, pre-existing, not changed by this commit). The neighbour check is still a denylist for punctuation
+
+I probed with `Public liability insurance of £5,000,000 any one occurrence.` + `\n` + the line below, as the PL part of E-3.
+The first group exports 3/3 at both prev and 50694b7e:
+
+- `Public liability:(-)`, `Public liability:(-).`, `Public liability:()`, `Public liability:%`, `Public liability:''`,
+  `Public liability:'-'`, `Public liability:(£-)`, `Public liability insurance:(-)`, `Insurance:(-)`
+- `Public liability insurance of £0 any one occurrence.`
+
+These neighbours block: `Public liability: (-)`, `Public liability:-`, `PL:(-)`, `(-)`, `:(-)`, `%` and `()`.
+
+The cover line itself is a full, literal statement of the claim, so nothing is invented. The passage contradicts itself, and a
+contradicting neighbour must use only cover words to slip through. Any other word on the line, such as a heading or "excess",
+already qualifies. Like R6-L1 and R7-L1, this is Low and does not block. Suggested follow-up: apply the same idea to
+`_neighbour_qualifies`. A neighbour that names a cover noun of the clause qualifies unless it is itself a bare clause line;
+then drop `_dash_like`, `_GLUED_NIL` and `_DOUBLE_DELIM`.
+
+### R9-L2 (Low). A dangling cover-filler remainder exports
+
+`... any one occurrence limit of liability of` and `... with limit of indemnity of.` are harmless. An optional tidy-up is to
+apply the filler only before the figure.
+
+### R9-L3 (Low, maintainability). Stale comments and overlapping checks
+
+The comment above `_GLUED_NIL` describes the unit path, which `_unit_is_bare_clause` now owns. It should say the regex serves
+`_neighbour_qualifies` only. `_unit_words_allowed` could be folded into the bare check, keeping the `_PLAIN_CHARS` gate.
+
+### Re-check 9 suite
+
+`bash scripts/test-env.sh` reported "test env ready: Postgres up, studio/starter_test present". Then I ran
+`/usr/bin/python3 -m pytest -q -n 4` in `app/backend` on the exact tree 50694b7e. I counted the results from the progress
+output: **5706 passed, 1 skipped, 16 xfailed, 0 failed, 0 errors** (5723 results). That is 46 more than re-check 8 (40 R8
+blocking rows and 6 honest controls).
+
+### Re-check 9 verdict
+
+**PASS.** R8-H1 is fixed by construction. On the cover/label line, what is left after the clause is removed must be
+`(we (also )?hold)?` before it and `\.?` after it. My probes found no nil, junk, negation, extra figure, glued punctuation,
+unicode trick or misplaced match that gets past it. The commit only turns exports into blocks, and the suite is green. R9-L1
+(the neighbour check is still a punctuation denylist; pre-existing, needs a self-contradicting cover-words-only passage), R9-L2
+and R9-L3 are Low follow-ups.
