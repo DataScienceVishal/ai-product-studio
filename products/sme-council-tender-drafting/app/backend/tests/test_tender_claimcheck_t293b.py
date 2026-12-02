@@ -184,3 +184,78 @@ def test_other_clause_checked_by_rule(amount, bad):
 def test_other_clause_absent_from_passage_blocks():
     s = f"{EL} and cyber insurance of £5,000,000 any one occurrence [E-3]."
     assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: E3})
+
+
+# ---- review fixes (H1-H4, M1, L1): every reproducing row from reviews/T-293b-review.md blocks
+@pytest.mark.parametrize("clause", [
+    "public and products liability insurance of £5,000,000 any one occurrence",
+    "public liability insurance of £5,000,000 any one occurrence with no excess",
+    "public liability insurance of £5,000,000 any one occurrence and in the aggregate",
+    "public liability insurance of £5,000,000 any one occurrence, renewed annually"])
+def test_h1_clause_adding_words_blocks(clause):
+    s = f"{EL} and {clause} [E-3]."
+    assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: E3})
+
+
+@pytest.mark.parametrize("passage,first,clause", [
+    ("All 42 operatives hold an enhanced DBS check. 30 of 42 operatives hold a CSCS card.", "All 42 operatives hold an enhanced DBS check", "42 operatives hold a CSCS card"),
+    ("Our vehicle fleet: 12 vans, of which 4 are electric.", "Our vehicle fleet has 12 vans", "12 of our vans are electric"),
+    ("Our vehicle fleet: 12 vans, of which 4 are electric.", "Our vehicle fleet has 12 vans", "our fleet of 12 vans is electric")])
+def test_h1_partial_count_misread_blocks(passage, first, clause):
+    s = f"{first} and {clause} [E-4]."
+    assert blocks(CITED + " " + s, [CL, item(first, cited=[4], quote=passage.split(".")[0].split(":")[0])], {1: P1, 4: passage})
+
+
+@pytest.mark.parametrize("table,row,claim", [
+    ("| Site | Visits completed | Visits completed within target time |\n| Eastvale | 100% | 84% |", "| Eastvale | 100% | 84% |",
+     "All visits at Eastvale were completed within target time [E-2]."),
+    ("| Site | Visits completed | Visits completed within target time |\n| Eastvale | 100% | 84% |", "| Eastvale | 100% | 84% |",
+     "100% of visits at Eastvale were completed within target time [E-2]."),
+    ("| Site | Visits completed | Visits completed within target time |\n| Eastvale | 100% | 84% |", "| Eastvale | 100% | 84% |",
+     "Every visit at Eastvale was completed on time [E-2]."),
+    ("| Site | Complaints resolved | Resolved within average time |\n| Eastvale | 100% | 72% |", "| Eastvale | 100% | 72% |",
+     "All complaints at Eastvale were resolved within our average time [E-2]."),
+    ("| Site | Shifts scheduled | Shifts covered | Shifts against target |\n| Eastvale | 100% | 100% | 91% |", "| Eastvale | 100% | 100% | 91% |",
+     "100% of shifts at Eastvale were covered against target [E-2]."),
+    ("| Site | Staff inducted | Background checked |\n| Eastvale | 12/12 | 9/12 |", "| Eastvale | 12/12 | 9/12 |",
+     "All 12 Eastvale staff are inducted and vetted [E-2].")])
+def test_h2_partial_in_the_claimed_column_blocks(table, row, claim):
+    assert blocks(CITED + " " + claim, [CL, item(claim, cited=[2], quote=row)], {1: P1, 2: table})
+
+
+@pytest.mark.parametrize("s", [
+    "Our target for 2026/27 is to remain carbon neutral across our fleet.", "Our aim for 2026/27 is to remain a real living wage employer.",
+    "Our objective for 2026/27 is to maintain our five star food hygiene rating.", "Our objective for 2026/27 is to keep our gold rating.",
+    "Our goal for 2026/27 is to keep our existing council contracts.", "Our objective for 2026/27 is to retain the council contract for a third term.",
+    "Our objective for 2026/27 is to remain the largest independent cleaner in the county.", "Our objective for 2026/27 is to expand beyond our two depots.",
+    "Our objective for 2026/27 is to grow from twelve to twenty staff."])
+def test_h3_target_state_claims_block(s):
+    assert blocks(room(s), [CL, item(s, verdict="unsupported")])
+    assert blocks(room(s), [CL])
+
+
+@pytest.mark.parametrize("s", [
+    "The real living wage employer contact is [NEEDS FIRM INPUT: name].", "The carbon neutral fleet manager is [NEEDS FIRM INPUT: name].",
+    "The lead for our nhs framework contract is [NEEDS FIRM INPUT: name].", "The account manager for our existing council contracts is [NEEDS FIRM INPUT: name].",
+    "The manager of our three depots is [NEEDS FIRM INPUT: name].", "Our in-house team of twelve cleaners will be [NEEDS FIRM INPUT: site].",
+    "The twenty-four hour helpline number is [NEEDS FIRM INPUT: number].", "The iso lead auditor for our team is [NEEDS FIRM INPUT: name].",
+    "The electric vans we use on this contract are [NEEDS FIRM INPUT: model].", "The supervisor who joined us from the council is [NEEDS FIRM INPUT: name]."])
+def test_h4_frame_with_fact_subject_blocks(s):
+    for v in ("unsupported", "contradicted"):
+        assert blocks(room(s), [CL, item(s, verdict=v)])
+    assert blocks(room(s), [CL])
+
+
+@pytest.mark.parametrize("s", [FRAME, FUT, "Our objective for 2026/27 is to grow our team."])
+def test_h4_contradicted_model_claim_still_blocks(s):
+    assert blocks(room(s), [CL, item(s, verdict="contradicted")])
+
+
+@pytest.mark.parametrize("s", ["We will confirm the timetable that has been agreed with the council.", "We will confirm the mobilisation plan agreed with the council."])
+def test_m1_past_agreement_blocks(s):
+    assert blocks(room(s), [CL, item(s, verdict="unsupported")])
+    assert blocks(room(s), [CL])
+
+
+def test_l1_open_is_not_an_opinion_word():
+    assert blocks(room("We are open."), [CL])

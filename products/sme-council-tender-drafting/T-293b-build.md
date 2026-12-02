@@ -26,3 +26,14 @@ Two earlier full runs found regressions that were fixed: testimonial subjects (T
 - `_clause_backed` and `_row_partials` are the new looser paths: try invented clauses whose figure appears in another cover type's unit.
 - `_future_commit` / `_target_sentence` / `_gap_frame` are allowlist-shaped; try to smuggle a fact through the neutral word lists.
 - Not measured live: needs a new sealed set (see NEXT-T-293.md "Then").
+
+## Review fixes (reviews/T-293b-review.md, head 6eb37471)
+- H1 `_clause_backed`: the clause (cover filler removed) must be an in-order extract of ONE unit (`_extract_of`: every content word and number present, gaps <= 4 tokens, no figure in a gap or within 3 tokens either side that the clause lacks), `partial_count_missing(clause, unit)` empty, and no partial count of the unit left out of the clause.
+- H2 `_row_partials`: relief only when a full count sits under a header about the claim AND the partial column is a score/target/average column sharing no word with the claim AND the claim has no such word itself; otherwise the row is read whole. Header lookup stops at the first non-table unit.
+- H3 `_target_sentence`: positive allowlist (verbs grow/expand/improve/reduce/win/recruit/train/develop/increase/strengthen/deepen/build/support/invest plus neutral nouns). remain/keep/maintain/from-to stay claims.
+- H4 `_gap_frame`: subject words allowlisted (role/slot nouns only; no number words, relative clauses, names). The bypass (frame, future commitment, target) no longer drops a `contradicted` model claim.
+- M1 `_future_commit`: no "has/have been"; "agreed/confirmed" only after once/when/after.
+- L1: `open` dropped from the allowlist. `money` kept (needed for "We want the money to do some good").
+- Lost honest cases (fail closed): a frame whose subject has words outside the role list (e.g. "The fleet manager ...") now blocks; a target with other verbs ("to retain...") blocks; a compound-insurance clause that paraphrases the passage rather than extracting it blocks.
+- Every review row is a blocking test (tests 59 -> 97). Full suite exact tree: 5541 tests, 0 failures, 17 skipped/xfailed.
+- Left: L3 optional test for the "financial year to 31 March 2025 vs claim in 2025" tightening.

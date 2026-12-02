@@ -1545,7 +1545,7 @@ def partial_counts(unit: str) -> list[str]:
     return out
 
 
-def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set[str]) -> list[str]:
+def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set[str], claim_text: tuple = ()) -> list[str]:
     """T-293b: partial counts of `unit`, compared within the same quantity. In a table row whose header row is the nearest earlier
     unit with no digit, a partial count in a cell counts only when that column's header shares a content word with the claim and is
     not a score/target/average column (_PERF): an audit score of 93.1% beside "100% of scheduled shifts" is another quantity. A row
@@ -1553,20 +1553,26 @@ def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set
     if unit.count("|") < 2:
         return partial_counts(unit)
     cells = [c for c in unit.split("|") if c.strip()]
-    header = next((h for h in (all_units[j] for j in range(min(origin, len(all_units)) - 1, -1, -1))
-                   if h.count("|") >= 2 and not re.search(r"\d", h)), None)
+    header = None
+    for j in range(min(origin, len(all_units)) - 1, -1, -1):   # stop at the first unit with no pipe: no header of an earlier table
+        if all_units[j].count("|") < 2:
+            break
+        if not re.search(r"\d", all_units[j]):
+            header = all_units[j]
+            break
     hcells = [c for c in header.split("|") if c.strip()] if header else []
     if len(hcells) != len(cells):
         return partial_counts(unit)
     hs = [{_stem(w) for w in match_tokens(h)} & claim_stems for h in hcells]
-    # only when another column of the row gives a FULL count under a header that is about the claim ("Scheduled shifts completed":
-    # 100%) is a partial count in a column that is not about the claim another quantity ("Audit score": 93.1%); else read whole
-    if not any(_FULL_COUNT.search(c) and hs[i] for i, c in enumerate(cells)):
+    # relief only when another column gives a FULL count under a header about the claim, and the partial column is a score/target/
+    # average column the claim shares no word with and does not mention ("Audit score": 93.1% beside "Scheduled shifts": 100%).
+    # Anything else (shared word, synonym, a claim that itself says "within target") reads the row whole, as before.
+    if not any(_FULL_COUNT.search(c) and hs[i] for i, c in enumerate(cells)) or _PERF.search(" ".join(claim_text)):
         return partial_counts(unit)
     out: list[str] = []
     for cell, h, shared in zip(cells, hcells, hs):
         pc = partial_counts(cell)
-        if pc and shared and not _PERF.search(h):
+        if pc and not (_PERF.search(h) and not shared):
             out.extend(pc)
     return out
 
@@ -1668,7 +1674,7 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     for k, n, unit, ts in scored:
         if n != best:
             continue
-        counts = _row_partials(unit, origin[k], all_units, claim_stems)
+        counts = _row_partials(unit, origin[k], all_units, claim_stems, (text,))
         if any(set(re.findall(r"\d+(?:\.\d+)?", c)) <= claim_nums for c in counts):
             continue   # the claim states the partial count itself
         if counts and _full_sibling(claim_stems, unit, evidence_clauses=[c for o, c in raw if o == origin[k]]):
@@ -2089,16 +2095,45 @@ def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[
         return False
     texts = [passages[n] for n in pass_ids]
     evidence = " ".join(texts)
-    want = {_stem(w) for w in _content_stems(clause)}
-    if len(want) < 2:
+    ctoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", clause)) if w not in _STOP and w != "\u00a3"]
+    if len(ctoks) < 2:
         return False
+    cnums = {t for t in ctoks if t[0].isdigit()}
     for unit in (u for t in texts for u in _units(t)):
-        have = {_stem(w) for w in match_tokens(unit)}
-        if len(want & have) < 2 or not quote_big_enough(clause, unit):
+        utoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", unit))]
+        if not _extract_of(ctoks, cnums, utoks) or partial_count_missing(clause, unit) or not quote_big_enough(clause, unit):
+            continue
+        # a partial count in the unit ("30 of 42 hold a CSCS card") is never lent to a clause that states only the whole
+        if any(not set(re.findall(r"\d+(?:\.\d+)?", pc)) <= set(re.findall(r"\d+(?:\.\d+)?", clause)) for pc in partial_counts(unit)):
             continue
         if (figures_supported(clause, unit, evidence, texts) and not names_missing(clause, evidence)
                 and not negated_by_evidence(clause, evidence) and not negating_cell(clause, unit, texts)
                 and not added_purpose_missing(clause, evidence)):
+            return True
+    return False
+
+
+def _extract_of(ctoks: list[str], cnums: set[str], utoks: list[str]) -> bool:
+    """T-293b (review H1): the clause's content words and numbers, in order, are an extract of one unit: at most 4 unit tokens between
+    two of them, no figure inside a gap, and no figure of the unit within 3 tokens either side that the clause lacks. So every word
+    and number of the clause is in the unit; a word it adds ("no excess", "products") or a figure it misreads ("12 of our vans
+    are electric" against "12 vans, of which 4 are electric") fails."""
+    cset = set(ctoks)
+    for i0, t in enumerate(utoks):
+        if t != ctoks[0]:
+            continue
+        pos, last, ok = [i0], i0, True
+        for c in ctoks[1:]:
+            j = next((j for j in range(last + 1, min(len(utoks), last + 6)) if utoks[j] == c), None)
+            if j is None:
+                ok = False
+                break
+            if any(x[0].isdigit() and x not in cnums for x in utoks[last + 1:j]) or any(x[0].isdigit() for x in utoks[last + 1:j] if x not in cset):
+                ok = False
+                break
+            pos.append(j)
+            last = j
+        if ok and not any(x[0].isdigit() and x not in cnums for x in utoks[max(0, i0 - 3):i0] + utoks[last + 1:last + 4]):
             return True
     return False
 
@@ -2194,7 +2229,7 @@ OPINION_VOCAB = frozenset(
     # possession or credential word (OPINION_NEVER) is added, and "always"/"all"/"every" stay out.
     "take taking pride want wants feel feels valued them your money some good well right properly simply how like "
     "doing do does job difference make enjoy happy helpful honest "
-    "fair clear transparent courteous respectful supportive open".split())
+    "fair clear transparent courteous respectful supportive".split())
 # Documented exclusions (a test asserts none is in OPINION_VOCAB or in eval.score.CLAIM_WORDS / NEGATIONS): quantifiers, frequency
 # words, possession/state verbs, and the score claim words. Listed here so the vocabulary is never widened into them by accident.
 OPINION_NEVER = frozenset(
@@ -2240,6 +2275,10 @@ _FRAME_DENY = OPINION_NEVER | frozenset("insured covered insurance policy liabil
 _GAP_FRAME = re.compile(r"(The|Our|Your|This)\s+(.+?)\s+(?:is|are|will\s+be)\s+((?:\[NEEDS FIRM INPUT:[^\]]*\](?:\s*(?:,|and|or|/)\s*)?)+)\s*[.!]?")
 
 
+_FRAME_SUBJ = frozenset("named nominated designated lead manager contact supervisor coordinator officer name number address reference date start "
+                        "this for the of contract site service our data protection safeguarding health safety quality account and".split())
+
+
 def _gap_frame(sentence: str) -> bool:
     """T-293b: "The named data protection lead for this contract is [NEEDS FIRM INPUT: name]." The only content outside the marker is a
     plain lowercase noun phrase: no digit, capital, credential, commitment, absolute, possession or insurance word. The marker holds the
@@ -2251,17 +2290,13 @@ def _gap_frame(sentence: str) -> bool:
     if not m:
         return False
     subj = m.group(2)
-    if not re.fullmatch(r"[a-z][a-z'\-/ ]*", subj) or len(subj.split()) > 9:
-        return False
-    if {w.strip("'-/") for w in subj.split()} & _FRAME_DENY or _COMMIT_CLAUSE.search(subj) or _CRED_NOUN.search(subj) or _CODE.search(subj):
-        return False
-    return True
+    return bool(re.fullmatch(r"[a-z ]+", subj)) and len(subj.split()) <= 9 and all(w in _FRAME_SUBJ for w in subj.split())
 
 
 _FUT_VERB = "confirm|agree|share|provide|finalise|finalize|discuss|notify|update|inform|send|set out"
-_FUT_WORDS = frozenset("the a full final detailed timetable programme program plan schedule dates date details arrangements once when after "
-                       "that this those these is are has have been agreed confirmed with you us together jointly in writing council "
-                       "client contract start mobilisation".split())
+_FUT_HEAD = frozenset("the a full final detailed timetable programme program plan schedule dates date details arrangements mobilisation".split())
+# past agreement ("has been agreed with the council") is a fact; "agreed/confirmed" is allowed only after once/when/after
+_FUT_TAIL = frozenset("the a that this those these is are agreed confirmed date dates timetable programme plan schedule with you us together council".split())
 
 
 def _future_commit(sentence: str) -> bool:
@@ -2273,11 +2308,20 @@ def _future_commit(sentence: str) -> bool:
     if not m:
         return False
     words = re.findall(r"[A-Za-z']+", m.group(1))
-    return bool(words) and all(w.islower() and w in _FUT_WORDS for w in words) and not re.search(r"[^A-Za-z' .,]", m.group(1))
+    if not words or not all(w.islower() for w in words) or re.search(r"[^A-Za-z' .,]", m.group(1)):
+        return False
+    k = next((i for i, w in enumerate(words) if w in ("once", "when", "after")), None)
+    head, tail = (words, []) if k is None else (words[:k], words[k + 1:])
+    return all(w in _FUT_HEAD for w in head) and all(w in _FUT_TAIL for w in tail)
 
 
 _TARGET_FY = r"(?:(?:19|20)\d\d\s*[/\u2010-\u2015\u2212-]\s*(?:19|20)?\d\d|(?:19|20)\d\d)"
 _TARGET = re.compile(rf"(?:Our|The)\s+(?:objective|target|aim|goal|ambition|aspiration)s?\s+(?:for|in)\s+(?:FY\s?)?{_TARGET_FY}\s+(?:is|are)\s+to\s+(.+?)\s*[.!]?")
+
+
+_TARGET_VERBS = frozenset("grow expand improve reduce win recruit train develop increase strengthen deepen build support invest".split())
+_TARGET_WORDS = frozenset("our the and more further better new team service services quality approach work standards training skills "
+                          "capacity business offer".split())
 
 
 def _target_sentence(sentence: str) -> bool:
@@ -2292,9 +2336,9 @@ def _target_sentence(sentence: str) -> bool:
         return False
     tail = m.group(1)
     words = re.findall(r"[a-z']+", tail)
-    if not re.fullmatch(r"[a-z',\- ]+", tail) or not words or len(words) > 14:
+    if not re.fullmatch(r"[a-z' ]+", tail) or not words or len(words) > 10:
         return False
-    return not ({w.strip("'") for w in words} & _FRAME_DENY or _COMMIT_CLAUSE.search(tail) or _CRED_NOUN.search(tail) or _ABS_ANY.search(tail))
+    return words[0] in _TARGET_VERBS and all(w in _TARGET_VERBS or w in _TARGET_WORDS for w in words)
 
 
 def _words_of(text: str) -> list[str]:
@@ -2357,7 +2401,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if all(_gap_frame(draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _future_commit(
                 draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _target_sentence(
                 draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) for a, b in occ) \
-                and not _cite.cited_ids(span) and span in draft:
+                and not _cite.cited_ids(span) and span in draft and c.verdict != "contradicted":
             # T-293b: the model claimed the WHOLE frame of a gap sentence or a pure future commitment: nothing to check.
             covered += occ
             continue
