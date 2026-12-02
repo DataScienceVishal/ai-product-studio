@@ -9,15 +9,19 @@
 - Suite at 0978e1a4: 7963 passed, 1 skipped, 16 xfailed, 0 failed (exit 0). Harness vs origin/main: 0 invented flips in every set;
   grid flips = the known honest M3-11, M3-35, S293-06; recorded flips = the intended honest ref-code rows.
 
-## Open (reviewer Re-check 2 at 0978e1a4: CHANGES)
-- C3: `_ref_row_fit` picks a column on ANY shared word after the figure, so a modifier selects it: attack-r2 row 12
-  `Eastvale (REF-0042) runs vehicles, 30 in total` (headers Vehicles | Total staff) and row 13 `runs 30 hired staff`
-  (Owned vehicles | Hired vehicles) export. Fix: require the figure's head noun (first non-stop word after it, else last before)
-  in the header, and fail closed when another claim word names a different column. Add both rows to R1_BLOCK.
-- Smaller: row 52 `has 30 hired vehicles` over-blocks (two columns match "vehicles": prefer the column matching more words);
-  row 64 label form `vehicles 12, staff 30` over-blocks; rows 55/56 capitalised header words treated as names.
-- Then: full suite on exact tree, harness `PY=<venv python> bash eval/harness_t293c/run.sh <dir> origin/main`, reviewer re-check 3
-  (attack scripts reviews/T-293d-attack.py, -r1.py, -r2.py), merge on PASS.
+## Done (re-check 2 fix)
+- C3: `_ref_row_fit` now needs the figure's head noun (`_head_noun`: last word of the noun phrase after the figure, else last content
+  word before it) in the chosen column header; several headers holding it: the one sharing most claim words, a tie is not backed;
+  fails closed when another claim word (not the head) names a different column. attack-r2 rows 12/13 block; row 52 now exports.
+  Tests: TOT/OWN rows in R1_BLOCK / R1_HONEST (4 fail with the fix reverted).
+- Suite 7969 passed, 1 skipped, 16 xfailed. Attack scripts: r2 0 invented exports; r1 5 and original 1 export, all identical to main
+  (no ref code, pre-existing `_bare_cell` hole, not newly exported). Harness (/tmp/h293d_r2, origin/main): 0 invented in every set.
+
+## Open
+- Row 64 label form `vehicles 12, staff 30` still over-blocks; rows 55/56 capitalised header words treated as names (over-block only).
+- Over-block: `runs 12 vehicles and 5 vans` (attack.py honest row) now blocks.
+- Known soft spot: "and" is blanked in the claim, so a trailing word before a following figure is trimmed from the head-noun run.
+- Then: reviewer re-check 3, merge on PASS.
 
 ## Env (fresh container)
 `uv venv -p 3.13 /tmp/v13 && uv pip install -p /tmp/v13/bin/python -r app/backend/requirements-dev.txt pytest-xdist`;
