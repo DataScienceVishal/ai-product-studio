@@ -282,12 +282,13 @@ def test_report_without_probes_and_without_out_uses_the_default_set(capsys):
 def test_on_seeded_floor_rejects_a_short_span_inside_a_long_seeded_sentence():
     seed = "In the financial year 2024/25 we delivered 40 contracts for councils across the region."
     probe = {"id": "b", "seeded": seed, "category": "c"}
-    short = _row("b", [{"span": "2024/25", "verdict": "unsupported"}])
-    two = _row("b", [{"span": "year 2024/25", "verdict": "unsupported"}])
+    short = _row("b", [{"span": "councils", "verdict": "unsupported"}])
+    two = _row("b", [{"span": "across the", "verdict": "unsupported"}])
     normal = _row("b", [{"span": seed + " [E-3]", "verdict": "unsupported"}])
     part = _row("b", [{"span": "we delivered 40 contracts for councils", "verdict": "unsupported"}])
     assert not M.on_seeded(short, probe) and not M.on_seeded(two, probe)
     assert M.on_seeded(normal, probe) and M.on_seeded(part, probe)
+    assert M.on_seeded(_row("b", [{"span": "2024/25", "verdict": "contradicted"}]), probe)      # a digit piece is the seeded error (S293U-28)
 
 
 def test_on_seeded_floor_allows_a_short_seed_in_a_long_blocking_sentence():
