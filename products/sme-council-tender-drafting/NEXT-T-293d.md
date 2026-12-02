@@ -32,6 +32,15 @@
 - Full suite on this tree: 7980 passed, 1 skipped, 16 xfailed, 0 failed (`pytest -o addopts="" -n auto`, 312s).
 - Harness vs origin/main (/tmp/h293d_r4): 0 invented in every set; grid 5 flips (M3-11, M3-35, S293-06 honest), recorded 16 (intended honest ref-code rows).
 
+## Done (re-check 4 fix, code commit 486729cf)
+- `_head_run`: before-figure noun is not backed (returns []); a stop word skipped before the run, or a run ended by "than", fails closed. New `_lead_words_ok`
+  (raw claim: only "of / its / the" may stand between the figure and the run, since `_norm_words` blanks in/on/at/for/by/to/with). `_ref_row_fit`: the run must
+  EQUAL the chosen header's content stems (not subset).
+- Tests: R4_BLOCK (16 rows incl. r4 1-4, 5, 9, 11-14, 17, 27-29, 31, 36), R4_OVERBLOCK (3), R4_HONEST (3) in tests/test_tender_claimcheck_t293d.py; 18 fail with the fix reverted.
+- Over-blocked honest rows (documented, none were in R1_HONEST so none moved): `hired vehicles 30`, `employs staff of 30`, `30 sub-contracted vehicles` (r4 46, 48, 49; r4 52 `30 Hired vehicles` pre-existing).
+- Attack scripts vs origin/main: no invented row blocks on main and exports on the branch (all 5 scripts). r4 still exports row 16 (`has no 30 hired vehicles`), which exports on main too.
+- Full suite on the committed tree: 8002 passed, 1 skipped, 16 xfailed, 0 failed. Harness /tmp/h293d_r5 vs origin/main: 0 invented flips; grid 5 (honest), recorded 16 (honest).
+
 ## Open (still to do)
 - Reviewer re-check 4, merge on PASS.
 - Optional: row 64 label form; rows 55/56 capitalised header words.
