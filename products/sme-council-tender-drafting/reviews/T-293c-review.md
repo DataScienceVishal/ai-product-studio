@@ -805,3 +805,102 @@ the builder defers M2, it goes into T-301 with L2, L5 and L6.
 - Fix check: `/tmp/claude-0/rc4fix/backend` (a copy with both fixes) run against all 9551 cases (committed grid, rows, slice2
   and recorded, plus the fresh rows). Only the H3 and M2 target rows and one honest 3-column row change.
 - `cd app/backend && <venv>/bin/python -m pytest -n 4 -p no:cacheprovider -o addopts=""` gives 7891 passed, 1 skipped, 16 xfailed.
+
+## Re-check 5 (branch head 399e148d, code e1d7646c)
+
+Reviewer, 2026-12-02. Base for the differential: origin/main (b5490874). Main has no product changes since the merge base
+(1c58c141), and `git merge-tree origin/main HEAD` is clean. No model was called.
+
+**Verdict: PASS.** The re-check 4 patch is applied as written (claimcheck.py:1867, 1880, 1882, 1885, 1909). All 6 H3 rows and
+the M2 E3/E4/E10 rows block, and they are pinned in `slice2_cases.MULTI` and in `test_recheck4_h3_m2_rows_block`. The harness
+shows 0 invented flips in every set, and the suite is green. Fresh attacks found two residues. Both fall in classes that main
+already exports when the span is the whole sentence, the same mitigation that made M2 non-blocking in re-check 4. They go to
+T-301 with a tested patch (below). They are not merge blockers.
+
+### Harness and suite (fresh, on the exact tree)
+
+- `PY=/tmp/v13/bin/python bash .../harness_t293c/run.sh /tmp/claude-0/rc5/w`. Recorder: 5901 passed, 16 xfailed. Totals: 9442
+  cases, 0 errors, **0 invented flips in every set**.
+  - grid: 3/708 (S293T-02/-08/-10, honest, as before).
+  - recorded: 29 flips over 22 distinct rows, the same list as re-check 4, all honest on a hand read. 4 reverse flips (the T-299
+    wrong-year rows).
+  - rows: honest 80, honest_r2 72, and 0 in every fresh, blocked50, export50, invented9 and old12 group.
+  - slice2: 8/103 flips, the same 4 honest controls. All 9 new MULTI rows block on both trees.
+- Full suite (`cd app/backend && /tmp/v13/bin/python -m pytest -n 4 -p no:cacheprovider -o addopts="" -q`): **7901 passed,
+  1 skipped, 16 xfailed, 0 failed**. That is 7891 plus the 10 new tests. `tests/test_tender_claimcheck_t293c2.py` on its own:
+  112 passed.
+
+### H3 (closed)
+
+I ran 17 fresh H3 variants (`eval/harness_t293c/recheck5/gen5.py`, set `r5`, own `cited_ids`). Each was run on main, on the
+branch, and on a scratch fix copy. These block on the branch:
+
+- a quote truncated mid-figure ("...we completed 9");
+- ASCII and Unicode ellipsis quotes that skip the 2025/26 figure;
+- two FYs in the draft ("In 2024/25 and 2025/26 ...");
+- an interposed FY ("In 2025/26, as in 2024/25, ...");
+- the same span in two sentences with different FYs (duplicate quote, or a truncated second quote);
+- a figure-first split ("we completed 90.9%" plus "of scheduled visits" from a 'last year' sentence);
+- two claims with the same span, one quote per year;
+- an `FY2025/26` draft with a truncated quote;
+- a quote that gives the other FY only;
+- a trailing-FY draft with a truncated quote.
+
+The honest control (whole rest of the sentence, quoted) flips to export, as intended. One case, `h3_comma_label`
+("In 2025/26, we completed" with a comma, wrong year), exports on **both** trees through the pre-existing `_clause_backed`
+text match. It is not a flip, so it goes to T-301 under L5.
+
+### M2b (Medium, follow-up T-301). A quote truncated to 2 cells of a wider row reopens Target-as-Actual (claimcheck.py:1885)
+
+The `len(cells) == 2` rule reads the *quote*, not the passage row. The model can quote only the first two cells of a 3-column
+row, and an empty cell is ambiguous with the `| |` row separator. With passage
+`| Year | Target | Actual | | 2025/26 | 95% | 90.9% | ...`, the draft "In 2025/26 completion was 95% [E-2]." and the span
+"completion was 95%":
+
+| Case | Quote | main | branch |
+|---|---|---|---|
+| m2_trunc_target | `2025/26 \| 95%` | block | **export** |
+| m2_trunc_target_pipe | `\| 2025/26 \| 95% \|` | block | **export** |
+| m2_trunc_target_nl | same, newline table | block | **export** |
+| m2_trunc_status | `2025/26 \| 90.9%` (Status column dropped) | block | **export** |
+| m2_empty_actual | `2025/26 \| 95% \|` (Actual cell empty) | block | **export** |
+
+These hold: `m2_mid_cells` (FY in the second column), `m2_four_col` and `m2_trunc_target_text` all block.
+
+**Why this does not block the merge:** with the span set to the whole sentence, all 5 export on main as well (checked as
+`:whole` variants). The branch only adds the partial-span placement of a shape main already passes. This is the same reasoning
+as re-check 4's M2.
+
+**Fix (tested, `eval/harness_t293c/recheck5/followup-M2b-L7.patch`, applies cleanly to e1d7646c):** pass `pool` into
+`_fy_attached`. The table branch then accepts a row only when every passage table holding the quoted row has exactly 2 cells in
+every row, header included (`_two_col_table`). This fails closed on truncation and on empty cells. Result: all 5 block, the
+honest 2-column controls (`m2_ctl_two_col`, and `_nl`) still export, and **no case changes across the 9436 distinct committed
+harness cases**.
+
+### L7 (Low, T-301). The one-way prefix is a character prefix (claimcheck.py:1880)
+
+`rest.startswith(sn)` matches inside a token. "In 2025/26 we completed 9 [E-2]." with the quote "Over the 2025/26 financial
+year we completed 90.9% of visits across 9 sites" exports on the branch and blocks on main (`h3_prefix_char_9`). The draft has
+to end mid-number, so this is contrived. The same patch changes the test to
+`re.match(re.escape(sn) + r"(?!\w|%|[.,]\d)", rest)`, a word-boundary prefix. That blocks this case at no cost on the
+committed set.
+
+### Other (for T-301, with L2, L5, L6)
+
+- `h3_prefix_longer_qual`: a quote "... 90.9% of scheduled visits from 2024/25" backs a draft that drops "from 2024/25". It
+  exports on the branch, and the whole-span form exports on main too. This is the general problem of a span dropping a quoted
+  trailing qualifier, not an FY attachment problem. Low, joins L5.
+- The table route now needs the claim's figures to sit after the FY label in the draft (`figs` come from `after`). A
+  trailing-FY draft ("We completed 90.9% in 2025/26.") against a table row therefore blocks. That is fail-closed over-blocking,
+  and main blocks it too.
+
+### Commands
+
+- `PY=/tmp/v13/bin/python bash products/sme-council-tender-drafting/eval/harness_t293c/run.sh /tmp/claude-0/rc5/w`
+- Fresh rows: `python3 -I eval/harness_t293c/recheck5/gen5.py r5.jsonl` (27 rows). Then `run_tree.py` on
+  `/tmp/claude-0/rc5/w/main/.../app/backend`, on the branch backend, and on the scratch fix copy `/tmp/claude-0/rc5/fix`.
+  Result: branch flips m2_trunc_* (4), m2_empty_actual, h3_prefix_char_9, h3_prefix_longer_qual, plus 3 honest controls. The
+  fix copy blocks all of them except h3_prefix_longer_qual, and keeps the 3 honest controls.
+- Fix cost: `run_tree.py /tmp/claude-0/rc5/fix w/cases.jsonl` compared with `w/branch.jsonl` gives 0 changed out of 9436.
+- `cd app/backend && /tmp/v13/bin/python -m pytest -n 4 -p no:cacheprovider -o addopts="" -q` gives 7901 passed, 1 skipped,
+  16 xfailed.
