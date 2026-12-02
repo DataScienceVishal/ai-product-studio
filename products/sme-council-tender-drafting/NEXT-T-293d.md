@@ -62,3 +62,20 @@
   before the figure except the existing verb frame. No stemming, no stop-word removal in either direction. Everything else: not backed.
 - NEXT: build that allowlist (keep all R1/R4 tests; add r5 1, 4, 8, 12, 14, 16, 17, 20, 21, 23, 26 to block tests), attack r0-r5 0
   invented flips vs main, harness 0 invented, full suite exit 0, reviewer re-check 6, merge on PASS. Honest over-blocks are acceptable.
+
+## Run 16e0 (2026-12-02): fail-closed exact-header allowlist built (code commit ae2ba8bd)
+- `claimcheck.py`: `_ref_row_fit` no longer compares stems/head runs. New `_header_phrase` (compiled regex of the header's full text: case-insensitive,
+  plural 's' only, single spaces, hyphens literal, optional leading "of" / "of its" / "of the", then ")"? + end of sentence or ", " + a clause
+  with no digit) and `_raw_after_ok` (every standalone raw occurrence of the figure, outside ref codes, must be followed by that phrase).
+  The column is the one header that matches; exactly one must, its cell must be the single figure, row/code/names/width checks as before.
+  Deleted `_head_run`, `_head_noun`, `_lead_words_ok`. The "other claim words name another column" check went with them (the allowlist leaves no free words).
+- Tests (tests/test_tender_claimcheck_t293d.py, 124 pass): all R1/R4 rows kept. New R5_BLOCK (all 32 r5 invented rows incl. 1, 4, 8, 12, 14, 16, 17, 20, 21, 23, 26),
+  R5_HONEST (5), R5_OVERBLOCK (3), OVERBLOCK6 (1). With the previous claimcheck.py reverted: 29 failed / 95 passed (26 of them r5 block rows); with the fix 124 pass.
+- Moves: R4_OVERBLOCK `runs 30 sub-contracted vehicles` (Sub-contracted vehicles) is now an exact header match, so it exports: moved to R4_HONEST.
+  Old HONEST `Eastvale (REF-0042) runs 12 vehicles and employs 30 staff` no longer matches (" and employs ..." is not on the allowlist): moved to OVERBLOCK6 (over-block).
+- Over-blocks (honest, stay weak as on main): `12 vehicles and employs 30 staff`, `30 the hired vehicles`, `30 staff at its depot`, `30 hired vehicles (all diesel-free)`,
+  r2 `vehicles 12, staff 30`, r3 `12 owned vehicles and 30 hired vehicles`, r3 `Northgate (REF-004) ...` shape `Eastvale (REF-30) runs 12 vehicles`, plus the r4 ones (hired vehicles 30, staff of 30, 30 Hired vehicles).
+- Attack scripts r0-r5, branch vs origin/main: 0 rows block on main and export on branch (r0 38, r1 63, r2 66, r3 37, r4 90, r5 85 rows).
+- Harness /tmp/h293d_r6 vs origin/main: 0 INVENTED in every set; grid 5 flips (honest M3-11, M3-35, S293-06); recorded 26 flips (all honest exact-header ref-code rows).
+- Full suite (`pytest -o addopts="" -n auto`, app/backend): 8041 passed, 1 skipped, 16 xfailed, exit 0.
+- NEXT: reviewer re-check 6; merge on PASS.
