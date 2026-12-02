@@ -1,6 +1,6 @@
 # NEXT: T-293b
 
-State: awaiting reviewer re-check 8 of the branch head (R2-R7 findings fixed: R7-H1 glued nil values refuse the rule path, R7-L1 bracketed or quoted bare figure qualifies) (p/sme-council-tender-drafting/T-293b). All six causes built. Full suite 5660 passed, 1 skipped, 16 xfailed, 0 failed. Details: T-293b-build.md.
+State (run 9ea0, 2026-12-02T10:00Z): re-check 8 CHANGES at 8dc6fe22 (reviews/T-293b-review.md 'Re-check 8'): R8-H1 bracketed/quoted nil glued to a label ('PLC:(-).', 'PLC:()', "PLC:''", 'PLC:%', 'PLC:(£-)') exports. Decision (DECISIONS.md, run 9ea0): stop patching the denylist. Narrow _clause_backed for cover/label lines to an ALLOWLIST, fail closed: the line backs the claim only when the remainder after removing the clause is an optional 'We (also )?hold ' plus an optional final '.'; anything else falls back to the model verdict or blocks. Keep every R1-R8 test (they must still block); re-measure honest cost on the differential harness; then reviewer re-check 9. Suite at 8dc6fe22: 5660 pass 1 skip 16 xfail 0 fail.
 
 Then:
 1. After reviewer PASS: merge to main (no invented claim that blocks on main may export on the branch).
