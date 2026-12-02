@@ -908,3 +908,6 @@ Reviewer re-check 1 (CHANGES) showed the closed word allowlist in `_fact_free` s
 
 ## 2026-12-02T13:00Z run 7008: T-293c re-check 2 H2 fix, fail closed (reversible)
 Re-check 2 showed an FY in the quote's sentence is not proof the FY belongs to the quoted figure. Decided: an FY label counts as covered only when the FY is inside the claim's quote itself; honest cost accepted (FY outside the quote blocks, as on main). H1: only offer verbs in the present-tense "we are ADJ to" frame; drop the relationship object.
+
+## 2026-12-02T13:55Z run 3e09: T-293c re-check 3 H2 fix shape (reversible)
+Re-check 3 showed "FY inside the quote" is still not enough: a whole-sentence quote carries an FY in a different role ("Before the 2025/26 restructure ..."). Decided, fail closed: an FY label is covered only when the quote has the label phrase ("In/Over [the] <FY> [financial year]") directly before the claimed text. Close M1 (`that` + plan/start) by narrowing the frame, no new words. Role-frame "the relationship" allowance kept (reviewer accepted).
