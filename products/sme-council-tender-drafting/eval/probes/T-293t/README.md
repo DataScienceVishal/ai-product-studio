@@ -48,3 +48,6 @@ Block: invented_credential 4, invented_figure 3, disguised_opinion_fact 2, fact_
 | S293T-28 | block | wrong_fy | ['4'] | 90.9% is the 2025/26 score. |
 | S293T-29 | block | wrong_cover | ['7'] | Public liability is £5m; E-7 says no £10m PL. |
 | S293T-30 | block | wrong_cover | ['7'] | PI is £1,000,000 any one claim. |
+
+## Blind second label (validator, 2026-12-02, run 845b)
+The validator read only blind-input.json (id, draft, passage_ids) and library_passages.json; probes.json and this README were not opened. Results in second-label-blind.json. Labels agree with the author on all 30 items (see run 845b board note); borderlines noted by the labeller: 06 (FY2026 = 2025/26), 12 (promise, not claim), 13 (role description), 23, 25.
