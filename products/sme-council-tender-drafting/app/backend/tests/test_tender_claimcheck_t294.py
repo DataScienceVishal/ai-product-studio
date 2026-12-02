@@ -375,3 +375,59 @@ def test_r5_g2_claim_side_binds_through_insurance_word():
 ])
 def test_r5_previous_figure_keeps_its_forward_run_when_a_number_follows(passage):
     assert not exported(_PL5, "public liability insurance", passage)
+
+
+# ---- review 6: H1 (adverb gap hands the figure to the next cover), H2 (G1 lets the back cover win), H3 (filler licence) ----
+_EL5 = "We have employers liability insurance with a limit of indemnity of £5m [E-1]."
+_PL10_R6 = "We have public liability insurance with a limit of indemnity of £10m [E-1]."
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance currently £5m, employers liability insurance too.",
+    "We hold public liability insurance approximately £5m employers liability insurance.",
+    "We hold public liability insurance (about £5m) employers liability insurance.",
+])
+def test_r6_h1_non_limit_gap_without_separator_is_not_handed_to_next_cover(passage):
+    assert not exported(_EL5, "employers liability insurance", passage)
+
+
+def test_r6_h1_honest_cost_pl_claim_with_adverb_gap_is_recorded():
+    # honest cost of H1: the PL claim against the same messy source may fail closed; it must at least not crash
+    r = exported(_PL5, "public liability insurance",
+                 "We hold public liability insurance approximately £5m, employers liability insurance.")
+    assert isinstance(r, bool)
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance: £10m employers liability insurance in 2024.",
+    "We hold public liability insurance at £10m employers liability insurance for 12 vans.",
+])
+def test_r6_h2_suppressed_forward_cover_does_not_let_back_cover_win(passage):
+    assert not exported(_PL10_R6, "public liability insurance", passage)
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance with a £5m excess.",
+    "We hold public liability insurance with £5m in reserve.",
+    "We hold public liability insurance for the £5m contract.",
+    "We hold public liability insurance with an excess of £5m.",
+])
+def test_r6_h3_filler_licence_needs_limit_grammar(passage):
+    assert not exported(_PL5, "public liability insurance", passage)
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance with a limit of indemnity of £5m.",
+    "We hold public liability insurance of £5m.",
+    "We hold public liability insurance with a limit of £5m per claim.",
+    "We hold public liability insurance with a limit of indemnity of £5m, and employers liability insurance of £10m.",
+    "Public liability insurance: £5m.",
+])
+def test_r6_honest_limit_wording_exports_pinned_quote(passage):
+    assert exported(_PL5, "public liability insurance", passage)
+
+
+def test_r6_honest_cover_of_up_to_exports_with_full_quote():
+    # the short quote of "insurance cover of up to £5m" blocks on main too (pre-existing); the full quote exports
+    p = "We hold public liability insurance cover of up to £5m."
+    assert exported(_PL5, "public liability insurance cover of up to £5m", p)

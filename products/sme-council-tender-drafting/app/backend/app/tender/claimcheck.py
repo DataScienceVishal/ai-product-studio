@@ -571,7 +571,9 @@ _LIM_NP = (r"(?:(?:with|has|have|carries|carry|provides|provide|at|is|was|are)\s
            r"(?:\s+of)?(?:\s+(?:indemnity|liability))?(?:\s+of)?(?:\s+up\s+to)?")
 _CONN = (r"(?:(?:is|was|are)\s+)?(?:of\s+up\s+to|up\s+to|of|at|limited\s+to|worth|valued\s+at|totall?ing|set\s+at|amounting\s+to"
          r"|(?:to\s+)?the\s+value\s+of|in\s+the\s+(?:sum|amount)\s+of)?")
-_STRICT_GAP = re.compile(r"(?i)(?:|" + _CONN + "|" + _LIM_NP + ")")
+# the cover span ends before the product word, so the gap may start with "insurance" / "cover" / "policy" ("insurance cover of up to")
+_STRICT_GAP = re.compile(r"(?i)(?:(?:insurance|policy|cover(?:age)?)(?:\s+(?:insurance|policy|cover(?:age)?))*\s*)?"
+                         r"(?:|" + _CONN + "|" + _LIM_NP + ")")
 _STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]\-\u2013\u2014(\[]|\band\b|\bor\b|\bplus\b|&|per\s+(?:claim|occurrence|event)\b|"
                            r"(?:for\s+)?(?:each|every|any\s+one)\s+(?:and\s+every\s+)?(?:claim|occurrence|event)\b|"
                            r"in\s+(?:the\s+)?aggregate\b|aggregate\b|limit\b|of\s+indemnity\b|cover\b|coverage\b)")
