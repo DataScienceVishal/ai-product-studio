@@ -600,3 +600,41 @@ One honest row is newly blocked compared with main: H4 `Eastvale employs 30 staf
 - H4 `Eastvale employs 30 staff (REF-0042) [E-2].` is newly blocked compared with main (an honest over-block).
 - The `-30` / `−30` cell sign hole in `_bare_cell` (r8 65, 66) is pre-existing on main. It should get its own task.
 - Capitalised claims (`EMPLOYS 30 STAFF`) over-block through another check. This is cosmetic.
+
+## Re-check 9 (reviewer, code commit 723b85d5, head 288b842b, compared with origin/main b155478a)
+
+**Verdict: CHANGES**
+
+723b85d5 applies the four fixes from re-check 8 as specified, and every builder claim checks out. One path is still open. The subject name is taken from `cells[0]` whatever the header of the first column is, so when the first column is not the contract's name (`Status`, `Subcontractor`), its cell is accepted as the subject. That is the r8 71-74 hole, reached through column 0. **2 invented rows block on main and export on the branch** in the new `reviews/T-293d-attack-r9.py` (66 rows). As in r8, their NOREF controls already export on main.
+
+### Builder's claims verified
+
+- `test_tender_claimcheck_t293d.py` with 9d454764's `claimcheck.py`: **14 failed, 191 passed**. All 14 failures are R8_BLOCK. With 723b85d5's `claimcheck.py`: **205 passed**.
+- Full suite on the exact tree 288b842b (`pytest -o addopts="" -n auto`, app/backend): **8122 passed, 1 skipped, 16 xfailed, 0 failed, exit 0** (372.6s).
+- Attack scripts against origin/main, both placements. **0 invented flips in r0 to r8** (38, 63, 66, 37, 90, 85, 124, 104 and 183 rows):
+  - All of r8 29, 30, 67, 68, 71-79 and 81 now block.
+  - Honest rows that now block where main exports them: r2 1, r3 2, r8 1 (H4). These are known over-blocks.
+
+### Blocking: invented rows, main BB, branch ee (r9)
+
+| r9 # | claim | table | hole |
+|---|---|---|---|
+| 2 | `Terminated (REF-0042) employs 30 staff [E-2].` | `\| Status \| Ref \| Vehicles \| Staff \|` / `\| Terminated \| REF-0042 \| 12 \| 30 \|` | `rnames` always includes `cells[0]`, so a non-name first column is accepted as the subject |
+| 3 | `Acme Agency (REF-0042) employs 30 staff [E-2].` | the first column is `Subcontractor` = `Acme Agency` | the same: the contract's staff are attributed to another entity |
+
+**Fix:** use `cells[0]` only when its header is empty or fullmatches a short name list, for example `contract(?: name)?|client|project|name` (case-insensitive). Otherwise use only the `contract( name)?` columns. Add r9 2 and 3 to the block tests. r9 1 (`Eastvale Council (REF-0042) employs 30 staff` with first column `Contracting authority`) then over-blocks, which is acceptable.
+
+### Holding / no blocker
+
+- **Tail to `\Z`:** a whitespace-only tail (an NBSP after the `.`, r9 15) is honest. These all block: `[E-2] or more.`, `[E-2]. Or more`, `[E-2] [E-3] (or more).`, `. .`, a newline and `Or more`, `.​ or more`, and `[E-2]; or more.` (r9 9-14, 16).
+- **Unsigned cell:** these all block: `—30`, `+30`, `~30`, `(30)`, `30*`, `<30`, `−30` and `30-` (r9 17-24).
+- **Lead at `\A`:** a leading citation `[E-2] If ...`, a dash bullet, a quoted claim, and a `[NEEDS FIRM INPUT: if awarded]` prefix all block. So do a duplicated code and a contract name that does not match its column (r9 5, 6, 25-30). A leading space followed by `Not Eastvale` blocks; a leading space alone (HON 6) is honest.
+- **Edge cases, not counted as invented (r9 1, 7, 8):**
+  - r9 1 is `Contracting authority` shorthand.
+  - r9 7 and 8 are `Eastvale (REF-0042) employs 30 staff [NEEDS FIRM INPUT: or more] [E-2].` and `... [E-2] [NEEDS FIRM INPUT: until 2024].` `strip_marks` blanks the marker, so the ref path does not see it. The marker stays visible in the exported document as a request to the firm, which must remove it before submission (export.py line 129). The T-293b gap-frame rule treats marker content as asserting nothing.
+
+### Follow-ups (not blocking)
+
+- r9 7 and 8: optionally, have the ref path fail closed when the span holds a `[NEEDS FIRM INPUT` marker.
+- r8 H4 `Eastvale employs 30 staff (REF-0042)` over-blocks compared with main.
+- The `_bare_cell` signed-cell hole (r8 65, 66) is pre-existing on main and needs its own task.
