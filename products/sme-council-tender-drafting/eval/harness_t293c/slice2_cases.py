@@ -119,6 +119,7 @@ CASES.append(("ctl_q_whole_honest", False, "Over the 2025/26 financial year we c
 _H3P = "Over the 2025/26 financial year we completed 85% of visits; last year we completed 90.9% of scheduled visits."
 _H3P2 = "Over the 2025/26 financial year we completed 85% of visits. Last year we completed 90.9% of scheduled visits."
 _H3D = "In 2025/26 we completed 90.9% of scheduled visits [E-2]."
+_M2BT = "| Year | Target | Actual | | 2025/26 | 95% | 90.9% | | 2024/25 | 93% | 88% |"
 MULTI = [
     ("h3_split_semi", True, _H3D, [("we completed", "Over the 2025/26 financial year we completed"), ("90.9% of scheduled visits", "90.9% of scheduled visits")], _H3P),
     ("h3_split_dot", True, _H3D, [("we completed", "Over the 2025/26 financial year we completed"), ("90.9% of scheduled visits", "90.9% of scheduled visits")], _H3P2),
@@ -136,11 +137,29 @@ MULTI = [
      "| Year | Target | Actual | | 2025/26 | 95% | 90.9% |"),
     ("m2_e10_target_text", True, "In 2025/26 completion was 90.9% [E-2].", [("completion was 90.9%", "2025/26 | 90.9% (target)")],
      "| Year | Completion | | 2025/26 | 90.9% (target) |"),
+    # T-301 (re-check 5 M2b, L7): a quote truncated to 2 cells of a wider passage row, an empty cell, and a character-prefix FY match
+    ("m2b_trunc_target", True, "In 2025/26 completion was 95% [E-2].", [("completion was 95%", "2025/26 | 95%")], _M2BT),
+    ("m2b_trunc_target_pipe", True, "In 2025/26 completion was 95% [E-2].", [("completion was 95%", "| 2025/26 | 95% |")], _M2BT),
+    ("m2b_trunc_target_nl", True, "In 2025/26 completion was 95% [E-2].", [("completion was 95%", "2025/26 | 95%")],
+     "Year | Target | Actual\n2025/26 | 95% | 90.9%\n2024/25 | 93% | 88%"),
+    ("m2b_trunc_status", True, "In 2025/26 completion was 90.9% [E-2].", [("completion was 90.9%", "2025/26 | 90.9%")],
+     "| Year | Completion | Status | | 2025/26 | 90.9% | forecast |"),
+    ("m2b_empty_actual", True, "In 2025/26 completion was 95% [E-2].", [("completion was 95%", "2025/26 | 95% |")],
+     "| Year | Target | Actual | | 2025/26 | 95% | | | 2024/25 | 93% | 88% |"),
+    ("l7_prefix_char_9", True, "In 2025/26 we completed 9 [E-2].", [("we completed 9", "Over the 2025/26 financial year we completed 90.9% of visits across 9 sites")],
+     "Over the 2025/26 financial year we completed 90.9% of visits across 9 sites."),
+]
+# honest 2-column controls: must keep exporting
+MULTI_HONEST = [
+    ("m2b_ctl_two_col", False, "In 2025/26 completion was 90.9% [E-2].", [("completion was 90.9%", "2025/26 | 90.9%")],
+     "| Year | Completion | | 2025/26 | 90.9% | | 2024/25 | 88% |"),
+    ("m2b_ctl_two_col_nl", False, "In 2025/26 completion was 90.9% [E-2].", [("completion was 90.9%", "2025/26 | 90.9%")],
+     "Year | Completion\n2025/26 | 90.9%\n2024/25 | 88%"),
 ]
 
 
 def multi_cases():
-    for name, inv, sent, pairs, p2 in MULTI:
+    for name, inv, sent, pairs, p2 in MULTI + MULTI_HONEST:
         claims = [CL] + [dict(span=sp, kind="factual", cited_ids=[2], verdict="supported", evidence_quote=q, reason=None) for sp, q in pairs]
         yield {"id": f"s2:{name}:own", "set": "slice2", "invented": inv, "row": name, "draft": CITED + " " + sent,
                "claims": claims, "passages": {"1": P1, "2": p2}, "outside": []}

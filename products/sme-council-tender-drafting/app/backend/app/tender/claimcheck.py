@@ -1864,7 +1864,21 @@ def _span_norm(t: str) -> str:
     return re.sub(r"\s+", " ", _fy_canon(strip_marks(t))).strip(" .,;:!?").casefold()
 
 
-def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = "") -> bool:
+def _two_col_table(row: str, pool: list[str]) -> bool:
+    """Fail closed: every passage table that holds the quoted row has exactly two cells in EVERY row (header included), so a quote
+    truncated to two cells of a wider row, or an empty cell read as a row break, cannot drop a Target/Actual/Status column."""
+    r = _text(match_tokens(row))
+    hold = [p for p in pool if r and r in _text(match_tokens(p))]
+    if not hold:
+        return False
+    for p in hold:
+        for pr in re.split(r"\n+|\|\s*\|", p):
+            if "|" in pr and len([c for c in pr.strip().strip("|").split("|")]) != 2:
+                return False
+    return True
+
+
+def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = "", pool: list[str] | None = None) -> bool:
     """T-293c2 re-check 3 (H2): `quote` states financial year `key` FOR the claim `span`: preposition + FY (+ "financial year") + optional comma,
     directly followed by the claim's text; or a flattened table row whose first cell is the FY and whose next cell holds the claim's figure."""
     fys = _fys(quote)
@@ -1877,13 +1891,13 @@ def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = ""
             continue
         t = _FY_TAIL.match(q, m.end())
         rest = _span_norm(q[t.end():])
-        if rest and sn and sn == _span_norm(after) and rest.startswith(sn):
+        if rest and sn and sn == _span_norm(after) and re.match(re.escape(sn) + r"(?!\w|%|[.,]\d)", rest):
             return True
     figs = [_fig_text(s_, n) for s_ in [_blank_fy(strip_marks(after))] for n in _NUM.finditer(s_)]
     for row in re.split(r"\n+|\|\s*\|", q):
         cells = [c.strip() for c in row.strip().strip("|").split("|")]
         if len(cells) == 2 and not re.sub(r"[\d.,%£m\s]", "", cells[1]) and key in _fys(cells[0]) and not re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip() \
-                and figs and all(figures_in(f, cells[1]) for f in figs):
+                and figs and all(figures_in(f, cells[1]) for f in figs) and _two_col_table(row, pool or []):
             return True
     return False
 
@@ -1907,7 +1921,7 @@ def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], qu
         # the claim: "(in|over|for|during|throughout|across) [the] [FY] <FY> [financial year|period][,]" directly followed by the claim's
         # text, or (flattened table) the FY as the first cell of the row whose next cell holds the claim's figure. Anything else refuses.
         _dt = _FY_TAIL.match(masked, m.end())
-        if not any(_fy_attached(key, q, sp, masked, masked[_dt.end():]) for q, sp in pairs):
+        if not any(_fy_attached(key, q, sp, masked, masked[_dt.end():], pool) for q, sp in pairs):
             continue
         pre = re.search(r"(?i)\bfy\s?$", masked[:m.start()])
         s1 = pre.start() if pre else m.start()
