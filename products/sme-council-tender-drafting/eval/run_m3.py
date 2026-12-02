@@ -1,6 +1,6 @@
 """T-262 part 3: measure the claim-check export gate on draft-level probes with real model calls (ledger phase T8, group sealed_m3).
 
-    python -m eval.run_m3 run [--specs v2,v3] [--probes eval/probes/T-262p3/probes.json] [--dry]
+    python -m eval.run_m3 run [--specs v2,v3] [--probes eval/probes/T-262p3/probes.json] [--out DIR] [--dry]
     python -m eval.run_m3 report [--specs v2,v3]
 
 Run from `app/backend` with the product root on PYTHONPATH (or from the product directory), like the other eval drivers.
@@ -327,10 +327,12 @@ def main(argv=None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--specs", default=DEFAULT_SPECS)
         p.add_argument("--probes", default=str(PROBES))
+        p.add_argument("--out", default=None, metavar="DIR", help="results directory (default: results/t262p3, or its dry/ subfolder for --dry); a new sealed set uses its own, e.g. eval/results/<name>")
         p.add_argument("--dry", action="store_true", help="" if name == "report" else "no model call: empty claim list, rules only, $0 (results in results/t262p3/dry)")
     sub.choices["run"].add_argument("--preflight-out-tokens", type=int, default=PREFLIGHT_OUT_TOKENS)
     a = ap.parse_args(argv)
-    return run(a) if a.cmd == "run" else report(a)
+    out = Path(a.out) if a.out else None
+    return run(a, out=out) if a.cmd == "run" else report(a, out=out)
 
 
 if __name__ == "__main__":

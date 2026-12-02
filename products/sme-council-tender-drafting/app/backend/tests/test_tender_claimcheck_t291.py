@@ -86,8 +86,11 @@ def test_intended_opinions_block_without_a_cited_claim():
 
 
 def test_c2_model_unsupported_or_contradicted_opinion_stays_blocking():
+    # T-293 (a) supersedes the first half: the RULES decide a pure opinion, so a model `unsupported` no longer blocks it
+    # (tests/test_tender_claimcheck_t293.py). A model `contradicted` still blocks.
     d, c = with_cited("We care about quality.", [op("We care about quality.", "unsupported")])
-    assert cc.blocking(cc.apply_rules(d, c, PASSAGES, set()))
+    out = cc.apply_rules(d, c, PASSAGES, set())
+    assert not cc.blocking(out) and [x.decided_by for x in out if x.verdict == "opinion"] == ["rule"]
     d, c = with_cited("We care about quality.", [op("We care about quality.", "contradicted")])
     assert cc.blocking(cc.apply_rules(d, c, PASSAGES, set()))
 
@@ -108,7 +111,7 @@ def test_gap_marker_is_not_an_opinion():
     d = f"{CITED} {g}"
     out = cc.apply_rules(d, [cited_claim(), op(g)], PASSAGES, set())
     assert not any(c.verdict == "opinion" for c in out)
-    assert cc.blocking(out)
+    assert not cc.blocking(out)    # T-293 (b): marker text listed as a claim is exempt by rule (partial overlaps still block: t293 tests)
 
 
 def test_cited_sentence_is_not_an_opinion():
@@ -143,7 +146,8 @@ def test_facts_or_unknown_words_in_an_opinion_block(sentence):
     assert cc.blocking(cc.apply_rules(d, c, PASSAGES, set()))
 
 
-def test_model_kind_factual_never_becomes_opinion():
+def test_model_kind_factual_with_a_plain_factual_sentence_never_becomes_opinion():
+    # T-293 review M1: the opinion route needs the model's kind="opinion"; a pure-opinion sentence called factual stays blocking
     d = f"{CITED} We care about quality."
     claims = [cited_claim(), cc.ClaimItem(span="We care about quality.", kind="factual", cited_ids=[], verdict="supported", evidence_quote=None, reason=None)]
     assert cc.blocking(cc.apply_rules(d, claims, PASSAGES, set()))

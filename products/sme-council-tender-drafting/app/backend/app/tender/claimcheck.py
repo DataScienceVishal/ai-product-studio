@@ -160,8 +160,38 @@ def _numeric_dates(s: str) -> str:
     return _NUM_DATE.sub(one, s)
 
 
+# T-293 (T-288): a financial year ("2025/26", "2025-26", "2024\u201325", "2025/2026", "FY2025/26") is ONE token, not two figures. The
+# second part must be the year after the first, so "2025-30" or a date ("2026-03-12") is never read as one. `_fy_canon` rewrites every
+# form to "2025/26" (the form `_YEAR`, `_is_year` and `_single_year` already read as a year); `_blank_fy` removes the token.
+_FY = re.compile(r"(?<![\d.,\u00a3/\u2010-\u2015\u2212-])((?:19|20)\d\d)\s*([/\u2010-\u2015\u2212-])\s*((?:19|20)?\d\d)(?![\d%]|\.\d|\s*[/\u2010-\u2015\u2212-]\s*\d)")
+
+
+def _fy293_ok(m: re.Match) -> bool:
+    y1, y2 = int(m.group(1)), m.group(3)
+    return (int(y2) == y1 + 1) if len(y2) == 4 else (int(y2) == (y1 + 1) % 100)
+
+
+def _fy_canon(s: str) -> str:
+    return _FY.sub(lambda m: f"{m.group(1)}/{m.group(3)[-2:]}" if _fy293_ok(m) else m.group(0), s)
+
+
+def _blank_fy(s: str) -> str:
+    return _FY.sub(lambda m: " " if _fy293_ok(m) else m.group(0), s)
+
+
+def _fys(s: str) -> set[str]:
+    return {f"{m.group(1)}/{m.group(3)[-2:]}" for m in _FY.finditer(s) if _fy293_ok(m)}
+
+
+def _blank_fy_for(quote: str, span: str) -> str:
+    """T-293 H1: blank the quote's FY tokens only when the claim has no FY or names the same ones; a claim that names any other year ("2024", "2024 to 2025", "FY2024") keeps it. A quote FY that differs from a claim
+    FY ("2025/26" quoted for a claimed "2024/25") stays, so the claim conflicts (a year's figure is never lent to another year)."""
+    qf, sf = _fys(quote), _fys(span)
+    return _blank_fy(quote) if ((not sf and not _years(span, loose=True)) or (sf and qf <= sf)) else quote
+
+
 def _no_phrases(s: str) -> str:
-    return _numeric_dates(_spoken(_ONE_TO_ONE.sub(" onetoone ", s)))
+    return _numeric_dates(_spoken(_ONE_TO_ONE.sub(" onetoone ", _fy_canon(s))))
 
 
 # a year ("2026") or a financial year ("2025/26", "2025/2026"): distinctive, so it is looked up in the whole cited passage (T-245)
@@ -191,10 +221,12 @@ def _years(text: str, loose: bool = False) -> list[re.Match]:
     year: every 19xx/20xx counts, so a year that opens a sentence ("2025 was a hard year") is still a second year. The strict
     reading (S7) is for the claim only: a false "no" there costs a neighbour test, a false "one year" on the source would lend
     last year's figure to this year's claim."""
+    text = _fy_canon(text)
     return [m for m in _YEAR.finditer(text) if loose or _year_ctx(text, m.start(), m.end(), bool(m.group(2)))]
 
 
 def _strip_years(text: str) -> str:
+    text = _fy_canon(text)
     out, last = [], 0
     for m in _years(text):
         out += [text[last:m.start()], " "]
@@ -309,7 +341,7 @@ def names_in(span: str) -> list[str]:
     """Proper names in a span: each run of capitalised words, markers ignored. A sentence-initial common word ("We", "Our",
     "The") is not part of a name and is dropped from the front of a run that starts the span. Every other capitalised word
     that is not the first of a sentence and not a stop word is returned too, so a single-word name is checked."""
-    s = strip_marks(span)
+    s = re.sub(r"\bFY\s?(?=\d)", " ", strip_marks(span))   # T-293: "FY2025/26" names a financial year, not an organisation
     out, seen = [], set()                  # seen: every word of every name in out (T-290: no re-splitting per word)
     for m in _CAPS_RUN.finditer(s):
         words = m.group(0).split()
@@ -962,7 +994,9 @@ def _conflicts(span: str, quote: str) -> bool:
     from two counts the span gives ("resolved 94% (35)" of 37), and a digit the span writes as a word before the same next
     word ("five working days" for "5 working days")."""
     sn, sc = fact_tokens(span)
-    qn, qc = fact_tokens(quote)
+    # T-293 (T-288): a financial-year token in the quote ("Turnover for 2025/26") is a label, not a rival figure (it made 2025 and 26
+    # "figures the claim lacks" and blocked the row/sentence fallback for a claimed \u00a30.412m or 93.1%). Only the FY token is dropped.
+    qn, qc = fact_tokens(_blank_fy_for(quote, span))
     if not qc <= sc:
         return True   # a code in the quote the span lacks (ISO 9001 quoted for a claimed ISO 14001)
     span_digits = {d for p, d, pc in sn if not p and not pc}
@@ -1487,6 +1521,8 @@ _PARTIAL = re.compile(r"(?<![\d./])(\d+)\s*(?:/|\s+of\s+(?:the\s+|our\s+|all\s+)
 def partial_counts(unit: str) -> list[str]:
     """Partial counts in a text: n/m, n of m, n out of m with n < m, or a percentage below 100. Returned as written, normalised."""
     out = []
+    # T-293: a financial year is no count ("2025/2026", "FY24/25", "2025/26"): not "2025 of 2026" or "24 of 25"
+    unit = re.sub(r"(?i)\bFY\s?\d\d\s*/\s*\d\d\b", " ", _blank_fy(unit))
     for m in _PARTIAL.finditer(unit):
         if m.group(3) is not None:
             if float(m.group(3)) < 100:
@@ -2123,6 +2159,41 @@ def _words_of(text: str) -> list[str]:
     return re.findall(r"\w+", strip_marks(text).casefold())
 
 
+_GAP_MARKER = re.compile(r"\[NEEDS FIRM INPUT:[^\]]*\]")
+
+
+def _marker_only(rngs: list[tuple[int, int]], draft: str, a: int, b: int) -> bool:
+    """T-293: draft[a:b] lies wholly inside gap markers (`rngs`): every character outside a marker is punctuation, a bullet or a
+    space (no word, digit or symbol that asserts anything), and at least one character is in a marker. A span that only partly
+    overlaps a marker and says something outside it is NOT marker-only."""
+    inside = False
+    for i in range(a, b):
+        if any(x <= i < y for x, y in rngs):
+            inside = True
+        elif not re.match(r"[\s\u2022*.,;:!?()\-\u2013\u2014]", draft[i]):
+            return False   # T-293 L2: only whitespace, bullets and .,;:!?()-\u2013\u2014 may sit outside the marker
+    return inside
+
+
+def _content_beside_marker(draft: str, a: int, b: int, spans, model_claims, me, gap_rngs) -> bool:
+    """T-293 H3: the sentence of a marker-only claim holds content that no OTHER model claim covers ("... and are insured [NEEDS FIRM
+    INPUT: insurer]"). Then the marker claim is not dropped: it keeps its verdict (uncited, so blocking)."""
+    x, y = next(((p, q) for p, q in spans if p <= a < q), (a, b))
+    keep = [True] * (y - x)
+    for p, q in gap_rngs:
+        for i in range(max(p, x), min(q, y)):
+            keep[i - x] = False
+    for oc in model_claims:
+        s = oc.span.strip()
+        if oc is me or not s or s not in draft:
+            continue
+        for p, q in _occurrences(draft, s):
+            for i in range(max(p, x), min(q, y)):
+                keep[i - x] = False
+    rest = "".join(ch if k else " " for ch, k in zip(draft[x:y], keep))
+    return bool(re.search(r"[^\s\u2022*.,;:!?()\-\u2013\u2014]", strip_marks(rest)))   # same allowed set as _marker_only (L1)
+
+
 OPINION_REASON = "Opinion with no checkable fact; not evidence-checked \u2014 the signer must confirm it."
 OPINION_CAP_FRACTION = 0.25
 
@@ -2134,12 +2205,19 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     covered: list[tuple[int, int]] = []
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
-    opinion_cands: list[tuple[int, tuple[int, int]]] = []   # (index in out, its sentence span): see the T-291 pass below
+    gap_rngs = [m.span() for m in _GAP_MARKER.finditer(draft)]
+    opinion_cands: list[tuple[int, int]] = []   # (index in out, occurrences in uncited sentences): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
         if not span or span not in draft:
             continue  # rule 1
         occ = _occurrences(draft, span)
+        if all(_marker_only(gap_rngs, draft, a, b) for a, b in occ) and all(
+                not _content_beside_marker(draft, a, b, spans, model_claims, c, gap_rngs) for a, b in occ):
+            # T-293 (b): the model listed gap-marker text as a claim. Marker text asserts nothing (it asks the firm for input), so the
+            # claim is dropped and its place counts as covered. Only when EVERY occurrence is inside a marker.
+            covered += occ
+            continue
 
         def sent_of(o):
             return next(((x, y) for x, y in spans if x <= o[0] < y), o)
@@ -2186,21 +2264,24 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if verdict != "supported":
             quote = None if verdict == "unsupported" else quote
         sx, sy = sent_of(judged)
-        if (c.kind == "opinion" and c.verdict == "supported" and not in_sentence and not facts
+        if (c.kind == "opinion" and c.verdict != "contradicted" and not in_sentence and not facts
                 and "[NEEDS FIRM INPUT" not in draft[sx:sy] and "[NEEDS FIRM INPUT" not in span
                 and _words_of(span) == _words_of(draft[sx:sy]) and _words_of(span)
                 and _opinion_words_ok(draft[sx:sy])
                 and not _COMMIT_CLAUSE.search(strip_marks(span)) and _opinion_words_ok(span)):
-            opinion_cands.append((len(out), (sx, sy)))
+            # T-293 (a): whatever the model's verdict (but the model must call it kind="opinion", T-293 review M1). The RULES decide that the sentence is a pure opinion: whole sentence,
+            # every word on the allowlist, no figure, code, name or commitment word.
+            opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o))))
         out.append(CheckedClaim(span, "factual" if factual else "opinion", cited, verdict, quote, reason, by,
                                 c.verdict, c.evidence_quote))
     if opinion_cands:
-        # T-291 (T-262 part 2 review C1-C3): the model's own `supported` on an uncited opinion sentence that passes the allowlist
-        # becomes the non-blocking `opinion` verdict, by rule. Cap: only in a draft that has a supported cited claim, and at most
-        # max(1, 25%) of the draft's sentences.
+        # T-291 (T-262 part 2 review C1-C3): an uncited sentence that passes the allowlist becomes the non-blocking `opinion`
+        # verdict, by rule. Cap: only in a draft that has a supported cited claim, and at most max(1, 25%) of the draft's sentences.
+        # T-293 (T-292): claims are deduplicated by span and only occurrences in UNCITED sentences count toward the cap.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
-        n_exempt = sum(len(_occurrences(draft, out[i].span)) for i in {i for i, _ in opinion_cands} )
+        by_span = {out[i].span: n for i, n in opinion_cands}
+        n_exempt = sum(by_span.values())
         has_cited = any(c.verdict == "supported" for c in out)
         if not has_cited:
             why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
@@ -2258,8 +2339,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
 
 
 def blocking(claims: list[CheckedClaim]) -> bool:
-    """`opinion` (T-291) is the one non-supported verdict that does not block; it is set only by rule."""
-    return any(c.verdict not in ("supported", "opinion") for c in claims)
+    """`opinion` (T-291) is the one non-supported verdict that does not block, and only when a rule decided it (T-293, like the gate)."""
+    return any(not (c.verdict == "supported" or (c.verdict == "opinion" and c.decided_by == "rule")) for c in claims)
 
 
 # ---------- the task, the stored result and the gate's inputs ----------

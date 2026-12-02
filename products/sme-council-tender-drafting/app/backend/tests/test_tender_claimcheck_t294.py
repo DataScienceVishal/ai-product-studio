@@ -199,13 +199,13 @@ def test_c2_count_noun_swap_blocks(draft, quote, passage):
 
 
 @pytest.mark.parametrize("draft,quote,passage", [
-    pytest.param(*("In 2025/26 we employed 14 staff [E-1].", S1, S1), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
-    pytest.param(*("We had 3 depots in 2025/26 [E-1].", S1, S1), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
+    ("In 2025/26 we employed 14 staff [E-1].", S1, S1),  # T-293: passes after the merge (FY canon in _no_phrases)
+    ("We had 3 depots in 2025/26 [E-1].", S1, S1),  # T-293: passes after the merge (FY canon in _no_phrases)
     pytest.param(*("In 2025/26 we employed 14 staff [E-1].", S2, S2), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
     pytest.param(*("We had 12 staff in 2024-25 [E-1].", S2, S2), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
     pytest.param(*("We delivered 38 contracts in FY25/26 [E-1].", S3, S3), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
-    pytest.param(*("We employed 14 staff in 2025/2026 [E-1].", "Staff: 14; depots: 3; contracts: 38 (2025/26).",
-                   "Staff: 14; depots: 3; contracts: 38 (2025/26)."), marks=pytest.mark.xfail(strict=True, reason="T-294 safe split: FY spelling must match the source exactly, as on main (fail closed); T-289")),
+    ("We employed 14 staff in 2025/2026 [E-1].", "Staff: 14; depots: 3; contracts: 38 (2025/26).",
+     "Staff: 14; depots: 3; contracts: 38 (2025/26)."),
 ])
 def test_c2_honest_counts_export(draft, quote, passage):
     assert exported(draft, quote, passage)
