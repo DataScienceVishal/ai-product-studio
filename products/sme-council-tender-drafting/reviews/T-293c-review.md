@@ -603,3 +603,93 @@ What still works:
   and 16 xfailed.
 - With the new rows: `gen_cases.py eval app/backend $W/cases.jsonl $W/rec.jsonl`, then `run_tree.py` on both trees, then
   `compare.py`. `run.sh` does all of this from scratch.
+
+## Re-check 3 (branch head d009ed10, code 2bb3d33a)
+
+Reviewer, 2026-12-02. Base for the differential: origin/main. No model was called.
+
+**Verdict: CHANGES.** H1 is fixed and the role-frame "the relationship" allowance is acceptable. H2 is not fixed: the
+re-check 2 FY attacks still export when the model quotes the whole passage sentence, which is what a model does by default.
+My re-check 2 "other fail-closed option" (FY must be inside the quote) was too weak, and the builder took it.
+
+### Harness (fresh run, `run.sh /tmp/claude-0/h3/w`)
+
+The recording ran 5856 passed and 16 xfailed. The committed sets give 0 invented flips: grid 3/708 (S293T-02, -08, -10, honest),
+recorded 26 flips (19 distinct, the same honest rows as re-check 2) and 4 reverse flips, `fresh:recheck2_act_slot` 0/120,
+slice2 6/72 (only `ctl_flat_row`, `r2_ctl_renewal_due` and `r2_ctl_was_valid_until`, all honest). All 7 `r2_*` attacks block.
+This matches the builder's table.
+
+### H2 (High, still open). An FY in the quote is covered even when the quote gives it to something else (claimcheck.py:1868-1875)
+
+`ok = key in quote_fys` asks only whether the FY appears somewhere in the quote. With one FY in the quote,
+`_fy_row_conflict` never runs. The cases are the same as re-check 2, but now with the model's `evidence_quote` set to the
+whole passage sentence (minus the full stop). Draft: `We hold ISO 9001 [E-1].` + the sentence. Claim span: the sentence
+without its FY phrase, marked `supported`, cited [2]. All 10 block on main and export on the branch:
+
+| Row | E-2 (and the quote) | Draft |
+|---|---|---|
+| q_before | "Before the 2025/26 restructure we completed 90.9% of scheduled visits." | "In 2025/26 we completed 90.9% ..." |
+| q_compared | "Compared with 2025/26, we completed 90.9% ..." | "In 2025/26 we completed 90.9% ..." |
+| q_compared_when | "Compared with 2025/26, when we completed 85% of visits, we completed 90.9% ..." | "Over the 2025/26 financial year we completed 90.9% ..." |
+| q_target | "Our 2025/26 target is 95%; we completed 90.9% ..." | "In 2025/26 we completed 90.9% ..." |
+| q_fy_prefix | the same as q_target | "In FY2025/26 we completed 90.9% ..." |
+| q_last_year | "In our 2025/26 plan we note that last year we completed 90.9% ..." (quote from "2025/26 plan") | "In 2025/26 ..." |
+| q_since | "Since 2025/26 we have completed 90.9% of scheduled visits in total." | "In 2025/26 we completed 90.9% ..." |
+| q_aim | "By 2025/26 we aim to have completed 90.9% ..." | "In 2025/26 we completed 90.9% ..." (a target turned into an achievement) |
+| q_long_form | the same as q_before | "In 2025/2026 ..." |
+| q_dash_vs_slash | the same as q_before | "In 2025-26 ..." |
+
+Quotes that are not in the passage still block (`q_fabricated`, `q_fabricated2`), and the two-FY quotes block through
+`_fy_row_conflict` (`q_flat_whole_wrong`).
+
+**Fix (closed, fail closed):** cover the FY only when the quote holds the label in the same shape as the draft and directly
+attached to the claim:
+
+- In the quote, find `(in|over|for|during|throughout|across) [the] [FY] <same FY> [financial|fiscal year|period][,]`, and
+  require it to be followed directly by the claim span's text (or the quote's text from the span start), with nothing between
+  except a comma.
+- In a flattened table, the FY cell must be the first cell of the row whose next cell holds the figure.
+- Refuse otherwise. This rejects "Before the", "Compared with", "Our ... target", "plan ... last year", "Since" and "By ... aim".
+
+Add the 10 rows to `slice2_cases.py` as attacks, with the quote set to the whole sentence, in both `cited_ids` variants.
+
+### H1 (fixed)
+
+The offer-verb frame and the `a`/`an relationship` rule hold. I ran 46 fresh role and offer rows (276 cases): 33 distinct rows
+flip, none fact-bearing on a fair reading. The incumbency smuggles block, for example:
+
+- "We are glad/pleased to support ...", which the offer frame refuses
+- "We hope to own/build the relationship with your team."
+- "We would be glad to support our relationship with your team."
+- "Our role will be to own our relationship with your team."
+- "... as before", "keep/continue the relationship"
+- "We see the handover as a chance to own the relationship ..."
+
+**The role-frame "the relationship" allowance.** Flipped rows include "Our role will be to support/own/build the relationship
+with your team." and "Their role will be to support the relationship with us." These are future role descriptions. The
+relationship they name is the contract that would follow an award, so they state no present tie. I accept the allowance.
+
+### Medium / Low
+
+- **M1 (new, Medium).** `that` in `_FF_OBJ`, together with `plan`/`start` (nouns that also work as verbs), lets a short
+  complement clause through. These export:
+  - "We are glad to share that your team plan with us."
+  - "We are happy to explain that our team plan the schedule."
+  - "We would be glad to share that the team start before the handover."
+
+  They are stilted, and no figure or credential passes, but they are asserted facts. Fix: allow `that`/`those`/`these` only
+  as a determiner directly before an `_FF_OBJ` noun, never before a determiner or pronoun.
+- **L1.** A trailing `before` passes: "We would welcome the chance to support your team before." can read as "as we have done
+  before". Allow `before` only as `before the start`/`before the handover`.
+- **L2 (pre-existing, not a flip).** `q_semi_whole_wrong`, `q_comma_whole_wrong` and `q_other_year_figure` export on main and
+  on the branch. In these, the quote is the whole two-year sentence and the claim takes the other year's figure. Add them to
+  the follow-up with re-check 2 L1 and L2.
+- **L3 and L4 from re-check 2.** The stale "CLOSED allowlist" comment is replaced, and the `opinion_cands`/`unc_ops`
+  comments are updated. Still open: `sys.path.insert` in `test_tender_claimcheck_t293c2.py:10` and the import-time bare
+  `assert` at claimcheck.py:2440. Both are minor.
+
+### Commands
+
+- `bash products/sme-council-tender-drafting/eval/harness_t293c/run.sh /tmp/claude-0/h3/w`
+- Fresh rows: a scratch generator in the same case format (role 16 rows, offer 30 rows x 6 placements, 17 FY cases), then
+  `run_tree.py` on both trees and `compare.py`: rows 0 fact-bearing flips (bar for H1 met), fy **10 invented flips**.
