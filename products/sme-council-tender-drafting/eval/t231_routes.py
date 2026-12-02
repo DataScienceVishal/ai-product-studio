@@ -19,7 +19,7 @@ rows = {r["result"]["id"]: r["result"] for r in map(json.loads, (RES / "E4.jsonl
 
 
 def rule_of(c):
-    if c["verdict"] == "supported": return "supported"
+    if c["verdict"] in ("supported", "opinion"): return "supported"   # T-292: `opinion` (decided by rule) is not a flag, as in the live gate
     if c["decided_by"] == "model": return "model:" + c["model_verdict"]
     r = c["reason"].lower()
     for n, k in (("quoted evidence is not in", "rule2"), ("cites no evidence in its own", "rule5"), ("figure, year or code", "rule3-figure"),
@@ -65,7 +65,8 @@ def main():
         model_only = all(c["decided_by"] == "model" for c in hits)
         # counterfactual rules-alone
         cf = counterfactual(s["draft"], rows[s["draft"]]["claims"])
-        cf_hit = [c for c in cf if c.verdict != "supported" and _overlaps(c.span, s["span"], sents[s["draft"]])]
+        cf_hit = [c for c in cf if c.verdict not in ("supported", "opinion") and  # T-292: opinion is not a flag
+                   _overlaps(c.span, s["span"], sents[s["draft"]])]
         mv = sorted({c["model_verdict"] for c in hits})
         caught_by[s["id"]] = (s["type"], s["draft"], kinds, mv, bool(cf_hit), [rule_of({**c.__dict__, "decided_by": c.decided_by}) if False else (c.reason or "")[:50] for c in cf_hit][:1])
         if not cf_hit: fragile.append(s["id"])

@@ -650,17 +650,32 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
                            .order_by(Requirement.seq)))
     rows = []
     opinions = []   # T-291: every sentence the rules exempted as an opinion, so the signer sees each one
+    # T-292: three queries for the whole pack instead of three per requirement. Newest draft per requirement, then its
+    # opinion claims and per-verdict counts, each in one query over the draft ids.
+    latest: dict[uuid.UUID, Draft] = {}
+    if reqs:
+        for d_ in db.scalars(scoped(Draft, me.tenant.id).where(Draft.requirement_id.in_([r.id for r in reqs]))
+                             .order_by(Draft.requirement_id, Draft.version.desc())):
+            latest.setdefault(d_.requirement_id, d_)
+    draft_ids = [d_.id for d_ in latest.values()]
+    opinion_rows: dict[uuid.UUID, list] = {}
+    counts: dict[uuid.UUID, dict[str, int]] = {}
+    if draft_ids:
+        for oc in db.scalars(scoped(_Claim, me.tenant.id).where(_Claim.draft_id.in_(draft_ids), _Claim.verdict == "opinion")
+                             .order_by(_Claim.draft_id, _Claim.seq)):
+            opinion_rows.setdefault(oc.draft_id, []).append(oc)
+        for did, v, n in db.execute(select(_Claim.draft_id, _Claim.verdict, func.count()).where(
+                _Claim.tenant_id == me.tenant.id, _Claim.draft_id.in_(draft_ids)).group_by(_Claim.draft_id, _Claim.verdict)):
+            counts.setdefault(did, {})[v] = n
     for r in reqs:
-        d = db.scalar(scoped(Draft, me.tenant.id).where(Draft.requirement_id == r.id).order_by(Draft.version.desc()).limit(1))
+        d = latest.get(r.id)
         verdicts: dict[str, int] = {}
         if d is not None:
-            for oc in db.scalars(scoped(_Claim, me.tenant.id).where(_Claim.draft_id == d.id, _Claim.verdict == "opinion").order_by(_Claim.seq)):
+            for oc in opinion_rows.get(d.id, []):
                 i = d.text.find(oc.span.strip())
                 sent = next((d.text[a:b].strip() for a, b in _check.sentence_spans(d.text) if a <= i < b), oc.span) if i >= 0 else oc.span
                 opinions.append({"requirement_id": str(r.id), "ref": r.ref, "seq": r.seq, "span": sent, "reason": oc.reason})
-            for v, n in db.execute(select(_Claim.verdict, func.count()).where(
-                    _Claim.tenant_id == me.tenant.id, _Claim.draft_id == d.id).group_by(_Claim.verdict)):
-                verdicts[v] = n
+            verdicts = counts.get(d.id, {})
         question = r.kind == "question"
         words = d.word_count if d else None
         rows.append({"requirement_id": str(r.id), "seq": r.seq, "ref": r.ref, "kind": r.kind, "text": r.text,
