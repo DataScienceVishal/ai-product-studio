@@ -274,3 +274,42 @@ def test_r1h1_qualifier_clause_blocks(clause):
 def test_r1h2_synonym_of_score_column_blocks(claim):
     t = "| Site | Visits completed | Punctuality score |\n| Eastvale | 100% | 84% |"
     assert blocks(CITED + " " + claim, [CL, item(claim, cited=[2], quote="| Eastvale | 100% | 84% |")], {1: P1, 2: t})
+
+
+# ---- re-check 2 (R2-H1, R2-L1): the unit's own words count, not only the clause's
+_PL = "public liability insurance of £5,000,000 any one occurrence"
+
+
+@pytest.mark.parametrize("unit", [
+    f"We do not hold {_PL}.", f"We don't hold {_PL}.", f"{_PL.capitalize()} is not held.", f"{_PL.capitalize()} lapsed in March 2024.",
+    f"We previously held {_PL}.", f"We formerly held {_PL}.", f"The council requires {_PL}.", f"Bidders must hold {_PL}.",
+    f"Our subcontractor holds {_PL}.", f"We are applying for {_PL}.", f"Quote received for {_PL}.", f"{_PL.capitalize()}: not renewed.",
+    f"No {_PL} is in place.", f"We will hold {_PL}.", f"We had {_PL} until 2023.", f"Our supplier should hold {_PL}.",
+    f"Tenderers may be asked to hold {_PL}.", f"We never held {_PL}.", f"{_PL.capitalize()} has expired.", f"If awarded we would hold {_PL}."])
+def test_r2h1_unit_words_block(unit):
+    passage = f"Employers' liability insurance of £10,000,000. {unit}"
+    s = f"{EL} and {_PL} [E-3]."
+    assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})
+
+
+def test_r2h1_honest_unit_still_exports():
+    passage = f"Employers' liability insurance of £10,000,000. We hold {_PL}."
+    s = f"{EL} and {_PL} [E-3]."
+    assert not blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})
+
+
+@pytest.mark.parametrize("unit", ["42 operatives do not hold a CSCS card.", "42 operatives don't hold a CSCS card.", "Our subcontractor's 42 operatives hold a CSCS card."])
+def test_r2h1_negated_count_blocks(unit):
+    passage = f"All 42 operatives hold an enhanced DBS check. {unit}"
+    first = "All 42 operatives hold an enhanced DBS check"
+    s = f"{first} and 42 operatives hold a CSCS card [E-4]."
+    assert blocks(CITED + " " + s, [CL, item(first, cited=[4], quote=first)], {1: P1, 4: passage})
+
+
+@pytest.mark.parametrize("label,claim", [
+    ("Eastvale punctual", "All visits at Eastvale punctual were completed [E-2]."),
+    ("Eastvale on time", "All visits at Eastvale on time were completed [E-2].")])
+def test_r2l1_row_label_words_not_exempt(label, claim):
+    t = f"| Site | Visits completed | Punctuality score |\n| {label} | 100% | 84% |"
+    row = f"| {label} | 100% | 84% |"
+    assert blocks(CITED + " " + claim, [CL, item(claim, cited=[2], quote=row)], {1: P1, 2: t})

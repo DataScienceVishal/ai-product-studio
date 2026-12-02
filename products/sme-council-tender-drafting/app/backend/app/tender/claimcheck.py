@@ -1572,7 +1572,7 @@ def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set
         return partial_counts(unit)
     # R1-H2: the claim may add nothing beyond the full-count column: every claim word except the row label and generic words is in that
     # column's header ("completed punctually" / "on time" against a "Punctuality score" column adds words, so the row is read whole)
-    label = {_stem(w) for w in match_tokens(cells[0])}
+    label = {_stem(w) for w in re.findall(r"\b[A-Z][\w'-]*", cells[0])}   # R2-L1: only capitalised label words (names) are exempt
     full_h = set().union(*({_stem(w) for w in match_tokens(hcells[i])} for i in full_cols))
     raw = set(_content_stems(" ".join(claim_text))) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV}
     if (raw - label - (_GENERIC - {_stem(x) for x in _ABS_TIME})) - full_h:
@@ -2112,6 +2112,8 @@ def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[
         utoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", unit))]
         if ({w.casefold() for w in match_tokens(clause)} & _BASIS) - {w.casefold() for w in match_tokens(unit)}:
             continue   # R1-L1: "per claim" is not "any one occurrence": a basis word of the clause must be in the unit itself
+        if _RISK_WORDS & ({w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z-]*", unit)} | ({"not"} if _NT.search(unit) else set())) - {w.casefold() for w in match_tokens(clause)}:
+            continue   # R2-H1: a negated, lapsed, hedged, required or third-party unit never backs a clause that does not say so
         if not _extract_of(ctoks, cnums, utoks) or partial_count_missing(clause, unit) or not quote_big_enough(clause, unit):
             continue
         # a partial count in the unit ("30 of 42 hold a CSCS card") is never lent to a clause that states only the whole
@@ -2125,6 +2127,14 @@ def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[
 
 
 _QUALIFIERS = frozenset("no not never over under than per each only up least most".split())
+_NT = re.compile(r"n['\u2019]t\b", re.I)
+_RISK_WORDS = frozenset(
+    """no not never none nor neither cannot without lack lacks lacking lapsed lapse expired expire expires cancelled canceled
+    terminated withdrawn revoked suspended previously formerly formerly once until pending applying apply applied seeking seek
+    quote quoted quotation require requires required requiring requirement requirements must should shall may might could would
+    will if unless intend intends intended plan plans planned proposed proposing target expect expected aim aims hope hopes
+    had was were ceased ended since subcontractor subcontractors sub-contractor sub-contractors subcontracted supplier suppliers
+    bidder bidders tenderer tenderers partner partners third party parties""".split())
 _BASIS = frozenset("claim occurrence event aggregate annum annual annually".split())
 
 

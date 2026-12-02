@@ -43,3 +43,8 @@ Two earlier full runs found regressions that were fixed: testimonial subjects (T
 - R1-L1: a basis word of the clause (claim, occurrence, event, aggregate, annum) must be in the unit itself, so "per claim" is not "any one occurrence" (this also blocks an honest "per claim" clause against a "per claim" unit only if the unit lacks the word; it passes when the unit has it).
 - R1-H2: `_row_partials` relief needs every claim word (minus row label, generic words other than time words) in the full-count column's header; otherwise the row is read whole.
 - Tests +6 (97 -> 103 in test_tender_claimcheck_t293b.py). Full suite: 5547 tests, 0 failures, 17 skipped/xfailed.
+
+## Re-check 2 fixes
+- R2-H1: `_clause_backed` skips any unit that holds a word of `_RISK_WORDS` (negators incl. "n't", lapsed/expired/cancelled, previously/formerly/had/was/were, pending/applying/quote, require/must/should/may/will/would/if, intend/plan/target, subcontractor/supplier/bidder/tenderer/partner/third party) that the clause itself does not contain. The whole unit is checked, so gaps, edges and the rest of the sentence all count. Fail closed: an honest unit with such a word (e.g. "was") no longer backs an uncovered clause.
+- R2-L1: `_row_partials` exempts only capitalised row-label words (names), not lowercase qualifiers like "punctual".
+- Tests +26 (all 20 reviewer/own unit variants, 3 negated/third-party count variants, honest unit still exports, 2 row-label variants). Full suite exact tree: 5556 passed, 1 skipped, 16 xfailed, 0 failed, exit 0.
