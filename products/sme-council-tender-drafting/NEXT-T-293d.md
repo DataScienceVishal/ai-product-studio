@@ -23,10 +23,17 @@
 - Run: claimcheck test files 5976 passed, 16 xfailed; attack, -r1, -r2, -r3 scripts: no new invented export vs main (r3 row 29
   `30 hired staff vehicles` still exports, borderline per reviewer; r1 5 / original 1 are the pre-existing no-ref-code holes).
 
+## Done (row 29 fix, commit 04fc496e)
+- `_head_run` (new; `_head_noun` = its last word): `_ref_row_fit` now requires EVERY content word of the head-noun run to be in the chosen column
+  header (`30 hired staff vehicles` blocks; over-blocking such as `12 vehicles daily` accepted). R1_BLOCK +4 rows (row 29, hired depot vehicles,
+  hired staff owned vehicles, 12 owned fleet vehicles); all 4 fail with the fix reverted; R1_HONEST unchanged and passing.
+- Attack scripts (branch vs origin/main): original 1 export (SITE-1500, pre-existing), r1 10 export / r2 0 / r3 0 invented exports; none blocks on main
+  and exports on branch. r3 output differs from the previous commit only in row 29 (now blocked); r2 identical. No honest row changed.
+- Full suite on this tree: 7980 passed, 1 skipped, 16 xfailed, 0 failed (`pytest -o addopts="" -n auto`, 312s).
+- Harness vs origin/main (/tmp/h293d_r4): 0 invented in every set; grid 5 flips (M3-11, M3-35, S293-06 honest), recorded 16 (intended honest ref-code rows).
+
 ## Open (still to do)
-- Full suite on the exact tree (`pytest -o addopts="" -n auto`), harness (`PY=/tmp/v13/bin/python bash eval/harness_t293c/run.sh <dir> origin/main`),
-  reviewer re-check 4, merge on PASS.
-- REQUIRED before merge (run c58d decision): r3 row 29 `Eastvale (REF-0042) runs 30 hired staff vehicles` (OWN table) exports on the branch and blocks on main, so it is a new invented export. Fix: require every word of the head-noun run in the chosen header (over-blocking like `12 vehicles daily` is acceptable), add to R1_BLOCK.
+- Reviewer re-check 4, merge on PASS.
 - Optional: row 64 label form; rows 55/56 capitalised header words.
 
 ## Env (fresh container)
