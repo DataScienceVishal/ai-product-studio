@@ -1,0 +1,37 @@
+--- products/sme-council-tender-drafting/app/backend/app/tender/claimcheck.py	2026-12-02 14:38:57.430903074 +0000
++++ /tmp/claude-0/rc4fix/backend/app/tender/claimcheck.py	2026-12-02 14:56:09.505192883 +0000
+@@ -1864,7 +1864,7 @@
+     return re.sub(r"\s+", " ", _fy_canon(strip_marks(t))).strip(" .,;:!?").casefold()
+ 
+ 
+-def _fy_attached(key: str, quote: str, span: str, sentence: str) -> bool:
++def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = "") -> bool:
+     """T-293c2 re-check 3 (H2): `quote` states financial year `key` FOR the claim `span`: preposition + FY (+ "financial year") + optional comma,
+     directly followed by the claim's text; or a flattened table row whose first cell is the FY and whose next cell holds the claim's figure."""
+     fys = _fys(quote)
+@@ -1877,12 +1877,12 @@
+             continue
+         t = _FY_TAIL.match(q, m.end())
+         rest = _span_norm(q[t.end():])
+-        if rest and sn and (rest.startswith(sn) or sn.startswith(rest)):
++        if rest and sn and sn == _span_norm(after) and rest.startswith(sn):
+             return True
+-    figs = [_fig_text(s_, n) for s_ in [_blank_fy(strip_marks(span))] for n in _NUM.finditer(s_)]
++    figs = [_fig_text(s_, n) for s_ in [_blank_fy(strip_marks(after))] for n in _NUM.finditer(s_)]
+     for row in re.split(r"\n+|\|\s*\|", q):
+         cells = [c.strip() for c in row.strip().strip("|").split("|")]
+-        if len(cells) >= 2 and key in _fys(cells[0]) and not re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip() \
++        if len(cells) == 2 and not re.sub(r"[\d.,%£m\s]", "", cells[1]) and key in _fys(cells[0]) and not re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip() \
+                 and figs and all(figures_in(f, cells[1]) for f in figs):
+             return True
+     return False
+@@ -1906,7 +1906,8 @@
+         # T-293c2 re-check 3 (H2, fail closed): the FY is covered only when ONE quote holds it in the same shape as the draft and attached to
+         # the claim: "(in|over|for|during|throughout|across) [the] [FY] <FY> [financial year|period][,]" directly followed by the claim's
+         # text, or (flattened table) the FY as the first cell of the row whose next cell holds the claim's figure. Anything else refuses.
+-        if not any(_fy_attached(key, q, sp, masked) for q, sp in pairs):
++        _dt = _FY_TAIL.match(masked, m.end())
++        if not any(_fy_attached(key, q, sp, masked, masked[_dt.end():]) for q, sp in pairs):
+             continue
+         pre = re.search(r"(?i)\bfy\s?$", masked[:m.start()])
+         s1 = pre.start() if pre else m.start()

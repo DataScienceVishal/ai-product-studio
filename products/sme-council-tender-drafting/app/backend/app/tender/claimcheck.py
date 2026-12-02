@@ -748,6 +748,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
     `passages` the scope is `evidence` as one text."""
     pool = passages if passages is not None else [evidence]
+    if _fy_row_conflict(span, quote):
+        return False   # T-299 M1: a figure of another FY row, claimed for this FY
     if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(r) for r in _ratios(" ".join(pool) + " " + evidence)):
         return False   # "1:1 supervision" against "1:4 ratio": the phrase must not hide an altered ratio
     cache: list[str] = []
@@ -1816,6 +1818,123 @@ def _num_in_context(masked: str, m: re.Match, evidence: str) -> bool:
     return bool((prev and f"{prev.group(1).casefold()} {num}" in ev) or (nxt and f"{num} {nxt.group(1).casefold()}" in ev))
 
 
+# T-293c slice 2 (T-288, T-299 M1): a financial-year token and a validity date that sit in a cited sentence but outside the model's claim span are
+# LABELS of the claimed figure, not figures of their own. They count as covered only when the cited passages back them, tied to the row or
+# sentence of the claim's own quote; anything else stays uncovered and blocks exactly as before.
+_FY_UNIT = re.compile(r"\|\s*\||\n+|;|(?<=[.!?])\s+")
+
+
+def _fy_row_conflict(span: str, quote: str) -> bool:
+    """T-299 M1: the claim names ONE financial year and the quote spans several FY rows. A claim figure that sits only in a row of ANOTHER
+    FY is a wrong-year figure. Only ever adds a flag: units that hold two FYs, or a quote with fewer than two FYs, are left alone."""
+    sf = _fys(span)
+    if len(sf) != 1 or len(_fys(quote)) < 2:
+        return False
+    fy = next(iter(sf))
+    own: list[str] = []
+    other: list[str] = []
+    for u in _FY_UNIT.split(_fy_end_canon(quote)):
+        uf = _fys(u)
+        if len(uf) > 1:
+            return False
+        if uf:
+            (own if fy in uf else other).append(_blank_fy(u))
+    if not own or not other:
+        return False
+    s = _blank_fy(strip_marks(span))
+    for m in _NUM.finditer(s):
+        ft = _fig_text(s, m)
+        if any(figures_in(ft, u) for u in other) and not any(figures_in(ft, u) for u in own):
+            return True
+    return False
+
+
+_LABEL_LEAD = re.compile(r"(?i)(?:\b(?:over|in|for|during|throughout|across|the|our|of|fy)\s+){0,3}$")
+_LABEL_TAIL = re.compile(r"(?i)\s+(?:(?:financial|fiscal)\s+)?(?:year|period)\b")
+_VALID_CUE = re.compile(r"(?i)\b(?:valid|validity|expir\w*|until|till|renewal|runs)\b")
+_DATE_LEAD = re.compile(r"(?i)\b(?:to|until|till|on|by)\s+$")
+_DATE_FILL = frozenset("is are was be will valid validity expires expire expiry expiring expired runs run until till to on by renewal renews due through".split())
+
+
+_FY_PREP = re.compile(r"(?i)(?:^|[.!?;:]\s+)(?:in|over|for|during|throughout|across)\s+(?:the\s+)?(?:fy\s?)?$")
+_FY_TAIL = re.compile(r"(?i)(?:\s+(?:(?:financial|fiscal)\s+(?:year|period)|year|period))?\s*,?\s*")
+
+
+def _span_norm(t: str) -> str:
+    return re.sub(r"\s+", " ", _fy_canon(strip_marks(t))).strip(" .,;:!?").casefold()
+
+
+def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = "") -> bool:
+    """T-293c2 re-check 3 (H2): `quote` states financial year `key` FOR the claim `span`: preposition + FY (+ "financial year") + optional comma,
+    directly followed by the claim's text; or a flattened table row whose first cell is the FY and whose next cell holds the claim's figure."""
+    fys = _fys(quote)
+    if key not in fys or (len(fys) > 1 and _fy_row_conflict(sentence, quote)):
+        return False
+    q = _fy_canon(quote).strip()
+    sn = _span_norm(span)
+    for m in _FY.finditer(q):
+        if not _fy293_ok(m) or f"{m.group(1)}/{m.group(3)[-2:]}" != key or not _FY_PREP.search(q[:m.start()]):
+            continue
+        t = _FY_TAIL.match(q, m.end())
+        rest = _span_norm(q[t.end():])
+        if rest and sn and sn == _span_norm(after) and rest.startswith(sn):
+            return True
+    figs = [_fig_text(s_, n) for s_ in [_blank_fy(strip_marks(after))] for n in _NUM.finditer(s_)]
+    for row in re.split(r"\n+|\|\s*\|", q):
+        cells = [c.strip() for c in row.strip().strip("|").split("|")]
+        if len(cells) == 2 and not re.sub(r"[\d.,%£m\s]", "", cells[1]) and key in _fys(cells[0]) and not re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip() \
+                and figs and all(figures_in(f, cells[1]) for f in figs):
+            return True
+    return False
+
+
+def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str],
+                   spans: list[str] | None = None) -> list[tuple[int, int]]:
+    """Ranges of draft[a:b] (with their year-label words) that the cited passages back: an FY token that the claim's own quote scope states
+    for that FY, and a textual date that `_dates_ok` finds in the quote scope after a validity cue (valid, expires, until, ...)."""
+    if not quotes or not pool:
+        return []
+    masked = _BLANK_KEEP.sub(lambda m: " " * len(m.group(0)), draft[a:b])
+    scope = " ".join(quotes + [quote_scope(q, pool) or "" for q in quotes])
+    quote = " ".join(quotes)
+    out: list[tuple[int, int]] = []
+    pairs = list(zip(quotes, spans if spans is not None else [""] * len(quotes)))
+    for m in _FY.finditer(masked):
+        if not _fy293_ok(m) or any(s <= a + m.start() < e for s, e in covered):
+            continue
+        key = f"{m.group(1)}/{m.group(3)[-2:]}"
+        # T-293c2 re-check 3 (H2, fail closed): the FY is covered only when ONE quote holds it in the same shape as the draft and attached to
+        # the claim: "(in|over|for|during|throughout|across) [the] [FY] <FY> [financial year|period][,]" directly followed by the claim's
+        # text, or (flattened table) the FY as the first cell of the row whose next cell holds the claim's figure. Anything else refuses.
+        _dt = _FY_TAIL.match(masked, m.end())
+        if not any(_fy_attached(key, q, sp, masked, masked[_dt.end():]) for q, sp in pairs):
+            continue
+        pre = re.search(r"(?i)\bfy\s?$", masked[:m.start()])
+        s1 = pre.start() if pre else m.start()
+        lead = _LABEL_LEAD.search(masked[:s1])
+        s0 = s1 - (len(lead.group(0)) if lead else 0)
+        tail = _LABEL_TAIL.match(masked, m.end())
+        out.append((a + s0, a + (tail.end() if tail else m.end())))
+    for m in _DATE.finditer(masked):
+        before = re.split(r"(?i),|;|\b(?:and|but|while|whereas|which)\b", masked[max(0, m.start() - 60):m.start()])[-1]   # same clause as the date
+        if any(s <= a + m.start() < e for s, e in covered) or not _VALID_CUE.search(before):
+            continue
+        lead = _DATE_LEAD.search(masked[:m.start()])
+        p0 = lead.start() if lead else m.start()
+        # T-293c2 re-check 1 (H2): the date belongs to the claim only when it sits right after the claim's covered text; only validity
+        # cue words may sit between ("... certificate is valid" + " to 3 September 2027"), never another subject ("and our insurance runs").
+        prev = [e for s_, e in covered if e <= a + p0 and e >= a]
+        if not prev:
+            continue
+        gap = masked[max(prev) - a:p0]
+        if any(w not in _DATE_FILL for w in re.findall(r"[^\W\d_]+", gap.casefold())) or len(re.findall(r"[,;.:!?]", gap)) > 1:
+            continue
+        if not _dates_ok(m.group(0), quote, lambda: scope, pool, " ".join(pool)):
+            continue
+        out.append((a + p0, a + m.end()))
+    return out
+
+
 def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scope: str | None = None) -> bool:
     """True when an uncovered trigger in draft[a:b] is a figure, code or name that `evidence` does not hold. A number must also
     be in `scope` (the quote and the row or sentence of the quote) with a word next to it that matches (T-235)."""
@@ -2352,7 +2471,8 @@ OPINION_NEVER = frozenset(
     "operate operates carry carries deliver delivers pay pays employ employs replace replaces visit visits vetted insured "
     "accredited certified approved registered licensed trained checked audited won award awarded guaranteed guarantee "
     "committed dedicated free".split())
-assert not (OPINION_VOCAB & OPINION_NEVER)
+if OPINION_VOCAB & OPINION_NEVER:   # T-293c2 L4: an explicit check (survives python -O)
+    raise RuntimeError(f"OPINION_VOCAB holds excluded words: {sorted(OPINION_VOCAB & OPINION_NEVER)}")
 _OPINION_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\S")
 
 
@@ -2384,6 +2504,79 @@ def _rule_opinion_sentence(sentence: str) -> bool:
     plain = strip_marks(sentence)
     return bool(_opinion_words_ok(sentence) and not _COMMIT_CLAUSE.search(plain) and not _CAPS_RUN.search(plain)
                 and fact_tokens(plain) == (set(), set()))
+
+
+# T-293c (review H1): the words are a small, closed list, but the list alone is NOT the safety check: the SHAPE below is. Nothing that names an
+# organisation, place, contract, rating, product, time, quantity or property of the firm may be added: "council", "borough", "incumbent",
+# "framework", "electric", "praised", "rated" stay out. Plural "clients" stays out (third-party subject).
+# T-293c2 re-check 1 (H1): the shape of the sentence is checked, not a bag of words. Only two kinds of sentence pass: (a) a FIRST-PERSON
+# stance or intent frame ("We would be glad to ...", "We think clear communication matters.") whose complement is built from the closed
+# lists below, and (b) the fixed role frames. A third-party or second-person subject (they, you, your team, client, partner, feedback,
+# people), a present-tense service statement ("We support your team.") and every comparative or superlative never match, whatever words follow.
+_FF_ADJ = "good clear honest open fair demanding realistic friendly helpful simple transparent useful"
+_FF_VERB = "share discuss explain talk listen understand help support adjust build answer meet own"
+# T-293c2 re-check 3 (M1, L1): "that/these/those" only as a determiner directly before a noun below (never before your/our/the/a or a pronoun, which
+# would open a clause: "share that your team plan with us"); "before" only as "before the start" / "before the handover".
+_FF_DETN = "part schedule handover role question questions chance"
+_FF_OBJ = ("the a an any this your our you us with about of to for from part plan schedule team handover role "
+           "question questions chance start together contractofficer " + _FF_ADJ)
+_FF_OBJX = "(?:that|these|those) (?:%s)|before the (?:start|handover)" % "|".join(_FF_DETN.split())
+_FF_NOUN = "communication|reporting|listening|planning|handover|honesty|openness|transparency"
+# T-293c2 re-check 2 (H1): "relationship" only after a/an (+ adjectives): "a good relationship" is an intent, "the/our relationship" presupposes one.
+# The present-tense "we are ADJ to ..." frame takes OFFER verbs only ("We are pleased to support your team." states incumbency).
+_FF_OFFER = "share discuss explain talk listen answer adjust"
+_FF_OBJW = "(?:%s|%s|(?:a|an) (?:(?:%s) )*relationship)" % (_FF_OBJX, "|".join(_FF_OBJ.split()), "|".join(_FF_ADJ.split()))
+_FF_ACT = r"(?:%s)(?: %s)*" % ("|".join(_FF_VERB.split()), _FF_OBJW)
+_FF_ACT_OFFER = r"(?:%s)(?: %s)*" % ("|".join(_FF_OFFER.split()), _FF_OBJW)
+_FF_ACT_ROLE = r"(?:%s)(?: (?:%s|%s|the relationship))*" % ("|".join(_FF_VERB.split()), _FF_OBJX, "|".join(_FF_OBJ.split()))   # a role is the third party's, not ours
+_FF_ADJS = "|".join(_FF_ADJ.split())
+_FF_SHAPES = tuple(re.compile(x) for x in (
+    r"(?:their|our) role will be to ACTROLE",
+    r"that is the standard we hold ourselves to",
+    r"we regard that as the minimum a client should expect",
+    r"we (?:would|will) be (?:glad|pleased|happy|delighted|keen|eager) to ACT",
+    r"we are (?:glad|pleased|happy|delighted|keen|eager) to ACTOFFER",
+    r"we would (?:welcome (?:the chance to ACT|your feedback)|like to ACT|love to ACT)",
+    r"we (?:hope|expect|want|aim|intend) to ACT",
+    r"we (?:see|regard) the handover as an? (?:chance|opportunity) to ACT",
+    r"we (?:think|believe|feel) (?:that )?(?:(?:ADJS) )*(?:NOUN) (?:matters(?: most)?(?: in this kind of work)?|helps everyone|is (?:very |really )?(?:ADJS))",
+    r"we (?:think|believe|feel) (?:that )?(?:those|these) are (?:(?:ADJS)(?:,| but| and)? )+targets",
+))
+_FF_SHAPES = tuple(re.compile(r"^" + x.pattern.replace("ACTOFFER", _FF_ACT_OFFER).replace("ACTROLE", _FF_ACT_ROLE).replace("ACT", _FF_ACT).replace("ADJS", _FF_ADJS).replace("NOUN", _FF_NOUN) + r"$") for x in _FF_SHAPES)
+
+
+def _ff_shape(plain: str) -> bool:
+    t = plain.casefold().replace("\u2019", "'").strip().rstrip(".!").strip()
+    t = re.sub(r"\b(we|i)'d\b", r"we would", t)
+    t = re.sub(r"\bi\b", "we", t)
+    t = re.sub(r"\bcontract officer\b", "contractofficer", t)
+    t = re.sub(r"\s+", " ", t)
+    return any(r.match(t) for r in _FF_SHAPES)
+
+
+def _fact_free(sentence: str) -> bool:
+    """T-293c: the RULES say this uncited, marker-free sentence carries no fact: it has the SHAPE of a first-person stance or intent
+    frame or a fixed role frame (_FF_SHAPES), no digit or symbol, no capital beyond the first letter of the sentence and "I", no fact
+    trigger, commitment, absolute, credential noun or possession word. Anything this refuses keeps the existing path."""
+    if "[" in sentence or "]" in sentence or len(sentence) > 400:
+        return False
+    plain = strip_marks(sentence).strip()
+    toks = _OPINION_WORD.findall(plain)
+    if not toks or not any(t[0].isalpha() for t in toks):
+        return False
+    for i, t in enumerate(toks):
+        if not t[0].isalpha():
+            if t in ".!":
+                continue
+            return False
+        if t != t.casefold() and not (i == 0 and t[0].isupper() and t[1:] == t[1:].casefold()) and t != "I":
+            return False
+    if not _ff_shape(plain):
+        return False
+    chk = re.sub(r"(?i)\bstandards?\b|\bhold ourselves to\b", " ", plain)
+    return bool(not fact_triggers(plain, 0, len(plain)) and not _CRED_NOUN.search(chk) and not _HOLD_WORD.search(chk)
+                and not _COMMIT_CLAUSE.search(re.sub(r"(?i)\bwill be to\b", " ", plain))
+                and not _has_absolute(plain) and not _CAPS_RUN.search(plain) and fact_tokens(plain) == (set(), set()))
 
 
 _FRAME_DENY = OPINION_NEVER | frozenset("insured covered insurance policy liability indemnity".split())
@@ -2507,7 +2700,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
     gap_rngs = [m.span() for m in _GAP_MARKER.finditer(draft)]
-    opinion_cands: list[tuple[int, int]] = []   # (index in out, occurrences in uncited sentences): see the T-291 pass below
+    opinion_cands: list[tuple[int, int, tuple[int, int] | None]] = []   # (index in out, occurrences in uncited sentences, sentence range or None for the T-293 route): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
         if not span or span not in draft:
@@ -2572,14 +2765,18 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if verdict != "supported":
             quote = None if verdict == "unsupported" else quote
         sx, sy = sent_of(judged)
-        if (c.kind == "opinion" and c.verdict != "contradicted" and not in_sentence and not facts
+        if (c.verdict == "unsupported" and c.kind != "factual" and not c.cited_ids and not in_sentence and not facts
+                and _fact_free(draft[sx:sy]) and _fact_free(span) and not _rule_opinion_sentence(draft[sx:sy])):
+            # T-293c (review M1): only a claim the model judged unsupported, not kind factual, with no cited ids; never supported or contradicted
+            opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o)), (sx, sy)))
+        elif (c.kind == "opinion" and c.verdict != "contradicted" and not in_sentence and not facts
                 and "[NEEDS FIRM INPUT" not in draft[sx:sy] and "[NEEDS FIRM INPUT" not in span
                 and _words_of(span) == _words_of(draft[sx:sy]) and _words_of(span)
                 and _opinion_words_ok(draft[sx:sy])
                 and not _COMMIT_CLAUSE.search(strip_marks(span)) and _opinion_words_ok(span)):
             # T-293 (a): whatever the model's verdict (but the model must call it kind="opinion", T-293 review M1). The RULES decide that the sentence is a pure opinion: whole sentence,
             # every word on the allowlist, no figure, code, name or commitment word.
-            opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o))))
+            opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o)), None))
         out.append(CheckedClaim(span, "factual" if factual else "opinion", cited, verdict, quote, reason, by,
                                 c.verdict, c.evidence_quote))
     if opinion_cands:
@@ -2588,23 +2785,28 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # T-293 (T-292): claims are deduplicated by span and only occurrences in UNCITED sentences count toward the cap.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
-        by_span = {out[i].span: n for i, n in opinion_cands}
+        by_span = {out[i].span: n for i, n, _ in opinion_cands}
         n_exempt = sum(by_span.values())
         has_cited = any(c.verdict == "supported" for c in out)
-        if not has_cited:
-            why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
-        elif n_exempt > limit:
-            why = f"More than {limit} opinion sentence(s) of {n_sent} (cap: 25% of the draft, at least 1); not exempted."
-        else:
-            why = None
-        for i, _ in opinion_cands:
+        for i, _, rng in opinion_cands:
             c = out[i]
+            ff = rng is not None   # T-293c: fact-free by rule, so the cited-claim guard does not apply
+            contradicted = ff and any(k.verdict == "contradicted" for k, o in zip(out, claim_at)
+                                      if o is not None and rng[0] <= o[0] < rng[1])
+            if contradicted:
+                why = "A claim in this sentence was judged contradicted."
+            elif not has_cited and not ff:
+                why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
+            elif n_exempt > limit:
+                why = f"More than {limit} opinion sentence(s) of {n_sent} (cap: 25% of the draft, at least 1); not exempted."
+            else:
+                why = None
             if why is None:
                 out[i] = CheckedClaim(c.span, "opinion", c.cited_ids, "opinion", None, OPINION_REASON, "rule",
                                       c.model_verdict, c.model_quote)
             else:
                 out[i] = CheckedClaim(c.span, c.kind, c.cited_ids, "unsupported", None, why, "rule", c.model_verdict, c.model_quote)
-    unc_ops: list[int] = []   # T-293b: indexes in `out` of uncovered sentences that the rules say are pure opinions
+    unc_ops: list[tuple[int, bool]] = []   # T-293b/c: (index in `out`, is_fact_free) of uncovered sentences that the rules say are pure opinions or fact-free
     for a, b in spans:  # rule 6
         sentence = draft[a:b]
         if not strip_marks(sentence).strip():
@@ -2622,14 +2824,20 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             # rule-decided `opinion` route as a listed one; see the pass after this loop.
             if not ids and (_future_commit(sentence) or _gap_frame(sentence) or _target_sentence(sentence)):
                 continue
-            if not ids and _rule_opinion_sentence(sentence):
-                unc_ops.append(len(out))
+            if not ids:
+                ro = _rule_opinion_sentence(sentence)
+                ff = _fact_free(sentence) and not ro   # a pure OPINION_VOCAB sentence keeps the T-293b guard (needs a supported cited claim)
+                if ff or ro:
+                    unc_ops.append((len(out), ff))
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered this sentence.", "rule"))
             continue
         if ids and inside and not any(c.verdict == "supported" for c in inside):
             continue  # cited, and the model made a claim about it that is already blocking
         if inside and any(c.verdict == "supported" for c in inside):
+            _pool = [passages[n] for n in ids if n in passages and n not in outside_ids]
+            covered = covered + _label_covers(draft, a, b, covered, [c.evidence_quote for c in inside if c.verdict == "supported" and c.evidence_quote], _pool,
+                                         [c.span for c in inside if c.verdict == "supported" and c.evidence_quote])   # T-293c2
             clause = _uncovered_clause(draft, a, b, covered)
             if clause and _clause_backed(clause, ids, passages, outside_ids):
                 # T-293b: the model's claims cover one clause of a compound cited sentence ("employers' liability insurance of
@@ -2664,8 +2872,11 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
         n_now = sum(1 for c in out if c.verdict == "opinion")
-        if any(c.verdict == "supported" for c in out) and n_now + len(unc_ops) <= limit:
-            for i in unc_ops:
+        has_sup = any(c.verdict == "supported" for c in out)
+        if n_now + len(unc_ops) <= limit:
+            for i, ff in unc_ops:
+                if not (has_sup or ff):
+                    continue
                 c = out[i]
                 out[i] = CheckedClaim(c.span, "opinion", [], "opinion", None, OPINION_REASON, "rule")
     return out
