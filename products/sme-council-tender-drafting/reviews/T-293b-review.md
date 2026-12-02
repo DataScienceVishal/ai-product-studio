@@ -540,3 +540,72 @@ progress characters: **5607 passed, 1 skipped, 16 xfailed, 0 failed** (5624 = 56
 
 **CHANGES.** R5-H1 is fixed, the row path is intact and the fix opened no new hole. One small High remains: R6-H1, a trailing
 empty cell `| |`/`||` that `_ROW_SPLIT` removes. It is a one-line fail-closed fix plus tests. R6-L1 is optional.
+
+## Re-check 7: head 342a2b90 (R6-H1: `_EMPTY_CELL` refuses the rule path; R6-L1: a wordless figure neighbour qualifies)
+
+Method: detached worktrees at 342a2b90 (branch), origin/main 316ace1e and 71170e64 (the re-check 6 head, "prev"). The same
+`apply_rules` + `blocking()` input runs on all three trees, with no model call. The re-check 6 scratchpad scripts were gone, so I
+rebuilt them (not committed): a pytest plugin `recorder.py` that records every distinct `apply_rules` input made by
+`test_tender_claimcheck*.py` and `test_tender_cite.py` on the branch, `run.py` (replay one tree), `cmp.py`, `fresh.py` (new
+probes) and `t3.py` (targeted rows).
+
+### Differential
+
+| Set | Cases | main-block / branch-export | prev-block / branch-export (new holes) | main-export / branch-block | prev-export / branch-block |
+|---|---|---|---|---|---|
+| Every `apply_rules` input from the branch's claimcheck tests | 4781 | 23, the same honest-by-design rows as re-check 6 (opinions, frame, future commitment, FY, score-column row, honest PL clause) | 0 | 0 | 12 (the new R6 tests) |
+| Fresh rows (86 value forms x 7 placements x 3 passage orders, 34 bare-figure forms x 9 placements x 3, honest controls, two-passage and two-cite forms, 18 empty-cell table rows) | 2672 | 277: about 194 honest (whitespace-only tails, a neighbour that repeats the clause's own figure, honest controls), **62 invented (R7-H1)**, 21 stray-figure neighbours (R7-L1) | 0 | 0 | 371 |
+
+- **R6-H1 is fixed.** All 172 fresh rows with a `|` in the PL passage block on the branch (151 exported at 71170e64). They
+  include `| |`, `||`, ` | |`, `| |`, `|\t|`, `|\n|`, `|\r\n|`, `||||` and ` |  | `. `|​|`, full-width `｜｜`
+  and `¦ ¦` block because of `_PLAIN_CHARS`.
+- **R6-L1 is fixed** for the bare forms (`£0.`, `0.`, `£0.00.`, `0%.`, `£0,000.`, `£4,999,999.` and others before the PL line).
+- **Row path: unchanged.** 36 empty-cell table rows: 34 block on all three trees and 2 export on all three. The 2 exports are
+  honest audit-score claims against `| Eastvale | 93.1% | |`, where the empty cell is the shifts column.
+- The fix opened no new export. prev-block / branch-export is 0 on both sets.
+
+### R7-H1 (High, R5-H1 / R6-H1 family). A nil value attached to the clause with no space, or an empty value after a colon or delimiter, exports via `_clause_backed` (claimcheck.py:2153 `_PUNCT_TOKEN`, :2156 `_dash_like`, used at :2165 and :2189)
+
+E-3 = `Employers' liability insurance of £10,000,000. ` + the line below. The draft is the usual `We hold employers' liability
+insurance of £10,000,000 and public liability insurance of £5,000,000 any one occurrence [E-3].` with the EL claim `supported`.
+PLC = `Public liability insurance of £5,000,000 any one occurrence`. Main BLOCKs. The branch, and 71170e64, **EXPORT**:
+
+- attached dash or slash: `PLC:-`, `PLC:-.`, `PLC:/`, `PLC-`, `PLC.:-`, `We hold <PL>:-`
+- empty value: `PLC:`, `PLC: `, `PLC:.`, `PLC: .`
+- empty CSV / TSV cells: `PLC,,`, `PLC;;`, `PLC,`, `PLC\t\t`, `PLC:\t`
+- the same with the PL line first or on its own line, and with the PL line in a second cited passage (`[E-3] ... [E-4]` and `[E-3, E-4]`)
+
+`_PUNCT_TOKEN` needs whitespace or the start of the text before a punctuation-only token (`(?:^|\s)[^\w\s]+`). So `-` or
+`/` glued to `:` or to the last word is not seen, and neither is a trailing `:`, `,,` or `;;`. All of these characters are in
+`_PLAIN_CHARS`. A schedule line `Public liability ...:-` or a CSV export row `Public liability ...,,` means nil or blank, just
+like `: -` and `| |`, which the branch already blocks. En and em dashes (`:–`, `:—`) block, because they are not in
+`_PLAIN_CHARS`. `PLC\t-`, `PLC=-` and `PLC:x` block. This was not introduced by 342a2b90: all rows behave the same at
+71170e64. It is still a branch-only export of a nil-marked cover, so it fails the merge bar.
+
+**Fix (fail closed):** in `_dash_like`, after removing a sentence-final `.`, also refuse a unit that:
+- ends in `:`, `;` or `,`;
+- holds a tab;
+- holds two delimiters in a row (`[,;:]\s*[,;:]`); or
+- holds a punctuation-only token glued to a word or a delimiter: `(?<=[\w:;,.])[-/|&]+(?=\s|$|\.)`.
+
+Add the rows above as blocking tests. Honest controls (`PLC.`, `We hold <PL>.`, `PLC` with no full stop) must keep exporting.
+
+### R7-L1 (Low, R6-L1 family, follow-up). A bracketed or quoted bare figure neighbour does not qualify
+
+`Employers' liability insurance of £10,000,000. (0). We hold <PL>.` exports on the branch and blocks on main. So do `(£0).` and
+`'0'.`. `_SENT_SPLIT` does not cut before `(` or `'`, so `(0).` joins the EL unit. The R6-L1 split, `(?<=[.!?])\s+(?=[£\d])`,
+only looks for fragments that start with `£` or a digit. The same happens with a figure glued to the start of the EL line after
+a newline: `We hold <PL>.\n£0 Employers' liability ...`. As with R6-L1, the PL unit itself says "We hold", so this is Low.
+Optional fix: widen the fragment lookahead to `(?=[£\d(\['"])` and strip brackets and quotes before the wordless check.
+
+### Re-check 7 suite
+
+`bash scripts/test-env.sh` reported "test env ready". Then I ran `/usr/bin/python3 -m pytest -n 4 -o addopts="" -q` in
+`app/backend` on the exact tree 342a2b90. EXIT=0: **5620 passed, 1 skipped, 16 xfailed, 0 failed** in 343.89s.
+`test_code_scan_still_linear` passed first time. The recorder run of the claimcheck files alone gave 3668 passed, 16 xfailed.
+
+### Re-check 7 verdict
+
+**CHANGES.** R6-H1 and R6-L1 are fixed, the row path is intact and the fix opened no new hole (prev-block / branch-export = 0).
+One High remains in the same family: R7-H1, a nil value glued to the clause (`:-`, `-`, `:/`) or an empty value after a colon or
+delimiter (`:`, `,,`, `;;`, tabs). The fix is a few more patterns in `_dash_like`, plus tests. R7-L1 is an optional follow-up.
