@@ -173,12 +173,32 @@ def _fy293_ok(m: re.Match) -> bool:
 
 # T-293b: "the financial year to 31 March 2026" / "financial year ended 31 March 2026" IS financial year 2025/26 (a UK March year end). Mapped on
 # every side (claim, quote, passages) to the "2025/26" form, so it is compared as a financial year like any other spelling.
+_MONTH_WORD0 = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december"
+                r"|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)")
 _FY_END = re.compile(r"(?i)\b(?:the\s+)?(?:financial|fiscal)\s+year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?31(?:st)?\s+March,?\s+"
                      r"((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
 
 
 def _fy_end_canon(s: str) -> str:
     return _FY_END.sub(lambda m: f"{int(m.group(1)) - 1}/{m.group(1)[-2:]}", s)
+
+
+# T-293e S293U-02: a table headed "Financial year to 31 March" (no year in the header cell) keys its rows by the bare year. A claim
+# "(in) the (financial) year to 31 March 2024" is then read as "in 2024", but only when a cited passage holds a header with the SAME day and
+# month; the year is kept, so a wrong year or figure still meets the row of the year named.
+_FY_HDR = re.compile(r"(?i)\b(?:financial|fiscal)\s+year\s+(?:to|ended|ending)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTH_WORD0
+                     + r")\b(?!\.?,?\s*(?:19|20)\d\d)")
+_FY_CLAIM = re.compile(r"(?i)\b(?:in\s+)?(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+("
+                       + _MONTH_WORD0 + r"),?\s+((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
+
+
+def _fy_header_alias(span: str, pool: list[str]) -> str:
+    if not _FY_CLAIM.search(span):
+        return span
+    hdr = {(m.group(1).lstrip("0"), m.group(2)[:3].casefold()) for p in pool for m in _FY_HDR.finditer(p)}
+    if not hdr:
+        return span
+    return _FY_CLAIM.sub(lambda m: f"in {m.group(3)}" if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) in hdr else m.group(0), span)
 
 
 def _fy_canon(s: str) -> str:
@@ -499,6 +519,7 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
     if not _figures_supported(span, quote, evidence, passages):
         return False
     pool = passages if passages is not None else [evidence]
+    span = _fy_header_alias(span, pool)
     if (_COVER_RX.search(span) or _COVER_KW.search(span)) and _cover_conflict(span, quote, quote_scope(quote, pool) or evidence):
         return False
     if not _DIR_WORD.search(span):
@@ -748,6 +769,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
     `passages` the scope is `evidence` as one text."""
     pool = passages if passages is not None else [evidence]
+    span = _fy_header_alias(span, pool)
     if _fy_row_conflict(span, quote):
         return False   # T-299 M1: a figure of another FY row, claimed for this FY
     if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(r) for r in _ratios(" ".join(pool) + " " + evidence)):
@@ -2725,12 +2747,12 @@ def _rule_opinion_sentence(sentence: str) -> bool:
 # lists below, and (b) the fixed role frames. A third-party or second-person subject (they, you, your team, client, partner, feedback,
 # people), a present-tense service statement ("We support your team.") and every comparative or superlative never match, whatever words follow.
 _FF_ADJ = "good clear honest open fair demanding realistic friendly helpful simple transparent useful"
-_FF_VERB = "share discuss explain talk listen understand help support adjust build answer meet own"
+_FF_VERB = "share discuss explain talk listen understand help support adjust build answer meet own phase plan agree"
 # T-293c2 re-check 3 (M1, L1): "that/these/those" only as a determiner directly before a noun below (never before your/our/the/a or a pronoun, which
 # would open a clause: "share that your team plan with us"); "before" only as "before the start" / "before the handover".
 _FF_DETN = "part schedule handover role question questions chance"
 _FF_OBJ = ("the a an any this your our you us with about of to for from part plan schedule team handover role "
-           "question questions chance start together contractofficer " + _FF_ADJ)
+           "question questions chance start together transition contractofficer " + _FF_ADJ)
 _FF_OBJX = "(?:that|these|those) (?:%s)|before the (?:start|handover)" % "|".join(_FF_DETN.split())
 _FF_NOUN = "communication|reporting|listening|planning|handover|honesty|openness|transparency"
 # T-293c2 re-check 2 (H1): "relationship" only after a/an (+ adjectives): "a good relationship" is an intent, "the/our relationship" presupposes one.
@@ -2747,7 +2769,7 @@ _FF_SHAPES = tuple(re.compile(x) for x in (
     r"we regard that as the minimum a client should expect",
     r"we (?:would|will) be (?:glad|pleased|happy|delighted|keen|eager) to ACT",
     r"we are (?:glad|pleased|happy|delighted|keen|eager) to ACTOFFER",
-    r"we would (?:welcome (?:the chance to ACT|your feedback)|like to ACT|love to ACT)",
+    r"we would (?:welcome (?:the chance to ACT|your feedback|(?:a|the) (?:conversation|discussion) about how (?:best )?to ACT)|like to ACT|love to ACT)",
     r"we (?:hope|expect|want|aim|intend) to ACT",
     r"we (?:see|regard) the handover as an? (?:chance|opportunity) to ACT",
     r"we (?:think|believe|feel) (?:that )?(?:(?:ADJS) )*(?:NOUN) (?:matters(?: most)?(?: in this kind of work)?|helps everyone|is (?:very |really )?(?:ADJS))",
@@ -2786,7 +2808,7 @@ def _fact_free(sentence: str) -> bool:
         return False
     chk = re.sub(r"(?i)\bstandards?\b|\bhold ourselves to\b", " ", plain)
     return bool(not fact_triggers(plain, 0, len(plain)) and not _CRED_NOUN.search(chk) and not _HOLD_WORD.search(chk)
-                and not _COMMIT_CLAUSE.search(re.sub(r"(?i)\bwill be to\b", " ", plain))
+                and not _COMMIT_CLAUSE.search(re.sub(r"(?i)\bwill be to\b|\bhow best to\b", " ", plain))
                 and not _has_absolute(plain) and not _CAPS_RUN.search(plain) and fact_tokens(plain) == (set(), set()))
 
 

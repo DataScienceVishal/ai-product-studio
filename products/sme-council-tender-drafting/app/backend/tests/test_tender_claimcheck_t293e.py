@@ -1,0 +1,133 @@
+"""T-293e: two honest-draft false blocks fixed (S293U-02 financial-year header alias, S293U-15 fact-free intent shape), still fail closed.
+Passages are collapsed as the app form delivers them (newlines to spaces). Every example is invented here. Offline, no model call."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from app.tender import claimcheck as cc  # noqa: E402
+
+CITED = "We hold ISO 9001 [E-1]."
+P1 = "The company holds ISO 9001 certification."
+QUOTE = "holds ISO 9001 certification"
+E2 = ("| Financial year to 31 March | Turnover | Band | Employees (average) | |---|---|---|---| | 2024 | £2.97m | £2m to £3m | 82 | "
+      "| 2025 | £3.41m | £3m to £5m | 91 | | 2026 | £3.82m | £3m to £5m | 97 |")
+E2_APR = E2.replace("31 March", "30 April")
+E2_NOHDR = E2.replace("Financial year to 31 March", "Year")
+R24, R25 = "| 2024 | £2.97m | £2m to £3m | 82 |", "| 2025 | £3.41m | £3m to £5m | 91 |"
+
+
+def item(span, verdict="supported", kind="factual", cited=(), quote=None):
+    return cc.ClaimItem(span=span, kind=kind, cited_ids=list(cited), verdict=verdict, evidence_quote=quote, reason=None)
+
+
+CL = item(CITED, cited=[1], quote=QUOTE)
+
+
+def room(*sentences):
+    return " ".join([CITED, CITED, CITED, CITED, *sentences])
+
+
+def blocks(draft, claims, passages=None):
+    return cc.blocking(cc.apply_rules(draft, claims, passages or {1: P1}, set()))
+
+
+def fy_blocks(s, quote, e2=E2):
+    return blocks(CITED + " " + s, [CL, item(s, cited=[2], quote=quote)], {1: P1, 2: e2})
+
+
+# ---- S293U-02
+def test_header_alias_positive_both_claims():
+    assert not fy_blocks("Turnover was £2.97m in the financial year to 31 March 2024 [E-2].", R24)
+    assert not fy_blocks("Turnover was £3.41m, rising to £3.41m in the year to 31 March 2025 [E-2].", R25)
+    assert not fy_blocks("Turnover rose to £3.41m in the year to 31 March 2025 [E-2].", R25)
+
+
+@pytest.mark.parametrize("fy", ["year ended 31 March 2024", "fiscal year ending 31st March 2024"])
+def test_header_alias_other_spellings(fy):
+    assert not fy_blocks(f"Turnover was £2.97m in the {fy} [E-2].", R24)
+
+
+@pytest.mark.parametrize("s,q", [
+    ("Turnover was £2.97m in the year to 31 March 2025 [E-2].", R24),     # wrong year for the figure, 2024 row quoted
+    ("Turnover was £2.97m in the year to 31 March 2025 [E-2].", R25),     # wrong year, 2025 row quoted
+    ("Turnover was £3.41m in the financial year to 31 March 2024 [E-2].", R24),
+    ("Turnover was £2.98m in the financial year to 31 March 2024 [E-2].", R24),   # wrong figure
+    ("Turnover was £2.97m in the financial year to 31 March 2027 [E-2].", R24),   # year not in table
+    ("Turnover was £2.97m in the financial year to 30 April 2024 [E-2].", R24),   # different day and month
+    ("We employed 91 staff in the year to 31 March 2024 [E-2].", R24),
+])
+def test_header_alias_negatives_block(s, q):
+    assert fy_blocks(s, q)
+
+
+@pytest.mark.parametrize("e2", [E2_NOHDR, E2_APR])
+@pytest.mark.parametrize("s", ["Turnover was £2.97m in the financial year to 31 March 2024 [E-2].",
+                               "Turnover was £3.41m in the year to 31 March 2025 [E-2]."])
+def test_header_absent_or_other_month_blocks(e2, s):
+    assert fy_blocks(s, R24 if "2.97" in s else R25, e2)
+
+
+def test_header_only_in_other_uncited_passage_does_not_alias():
+    s = "Turnover was £2.97m in the financial year to 31 March 2024 [E-2]."
+    assert blocks(CITED + " " + s, [CL, item(s, cited=[2], quote=R24)], {1: P1, 2: E2_NOHDR})
+
+
+def test_header_alias_unit_level():
+    pool = [E2]
+    assert cc.figures_supported("Turnover was £2.97m in the financial year to 31 March 2024", R24, E2, pool)
+    assert not cc.figures_supported("Turnover was £2.97m in the financial year to 31 March 2025", R24, E2, pool)
+    assert not cc.figures_supported("Turnover was £2.97m in the financial year to 31 March 2024", R24, E2_NOHDR, [E2_NOHDR])
+
+
+# ---- S293U-15
+INTENT = "We would welcome a conversation about how best to phase the transition."
+MARK = " [NEEDS FIRM INPUT: preferred start date and any phasing the firm can offer.]"
+
+
+def test_intent_exports_as_opinion():
+    out = cc.apply_rules(room(INTENT), [CL], {1: P1}, set())
+    assert not cc.blocking(out)
+    assert [(c.verdict, c.decided_by) for c in out if c.span == INTENT] == [("opinion", "rule")]
+
+
+@pytest.mark.parametrize("s", ["We would welcome a discussion about how to plan the handover.",
+                               "We would welcome the conversation about how best to agree the schedule.",
+                               "We would welcome a conversation about how best to phase our transition."])
+def test_intent_variants_pass(s):
+    assert not blocks(room(s), [CL])
+
+
+def test_intent_with_marker_passes():
+    assert not blocks(room(INTENT + MARK), [CL])
+
+
+@pytest.mark.parametrize("s", [
+    "We would welcome a conversation about how to guarantee 100% cover.",
+    "We would welcome a conversation about how best to phase the transition in 2027.",
+    "We would welcome a conversation about how best to phase the transition at no extra cost.",
+    "We would welcome a conversation about how best to deliver the best service in the county.",
+    "We would welcome a conversation about how best to phase the transition within 24 hours.",
+    "We would welcome a conversation about how best to guarantee the transition.",
+    "They would welcome a conversation about how best to phase the transition.",
+    "You would welcome a conversation about how best to phase the transition.",
+    "Acme Ltd would welcome a conversation about how best to phase the transition.",
+    "We would welcome a conversation about how best to phase the transition with Acme Ltd.",
+    "We would welcome a conversation about how best to phase the transition under our ISO 9001 certification.",
+    "We would welcome a conversation about how best to phase the transition, which we have done for 40 councils.",
+    "We would welcome a conversation about how best to phase the transition, as we always do.",
+    "Our team would welcome a conversation about how best to phase the transition.",
+    "We would welcome a conversation about how best to phase the transition [E-9].",
+    "We would welcome a conversation about how best to phase the best transition.",
+])
+def test_intent_negatives_block(s):
+    assert blocks(room(s), [CL])
+
+
+def test_opinion_cap_still_applies():
+    # 5 sentences -> limit 1: a second uncovered opinion cannot also pass
+    d = " ".join([CITED, CITED, CITED, INTENT, "We are proud of our team."])
+    assert blocks(d, [CL])
