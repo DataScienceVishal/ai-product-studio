@@ -13,3 +13,6 @@ Branch `p/sme-council-tender-drafting/T-293f`. No model calls, $0.
 
 ## Tests (`app/backend/tests/test_tender_run_m3.py`, 6 new)
 missing ids fail (exit 2, ids named), inference from folder name (and dry folder, default set), unknown folder fails clearly, floor rejects "2024/25" and "year 2024/25" but accepts the full sentence and a 6-token piece, short seed inside a long sentence accepted.
+
+## Suite
+`cd app/backend && python -m pytest -o addopts="" -n auto -q` (Python 3.13): 8132 passed, 1 skipped, 16 xfailed, 5 warnings in 746.99s. No failures, no flakes.
