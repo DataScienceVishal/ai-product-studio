@@ -2112,8 +2112,10 @@ def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[
         utoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", unit))]
         if ({w.casefold() for w in match_tokens(clause)} & _BASIS) - {w.casefold() for w in match_tokens(unit)}:
             continue   # R1-L1: "per claim" is not "any one occurrence": a basis word of the clause must be in the unit itself
-        if _RISK_WORDS & ({w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z-]*", unit)} | ({"not"} if _NT.search(unit) else set())) - {w.casefold() for w in match_tokens(clause)}:
-            continue   # R2-H1: a negated, lapsed, hedged, required or third-party unit never backs a clause that does not say so
+        if not _unit_words_allowed(clause, unit):
+            continue   # R3-H1: outside the clause's own words the unit may hold only a plain "we hold" frame
+        if _neighbour_qualifies(unit, texts, clause):
+            continue   # R3-H1: an adjacent unit with a back-reference or risk word may qualify the unit ("This policy was cancelled")
         if not _extract_of(ctoks, cnums, utoks) or partial_count_missing(clause, unit) or not quote_big_enough(clause, unit):
             continue
         # a partial count in the unit ("30 of 42 hold a CSCS card") is never lent to a clause that states only the whole
@@ -2135,6 +2137,37 @@ _RISK_WORDS = frozenset(
     will if unless intend intends intended plan plans planned proposed proposing target expect expected aim aims hope hopes
     had was were ceased ended since subcontractor subcontractors sub-contractor sub-contractors subcontracted supplier suppliers
     bidder bidders tenderer tenderers partner partners third party parties""".split())
+_UNIT_ALLOW = frozenset("we our the company ltd limited hold holds have has is are currently also with a an of and in for any one per".split())
+_COVER_NOUNS = frozenset("employers employer employers' public professional products product insurance liability indemnity cyber motor fleet limit cover operatives staff all".split())
+_BACKREF = frozenset("this that it its these those they them their then policy policies cover covers card cards certificate certificates cert".split())
+
+
+def _unit_words_allowed(clause: str, unit: str) -> bool:
+    """R3-H1 (allowlist, fail closed): every alphabetic word of the unit, after cover filler is removed, is a word of the clause
+    (by stem) or one of `_UNIT_ALLOW`. Any other word (a negator, a tense, a third party, a requirement) means the unit does not back
+    the clause."""
+    cw = {_stem(w) for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
+    for w in re.findall(r"[A-Za-z][A-Za-z'-]*", _COVER_FILLER.sub(" ", unit)):
+        if w.casefold() in _UNIT_ALLOW or _stem(w) in cw or w.casefold() in cw:
+            continue
+        return False
+    return True
+
+
+def _neighbour_qualifies(unit: str, texts: list[str], clause: str = "") -> bool:
+    for t in texts:
+        us = _units(t)
+        for i, u in enumerate(us):
+            if u != unit:
+                continue
+            for n in us[max(0, i - 1):i] + us[i + 1:i + 2]:
+                ws = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", n)}
+                cw = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
+                if ws & (_BACKREF | _RISK_WORDS) or _NT.search(n) or ws - (_UNIT_ALLOW | _COVER_NOUNS | cw):   # allowlist: any other word may qualify
+                    return True
+    return False
+
+
 _BASIS = frozenset("claim occurrence event aggregate annum annual annually".split())
 
 

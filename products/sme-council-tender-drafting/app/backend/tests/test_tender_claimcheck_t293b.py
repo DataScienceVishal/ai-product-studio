@@ -313,3 +313,28 @@ def test_r2l1_row_label_words_not_exempt(label, claim):
     t = f"| Site | Visits completed | Punctuality score |\n| {label} | 100% | 84% |"
     row = f"| {label} | 100% | 84% |"
     assert blocks(CITED + " " + claim, [CL, item(claim, cited=[2], quote=row)], {1: P1, 2: t})
+
+
+# ---- re-check 3 (R3-H1): allowlist for the unit, neighbours may qualify
+@pytest.mark.parametrize("tail", [
+    f"We hold {_PL}. This policy was cancelled in May 2025.", f"We hold {_PL}. It lapsed last year.", f"We hold {_PL}. That cover ended in 2024.",
+    f"We hold {_PL}. The policy expired in 2024.", f"We hold {_PL}. Renewal declined by insurer.",
+    f"Our parent company holds {_PL}.", f"The council holds {_PL}.", f"The landlord holds {_PL}.", f"Our client holds {_PL}.",
+    f"Our contractor holds {_PL}.", f"Our broker offers {_PL}.", f"We used to hold {_PL}.", f"Historically we held {_PL}.",
+    f"Awaiting {_PL}.", f"{_PL.capitalize()}: awaiting renewal.", f"{_PL.capitalize()}: renewal due.", f"We are obtaining {_PL}.",
+    f"We sought {_PL}.", f"{_PL.capitalize()} is outstanding.", f"We need {_PL}.", f"Contracts need {_PL}.", f"Recommended: {_PL}.",
+    f"Requested: {_PL}.", f"We dont hold {_PL}.", f"Nil {_PL}.", f"Zero {_PL}.", f"We are uninsured for {_PL}.", f"{_PL.capitalize()}: refused.",
+    f"{_PL.capitalize()}: void.", f"{_PL.capitalize()} excluded.", f"Please check whether we hold {_PL}.", f"Prior to 2020 we held {_PL}."])
+def test_r3h1_allowlist_blocks(tail):
+    passage = f"Employers' liability insurance of £10,000,000. {tail}"
+    s = f"{EL} and {_PL} [E-3]."
+    assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})
+
+
+@pytest.mark.parametrize("unit", [
+    "42 operatives hold a CSCS card. These cards expired in 2024.", "42 operatives dont hold a CSCS card.", "Our agency's 42 operatives hold a CSCS card."])
+def test_r3h1_count_variants_block(unit):
+    passage = f"All 42 operatives hold an enhanced DBS check. {unit}"
+    first = "All 42 operatives hold an enhanced DBS check"
+    s = f"{first} and 42 operatives hold a CSCS card [E-4]."
+    assert blocks(CITED + " " + s, [CL, item(first, cited=[4], quote=first)], {1: P1, 4: passage})
