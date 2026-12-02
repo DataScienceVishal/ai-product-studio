@@ -480,7 +480,8 @@ _COVER_TYPES = (
     ("travel", r"travel"),
 )
 _COVER_RX = re.compile("|".join(f"(?P<{n}>{rx})" for n, rx in _COVER_TYPES), re.I)
-_COVER_CUT = re.compile(r"[;|\n]|[.!?](?=\s|$)")
+# T-294 R7: the full stop of an approximation abbreviation ("approx. £5m", "(c. £5m)") does not end the sentence
+_COVER_CUT = re.compile(r"[;|\n]|(?<!\bapprox)(?<!\bapx)(?<!\bca)(?<!\bc)(?<!\best)[.!?](?=\s|$)")
 
 
 _COVER_KW = re.compile(r"(?i)\b(?:insurance|cover(?:age)?|liability|indemnity)\b")
@@ -613,6 +614,9 @@ def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str]
                 return None   # T-294 R7 H1: "currently", "approximately", "(about": neither bound nor cut, so ambiguous
             back = None
         elif strict:
+            if len(cs) > 1 and re.fullmatch(r"(?i)\s*(?:insurance|policy|cover(?:age)?)?\s*[:\-\u2013\u2014,(]*\s*",
+                                            text[cut + cs[-2][1]:cut + cs[-1][0]]):
+                return None   # T-294 R7: "A insurance - B insurance - \u00a35m": a bare cover list, so the figure's owner is unclear
             g = re.sub(r"\s+", " ", gap.strip(" \t:(-\u2013\u2014"))
             if not _STRICT_GAP.fullmatch(g) or not _STRICT_AFTER.match(text, fend):
                 return None

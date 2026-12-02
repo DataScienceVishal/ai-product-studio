@@ -431,3 +431,12 @@ def test_r6_honest_cover_of_up_to_exports_with_full_quote():
     # the short quote of "insurance cover of up to £5m" blocks on main too (pre-existing); the full quote exports
     p = "We hold public liability insurance cover of up to £5m."
     assert exported(_PL5, "public liability insurance cover of up to £5m", p)
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance (approx. £5m) employers liability insurance.",
+    "We hold public liability insurance (c. £5m) employers liability insurance.",
+    "Public liability insurance – employers liability insurance – £5m.",
+])
+def test_r7_abbreviation_stop_and_bare_cover_list_do_not_bind_short_quote(passage):
+    assert not exported(_EL5, "employers liability insurance", passage)
