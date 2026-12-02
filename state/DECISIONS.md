@@ -941,3 +941,6 @@ Re-check 3 showed "FY inside the quote" is still not enough: a whole-sentence qu
 ## 2026-12-02T20:00Z run c58d: T-293d re-check 3 follow-up
 - r3 row 29 (`Eastvale (REF-0042) runs 30 hired staff vehicles`, OWN table) exports on branch 7463e50b and blocks on main. The reviewer called it borderline; I classed it as a blocker before merge (bar: no new invented export vs main). Recorded as REQUIRED in NEXT-T-293d.md. Reversible.
 - Kept the builder's trailing-word trim and `cut` relaxation because the header-head rule alone blocks all 7 r3 rows; re-check 4 must attack them again.
+
+## 2026-12-02T21:00Z run a526: T-293d ref-code path -> fail-closed allowlist
+- Re-checks 1-5 of T-293d each found new invented exports on the ref-code path (re-check 5: 24 rows from punctuation, header stop words, trailing qualifiers, stemming). Patching is not converging, as with T-293b at re-check 8. Decided: the ref-code path backs a figure only when the words after it are exactly the column header (plural 's' only, optional 'of/of its/of the', nothing after but the sentence end); no stemming or stop-word removal. Honest over-blocks are accepted. Spec in NEXT-T-293d.md on the branch. Reversible.
