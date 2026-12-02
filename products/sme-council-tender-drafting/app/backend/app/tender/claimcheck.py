@@ -1021,7 +1021,10 @@ def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
     / | 12 | 30 |": 30 is the Staff figure). A cell whose header is unknown, of another width, or names none of the claim's words
     beside the figure leaves the figure as before (a bare cell). When rows of the table hold the quote, only those rows are read
     (another row's Vehicles cell does not back this row's Staff figure)."""
-    cl, cr, _ = _near_words(m.string, m)
+    s = m.string
+    if _is_year(s, m) or re.match(r"\s*/\s*\d", s[m.end():]) or re.search(r"\d\s*/\s*$", s[:m.start()]):
+        return None   # a year or one side of an n/m or FY token ("2025/26") is a label, not a column's figure
+    cl, cr, _ = _near_words(s, m)
     cs = {w for w in cl | cr if w not in _STOP_STEMS}
     if not cs or "|" not in tables:
         return None
