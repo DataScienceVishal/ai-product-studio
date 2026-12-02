@@ -638,3 +638,32 @@ One honest row is newly blocked compared with main: H4 `Eastvale employs 30 staf
 - r9 7 and 8: optionally, have the ref path fail closed when the span holds a `[NEEDS FIRM INPUT` marker.
 - r8 H4 `Eastvale employs 30 staff (REF-0042)` over-blocks compared with main.
 - The `_bare_cell` signed-cell hole (r8 65, 66) is pre-existing on main and needs its own task.
+
+## Re-check 10 (reviewer, code commit 55f93168, head 94a0a415, compared with origin/main b155478a)
+
+**Verdict: PASS**
+
+55f93168 reads `cells[0]` as the contract name only when the column 0 header is empty or fullmatches `contract(?: name)?|client|project|name`. Both r9 blockers now block. The probes of the new header allowlist in `reviews/T-293d-attack-r10.py` (38 rows) find no invented row that blocks on main and exports on the branch.
+
+### Builder's claims verified
+
+- `test_tender_claimcheck_t293d.py` with af2f75a2's `claimcheck.py`: **2 failed, 205 passed**. Both failures are R9_BLOCK. With 55f93168's `claimcheck.py`: **207 passed**.
+- Full suite on the exact tree 94a0a415 (`pytest -o addopts="" -n auto`, app/backend): **8124 passed, 1 skipped, 16 xfailed, 0 failed, exit 0**.
+- Attack scripts against origin/main, both placements:
+  - **0 invented rows block on main and export on the branch, in r0 to r10.**
+  - The only rows that move from blocked to exported are edge rows: r9 7 and 8 (the `[NEEDS FIRM INPUT]` marker rows, as in re-check 9) and r10 1, 3 and 5 (below).
+  - Honest rows that now block where main exports them are unchanged: r2 1, r3 2, r8 H4.
+
+### Probes of the header allowlist (r10)
+
+- **Odd column 0 headers block:** `Contract  status` (double space), `Name status`, `Client:`, `Names`, `Project status`, `Contract\nstatus`, `Sub-client` and `Client (sub)` (r10 9-16). So do a `Status` first column next to a `Contract name` column, when the claim uses the status word (7), and a `Contractor` column next to a `Name` column (8).
+- **Case and spacing are honest:** `CONTRACT`, `contract name` and ` Client ` export.
+- **Honest over-blocks:** `Contract  name` (double space) and an empty column 0 header block. So does r10 4, the edge row with an empty header and `Terminated`. A table whose first header cell is empty is not taken as a header.
+- **Edge rows that export:** a `Name` or `Client` column holding a status word or another entity (r10 1 `Terminated` under `Name`, r10 3 `Acme Agency` under `Client`), and two `Contract` columns with different cells (r10 5, `Acme`). In each one, the claim repeats the label the table itself gives the row, so nothing is invented relative to the evidence. r10 6 (`Status` first, `Contract name` = Acme, claim `Acme (REF-0042)`) is honest and exports.
+
+### Follow-ups (not blocking)
+
+- Fail closed when a row has more than one name column holding different cells (r10 5).
+- Optionally, fail closed on the ref path when the span holds a `[NEEDS FIRM INPUT` marker (r9 7, 8).
+- r8 H4 `Eastvale employs 30 staff (REF-0042)` over-blocks compared with main.
+- The `_bare_cell` signed-cell hole (r8 65, 66) is pre-existing on main and needs its own task.
