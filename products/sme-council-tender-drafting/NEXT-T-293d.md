@@ -106,3 +106,9 @@
 - Out of scope, not fixed: `_bare_cell` signed-cell hole on main (r8 65, 66: `-30`/`−30` under Net hires / Staff change export on both trees).
 - Full backend suite: 8122 passed, 1 skipped, 16 xfailed, 0 failed.
 - NEXT: reviewer re-check 9, merge on PASS.
+
+## Run (re-check 9 CHANGES fix, code commit 55f93168)
+- `_ref_row_fit`: cells[0] names the contract only when column 0's header is empty or fullmatches `contract(?: name)?|client|project|name` (case-insensitive); other name source unchanged (`contract( name)?` header). `Contracting authority`, `Status`, `Subcontractor` give no name (r9 1 now over-blocks).
+- Tests: 207 pass in test_tender_claimcheck_t293d.py (R9_BLOCK = r9 2, 3). With the previous claimcheck.py: 2 failed.
+- Attack r0-r9 vs origin/main: 0 invented flips. Only EDGE r9 7, 8 (`[NEEDS FIRM INPUT ...]` markers blanked by strip_marks) block on main and export on branch, as the reviewer classed them; follow-up.
+- Full suite 8124 passed, 1 skipped, 16 xfailed, 0 failed.
