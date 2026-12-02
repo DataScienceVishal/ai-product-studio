@@ -52,3 +52,16 @@ Harness (`/tmp/h3e09a`): 0 invented flips in every set (grid, recorded, export50
 H2: `_label_covers` covers an FY only when one supported claim's quote passes `_fy_attached(key, quote, span, sentence)`: `(in|over|for|during|throughout|across) [the] [FY] <same FY> [financial year|fiscal year|period][,]` at the start of the quote or after a sentence mark, directly followed by the claim span's text (or the quote text up to the span's end), nothing between but a comma; or a flattened-table row whose FIRST cell is the FY and whose next cell holds every figure of the span. `_fy_row_conflict` kept. Fail closed otherwise. The 10 reviewer rows (q_before ... q_dash_vs_slash) are in `eval/harness_t293c/slice2_cases.py` (quote = whole sentence, own + all cited_ids) and in tests (20 cases + unit). M1: `that/these/those` only as determiner before part/schedule/handover/role/question(s)/chance (`_FF_OBJX`). L1: "before" only as "before the start" / "before the handover". L4: import-time assert replaced by a RuntimeError check; `sys.path.insert` in the t293c2 test kept (needed for eval import). `run.sh` takes `PY=` to pick the interpreter.
 Harness: 0 invented flips in every set. Differential against the previous head 2b661ef0: the only changes are the 10 q_* slice2 rows x 2 variants now blocking (20 cases) and the new recorded test inputs; every honest set is identical to before (honest export count unchanged, 20/24 on the reviewer's honest list). Honest rows that block: the single honest-FY-without-label-in-quote shape (ctl_fy_outside_span: quote lacks the FY) stays blocked as in re-check 2.
 Left: reviewer re-check 4, merge on PASS, T-293u blind set + live v2. L2 (q_semi_whole_wrong, q_comma_whole_wrong, q_other_year_figure) is pre-existing, follow-up T-301.
+
+## State (run 1a90 end, 2026-12-02T15:00Z): re-check 4 CHANGES at b2d163a2
+Re-check 3 H2/M1/L1/L4 are fixed (code 9f03eb8d). Harness 0 invented flips, suite 7891/1/16xf/0. Two findings remain (reviews/T-293c-review.md Re-check 4):
+- H3 High: the two-way prefix match in `_fy_attached` plus "any quote attaches it" lets a wrong-year figure export when the quote is truncated or split across claims (6 rows).
+- M2 Medium: the table rule accepts rows with 3 or more cells, so a target column can read as an achievement.
+The reviewer's fix for both is in `eval/harness_t293c/recheck4/fix-H3-M2.patch`, made against 9f03eb8d. Checked in scratch: the 6 H3 rows and E3/E4/E10 block, and no other case of 9551 changes. The attack generators that hold the rows are in `recheck4/gen*.py`.
+NEXT (builder):
+1. Apply the patch.
+2. Turn the 6 H3 rows and the M2 E3/E4/E10 rows into tests and slice2 cases.
+3. Run the harness (`PY=<venv python> run.sh <dir>`) and the full suite on the exact tree.
+4. Reviewer re-check 5.
+5. Merge on PASS, then T-293u blind set + live v2.
+L5 (partial quotes mid-sentence / after ':' export, same on main via _clause_backed) goes to T-301.
