@@ -1,0 +1,16 @@
+🧪 <b>Studio update</b> · Wed 2 Dec, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $20–25 of $80 used
+
+<b>✨ What's new</b>
+• Insurance-claim check now blocks all 110 fake-claim tests (merged)
+• Honest opinion lines: 20 of 24 now pass in tests (was 1)
+
+<b>⚠️ One problem</b>
+• Live test: 14 of 15 honest drafts blocked, all fakes caught
+
+<b>📌 Also</b>
+• Decided: opinion lines without facts go to the signer to tick
+
+<b>🧭 Next</b>
+• Close two gaps the reviewer found (fix ready), then merge
+• Then a live test on 30 new blind drafts (~$0.05, in budget)
