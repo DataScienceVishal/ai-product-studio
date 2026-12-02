@@ -131,3 +131,32 @@ def test_opinion_cap_still_applies():
     # 5 sentences -> limit 1: a second uncovered opinion cannot also pass
     d = " ".join([CITED, CITED, CITED, INTENT, "We are proud of our team."])
     assert blocks(d, [CL])
+
+
+# ---- builder re-check additions (fail-closed probes)
+@pytest.mark.parametrize("s,q", [
+    ("Turnover was £2.97m in the year to 31 March 2024 and £3.41m in the year to 31 March 2025 [E-2].", R24),  # second figure on another row
+    ("Turnover was £2.97m in the year to 31 March 2024, up 30% [E-2].", R24),                                    # unbacked extra figure
+    ("Turnover was £2.97m in the year to 31 March 2023 [E-2].", R24),                                            # year not in table
+    ("Turnover was £2.97m in the year to 1 April 2024 [E-2].", R24),                                             # other day
+    ("Turnover was £2.97m in the year to 31 March 2024 [E-2].", R25),                                            # quote is another row
+])
+def test_header_alias_more_negatives(s, q):
+    assert fy_blocks(s, q)
+
+
+def test_header_alias_staff_figure_of_same_row_passes():
+    assert not fy_blocks("We employed 82 staff in the year to 31 March 2024 [E-2].", R24)
+
+
+@pytest.mark.parametrize("s", ["We would like to phase the transition.", "We hope to agree the schedule."])
+def test_widened_verbs_fact_free_pass(s):
+    assert not blocks(room(s), [CL])
+
+
+@pytest.mark.parametrize("s", ["We would welcome a conversation about how best to agree the price.",
+                               "We would welcome a conversation about how best to agree a 5% discount.",
+                               "We would like to phase the transition within 24 hours.",
+                               "We hope to agree the schedule and guarantee delivery."])
+def test_widened_verbs_with_facts_block(s):
+    assert blocks(room(s), [CL])
