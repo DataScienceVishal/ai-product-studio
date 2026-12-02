@@ -328,3 +328,42 @@ def test_l2_punctuation_bullet_whitespace_allowed():
     d = "- [NEEDS FIRM INPUT: insurer]."
     rngs = [m.span() for m in cc._GAP_MARKER.finditer(d)]
     assert cc._marker_only(rngs, d, 0, len(d))
+
+
+# ---------------------------------------------------------------- re-review fixes (run 6d47, review2 C1 and L1)
+STAFF_PASSAGE = {1: "Staff: 2025/26 14; 2024/25 12."}
+C1_TURNOVER = ["Turnover was \u00a30.412m in 2024 to 2025 [E-1].", "In 2024 turnover was \u00a30.412m [E-1].",
+               "Turnover in 2024 was \u00a30.412m [E-1].", "Turnover was \u00a30.412m in FY2024 [E-1].",
+               "Turnover was \u00a30.412m in the 2024 to 2025 financial year [E-1]."]
+
+
+@pytest.mark.parametrize("sentence", C1_TURNOVER)
+def test_c1_bare_year_or_to_form_does_not_borrow_another_years_figure(sentence):
+    c = item(sentence, kind="factual", cited=[1], quote="Turnover: 2025/26 \u00a30.412m")
+    assert cc.blocking(run(sentence, [c], FY_PASSAGE))
+
+
+@pytest.mark.parametrize("sentence", ["We employed 14 staff in 2024 [E-1].", "We employed 14 staff in 2024 to 2025 [E-1]."])
+def test_c1_bare_year_staff_count_blocks(sentence):
+    c = item(sentence, kind="factual", cited=[1], quote="Staff: 2025/26 14")
+    assert cc.blocking(run(sentence, [c], STAFF_PASSAGE))
+
+
+@pytest.mark.parametrize("fy", ["2025/26", "2025-26", "FY2025/26", "2025/2026", "2025\u201326"])
+def test_c1_honest_same_year_spellings_still_export(fy):
+    s = f"Our turnover was \u00a30.412m in {fy} [E-1]."
+    c = item(s, kind="factual", cited=[1], quote="Turnover: 2025/26 \u00a30.412m")
+    assert not cc.blocking(run(s, [c], FY_PASSAGE))
+
+
+def test_c1_no_year_claim_still_exports():
+    s = "Our turnover was \u00a30.412m [E-1]."
+    c = item(s, kind="factual", cited=[1], quote="Turnover: 2025/26 \u00a30.412m")
+    assert not cc.blocking(run(s, [c], FY_PASSAGE))
+
+
+def test_l1_symbol_beside_a_marker_in_a_covered_sentence_blocks():
+    d = "We hold ISO 9001 [E-1]. \u2713 [NEEDS FIRM INPUT: insurer]."
+    marker = "[NEEDS FIRM INPUT: insurer]"
+    claims = [item("We hold ISO 9001 [E-1]", kind="factual", cited=[1], quote=QUOTE), item(marker, verdict="unsupported", kind="factual")]
+    assert cc.blocking(run(d, claims))

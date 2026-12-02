@@ -184,10 +184,10 @@ def _fys(s: str) -> set[str]:
 
 
 def _blank_fy_for(quote: str, span: str) -> str:
-    """T-293 H1: blank the quote's FY tokens only when the claim has no FY or names the same ones. A quote FY that differs from a claim
+    """T-293 H1: blank the quote's FY tokens only when the claim has no FY or names the same ones; a claim that names any other year ("2024", "2024 to 2025", "FY2024") keeps it. A quote FY that differs from a claim
     FY ("2025/26" quoted for a claimed "2024/25") stays, so the claim conflicts (a year's figure is never lent to another year)."""
     qf, sf = _fys(quote), _fys(span)
-    return _blank_fy(quote) if (not sf or qf <= sf) else quote
+    return _blank_fy(quote) if ((not sf and not _years(span, loose=True)) or (sf and qf <= sf)) else quote
 
 
 def _no_phrases(s: str) -> str:
@@ -2191,7 +2191,7 @@ def _content_beside_marker(draft: str, a: int, b: int, spans, model_claims, me, 
             for i in range(max(p, x), min(q, y)):
                 keep[i - x] = False
     rest = "".join(ch if k else " " for ch, k in zip(draft[x:y], keep))
-    return bool(re.search(r"[\w\u00a3$%]", strip_marks(rest)))
+    return bool(re.search(r"[^\s\u2022*.,;:!?()\-\u2013\u2014]", strip_marks(rest)))   # same allowed set as _marker_only (L1)
 
 
 OPINION_REASON = "Opinion with no checkable fact; not evidence-checked \u2014 the signer must confirm it."

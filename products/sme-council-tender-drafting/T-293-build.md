@@ -55,3 +55,10 @@ Merged origin/main (one conflict, claimcheck.py `_missing_in_context`). Resoluti
 - L2: `_marker_only` allows only whitespace, bullets and `.,;:!?()-` en/em dash outside the marker; tests added.
 - Side effect: three strict xfails in test_tender_claimcheck_t294.py (FY spelling variants of honest counts) now pass because the branch's FY canon is in `_no_phrases`; xfail marks removed from those three. The invented-count FY xfails (M2) stay.
 - Tests: full suite 5413 passed, 1 skipped, 16 xfailed, 0 failed.
+
+### run 6d47 re-review fixes (review2 C1, L1)
+
+- C1: `_blank_fy_for` blanks the quote's FY only when the claim names no FY and no year at all (`_years(span, loose=True)`), or its FYs include the quote's. Bare year, "2024 to 2025", "FY2024" claims now conflict. Blocking tests added (turnover x5, staff x2); honest same-year spellings and a no-year claim still export.
+- L1: `_content_beside_marker` uses the same allowed-character set as `_marker_only`; test added.
+- review2 M1/L2 left for a follow-up.
+- Full suite: 5427 passed, 1 skipped, 16 xfailed, 0 failed.
