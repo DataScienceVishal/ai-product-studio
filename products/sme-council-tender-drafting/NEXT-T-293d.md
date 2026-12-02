@@ -26,7 +26,8 @@
 ## Open (still to do)
 - Full suite on the exact tree (`pytest -o addopts="" -n auto`), harness (`PY=/tmp/v13/bin/python bash eval/harness_t293c/run.sh <dir> origin/main`),
   reviewer re-check 4, merge on PASS.
-- Optional: block r3 row 29 (require every run word in the chosen header); row 64 label form; rows 55/56 capitalised header words.
+- REQUIRED before merge (run c58d decision): r3 row 29 `Eastvale (REF-0042) runs 30 hired staff vehicles` (OWN table) exports on the branch and blocks on main, so it is a new invented export. Fix: require every word of the head-noun run in the chosen header (over-blocking like `12 vehicles daily` is acceptable), add to R1_BLOCK.
+- Optional: row 64 label form; rows 55/56 capitalised header words.
 
 ## Env (fresh container)
 `uv venv -p 3.13 /tmp/v13 && uv pip install -p /tmp/v13/bin/python -r app/backend/requirements-dev.txt pytest-xdist`;
