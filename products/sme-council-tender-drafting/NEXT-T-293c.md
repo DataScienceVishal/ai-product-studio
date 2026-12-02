@@ -1,0 +1,32 @@
+# NEXT: T-293c (honest-draft false blocks, after the T-293t live measure)
+
+State (run f4da, 2026-12-02T10:50Z): T-293b merged to main (cab2c045). Live v2 on the blind sealed set T-293t
+(eval/results/t293t, $0.044 of T8, T8 now $0.210 of $0.30): catch 15/15 (all on the seeded span), FALSE BLOCK 14/15.
+T-293t is now SPENT: never tune on it. Target is still honest false blocks <= 3/15 with 15/15 caught.
+
+## Where the 14 false blocks come from (report: `cd app/backend && PYTHONPATH=../.. python3.13 -m eval.run_m3 report --specs v2 --probes ../../eval/probes/T-293t/probes.json --out ../../eval/results/t293t`)
+
+| Cause | Drafts | Decider | Example |
+|---|---|---|---|
+| A. Opinion, intent or commitment sentence with NO fact in it, marked unsupported by the model | 02, 03 (x2), 08, 10, 11, 12, 13, 14 (9 of 14) | model | "We would be glad to share the schedule." / "We regard that as the minimum a client should expect." / "Their role will be to own the relationship with your contract officer." |
+| B. Rule false flags on honest facts | 04, 11 ('2025/26' FY token, = T-288), 05 (table quote 'not in passages'), 14 ('valid to 3 September 2027') | rule | "Over the 2025/26 financial year ... 90.9% [E-26]." |
+| C. Uncited pure opinion in a draft with no supported cited claim (cap guard) | 01, 15 | rule | "That is the standard we hold ourselves to." |
+| D. Model reads FY2026 != 2025/26 | 06 | model | "In FY2026 we paid £1,140 in service credits" |
+| E. Uncited short follow-on sentence | 07 | rule | "Both sit with our current insurer." |
+
+## Decision (run f4da, DECISIONS.md): change the shape, not the word lists
+Cause A is the bulk and word allowlists will not converge (same lesson as the T-293b denylist). Route by FACT CONTENT:
+a sentence the model marks unsupported becomes the non-blocking, signer-ticked `opinion` verdict when, by rule,
+it has no fact trigger at all (fact_triggers empty: no figure, date, code, proper name, credential noun, absolute/
+superlative, award or accreditation word) and no cited claim of its own was judged contradicted. Everything with any
+fact trigger keeps today's path. Keep the cap but count it per fact-free sentence; drop the 'needs a supported cited
+claim' guard only for fact-free sentences (C). Every opinion stays visible on the sign-off page (T-292).
+
+Order:
+1. builder: the fact-free route above (slice 1, A + C), offline, on branch p/sme-council-tender-drafting/T-293c.
+   Safety bar: rerun the T-294/T-293b differential harnesses; 0 invented rows that block on main may export.
+   Adversarial set: disguised_opinion_fact shapes ("We believe we are the leading ...", "in our view the only ISO ...",
+   award words without digits) must still block.
+2. B: fold T-288 (FY tokens) and the 'valid to <date>' row; separate slice.
+3. reviewer PASS, merge, then a NEW blind sealed set T-293u (qa, blind like T-293t) and a live v2 run (T8 has $0.09).
+4. Only after <= 3/15: the freeze and the scored rerun (T-229).
