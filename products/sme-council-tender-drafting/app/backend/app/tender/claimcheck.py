@@ -2386,25 +2386,25 @@ def _rule_opinion_sentence(sentence: str) -> bool:
                 and fact_tokens(plain) == (set(), set()))
 
 
-_FF_DENY = re.compile(
-    r"(?i)\b(?:\w{3,}est|leading|first|top|premier|major|biggest|largest|unique|unmatched|unrivalled|unrivaled|sole|only|best|"
-    r"never|ever|always|usually|often|typically|constantly|consistently|invariably|every\w*|all|each|any\w*|none|nobody|no|not|"
-    r"without|within|inside|under|over|per|hours?|days?|weeks?|months?|years?|minutes?|once|twice|double|triple|half|zero|nil|"
-    r"hundreds?|thousands?|millions?|dozens?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-    r"award\w*|winning|won|accredit\w*|certif\w*|approved|registered|licen[sc]\w*|insur\w*|vetted|trained|audited|checked|"
-    r"verified|qualified|chartered|member\w*|signator\w*|iso|cyber|gdpr|guarantee\w*|ensure\w*|promise\w*|"
-    r"provider|"
-    r"have|has|had|hold(?!s?\s+ourselves)|holds|employ\w*|operate\w*|carry|carries|pay|pays|paid|replace\w*|visit\w*|deliver\w*|"
-    r"respond\w*|resolv\w*|answer\w*|attend\w*|complet\w*|meet|meets|met|exceed\w*|free|committed|dedicated|"
-    r"in-house|local|nationwide|region\w*|across|throughout|since|until)\b|n't|\bnon-")
+# T-293c (review H1): a CLOSED, fail-closed allowlist. A sentence is fact-free opinion only if EVERY word is here (or in OPINION_VOCAB).
+# Nothing that names an organisation, place, contract, rating, product, time, quantity or property of the firm may be added: "council",
+# "borough", "incumbent", "framework", "electric", "praised", "rated" stay out. Plural "clients" stays out (third-party subject).
+_FF_ALLOW = frozenset(
+    "would should could might may can will you your their they them that's it's we'd we're i "
+    "glad pleased share schedule think regard see hope welcome discuss explain talk listen understand help helps support adjust build "
+    "informed expect own relationship role plan handover feedback partner minimum client standard communication kind matter matters "
+    "most more question questions answer reporting contract officer chance".split())
+assert not (_FF_ALLOW & OPINION_NEVER)
+_FF_PHRASE = re.compile(r"(?i)\bhold ourselves to\b|\bwill be to\b|\bcontract officer\b")
+_FF_THIRD = re.compile(r"(?i)\b(?:client|officer|partner)\s+(?:\w+\s+)?(?:value|values|believe|believes|like|likes|think|thinks|trust|trusts|"
+                       r"rate|rates|want|wants|love|loves)\b")
 
 
 def _fact_free(sentence: str) -> bool:
-    """T-293c: the RULES say this uncited, marker-free sentence carries no fact trigger at all: no digit, symbol, capital beyond its first
-    letter, hyphen, code or name (fact_triggers/_CAPS_RUN), no commitment or absolute (_COMMIT_CLAUSE, _has_absolute), and none of the
-    words in _FF_DENY (superlatives, frequency, quantity, time, credential, award, accreditation, possession and delivery verbs).
-    It need not be on the opinion allowlist: an intent or role sentence ("We would be glad to share the schedule.") qualifies.
-    Anything this refuses keeps the existing path."""
+    """T-293c: the RULES say this uncited, marker-free sentence carries no fact: every word is on the closed allowlist (_FF_ALLOW or
+    OPINION_VOCAB; "contract" only in "contract officer"), no digit or symbol, no capital beyond the first letter of the sentence and "I",
+    no fact trigger, commitment, absolute, credential noun or possession word, and no third-party subject who values or rates us.
+    An intent or role sentence ("We would be glad to share the schedule.") qualifies. Anything this refuses keeps the existing path."""
     if "[" in sentence or "]" in sentence or len(sentence) > 400:
         return False
     plain = strip_marks(sentence).strip()
@@ -2416,9 +2416,18 @@ def _fact_free(sentence: str) -> bool:
             if t in ".!,":
                 continue
             return False
-        if t != t.casefold() and not (i == 0 and t[0].isupper() and t[1:] == t[1:].casefold()):
+        if t != t.casefold() and not (i == 0 and t[0].isupper() and t[1:] == t[1:].casefold()) and t != "I":
             return False
-    return bool(not fact_triggers(plain, 0, len(plain)) and not _FF_DENY.search(plain)
+    if _FF_THIRD.search(plain):
+        return False
+    core = _FF_PHRASE.sub(" ", plain)   # "contract officer" etc. removed whole; the bare words must not appear elsewhere
+    if re.search(r"(?i)\b(?:contract|officer)\b", core):
+        return False
+    for t in _OPINION_WORD.findall(core):
+        if t[0].isalpha() and t.casefold() not in OPINION_VOCAB and t.casefold() not in _FF_ALLOW:
+            return False
+    chk = re.sub(r"(?i)\bstandards?\b", " ", core)
+    return bool(not fact_triggers(plain, 0, len(plain)) and not _CRED_NOUN.search(chk) and not _HOLD_WORD.search(chk)
                 and not _COMMIT_CLAUSE.search(re.sub(r"(?i)\bwill be to\b", " ", plain))
                 and not _has_absolute(plain) and not _CAPS_RUN.search(plain) and fact_tokens(plain) == (set(), set()))
 
@@ -2609,8 +2618,9 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         if verdict != "supported":
             quote = None if verdict == "unsupported" else quote
         sx, sy = sent_of(judged)
-        if c.verdict != "contradicted" and not in_sentence and not facts and _fact_free(draft[sx:sy]) and _fact_free(span):
-            # T-293c: no fact trigger by rule, whatever the model's kind and verdict (never a contradicted claim)
+        if (c.verdict == "unsupported" and c.kind != "factual" and not c.cited_ids and not in_sentence and not facts
+                and _fact_free(draft[sx:sy]) and _fact_free(span)):
+            # T-293c (review M1): only a claim the model judged unsupported, not kind factual, with no cited ids; never supported or contradicted
             opinion_cands.append((len(out), sum(1 for o in occ if not marks_of(o)), (sx, sy)))
         elif (c.kind == "opinion" and c.verdict != "contradicted" and not in_sentence and not facts
                 and "[NEEDS FIRM INPUT" not in draft[sx:sy] and "[NEEDS FIRM INPUT" not in span
@@ -2667,8 +2677,10 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             # rule-decided `opinion` route as a listed one; see the pass after this loop.
             if not ids and (_future_commit(sentence) or _gap_frame(sentence) or _target_sentence(sentence)):
                 continue
-            if not ids and (_rule_opinion_sentence(sentence) or _fact_free(sentence)):
-                unc_ops.append((len(out), _fact_free(sentence)))
+            if not ids:
+                ff = _fact_free(sentence)
+                if ff or _rule_opinion_sentence(sentence):
+                    unc_ops.append((len(out), ff))
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered this sentence.", "rule"))
             continue
