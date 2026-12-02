@@ -65,3 +65,10 @@ Two earlier full runs found regressions that were fixed: testimonial subjects (T
 - R6-L1: `_neighbour_qualifies` treats a wordless neighbour holding a figure the clause lacks (`£0.`, `0.`, `£0.00.`) as qualifying.
 - Tests +13 (12 blocking: 9 empty-cell forms, 3 bare-figure; 1 honest table row still exports). All 12 blocking tests fail without the fix.
 - Full suite exact final tree: 5620 passed, 1 skipped, 16 xfailed, 0 failed, exit 0 (one run showed the load-sensitive `test_code_scan_still_linear` timing test fail once; it passed on rerun).
+
+## Re-check 7 fixes
+- R7-H1: `_dash_like` (after dropping a sentence-final ".") now also refuses a unit that ends in punctuation (`_GLUED_NIL`: `PLC:-`, `PLC-`, `PLC:/`, `PLC:`, `PLC,`, `PLC;`), holds a tab, holds two delimiters in a row (`_DOUBLE_DELIM`: `,,`, `;;`, `:,`), or holds a punctuation-only run glued to a word or delimiter. Fail closed; covers unicode dashes, `|`, `&`, `=`, `*`, `~`, trailing label colon and label-then-line-end.
+- R7-L1: `_neighbour_qualifies` splits fragments before `(`, `[`, quotes as well as `£`/digit, so `(0).`, `(£0).`, `'0'.` qualify; a bare figure glued to the front of a neighbour line (`£0 Employers' liability ...`) qualifies when the clause lacks that figure.
+- Full suite exact tree: 5660 passed, 1 skipped, 16 xfailed, 0 failed.
+- Tests +40 (all blocking rows fail without the fix; honest E-3 line and honest table row still export).
+- Honest cost: a cover line ending in punctuation other than `.`, `)`, `%`, a quote, or a neighbour line starting with a figure the clause lacks, now blocks on the rule path.

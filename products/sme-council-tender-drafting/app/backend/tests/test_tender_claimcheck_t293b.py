@@ -391,3 +391,36 @@ def test_r6_empty_cell_and_bare_figure_block(tail):
 def test_r6_honest_table_row_still_exports():
     claim = "100% of scheduled shifts were completed at Eastvale [E-2]."
     assert not blocks(CITED + " " + claim, [CL, item(claim, cited=[2], quote=ROW)], {1: P1, 2: TBL})
+
+
+# ---- re-check 7 (R7-H1 glued nil/empty values, R7-L1 bracketed or quoted bare figure)
+_PLU = "Public liability insurance of £5,000,000 any one occurrence"
+
+
+@pytest.mark.parametrize("tail", [
+    f"{_PLU}:-", f"{_PLU}:-.", f"{_PLU}:/", f"{_PLU}-", f"{_PLU}.:-", f"We hold {_PLC}:-",
+    f"{_PLU}:", f"{_PLU}: ", f"{_PLU}:.", f"{_PLU}: .", f"{_PLU},,", f"{_PLU};;", f"{_PLU},", f"{_PLU}\t\t", f"{_PLU}:\t",
+    f"{_PLU}:|", f"{_PLU}|", f"{_PLU}&", f"{_PLU}:*", f"{_PLU}:~", f"{_PLU}=", f"{_PLU}:–", f"{_PLU}:−", f"{_PLU};", f"{_PLU}...",
+    f"{_PLU}:\n", f"{_PLU}: , ", f"{_PLU}:;", f"{_PLU}–", f"{_PLU}\t-"])
+def test_r7_glued_nil_blocks(tail):
+    s = f"{EL} and {_PL} [E-3]."
+    for passage in (_EL3 + tail, tail + "\n" + _EL3, _EL3 + "\n" + tail):
+        assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})
+
+
+@pytest.mark.parametrize("tail", [
+    f"(0). We hold {_PLC}.", f"(£0). We hold {_PLC}.", f"'0'. We hold {_PLC}.", f"[0]. We hold {_PLC}.", f"(£0.00). We hold {_PLC}."])
+def test_r7_bracketed_bare_figure_blocks(tail):
+    s = f"{EL} and {_PL} [E-3]."
+    assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: _EL3 + tail})
+
+
+def test_r7_figure_glued_to_front_of_line_blocks():
+    s = f"{EL} and {_PL} [E-3]."
+    assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: f"We hold {_PLC}.\n£0 {_EL3}"})
+
+
+@pytest.mark.parametrize("tail", [f"{_PLU}.", f"We hold {_PLC}.", f"{_PLU}", f"We hold {_PLC}"])
+def test_r7_honest_e3_line_still_exports(tail):
+    s = f"{EL} and {_PL} [E-3]."
+    assert not blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: _EL3 + tail})

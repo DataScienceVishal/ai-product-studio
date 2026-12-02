@@ -2155,7 +2155,15 @@ _PUNCT_TOKEN = re.compile(r"(?:^|\s)[^\w\s]+(?=\s|$)|(?i:\bn/?a\b|\btbc\b|\btbd\
 
 def _dash_like(u: str) -> bool:
     """R5-H1: a bare dash, slash, pipe or other punctuation-only token (a schedule's "nil"), or n/a, tbc, tbd, is off-list. A sentence-final "." is fine."""
-    return bool(_PUNCT_TOKEN.search(re.sub(r"\.\s*$", "", u.strip())))
+    s = re.sub(r"\.\s*$", "", u.strip())
+    return bool(_PUNCT_TOKEN.search(s) or _GLUED_NIL.search(s) or "\t" in u or _DOUBLE_DELIM.search(s))
+
+
+# R7-H1 (fail closed): a nil or empty value glued to the label ("PLC:-", "PLC-", "PLC:/", "PLC:", "PLC,,", "PLC;;", "PLC\t\t"). After the
+# sentence-final full stop is removed, a unit may not end in punctuation (other than a closing bracket, quote or %), hold a tab or two
+# delimiters in a row, or hold a punctuation-only run glued to a word or delimiter.
+_GLUED_NIL = re.compile(r"[^\w\s%)'\u2019]\s*$|(?<=[\w:;,.)])[^\w\s%.,:;()'\u2019\u00a3]+(?=\s|$)")
+_DOUBLE_DELIM = re.compile(r"[,;:]\s*[,;:]")
 
 
 def _unit_words_allowed(clause: str, unit: str) -> bool:
@@ -2181,9 +2189,12 @@ def _neighbour_qualifies(unit: str, texts: list[str], clause: str = "") -> bool:
             for n in us[:i] + us[i + 1:]:   # R4-H1: every other unit of the passage
                 ws = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", n)}
                 cw = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
-                for frag in re.split(r"(?<=[.!?])\s+(?=[\u00a3\d])", n):   # R6-L1: a wordless figure ("\u00a30.", "0.") the clause lacks qualifies, fail closed
+                for frag in re.split(r"(?<=[.!?])\s+(?=[\u00a3\d(\[\'\"\u2018\u201c])", n):   # R6-L1/R7-L1: a wordless figure ("\u00a30.", "0.", "(0).", "'0'.") the clause lacks qualifies, fail closed
                     if not re.search(r"[A-Za-z]", frag) and set(re.findall(r"\d+(?:\.\d+)?", frag.replace(",", ""))) - set(re.findall(r"\d+(?:\.\d+)?", clause.replace(",", ""))):
                         return True
+                lead = re.match(r"[(\[\'\"\u2018\u201c\s]*\u00a3?(\d[\d,]*(?:\.\d+)?)%?[)\]\'\"\u2019\u201d]*\s+[A-Za-z]", n)   # R7-L1: a bare figure glued to the front of the line
+                if lead and lead.group(1).replace(",", "") not in set(re.findall(r"\d+(?:\.\d+)?", clause.replace(",", ""))):
+                    return True
                 if not _PLAIN_CHARS.fullmatch(n) or _dash_like(n) or ws & (_BACKREF | _RISK_WORDS) or _NT.search(n) or ws - (_UNIT_ALLOW | _COVER_NOUNS | cw):   # allowlist: any other word may qualify
                     return True
     return False
