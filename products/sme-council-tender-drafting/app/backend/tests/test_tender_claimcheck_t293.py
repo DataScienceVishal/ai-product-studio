@@ -41,9 +41,9 @@ HONEST = ["We care about quality.", "Our team is our greatest strength.", "We ar
 
 
 @pytest.mark.parametrize("verdict", ["supported", "unsupported"])
-@pytest.mark.parametrize("kind", ["opinion", "factual"])
+@pytest.mark.parametrize("kind", ["opinion"])
 @pytest.mark.parametrize("sentence", ["We care about quality.", "We are proud of our team.", "We value a thorough approach."])
-def test_pure_opinion_passes_whatever_the_model_said(sentence, kind, verdict):
+def test_pure_opinion_passes_whatever_the_model_verdict(sentence, kind, verdict):
     out = run(room(sentence), [cited_claim(), item(sentence, verdict=verdict, kind=kind)])
     op = [c for c in out if c.span == sentence]
     assert [(c.verdict, c.decided_by) for c in op] == [("opinion", "rule")]
@@ -239,3 +239,92 @@ def test_supported_cover_figure_is_not_flagged(span, quote):
 def test_invented_cover_figure_still_blocks(span, quote):
     c = one(span, INS, quote)
     assert c.verdict == "unsupported"
+
+
+# ---------------------------------------------------------------- review fixes (run 6d47)
+def test_m1_kind_factual_never_becomes_opinion():
+    """M1: the opinion route needs the model's kind="opinion"; a pure-opinion sentence the model calls factual stays blocking."""
+    s = "We care about quality."
+    for verdict in ("supported", "unsupported"):
+        out = run(room(s), [cited_claim(), item(s, verdict=verdict, kind="factual")])
+        assert cc.blocking(out)
+        assert not [c for c in out if c.verdict == "opinion"]
+
+
+FY_PASSAGE = {1: "Turnover: 2025/26 \u00a30.412m; 2024/25 \u00a30.380m."}
+H1 = ["Our turnover was \u00a30.412m in 2024/25 [E-1].", "Our 2024/25 turnover was \u00a30.412m [E-1].",
+      "Turnover in 2024-25 was \u00a30.412m [E-1].", "Turnover in 2024\u201325 was \u00a30.412m [E-1].",
+      "Turnover in 2024/2025 was \u00a30.412m [E-1]."]
+
+
+@pytest.mark.parametrize("sentence", H1)
+def test_h1_wrong_fy_does_not_borrow_another_years_figure(sentence):
+    c = item(sentence, kind="factual", cited=[1], quote="Turnover: 2025/26 \u00a30.412m")
+    assert cc.blocking(run(sentence, [c], FY_PASSAGE))
+
+
+def test_h1_same_fy_is_still_honest():
+    s = "Our turnover was \u00a30.412m in 2025/26 [E-1]."
+    c = item(s, kind="factual", cited=[1], quote="Turnover: 2025/26 \u00a30.412m")
+    assert not cc.blocking(run(s, [c], FY_PASSAGE))
+
+
+EL_A = {1: "We hold employers liability insurance with a limit of indemnity of \u00a310,000,000 and public liability insurance with a limit of indemnity of \u00a35,000,000."}
+EL_B = {1: "Our employers liability insurance has a limit of \u00a310,000,000 and our public liability insurance has a limit of \u00a35,000,000."}
+H2 = [("We hold employers liability insurance of \u00a35,000,000 [E-1].", EL_A, "employers liability insurance"),
+      ("We carry employers liability cover of \u00a35,000,000 [E-1].", EL_A, "employers liability insurance"),
+      ("We carry employers liability cover of \u00a35,000,000 [E-1].", EL_B, "employers liability insurance"),
+      ("We hold public liability insurance of \u00a35,000,000 [E-1].",
+       {1: "We hold public liability insurance with a limit of indemnity of \u00a310,000,000 and professional indemnity insurance with a limit of indemnity of \u00a35,000,000."},
+       "public liability insurance")]
+
+
+@pytest.mark.parametrize("sentence,passages,quote", H2)
+def test_h2_swapped_cover_amount_blocks(sentence, passages, quote):
+    c = item(sentence, kind="factual", cited=[1], quote=quote)
+    assert cc.blocking(run(sentence, [c], passages))
+
+
+@pytest.mark.parametrize("sentence", [
+    "We hold an employers liability limit of indemnity of \u00a310,000,000 [E-1].",
+    "We hold public liability insurance of \u00a35,000,000 [E-1]."])
+def test_h2_honest_cover_figure_is_not_flagged(sentence):
+    q = "employers liability insurance" if "employers" in sentence else "public liability insurance"
+    c = item(sentence, kind="factual", cited=[1], quote=q)
+    assert not cc.blocking(run(sentence, [c], EL_A))
+
+
+H3 = ["We hold ISO 9001 [E-1] and are insured [NEEDS FIRM INPUT: insurer].",
+      "We hold ISO 9001 [E-1] and are fully insured [NEEDS FIRM INPUT: insurer].",
+      "We hold ISO 9001 [E-1] and are DBS checked [NEEDS FIRM INPUT: date].",
+      "We hold ISO 9001 [E-1]; all staff are vetted [NEEDS FIRM INPUT: vetting date].",
+      "We hold ISO 9001 [E-1] and are accredited [NEEDS FIRM INPUT: body]."]
+
+
+@pytest.mark.parametrize("draft", H3)
+def test_h3_uncited_clause_beside_a_marker_blocks(draft):
+    marker = cc._GAP_MARKER.search(draft).group(0)
+    out = run(draft, [cited_claim(), item(marker, verdict="unsupported", kind="factual")])
+    assert cc.blocking(out)
+    # and when the model did not list the marker at all
+    assert cc.blocking(run(draft, [cited_claim()]))
+
+
+def test_h3_marker_alone_in_its_sentence_or_after_a_covered_claim_is_dropped():
+    d = "We hold ISO 9001 [E-1] [NEEDS FIRM INPUT: insurer]."
+    out = run(d, [item("We hold ISO 9001 [E-1]", kind="factual", cited=[1], quote=QUOTE),
+                  item("[NEEDS FIRM INPUT: insurer]", verdict="unsupported", kind="factual")])
+    assert not cc.blocking(out)
+
+
+@pytest.mark.parametrize("tail", [" \u2713", " \u20ac5m", " + 24/7", " \u2014 ISO 27001"])
+def test_l2_symbols_outside_a_marker_do_not_make_it_marker_only(tail):
+    d = "[NEEDS FIRM INPUT: insurer]" + tail
+    rngs = [m.span() for m in cc._GAP_MARKER.finditer(d)]
+    assert not cc._marker_only(rngs, d, 0, len(d))
+
+
+def test_l2_punctuation_bullet_whitespace_allowed():
+    d = "- [NEEDS FIRM INPUT: insurer]."
+    rngs = [m.span() for m in cc._GAP_MARKER.finditer(d)]
+    assert cc._marker_only(rngs, d, 0, len(d))

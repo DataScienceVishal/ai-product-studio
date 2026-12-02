@@ -147,9 +147,9 @@ def test_facts_or_unknown_words_in_an_opinion_block(sentence):
 
 
 def test_model_kind_factual_with_a_plain_factual_sentence_never_becomes_opinion():
-    # T-293 (a): the kind the model gives no longer matters, the rules read the sentence; a factual sentence stays blocking
-    d = f"{CITED} We hold a Gold award."
-    claims = [cited_claim(), cc.ClaimItem(span="We hold a Gold award.", kind="factual", cited_ids=[], verdict="supported", evidence_quote=None, reason=None)]
+    # T-293 review M1: the opinion route needs the model's kind="opinion"; a pure-opinion sentence called factual stays blocking
+    d = f"{CITED} We care about quality."
+    claims = [cited_claim(), cc.ClaimItem(span="We care about quality.", kind="factual", cited_ids=[], verdict="supported", evidence_quote=None, reason=None)]
     assert cc.blocking(cc.apply_rules(d, claims, PASSAGES, set()))
 
 
