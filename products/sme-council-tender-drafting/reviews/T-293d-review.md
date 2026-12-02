@@ -409,3 +409,55 @@ None of the honest rows changes from export to block. Six move from block to exp
 - `test_tender_claimcheck_t293d.py`: 85 passed (exit 0). With 04fc496e's `claimcheck.py`: 18 failed, 67 passed.
 - Full suite on 432075c6 (`pytest -o addopts="" -n auto`): **exit 0**, 8002 passed, 1 skipped, 16 xfailed, 272.5s. This matches the builder.
 - Main has moved to 2a6e8fbe since the merge base 7a7a0692. The only app change is `tests/test_tender_run_m3.py` (T-301). `claimcheck.py` on main is unchanged, so the comparison is like for like.
+
+## Re-check 6 (reviewer, code commit ae2ba8bd, head 5b87fbcb, compared with origin/main b763ff67)
+
+**Verdict: CHANGES**
+
+The allowlist works on the side it checks. The header's text must follow the figure word for word, so the r5 holes are closed: stop words are no longer dropped, there is no stemming, and punctuation or linking words straight after the figure are not accepted. The builder's numbers reproduce. Two parts of the run a526 spec are missing or too loose, though:
+
+1. **Nothing checks the text before the figure.** The spec said "nothing before the figure except the existing verb frame". `_lead_words_ok` was deleted and nothing replaced it. `_raw_after_ok` only looks at `raw[x.end():]`.
+2. **The `, <clause>` tail accepts any clause without a digit.** That includes qualifiers that change what the claim means ("or more", "at most", "per shift") and invented counts written as words ("rising to forty", "plus twelve agency drivers").
+
+The new script `reviews/T-293d-attack-r6.py` has 57 invented rows, 10 honest rows and 57 NOREF controls. **32 invented rows block on main (BB) and export on the branch (ee).** Of those, 31 carry real meaning and 1 is a typo-level case (r6 39). All of them go through the ref-code path: their NOREF controls export on main as well, which is the same situation as the r5 blockers.
+
+### Blocking: invented rows, main BB, branch ee
+
+Tables: `T` = Vehicles 12 / Staff 30; `OWN` = Owned vehicles 12 / Hired vehicles 30. Row numbers are 1-based in the `inv` list.
+
+| r6 # | claim (all `Eastvale (REF-0042) ... [E-2].`) | hole |
+|---|---|---|
+| 15-24 | `employs over 30 staff`, `up to 30 staff`, `at least 30 staff`, `fewer than 30 staff`, `nearly 30 staff`, `more than 30 staff`, `no longer employs 30 staff`, `will employ 30 staff`, `employs agency 30 staff`, `employs twice 30 staff` | (a) the words before the figure are never checked. Comparators, negation, tense and an invented modifier all export |
+| 25, 26, 28 | `employs >30 staff`, `~30 staff`, `+30 staff` | (a) the lookbehind `(?<![\w/.,-])` (line 1085) lets `>`, `~` and `+` through, and nothing else looks left of the figure. (`12–30 staff`, r6 27, blocks.) |
+| 44, 48 | `lost 30 of its staff`, `cut 30 of its hired vehicles` | (a) the verb is not part of any check. The table holds a headcount; the claim says it was lost or cut |
+| 1, 3, 7, 8, 10, 11 | `30 staff, or more`, `, if needed`, `, per shift`, `, each week`, `30 hired vehicles, at most`, `, double the owned fleet` | (b) the comma tail `\)?,\s+[^\d|\[\]]*?(?:[.;!?](?=\s|$)|$)` (line 1077) accepts any clause without a digit. The r5 23/26/30 qualifiers come back with one comma (`30 staff or more` blocks; `30 staff, or more` exports) |
+| 4, 5 | `30 staff, rising to forty`, `30 staff, plus twelve agency drivers` | (b) the "no further figure" rule only looks for digits, so a figure written as a word is a new invented count that exports |
+| 13 | `30 staff, a third of them trained in first aid` | (b) an invented fact in the tail |
+| 30, 31 | `(employs 30 staff), rising`, `employs 30 staff), or more` | (b) the same tail after `)` |
+| 46, 47 | `30 of its hired vehicles, rarely`, `30 of hired vehicles, or more` | (b) the same tail after an `of` frame |
+| 55, 56 | `30 staff, or more!`, `30 staff, or more; most agency` | (b) the same tail; `!` and `;` end it, and the text after `;` is never looked at |
+| 40 | `covers 30 sites, across the county` (header `Site`) | (b) the tail adds a scope the table does not give (minor) |
+| 39 | `holds 30 clas` (header `Class`) | (c) the plural rule strips the final `s` of any word longer than 3 letters (line 1075), so `Class` becomes `Clas[sS]?` and matches `clas`. The same happens to `Status`, `Address` and `Process`. This is typo-level and has low impact, but should be fixed along with the rest |
+
+Where: `app/backend/app/tender/claimcheck.py`. `_header_phrase` (lines 1067-1077): the comma-tail alternative and the plural rule. `_raw_after_ok` (lines 1080-1091): it looks right only, and its lookbehind lets `>`, `~` and `+` through.
+
+**Suggested fix (fail closed; over-blocking is acceptable):**
+1. (a) Add the left half of the allowlist, as the spec asked. Every standalone raw occurrence must be preceded, right back to the ref code's `)` or the end of the contract name, by one verb from a small fixed list and a single space: `employs|runs|operates|has|covers|holds`. A regex like `(?:\)|\b<name>)\s+(?:employs|runs|operates|has|covers|holds)\s+$` on `raw[:x.start()]` would do. Any other word or symbol between the subject and the figure means not backed. That covers comparators, negation, tense, `lost`/`cut`, `agency 30`, `>30`, `~30` and `+30`.
+2. (b) Drop the `, <clause>` alternative. Allow only `)?` plus the end of the sentence (`.` before whitespace or the end of the string, or the end itself). `30 staff, as the contract table shows` then over-blocks, which is acceptable. If a tail must stay, it has to hold no number word (one, two, ... twenty, thirty, ..., hundred, dozen, half, third, double, twice) and none of the qualifiers or, more, less, fewer, most, least, at, per, each, every, if, up, over, under, plus, rising, double, only, about, around. That is denylist patching again, so dropping the tail is the better option.
+3. (c) Allow a plural only by adding `s`/`es` to the header word (`re.escape(w) + "(?:e?s)?"`). For a header word that already ends in `s`, allow it unchanged or with its last `s` removed only when the result is still longer than 3 letters and does not end in `s` (`Vehicles` to `Vehicle`, never `Class` to `Clas`).
+4. Add r6 1, 4, 5, 8, 15, 18, 21, 22, 23, 25, 30, 39, 44, 46 and 55 to the block tests.
+
+### Holding (no blocker)
+
+- Rows that still block on the branch: the period-only tail without a citation (r6 2), `, all of them agency workers` (6), `, all electric` (9), `, though not in 2019` (12), the `; it runs twelve vans` row (14), `12–30` (27), `30 staff) or more` (29), `(30 staff or more)` (32), `30 staff (or more)` (33), `not-hired vehicles` vs `Not-owned vehicles` (34), `Not-Owned Vehicle` (35, an over-block of a case variant), `owned vehicles` vs `Not-owned vehicles` (36), `hired-vehicles` (41), a double space (42), and multi-occurrence figures (49-51), where every occurrence must fit, so they stay strict.
+- Rows that export on **both** trees are pre-existing holes, not regressions: `has 30 staff per vehicles`, `has 30 staff, per vehicle` (37, 38), `has 30 of its staff, on leave` (43), `has 30 of the staff, or fewer` (45), and the `%` and `£` rows (52-54).
+
+### Honest controls (r6 HON 1-10)
+
+No honest row changes from export to block. These now export: `employs 30 staff`, `employs 30 staff, as the contract table shows`, `runs 30 hired vehicles`, `runs 30 hired vehicle`, `runs 30 of its hired vehicles` and `runs 30 not-owned vehicles` (under a `Not-owned vehicles` header). These still over-block: `30 Hired Vehicles` (capitalised) and `30 staff (see the table)`. `has 30 staff per vehicle` and `97% on-time rate` export on both trees.
+
+### Builder's claims re-verified
+
+- Attack scripts, origin/main (worktree `/tmp/wt-main`, b763ff67) against the branch, both placements: **0** invented rows go from BB on main to export on the branch in `T-293d-attack.py` (38 rows, 1 flip), `-r1` (63 rows, 11 flips), `-r2` (66, 14), `-r3` (37, 11), `-r4` (90, 10) or `-r5` (85, 5). Every flip is a gain (an invented row that now blocks) or an honest row that now exports. This matches run 16e0.
+- `tests/test_tender_claimcheck_t293d.py`: 124 passed.
+- `claimcheck.py` is identical on main b763ff67 and the merge base, so the comparison is like for like. I did not re-run the full suite or the harness. The 16e0 figures (8041/1/16xf, exit 0; harness 0 INVENTED) are taken as reported, and the harness has none of the r6 shapes.
