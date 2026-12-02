@@ -353,3 +353,12 @@ def test_r3h1_count_variants_block(unit):
 def test_r4_blocks(passage):
     s = f"{EL} and {_PL} [E-3]."
     assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})
+
+
+# ---- re-check 5 (R5-H1)
+@pytest.mark.parametrize("mark", ["-", "/", "|", "\u2013", "\u2014", "n/a", "N/A", "tbc"])
+def test_r5_dash_like_blocks(mark):
+    s = f"{EL} and {_PL} [E-3]."
+    for passage in (f"Employers' liability insurance of £10,000,000. {_PL.capitalize()}: {mark}",
+                    f"Employers' liability insurance of £10,000,000. We hold {_PL}. Cover: {mark}"):
+        assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})

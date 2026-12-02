@@ -2145,11 +2145,19 @@ _BACKREF = frozenset("this that it its these those they them their then policy p
 _PLAIN_CHARS = re.compile(r"[A-Za-z0-9\s\u00a3%.,:;'\u2019()/&|\-]*")
 
 
+_PUNCT_TOKEN = re.compile(r"(?:^|\s)[^\w\s]+(?=\s|$)|(?i:\bn/?a\b|\btbc\b|\btbd\b)")
+
+
+def _dash_like(u: str) -> bool:
+    """R5-H1: a bare dash, slash, pipe or other punctuation-only token (a schedule's "nil"), or n/a, tbc, tbd, is off-list. A sentence-final "." is fine."""
+    return bool(_PUNCT_TOKEN.search(re.sub(r"\.\s*$", "", u.strip())))
+
+
 def _unit_words_allowed(clause: str, unit: str) -> bool:
     """R3-H1 (allowlist, fail closed): every alphabetic word of the unit, after cover filler is removed, is a word of the clause
     (by stem) or one of `_UNIT_ALLOW`. Any other word (a negator, a tense, a third party, a requirement) means the unit does not back
     the clause."""
-    if not _PLAIN_CHARS.fullmatch(unit):
+    if not _PLAIN_CHARS.fullmatch(unit) or _dash_like(unit):
         return False   # R4-M1: a symbol, a question mark or a non-Latin letter is off-list
     cw = {_stem(w) for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
     for w in re.findall(r"[A-Za-z][A-Za-z'-]*", _COVER_FILLER.sub(" ", unit)):
@@ -2168,7 +2176,7 @@ def _neighbour_qualifies(unit: str, texts: list[str], clause: str = "") -> bool:
             for n in us[:i] + us[i + 1:]:   # R4-H1: every other unit of the passage
                 ws = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", n)}
                 cw = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
-                if not _PLAIN_CHARS.fullmatch(n) or ws & (_BACKREF | _RISK_WORDS) or _NT.search(n) or ws - (_UNIT_ALLOW | _COVER_NOUNS | cw):   # allowlist: any other word may qualify
+                if not _PLAIN_CHARS.fullmatch(n) or _dash_like(n) or ws & (_BACKREF | _RISK_WORDS) or _NT.search(n) or ws - (_UNIT_ALLOW | _COVER_NOUNS | cw):   # allowlist: any other word may qualify
                     return True
     return False
 

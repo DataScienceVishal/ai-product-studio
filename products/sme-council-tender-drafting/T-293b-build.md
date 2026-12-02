@@ -56,3 +56,6 @@ Two earlier full runs found regressions that were fixed: testimonial subjects (T
 ## Re-check 4 fixes
 - R4-H1: `_neighbour_qualifies` now runs over every other unit of the cited passage. R4-M1: units and neighbours must match `_PLAIN_CHARS` (letters, digits, space, £ % . , : ; ' ( ) / & | -), so symbols, `?` and non-Latin text are off-list. R4-L1: "limited/limit/capped/restricted" are risk words and "limited" left the allowlist.
 - Tests +8. Full suite exact tree: 5599 passed, 1 skipped, 16 xfailed, 0 failed, exit 0. Honest "30 of 42 ... hold a CSCS card" stays fail-closed.
+
+## Re-check 5 fixes
+- R5-H1: `_dash_like` refuses any unit or neighbour sentence holding a punctuation-only token (`-`, `/`, `|`, en/em dash) or n/a, tbc, tbd; a sentence-final "." is fine. Tests +8. Full suite exact tree: 5607 passed, 1 skipped, 16 xfailed, 0 failed.
