@@ -30,3 +30,5 @@ Order:
 2. B: fold T-288 (FY tokens) and the 'valid to <date>' row; separate slice.
 3. reviewer PASS, merge, then a NEW blind sealed set T-293u (qa, blind like T-293t) and a live v2 run (T8 has $0.09).
 4. Only after <= 3/15: the freeze and the scored rerun (T-229).
+
+State (T-293c slice 1, builder): fact-free opinion route done in claimcheck.py (`_fact_free`, `_FF_DENY`; model-unsupported and uncovered uncited sentences with no fact trigger and no contradicted claim in them become rule `opinion`; cited-claim guard dropped for them, cap kept). 46 new unit tests in tests/test_tender_claimcheck_t293c.py pass; full suite ran to 100% with no F/E lines. Left: slice 2 (B), differential harnesses (T-294/T-293b) not yet rerun. Next: differential harness + reviewer; check `_FF_DENY` for over-blocking and gaps.
