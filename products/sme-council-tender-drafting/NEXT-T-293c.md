@@ -65,3 +65,9 @@ NEXT (builder):
 4. Reviewer re-check 5.
 5. Merge on PASS, then T-293u blind set + live v2.
 L5 (partial quotes mid-sentence / after ':' export, same on main via _clause_backed) goes to T-301.
+
+## State (run 7eff, 2026-12-02): re-check 4 fixes applied, ready for re-check 5
+Code commit e1d7646c (patch fix-H3-M2 applied by hand-fixing paths only; no fuzz). H3: `_fy_attached` is one-way (`sn == _span_norm(after) and rest.startswith(sn)`), `after` = the draft sentence text after the FY label; table `figs` come from `after`. M2: table rule only for 2-cell rows whose second cell is only the figure. Tests: 9 new rows (6 H3 + E3/E4/E10) as `MULTI` in `eval/harness_t293c/slice2_cases.py` (also run by the harness) and `test_recheck4_*` in tests/test_tender_claimcheck_t293c2.py, plus the unit test updated to the new signature; with the claimcheck.py fix stashed 11 of the t293c2 tests fail (9 rows, one-way unit, old unit TypeError), with it 112 pass.
+Harness (/tmp/h7eff, PY=python3.13 venv): 9442 cases, 0 errors, 0 invented flips in every set. Differential vs the previous head: only the 9 new slice2 rows (blocking on both trees) are added; recorded 29 flips/22 rows, honest 80, honest_r2 72, slice2 8/103 (4 honest controls) are unchanged, so the honest export count is unchanged (20/24 on the reviewer list).
+Suite on the committed tree (`cd app/backend && python3.13 -m pytest -n 4 -o addopts=""`, venv from requirements-dev.txt + pytest-xdist, local Postgres 16): 7901 passed, 1 skipped, 16 xfailed, 0 failed.
+Left: reviewer re-check 5, merge on PASS, T-293u blind set + live v2. L2, L5, L6 to T-301.
