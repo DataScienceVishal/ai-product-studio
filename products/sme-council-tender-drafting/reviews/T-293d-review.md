@@ -302,3 +302,59 @@ Where: `app/backend/app/tender/claimcheck.py`, `_head_noun` (the trim `run = run
 - `tests/test_tender_claimcheck*.py` on bf8dbb2e: 5969 passed, 16 xfailed.
 - With `claimcheck.py` reverted to 16d92cf1: 4 failed in `test_tender_claimcheck_t293d.py` (the TOT and OWN rows in `R1_BLOCK` and `R1_HONEST`), 48 passed.
 - Full suite not rerun.
+
+## Re-check 4 (reviewer, code commit 04fc496e, compared with origin/main bc431f14)
+
+**Verdict: CHANGES**
+
+Row 29 is fixed, and so are its siblings. The 4 new `R1_BLOCK` rows fail when `claimcheck.py` is reverted to 7463e50b (4 failed, 59 passed in `test_tender_claimcheck_t293d.py`). The rule is only half closed, though. `set(run) <= header` checks one direction, and only for the words after the figure. Invented qualifiers can still get through in three ways: on the claim side before the figure, on the header side, and through skipped stop words. In each case main blocks the claim and the branch exports it. 15 of the 38 invented rows in `reviews/T-293d-attack-r4.py` do this. 10 of those 15 already exported at 7463e50b (the re-check 3 follow-up, which had no reviewer pass), and none of them is fixed by 04fc496e.
+
+### Blocking: invented rows that main blocks and the branch exports (`reviews/T-293d-attack-r4.py <backend dir>`)
+
+Tables are `| Contract | Ref | <h3> | <h4> |` / `| Eastvale | REF-0042 | 12 | 30 |`. They are `T` = Vehicles / Staff, `OWN` = Owned vehicles / Hired vehicles, `NONH` = Vehicles / Non-hired vehicles, `PLAN` = Owned vehicles / Planned hired vehicles, `PREV` = Owned vehicles / Previous hired vehicles. Every row is BB on main and ee on 04fc496e. The results are the same when the quote is the bare row instead of the whole table.
+
+| r4 # | claim | table | hole |
+|---|---|---|---|
+| 27 | `Eastvale (REF-0042) runs 30 hired vehicles` | NONH | (a) header side: the run `[hire, vehicl]` is a subset of `{non, hire, vehicl}`, so a `Non-hired` figure backs "hired". This is the strongest case |
+| 28, 29 | `... runs 30 hired vehicles` | PLAN, PREV | (a) same: a `Planned` or `Previous` column backs a present-tense claim |
+| 31 | `... runs 30 sub vehicles` | `Owned vehicles / Sub-contracted vehicles` | (a) same |
+| 1, 2, 3 | `Eastvale (REF-0042) hired staff 30`, `agency staff 30`, `has part-time staff of 30` | T | (b) before-figure path: `_head_run` returns only `ws[-1:]`, so "hired", "agency" and "part-time" are never checked. The after-figure versions (`30 agency staff`, r4 37) block, so the rule is asymmetric |
+| 4, 6 | `runs electric hired vehicles 30`, `staff hired vehicles 30` | OWN | (b) same |
+| 9 | `Eastvale (REF-0042) drivers: 30 in hired vehicles` | OWN | (c) leading stop words: "in" is skipped and the run starts at "hired". The invented noun "drivers" is before the figure, behind a colon, so `others` does not see it |
+| 11, 12 | `employs 30 on hired vehicles`, `staff work 30 across hired vehicles` | OWN | (c) same ("on", "across") |
+| 13 | `Eastvale (REF-0042) charges 30 per hired vehicle` | OWN | (c) "per" is skipped, so a fleet count is exported as a rate |
+| 14 | `Eastvale (REF-0042) cut 30 from hired vehicles` | OWN | (c) "from" is skipped, so a count is exported as a reduction |
+| 17, 36 | `runs 30 under hired vehicles`, `runs 30 hired vehicles than owned` | OWN | (c) and the stop word that ends the run ("than") |
+
+Where: `app/backend/app/tender/claimcheck.py`, `_head_run` (the leading-stop skip `if not run: continue`, and the before-figure fallback `return ws[-1:]`) and `_ref_row_fit` (`set(run) <= hst[named[0]]`).
+
+**Suggested fix (fail closed; over-blocking is acceptable):**
+1. Require equality, not a subset. The header's content stems (stop words removed) must equal `set(run)`. With that, rows 27-29 and 31 block. Honest `30 vehicles` against `Hired vehicles` over-blocks, which is acceptable.
+2. Before the figure, take the whole content run back to the separator or the code, not one word, and apply the same equality. Rows 1-4 and 6 block. Simpler alternative: when the run comes from before the figure, the run must be exactly the header's words and nothing else may stand between the code (or name) and the figure apart from verbs and stop words. Simplest: the before-figure path is not backed.
+3. Make the run fail closed when stop words are skipped before it starts, except for the plain partitive `of` / `of its` / `of the` (r4 51 is honest and exports today). Rows 9, 11-14 and 17 block. Fail closed too when the run is ended by `than`, which gives row 36.
+
+Add at least rows 1, 9, 13, 14, 27 and 28 to `R1_BLOCK`.
+
+### Fixed or holding (no blocker)
+
+- Hyphens, slashes, brackets, a comma, a singular and caps inside the run all block on the branch, as on main (r4 19-26): `30 hired-staff vehicles`, `30 hired (staff) vehicles`, `30 hired/staff vehicles`, `30 hired, staff vehicles`, `30 hired staff-vehicles`, `30 HIRED STAFF VEHICLES`, `30 hired staff vehicle`, `30 hired vehicles' staff`. Rows 19-23, 25, 35 (`30 more hired vehicles than owned`) and 37 (`30 agency staff`) exported at 7463e50b, so 04fc496e fixed them.
+- `30 million` and `30k hired vehicles` block on both trees (r4 33, 34). r4 15 and 16 (`30 not hired`, `no 30 hired`) export on **both** trees: a pre-existing hole, not new.
+- NOREF controls (the same invented claims without `(REF-0042)`): nearly all of them export on main too (r4 53-90). The ref-code path is the only thing that blocks them on main. The branch's job is to keep that path at least as strict as main, so the flips above count against the merge bar.
+
+### Honest controls (r4 39-52)
+
+These now export: `30 hired vehicles` (OWN, CAPS header, singular header, `Hired (vehicles)` header, caps claim, singular claim, `hired-vehicles`), `30 non-hired vehicles` (NONH), `hired vehicles 30`, `employs staff of 30`, `12 owned vehicles` and `30 of its hired vehicles`. These still over-block, as on main: `30 sub-contracted vehicles` (the header token `Sub-contracted` is split, so the run includes `sub`), and `30 Hired vehicles` (the capitalised word is treated as a name, the r2 55/56 issue).
+
+### Earlier attack scripts, origin/main vs 04fc496e
+
+- `T-293d-attack.py` (38 rows): 1 flip, row 13, a gain. Row 18 (SITE-1500) exports on both.
+- `T-293d-attack-r1.py` (63 rows): flips are invented 10, 14 and 24 (gains) and 9 honest rows (gains). 5 invented rows export on both (pre-existing).
+- `T-293d-attack-r2.py` (66 rows): 0 invented exports. Flips are gains, apart from over-block 64.
+- `T-293d-attack-r3.py` (37 rows): 0 invented exports. Invented rows 4, 5, 13, 17, 18, 19 and 26 now block (gains). Honest row 32 and row 36 over-block. 33 and 34 are gains.
+- None of these shows a main-block to branch-export flip. That matches the builder's report.
+
+### Tests and harness
+
+- With `claimcheck.py` reverted to 7463e50b, the branch `test_tender_claimcheck_t293d.py` gives 4 failed and 59 passed. The tests bite.
+- Full suite on 04fc496e (`pytest -o addopts="" -n auto`): 7980 passed, 1 skipped, 16 xfailed, 0 failed, 271s. This matches the builder.
+- Harness `/tmp/h293d_r4/compare.txt`: 0 invented in every set, grid 5 flips (the honest M3-11, M3-35 and S293-06), recorded 16 (honest ref-code rows). This matches NEXT. The harness has none of the r4 shapes.
