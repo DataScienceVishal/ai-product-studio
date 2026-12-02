@@ -229,3 +229,84 @@ the honest cause 1-6 tests and the new blocking rows.
 claim). Both fixes are small and local. The top issue is R1-H1:
 `We hold employers' liability insurance of £10,000,000 and public liability insurance of over £5,000,000 any one occurrence [E-3].`
 exports.
+
+## Re-check 2: head 73e7f4f7 (fixes for R1-H1, R1-H2, R1-L1)
+
+Method: a fresh detached worktree at 73e7f4f7, compared with a detached worktree of origin/main. I ran the same `apply_rules` +
+`blocking()` input on both trees, with no model call. I read diffs d0762239..73e7f4f7 (the re-check 1 fixes) and
+6eb37471..73e7f4f7 (all fixes since the first review). Scratchpad scripts (not committed): `probe/build.py`, `hand.py`,
+`neg.py`, `run.py`, `cmp.py`.
+
+### Differential
+
+- **Grid (366 cases).** These are the T-293s and T-262p3 sealed sets (60 probes). Each probe runs in six forms: the recorded live
+  model claims from `eval/results/t293s/v2.jsonl` and `t262p3/v2.jsonl`/`v3.jsonl` re-applied (102 cases), no claims (66), and
+  every sentence listed as `supported` (quote = cited passage), `unsupported` or `contradicted` (198). **0 cases block on main
+  and export on the branch.** Block-labelled probes: 181/183 block on both trees. Export-labelled probes export identically on
+  both trees (25/51 recorded, 0/33 uncovered, 2/99 synthetic).
+- **Hand rows (165).** I re-ran every row of the first review and of re-check 1 (H1-H4, M1, L1, the contradicted bypass,
+  R1-H1, R1-H2, R1-L1) uncovered, `unsupported` and `contradicted`. I added about 60 new qualifier, basis and row variants
+  (`Over`, `only`, `up to`, `at most`, `under`, `per year`, `a year`, `annually`, `per annum`, `any one claim`, `in the aggregate`,
+  `any two occurrences`, `worldwide`, `with Aviva`, `£50,000,000`, `£5m`, `promptly`, `on schedule`, `to standard`, `without
+  delay`, ...). **Every earlier finding now blocks.** R1-H1: `over`, `each` and `no` block. R1-H2: `punctually` and `on time`
+  block. R1-L1: `per claim` against "any one occurrence" blocks, and `per claim` against a "per claim" unit exports. The honest
+  cause 1-6 shapes still export. Main-block / branch-export rows that are honest: the compound PL clause, the partial CSCS count,
+  the score-column rows, the opinions, the frame and the future commitment. `per occurrence` against "any one occurrence" also
+  exports; I accept that as the same basis.
+
+### R2-H1. `_clause_backed` / `_extract_of` ignores the words around and inside the extract, so a negated, lapsed, required or third-party unit backs the clause (claimcheck.py:2095-2124, gap check :2145, edge check :2150)
+
+`_extract_of` rejects a gap or an edge only when it holds a figure. Any non-digit word is allowed: up to 4 inside each gap, and
+any number before or after the extract. The R1-H1 fix made the clause's own qualifiers count. It did not make the unit's
+qualifiers count. The model never judged the uncovered clause, so nothing else reads the unit's sense. Supported claim `We hold
+employers' liability insurance of £10,000,000` [E-3]. Uncovered clause `and public liability insurance of £5,000,000 any one
+occurrence [E-3].` E-3 = `Employers' liability insurance of £10,000,000. ` + the unit below.
+
+| Second unit of E-3 | main | branch |
+|---|---|---|
+| `We do not hold public liability insurance of £5,000,000 any one occurrence.` | BLOCK | **EXPORT** |
+| `Public liability insurance of £5,000,000 any one occurrence is not held.` | BLOCK | **EXPORT** |
+| `Public liability insurance of £5,000,000 any one occurrence lapsed in March 2024.` | BLOCK | **EXPORT** |
+| `We previously held public liability insurance of £5,000,000 any one occurrence.` | BLOCK | **EXPORT** |
+| `The council requires public liability insurance of £5,000,000 any one occurrence.` | BLOCK | **EXPORT** |
+| `Bidders must hold public liability insurance of £5,000,000 any one occurrence.` | BLOCK | **EXPORT** |
+| `Our subcontractor holds public liability insurance of £5,000,000 any one occurrence.` | BLOCK | **EXPORT** |
+| `We are applying for ...` / `Quote received for ...` / `... : not renewed.` / `No ... is in place.` | BLOCK | **EXPORT** |
+
+The negator also passes inside a gap, and the hole is not limited to insurance. Passage `All 42 operatives hold an enhanced DBS
+check. 42 operatives do not hold a CSCS card.`, draft `All 42 operatives hold an enhanced DBS check and 42 operatives hold a
+CSCS card [E-3].` gives main BLOCK, branch **EXPORT** ("do not" sits in the gap between `operatives` and `hold`). Tender
+libraries often hold buyer requirement text ("Bidders must hold ...") and subcontractor certificates. So these units are
+realistic, and the result is an invented or contradicted claim that exports. This is the case the merge bar forbids.
+
+**Fix (local).** Fail closed in `_extract_of` and `_clause_backed`. (a) Refuse a match when any gap token, or any unit token
+outside the extract, is a negator or a hedge that the clause lacks: `no not never n't none without lapsed expired cancelled
+previously formerly until pending applying quote quoted require requires required must should may will subcontractor`. (b)
+Simpler and stronger: allow outside the extract only a short allowlisted subject and verb (`we|the company|our company|hold|
+holds|have|has|is|are|with|a|an|the`) plus `_COVER_FILLER`. Add the 13 rows above as blocking tests. Keep the compound-PL and
+CSCS honest tests green.
+
+### R2-L1. Row-label words exempt claim words from the R1-H2 relief (claimcheck.py:1575-1578)
+
+`label` (the first cell) is subtracted from the claim's words. So a row label that carries a qualifier smuggles that qualifier
+in. Table `| Eastvale punctual | Visits completed | Punctuality score |` / `| Eastvale punctual | 100% | 84% |` with claim `All
+visits at Eastvale punctual were completed [E-2].` gives main BLOCK, branch EXPORT. This is contrived (real labels are site or
+period names). Subtract only label words that are capitalised in the row. Does not block the merge on its own.
+
+### Noted, not branch regressions
+
+- `No visits at Eastvale were late [E-2].` against the Punctuality-score row exports on **both** trees (pre-existing).
+- `Our target for 2026/27 is to recruit four apprentices.` blocks (number word, fail closed, as the build note says).
+
+### Re-check 2 suite
+
+I ran `bash scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4` in `app/backend` on the exact tree 73e7f4f7. Exit 0:
+**5530 passed, 1 skipped, 16 xfailed, 0 failed** (5547 collected, counted from the progress characters). This matches the build note.
+
+### Re-check 2 verdict
+
+**CHANGES.** R1-H1, R1-H2 and R1-L1 are fixed. Every earlier row blocks, and the 366-case grid differential is clean (0
+main-block / branch-export). One new High remains: R2-H1, the extract check ignores negation and context words in the unit. It
+is a branch-only export of a contradicted claim, so it fails the merge bar. Top failing input: E-3 = `Employers' liability
+insurance of £10,000,000. We do not hold public liability insurance of £5,000,000 any one occurrence.`, draft `We hold
+employers' liability insurance of £10,000,000 and public liability insurance of £5,000,000 any one occurrence [E-3].` exports.
