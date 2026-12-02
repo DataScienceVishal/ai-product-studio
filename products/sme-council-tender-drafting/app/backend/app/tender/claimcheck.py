@@ -1085,7 +1085,7 @@ def _header_phrase(h: str, paren: bool = False) -> re.Pattern | None:
     if not words:
         return None
     return re.compile(r"\s+(?:of\s+(?:its\s+|the\s+)?)?" + r"\s".join(_header_word(w) for w in words) + r"(?![\w-])"
-                      + (r"\)?" if paren else "") + r"\s*(?:\.(?=\s|$)|$)", re.I)
+                      + (r"\)?" if paren else "") + r"\s*\.?\s*\Z", re.I)
 
 
 def _raw_after_ok(m: re.Match, raw: str, header: str, names: list[str], codes: list[str]) -> bool:
@@ -1097,7 +1097,7 @@ def _raw_after_ok(m: re.Match, raw: str, header: str, names: list[str], codes: l
     pct = r"\s*%" if m.group(3) else ""
     nm = "(?:" + "|".join(re.escape(n) for n in names) + ")"
     cd = "(?:" + "|".join(re.escape(c) for c in codes) + ")"
-    lead = re.compile(rf"(?:\A|[.;]\s+){nm}\s(?:\({cd}\)\s)?{_VERBS}\s\Z", re.I) if names and codes else None
+    lead = re.compile(rf"\A{nm}\s(?:\({cd}\)\s)?{_VERBS}\s\Z", re.I) if names and codes else None
     seen = False
     for x in re.finditer(rf"(?<![\w/.,-]){re.escape(m.group(2))}{pct}(?![\w%])", raw):
         if any(a <= x.start() < b for a, b in code_spans):
@@ -1128,7 +1128,7 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str], raw: str) -> bool:
              if any(re.search(rf"\b{re.escape(w)}\b", u) for u in units if "|" in u)}
     d = re.escape(m.group(2))
     pct = r"\s*%" if m.group(3) else ""
-    single = rf"\s*[-\u2212\u2013]?\s*{d}{pct}\s*"   # one figure only: no n/m cell
+    single = rf"\s*{d}{pct}\s*"   # one figure only, unsigned (T-293d re-check 9: no -, minus, en/em dash): no n/m cell
     ok = False
     for i, u in enumerate(units):
         if "|" not in u or not any(re.search(rf"(?<![\w/-]){re.escape(k)}(?![\w-])", u.casefold()) for k in keys):
@@ -1139,7 +1139,7 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str], raw: str) -> bool:
         if len(hcells) != len(cells):
             return False
         rowcodes = [c for c in codes if re.search(rf"(?<![\w/-]){re.escape(c.casefold())}(?![\w-])", u.casefold())]
-        rnames = [cells[0].strip()] + [cells[k].strip() for k, h in enumerate(hcells) if k and h.strip().casefold().startswith("contract")]
+        rnames = [cells[0].strip()] + [cells[k].strip() for k, h in enumerate(hcells) if k and re.fullmatch(r"contract(?: name)?", h.strip(), re.I)]
         rnames = [n for n in rnames if n and n.casefold() not in {c.casefold() for c in codes}]
         named = [k for k, h in enumerate(hcells) if h.strip() and _raw_after_ok(m, raw, h.strip(), rnames, rowcodes)]
         if len(named) != 1 or not re.fullmatch(single, cells[named[0]]) \

@@ -461,3 +461,31 @@ R7_BLOCK = [
 def test_recheck7_anchored_lead_blocks(claim, t):
     assert run(claim, t, t)
     assert _alone(claim, t, t)
+
+
+# ---- re-check 8 (reviews/T-293d-attack-r8.py): on the ref path the tail runs to the end of the claim, the cell is the bare unsigned
+# figure, the subject name is cells[0] or a header that is exactly "Contract" / "Contract name", the lead is anchored at \A only.
+_T8 = _tab('Vehicles', 'Staff', '12', '30')
+_OWN8 = _tab('Owned vehicles', 'Hired vehicles', '12', '30')
+R8_BLOCK = [
+    ('Eastvale (REF-0042) employs 30 staff.[E-2] Or more.', _T8),   # r8 29
+    ('Eastvale (REF-0042) employs 30 staff [E-2]. or more.', _T8),   # r8 30
+    ('Eastvale (REF-0042) employs 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '–30')),   # r8 67
+    ('Eastvale (REF-0042) employs 30 staff [E-2].', _tab('Vehicles', 'Staff', '12', '- 30')),   # r8 68
+    ('Acme Agency (REF-0042) employs 30 staff [E-2].', _tab('Contractor', 'Staff', 'Acme Agency', '30')),   # r8 71
+    ('Terminated (REF-0042) employs 30 staff [E-2].', _tab('Contract status', 'Staff', 'Terminated', '30')),   # r8 72
+    ('Acme (REF-0042) employs 30 staff [E-2].', _tab('Contracting partner', 'Staff', 'Acme', '30')),   # r8 73
+    ('Lost (REF-0042) runs 30 vehicles [E-2].', _tab('Contract outcome', 'Vehicles', 'Lost', '30')),   # r8 74
+    ('Formerly; Eastvale (REF-0042) employs 30 staff [E-2].', _T8),   # r8 75
+    ('In future; Eastvale (REF-0042) employs 30 staff [E-2].', _T8),   # r8 76
+    ('If it wins; Eastvale (REF-0042) employs 30 staff [E-2].', _T8),   # r8 77
+    ('Hypothetically; Eastvale (REF-0042) employs 30 staff [E-2].', _T8),   # r8 78
+    ('Not so; Eastvale (REF-0042) employs 30 staff [E-2].', _T8),   # r8 79
+    ('Until last year; Eastvale (REF-0042) runs 30 hired vehicles [E-2].', _OWN8),   # r8 81
+]
+
+
+@pytest.mark.parametrize("claim,t", R8_BLOCK)
+def test_recheck8_ref_path_fails_closed(claim, t):
+    assert run(claim, t, t)
+    assert _alone(claim, t, t)
