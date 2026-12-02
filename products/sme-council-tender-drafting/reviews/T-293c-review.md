@@ -466,3 +466,140 @@ These 10 block everywhere (fail closed):
 - `bash products/sme-council-tender-drafting/eval/harness_t293c/run.sh $SCRATCH/run2` (about 4 minutes; it prints the table above)
 - Recording run: `tests/test_tender_claimcheck*.py` under `-n 4`, 4627 passed and 16 xfailed. The lead runs the full suite
   separately.
+
+## Re-check 2 (branch head 9a1fa878, source 3850af50)
+
+Reviewer, 2026-12-02. Base for the differential: origin/main f58a624b. No model was called.
+
+**Verdict: CHANGES.** The bar is "0 invented rows that block on main may export on the branch". Every row from re-check 1
+now blocks, and the committed harness reproduces the builder's table exactly. Fresh rows still break the bar in two places:
+
+- 10 fresh act-slot rows export (H1).
+- 4 fresh FY rows export (H2).
+
+### Harness
+
+I ran `run.sh` from scratch, which recorded 5711 passed and 16 xfailed. Then I added this re-check's rows and re-ran
+`gen_cases` + `run_tree` + `compare` on the same recording. The new rows are committed:
+
+- `rows.json` `FRESH.recheck2_act_slot` (20 rows, invented)
+- `rows.json` `HONEST_R2` (26 rows I judged honest or harmless; `gen_cases.py` group `honest_r2`)
+- `slice2_cases.py` `r2_*` (7 attacks, 3 controls)
+
+| Set | Cases | main-block / branch-export | of which invented | main-export / branch-block |
+|---|---|---|---|---|
+| grid (T-293s, T-262p3, T-293t) | 708 | 3 (S293T-02, -08, -10, honest) | 0 | 0 |
+| recorded test inputs | 6548 | 26 (19 distinct, all honest by hand: HONEST lines, slice-2 honest FY/date rows) | 0 | 4 (the intended T-299 M1 wrong-year rows) |
+| export50, blocked50, invented9, old12 | 726 | 0 | 0 | 0 |
+| fresh, re-check 1 (129 rows) | 774 | 0 | 0 | 0 |
+| **fresh, re-check 2 act slot (20 rows)** | 120 | **40** | **40 (10 distinct rows)** | 0 |
+| honest (25) | 150 | 80 (19 rows) | 0 | 0 |
+| honest_r2 (26) | 156 | 100 | 0 | 0 |
+| **slice2 + r2 attacks/controls** | 72 | 18 | **8 (4 distinct rows)** | 0 |
+
+The first run, before I added rows, matched the build note: grid 3 flips, recorded 26 flips and 4 reverse flips, fresh 0 of
+774, slice2 4 flips (the 2 controls).
+
+### H1 (High). `_FF_SHAPES` lets a present-tense frame or a presupposition through the ACT slot (claimcheck.py:2482, 2492, 2485)
+
+The shape check fixed the subject: no third-party or second-person subject passes, and all the re-check 1 rows block. The
+problem is in the complement. ACT is a verb followed by any run of `_FF_OBJ` words, and two shapes in it carry facts:
+
+1. **"We are pleased/delighted/glad to support/own X" (frame :2492).** In tender English this says "we currently serve
+   you". It is the same incumbency fact as "We support your team.", which blocks. "We are happy to answer any question." is an
+   offer. "We are pleased to support your team." is a statement of fact. The frame cannot tell them apart, because
+   `support help own build meet` are all allowed after the present-tense `we are ADJ to`.
+2. **"our relationship" (`_FF_OBJ` has both `our` and `relationship`).** "build on our relationship with your team"
+   presupposes an existing relationship, which is incumbency again. The intent frame ("We would be glad to", "We hope to",
+   "We see the handover as a chance to") wraps it, so the present fact passes as an intention. The honest "We hope to build a
+   good relationship with your contract officer." has no `our` and does not presuppose one.
+
+Each of these 10 rows blocks on main in all 6 placements, and exports on the branch in p0, p2, p3 and p5:
+
+- "We are pleased to support your team."
+- "We are delighted to support your contract officer."
+- "We are glad to support your team."
+- "We are pleased to support your team with the plan."
+- "We are glad to own the relationship with your contract officer."
+- "We are pleased to own the handover for your team."
+- "We would be glad to build on our relationship with your team."
+- "We hope to build on our relationship with you."
+- "We see the handover as a chance to build on our relationship with your team."
+- "We are happy to talk about our relationship with your team."
+
+These still block, which is good:
+
+- the 3 rows the lead suggested ("keep our 100% record", "serve your 12 schools", "show our award")
+- "most/more of your team"
+- "with our own team"
+- "support our partner"
+- "as we do now"
+- "today"
+- "We believe our reporting is transparent."
+
+**Fix:** keep the shape approach and narrow the two slots. Do not add words.
+
+- (a) In the present-tense `we are ADJ to ACT` frame, allow only offer verbs (`share discuss explain talk listen answer
+  adjust`). Keep `support help own build meet` for the `would be / hope / aim / role will be to` frames only.
+- (b) Refuse `our relationship` (and `our` + any `_FF_OBJ` noun that names an existing tie: relationship, team, handover) after
+  `build on`, `about` or `own`. The simplest way is to drop `on` from `_FF_OBJ`, so "build on ..." never matches, and to
+  require `a`/`an` before `relationship`.
+- (c) Add the 10 rows as blocking tests in all 6 placements. "We are happy to support you." and the `HONEST_R2` offers may
+  keep exporting.
+
+### H2 (High). An FY in the quote's sentence is covered even when it labels something else (claimcheck.py:1874)
+
+Re-check 1's fix (a) is done: there is no fallback to other passages or sentences. Now `ok = key in scope_fys` asks only
+whether the quote's own sentence or row *mentions* that FY. It does not ask whether the FY is attached to the quoted figure.
+When the sentence holds one FY, `_fy_row_conflict` never runs. A wrong-year figure then exports with the FY label covered.
+This is the T-299 class.
+
+Each row below blocks on main and exports on the branch, for both `cited_ids` variants. The draft is `We hold ISO 9001
+[E-1].` + the sentence. The claim is the sentence minus its FY phrase, marked `supported`, with quote "completed 90.9% of
+scheduled visits".
+
+| Row | E-2 says | Draft says |
+|---|---|---|
+| r2_fy_compared_with | "Compared with 2025/26, when we completed 85% of visits, we completed 90.9% of scheduled visits." | "Over the 2025/26 financial year we completed 90.9% ..." (the passage's 2025/26 figure is 85%) |
+| r2_fy_last_year_in_fy_sentence | "In our 2025/26 plan we note that last year we completed 90.9% ..." | "In 2025/26 we completed 90.9% ..." |
+| r2_fy_before_restructure | "Before the 2025/26 restructure we completed 90.9% ..." | "In 2025/26 we completed 90.9% ..." |
+| r2_fy_target_semicolon_undated | "Our 2025/26 target is 95%; we completed 90.9% ..." | "In 2025/26 we completed 90.9% ..." |
+
+**Fix:** cover the FY only when it sits in the same unit as the quote. Split the scope sentence on `,`, `;`, `when`, `before`,
+`after`, `since`, `compared` and `last/previous/prior year`, and require the FY in the unit that holds the quote. Also refuse
+when that unit holds another figure, or a time-shift word (`last year`, `previous`, `prior`, `before`, `after`, `compared`,
+`since`, `ago`). The other fail-closed option is to require the quote string itself to contain the FY. Add the 4 rows as tests.
+
+What still works:
+
+- All re-check 1 H2 rows block.
+- `r2_date_other_item_other_sentence` and `r2_date_flat_other_row` block.
+- The date adjacency rule holds. The 3 `r2_ctl_*` controls flip to export, and I judged them honest: "valid, renewal due on
+  <same date>", "was valid until <same date>" and "Since 2025/26 we have completed 90.9%", the last one mild.
+
+### Medium / Low
+
+- **L1 (VOCAB_ONLY, the lead's item 3).** The 15 rows, for example "Your team values our work." and "We do the work for your
+  team.", are identical on main and the branch in every placement. They block in p0, p1, p2 and p4, and export in p3 and p5,
+  that is, in a draft with a supported cited sentence where the row is uncovered or listed as opinion. So this is not a flip.
+  It is, however, a real gap on main: in a realistic draft, a third-party satisfaction or incumbency claim exports through the
+  T-293b vocabulary route. "Our clients value our work." blocks everywhere, so the gap is the singular/`your team` form. Open
+  a follow-up task on the T-293b route (outside this branch).
+- **L2 (pre-existing, not a flip).** `r2_date_other_item_same_sentence` exports on main and on the branch. In it, E-2 is
+  "Our insurance is valid and our ISO 9001 certificate is valid to 3 September 2027." and the draft is "Our insurance is
+  valid to 3 September 2027." Add it to the follow-up with the builder's known limit (3).
+- **L3 (stale comment).** claimcheck.py:2473 still says "a CLOSED, fail-closed allowlist ... only if EVERY word is here". That
+  is no longer true, and the re-check 1 paragraph below it contradicts it. Replace it.
+- **L4 (carried over).** The re-check 1 follow-ups 1 to 4 (stale `opinion_cands`/`unc_ops` comments, the double
+  `_fact_free` call, `sys.path.insert` in the t293c2 tests, the import-time bare `assert`) are not mentioned in the build
+  note. Check them when fixing H1 and H2.
+- Code otherwise: the `_ff_shape` normalisation (`'d`, `I`, `contract officer`) is small and clear, and the shapes are
+  anchored `^...$`. The `_DATE_FILL` gap check is a sound, closed rule. The tests check behaviour (blocking in every
+  placement), not internals.
+
+### Commands
+
+- `bash products/sme-council-tender-drafting/eval/harness_t293c/run.sh $SCRATCH/r2a`: this tree's recording ran 5711 passed
+  and 16 xfailed.
+- With the new rows: `gen_cases.py eval app/backend $W/cases.jsonl $W/rec.jsonl`, then `run_tree.py` on both trees, then
+  `compare.py`. `run.sh` does all of this from scratch.

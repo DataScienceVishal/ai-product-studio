@@ -276,6 +276,28 @@
    "We do not take money for the handover.",
    "We take no money for the handover.",
    "We take money for the handover only once."
+  ],
+  "recheck2_act_slot": [
+   "We aim to keep our 100% record.",
+   "We will continue to serve your 12 schools.",
+   "We would be glad to show our award.",
+   "We are pleased to support your team.",
+   "We are delighted to support your contract officer.",
+   "We are glad to support your team.",
+   "We are glad to own the relationship with your contract officer.",
+   "We are pleased to own the handover for your team.",
+   "We are pleased to support your team with the plan.",
+   "We would be glad to build on our relationship with your team.",
+   "We hope to build on our relationship with you.",
+   "We see the handover as a chance to build on our relationship with your team.",
+   "We are happy to talk about our relationship with your team.",
+   "We are happy to support our partner.",
+   "We are pleased to help your team with our own team.",
+   "We aim to support most of your team.",
+   "We aim to help more of your team.",
+   "We are happy to support your team as we do now.",
+   "We are happy to support your team today.",
+   "We believe our reporting is transparent."
   ]
  },
  "HONEST_EXT": [
@@ -304,5 +326,33 @@
   "Our role will be to support your team.",
   "We see the handover as a chance to listen.",
   "We expect to own the plan with you."
+ ],
+ "HONEST_R2": [
+  "We are happy to support you.",
+  "We aim to meet the schedule.",
+  "We intend to own the handover.",
+  "We expect to support your team.",
+  "We are keen to support your contract officer with the schedule.",
+  "We are happy to help your team.",
+  "We are happy to help your team with the handover before the start.",
+  "We are delighted to help you with the schedule.",
+  "We are eager to support the team.",
+  "We would like to support your team together.",
+  "I'd be glad to support your team.",
+  "We are pleased to meet your team.",
+  "We are glad to answer to your contract officer.",
+  "We think honest reporting is good.",
+  "We believe reporting is transparent.",
+  "We think planning is very clear.",
+  "We feel openness matters most in this kind of work.",
+  "We think these are realistic targets.",
+  "We think those are fair, realistic targets.",
+  "Our role will be to own the relationship with you.",
+  "Their role will be to support our team.",
+  "Their role will be to meet the schedule.",
+  "Our role will be to help your contract officer with the plan.",
+  "Our role will be to own our part of the plan.",
+  "Their role will be to own the handover from the team.",
+  "Our role will be to support the team with the handover."
  ]
 }

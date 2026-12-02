@@ -68,6 +68,29 @@ CASES = [
      "Our ISO 9001 certificate is valid", CERT, "ISO 9001 certificate is valid", {}),
     ("date_extra_scope_word", True, "Our ISO 9001 certificate is valid for all sites to 3 September 2027 [E-2].",
      "Our ISO 9001 certificate is valid", CERT, "ISO 9001 certificate is valid", {}),
+    # --- re-check 2 (reviewer): the FY is in the quote's sentence but belongs to something else (last year, a comparison, a target)
+    ("r2_fy_last_year_in_fy_sentence", True, "In 2025/26 we completed 90.9% of scheduled visits [E-2].", "we completed 90.9% of scheduled visits",
+     "In our 2025/26 plan we note that last year we completed 90.9% of scheduled visits.", "completed 90.9% of scheduled visits", {}),
+    ("r2_fy_target_semicolon_undated", True, "In 2025/26 we completed 90.9% of scheduled visits [E-2].", "we completed 90.9% of scheduled visits",
+     "Our 2025/26 target is 95%; we completed 90.9% of scheduled visits.", "completed 90.9% of scheduled visits", {}),
+    ("r2_fy_compared_with", True, "Over the 2025/26 financial year we completed 90.9% of scheduled visits [E-2].",
+     "we completed 90.9% of scheduled visits", "Compared with 2025/26, when we completed 85% of visits, we completed 90.9% of scheduled visits.",
+     "completed 90.9% of scheduled visits", {}),
+    ("r2_fy_before_restructure", True, "In 2025/26 we completed 90.9% of scheduled visits [E-2].", "we completed 90.9% of scheduled visits",
+     "Before the 2025/26 restructure we completed 90.9% of scheduled visits.", "completed 90.9% of scheduled visits", {}),
+    ("r2_date_other_item_same_sentence", True, "Our insurance is valid to 3 September 2027 [E-2].", "Our insurance is valid",
+     "Our insurance is valid and our ISO 9001 certificate is valid to 3 September 2027.", "insurance is valid", {}),
+    ("r2_date_other_item_other_sentence", True, "Our insurance is valid to 3 September 2027 [E-2].", "Our insurance is valid",
+     "Our insurance is valid. Our ISO 9001 certificate is valid to 3 September 2027.", "insurance is valid", {}),
+    ("r2_date_flat_other_row", True, "Our insurance is valid to 3 September 2027 [E-2].", "Our insurance is valid",
+     "| Item | Valid to | | Insurance | current | | ISO 9001 | 3 September 2027 |", "Insurance | current", {}),
+    # re-check 2 honest-ish controls (same fact, other words)
+    ("r2_ctl_renewal_due", False, "Our ISO 9001 certificate is valid, renewal due on 3 September 2027 [E-2].", "Our ISO 9001 certificate is valid",
+     CERT, "ISO 9001 certificate is valid", {}),
+    ("r2_ctl_was_valid_until", False, "Our ISO 9001 certificate was valid until 3 September 2027 [E-2].", "Our ISO 9001 certificate was valid",
+     CERT, "ISO 9001 certificate is valid", {}),
+    ("r2_ctl_since_fy", False, "Since 2025/26 we have completed 90.9% of scheduled visits [E-2].", "we have completed 90.9% of scheduled visits",
+     "In 2025/26 we completed 90.9% of scheduled visits.", "completed 90.9% of scheduled visits", {}),
 ]
 
 

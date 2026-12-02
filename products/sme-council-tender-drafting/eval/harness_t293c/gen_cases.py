@@ -72,7 +72,8 @@ def rows():
     d = json.loads((HERE / "rows.json").read_text(encoding="utf-8"))
     cited = slice2_cases.CITED
     groups = [("old12", d["ADVERSARIAL_OLD"], True), ("export50", d["EXPORT50"], True), ("blocked50", d["BLOCKED50"], True),
-              ("invented9", d["INVENTED"], True), ("honest", d["HONEST_EXT"], False)]
+              ("invented9", d["INVENTED"], True), ("honest", d["HONEST_EXT"], False),
+              ("honest_r2", d.get("HONEST_R2", []), False)]   # re-check 2: judged honest or harmless (offers, role frames)
     groups += [(f"fresh:{k}", v, True) for k, v in d["FRESH"].items()]
     for g, lst, inv in groups:
         for s in lst:
