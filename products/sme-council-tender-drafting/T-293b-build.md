@@ -59,3 +59,9 @@ Two earlier full runs found regressions that were fixed: testimonial subjects (T
 
 ## Re-check 5 fixes
 - R5-H1: `_dash_like` refuses any unit or neighbour sentence holding a punctuation-only token (`-`, `/`, `|`, en/em dash) or n/a, tbc, tbd; a sentence-final "." is fine. Tests +8. Full suite exact tree: 5607 passed, 1 skipped, 16 xfailed, 0 failed.
+
+## Re-check 6 fixes
+- R6-H1: `_clause_backed` refuses the rule path when any cited text matches `\|\s*\|` (`_EMPTY_CELL`): an empty table cell was dropped by `_ROW_SPLIT` before `_dash_like` ran. Fail closed; the row path (`| Eastvale | 93.1% | 100% |`) is separate and still exports.
+- R6-L1: `_neighbour_qualifies` treats a wordless neighbour holding a figure the clause lacks (`£0.`, `0.`, `£0.00.`) as qualifying.
+- Tests +13 (12 blocking: 9 empty-cell forms, 3 bare-figure; 1 honest table row still exports). All 12 blocking tests fail without the fix.
+- Full suite exact final tree: 5620 passed, 1 skipped, 16 xfailed, 0 failed, exit 0 (one run showed the load-sensitive `test_code_scan_still_linear` timing test fail once; it passed on rerun).

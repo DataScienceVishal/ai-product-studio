@@ -1,6 +1,6 @@
 # NEXT: T-293b
 
-State: awaiting reviewer re-check 6 of the branch head (R2-R5 findings fixed) (p/sme-council-tender-drafting/T-293b). All six causes built, review H1-H4/M1/L1 and re-check 1 (R1-H1, R1-H2, R1-L1) fixed. Full suite 5607 passed, 1 skipped, 16 xfailed, 0 failed. Details: T-293b-build.md.
+State: awaiting reviewer re-check 7 of the branch head (R2-R6 findings fixed) (p/sme-council-tender-drafting/T-293b). All six causes built, review findings through R6-H1 fixed (empty table cells refuse the rule path; R6-L1 bare figure neighbour qualifies). Full suite 5620 passed, 1 skipped, 16 xfailed, 0 failed. Details: T-293b-build.md.
 
 Then:
 1. After reviewer PASS: merge to main (no invented claim that blocks on main may export on the branch).

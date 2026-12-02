@@ -362,3 +362,32 @@ def test_r5_dash_like_blocks(mark):
     for passage in (f"Employers' liability insurance of £10,000,000. {_PL.capitalize()}: {mark}",
                     f"Employers' liability insurance of £10,000,000. We hold {_PL}. Cover: {mark}"):
         assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})
+
+
+# ---- re-check 6 (R6-H1 empty cells, R6-L1 bare figure)
+_EL3 = "Employers' liability insurance of £10,000,000. "
+_PLC = "public liability insurance of £5,000,000 any one occurrence"
+
+
+@pytest.mark.parametrize("tail", [
+    f"Public liability insurance of £5,000,000 any one occurrence: | |",
+    f"Public liability insurance of £5,000,000 any one occurrence: ||",
+    f"Public liability insurance of £5,000,000 any one occurrence:\n| |",
+    f"We hold {_PLC} | |",
+    f"We hold {_PLC} ||",
+    f"Public liability insurance of £5,000,000 any one occurrence || ",
+    f"Public liability insurance of £5,000,000 any one occurrence ||.",
+    f"| |. We hold {_PLC}.",
+    f"||. We hold {_PLC}.",
+    f"£0. We hold {_PLC}.",
+    f"0. We hold {_PLC}.",
+    f"£0.00. We hold {_PLC}."])
+def test_r6_empty_cell_and_bare_figure_block(tail):
+    passage = _EL3 + tail
+    s = f"{EL} and {_PL} [E-3]."
+    assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: passage})
+
+
+def test_r6_honest_table_row_still_exports():
+    claim = "100% of scheduled shifts were completed at Eastvale [E-2]."
+    assert not blocks(CITED + " " + claim, [CL, item(claim, cited=[2], quote=ROW)], {1: P1, 2: TBL})

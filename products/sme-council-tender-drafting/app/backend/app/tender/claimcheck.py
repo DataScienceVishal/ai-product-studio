@@ -2092,6 +2092,9 @@ def _post_cite_tail(draft: str, a: int, b: int, toks: list[tuple[str, int, int]]
     return None
 
 
+_EMPTY_CELL = re.compile(r"\|\s*\|")
+
+
 def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[int]) -> bool:
     """T-293b: the uncovered clause of a cited sentence is itself backed by one sentence or row of a cited, available passage: that unit
     shares two content words with it and passes the figure, name, negation and added-purpose rules exactly as a supported claim
@@ -2102,6 +2105,8 @@ def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[
     if not clause or not pass_ids or any(n not in passages or n in outside_ids for n in ids):
         return False
     texts = [passages[n] for n in pass_ids]
+    if any(_EMPTY_CELL.search(t) for t in texts):
+        return False   # R6-H1: an empty table cell ("| |", "||") is a blank or nil value that _units would drop: fail closed
     evidence = " ".join(texts)
     # R1-H1: qualifier and negation words change what a figure means ("over \u00a35m", "each", "no cover"): never dropped as stop words
     ctoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", clause)) if (w not in _STOP or w.casefold() in _QUALIFIERS) and w != "\u00a3"]
@@ -2176,6 +2181,9 @@ def _neighbour_qualifies(unit: str, texts: list[str], clause: str = "") -> bool:
             for n in us[:i] + us[i + 1:]:   # R4-H1: every other unit of the passage
                 ws = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", n)}
                 cw = {w.casefold() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", clause)}
+                for frag in re.split(r"(?<=[.!?])\s+(?=[\u00a3\d])", n):   # R6-L1: a wordless figure ("\u00a30.", "0.") the clause lacks qualifies, fail closed
+                    if not re.search(r"[A-Za-z]", frag) and set(re.findall(r"\d+(?:\.\d+)?", frag.replace(",", ""))) - set(re.findall(r"\d+(?:\.\d+)?", clause.replace(",", ""))):
+                        return True
                 if not _PLAIN_CHARS.fullmatch(n) or _dash_like(n) or ws & (_BACKREF | _RISK_WORDS) or _NT.search(n) or ws - (_UNIT_ALLOW | _COVER_NOUNS | cw):   # allowlist: any other word may qualify
                     return True
     return False
