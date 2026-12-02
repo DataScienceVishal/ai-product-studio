@@ -24,7 +24,7 @@ def test_l3_phases_reuse_the_plans_and_worst_cases_of_the_l2_phases():
         assert (a.plan, a.worst_usd) == (b.plan, b.worst_usd) and b.results_stem == l2 and b.results_subdir == "L3"
     assert "L3E1" not in R.PHASES                                   # E1 is not re-run
     assert round(sum(p.worst_usd for p in R.PHASES.values() if p.group == "scored_l3"), 2) == 1.92
-    assert sum(p.worst_usd for p in R.PHASES.values() if p.group == "recording_l3") > 1.15 - 1e-9    # R1+R2 worst 1.60 > cap 1.15: R1 alone (1.20) fits
+    assert sum(p.worst_usd for p in R.PHASES.values() if p.group == "recording_l3") > 1.10 - 1e-9    # R1+R2 worst 1.60 > cap 1.10: R1 alone (1.20) fits
     assert R.GATED_PHASES == set(L3) and R.CLOSED_PHASES == {"E1", "E2", "E3", "E4", "R1", "R2"}
 
 
@@ -124,7 +124,7 @@ def test_l3_worst_cases_fit_their_groups_from_the_real_ledger():
     for g, cap in cfg.group_caps.items():
         assert ledger.spent(g) <= cap + 1e-9, g                                   # no group is over its cap
     assert ledger.spent() <= cfg.total_cap + 1e-9                                 # L3R1/L3R2 and T4 have run; nothing worst-case is pending
-    assert 0.20 <= cfg.group_caps["recording_l3"] == 1.15 and cfg.group_caps["tuning_v3"] == 0.45 and cfg.group_caps["tuning_v32"] == 0.25
+    assert 0.20 <= cfg.group_caps["recording_l3"] == 1.10 and cfg.group_caps["tuning_v3"] == 0.45 and cfg.group_caps["tuning_v32"] == 0.25
     assert cfg.group_caps["scored_l3"] == 0.70 and cfg.group_of("T7") == "tuning_v35" and cfg.group_of("T6") == "tuning_v34" and cfg.group_of("T4") == "tuning_v3" and cfg.group_of("T5") == "tuning_v32"
     assert abs(sum(cfg.group_caps.values()) - cfg.total_cap) < 1e-9
 
