@@ -1084,7 +1084,7 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
     single = rf"\s*[-\u2212\u2013]?\s*{d}{pct}\s*"   # one figure only: no n/m cell
     ok = False
     for i, u in enumerate(units):
-        if "|" not in u or not any(k in u.casefold() for k in keys):
+        if "|" not in u or not any(re.search(rf"(?<![\w/-]){re.escape(k)}(?![\w-])", u.casefold()) for k in keys):
             continue
         cells = _pcells(u)
         hu = _header_unit(i, units)

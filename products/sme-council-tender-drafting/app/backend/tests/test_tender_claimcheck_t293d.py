@@ -189,3 +189,9 @@ def test_recheck1_ref_rows_block(claim, quote, passage):
 def test_recheck1_ref_rows_honest(claim, quote, passage):
     assert not run(claim, quote, passage)
     assert not _alone(claim, quote, passage)
+
+
+def test_recheck1_code_is_matched_whole():
+    t = "| Contract | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 30 | 12 |\n| Northgate | REF-004 | 12 | 30 |"
+    assert run("Northgate (REF-004) runs 30 vehicles [E-2].", t, t)   # 30 is REF-0042's vehicles, not REF-004's
+    assert not run("Northgate (REF-004) runs 12 vehicles [E-2].", t, t)
