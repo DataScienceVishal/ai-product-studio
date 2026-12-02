@@ -392,10 +392,11 @@ def test_r6_h1_non_limit_gap_without_separator_is_not_handed_to_next_cover(passa
 
 
 def test_r6_h1_honest_cost_pl_claim_with_adverb_gap_is_recorded():
-    # honest cost of H1: the PL claim against the same messy source may fail closed; it must at least not crash
+    # honest cost of H1: the PL claim against the same messy source fails closed (adverb gap = ambiguous bind). Pinned at
+    # T-297 so a change in either direction is a visible decision.
     r = exported(_PL5, "public liability insurance",
                  "We hold public liability insurance approximately £5m, employers liability insurance.")
-    assert isinstance(r, bool)
+    assert r is False
 
 
 @pytest.mark.parametrize("passage", [
@@ -440,3 +441,39 @@ def test_r6_honest_cover_of_up_to_exports_with_full_quote():
 ])
 def test_r7_abbreviation_stop_and_bare_cover_list_do_not_bind_short_quote(passage):
     assert not exported(_EL5, "employers liability insurance", passage)
+
+
+# ---- T-297 F1: `fwd_any` must only widen the strict (source filler) side, never the conflict side ----
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance of £10m, motor fleet insurance of £5m.",
+    "We hold public liability £10m, motor fleet £5m, cyber £2m.",
+])
+def test_r8_f1_cover_swap_with_whole_passage_quote_blocks(passage):
+    assert not exported("We have motor fleet insurance with a limit of indemnity of £10m [E-1].", passage, passage)
+
+
+# ---- T-297 F2: after "(", "[", "-", "\u2013" only a limit qualifier, a closing bracket or a further figure licenses the filler drop ----
+_PL5_F2 = "We have public liability insurance with a limit of indemnity of \u00a35m [E-1]."
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance of \u00a35m (excess).",
+    "We hold public liability insurance at \u00a35m - in reserve.",
+    "We hold public liability insurance up to \u00a35m [deductible].",
+    "We hold public liability insurance at \u00a35m \u2013 in reserve.",
+    "We hold public liability insurance of \u00a35m (in reserve).",
+])
+def test_r8_f2_punctuation_then_non_qualifier_blocks(passage):
+    assert not exported(_PL5_F2, "public liability insurance", passage)
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance of \u00a35m (any one claim).",
+    "We hold public liability insurance of \u00a35m (excess \u00a3250).",
+    "We hold public liability insurance of \u00a35m (2024).",
+    "We hold public liability insurance of \u00a35m (per occurrence).",
+    "We hold public liability insurance of \u00a35m - each and every claim.",
+    "We hold public liability insurance of \u00a35m (aggregate).",
+])
+def test_r8_f2_honest_group_d_still_exports(passage):
+    assert exported(_PL5_F2, "public liability insurance", passage)

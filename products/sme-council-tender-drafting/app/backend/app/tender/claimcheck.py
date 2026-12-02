@@ -575,9 +575,13 @@ _CONN = (r"(?:(?:is|was|are)\s+)?(?:of\s+up\s+to|up\s+to|of|at|limited\s+to|wort
 # the cover span ends before the product word, so the gap may start with "insurance" / "cover" / "policy" ("insurance cover of up to")
 _STRICT_GAP = re.compile(r"(?i)(?:(?:insurance|policy|cover(?:age)?)(?:\s+(?:insurance|policy|cover(?:age)?))*\s*)?"
                          r"(?:|" + _CONN + "|" + _LIM_NP + ")")
-_STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]\-\u2013\u2014(\[]|\band\b|\bor\b|\bplus\b|&|per\s+(?:claim|occurrence|event)\b|"
-                           r"(?:for\s+)?(?:each|every|any\s+one)\s+(?:and\s+every\s+)?(?:claim|occurrence|event)\b|"
-                           r"in\s+(?:the\s+)?aggregate\b|aggregate\b|limit\b|of\s+indemnity\b|cover\b|coverage\b)")
+# T-297 F2: the words right after the figure. A limit qualifier may follow directly; an opening bracket or dash licenses only a
+# qualifier, a closing bracket or a further figure ("(any one claim)", "(excess £250)", "(2024)" are honest; "(excess)", "- in reserve",
+# "[deductible]" are not). "," stays as before (borderline).
+_QUAL = (r"per\s+(?:claim|occurrence|event)\b|(?:for\s+)?(?:each|every|any\s+one)\s+(?:and\s+every\s+)?(?:claim|occurrence|event)\b|"
+         r"in\s+(?:the\s+)?aggregate\b|aggregate\b|limit\b|of\s+indemnity\b|cover\b|coverage\b")
+_STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]]|\band\b|\bor\b|\bplus\b|&|" + _QUAL +
+                           r"|[\-\u2013\u2014(\[]\s*(?:[)\]]|(?:\w+\s+)?[\u00a3$\u20ac]?\d|" + _QUAL + r"))")
 
 
 def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str] | None:
@@ -621,7 +625,8 @@ def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str]
             if not _STRICT_GAP.fullmatch(g) or not _STRICT_AFTER.match(text, fend):
                 return None
     if back is not None:
-        return back if fwd_any is None or fwd_any[2] == back else None
+        o = fwd_any if strict else fwd   # T-297 F1: the unguarded forward cover only licenses on the strict side
+        return back if o is None or o[2] == back else None
     return fwd[2] if fwd else None
 
 
