@@ -43,3 +43,15 @@ and invented cover figure blocks. Three T-291 tests that encoded the superseded 
   (the T-244 shared-noun limit; not widened by this change beyond what 4 words add).
 - A bare "24/25" without FY or a 4-digit year is still read as a count, not a year.
 - Not measured on a sealed set: needs a NEW sealed draft set and paid calls (T-293 scoring, T-229).
+
+## run 6d47 fixes
+
+Merged origin/main (one conflict, claimcheck.py `_missing_in_context`). Resolution: took main's T-294 cover-filler (`_cover_bound`) and dropped the branch's k=4 pound-figure window, so H2 is closed by main's fail-closed approach. After the merge main's later `_fy_ok` (T-294, `_FY_TOKEN`) silently shadowed the branch's `_fy_ok` (T-293, `_FY`); the branch helper is renamed `_fy293_ok`.
+
+- H1: `_conflicts` uses `_blank_fy_for(quote, span)`: the quote's FY is blanked only when the claim has no FY or its FYs include the quote's. Five H1 rows are blocking tests, plus an honest same-FY row.
+- H2: closed by main's cover filler (k=4 reverted). The four H2 rows are blocking tests; two honest cover rows pass.
+- H3: new `_content_beside_marker`: a marker-only claim is dropped only when the sentence, with markers and other claims' spans blanked, holds no content. Five H3 rows block, with and without the model listing the marker; marker alone / after a covered claim is still dropped.
+- M1: `c.kind == "opinion"` restored on the opinion route. T-291 test now uses a pure-opinion sentence with kind=factual (blocks); new t293 test `test_m1_kind_factual_never_becomes_opinion`.
+- L2: `_marker_only` allows only whitespace, bullets and `.,;:!?()-` en/em dash outside the marker; tests added.
+- Side effect: three strict xfails in test_tender_claimcheck_t294.py (FY spelling variants of honest counts) now pass because the branch's FY canon is in `_no_phrases`; xfail marks removed from those three. The invented-count FY xfails (M2) stay.
+- Tests: full suite 5413 passed, 1 skipped, 16 xfailed, 0 failed.
