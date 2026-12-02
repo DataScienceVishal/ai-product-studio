@@ -1,3 +1,0 @@
-kind=desk
-started=2026-11-25T14:57:47Z
-session=cse_01LStgwXyiXBakkwheSppHdd
