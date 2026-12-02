@@ -621,7 +621,8 @@ def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str]
             if not _STRICT_GAP.fullmatch(g) or not _STRICT_AFTER.match(text, fend):
                 return None
     if back is not None:
-        return back if fwd_any is None or fwd_any[2] == back else None
+        o = fwd_any if strict else fwd   # T-297 F1: the unguarded forward cover only licenses on the strict side
+        return back if o is None or o[2] == back else None
     return fwd[2] if fwd else None
 
 
