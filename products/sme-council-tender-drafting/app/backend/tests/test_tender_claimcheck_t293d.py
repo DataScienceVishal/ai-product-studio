@@ -159,7 +159,13 @@ def test_column_fit_unit():
 # code's own row, in the one column its own noun names, cells by position. Rows from reviews/T-293d-attack-r1.py (invented).
 M4 = "| Contract | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |\n| Northgate | REF-0099 | 30 | 12 |"
 M4_FLAT = "| Contract | Ref | Vehicles | Staff | | --- | --- | --- | --- | | Eastvale | REF-0042 | 12 | 30 | | Northgate | REF-0099 | 30 | 12 |"
+TOT = "| Contract | Ref | Vehicles | Total staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |"
+OWN = "| Contract | Ref | Owned vehicles | Hired vehicles |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |"
 R1_BLOCK = [
+    # re-check 2 C3: a modifier or another claim word must not select the column
+    ("Eastvale (REF-0042) runs vehicles, 30 in total [E-2].", TOT, TOT),
+    ("Eastvale (REF-0042) runs 30 hired staff [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) has 12 hired vehicles [E-2].", OWN, OWN),
     ("Eastvale (REF-0042) runs 30 vehicles [E-2].", M4, M4),
     ("Eastvale (REF-0042) runs 30 vehicles [E-2].", M4_FLAT, M4_FLAT),
     ("Eastvale (REF-0042) employs 12 staff [E-2].", M4, M4),
@@ -172,6 +178,9 @@ R1_BLOCK = [
      "| # | Contract | Vehicles | Staff |\n| --- | --- | --- | --- |\n| 1 | Eastvale REF-0042 | 30 | |"),
 ]
 R1_HONEST = [
+    ("Eastvale (REF-0042) has 30 hired vehicles [E-2].", OWN, OWN),   # two columns hold "vehicles": the one with more claim words
+    ("Eastvale (REF-0042) has 12 owned vehicles [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) employs 30 total staff [E-2].", TOT, TOT),
     ("Eastvale (REF-0042) runs 12 vehicles [E-2].", M4, M4),
     ("Eastvale (REF-0042) runs 12 vehicles [E-2].", M4_FLAT, M4_FLAT),
     ("Northgate (REF-0099) runs 30 vehicles [E-2].", M4, M4),

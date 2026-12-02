@@ -1064,16 +1064,50 @@ def _pcells(u: str) -> list[str]:
     return parts
 
 
+def _head_noun(m: re.Match) -> str | None:
+    """The head noun of a figure: the last word of the noun phrase right after it (leading stop words skipped, "30 hired staff" is
+    staff, "30 in total" is total), else the last content word before it ("vehicles: 30", "vehicles at Eastvale total 30")."""
+    s = m.string
+    sc = _scale_at(m, s)
+    end = sc.end() if sc else m.end()
+    sep = r"(?:\[|\||[.;:!?](?:\s|$)|\d)"
+    after = re.split(sep, s[end:], maxsplit=1)[0]
+    ws = [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", after)]
+    run: list[str] = []
+    for w in ws:
+        if w in _STOP_STEMS:
+            if run:
+                break
+            continue
+        run.append(w)
+    if run:
+        # "12 vehicles and employs 30 staff" (the "and" is blanked in the claim): when another figure follows at once, the run's last
+        # word is that figure's verb or label, not this figure's noun
+        if len(run) > 1 and re.match(r"\d", s[end + len(after):end + len(after) + 1]):
+            run = run[:-1]
+        return run[-1]
+    before = re.split(sep, s[:m.start()])[-1]
+    ws = [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", before)]
+    ws = [w for w in ws if w not in _STOP_STEMS]
+    return ws[-1] if ws else None
+
+
 def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
     """T-293d re-check 1 (fail closed): a bare-cell figure of a claim that also names a reference code is backed only when every
     table row holding that code has the figure in the one column whose header the figure's own noun names (the words after the
     figure; the words before it only when none follow), with a header (as in `_header_cells`, untrimmed) of exactly the row's width
     and cells by position. Rows of other codes, a header the noun does not name or names twice, or a shifted row: not backed."""
     s = m.string
-    cl, cr, _ = _near_words(s, m)
+    cl, cr, cut = _near_words(s, m)
     cs = {w for w in cr if w not in _STOP_STEMS} or {w for w in cl if w not in _STOP_STEMS}
-    if not cs or "|" not in tables or not codes:
+    head = _head_noun(m)
+    if not cs or not head or "|" not in tables or not codes:
         return False
+    # words before a figure that follows another figure belong to that earlier figure ("12 vehicles employs 30 staff")
+    spans = [x.span() for k in codes for x in re.finditer(re.escape(k), s)]   # a digit inside a ref code is not an earlier figure
+    prev = [x for x in _NUM.finditer(s, 0, m.start()) if not any(a <= x.start() < b for a, b in spans)]
+    cut = cut and bool(prev)
+    others = {w for w in (cr if cut else cl | cr) if w not in _STOP_STEMS} - {head}   # modifiers and other nouns of the claim beside the figure
     units = _table_units(tables)
     keys = {c.casefold() for c in codes}
     # a name of the claim ("Eastvale") that a row of the tables holds must be in the code's row too (no other contract's code)
@@ -1091,7 +1125,15 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
         hcells = _pcells(hu) if hu else []
         if len(hcells) != len(cells):
             return False
-        named = [k for k, h in enumerate(hcells) if {_stem(w) for w in match_tokens(h)} & cs]
+        hst = [{_stem(w) for w in match_tokens(h)} for h in hcells]
+        # the figure's head noun must be in the column header (a modifier alone, "hired staff" vs "Hired vehicles", never picks one);
+        # when several headers hold it the one sharing most claim words wins, a tie is not backed
+        cand = [k for k, h in enumerate(hst) if head in h]
+        best = max((len(hst[k] & cs) for k in cand), default=0)
+        named = [k for k in cand if len(hst[k] & cs) == best]
+        # fail closed: another claim word naming a different column ("vehicles, 30 in total" under Vehicles | Total staff)
+        if len(named) == 1 and any(h & others for k, h in enumerate(hst) if k != named[0]):
+            return False
         if len(named) != 1 or not re.fullmatch(single, cells[named[0]]) \
                 or any(not re.search(rf"\b{re.escape(n)}\b", u.casefold()) for n in names):
             return False
