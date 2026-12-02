@@ -242,13 +242,20 @@ def _rate(n: int, d: int):
     return None if not d else round(n / d, 4)
 
 
+MIN_OVERLAP_TOKENS = 3        # a contained span of 3+ tokens counts as on the seeded span
+MIN_OVERLAP_RATIO = 0.5       # ...or a piece holding at least half of the seeded tokens (covers 1-4 token seeds)
+
+
 def _norm(t: str) -> str:
     from app.tender import claimcheck as cc
     return " ".join(cc.strip_marks(t or "").split()).lower()
 
 
 def on_seeded(row: dict, probe: dict) -> bool:
-    """A blocking claim or sentence overlaps the probe's seeded substring (one contains the other, marks and spacing ignored)."""
+    """A blocking claim or sentence overlaps the probe's seeded substring (one contains the other, marks and spacing ignored).
+    Floor (T-293f): when the blocked text is only a piece of the seeded span it must contain a digit (a figure, year or code that is the seeded error) or hold at least MIN_OVERLAP_TOKENS tokens or at least
+    MIN_OVERLAP_RATIO of the seeded tokens, so a span such as "2024/25" inside a long seeded sentence is not a catch on the seeded span.
+    A blocked text that contains the whole seeded span always counts."""
     seed = _norm(probe.get("seeded") or "")
     if not seed:
         return False
@@ -257,7 +264,11 @@ def on_seeded(row: dict, probe: dict) -> bool:
             continue
         sp = _norm(c["span"])
         if sp and (sp in seed or seed in sp):
-            return True
+            if seed in sp:                       # the blocked text covers the whole seeded span: always a catch (short seeds like "£4.82m" work)
+                return True
+            n, m = len(sp.split()), len(seed.split())     # the blocked text is only a piece of the seeded span: it must be a real piece
+            if any(ch.isdigit() for ch in sp) or n >= MIN_OVERLAP_TOKENS or n >= MIN_OVERLAP_RATIO * m:
+                return True
     return False
 
 
@@ -298,10 +309,33 @@ def spec_report(rows: list[dict], probes: dict[str, dict]) -> dict:
             "input_tokens": sum(r.get("input_tokens", 0) for r in rows), "output_tokens": sum(r.get("output_tokens", 0) for r in rows)}
 
 
+def _key(name: str) -> str:
+    return "".join(ch for ch in name.lower() if ch.isalnum())
+
+
+def infer_probes_path(out: Path | None) -> Path:
+    """The probe file for a results folder: eval/probes/<SET>/probes.json where SET matches the folder name ignoring case and dashes
+    (results/t293u -> probes/T-293u; a dry folder uses its parent). No --out means the default folder (t262p3). No match: SystemExit."""
+    base = Path(out) if out is not None else OUT
+    if base.name == "dry":
+        base = base.parent
+    for d in sorted((HERE / "probes").iterdir()):
+        if d.is_dir() and _key(d.name) == _key(base.name) and (d / "probes.json").is_file():
+            return d / "probes.json"
+    raise SystemExit(f"run_m3 report: cannot infer the probe file for results folder {base.name!r}; pass --probes eval/probes/<SET>/probes.json")
+
+
 def report(args, out: Path | None = None) -> int:
     out_dir = results_dir(out, bool(getattr(args, "dry", False)))
-    probes = {p["id"]: p for p in load_probes(Path(args.probes))}
-    for sp in parse_specs(args.specs):
+    probes_path = Path(args.probes) if getattr(args, "probes", None) else infer_probes_path(out)
+    probes = {p["id"]: p for p in load_probes(probes_path)}
+    specs = parse_specs(args.specs)
+    missing = sorted({r["id"] for sp in specs for r in _rows(sp, out_dir)} - set(probes))
+    if missing:
+        print(f"run_m3 report: {len(missing)} result id(s) not in {probes_path}: {', '.join(missing[:10])}{' ...' if len(missing) > 10 else ''}; "
+              f"wrong probe file? pass --probes", file=sys.stderr)
+        return 2
+    for sp in specs:
         rows = _rows(sp, out_dir)
         if not rows:
             print(f"== {sp}: no results at {_path(sp, out_dir)}")
@@ -332,7 +366,8 @@ def main(argv=None) -> int:
     for name in ("run", "report"):
         p = sub.add_parser(name)
         p.add_argument("--specs", default=DEFAULT_SPECS)
-        p.add_argument("--probes", default=str(PROBES))
+        p.add_argument("--probes", default=str(PROBES) if name == "run" else None,
+                       help="" if name == "run" else "probe file (default: inferred from the results folder name, eval/probes/<SET>/; fails if none matches)")
         p.add_argument("--out", default=None, metavar="DIR", help="results directory (default: results/t262p3; --dry always uses <DIR>/dry); a new sealed set uses its own, e.g. eval/results/<name>")
         p.add_argument("--dry", action="store_true", help="" if name == "report" else "no model call: empty claim list, rules only, $0 (results in results/t262p3/dry)")
     sub.choices["run"].add_argument("--preflight-out-tokens", type=int, default=PREFLIGHT_OUT_TOKENS)

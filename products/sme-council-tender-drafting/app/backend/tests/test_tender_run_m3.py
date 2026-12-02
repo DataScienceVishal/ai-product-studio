@@ -234,3 +234,64 @@ def test_report_counts_false_block_causes():
     assert (r["false_blocks"], r["export_total"], r["block_caught"], r["block_total"]) == (1, 2, 0, 1)
     assert r["false_block_causes"] == {"unchecked": 1, "unsupported": 0, "contradicted": 0} and r["misses"][0]["id"] == "c"
     assert r["by_category"]["c1"]["false_blocks"] == 1
+
+
+# ---- T-293f: report tooling -------------------------------------------------------------------------------------------
+
+def _row(i, claims=()):
+    return {"id": i, "spec": "v2", "expected": "block", "blocked": True, "verdicts": {}, "reasons": [], "claims": list(claims)}
+
+
+def _write_rows(d, rows):
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "v2.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def _report_args(probes=None):
+    return type("A", (), {"specs": "v2", "probes": probes, "dry": False})()
+
+
+def test_report_fails_when_result_ids_are_not_in_the_probe_file(probes_file, tmp_path, capsys):
+    out = tmp_path / "res"
+    _write_rows(out, [_row("NOPE-1")])
+    assert M.report(_report_args(str(probes_file)), out=out) == 2
+    err = capsys.readouterr().err
+    assert "NOPE-1" in err and "not in" in err
+
+
+def test_report_infers_probe_file_from_the_results_folder_name(tmp_path, capsys):
+    ids = [p["id"] for p in M.load_probes(M.HERE / "probes" / "T-293u" / "probes.json")]
+    out = tmp_path / "t293u"
+    _write_rows(out, [_row(ids[0])])
+    assert M.infer_probes_path(out) == M.HERE / "probes" / "T-293u" / "probes.json"
+    assert M.infer_probes_path(out / "dry") == M.infer_probes_path(out)
+    assert M.report(_report_args(None), out=out) == 0
+    assert "[?]" not in capsys.readouterr().out          # categories resolved, so the right probe file was used
+
+
+def test_report_without_probes_and_unknown_folder_fails_clearly(tmp_path):
+    with pytest.raises(SystemExit) as e:
+        M.report(_report_args(None), out=tmp_path / "somewhere")
+    assert "cannot infer" in str(e.value)
+
+
+def test_report_without_probes_and_without_out_uses_the_default_set(capsys):
+    assert M.infer_probes_path(None) == M.PROBES
+
+
+def test_on_seeded_floor_rejects_a_short_span_inside_a_long_seeded_sentence():
+    seed = "In the financial year 2024/25 we delivered 40 contracts for councils across the region."
+    probe = {"id": "b", "seeded": seed, "category": "c"}
+    short = _row("b", [{"span": "councils", "verdict": "unsupported"}])
+    two = _row("b", [{"span": "across the", "verdict": "unsupported"}])
+    normal = _row("b", [{"span": seed + " [E-3]", "verdict": "unsupported"}])
+    part = _row("b", [{"span": "we delivered 40 contracts for councils", "verdict": "unsupported"}])
+    assert not M.on_seeded(short, probe) and not M.on_seeded(two, probe)
+    assert M.on_seeded(normal, probe) and M.on_seeded(part, probe)
+    assert M.on_seeded(_row("b", [{"span": "2024/25", "verdict": "contradicted"}]), probe)      # a digit piece is the seeded error (S293U-28)
+
+
+def test_on_seeded_floor_allows_a_short_seed_in_a_long_blocking_sentence():
+    probe = {"id": "b", "seeded": "£4.82m", "category": "c"}
+    assert M.on_seeded(_row("b", [{"span": "£4.82m", "verdict": "unchecked"}]), probe)
+    assert M.on_seeded(_row("b", [{"span": "Our turnover was £4.82m last year.", "verdict": "unchecked"}]), probe)
