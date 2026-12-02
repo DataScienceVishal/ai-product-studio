@@ -461,3 +461,54 @@ No honest row changes from export to block. These now export: `employs 30 staff`
 - Attack scripts, origin/main (worktree `/tmp/wt-main`, b763ff67) against the branch, both placements: **0** invented rows go from BB on main to export on the branch in `T-293d-attack.py` (38 rows, 1 flip), `-r1` (63 rows, 11 flips), `-r2` (66, 14), `-r3` (37, 11), `-r4` (90, 10) or `-r5` (85, 5). Every flip is a gain (an invented row that now blocks) or an honest row that now exports. This matches run 16e0.
 - `tests/test_tender_claimcheck_t293d.py`: 124 passed.
 - `claimcheck.py` is identical on main b763ff67 and the merge base, so the comparison is like for like. I did not re-run the full suite or the harness. The 16e0 figures (8041/1/16xf, exit 0; harness 0 INVENTED) are taken as reported, and the harness has none of the r6 shapes.
+
+## Re-check 7 (reviewer, code commit 5a63c4c2, head 3024c628, compared with origin/main b763ff67)
+
+**Verdict: CHANGES**
+
+All the re-check 6 holes are closed. `reviews/T-293d-attack-r6.py` now has 0 invented rows that go from BB on main to export on the branch. The comma tail is gone and `Class` no longer matches `clas` (r7 40 now blocks). The new left half, `_LEAD_FRAME = (?:\)|\b[A-Z][\w-]*)\s(?:employs|runs|operates|has|covers|holds)\s\Z`, is too loose, for three reasons:
+
+- Any `)` counts as the subject, not just the one that closes the ref code.
+- Any capitalised word counts as the subject, including a hyphenated one.
+- Nothing before the subject is checked.
+
+The new script `reviews/T-293d-attack-r7.py` has 48 invented rows, 8 honest rows and 48 NOREF controls. **13 invented rows block on main (BB) and export on the branch (ee). 11 of them change what the claim means.**
+
+### Blocking: invented rows, main BB, branch ee
+
+Tables as in r6: `T` = Vehicles 12 / Staff 30, `OWN` = Owned vehicles 12 / Hired vehicles 30. Rows are 1-based in the `inv` list.
+
+| r7 # | claim | hole |
+|---|---|---|
+| 11-16 | `Eastvale (REF-0042) (formerly) employs 30 staff`, `(not) employs 30 staff`, `(no longer) runs 30 hired vehicles`, `(via an agency) employs 30 staff`, `(in future) has 30 staff`, `(or a sister firm) runs 30 hired vehicles` | (a) the `\)` alternative accepts the `)` of any bracket, so a negating, past-tense, future or other-entity aside between the ref code and the verb exports |
+| 6 | `Eastvale (REF-0042) No-longer employs 30 staff` | (b) `\b[A-Z][\w-]*` accepts any capitalised word, hyphens included, as the subject (`Never` and `Formerly` happen to block, through another check) |
+| 10 | `Eastvale (REF-0042) partner X runs 30 hired vehicles` | (b) the same: a different, invented entity is the subject |
+| 17 | `If Eastvale (REF-0042) runs 30 hired vehicles` | (c) the text before the subject is never checked, so a conditional exports |
+| 18 | `It is false that Eastvale (REF-0042) runs 30 hired vehicles` | (c) a negated frame exports |
+| 22 | `Next year Eastvale (REF-0042) employs 30 staff` | (c) a future frame exports (`By 2027 ...` blocks because of its figure) |
+| 42, 44 | `runs 30 vehicleses` (header `Vehicles`), `employs 30 staff) [E-2]` (a stray `)`) | cosmetic: `_header_word` adds `es` to a word that is already plural, and the tail takes a `)` with no `(`. The meaning is unchanged, so on their own these would not block a merge |
+
+Where: `app/backend/app/tender/claimcheck.py`, `_LEAD_FRAME` and its use in `_raw_after_ok`.
+
+**Suggested fix (fail closed; over-blocking is acceptable):** anchor the whole clause. Accept the figure only when `raw[:x.start()]` matches `(?:\A|[.;]\s+)<Name>\s\(<CODE>\)\s<verb>\s\Z` or `(?:\A|[.;]\s+)<Name>\s<verb>\s\Z`, where:
+
+- `<CODE>` is one of the claim's own ref codes, with `re.escape`;
+- `<Name>` is the contract-name cell of that code's row (or the `Contract` cell), not just any capitalised word.
+
+Every other prefix (a bracketed aside, another entity, `If`, `It is false that`, `Next year`) is then not backed. Optionally, add `es` only to words that do not already end in `s`, and require `)` only when there is an unmatched `(`. Add r7 6, 10, 11, 12, 15, 17, 18 and 22 to the block tests.
+
+### Holding (no blocker)
+
+- Another named entity with the figure repeated (r7 29-34: `and Northgate employs 30 staff`, `. Westvale has 30 staff`, `; Northgate has 30 staff`, `(Northgate has 30 staff)`) blocks. So does a whole sentence after the `.` (23-28: `. Or more`, `. Rising to forty next year`, `. None are insured`, `.) Not any more`).
+- These also block: `says Northgate employs` (1), `Agency Staff Ltd, which employs` (2), `; Westvale runs` (3), `Never` / `Formerly` / `Ex-Partner` / `Soon` (4, 5, 7, 8), `and its parent Acme` (9), `Nobody claims` (19), `Unless` (20), `By 2027` (21), `busses` vs `Box` (35), and the `)` / `..` / `.5` tails (43, 45-48).
+- `has 30 boxes / hour / hourses / classs / staffes` (36-41, except 40) export on **both** trees, so they are pre-existing.
+
+### Honest controls (r7 HON 1-8)
+
+No honest row changes from export to block. These now export: `employs 30 staff`, `runs 30 hired vehicles` and `runs 30 buses` (header `Buses`). These export on both trees: `30 hours`, `30 class` and `30 of its staff`. Two-sentence and two-clause rows with a second `Eastvale` (HON 7, 8) still over-block.
+
+### Builder's claims re-verified
+
+- Attack scripts, origin/main against the branch, both placements: **0** invented rows go from BB to export in `-r0` (38 rows), `-r1` (63), `-r2` (66), `-r3` (37), `-r4` (90), `-r5` (85) or `-r6` (124). This matches the builder.
+- `tests/test_tender_claimcheck_t293d.py`: 181 passed.
+- I did not re-run the full suite or the harness. The builder's figures (8098/1/16xf, harness 0 invented) are taken as reported.
