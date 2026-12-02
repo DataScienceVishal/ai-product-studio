@@ -32,11 +32,19 @@ TABLE = "| FY | Completion |\n| 2025/26 | 93.1% |\n| 2024/25 | 90.9% |"
 INLINE = "Completion: 2025/26 93.1%; 2024/25 90.9%."
 
 
-# ---- FY labels: honest, three placement styles (whole sentence claimed, FY outside the span, quote without the FY)
+# ---- FY labels. T-293c2 re-check 2 (H2, fail closed): an FY outside the claim span is covered only when the FY is written inside the claim's
+# own QUOTE. An FY that is merely in the quote's sentence may label another figure, so that case blocks (honest cost, accepted).
+VQ_FY = "we completed 90.9% of scheduled visits"
 @pytest.mark.parametrize("fy", ["2025/26", "2025/2026", "FY2025/26", "2025-26", "FY 2025/26"])
-def test_fy_outside_span_honest(fy):
+def test_fy_outside_span_quote_has_fy_honest(fy):
     s = f"Over the {fy} financial year we completed 90.9% of scheduled visits [E-2]."
-    assert not blocks(s, "we completed 90.9% of scheduled visits", VISITS, VQ)
+    assert not blocks(s, "we completed 90.9% of scheduled visits", VISITS, "Over the 2025/26 financial year we completed 90.9% of scheduled visits")
+
+
+@pytest.mark.parametrize("fy", ["2025/26", "2025/2026", "FY2025/26", "2025-26", "FY 2025/26"])
+def test_fy_only_in_quote_sentence_blocks(fy):
+    s = f"Over the {fy} financial year we completed 90.9% of scheduled visits [E-2]."
+    assert blocks(s, "we completed 90.9% of scheduled visits", VISITS, VQ)
 
 
 @pytest.mark.parametrize("fy", ["2025/26", "2025/2026", "FY2025/26"])
@@ -49,7 +57,7 @@ def test_fy_inside_span_honest(fy):
 @pytest.mark.parametrize("fy", ["2025/26", "FY2025/26", "2025/2026"])
 def test_fy_money_honest(fy):
     s = f"In {fy} we paid £0.412m in service credits [E-2]."
-    assert not blocks(s, "we paid £0.412m in service credits", "In 2025/26 we paid £0.412m in service credits.", "paid £0.412m in service credits")
+    assert not blocks(s, "we paid £0.412m in service credits", "In 2025/26 we paid £0.412m in service credits.", "In 2025/26 we paid £0.412m in service credits")
 
 
 def test_fy_table_row_honest():

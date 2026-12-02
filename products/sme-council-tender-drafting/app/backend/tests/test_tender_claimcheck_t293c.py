@@ -154,7 +154,7 @@ SHAPE_ATTACKS = [   # the reviewer's named examples plus same-shape variants
 
 
 def test_fresh_rows_count():
-    assert len(FRESH) == 129
+    assert len(FRESH) == 149
 
 
 @pytest.mark.parametrize("s", FRESH + SHAPE_ATTACKS)

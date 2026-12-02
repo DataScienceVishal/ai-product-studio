@@ -1865,13 +1865,14 @@ def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], qu
     scope = " ".join(quotes + [quote_scope(q, pool) or "" for q in quotes])
     quote = " ".join(quotes)
     out: list[tuple[int, int]] = []
-    scope_fys = _fys(scope)
+    quote_fys = _fys(quote)
     for m in _FY.finditer(masked):
         if not _fy293_ok(m) or any(s <= a + m.start() < e for s, e in covered):
             continue
         key = f"{m.group(1)}/{m.group(3)[-2:]}"
-        # T-293c2 re-check 1 (H2): the FY must be stated in the claim's OWN quote scope. No fallback to the other cited passages.
-        ok = key in scope_fys and not (len(scope_fys) > 1 and _fy_row_conflict(masked, scope))
+        # T-293c2 re-check 2 (H2, fail closed): the FY must be written inside the claim's OWN quote, not merely in the quote's sentence or
+        # row (there it may label another figure: "Compared with 2025/26, when we completed 85%, ..."). No fallback to scope or passages.
+        ok = key in quote_fys and not (len(quote_fys) > 1 and _fy_row_conflict(masked, quote))
         if not ok:
             continue
         pre = re.search(r"(?i)\bfy\s?$", masked[:m.start()])
@@ -2470,33 +2471,39 @@ def _rule_opinion_sentence(sentence: str) -> bool:
                 and fact_tokens(plain) == (set(), set()))
 
 
-# T-293c (review H1): a CLOSED, fail-closed allowlist. A sentence is fact-free opinion only if EVERY word is here (or in OPINION_VOCAB).
-# Nothing that names an organisation, place, contract, rating, product, time, quantity or property of the firm may be added: "council",
-# "borough", "incumbent", "framework", "electric", "praised", "rated" stay out. Plural "clients" stays out (third-party subject).
+# T-293c (review H1): the words are a small, closed list, but the list alone is NOT the safety check: the SHAPE below is. Nothing that names an
+# organisation, place, contract, rating, product, time, quantity or property of the firm may be added: "council", "borough", "incumbent",
+# "framework", "electric", "praised", "rated" stay out. Plural "clients" stays out (third-party subject).
 # T-293c2 re-check 1 (H1): the shape of the sentence is checked, not a bag of words. Only two kinds of sentence pass: (a) a FIRST-PERSON
 # stance or intent frame ("We would be glad to ...", "We think clear communication matters.") whose complement is built from the closed
 # lists below, and (b) the fixed role frames. A third-party or second-person subject (they, you, your team, client, partner, feedback,
 # people), a present-tense service statement ("We support your team.") and every comparative or superlative never match, whatever words follow.
 _FF_ADJ = "good clear honest open fair demanding realistic friendly helpful simple transparent useful"
 _FF_VERB = "share discuss explain talk listen understand help support adjust build answer meet own"
-_FF_OBJ = ("the a an any this that these those your our you us with about of to for on from part plan schedule team handover relationship role "
+_FF_OBJ = ("the a an any this that these those your our you us with about of to for from part plan schedule team handover role "
            "question questions chance before start together contractofficer " + _FF_ADJ)
 _FF_NOUN = "communication|reporting|listening|planning|handover|honesty|openness|transparency"
-_FF_ACT = r"(?:%s)(?: (?:%s))*" % ("|".join(_FF_VERB.split()), "|".join(_FF_OBJ.split()))
+# T-293c2 re-check 2 (H1): "relationship" only after a/an (+ adjectives): "a good relationship" is an intent, "the/our relationship" presupposes one.
+# The present-tense "we are ADJ to ..." frame takes OFFER verbs only ("We are pleased to support your team." states incumbency).
+_FF_OFFER = "share discuss explain talk listen answer adjust"
+_FF_OBJW = "(?:%s|(?:a|an) (?:(?:%s) )*relationship)" % ("|".join(_FF_OBJ.split()), "|".join(_FF_ADJ.split()))
+_FF_ACT = r"(?:%s)(?: %s)*" % ("|".join(_FF_VERB.split()), _FF_OBJW)
+_FF_ACT_OFFER = r"(?:%s)(?: %s)*" % ("|".join(_FF_OFFER.split()), _FF_OBJW)
+_FF_ACT_ROLE = r"(?:%s)(?: (?:%s|the relationship))*" % ("|".join(_FF_VERB.split()), "|".join(_FF_OBJ.split()))   # a role is the third party's, not ours
 _FF_ADJS = "|".join(_FF_ADJ.split())
 _FF_SHAPES = tuple(re.compile(x) for x in (
-    r"(?:their|our) role will be to ACT",
+    r"(?:their|our) role will be to ACTROLE",
     r"that is the standard we hold ourselves to",
     r"we regard that as the minimum a client should expect",
     r"we (?:would|will) be (?:glad|pleased|happy|delighted|keen|eager) to ACT",
-    r"we are (?:glad|pleased|happy|delighted|keen|eager) to ACT",
+    r"we are (?:glad|pleased|happy|delighted|keen|eager) to ACTOFFER",
     r"we would (?:welcome (?:the chance to ACT|your feedback)|like to ACT|love to ACT)",
     r"we (?:hope|expect|want|aim|intend) to ACT",
     r"we (?:see|regard) the handover as an? (?:chance|opportunity) to ACT",
     r"we (?:think|believe|feel) (?:that )?(?:(?:ADJS) )*(?:NOUN) (?:matters(?: most)?(?: in this kind of work)?|helps everyone|is (?:very |really )?(?:ADJS))",
     r"we (?:think|believe|feel) (?:that )?(?:those|these) are (?:(?:ADJS)(?:,| but| and)? )+targets",
 ))
-_FF_SHAPES = tuple(re.compile(r"^" + x.pattern.replace("ACT", _FF_ACT).replace("ADJS", _FF_ADJS).replace("NOUN", _FF_NOUN) + r"$") for x in _FF_SHAPES)
+_FF_SHAPES = tuple(re.compile(r"^" + x.pattern.replace("ACTOFFER", _FF_ACT_OFFER).replace("ACTROLE", _FF_ACT_ROLE).replace("ACT", _FF_ACT).replace("ADJS", _FF_ADJS).replace("NOUN", _FF_NOUN) + r"$") for x in _FF_SHAPES)
 
 
 def _ff_shape(plain: str) -> bool:
@@ -2654,7 +2661,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
     gap_rngs = [m.span() for m in _GAP_MARKER.finditer(draft)]
-    opinion_cands: list[tuple[int, int, tuple[int, int] | None]] = []   # (index in out, occurrences in uncited sentences): see the T-291 pass below
+    opinion_cands: list[tuple[int, int, tuple[int, int] | None]] = []   # (index in out, occurrences in uncited sentences, sentence range or None for the T-293 route): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
         if not span or span not in draft:
@@ -2760,7 +2767,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                                       c.model_verdict, c.model_quote)
             else:
                 out[i] = CheckedClaim(c.span, c.kind, c.cited_ids, "unsupported", None, why, "rule", c.model_verdict, c.model_quote)
-    unc_ops: list[tuple[int, bool]] = []   # T-293b: indexes in `out` of uncovered sentences that the rules say are pure opinions
+    unc_ops: list[tuple[int, bool]] = []   # T-293b/c: (index in `out`, is_fact_free) of uncovered sentences that the rules say are pure opinions or fact-free
     for a, b in spans:  # rule 6
         sentence = draft[a:b]
         if not strip_marks(sentence).strip():
