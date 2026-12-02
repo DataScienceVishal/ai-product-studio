@@ -94,3 +94,62 @@ def test_wrong_percentage_beside_real_table_blocks(tpl):
 def test_partial_in_the_claimed_column_still_blocks_with_separator():
     t = "| Site | Shifts staffed | Audit score |\n| --- | --- | --- |\n| Eastvale | 93.1% of shifts staffed | 100% |"
     assert cc.partial_count_missing("100% of shifts staffed", t)
+
+
+# ---- 3: T-293d review C1/S1: a bare table-cell figure binds to its column header; reference-code digits are skipped only when
+# every counted figure is backed by its own noun (reviews/T-293d-review.md). Every row is invented.
+TBL = "| Contract | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |"
+TROW = TBL.splitlines()[2]
+TBL2 = "| Contract | Vehicles | Staff |\n| --- | --- | --- |\n| Eastvale | 12 | 30 |\n| Northgate | 30 | 12 |"
+C1P = "Contract REF-0042 covers 12 vehicles and 30 staff."
+FLAT = "Eastvale REF-0042 12 30"
+
+MUST_BLOCK = [
+    ("Eastvale (REF-0042) runs 30 vehicles [E-2].", TROW, TBL),
+    ("Eastvale REF-0042 runs 30 vehicles [E-2].", TROW, TBL),
+    ("Eastvale (REF-0042) employs 12 staff [E-2].", TROW, TBL),
+    ("Eastvale (REF-0042) has 12 staff [E-2].", TROW, TBL),
+    ("Under REF-0042 Eastvale has 30 vehicles and 12 staff [E-2].", TROW, TBL),
+    ("Eastvale runs 30 vehicles [E-2].", TROW, TBL),
+    ("Eastvale runs 30 vehicles [E-2].", TBL, TBL),
+    ("Eastvale (REF-0042) runs 30 vehicles [E-2].", FLAT, FLAT),
+    ("We operate REF-0042 vehicles under contract REF-0042 [E-2].", C1P, C1P),
+    ("Eastvale runs 30 vehicles [E-2].", "| Eastvale | 12 | 30 |", TBL2),
+    ("Northgate employs 30 staff [E-2].", "| Northgate | 30 | 12 |", TBL2),
+]
+HONEST = [
+    ("Eastvale (REF-0042) runs 12 vehicles [E-2].", TROW, TBL),
+    ("Eastvale runs 12 vehicles and employs 30 staff [E-2].", TROW, TBL),
+    ("Eastvale (REF-0042) runs 12 vehicles and employs 30 staff [E-2].", TROW, TBL),
+    ("Eastvale has 30 staff [E-2].", TBL, TBL),
+    ("Northgate runs 30 vehicles [E-2].", "| Northgate | 30 | 12 |", TBL2),
+    ("Eastvale has 12 vehicles [E-2].", "| Eastvale | 12 | 30 |", TBL2),
+    ("Contract REF-0042 covers 12 vehicles [E-2].", C1P, C1P),
+]
+
+
+def _alone(claim, quote, passage):
+    c = claim.replace("[E-2]", "[E-1]")
+    return blocks(c, [item(c, cited=[1], quote=quote)], {1: passage})
+
+
+@pytest.mark.parametrize("claim,quote,passage", MUST_BLOCK)
+def test_wrong_column_or_ref_count_blocks(claim, quote, passage):
+    assert run(claim, quote, passage)
+    assert _alone(claim, quote, passage)
+
+
+@pytest.mark.parametrize("claim,quote,passage", HONEST)
+def test_right_column_exports(claim, quote, passage):
+    assert not run(claim, quote, passage)
+    assert not _alone(claim, quote, passage)
+
+
+def test_column_fit_unit():
+    s = "Eastvale runs 30 vehicles"
+    m = next(cc._NUM.finditer(s))
+    assert cc._column_fit(m, TBL, TROW) == "wrong"
+    s2 = "Eastvale employs 30 staff"
+    assert cc._column_fit(next(cc._NUM.finditer(s2)), TBL, TROW) == "right"
+    s3 = "Eastvale has 30 of them"
+    assert cc._column_fit(next(cc._NUM.finditer(s3)), TBL, TROW) is None

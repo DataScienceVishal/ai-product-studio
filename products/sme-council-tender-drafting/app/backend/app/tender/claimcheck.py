@@ -761,17 +761,17 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
     if figures_in(span, quote):
-        return _counts_ok(span, quote, " | ".join(pool))
+        return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
     if _conflicts(span, quote):
         return False
     scope = scope_of()
     free = _parens_after(quote, pool)
-    if figures_in(span, scope) and _missing_in_context(span, quote, scope, free):
+    if figures_in(span, scope) and _missing_in_context(span, quote, scope, free, "\n".join(pool)):
         return True
     # a year the row or sentence lacks is looked up in the cited passages only when they hold exactly one distinct year (a single
     # "Year to 31 March 2026" header): with two years, a value of one year's row could be claimed for the other
     return _single_year(span, pool, evidence) and figures_in(_strip_years(strip_marks(span)), scope) \
-        and _missing_in_context(span, quote, scope, free)
+        and _missing_in_context(span, quote, scope, free, "\n".join(pool))
 
 
 # T-245 S10: real month names and short forms only, so "4 junior staff" or "12 market towns" is not read as a date
@@ -807,7 +807,7 @@ def _single_year(span: str, passages: list[str], evidence: str) -> bool:
     return bool(mine) and len(found) == 1 and mine <= found
 
 
-def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | None = None) -> bool:
+def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | None = None, tables: str = "") -> bool:
     """T-244: each span figure that the quote lacks must keep a neighbouring word in the row or sentence: "12 vans" is backed by
     "12 vans" (or "12 electric vans": up to two words after, or before, the figure count, stopping at the next figure or cell), not
     by an unrelated 12 or 92% in the same row; "closed 40 cases" is not backed by "40 opened, 38 closed". A word on the other side
@@ -829,6 +829,8 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     sc = _norm_words(_no_phrases(scope), filler)
     scope_figs = [(m2, _fig_key(sc, m2), _near_words(sc, m2, label=True)) for m2 in _NUM.finditer(sc)]   # T-294 R1 safe split: as main
     for m in _NUM.finditer(s):
+        if not m.group(1) and _wrong_column(m, tables or scope, quote):
+            return False   # T-293d C1: a table figure of another column than the one the claim names
         if figures_in(_fig_text(s, m), quote) or _bare_cell(m, scope) or _is_year(s, m) \
                 or (free and _paren_backs(s, m, quote, free, span)):
             continue
@@ -842,13 +844,13 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     return True
 
 
-def _counts_ok(span: str, quote: str, passages: str) -> bool:
+def _counts_ok(span: str, quote: str, passages: str, tables: str = "") -> bool:
     """The count test of `_counts_ok_in` against the quote first, then against the cited passages (a figure and its noun in
     another sentence of the passages backs the claim, as the name and figure rules of T-230 allow)."""
-    return _counts_ok_in(span, quote) or _counts_ok_in(span, quote + " | " + passages)
+    return _counts_ok_in(span, quote, tables, quote) or _counts_ok_in(span, quote + " | " + passages, tables, quote)
 
 
-def _counts_ok_in(span: str, source: str) -> bool:
+def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> bool:
     """T-294 C2: a claimed count with a noun after it ("3 staff", "14 contracts") needs, in the quote or its row/sentence, the same
     figure with that noun beside it (after it, or as its "noun: 14" label), or with no word beside it at all. A count whose noun
     sits next to another figure there ("14 staff in 2025/2026 across 3 depots" for "3 staff") is not backed by the figure's digits
@@ -870,11 +872,20 @@ def _counts_ok_in(span: str, source: str) -> bool:
     cand = [(_fig_key(src, m2), _near_words(src, m2, label=True), m2.start()) for m2 in _NUM.finditer(src)
             if not any(a <= m2.start() < b for a, b in fy)]
     drop = lambda ws: {w for w in ws if w not in _STOP_STEMS}  # noqa: E731
+    skipped_ref = weak = False
+    src_count_nouns = {w for m2 in _NUM.finditer(src) for w in _first_stem(src[m2.end():]) if w not in _STOP_STEMS}
     for m in _NUM.finditer(s):
-        if m.group(1) or m.group(3) or _is_year(s, m) or _bare_cell(m, src) or any(a <= m.start() < b for a, b in codes):
+        if not m.group(1) and _wrong_column(m, tables or src, quote):
+            return False   # T-293d C1: a table figure of another column than the one the claim names
+        if m.group(1) or m.group(3) or _is_year(s, m) or any(a <= m.start() < b for a, b in codes):
             continue
-        if len(re.sub(r"\D", "", m.group(0))) >= 3 and any(a <= m.start() < b for a, b in refs):
-            continue   # the identifier itself is still matched against the quote by figures_in
+        if _bare_cell(m, src):
+            weak = weak or (bool(drop(_near_words(s, m)[1])) and _column_fit(m, tables or src, quote) != "right")   # a counted claim figure backed by a bare cell names no column
+            continue
+        ref = next(((a, b) for a, b in refs if a <= m.start() < b), None)
+        if len(re.sub(r"\D", "", m.group(0))) >= 3 and ref and not (_first_stem(s[ref[1]:]) & src_count_nouns):
+            skipped_ref = True
+            continue   # S1: "REF-0042 vehicles" reads as a count when the source counts vehicles, so it is checked as one   # the identifier itself is still matched against the quote by figures_in
         _, cr, _c = _near_words(s, m)
         cr = drop(cr)
         if not cr:
@@ -883,10 +894,21 @@ def _counts_ok_in(span: str, source: str) -> bool:
         same = [(sl, sr, slc, pos) for k, (sl, sr, slc), pos in cand if k == key]
         if not same:
             continue   # the figure is not in the source as a count (handled elsewhere)
-        if not any((not (drop(sl) or drop(sr)) or (cr & drop(sr)) or (not slc and cr & drop(sl)))
-                   and (not cfy or not seg_fys(pos) or cfy <= seg_fys(pos)) for sl, sr, slc, pos in same):
+        ok = [(cr & drop(sr)) or (not slc and cr & drop(sl)) for sl, sr, slc, pos in same
+              if (not (drop(sl) or drop(sr)) or (cr & drop(sr)) or (not slc and cr & drop(sl)))
+              and (not cfy or not seg_fys(pos) or cfy <= seg_fys(pos))]
+        if not ok:
             return False
-    return True
+        weak = weak or not any(ok)   # backed only by the figure with no word beside it
+    # T-293d C1: the digits of a reference code are skipped only when every counted figure is backed by its own noun; with a figure
+    # backed only as a bare cell or a wordless number ("Eastvale REF-0042 12 30" for "REF-0042 runs 30 vehicles"), fail closed
+    return not (skipped_ref and weak)
+
+
+def _first_stem(text: str) -> set[str]:
+    """The stem of the first word of `text` when it starts with spaces then a word ("  vehicles and" -> {"vehicl"}), else empty."""
+    w = re.match(r"\s+([^\W\d_]+)", text)
+    return {_stem(w.group(1).casefold())} if w else set()
 
 
 class _StopStems:
@@ -975,6 +997,56 @@ def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tupl
         before = re.split(r"[|;:,.!?\d]", re.sub(r"\s*:\s*$", "", text[:m.start()]))[-1]
     w = lambda t: [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", t)]  # noqa: E731
     return set(w(before)[-k:]), set(w(after)[:k]), cut
+
+
+def _cell_hits(m: re.Match, cell: str) -> bool:
+    d = re.escape(m.group(2))
+    if m.group(3):
+        return re.fullmatch(rf"\s*[-\u2212\u2013]?\s*{d}\s*%\s*", cell) is not None
+    return re.fullmatch(rf"\s*(?:[-\u2212\u2013]?\s*{d}|{d}\s*(?:/|of|out\s+of)\s*\d+|\d+\s*(?:/|of|out\s+of)\s*{d})\s*", cell) is not None
+
+
+@functools.lru_cache(maxsize=256)
+def _table_units(tables: str) -> list[str]:
+    return _units(tables)
+
+
+def _wrong_column(m: re.Match, tables: str, quote: str = "") -> bool:
+    return _column_fit(m, tables, quote) == "wrong"
+
+
+def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
+    """T-293d C1: the bare table-cell figure of `m` (a match in the claim) sits only in columns whose header the claim does not name,
+    while the claim's words beside the figure name another column's header ("Eastvale runs 30 vehicles" against "| Vehicles | Staff |
+    / | 12 | 30 |": 30 is the Staff figure). A cell whose header is unknown, of another width, or names none of the claim's words
+    beside the figure leaves the figure as before (a bare cell). When rows of the table hold the quote, only those rows are read
+    (another row's Vehicles cell does not back this row's Staff figure)."""
+    cl, cr, _ = _near_words(m.string, m)
+    cs = {w for w in cl | cr if w not in _STOP_STEMS}
+    if not cs or "|" not in tables:
+        return None
+    units = _table_units(tables)
+    frags = [f for f in quote_fragments(quote) if f] if quote else []
+    rows = [i for i, u in enumerate(units) if "|" in u and frags
+            and any(f in _text(match_tokens(u)) or _text(match_tokens(u)) in f for f in frags)]
+    wrong = False
+    for i, u in enumerate(units):
+        if u.count("|") < 1 or (rows and i not in rows):
+            continue
+        cells = [c for c in u.split("|") if c.strip()]
+        idx = [k for k, c in enumerate(cells) if _cell_hits(m, c)]
+        if not idx:
+            continue
+        hcells = _header_cells(i, units, len(cells))
+        if len(hcells) != len(cells):
+            return None
+        hs = [{_stem(w) for w in match_tokens(h)} & cs for h in hcells]
+        if not any(hs):
+            return None   # the claim names no column
+        if any(hs[k] for k in idx):
+            return "right"   # the claim names this figure's own column
+        wrong = True
+    return "wrong" if wrong else None
 
 
 def _bare_cell(m: re.Match, scope: str) -> bool:
@@ -1550,7 +1622,29 @@ def partial_counts(unit: str) -> list[str]:
     return out
 
 
-_SEP_ROW = re.compile(r"[\s|:\-]+")
+_SEP_ROW = re.compile(r"[\s|:\-]+")   # a markdown separator row (|---|:--:|); also matches a unit of pipes and spaces only ("| | |")
+
+
+def _header_cells(origin: int, all_units: list[str], width: int) -> list[str]:
+    """The header cells of the table row `all_units[origin]`: the nearest earlier unit with no digit, or the unit before a markdown
+    separator row (T-293d: even when a collapsed passage glued a title line with digits to it). A header wider than the row is
+    trimmed from the left only when the dropped cells hold a digit or a '#' (a glued title); otherwise it is returned as is and
+    the caller's width check fails. [] when no header is found (stops at the first unit with no pipe)."""
+    header = None
+    for j in range(min(origin, len(all_units)) - 1, -1, -1):
+        if all_units[j].count("|") < 2:
+            break
+        if _SEP_ROW.fullmatch(all_units[j].strip()):
+            if j > 0 and all_units[j - 1].count("|") >= 2:
+                header = all_units[j - 1]
+            break
+        if not re.search(r"\d", all_units[j]):
+            header = all_units[j]
+            break
+    hcells = [c for c in header.split("|") if c.strip()] if header else []
+    if len(hcells) > width and re.search(r"[\d#]", " ".join(hcells[:len(hcells) - width])):
+        hcells = hcells[-width:]
+    return hcells
 
 
 def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set[str], claim_text: tuple = ()) -> list[str]:
@@ -1561,22 +1655,7 @@ def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set
     if unit.count("|") < 2:
         return partial_counts(unit)
     cells = [c for c in unit.split("|") if c.strip()]
-    header = None
-    for j in range(min(origin, len(all_units)) - 1, -1, -1):   # stop at the first unit with no pipe: no header of an earlier table
-        if all_units[j].count("|") < 2:
-            break
-        if _SEP_ROW.fullmatch(all_units[j].strip()):
-            # T-293d: a markdown separator row (|---|---|) is not the header: the unit before it is, even when a collapsed passage
-            # glued a title line (with digits) to it; the header is then trimmed to the row's width below
-            if j > 0 and all_units[j - 1].count("|") >= 2:
-                header = all_units[j - 1]
-            break
-        if not re.search(r"\d", all_units[j]):
-            header = all_units[j]
-            break
-    hcells = [c for c in header.split("|") if c.strip()] if header else []
-    if len(hcells) > len(cells):
-        hcells = hcells[-len(cells):]   # T-293d: a header glued to a title line in a collapsed passage: keep the row's width
+    hcells = _header_cells(origin, all_units, len(cells))
     if len(hcells) != len(cells):
         return partial_counts(unit)
     hs = [{_stem(w) for w in match_tokens(h)} & claim_stems for h in hcells]
