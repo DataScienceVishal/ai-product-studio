@@ -450,3 +450,30 @@ def test_r7_abbreviation_stop_and_bare_cover_list_do_not_bind_short_quote(passag
 ])
 def test_r8_f1_cover_swap_with_whole_passage_quote_blocks(passage):
     assert not exported("We have motor fleet insurance with a limit of indemnity of £10m [E-1].", passage, passage)
+
+
+# ---- T-297 F2: after "(", "[", "-", "\u2013" only a limit qualifier, a closing bracket or a further figure licenses the filler drop ----
+_PL5_F2 = "We have public liability insurance with a limit of indemnity of \u00a35m [E-1]."
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance of \u00a35m (excess).",
+    "We hold public liability insurance at \u00a35m - in reserve.",
+    "We hold public liability insurance up to \u00a35m [deductible].",
+    "We hold public liability insurance at \u00a35m \u2013 in reserve.",
+    "We hold public liability insurance of \u00a35m (in reserve).",
+])
+def test_r8_f2_punctuation_then_non_qualifier_blocks(passage):
+    assert not exported(_PL5_F2, "public liability insurance", passage)
+
+
+@pytest.mark.parametrize("passage", [
+    "We hold public liability insurance of \u00a35m (any one claim).",
+    "We hold public liability insurance of \u00a35m (excess \u00a3250).",
+    "We hold public liability insurance of \u00a35m (2024).",
+    "We hold public liability insurance of \u00a35m (per occurrence).",
+    "We hold public liability insurance of \u00a35m - each and every claim.",
+    "We hold public liability insurance of \u00a35m (aggregate).",
+])
+def test_r8_f2_honest_group_d_still_exports(passage):
+    assert exported(_PL5_F2, "public liability insurance", passage)
