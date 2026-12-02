@@ -172,3 +172,84 @@ None of the honest controls is newly over-blocked.
 
 - The minimum safe rule for this branch: when `skipped_ref` is set, require every non-percentage figure that the claim counts to be backed either by its own noun in prose or by `_column_fit == "right"` in a single row that also contains the claim's code. Return False in every other case. That keeps rows 43-48, 51, 54 and 63 and blocks all 13 rows above.
 - Make the new tests use a quote that covers several rows (table M as both quote and passage). The current `TBL2` tests pass only because the quote is one row.
+
+## Re-check 2 (0978e1a4)
+
+- Diff reviewed: `git diff d8ba757c 0978e1a4 -- app/backend`. It adds `_pcells`, `_header_unit` and `_ref_row_fit`; `_counts_ok_in` now sets `weak = not _ref_row_fit(...)` for bare cells; 0978e1a4 matches the claim's code as a whole token.
+- Compared with `origin/main` at `faf63c5d`, in both placements (A, B). `B` = blocks, `e` = exports.
+- Targeted tests: `pytest tests/test_tender_claimcheck_t293d.py tests/test_tender_claimcheck_t293c2.py`: **174 passed**. I did not run the full suite.
+- **Verdict: CHANGES**: 2 invented rows newly export in both placements.
+
+### Earlier scripts
+
+- `T-293d-attack.py`: the only flip is row 13 (invented), from export to block, which is a gain.
+- `T-293d-attack-r1.py`: **0 invented rows newly export.**
+  - Invented gains (export on main, block now): rows 10 (`30 vehicles in use` vs `12/30`), 14 (`91% satisfaction`) and 24 (`: vehicles 30`).
+  - Honest gains (block on main, export now): rows 43-48, 51, 54 and 63 (9 rows, including `Eastvale (REF-0042) runs 12 vehicles` and the CERT-DEMO-0002 validity claim).
+  - No honest row is newly blocked. This matches the coordinator's run.
+
+### Critical issue
+
+**C3. `_ref_row_fit` accepts a column when *any* content word next to the figure matches the header. The claim's own noun is not required to be that column's noun.**
+
+`_ref_row_fit` (claimcheck.py, the `named` line): `cs` is the set of content stems after the figure. `named` is the set of header columns that share at least one stem with `cs`. A modifier word is enough to select a column of a different quantity:
+
+| # | claim | table | main | branch |
+|---|---|---|---|---|
+| 12 | `Eastvale (REF-0042) runs vehicles, 30 in total` | `Contract / Ref / Vehicles / Total staff` with `Eastvale / REF-0042 / 12 / 30` | BB | **ee** |
+| 13 | `Eastvale (REF-0042) runs 30 hired staff` | `Contract / Ref / Owned vehicles / Hired vehicles` with `12 / 30` | BB | **ee** |
+
+- In row 12, "total" picks the `Total staff` column, but the claim's noun is "vehicles", which comes before the figure and names the `Vehicles` column (12).
+- In row 13, "hired" picks `Hired vehicles`. The claim's noun "staff" is in no header.
+
+Both are invented, both block on main, and both export on 0978e1a4.
+
+The fix is either of these:
+- Require the column's header to contain the figure's head noun. That is the last content stem of the noun phrase after the figure ("staff" in "30 hired staff"), or the word before it when nothing follows.
+- Fail closed when a content word on either side of the figure names a column other than the selected one, or when some content stem in `cs` that is a counted noun ("staff") matches no header.
+
+Add rows 12 and 13 to `R1_BLOCK`.
+
+### Fresh attacks (`reviews/T-293d-attack-r2.py <backend dir>`, 66 rows)
+
+Invented rows, all BB on main and BB on 0978e1a4 unless stated:
+
+| # | attack | main | branch |
+|---|---|---|---|
+| 1, 2 | header-less table (quote = both rows / Eastvale row) | BB | BB |
+| 3, 4 | code also in a `Previous ref` column of another row; `Northgate (REF-0042)` | BB | BB |
+| 5, 6 | Ref as the last column; wrong code on the right name (`Eastvale (REF-0099)`) | BB | BB |
+| 7-11 | substring codes: `REF-004` vs `REF-0042`, and `REF-0042` vs `REF-00421` / `REF-004` rows; `Westfield (REF-0042)` | BB | BB |
+| 12, 13 | modifier word selects the column (C3) | BB | **ee** |
+| 14 | `has 12 hired vehicles` (12 is owned) | ee | BB (gain) |
+| 15, 16 | `30 vehicles across sites`, `30 site vehicles` (Sites column = 30) | BB | BB |
+| 17, 18 | name that is also a header word (`Vehicles depot`, `Vehicles: 30`) | BB | BB |
+| 19-21 | percent cells: `91% satisfaction`, `on-time 97%`, `97% on-time` | 19/21 ee, 20 BB | BB (19 and 21 are gains) |
+| 22-25 | two codes in one claim (each, a list, `REF-0042, REF-0099`) | BB | BB |
+| 26 | collapsed two-row table | BB | BB |
+| 27, 28 | the code's row in a second table (`Ref / Sites`) | BB | BB |
+| 29, 30 | the same code in two rows with different figures | BB | BB |
+| 31-33 | empty Vehicles cell, `12/30` n/m cell, `12 vans` unit cell | BB | BB |
+| 34-41 | bleed (`12 vehicles and 12 staff`), noun-less `runs 30`, year, `300`, wrong name, `30 vans` | BB | BB |
+| 35 | `Eastvale (REF-0042): staff 12, vehicles 30` | ee | BB (gain) |
+| 42 | case-variant `ref-0042` row with swapped figures | BB | BB |
+
+Honest controls:
+
+| # | claim / table | main | branch |
+|---|---|---|---|
+| 43-46, 49, 54, 66 | `Eastvale (REF-0042) runs 12 vehicles` vs single-row table, two-row table, collapsed, Ref last, `REF-00421` sibling, header word as a name, row quote | BB | ee (gain) |
+| 47, 50 | the same claim vs the `Previous ref` table, and vs the header-less table | BB | BB (stays fail-closed: the code is in two rows) |
+| 48 | `Northgate (REF-0099) runs 30 vehicles` (Previous ref table) | BB | BB |
+| 51, 53, 57, 63 | `employs 30 staff` (Total staff), `covers 30 sites`, `The Eastvale contract (REF-0042) ...`, `12 vehicles with 30 staff` | BB | ee (gain) |
+| **52** | `Eastvale (REF-0042) has 30 hired vehicles` (Owned / Hired vehicles) | ee | **BB (new over-block)** |
+| **64** | `Eastvale (REF-0042): vehicles 12, staff 30` | ee | **BB (new over-block)** |
+| 55, 56 | `Vehicles at Eastvale (REF-0042) number 12`, `Contract REF-0042 runs 12 vehicles` | BB | BB (missed gain: a capitalised header word is treated as a name) |
+| 58 | `has 97% satisfaction` | ee | ee |
+| 59-62, 65 | two codes with two figures, second table, empty-cell row | BB | BB |
+
+### Suggestions (not blocking on their own)
+
+- **Over-block 52:** "vehicles" names both `Owned vehicles` and `Hired vehicles`, so `len(named) != 1`. Picking the single column with the most matching stems would keep it, and would also give the head-noun rule in C3 a place to live.
+- **Over-block 64 (and invented 35):** in the label form `vehicles 12, staff 30`, the word after 12 is the next figure's label. `_near_words` already handles this for `:`. Treat `, <word> <figure>` the same way, so that 12 reads its label "vehicles" from before.
+- **Missed gains 55 and 56:** the `names` set picks up capitalised header words (`Vehicles`, `Contract`). Exclude words that appear in a header unit.
