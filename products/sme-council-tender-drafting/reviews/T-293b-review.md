@@ -414,3 +414,51 @@ I ran `bash scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4` in `
 
 **CHANGES.** The allowlist closes R3-H1 inside the unit, and every earlier set is clean. R4-H1, a qualifier two sentences
 away, is still a branch-only export, so it fails the merge bar. Both R4-H1 and R4-M1 have small, local fixes.
+
+## Re-check 5: head 3d40efc0 (passage-wide neighbour check, character allowlist, "limited" as a risk word)
+
+Method as before, on a fresh worktree at 3d40efc0 against origin/main, with 24 new rows (`probe/neg5.py`).
+
+- **Grid (366): 0 main-block / branch-export.** Per-scenario numbers are unchanged.
+- **Hand rows (165).** Every invented row still blocks.
+- **R2, R3 and R4 variants: 0 invented exports.** R4-H1 is fixed (`Both policies lapsed in 2024` two sentences away now
+  blocks). R4-M1 is fixed (`✘`, `—`, Cyrillic, `?`). R4-L1 is fixed (`is limited`). Leading qualifier sentences block. So do
+  `LAPSED POLICIES` and `Previous cover:` headings, `The above is a 2019 schedule`, `'not held'`, `| ... | x |`, `| ... | - |`
+  and an empty table cell.
+
+### R5-H1. A bare dash, slash or pipe as the "value" of a cover line exports (`_PLAIN_CHARS` allows `- / |` and a unit made only of them adds no word)
+
+E-3 = `Employers' liability insurance of £10,000,000. ` + any of the lines below. With the usual draft, main BLOCKs and the branch
+**EXPORTs**:
+
+- `Public liability insurance of £5,000,000 any one occurrence: -`
+- `<PL> - `
+- `<PL> (-).`
+- `<PL> / -`
+- `<PL> | `
+
+In an insurance schedule, "Cover: -" usually means none or nil. This is a branch-only export, so it fails the merge bar.
+
+**Fix:** refuse a unit (and a neighbour) that holds a token made only of punctuation (`-`, `/`, `|`, `()`) other than a
+sentence-final full stop, or a `-`, `:` or `|` after the last figure or word of the clause with no word after it. Add the five
+rows as blocking tests.
+
+### Honest cost (not a blocker, no regression against main, because main blocks all of these too)
+
+- A firm name now false-blocks. `Brindle Facilities Limited holds <PL>.` blocks: "Limited" is a risk word, and "Brindle"
+  and "Facilities" are off the list. `Brindle Facilities Ltd holds ...` also blocks, because the name words are off the list.
+- So does a name line anywhere in the passage, e.g. `Brindle Facilities Limited.` before the cover lines, or
+  `Brindle Facilities Limited, registered in England.` after them.
+- A neighbour line `Employers' liability insurance with a limit of indemnity of £10,000,000.` blocks, because the raw "limit"
+  in the neighbour is now a risk word. The neighbour check does not strip `_COVER_FILLER`.
+- Suggested follow-up: strip `_COVER_FILLER` from neighbours. Exempt "Limited" / "Ltd" when it directly follows capitalised
+  words. Allow the firm's own registered name from tenant settings.
+
+### Re-check 5 suite
+
+I ran `bash scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4` in `app/backend` on the exact tree 3d40efc0. Exit 0:
+**5599 passed, 1 skipped, 16 xfailed, 0 failed** (5616 collected).
+
+### Re-check 5 verdict
+
+**CHANGES.** One small High remains: R5-H1, a bare `-` / `/` / `|` value. Everything else is clean.
