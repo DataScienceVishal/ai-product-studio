@@ -217,3 +217,57 @@ def test_recheck1_code_is_matched_whole():
     t = "| Contract | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 30 | 12 |\n| Northgate | REF-004 | 12 | 30 |"
     assert run("Northgate (REF-004) runs 30 vehicles [E-2].", t, t)   # 30 is REF-0042's vehicles, not REF-004's
     assert not run("Northgate (REF-004) runs 12 vehicles [E-2].", t, t)
+
+
+def _t(h3, h4):
+    return f"| Contract | Ref | {h3} | {h4} |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |"
+
+
+R4_T = _t("Vehicles", "Staff")
+R4_NONH = _t("Vehicles", "Non-hired vehicles")
+R4_PLAN = _t("Owned vehicles", "Planned hired vehicles")
+R4_PREV = _t("Owned vehicles", "Previous hired vehicles")
+R4_SUB = _t("Owned vehicles", "Sub-contracted vehicles")
+# re-check 4 (reviews/T-293d-attack-r4.py): invented qualifiers on the claim side before the figure, on the header side, or behind a
+# linking word. Each blocked on main and exported on 04fc496e.
+R4_BLOCK = [
+    ("Eastvale (REF-0042) hired staff 30 [E-2].", R4_T),
+    ("Eastvale (REF-0042) agency staff 30 [E-2].", R4_T),
+    ("Eastvale (REF-0042) has part-time staff of 30 [E-2].", R4_T),
+    ("Eastvale (REF-0042) runs electric hired vehicles 30 [E-2].", OWN),
+    ("Eastvale (REF-0042) staff hired vehicles 30 [E-2].", OWN),
+    ("Eastvale (REF-0042) drivers: 30 in hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) employs 30 on hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) staff work 30 across hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) charges 30 per hired vehicle [E-2].", OWN),
+    ("Eastvale (REF-0042) cut 30 from hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) runs 30 under hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) runs 30 hired vehicles than owned [E-2].", OWN),
+    ("Eastvale (REF-0042) runs 30 hired vehicles [E-2].", R4_NONH),
+    ("Eastvale (REF-0042) runs 30 hired vehicles [E-2].", R4_PLAN),
+    ("Eastvale (REF-0042) runs 30 hired vehicles [E-2].", R4_PREV),
+    ("Eastvale (REF-0042) runs 30 sub vehicles [E-2].", R4_SUB),
+]
+# honest rows the fail-closed rule now over-blocks (accepted by the reviewer: over-blocking is allowed; none were in R1_HONEST)
+R4_OVERBLOCK = [
+    ("Eastvale (REF-0042) hired vehicles 30 [E-2].", OWN),
+    ("Eastvale (REF-0042) employs staff of 30 [E-2].", R4_T),
+    ("Eastvale (REF-0042) runs 30 sub-contracted vehicles [E-2].", R4_SUB),
+]
+R4_HONEST = [
+    ("Eastvale (REF-0042) has 30 of its hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) has 30 hired vehicles [E-2].", OWN),
+    ("Eastvale (REF-0042) has 30 non-hired vehicles [E-2].", R4_NONH),
+]
+
+
+@pytest.mark.parametrize("claim,t", R4_BLOCK + R4_OVERBLOCK)
+def test_recheck4_blocks(claim, t):
+    assert run(claim, t, t)
+    assert _alone(claim, t, t)
+
+
+@pytest.mark.parametrize("claim,t", R4_HONEST)
+def test_recheck4_honest(claim, t):
+    assert not run(claim, t, t)
+    assert not _alone(claim, t, t)

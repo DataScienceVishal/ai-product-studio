@@ -882,7 +882,7 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
             continue
         if _bare_cell(m, src):
             # re-check 1: with a reference code in the claim, a bare cell is weak unless its code's row and its own noun pin the column
-            weak = weak or not _ref_row_fit(m, tables or src, ref_texts)
+            weak = weak or not _ref_row_fit(m, tables or src, ref_texts) or not _lead_words_ok(m, strip_marks(span))
             continue
         ref = next(((a, b) for a, b in refs if a <= m.start() < b), None)
         if len(re.sub(r"\D", "", m.group(0))) >= 3 and ref and not (_first_stem(s[ref[1]:]) & src_count_nouns):
@@ -1079,10 +1079,15 @@ def _head_run(m: re.Match) -> list[str]:
     after = re.split(sep, s[end:], maxsplit=1)[0]
     ws = [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", after)]
     run: list[str] = []
+    partitive = {_stem(x) for x in ("of", "its", "the")}
     for w in ws:
         if w in _STOP_STEMS:
             if run:
+                if w == _stem("than"):
+                    return []   # re-check 4: "30 hired vehicles than owned" is a comparison, fail closed
                 break
+            if w not in partitive:
+                return []   # re-check 4: a linking word before the run (in, on, per, from, under ...) changes what the figure counts
             continue
         run.append(w)
     if run:
@@ -1091,10 +1096,25 @@ def _head_run(m: re.Match) -> list[str]:
         if len(run) > 1 and re.match(r"\d", s[end + len(after):end + len(after) + 1]):
             run = run[:-1]
         return run
-    before = re.split(sep, s[:m.start()])[-1]
-    ws = [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", before)]
-    ws = [w for w in ws if w not in _STOP_STEMS]
-    return ws[-1:]
+    return []   # re-check 4: a noun before the figure is not backed (fail closed; "hired staff 30" invents "hired")
+
+
+def _lead_words_ok(m: re.Match, raw: str) -> bool:
+    """Re-check 4 (fail closed): `_norm_words` blanks "in/on/at/for/by/to/with/our ..." so `_head_run` cannot see them. In the raw claim, the
+    words right after the figure that are stop words must be only the plain partitive "of", "its", "the" ("30 of its hired vehicles"); any
+    other linking word ("30 in / on / across / per / from / under hired vehicles", "30 than ...") changes what the figure counts."""
+    ok = {_stem(w) for w in ("of", "its", "the")}
+    for x in re.finditer(re.escape(m.group(2)) + r"\s*%?(?![\w.])", raw):
+        for w in re.findall(r"[^\W\d_]+|[^\w\s]", raw[x.end():x.end() + 60]):
+            if not w.isalpha():
+                break
+            st = _stem(w.casefold())
+            if st in _STOP_STEMS or w.casefold() in {"in", "on", "at", "to", "for", "by", "with", "no", "not"}:
+                if st not in ok:
+                    return False
+                continue
+            break
+    return True
 
 
 def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
@@ -1143,8 +1163,8 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
         # fail closed: another claim word naming a different column ("vehicles, 30 in total" under Vehicles | Total staff)
         if len(named) == 1 and any(h & others for k, h in enumerate(hst) if k != named[0]):
             return False
-        # row 29: every word of the head-noun run ("hired staff vehicles") must be in that header, else a word is invented
-        if len(named) != 1 or not set(run) <= hst[named[0]] or not re.fullmatch(single, cells[named[0]]) \
+        # row 29 / re-check 4: the head-noun run ("hired staff vehicles") must EQUAL the header's content words, else a word is invented or dropped
+        if len(named) != 1 or set(run) != {w for w in hst[named[0]] if w not in _STOP_STEMS} or not re.fullmatch(single, cells[named[0]]) \
                 or any(not re.search(rf"\b{re.escape(n)}\b", u.casefold()) for n in names):
             return False
         ok = True
