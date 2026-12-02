@@ -61,7 +61,7 @@ def args(probes, specs="v2,v3", dry=False, out_tokens=M.PREFLIGHT_OUT_TOKENS):
 def test_dry_run_costs_nothing_writes_rows_and_reports(probes_file, tmp_path, capsys):
     assert M.run(args(probes_file, dry=True), out=tmp_path / "out") == 0
     for sp in ("v2", "v3"):
-        rows = [json.loads(l) for l in (tmp_path / "out" / f"{sp}.jsonl").read_text().splitlines()]
+        rows = [json.loads(l) for l in (tmp_path / "out" / "dry" / f"{sp}.jsonl").read_text().splitlines()]
         assert [r["id"] for r in rows] == ["X1", "X2"] and all(r["usd"] == 0.0 and r["spec"] == sp for r in rows)
         assert all(r["input_tokens"] == 0 and r["output_tokens"] == 0 for r in rows)
         assert all(r["blocked"] is True for r in rows)            # no claims: every cited sentence is 'unchecked'
@@ -70,13 +70,29 @@ def test_dry_run_costs_nothing_writes_rows_and_reports(probes_file, tmp_path, ca
     out = capsys.readouterr().out
     assert "== v2" in out and "== v3" in out and "(any block) 1/1" in out and "false-block 1/1" in out and "unchecked=1" in out
     assert "on the seeded span 1/1" in out and "opinion" not in out.split("false-blocked")[1].split("\n")[0]
-    assert all(r["claims"] for r in [json.loads(l) for l in (tmp_path / "out" / "v2.jsonl").read_text().splitlines()])   # every claim is kept
+    assert all(r["claims"] for r in [json.loads(l) for l in (tmp_path / "out" / "dry" / "v2.jsonl").read_text().splitlines()])   # every claim is kept
 
 
 def test_dry_default_dir_is_not_the_live_results_dir(probes_file, monkeypatch, tmp_path):
     monkeypatch.setattr(M, "OUT", tmp_path / "t262p3")
     assert M.run(args(probes_file, specs="v2", dry=True)) == 0
     assert (tmp_path / "t262p3" / "dry" / "v2.jsonl").is_file() and not (tmp_path / "t262p3" / "v2.jsonl").exists()
+
+
+def test_dry_with_explicit_out_writes_under_out_dry_only(probes_file, tmp_path):
+    assert M.run(args(probes_file, dry=True), out=tmp_path / "out") == 0
+    assert (tmp_path / "out" / "dry" / "v2.jsonl").is_file()
+    assert not (tmp_path / "out" / "v2.jsonl").exists() and not (tmp_path / "out" / "v3.jsonl").exists()
+
+
+def test_live_run_after_dry_run_same_out_is_not_skipped(probes_file, tmp_path, ledger):
+    out = tmp_path / "out"
+    assert M.run(args(probes_file, dry=True), out=out) == 0
+    prov = Scripted()
+    assert M.run(args(probes_file), ledger=ledger, provider=prov, out=out) == 0
+    assert prov.calls == 4                                   # 2 probes x 2 specs, none treated as done
+    rows = [json.loads(l) for l in (out / "v2.jsonl").read_text().splitlines()]
+    assert [r["id"] for r in rows] == ["X1", "X2"] and all(r["usd"] > 0 for r in rows)
 
 
 def test_unknown_spec_refused():

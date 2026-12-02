@@ -161,6 +161,12 @@ def parse_specs(text: str) -> list[str]:
     return specs
 
 
+def results_dir(out: Path | None, dry: bool) -> Path:
+    """Dry rows always live under <out>/dry (default results/t262p3/dry), so a live run on the same --out never sees them as done."""
+    base = Path(out) if out is not None else OUT
+    return base / "dry" if dry else base
+
+
 def run(args, *, ledger: Ledger | None = None, provider=None, out: Path | None = None) -> int:
     """Crash note: a crash between a call's settle and its row being written costs that call again on resume (one call, a few tenths of a cent)."""
     from app.tender import claimcheck as cc
@@ -169,7 +175,7 @@ def run(args, *, ledger: Ledger | None = None, provider=None, out: Path | None =
     probes = load_probes(Path(args.probes))
     library = json.loads(PASSAGES.read_text(encoding="utf-8"))
     dry = bool(args.dry)
-    out_dir = Path(out) if out is not None else (OUT / "dry" if dry else OUT)    # a dry run never writes into the live results directory
+    out_dir = results_dir(out, dry)    # a dry run never writes into the live results directory
     if not dry:
         missing = R.missing_live_env()
         if missing and provider is None:
@@ -293,7 +299,7 @@ def spec_report(rows: list[dict], probes: dict[str, dict]) -> dict:
 
 
 def report(args, out: Path | None = None) -> int:
-    out_dir = Path(out) if out is not None else (OUT / "dry" if getattr(args, "dry", False) else OUT)
+    out_dir = results_dir(out, bool(getattr(args, "dry", False)))
     probes = {p["id"]: p for p in load_probes(Path(args.probes))}
     for sp in parse_specs(args.specs):
         rows = _rows(sp, out_dir)
@@ -327,7 +333,7 @@ def main(argv=None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--specs", default=DEFAULT_SPECS)
         p.add_argument("--probes", default=str(PROBES))
-        p.add_argument("--out", default=None, metavar="DIR", help="results directory (default: results/t262p3, or its dry/ subfolder for --dry); a new sealed set uses its own, e.g. eval/results/<name>")
+        p.add_argument("--out", default=None, metavar="DIR", help="results directory (default: results/t262p3; --dry always uses <DIR>/dry); a new sealed set uses its own, e.g. eval/results/<name>")
         p.add_argument("--dry", action="store_true", help="" if name == "report" else "no model call: empty claim list, rules only, $0 (results in results/t262p3/dry)")
     sub.choices["run"].add_argument("--preflight-out-tokens", type=int, default=PREFLIGHT_OUT_TOKENS)
     a = ap.parse_args(argv)
