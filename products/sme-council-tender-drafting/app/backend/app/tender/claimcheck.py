@@ -1065,8 +1065,13 @@ def _pcells(u: str) -> list[str]:
 
 
 def _head_noun(m: re.Match) -> str | None:
-    """The head noun of a figure: the last word of the noun phrase right after it (leading stop words skipped, "30 hired staff" is
-    staff, "30 in total" is total), else the last content word before it ("vehicles: 30", "vehicles at Eastvale total 30")."""
+    run = _head_run(m)
+    return run[-1] if run else None
+
+
+def _head_run(m: re.Match) -> list[str]:
+    """The head-noun run of a figure (T-293d row 29): the content words of the phrase after it, else the one head word before it.
+    Its last word is the head noun (leading stop words skipped, "30 hired staff" is staff, "30 in total" is total), else the last content word before it ("vehicles: 30", "vehicles at Eastvale total 30")."""
     s = m.string
     sc = _scale_at(m, s)
     end = sc.end() if sc else m.end()
@@ -1085,11 +1090,11 @@ def _head_noun(m: re.Match) -> str | None:
         # word is that figure's verb or label, not this figure's noun
         if len(run) > 1 and re.match(r"\d", s[end + len(after):end + len(after) + 1]):
             run = run[:-1]
-        return run[-1]
+        return run
     before = re.split(sep, s[:m.start()])[-1]
     ws = [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", before)]
     ws = [w for w in ws if w not in _STOP_STEMS]
-    return ws[-1] if ws else None
+    return ws[-1:]
 
 
 def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
@@ -1100,7 +1105,8 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
     s = m.string
     cl, cr, cut = _near_words(s, m)
     cs = {w for w in cr if w not in _STOP_STEMS} or {w for w in cl if w not in _STOP_STEMS}
-    head = _head_noun(m)
+    run = _head_run(m)
+    head = run[-1] if run else None
     if not cs or not head or "|" not in tables or not codes:
         return False
     # words before a figure that follows another figure belong to that earlier figure ("12 vehicles employs 30 staff")
@@ -1137,7 +1143,8 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str]) -> bool:
         # fail closed: another claim word naming a different column ("vehicles, 30 in total" under Vehicles | Total staff)
         if len(named) == 1 and any(h & others for k, h in enumerate(hst) if k != named[0]):
             return False
-        if len(named) != 1 or not re.fullmatch(single, cells[named[0]]) \
+        # row 29: every word of the head-noun run ("hired staff vehicles") must be in that header, else a word is invented
+        if len(named) != 1 or not set(run) <= hst[named[0]] or not re.fullmatch(single, cells[named[0]]) \
                 or any(not re.search(rf"\b{re.escape(n)}\b", u.casefold()) for n in names):
             return False
         ok = True

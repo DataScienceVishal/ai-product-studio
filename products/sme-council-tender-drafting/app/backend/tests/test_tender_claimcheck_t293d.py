@@ -173,6 +173,11 @@ R1_BLOCK = [
     # re-check 2 C3: a modifier or another claim word must not select the column
     ("Eastvale (REF-0042) runs vehicles, 30 in total [E-2].", TOT, TOT),
     ("Eastvale (REF-0042) runs 30 hired staff [E-2].", OWN, OWN),
+    # row 29: every word of the head-noun run must be in the column header
+    ("Eastvale (REF-0042) runs 30 hired staff vehicles [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) runs 30 hired depot vehicles [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) runs 30 hired staff owned vehicles [E-2].", OWN, OWN),
+    ("Eastvale (REF-0042) runs 12 owned fleet vehicles [E-2].", OWN, OWN),
     ("Eastvale (REF-0042) has 12 hired vehicles [E-2].", OWN, OWN),
     ("Eastvale (REF-0042) runs 30 vehicles [E-2].", M4, M4),
     ("Eastvale (REF-0042) runs 30 vehicles [E-2].", M4_FLAT, M4_FLAT),
