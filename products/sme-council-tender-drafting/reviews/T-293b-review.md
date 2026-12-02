@@ -165,3 +165,67 @@ Tender evaluators read these as facts (an agreed plan exists). **Fix:** allow `a
 
 **CHANGES.** The top issue is H1: `_clause_backed` lets an uncovered clause export when it adds words or misreads a partial
 count. For example, `... and 42 operatives hold a CSCS card [E-4].` exports against "30 of 42 operatives hold a CSCS card".
+
+## Re-check 1: head f6c47300 (fixes for H1-H4, M1, L1)
+
+Same method as above, on a fresh detached worktree, compared with origin/main 0bcc07fb (main changed only state files). I re-ran
+every row of the first review. I also ran about 50 new rows against the tightened `_clause_backed` / `_extract_of`,
+`_row_partials`, `_target_sentence`, `_gap_frame`, `_future_commit` and the bypass. Scripts: scratchpad `probe/p1.py`-`p7.py`.
+
+**Verdict: CHANGES.** Every reproducing row from the first review now blocks. That covers H1-H4, M1 and the `contradicted`
+bypass, and `open` has gone from the allowlist. The honest cause 1-6 shapes export: the compound PL clause, `30 of 42 operatives
+hold a CSCS card`, the audit-score row, the FY rows, the gap frames, the targets and the future commitments. The tightened
+allowlists for `_gap_frame`, `_target_sentence` and `_future_commit` held against every variant I tried. I found no fact smuggled
+through them, and a `contradicted` model verdict now blocks.
+
+Two new holes remain. Each lets an invented claim on a realistic draft export, and both block on main.
+
+### R1-H1. `_extract_of` ignores the stop words that change a figure's meaning (claimcheck.py:2098, `_STOP` contains `over no not per each than`)
+
+Supported claim: `We hold employers' liability insurance of £10,000,000`. Uncovered clause after "and ... [E-3].", passage E3 as above:
+
+| Clause | main | branch |
+|---|---|---|
+| `public liability insurance of over £5,000,000 any one occurrence` | BLOCK | **EXPORT** |
+| `public liability insurance of £5,000,000 each` | BLOCK | **EXPORT** |
+| `no public liability insurance of £5,000,000` (a false negation of a held cover) | BLOCK | **EXPORT** |
+
+These variants block, which is correct: `more than`, `above`, `at least`, `up to`, `nearly`, `around`, `not less than`,
+`or more`, `per annum`. So `over`, `each` and `no`/`not` are the inconsistent ones: they are dropped as stop words before
+`_extract_of` runs. **Fix:** build `ctoks` with `_STOP` minus the qualifier and negation words
+(`no not never over under than per each only up least most`), so `_extract_of` must find them in the unit too. Or refuse a clause
+that holds any of them. Add the three rows as blocking tests.
+
+### R1-H2. `_row_partials` still drops a score column the claim is about when the claim uses another word form or a synonym (claimcheck.py:1556-1577)
+
+Table `| Site | Visits completed | Punctuality score |` / `| Eastvale | 100% | 84% |`, quote = the data row:
+
+| Claim | main | branch |
+|---|---|---|
+| `All visits at Eastvale were completed punctually [E-2].` | BLOCK | **EXPORT** |
+| `All visits at Eastvale were completed on time [E-2].` | BLOCK | **EXPORT** |
+
+"punctually" and "punctuality" do not share a stem, and "on time" shares nothing with the header. So the 84% column counts as
+"another quantity", even though it is exactly what the claim is about. I suggested this relief in H2's fix myself, and these rows
+show it is too loose. **Fix:** grant the relief only when the claim adds nothing beyond the full-count column. Every content stem
+of the claim, after removing the row label (the first cell) and `_GENERIC`, must be in the header of the column that gives the
+full count. `100% of scheduled shifts were completed at Eastvale` against "Scheduled shifts completed" still passes. "completed
+punctually" / "on time" adds a word, so the row is read whole and blocks. Add both rows as blocking tests.
+
+### R1-L1. `_COVER_FILLER` treats "per claim" and "any one occurrence" as the same thing (pre-existing helper, newly used by `_extract_of`)
+
+`... and public liability insurance of £5,000,000 per claim [E-3].` exports against "any one occurrence". In insurance these are
+different bases, but the difference is small. Log it; it does not block this merge.
+
+### Re-check 1 suite
+
+`bash scripts/test-env.sh` env, then in `app/backend`, `/usr/bin/python3 -m pytest -q -n 4` on exact tree f6c47300: exit 0,
+**5524 passed, 1 skipped, 16 xfailed, 0 failed** (5541 collected). This matches the build note. The T-293b tests pass, including
+the honest cause 1-6 tests and the new blocking rows.
+
+### Re-check 1 verdict
+
+**CHANGES.** Two Highs remain: R1-H1 (`over` / `each` / `no` dropped by `_extract_of`) and R1-H2 (a score column under a synonym
+claim). Both fixes are small and local. The top issue is R1-H1:
+`We hold employers' liability insurance of £10,000,000 and public liability insurance of over £5,000,000 any one occurrence [E-3].`
+exports.
