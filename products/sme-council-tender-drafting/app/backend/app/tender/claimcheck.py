@@ -1567,7 +1567,15 @@ def _row_partials(unit: str, origin: int, all_units: list[str], claim_stems: set
     # relief only when another column gives a FULL count under a header about the claim, and the partial column is a score/target/
     # average column the claim shares no word with and does not mention ("Audit score": 93.1% beside "Scheduled shifts": 100%).
     # Anything else (shared word, synonym, a claim that itself says "within target") reads the row whole, as before.
-    if not any(_FULL_COUNT.search(c) and hs[i] for i, c in enumerate(cells)) or _PERF.search(" ".join(claim_text)):
+    full_cols = [i for i, c in enumerate(cells) if _FULL_COUNT.search(c) and hs[i]]
+    if not full_cols or _PERF.search(" ".join(claim_text)):
+        return partial_counts(unit)
+    # R1-H2: the claim may add nothing beyond the full-count column: every claim word except the row label and generic words is in that
+    # column's header ("completed punctually" / "on time" against a "Punctuality score" column adds words, so the row is read whole)
+    label = {_stem(w) for w in match_tokens(cells[0])}
+    full_h = set().union(*({_stem(w) for w in match_tokens(hcells[i])} for i in full_cols))
+    raw = set(_content_stems(" ".join(claim_text))) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV}
+    if (raw - label - (_GENERIC - {_stem(x) for x in _ABS_TIME})) - full_h:
         return partial_counts(unit)
     out: list[str] = []
     for cell, h, shared in zip(cells, hcells, hs):
@@ -2095,12 +2103,15 @@ def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[
         return False
     texts = [passages[n] for n in pass_ids]
     evidence = " ".join(texts)
-    ctoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", clause)) if w not in _STOP and w != "\u00a3"]
+    # R1-H1: qualifier and negation words change what a figure means ("over \u00a35m", "each", "no cover"): never dropped as stop words
+    ctoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", clause)) if (w not in _STOP or w.casefold() in _QUALIFIERS) and w != "\u00a3"]
     if len(ctoks) < 2:
         return False
     cnums = {t for t in ctoks if t[0].isdigit()}
     for unit in (u for t in texts for u in _units(t)):
         utoks = [_stem(w) for w in match_tokens(_COVER_FILLER.sub(" ", unit))]
+        if ({w.casefold() for w in match_tokens(clause)} & _BASIS) - {w.casefold() for w in match_tokens(unit)}:
+            continue   # R1-L1: "per claim" is not "any one occurrence": a basis word of the clause must be in the unit itself
         if not _extract_of(ctoks, cnums, utoks) or partial_count_missing(clause, unit) or not quote_big_enough(clause, unit):
             continue
         # a partial count in the unit ("30 of 42 hold a CSCS card") is never lent to a clause that states only the whole
@@ -2111,6 +2122,10 @@ def _clause_backed(clause: str, ids, passages: dict[int, str], outside_ids: set[
                 and not added_purpose_missing(clause, evidence)):
             return True
     return False
+
+
+_QUALIFIERS = frozenset("no not never over under than per each only up least most".split())
+_BASIS = frozenset("claim occurrence event aggregate annum annual annually".split())
 
 
 def _extract_of(ctoks: list[str], cnums: set[str], utoks: list[str]) -> bool:

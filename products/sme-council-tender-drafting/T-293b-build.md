@@ -37,3 +37,9 @@ Two earlier full runs found regressions that were fixed: testimonial subjects (T
 - Lost honest cases (fail closed): a frame whose subject has words outside the role list (e.g. "The fleet manager ...") now blocks; a target with other verbs ("to retain...") blocks; a compound-insurance clause that paraphrases the passage rather than extracting it blocks.
 - Every review row is a blocking test (tests 59 -> 97). Full suite exact tree: 5541 tests, 0 failures, 17 skipped/xfailed.
 - Left: L3 optional test for the "financial year to 31 March 2025 vs claim in 2025" tightening.
+
+## Re-check 1 fixes
+- R1-H1: `over under than per each only up least most no not never` are no longer dropped as stop words in `_extract_of` (`_QUALIFIERS`); they must be in the unit.
+- R1-L1: a basis word of the clause (claim, occurrence, event, aggregate, annum) must be in the unit itself, so "per claim" is not "any one occurrence" (this also blocks an honest "per claim" clause against a "per claim" unit only if the unit lacks the word; it passes when the unit has it).
+- R1-H2: `_row_partials` relief needs every claim word (minus row label, generic words other than time words) in the full-count column's header; otherwise the row is read whole.
+- Tests +6 (97 -> 103 in test_tender_claimcheck_t293b.py). Full suite: 5547 tests, 0 failures, 17 skipped/xfailed.

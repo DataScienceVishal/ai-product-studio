@@ -259,3 +259,18 @@ def test_m1_past_agreement_blocks(s):
 
 def test_l1_open_is_not_an_opinion_word():
     assert blocks(room("We are open."), [CL])
+
+
+# ---- re-check 1 (R1-H1, R1-H2, R1-L1)
+@pytest.mark.parametrize("clause", [
+    "public liability insurance of over £5,000,000 any one occurrence", "public liability insurance of £5,000,000 each",
+    "no public liability insurance of £5,000,000", "public liability insurance of £5,000,000 per claim"])
+def test_r1h1_qualifier_clause_blocks(clause):
+    s = f"{EL} and {clause} [E-3]."
+    assert blocks(CITED + " " + s, [CL, item(EL, cited=[3], quote=Q3)], {1: P1, 3: E3})
+
+
+@pytest.mark.parametrize("claim", ["All visits at Eastvale were completed punctually [E-2].", "All visits at Eastvale were completed on time [E-2]."])
+def test_r1h2_synonym_of_score_column_blocks(claim):
+    t = "| Site | Visits completed | Punctuality score |\n| Eastvale | 100% | 84% |"
+    assert blocks(CITED + " " + claim, [CL, item(claim, cited=[2], quote="| Eastvale | 100% | 84% |")], {1: P1, 2: t})
