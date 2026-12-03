@@ -138,3 +138,50 @@ def test_title_fy_qualified_period_blocks(claim):
                                "mid-year", "multi-year", "interim, year"])
 def test_year_to_31_march_qualified_blocks(w):
     assert _blocked(f"Turnover in the {w} to 31 March 2025 was £3.41m [E-1].", "| 2025 | £3.41m | 91 |", FINYR)
+
+
+# ---- review fixes: C1 (qualified / non-actual title), C2 (tail and pre-context of "year to 31 March"), S1/S2 (work bound) --------------------
+def _kpi_titled(title: str, newline: bool) -> str:
+    t = (f"# {title} **Document ref:** HF-KPI-26 | **Date:** 22 April 2026\n| Contract | Audit score | Complaints | Contract value |\n|---|---|---|---|\n"
+         "| Eastvale offices | 93.1% | 16 | £412,000 |\n| Marlowe Fen leisure centre | 91.0% | 0 | £168,000 |\n| Tarn Valley parks | 89.8% | 2 | £146,000 |\n| Last row | 80.0% | 1 | £1,000 |\n- end")
+    return t if newline else t.replace("\n", " ")
+
+
+@pytest.mark.parametrize("newline", [False, True])
+@pytest.mark.parametrize("title", [
+    "Contract performance, first half of 2025/26", "Contract performance Q1 2025/26", "Contract performance 2025/26 year to date",
+    "Contract performance 2025/26 to September", "Contract performance 2025/26, six months to 30 September 2025",
+    "Contract performance targets 2025/26", "Budgeted performance 2025/26", "Forecast performance 2025/26", "Planned contract performance 2025/26",
+    "Contract performance 2025/26 (restated)", "Contract performance 2025/26 excluding Marlowe Fen", "Contract performance 2025/26 (draft, unaudited)",
+    "Contract performance 2025/26 compared with prior year", "Contract performance 2025/26 and 2026/27", "Contract performance 2025/26 v 2024/25",
+    "Contract performance for the year to 31 March 2027 (budget)", "Projected performance for 2025/26", "Contract performance from 2025/26 onwards",
+    "Contract performance 2025/26 to 2027/28", "Contract performance 2025/26: Q3 only", "Contract performance up to 2025/26",
+    "Contract performance before 2025/26", "Contract performance after 2025/26", "Contract performance since 2025/26",
+    "The 2025/26 targets are below", "Targets for 2025/26", "We aim to reach these in 2025/26"])
+def test_c1_qualified_title_blocks(title, newline):
+    assert _blocked("Marlowe Fen leisure centre scored 91.0% in 2025/26 [E-1].", ROW_M, _kpi_titled(title, newline))
+
+
+@pytest.mark.parametrize("newline", [False])   # newline form with "|" metadata in the title still over-blocks (known gap, fail closed)
+@pytest.mark.parametrize("title", ["Contract performance summary, financial year 2025/26", "Contract performance for 2025/26", "Contract performance FY2025/26"])
+def test_c1_plain_title_still_exports(title, newline):
+    assert _ok("Marlowe Fen leisure centre scored 91.0% in 2025/26 [E-1].", ROW_M, _kpi_titled(title, newline))
+
+
+@pytest.mark.parametrize("claim", [
+    "Turnover in the year to 31 March 2025's first half was £3.41m [E-1].", "Turnover in the year to 31 March 2025, first half, was £3.41m [E-1].",
+    "Turnover in the year to 31 March 2025 so far was £3.41m [E-1].", "Turnover in the year to 31 March 2025 to date was £3.41m [E-1].",
+    "Turnover for the month of March in the year to 31 March 2025 was £3.41m [E-1]."])
+def test_c2_year_to_31_march_period_qualifiers_block(claim):
+    assert _blocked(claim, "| 2025 | £3.41m | 91 |", FINYR)
+    assert _ok("Turnover for the year to 31 March 2025 was £3.41m [E-1].", "| 2025 | £3.41m | 91 |", FINYR)
+
+
+def test_s1_tables_parsed_once_per_passage_not_per_claim():
+    passages = {i: KPI.replace("2025/26", f"2025/26 v{i}") if False else KPI + f" - note {i}" for i in range(1, 7)}
+    items = [cc.ClaimItem(span="Marlowe Fen leisure centre scored 91.0% in 2025/26 [E-1].", kind="factual", cited_ids=[1], verdict="supported",
+                          evidence_quote=q, reason=None) for q in [ROW_M, ROW_E] * 75]
+    cc._passage_tables.cache_clear()
+    before = cc._TABLE_PARSES[0]
+    cc.apply_rules(items[0].span, items, passages, set())
+    assert cc._TABLE_PARSES[0] - before <= len(passages)   # 150 claims, 6 passages: at most one parse per passage

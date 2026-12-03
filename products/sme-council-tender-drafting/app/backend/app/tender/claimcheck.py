@@ -885,14 +885,47 @@ _FY_LEAD = re.compile(r"(?i)\b(?:in|for|during|throughout|over|across)\s+(?:the\
 _FY_TAIL_QUAL = re.compile(r"(?i)(?:['\u2019]s\b|\s*[(,]?\s*(?:q[1-4]|h[12]|quarters?|halves|half|months?|weeks?|days?|so|only|alone|onwards?|ytd|to|until|and|or|compared|against|vs)\b)")
 
 
+_PERIOD_BEFORE = re.compile(r"(?i)\b(?:months?|quarters?|halves|half|weeks?|days?|h[12]|q[1-4]|first|second|third|fourth|last|final|early|late|mid|ytd|partial)\b")
+
+
 class _Tbl:
     """A GFM table found in a passage: its header cells, its body rows (cells and the row text) and the prelude (text before the header
     cells in the header's own piece, or a short pipe-free piece just before it): the table's title or caption."""
     def __init__(self, prelude: str, header: list[str], rows: list[list[str]], texts: list[str]):
         self.prelude, self.header, self.rows, self.texts = prelude, header, rows, texts
+        self._ntexts: list[str] | None = None
+        self._nheader: str | None = None
+
+    @property
+    def ntexts(self) -> list[str]:
+        """Row texts as quote-match text, tokenised once per table (security S1/S2)."""
+        if self._ntexts is None:
+            self._ntexts = [_text(match_tokens(tx)) for tx in self.texts]
+        return self._ntexts
+
+    @property
+    def nheader(self) -> str:
+        if self._nheader is None:
+            self._nheader = _text(match_tokens(" | ".join(self.header)))
+        return self._nheader
 
 
-def _passage_tables(passage: str) -> list[_Tbl]:
+_TABLE_PARSES = [0]   # test hook: how many passage texts were really parsed (the work bound is one parse per distinct passage)
+
+
+@functools.lru_cache(maxsize=512)
+def _passage_tables(passage: str) -> tuple[_Tbl, ...]:
+    """Tables of a passage, parsed once per distinct passage text (cached: callers must treat the result as read-only)."""
+    _TABLE_PARSES[0] += 1
+    return tuple(_parse_tables(passage))
+
+
+@functools.lru_cache(maxsize=512)
+def _frags(quote: str) -> tuple[str, ...]:
+    return tuple(quote_fragments(quote))
+
+
+def _parse_tables(passage: str) -> list[_Tbl]:
     pieces = _ROW_SPLIT.split(_trim_trailing_block(passage))
     out: list[_Tbl] = []
     for i, pc in enumerate(pieces):
@@ -922,16 +955,33 @@ def _passage_tables(passage: str) -> list[_Tbl]:
     return out
 
 
+_TITLE_SHAPE = re.compile(r"(?i)^[#*\s]*(?P<pre>[a-z][a-z&'\u2019 ,:/\-\u2013\u2014]*?)?[\s,:\-\u2013\u2014]*(?:(?:for|in)\s+)?(?:the\s+)?"
+                          r"(?:(?:(?:financial|fiscal)\s+)?year\s+|fy\s?)?(?:19|20)\d\d\s*[/\-\u2013]\s*(?:\d\d|\d{4})[\s*.]*$")
+_TITLE_BAD = re.compile(r"(?i)\b(?:half|halves|quarters?|q|h|months?|weeks?|days?|ytd|date|far|before|after|since|until|till|up|from|onwards?|by|to|of|and|or|vs|v|versus|"
+                        r"compared?|against|than|target(?:s|ed)?|budget(?:s|ed)?|forecasts?|forecasted|projected|projections?|plans?|planned|draft|unaudited|restated|"
+                        r"excluding|excludes?|estimated?|estimates?|expected|aims?|aim|hope[sd]?|reach|achieve[sd]?|goals?|ambitions?|we|our|us|you|they|these|this|that|those|"
+                        r"are|is|was|were|be|been|will|shall|can|could|should|would|may|might|below|above|following|interim|provisional|illustrative|scenario|"
+                        r"first|second|third|fourth|last|final|latest|current|next|previous|prior|early|late|mid|partial|selected|only)\b")
+
+
 def _title_fy(t: _Tbl) -> str | None:
     """The ONE financial year ("2025/26") that the table's title states, or None. None when the title holds two FYs, another plain year
     outside a full date, or more than one sentence, or when any header or body cell holds a year or FY (then the table has its own year
     labels and a title FY is not applied to its rows)."""
     pre = t.prelude
+    hd = list(re.finditer(r"\|\s*(?=#{1,6}\s)", pre))
+    if hd:
+        pre = pre[hd[-1].end():]   # collapsed text: the previous table's last row cells precede this table's "## heading"
     fys = _fys(pre)
-    if len(fys) != 1:
+    if len(fys) != 1 or len(pre) > 400:
         return None
-    rest = _DATE.sub(" ", _numeric_dates(_blank_fy(pre)))
-    if _PLAIN_YEAR.search(rest) or re.search(r"[.!?]\s+[A-Z#*\[]", rest) or len(pre) > 400:
+    # C1 (fail closed): the title must be "<noun words> [for|in] [financial year|FY] YYYY/YY" and nothing else. Only the document-ref and
+    # **Date:** metadata fields are skipped; any other date, number, qualifier word or trailing text rejects the title.
+    meta = re.sub(r"(?i)\*\*\s*(?:document\s+)?ref(?:erence)?\s*:\s*\*\*\s*[\w./-]+", " ", pre)
+    meta = _DATE.sub(lambda m: " " if re.search(r"(?i)\*\*\s*(?:document\s+)?date\s*:\s*\*\*\s*$", meta[:m.start()]) else "\x00", meta)
+    meta = re.sub(r"(?i)\*\*\s*(?:document\s+)?date\s*:\s*\*\*", " ", meta).replace("|", " ")
+    m = _TITLE_SHAPE.match(meta)
+    if not m or _TITLE_BAD.search(m.group("pre") or ""):
         return None
     for cell in t.header + [c for r in t.rows for c in r]:
         if _fys(cell) or _PLAIN_YEAR.search(_numeric_dates(cell)):
@@ -941,12 +991,12 @@ def _title_fy(t: _Tbl) -> str | None:
 
 def _rows_of_quote(quote: str, t: _Tbl, rows: list[int] | None = None) -> list[int] | None:
     """Indexes of the body rows of `t` that hold the fragments of `quote`; None unless EVERY fragment sits in a body row of `t`."""
-    frags = quote_fragments(quote)
+    frags = _frags(quote)
     if not frags:
         return None
     hits: list[int] = []
     for f in frags:
-        h = [k for k, tx in enumerate(t.texts) if f in _text(match_tokens(tx))]
+        h = [k for k, tx in enumerate(t.ntexts) if f in tx]
         if not h:
             return None
         hits += h
@@ -980,12 +1030,12 @@ def _table_fy_label(span: str, quote: str, pool: list[str]) -> str:
 def _header_companion(quote: str, other: str, pool: list[str]) -> bool:
     """T-309: `quote` lies wholly in the HEADER cells of a passage table and `other` wholly in body rows of that same table (the model quotes
     the header for the column label and a row for the figures of one claim)."""
-    frags = quote_fragments(quote)
+    frags = _frags(quote)
     if not frags:
         return False
     for p in pool:
         for t in _passage_tables(p):
-            hdr = _text(match_tokens(" | ".join(t.header)))
+            hdr = t.nheader
             if all(f in hdr for f in frags) and _rows_of_quote(other, t) is not None:
                 return True
     return False
@@ -999,6 +1049,10 @@ def _table_fy_alias(span: str, quote: str, pool: list[str]) -> str:
     if len(ms) != 1 or not ms[0].group(1):
         return span
     year = ms[0].group(1)
+    ss = strip_marks(span)
+    if _FY_TAIL_QUAL.match(ss, ms[0].end()) or re.match(r"(?i)\s*[(,]?\s*(?:to\s+date|so\s+far|year\s+to\s+date|(?:first|second|third|fourth|last|final|early|late|mid)\b)", ss[ms[0].end():]) \
+            or _PERIOD_BEFORE.search(ss[max(0, ms[0].start() - 40):ms[0].start()]):
+        return span   # "...'s first half", ", first half,", "so far", "to date", "the month of March in the year to ..."
     rest = _FY_PHRASE.sub(" ", strip_marks(span))
     if _years(rest, loose=True) or _fys(rest) or _DATE.search(_numeric_dates(rest)):
         return span
