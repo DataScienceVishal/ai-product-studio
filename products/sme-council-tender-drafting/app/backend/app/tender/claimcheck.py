@@ -1118,8 +1118,43 @@ def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
             return None   # the claim names no column
         if any(hs[k] for k in idx):
             return "right"   # the claim names this figure's own column
+        if _full_count_completion(m, cells, idx, cs, u):
+            continue   # T-317 S315-04: "all 16 have completed ..." against "16 / 16 | 100%" is the count column, not a wrong column
         wrong = True
     return "wrong" if wrong else None
+
+
+_NEGATION = re.compile(r"(?i)\b(?:not|never|no|none|nor|neither|yet\s+to|fail(?:s|ed|ing)?|without|outstanding|incomplete|unable|"
+                       r"(?:have|has|had|is|are|was|were|do|does|did|could|would|should|can|ca|wo)n['\u2019]?t)\b|n['\u2019]t\b")
+
+
+def _full_count_completion(m: re.Match, cells: list[str], idx: list[int], cs: set[str], row: str) -> bool:
+    """T-317b S315-04: the claim's verb "completed" stems like a column headed "Complete" (the 100% column), so the bare figure was
+    judged to sit in the wrong column. Not wrong only when ALL of these hold: (a) every cell holding the figure is an n / m cell
+    with n == m == the figure; (b) the claim has no negation (not, never, no, none, yet to, failed, haven't ...); (c) the claim
+    holds no other figure ("in 2 years" is the Refresher column, "3 years" a renewal); (d) every word of the row's label cell
+    (first cell, bracketed asides dropped) is in the claim, so "security licence" never rides on the conflict management row;
+    (e) the claim words beside the figure, minus the completion words, all appear in the quoted row ("16 cleaners" has "cleaner",
+    which the row lacks)."""
+    if m.group(3) or m.group(1):
+        return False
+    s = _BLANK_KEEP.sub(lambda x: " " * len(x.group(0)), m.string)   # citation markers blanked, positions kept
+    d = m.group(2)
+    if _NEGATION.search(s):
+        return False
+    if any(x.span() != m.span() for x in _NUM.finditer(s)):
+        return False   # another figure in the claim (any column of the row, a period, a count): not the bare "all N completed" form
+    for k in idx:
+        f = re.fullmatch(r"\s*(\d+)\s*(?:/|of|out\s+of)\s*(\d+)\s*", cells[k])
+        if not f or f.group(1) != f.group(2) or f.group(1) != d:
+            return False
+    label = re.sub(r"\([^)]*\)", " ", cells[0])
+    lab = {_stem(w) for w in match_tokens(label) if _stem(w) not in _STOP_STEMS}
+    if not lab or not lab <= {_stem(w) for w in match_tokens(s)}:
+        return False
+    rest = {w for w in cs if w != "all" and not w.startswith("complet")}
+    row_stems = {_stem(w) for w in match_tokens(row)}
+    return rest <= row_stems
 
 
 def _pcells(u: str) -> list[str]:
