@@ -1,5 +1,5 @@
-"""T-316: a sentence no model claim covers, with no citation and no figure, name or code, is `unsupported` (the signer can attest it)
-instead of `unchecked` (hard). Everything else that was `unchecked` stays `unchecked`. Examples are invented for this task."""
+"""T-316: a sentence no model claim covers, with no citation, no `fact_triggers` hit (and, since T-318, no `t318_hard` hit), is
+`unsupported` (the signer can attest it) instead of `unchecked` (hard). Everything else that was `unchecked` stays `unchecked`. Examples are invented for this task."""
 from __future__ import annotations
 
 import pytest
@@ -45,7 +45,7 @@ def test_fact_free_uncited_uncovered_is_unsupported_and_attestable(s):
 
 
 @pytest.mark.parametrize("s", FREE)
-def test_attested_gate_no_longer_blocks(s):
+def test_attested_flag_is_what_lifts_the_gate(s):
     c = entry(run(s), s.split("] ")[-1][:25])
     claim = GateClaim(draft_id="d", verdict=c.verdict, decided_by=c.decided_by, attested=True)
     assert gate.counts_as_attested(claim)
@@ -69,13 +69,13 @@ def test_cited_uncovered_sentence_stays_unchecked():
     assert c.verdict == "unchecked" and c.reason == "No claim covered this sentence."
 
 
-def test_t252_example_unsupported_and_still_blocks_unattested():
+def test_t252_example_stays_hard_unchecked_since_t318():
     s = "We guarantee an emergency response within one hour at no extra cost."
     out = run(s)
     c = entry(out, "We guarantee")
-    assert c.verdict == "unsupported" and c.decided_by == "rule"
+    assert c.verdict == "unchecked" and c.decided_by == "rule"      # T-318: "one hour", "guarantee" and "no extra cost" keep it hard
     assert cc.blocking(out)
-    assert attestable(c)
+    assert not attestable(c)
 
 
 def test_contradicted_claim_stays_hard():
@@ -104,17 +104,16 @@ def test_opinion_pass_still_turns_pure_opinion_into_opinion():
     s = "We care about the quality of our work."
     out = run(s, draft=BASE + s)
     c = entry(out, "We care")
-    assert c.verdict in ("opinion", "unsupported")      # opinion within the cap, otherwise attestable
-    if c.verdict == "opinion":
-        assert not cc.blocking([c])
+    assert c.verdict == "opinion" and c.decided_by == "rule"      # deterministic: within the cap (1 of 2 sentences)
+    assert not cc.blocking([c])
 
 
 def test_over_cap_stays_unsupported_not_unchecked():
-    sents = [f"Our approach number {w} is to keep reporting plain." for w in ("one", "two", "three", "four", "five", "six")]
+    sents = [f"Our approach to {w} is to keep reporting plain." for w in ("mornings", "evenings", "weekends", "holidays", "winter", "summer")]
     out = cc.apply_rules(BASE + " ".join(sents), [CL], {1: P1}, set())
     rest = [c for c in out if c.span != CL.span]
-    assert rest and all(c.verdict in ("opinion", "unsupported") for c in rest)
-    assert not any(c.verdict == "unchecked" for c in rest)
+    assert len(rest) == 6 and all(c.verdict == "unsupported" and c.decided_by == "rule" for c in rest)
+    assert all(attestable(c) for c in rest)
 
 
 def test_attestation_switch_off_still_blocks(monkeypatch):

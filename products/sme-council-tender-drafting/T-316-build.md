@@ -1,7 +1,7 @@
 # T-316 (part a + S2-S4) build note
 
 ## Change
-- `app/backend/app/tender/claimcheck.py`, rule 6, first branch only: an uncovered sentence that cites nothing (`not ids`) and holds no `fact_triggers` hit now gets verdict `unsupported`, decided_by `rule`, reason `UNCOVERED_FACT_FREE_REASON` ("No claim covered this sentence and it holds no figure, name or code; the signer may sign it as true with a source note."). `fact_triggers` already blanks `[NEEDS FIRM INPUT: ...]` markers (via `_BLANK_KEEP`), so no change to it. Cited or fact-bearing uncovered sentences, the partial-clause `unchecked` and "No claim covered the facts" stay `unchecked`.
+- `app/backend/app/tender/claimcheck.py`, rule 6, first branch only: an uncovered sentence that cites nothing (`not ids`) and holds no `fact_triggers` hit now gets verdict `unsupported`, decided_by `rule`, reason `UNCOVERED_FACT_FREE_REASON` ("No claim covered this sentence and it holds no `fact_triggers` hit; the signer may sign it as true with a source note."). `fact_triggers` already blanks `[NEEDS FIRM INPUT: ...]` markers (via `_BLANK_KEEP`), so no change to it. Cited or fact-bearing uncovered sentences, the partial-clause `unchecked` and "No claim covered the facts" stay `unchecked`.
 - unc_ops opinion pass (T-293b) does not filter on verdict, so it still turns these entries into `opinion` within the cap; over the cap they stay `unsupported` (attestable).
 - `eval/score_attest.py` score(): refuses (SystemExit) unless result row ids equal probe ids, no duplicates (S2).
 
