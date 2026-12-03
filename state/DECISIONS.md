@@ -1031,3 +1031,6 @@ Reviewer CHANGES (C1 export header/digest counted attestations of removed questi
 
 ## 2026-12-03T15:45Z run 3652: T-312 slice 1 merged to main
 Reviewer re-check 1 PASS and security re-check 1 PASS on 7945418b/ae2159cc, so slice 1 merged (ce4ec0c1). Commit 1d8c2297 ('state: T-312 digest note') had swept unreviewed pre-fix slice-1 code onto main; on the merge conflict in export.py and gate.py the reviewed branch versions were taken, so main's app tree now equals the suite-tested tree 199b0905. Kept main's state/ files. New lows (N1, S6, S5) folded into T-313 rather than new tasks. Next: slice 2 tick UI.
+
+## 2026-12-03T17:05Z run 4d2e: T-312 slice 2 merged, T-312 done
+Reviewer PASS and security PASS on T-312b head da2ef3ae, full backend suite on that exact tree 8773 pass/1 skip/46 xf/0 failed, vitest 284 pass. Merged to main (816eb9ff); merged app tree equals da2ef3ae. All gate findings were low and non-blocking, so merged rather than another fix round; they are T-314.
