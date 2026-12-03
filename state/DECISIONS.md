@@ -1034,3 +1034,9 @@ Reviewer re-check 1 PASS and security re-check 1 PASS on 7945418b/ae2159cc, so s
 
 ## 2026-12-03T17:05Z run 4d2e: T-312 slice 2 merged, T-312 done
 Reviewer PASS and security PASS on T-312b head da2ef3ae, full backend suite on that exact tree 8773 pass/1 skip/46 xf/0 failed, vitest 284 pass. Merged to main (816eb9ff); merged app tree equals da2ef3ae. All gate findings were low and non-blocking, so merged rather than another fix round; they are T-314.
+
+## 2026-12-03T17:55Z run d392: amended demo bar met on fresh sealed set T-315 (T-315)
+- Fresh blind sealed set T-315 (qa author, validator blind second label 30/30 PASS) measured live with the active v2 gate: $0.053 (T8 sealed_m3 now $0.399 of $0.45). Scorer eval/score_attest.py (reuses claimcheck.blocking + gate.counts_as_attested; reviewer PASS, reviews/T-315-review.md, bars recomputed independently).
+- BAR1 invented surfaced 15/15 (15/15 on the seeded span): 10 hard-blocked (contradicted), 5 surfaced only as attestable `unsupported` (S315-19, 20, 27, 28, 30): an owner who attests them carelessly would export an invented fact. Disclosed in every write-up, not hidden in "15/15".
+- BAR2 median attestations per honest draft 0 (values 0x8, 1x4, 2, hard x2): PASS. Optimistic by construction (single-question probes, no word limits, re-check can void attestations). 2 honest drafts hard-blocked by `unchecked` opinion sentences: T-316.
+- Decided (reversible): the amended T-312 demo bar counts as met on T-315. Next: T-229 freeze and scored rerun under the amended bar, inside the Q-19 cap. Old bar honest false-block on T-315 was 7/15 (still above the retired 3/15).
