@@ -193,6 +193,31 @@ class Signoff(Base):
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # set by a reopen; the row is kept for audit
 
 
+class ClaimAttestation(Base):
+    """T-312 (ADR 0002): a named signer says an `unsupported` sentence is true, and where the fact comes from. Soft-void only
+    (voided_at); no code path deletes a row except the cascade of its pack. claim_id has no foreign key on purpose: a re-check
+    replaces the claim rows, and the attestation must outlive them for audit (it then matches no claim, so it counts for
+    nothing). It is bound to the draft's text hash at attest time."""
+    __tablename__ = "claim_attestations"
+    __table_args__ = (UniqueConstraint("tenant_id", "id", name="uq_claim_attestations_tenant_id"),
+                      Index("uq_claim_attestations_active", "tenant_id", "claim_id", unique=True,
+                            postgresql_where=sa_text("voided_at IS NULL")),
+                      _child("fk_claim_attestations_pack", "pack_id", "tender_packs"),
+                      _child("fk_claim_attestations_draft", "draft_id", "drafts"))
+    id: Mapped[uuid.UUID] = _id()
+    tenant_id: Mapped[uuid.UUID] = _tenant()
+    pack_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
+    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    draft_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
+    text_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    claim_span: Mapped[str] = mapped_column(Text, nullable=False)
+    signer_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    note: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_at: Mapped[datetime] = _created()
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    voided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
 class ExportRecord(Base):
     """Audit trail of generated files; the file itself is not stored."""
     __tablename__ = "exports"

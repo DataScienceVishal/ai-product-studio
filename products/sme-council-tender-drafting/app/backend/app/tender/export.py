@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import uuid
 import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -16,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Tenant, User
-from ..tender_models import Claim, Draft, EvidenceItem, Requirement, Signoff, SourceDocument, TenderPack
+from ..tender_models import Claim, ClaimAttestation, Draft, EvidenceItem, Requirement, Signoff, SourceDocument, TenderPack
 from . import gate
 from .labels import page_label
 
@@ -44,6 +45,7 @@ class Rows:
     live: set[int]                                 # display numbers of every live passage (item and document not removed)
     evidence: dict[int, tuple[EvidenceItem, str]]  # only the live passages the claims cite -> (item, document name)
     page_modes: dict[int, str] = field(default_factory=dict)  # display number -> the document's page_mode (pdf_page, docx_break, docx_block)
+    attestations: list[tuple[ClaimAttestation, str | None]] = field(default_factory=list)  # T-312: live ones that count, with the signer's email
 
 
 def location_label(page_mode: str | None, page_from: int, page_to: int) -> str:
@@ -84,13 +86,46 @@ def load_rows(db: Session, tenant_id, pack_id) -> Rows:
     ev = {e.display_no: (e, name) for e, name, _ in got}
     modes = {e.display_no: mode for e, _, mode in got}
     live -= (cited & live) - set(ev)  # one snapshot: a passage deleted between the two reads counts as not live (gate refuses, 409)
-    return Rows(pack, tenant.name if tenant else "", reqs, drafts, claims, so, signer, live, ev, modes)
+    atts = effective_attestations(db, tenant_id, pack_id, drafts, claims)
+    return Rows(pack, tenant.name if tenant else "", reqs, drafts, claims, so, signer, live, ev, modes, atts)
+
+
+def effective_attestations(db: Session, tenant_id, pack_id, drafts: list[Draft], claims: list[Claim]) -> list[tuple[ClaimAttestation, str | None]]:
+    """Non-voided attestations that still apply (fail closed): the claim row exists with the same span and is `unsupported`,
+    its draft is the latest of its question, and the draft's stored hash equals the hash attested and the text's real hash.
+    Anything else is ignored here, so the gate never sees it. Empty when ATTESTATION_ENABLED is off."""
+    if not gate.ATTESTATION_ENABLED:
+        return []
+    rows = list(db.scalars(select(ClaimAttestation).where(ClaimAttestation.tenant_id == tenant_id, ClaimAttestation.pack_id == pack_id,
+                                                          ClaimAttestation.voided_at.is_(None)).order_by(ClaimAttestation.created_at)))
+    if not rows:
+        return []
+    latest_by_req: dict[uuid.UUID, Draft] = {}
+    for d in drafts:
+        if d.requirement_id not in latest_by_req or d.version > latest_by_req[d.requirement_id].version:
+            latest_by_req[d.requirement_id] = d
+    latest = {d.id: d for d in latest_by_req.values()}
+    by_claim = {c.id: c for c in claims}
+    out = []
+    seen: set[uuid.UUID] = set()
+    for a in rows:
+        d, c = latest.get(a.draft_id), by_claim.get(a.claim_id)
+        if d is None or c is None or c.draft_id != d.id or c.verdict != "unsupported" or c.span != a.claim_span:
+            continue
+        if a.text_sha256 != d.text_sha256 or d.text_sha256 != gate.sha(d.text) or a.claim_id in seen:
+            continue
+        seen.add(a.claim_id)
+        email = db.scalar(select(User.email).where(User.tenant_id == tenant_id, User.id == a.signer_user_id)) if a.signer_user_id else None
+        out.append((a, email))
+    return out
 
 
 def gate_inputs(rows: Rows):
     reqs = [gate.GateReq(str(r.id), r.kind, r.status, r.word_limit) for r in rows.requirements]
     drafts = [gate.GateDraft(str(d.id), str(d.requirement_id), d.version, d.text, d.text_sha256, d.check_sha256) for d in rows.drafts]
-    claims = [gate.GateClaim(str(c.draft_id), c.verdict, tuple(c.cited_ids), c.decided_by) for c in rows.claims]
+    att = {a.claim_id: a for a, _ in rows.attestations}
+    claims = [gate.GateClaim(str(c.draft_id), c.verdict, tuple(c.cited_ids), c.decided_by, c.id in att, str(c.id),
+                             str(att[c.id].id) if c.id in att else "") for c in rows.claims]
     so = gate.GateSignoff(rows.signoff.statement_version, rows.signoff.drafts_digest) if rows.signoff else None
     return gate.GatePack(rows.pack.status), reqs, drafts, claims, so, set(rows.live)
 
@@ -120,6 +155,15 @@ def render(rows: Rows) -> bytes:
     sec.header.paragraphs[0].text = clean(
         f"Draft prepared with AI assistance; reviewed by {so.reviewer_name} (signed off in-app by "
         f"{('the account ' + rows.signer_email) if rows.signer_email else 'an account since removed'}) on {so.signed_at:%d %B %Y}")
+    # T-312: every attested sentence is disclosed in the header, with who signed it as true and the source they gave.
+    by_signer: dict[str, list[ClaimAttestation]] = {}
+    for a, email in rows.attestations:
+        by_signer.setdefault(email or "", []).append(a)
+    for email, items in sorted(by_signer.items()):
+        who = email or "an account since removed"
+        sec.header.add_paragraph(clean(f"Signed as true without evidence by {who}: {len(items)} sentence(s)"))
+        for a in items:
+            sec.header.add_paragraph(clean(f"  \"{a.claim_span.strip()}\" (source given: {a.note})"))
     sec.footer.paragraphs[0].text = clean(gate.STATEMENT_TEXT)
     doc.add_heading(clean(rows.pack.title), 0)
     meta = [clean(rows.tenant_name)]
