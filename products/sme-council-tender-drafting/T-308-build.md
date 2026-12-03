@@ -31,7 +31,7 @@ Prototype variant B failed 87 existing must-block tests (reviewer rows from T-29
 | t293w | 15/15 | 15/15 | 3/15 | 8/15 |
 
   Remaining t293w blocks: S293W-03, 05, 06 (figure/FY bugs, not this slice). t262p3 skipped v3.jsonl. This is a replay, not a measurement: T-293w is spent for tuning.
-- Full backend suite: see the final line of NEXT-T-308.md / the report.
+- Full backend suite on the exact tree (head before this line c5dc348c; `cd app/backend && /usr/bin/python3 -m pytest -q -p no:cacheprovider -o addopts="" -n 4 tests/` after `bash scripts/test-env.sh`): 8855 passed, 1 skipped, 46 xfailed, 0 failed.
 
 ## Risk for the reviewer
 - The deny list is a closed set; a stance sentence with a presupposed fact and no deny word still exports as `opinion` (signer ticks it). Cap limits a draft to max(3, 50%) of such sentences. Needs reviewer and security pass with a third adversarial batch.
