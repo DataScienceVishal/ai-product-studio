@@ -3162,6 +3162,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
     gap_rngs = [m.span() for m in _GAP_MARKER.finditer(draft)]
+    opinion_occ: dict[int, int] = {}
     opinion_cands: list[tuple[int, int, tuple[int, int] | None]] = []   # (index in out, occurrences in uncited sentences, sentence range or None for the T-293 route): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
@@ -3251,6 +3252,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
         by_span = {out[i].span: n for i, n, _ in opinion_cands}
+        opinion_occ = {i: n for i, n, _ in opinion_cands}   # T-310 (T-308 C4): occurrences per claim index, for the pass below
         n_exempt = sum(by_span.values())
         has_cited = any(c.verdict == "supported" for c in out)
         for i, _, rng in opinion_cands:
@@ -3336,7 +3338,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # draft that holds a supported cited claim.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
-        n_now = sum(1 for c in out if c.verdict == "opinion")
+        n_now = sum(opinion_occ.get(i, 1) for i, c in enumerate(out) if c.verdict == "opinion")   # T-310: every occurrence counts
         has_sup = any(c.verdict == "supported" for c in out)
         if n_now + len(unc_ops) <= limit:
             for i, ff in unc_ops:
