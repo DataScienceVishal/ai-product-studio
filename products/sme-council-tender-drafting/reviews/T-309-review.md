@@ -127,7 +127,7 @@ These still block on the branch: "(H1)", "Q3", "alone", "six/nine months to", "q
 
 **Verdict: CHANGES**
 
-The fixes close every row the first review listed, but they do it with word denylists. Near-synonyms and lookalikes of the same qualifiers still get through. 51 must-block rows in a new adversarial batch export on the branch and block on main. Caching is correct and the tests are green.
+The fixes close every row the first review listed, but they do it with word denylists. Near-synonyms and lookalikes of the same qualifiers still get through. In a new adversarial batch, 57 must-block rows export on the branch and block on main. 49 of them are the C1 and C2 period and non-actual class (25 + 4 + 20); the other 8 are S2 modality parity. Caching is correct and the tests are green.
 
 ### 1. Original probe (`reviews/T-309-probe.py`, 300 rows, main = b20ca196)
 - **INV-title: 0/48 flip block to export (was 20). INV-prose: 0/6 (was 6).** C1's listed rows are fixed.
@@ -136,7 +136,7 @@ The fixes close every row the first review listed, but they do it with word deny
 - 0 rows flip export to block. Honest rows still export: HON 1, HON-b 2, HON-2tbl 3, HON-comp 3.
 
 ### 2. New adversarial batch (`reviews/T-309-probe-rc1.py`, 324 rows)
-The batch has 160 must-block rows and a no-year or "in 2025" baseline row for each one. Every row is run in collapsed and newline form, through harnesses A and B. **0 rows flip export to block. 57 flip block to export: 3 honest, 54 must-block.**
+The batch has 160 must-block rows and a no-year or "in 2025" baseline row for each one. Every row is run in collapsed and newline form, through harnesses A and B. **0 rows flip export to block. 60 flip block to export: 3 honest, 49 C1/C2 leaks, 8 S2 modality parity.**
 
 **C1 is not fully fixed: 25 rows** (collapsed form, KPI title with metadata). `_TITLE_BAD` (`claimcheck.py:960`) is a denylist, and `_TITLE_SHAPE` (`:958`) accepts any letter words before the FY.
 - **Sub-period titles (11 rows):** "Halfyear", "Monthly", "Quarterly", "Midyear", "Spring term", "Winter", "Rolling" (each "... contract performance 2025/26"), "Contract performance, April-September 2025/26", "Apr–Sep 2025/26", "Sept 2025/26", and the two-calendar-year "Contract performance 2025-2026".
@@ -166,7 +166,7 @@ The batch has 160 must-block rows and a no-year or "in 2025" baseline row for ea
 - The title FY should also need the table to have no footnote or caption after it with a period or modality word, and no header or body cell with a period token (H1/H2, Q1-Q4, YTD, a month name).
 - In newline form, read every pipe-free line back to the previous table or blank line, not just `pieces[i-2]`, and require all of them to be clean.
 - `_table_fy_alias`: refuse when anything sits between the year and the verb other than `[,.]?\s*(was|were|is|stood|totalled|reached|of|at)`. Refuse when the span holds any period word anywhere, including the stems month, quarter, week, day, half, term, season and through, and month names.
-- Add the 45 C1/C2 leak rows above as must-block tests.
+- Add the 49 C1/C2 leak rows above as must-block tests.
 
 ### 3. Caching (security S1/S2): correct
 - `_passage_tables` and `_frags` are `functools.lru_cache` (maxsize 512), keyed on the full passage and quote strings. Hashing and equality use the whole string, so different passages or quotes can never share an entry.
@@ -181,5 +181,5 @@ The batch has 160 must-block rows and a no-year or "in 2025" baseline row for ea
 ### What must change to PASS
 1. Replace the C1 denylist with an allowlist. Close the footnote, period-cell and prelude-line routes.
 2. Close the C2 prefix-lookalike and non-adjacent tail routes.
-3. Add the 45 leak rows as must-block tests.
+3. Add the 49 leak rows as must-block tests.
 4. Rerun `T-309-probe.py` and `T-309-probe-rc1.py`. Expect 0 must-block rows flipping block to export outside the S2 modality parity rows.
