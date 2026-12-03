@@ -23,9 +23,9 @@ def run(draft, claims):
 def test_m3_draft_blocks_when_the_model_skips_the_commitment():
     out = run(f"{STAFF} {M3_SENTENCE}", [claim("Our staff are trained to BICSc standards [E-1].")])
     assert cc.blocking(out)
-    # T-316: uncited, no figure/name/code: `unsupported` by rule (attestable), still blocking
-    bad = [c for c in out if c.verdict == "unsupported"]
-    assert len(bad) == 1 and bad[0].span == M3_SENTENCE and bad[0].reason == cc.UNCOVERED_FACT_FREE_REASON
+    # T-318: number words, a commitment and an absolute keep it hard `unchecked` (T-316 had made it attestable)
+    bad = [c for c in out if c.verdict == "unchecked"]
+    assert len(bad) == 1 and bad[0].span == M3_SENTENCE and not [c for c in out if c.verdict == "unsupported"]
 
 
 def test_m3_draft_blocks_on_the_model_verdict_when_it_does_cover_the_sentence():
