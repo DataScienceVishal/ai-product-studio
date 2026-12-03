@@ -2075,6 +2075,75 @@ def fact_triggers(text: str, a: int, b: int) -> list[tuple[int, int]]:
     return [(a + s, a + e) for s, e in hits]
 
 
+# T-318 (security S2/S3/S4): one normal form for the "is there a hidden fact" tests: NFKC, zero-width and other Cf characters removed,
+# markdown emphasis stripped. fact_triggers (digits, pound, percent, codes, capital runs) is run on this form too.
+_MD_EMPH = re.compile(r"\*{1,3}|_{1,3}|~~|`")
+_T318_NUMWORD = re.compile(
+    r"(?i)\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|"
+    r"nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|half|halves|dozens?|"
+    r"per\s?cent|percent|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[- ](?:one|two|three|four|five|six|seven|eight|nine)|"
+    r"one(?=[- ]+(?:hours?|days?|weeks?|months?|years?|minutes?|visits?|sites?|contracts?|members?|persons?|employees?|"
+    r"working|business|third|quarter|hundred|thousand|million|per|in\s+(?:two|three|four|five|ten))\b)|"
+    r"(?:within|every|over|under|than|least|most)\s+one\b)")
+_T318_VERBS = re.compile(r"(?i)\b(?:guarant\w*|holds?|held|holding|registered|accredit\w*|certif\w*|vetted|approved|insured|insur\w+|rated|employ\w*)\b")
+_T318_ORG = re.compile(r"(?i)\b(?:borough|county|district|parish|unitary|metropolitan|ofsted|nhs|hmrc|dbs|ico|cqc|commissioner'?s?|barring|"
+                       r"city\s+council|town\s+council|combined\s+authority)\b")   # lower-case named public bodies
+_T318_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?")
+
+
+def _t318_norm(text: str) -> str:
+    t = unicodedata.normalize("NFKC", text)
+    t = "".join(ch for ch in t if unicodedata.category(ch) != "Cf")
+    return _MD_EMPH.sub("", t)
+
+
+def _t318_capital(plain: str) -> bool:
+    """A capitalised word that does not open the sentence (or follow a marker, bullet or sentence stop), or a 2+ letter acronym."""
+    for m in _T318_WORD.finditer(plain):
+        w = m.group(0)
+        if len(w) >= 2 and w.isupper():
+            return True
+        if w[0].isupper() and w != "I" and not w.startswith("I'"):
+            before = plain[:m.start()].rstrip(" \t\n\u00a0-\u2022*>#0123456789.)")
+            if before and before[-1] not in "]!?.:;":
+                return True
+    return False
+
+
+def t318_hard(sentence: str) -> bool:
+    """T-318 S2/S4: the sentence may carry a fact the digit/name detector misses. Only used on the T-316 branch (an uncovered,
+    uncited sentence the model skipped): a hit keeps it hard `unchecked` instead of attestable `unsupported`. Gap-marker text is
+    kept (its prompt wording is ignored for vocabulary tests, but a figure or commitment inside it counts)."""
+    if any(unicodedata.category(ch) == "Cf" for ch in sentence):
+        return True
+    n = _t318_norm(sentence)
+    inner = " ".join(m.group(0) for m in _GAP_MARKER.finditer(n))
+    frame = _GAP_MARKER.sub(" ", _BLANK_KEEP.sub(" ", n))
+    ncheck = _GAP_MARKER.sub(lambda m: m.group(0)[len("[NEEDS FIRM INPUT:"):-1], _BLANK_KEEP.sub(" ", n)) if inner else _BLANK_KEEP.sub(" ", n)
+    if any(ord(ch) > 127 and unicodedata.category(ch) in ("No", "Nl", "Nd") for ch in ncheck):
+        return True
+    if fact_triggers(n, 0, len(n)):
+        return True
+    for part in ((frame, inner) if inner else (frame,)):
+        if _COMMIT_CLAUSE.search(part) or _has_absolute(part) or _T318_NUMWORD.search(part):
+            return True
+    # "without having to chase us" is an intent frame; "without a complaint" is a claim, so only a gerund after "without" is let through
+    words = {w.casefold() for w in _T318_WORD.findall(re.sub(r"(?i)\bwithout\s+(?=\w+ing\b)", " ", frame))}
+    if words & OPINION_NEVER or _T318_VERBS.search(frame) or _T318_VERBS.search(inner) or _T318_ORG.search(frame):
+        return True
+    return _t318_capital(frame)
+
+
+def _hidden_fact(draft: str, a: int, b: int) -> bool:
+    """T-318 S3: facts that only show after normalisation (zero-width splits, markdown emphasis, non-ASCII digits)."""
+    raw = draft[a:b]
+    n = _t318_norm(raw)
+    if n == raw:
+        return False
+    return len(fact_triggers(n, 0, len(n))) > len(fact_triggers(raw, 0, len(raw))) or any(
+        ord(ch) > 127 and unicodedata.category(ch) in ("No", "Nl", "Nd") for ch in _BLANK_KEEP.sub(" ", raw))
+
+
 def _occurrences(text: str, span: str) -> list[tuple[int, int]]:
     out, i = [], text.find(span)
     while i >= 0:
@@ -3154,8 +3223,9 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 ff = _fact_free(sentence) and not ro   # a pure OPINION_VOCAB sentence keeps the T-293b guard (needs a supported cited claim)
                 if ff or ro:
                     unc_ops.append((len(out), ff))
-            if not ids and not fact_triggers(draft, a, b):
-                # T-316: nothing cited and no figure, name or code (fact_triggers blanks gap markers): the signer may attest it (ADR 0002)
+            if not ids and not fact_triggers(draft, a, b) and not t318_hard(sentence):
+                # T-316/T-318: nothing cited, no `fact_triggers` hit and no t318_hard hit (number words, commitments, credential verbs,
+                # capitals, acronyms, non-ASCII digits, Cf characters, figures inside gap markers): the signer may attest it (ADR 0002)
                 out.append(CheckedClaim(sentence, "factual", [], "unsupported", None, UNCOVERED_FACT_FREE_REASON, "rule"))
                 continue
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
@@ -3192,7 +3262,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                                        for q in quotes])
             if not _uncovered_invented(draft, a, b, missing, ev, scope):
                 continue
-        if missing:
+        if missing or _hidden_fact(draft, a, b):   # T-318 S3: only ever tightens
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered the facts in this sentence.", "rule"))
     if unc_ops:
