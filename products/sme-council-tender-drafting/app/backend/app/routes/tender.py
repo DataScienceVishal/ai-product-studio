@@ -698,8 +698,9 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
                      "within_limit": None if words is None or r.word_limit is None else words <= r.word_limit,
                      "gaps": d.gap_count if d else 0, "checked": bool(d and d.check_sha256 == d.text_sha256),
                      "claims": verdicts, "covered": (d is not None) if question else True})
-    allowed, reasons = _check.export_check(db, me.tenant.id, pack_id)
-    att_rows = _export.load_rows(db, me.tenant.id, pack_id).attestations if gate.ATTESTATION_ENABLED else []
+    gate_rows = _export.load_rows(db, me.tenant.id, pack_id)  # one read for the verdict and the attestations
+    allowed, reasons = gate.export_allowed(*_export.gate_inputs(gate_rows), gate.STATEMENT_VERSION)
+    att_rows = gate_rows.attestations
     by_claim = {a.claim_id: (a, email) for a, email in att_rows}
     req_of = {d_.id: r for r in reqs if (d_ := latest.get(r.id)) is not None}
     attestable = []   # T-312: every unsupported claim of a latest draft, so the signer can attest it (or see it is attested)

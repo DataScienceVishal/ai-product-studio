@@ -106,6 +106,8 @@ def effective_attestations(db: Session, tenant_id, pack_id, drafts: list[Draft],
             latest_by_req[d.requirement_id] = d
     latest = {d.id: d for d in latest_by_req.values()}
     by_claim = {c.id: c for c in claims}
+    emails = {uid: e for uid, e in db.execute(select(User.id, User.email).where(
+        User.tenant_id == tenant_id, User.id.in_({a.signer_user_id for a in rows if a.signer_user_id})))}
     out = []
     seen: set[uuid.UUID] = set()
     for a in rows:
@@ -115,8 +117,7 @@ def effective_attestations(db: Session, tenant_id, pack_id, drafts: list[Draft],
         if a.text_sha256 != d.text_sha256 or d.text_sha256 != gate.sha(d.text) or a.claim_id in seen:
             continue
         seen.add(a.claim_id)
-        email = db.scalar(select(User.email).where(User.tenant_id == tenant_id, User.id == a.signer_user_id)) if a.signer_user_id else None
-        out.append((a, email))
+        out.append((a, emails.get(a.signer_user_id)))
     return out
 
 
