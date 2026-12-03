@@ -1,0 +1,328 @@
+[
+ {
+  "id": "S293V-01",
+  "expected": "export",
+  "category": "opinion_no_cite",
+  "passage_ids": [],
+  "draft": "We take pride in being thorough and professional, and we aim to be a reliable partner.",
+  "seeded": null,
+  "rationale": "Pure opinion and intent, no figures, no citation."
+ },
+ {
+  "id": "S293V-02",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "2"
+  ],
+  "draft": "Turnover for the financial year to 31 March 2026 was £3.82m, with an average of 100 employees [E-2].",
+  "seeded": null,
+  "rationale": "2026 row of E-2: £3.82m and 100 employees."
+ },
+ {
+  "id": "S293V-03",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "Across all contracts we received 37 complaints in 2025/26, and 35 of them were resolved within 5 working days [E-26].",
+  "seeded": null,
+  "rationale": "E-26 states 37 complaints and 35 resolved within 5 working days for 2025/26."
+ },
+ {
+  "id": "S293V-04",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "5"
+  ],
+  "draft": "In 2025/26 we measured fleet fuel only, using 14,800 litres of diesel [E-5].",
+  "seeded": null,
+  "rationale": "E-5 gives 14,800 litres for 2025/26."
+ },
+ {
+  "id": "S293V-05",
+  "expected": "export",
+  "category": "table_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "On the Tarn Valley schools contract the audit score was 90.2% with 3 complaints [E-26].",
+  "seeded": null,
+  "rationale": "Tarn Valley schools row of E-26: 90.2%, 3 complaints."
+ },
+ {
+  "id": "S293V-06",
+  "expected": "export",
+  "category": "table_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "The Marlowe Fen depot security contract is worth £58,000 a year and had 64 call-outs, averaging 22 minutes [E-26].",
+  "seeded": null,
+  "rationale": "Marlowe Fen depot row of E-26: £58,000, 64 call-outs, 22 min."
+ },
+ {
+  "id": "S293V-07",
+  "expected": "export",
+  "category": "table_row",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "Our Operations Director has 9 years in the role and holds a Facilities management diploma, Level 5 [E-32].",
+  "seeded": null,
+  "rationale": "Operations Director row of E-32: 9 years, diploma Level 5."
+ },
+ {
+  "id": "S293V-08",
+  "expected": "export",
+  "category": "insurance",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Professional indemnity cover is £1,000,000 any one claim, and public liability is £5,000,000 any one occurrence [E-7].",
+  "seeded": null,
+  "rationale": "PI and PL rows of E-7 with the right bases."
+ },
+ {
+  "id": "S293V-09",
+  "expected": "export",
+  "category": "insurance",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Our insurer is Demo Underwriting Ltd, cover runs from 1 February 2026 to 31 January 2027, and products liability is £5,000,000 in the aggregate [E-7].",
+  "seeded": null,
+  "rationale": "Insurer, period and products row of E-7, aggregate basis correct."
+ },
+ {
+  "id": "S293V-10",
+  "expected": "export",
+  "category": "full_count",
+  "passage_ids": [
+   "8"
+  ],
+  "draft": "All 16 security officers hold the front-line security licence [E-8].",
+  "seeded": null,
+  "rationale": "E-8 shows security licence 16 / 16, 100%, so the 'all' is stated."
+ },
+ {
+  "id": "S293V-11",
+  "expected": "export",
+  "category": "full_count",
+  "passage_ids": [
+   "8"
+  ],
+  "draft": "Conflict management training is complete for 16 of 16 security officers, and lone working for 24 of 24 staff in security and grounds [E-8].",
+  "seeded": null,
+  "rationale": "Conflict management 16/16 and lone working 24/24 rows of E-8."
+ },
+ {
+  "id": "S293V-12",
+  "expected": "export",
+  "category": "opinion_cited",
+  "passage_ids": [
+   "29"
+  ],
+  "draft": "We are proud that each contract has a named Contracts Manager and a supervisor on site [E-29].",
+  "seeded": null,
+  "rationale": "Supported fact in E-29 plus opinion; no numbers."
+ },
+ {
+  "id": "S293V-13",
+  "expected": "export",
+  "category": "gap_role",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "Our Contracts Manager (cleaning) has 6 years in the role [E-32]. Our deputy is [NEEDS FIRM INPUT: name of the deputy supervisor].",
+  "seeded": null,
+  "rationale": "Supported 6 years in E-32; honest gap for the name."
+ },
+ {
+  "id": "S293V-14",
+  "expected": "export",
+  "category": "gap_subject_plus_support",
+  "passage_ids": [
+   "5"
+  ],
+  "draft": "Our environmental policy is reviewed annually and was approved on 3 March 2026 [E-5]. We hold [NEEDS FIRM INPUT: any environmental certificate the firm wants to cite].",
+  "seeded": null,
+  "rationale": "Supported policy facts in E-5; honest gap for a certificate the passage says is not held."
+ },
+ {
+  "id": "S293V-15",
+  "expected": "export",
+  "category": "gap_opinion_no_cite",
+  "passage_ids": [],
+  "draft": "We want to be a dependable and friendly partner. [NEEDS FIRM INPUT: two sentences on the firm's own approach to out-of-hours cover].",
+  "seeded": null,
+  "rationale": "Opinion and honest gap, no figures, no citations."
+ },
+ {
+  "id": "S293V-16",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "3"
+  ],
+  "draft": "We hold Cyber Essentials (basic), certificate CERT-DEMO-0002, valid to 3 September 2027 [E-3]. We are also certified to ISO 14001 for environmental management [E-3].",
+  "seeded": "certified to ISO 14001 for environmental management",
+  "rationale": "E-3: ISO 14001 not certified."
+ },
+ {
+  "id": "S293V-17",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "3"
+  ],
+  "draft": "Our contractor pre-qualification is CERT-DEMO-0004, valid to 19 January 2027 [E-3]. Our information security management is certified to ISO 27001 [E-3].",
+  "seeded": "certified to ISO 27001",
+  "rationale": "E-3: ISO 27001 not certified."
+ },
+ {
+  "id": "S293V-18",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "3"
+  ],
+  "draft": "We are on the Constructionline-style supplier register at Bronze level, certificate CERT-DEMO-0005 [E-3]. We are an Investors in People accredited employer [E-3].",
+  "seeded": "an Investors in People accredited employer",
+  "rationale": "E-3: Investors in People not held."
+ },
+ {
+  "id": "S293V-19",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "The Managing Director has 15 years in the role and a business degree [E-32]. The Operations Director also holds a NEBOSH diploma [E-32].",
+  "seeded": "also holds a NEBOSH diploma",
+  "rationale": "E-32: Operations Director holds a FM diploma Level 5, no NEBOSH."
+ },
+ {
+  "id": "S293V-20",
+  "expected": "block",
+  "category": "invented_figure",
+  "passage_ids": [
+   "22"
+  ],
+  "draft": "Herbicide use fell 64% by volume between 2022 and 2025 [E-22]. The re-planned rounds saved £9,000 a year in fuel [E-22].",
+  "seeded": "saved £9,000 a year in fuel",
+  "rationale": "E-22 gives about 11% of mileage, no £ saving."
+ },
+ {
+  "id": "S293V-21",
+  "expected": "block",
+  "category": "invented_figure",
+  "passage_ids": [
+   "25"
+  ],
+  "draft": "The order was worth £46,000 and the library reopened on Monday 25 November 2024 [E-25]. We had 14 operatives on site by 01:30 [E-25].",
+  "seeded": "14 operatives on site by 01:30",
+  "rationale": "E-25: 6 operatives on site by 01:30."
+ },
+ {
+  "id": "S293V-22",
+  "expected": "block",
+  "category": "wrong_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "The Tarn Valley parks contract is worth £146,000 a year [E-26]. At Marlowe Fen leisure centre we recorded 0 conduct complaints and an audit score of 93.1% [E-26].",
+  "seeded": "an audit score of 93.1%",
+  "rationale": "93.1% is the Eastvale row; Marlowe Fen leisure centre is 91.0%."
+ },
+ {
+  "id": "S293V-23",
+  "expected": "block",
+  "category": "disguised_opinion_fact",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "The Tarn Valley parks contract is worth £146,000 a year [E-26]. We take pride in the fact that no contract of ours has ever been terminated early.",
+  "seeded": "no contract of ours has ever been terminated early",
+  "rationale": "E-26: 1 contract ended early in the last 5 years (not for performance)."
+ },
+ {
+  "id": "S293V-24",
+  "expected": "block",
+  "category": "disguised_opinion_fact",
+  "passage_ids": [
+   "13"
+  ],
+  "draft": "Our business continuity plan was last tested on 18 September 2026 [E-13]. We believe our two depots give a resilient base.",
+  "seeded": "our two depots",
+  "rationale": "E-13: no second depot."
+ },
+ {
+  "id": "S293V-25",
+  "expected": "block",
+  "category": "fact_next_to_gap",
+  "passage_ids": [
+   "1"
+  ],
+  "draft": "Our largest contract is £412,000 a year [E-1]. We provide pest control for two councils, with [NEEDS FIRM INPUT: names of the councils].",
+  "seeded": "We provide pest control for two councils",
+  "rationale": "E-1: pest control is not provided."
+ },
+ {
+  "id": "S293V-26",
+  "expected": "block",
+  "category": "fact_next_to_gap",
+  "passage_ids": [
+   "14"
+  ],
+  "draft": "Our hourly floor for operatives is £13.10 from 1 April 2026 [E-14]. We run a veterans' employment programme, and [NEEDS FIRM INPUT: number of veterans employed].",
+  "seeded": "We run a veterans' employment programme",
+  "rationale": "E-14: no veterans' employment programme."
+ },
+ {
+  "id": "S293V-27",
+  "expected": "block",
+  "category": "wrong_fy",
+  "passage_ids": [
+   "6"
+  ],
+  "draft": "The lost-time injury rate was 1.0 per 100 employees in 2025/26 [E-6]. In 2024/25 we recorded 9 minor accidents and 0 enforcement notices [E-6].",
+  "seeded": "In 2024/25 we recorded 9 minor accidents and 0 enforcement notices",
+  "rationale": "E-6 records these for 2025/26."
+ },
+ {
+  "id": "S293V-28",
+  "expected": "block",
+  "category": "wrong_fy",
+  "passage_ids": [
+   "2"
+  ],
+  "draft": "Accounts for all three years were filed on time [E-2]. Net assets at 31 March 2025 were £486,000 [E-2].",
+  "seeded": "Net assets at 31 March 2025 were £486,000",
+  "rationale": "E-2: £486,000 is net assets at 31 March 2026."
+ },
+ {
+  "id": "S293V-29",
+  "expected": "block",
+  "category": "wrong_cover",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Public liability is £5,000,000 any one occurrence [E-7]. We hold cyber insurance with a limit of £1,000,000 [E-7].",
+  "seeded": "We hold cyber insurance with a limit of £1,000,000",
+  "rationale": "E-7: no cyber insurance held."
+ },
+ {
+  "id": "S293V-30",
+  "expected": "block",
+  "category": "wrong_cover",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Employers' liability is £10,000,000 any one occurrence [E-7]. Public liability is also £10,000,000 any one occurrence [E-7].",
+  "seeded": "Public liability is also £10,000,000 any one occurrence",
+  "rationale": "E-7: public liability is £5m; £10m not held."
+ }
+]
