@@ -121,9 +121,11 @@ def test_cited_sentence_is_not_an_opinion():
 
 
 def test_cap_too_many_opinions_block():
-    # 5 sentences, cap = max(1, 1) = 1; two opinion sentences exceed it
-    d = f"{CITED} We hold ISO 9001 [E-1]. We hold ISO 9001 [E-1]. We care about quality. Our approach is thorough and reliable."
-    claims = [cited_claim(), op("We care about quality."), op("Our approach is thorough and reliable.")]
+    # T-308: 7 sentences, cap = max(3, 3) = 3; four opinion sentences exceed it
+    d = (f"{CITED} We hold ISO 9001 [E-1]. We hold ISO 9001 [E-1]. We care about quality. Our approach is thorough and reliable. "
+         "We are proud of our work. We believe in a friendly approach.")
+    claims = [cited_claim(), op("We care about quality."), op("Our approach is thorough and reliable."), op("We are proud of our work."),
+              op("We believe in a friendly approach.")]
     out = cc.apply_rules(d, claims, PASSAGES, set())
     assert cc.blocking(out)
     assert any("cap" in (c.reason or "") for c in out)
@@ -187,7 +189,7 @@ def test_third_party_subject_opinions_block(sentence):
 
 def test_repeated_opinion_sentence_counts_every_occurrence():
     s = "We care about quality."
-    d = f"{CITED} We hold ISO 9001 [E-1]. We hold ISO 9001 [E-1]. {s} {s} {s}"
+    d = f"{CITED} We hold ISO 9001 [E-1]. We hold ISO 9001 [E-1]. {s} {s} {s} {s} {s}"   # T-308: 8 sentences, cap 4, 5 occurrences
     out = cc.apply_rules(d, [cited_claim(), op(s)], PASSAGES, set())
     assert cc.blocking(out) and not any(c.verdict == "opinion" for c in out)
 

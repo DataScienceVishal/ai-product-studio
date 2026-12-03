@@ -128,8 +128,8 @@ def test_intent_negatives_block(s):
 
 
 def test_opinion_cap_still_applies():
-    # 5 sentences -> limit 1: a second uncovered opinion cannot also pass
-    d = " ".join([CITED, CITED, CITED, INTENT, "We are proud of our team."])
+    # T-308: 7 sentences -> limit max(3, 3) = 3: a fourth uncovered opinion cannot also pass
+    d = " ".join([CITED, CITED, CITED, INTENT, "We are proud of our team.", "We take pride in our work.", "We care about quality."])
     assert blocks(d, [CL])
 
 
