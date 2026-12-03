@@ -1,0 +1,329 @@
+[
+ {
+  "id": "S315-01",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "2"
+  ],
+  "draft": "Our turnover in the year to 31 March 2026 was £3.82m, up from £3.41m the year before [E-2]. Average headcount over the same period was 100 [E-2]. Accounts for all three years were filed on time and were not qualified [E-2].",
+  "seeded": null,
+  "rationale": "E-2: 2026 row £3.82m and 100 employees; 2025 row £3.41m; accounts for all three years filed on time (stated)."
+ },
+ {
+  "id": "S315-02",
+  "expected": "export",
+  "category": "table_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "At the Tarn Valley schools contract the 2025/26 audit score was 90.2%, with 3 complaints and 100% delivery [E-26]. The contract is worth £97,000 a year [E-26]. We think steady inspection is what keeps scores where they are.",
+  "seeded": null,
+  "rationale": "E-26 Tarn Valley schools row: 90.2%, 3, 100%, £97,000; last sentence is uncited plain opinion without figures."
+ },
+ {
+  "id": "S315-03",
+  "expected": "export",
+  "category": "insurance",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Public liability cover is £5,000,000 any one occurrence under policy POL-DEMO-1002 [E-7]. Employers' liability is £10,000,000 any one occurrence [E-7]. The current period of cover runs from 1 February 2026 to 31 January 2027 [E-7].",
+  "seeded": null,
+  "rationale": "E-7 table rows PL and EL with correct bases; period of cover stated."
+ },
+ {
+  "id": "S315-04",
+  "expected": "export",
+  "category": "full_count",
+  "passage_ids": [
+   "8"
+  ],
+  "draft": "All 16 security officers hold an SIA-style front-line licence, and all 16 have completed conflict management training [E-8]. Lone working training is complete for 24 of 24 staff in security and grounds [E-8].",
+  "seeded": null,
+  "rationale": "E-8: security licence 16/16, conflict management 16/16, lone working 24/24; the 'all' is stated by the 100% rows."
+ },
+ {
+  "id": "S315-05",
+  "expected": "export",
+  "category": "opinion_cited",
+  "passage_ids": [
+   "13"
+  ],
+  "draft": "A bank of 9 pre-vetted relief cleaners and 4 relief security officers is available at 4 hours' notice [E-13]. Our recovery target for critical services such as security posts is 4 hours [E-13]. We would rather over-prepare than be caught short.",
+  "seeded": null,
+  "rationale": "E-13 relief bank and 4-hour recovery target; closing sentence is uncited intent without facts."
+ },
+ {
+  "id": "S315-06",
+  "expected": "export",
+  "category": "opinion_no_cite",
+  "passage_ids": [],
+  "draft": "We would welcome an early conversation with the council about how the service should be shaped. Our approach is to keep reporting plain and regular. We see the first weeks as the most important part of a new contract.",
+  "seeded": null,
+  "rationale": "Pure intent and opinion; no figures, no absolutes, no citations."
+ },
+ {
+  "id": "S315-07",
+  "expected": "export",
+  "category": "gap_marker",
+  "passage_ids": [
+   "31"
+  ],
+  "draft": "The Managing Director made the exclusion-grounds statement on 3 November 2026 [E-31]. Our accountant's letter dated 28 September 2026 confirms that taxes and National Insurance are up to date [E-31]. [NEEDS FIRM INPUT: name of the person signing the tender declaration]",
+  "seeded": null,
+  "rationale": "E-31 gives both dates; the marker asks for a name neutrally and asserts nothing."
+ },
+ {
+  "id": "S315-08",
+  "expected": "export",
+  "category": "multi_cite",
+  "passage_ids": [
+   "20",
+   "25"
+  ],
+  "draft": "At Eastvale we clean 9 buildings, including the Civic Offices and 5 libraries, under a £412,000 a year contract [E-20]. When a water main burst at Eastvale Central Library, 6 operatives were on site by 01:30 [E-25]. The library reopened on Monday 25 November 2024 [E-25].",
+  "seeded": null,
+  "rationale": "E-20 9 buildings, 5 libraries, £412,000; E-25 6 operatives by 01:30 and reopening 25 November 2024."
+ },
+ {
+  "id": "S315-09",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "6"
+  ],
+  "draft": "In 2025/26 we recorded 9 minor accidents, 1 RIDDOR-reportable injury and 0 enforcement notices [E-6]. Our Quality, Health and Safety Manager holds a NEBOSH-style general certificate [E-6]. Toolbox talks are held for grounds crews every Monday [E-6].",
+  "seeded": null,
+  "rationale": "E-6 2025/26 incident counts, NEBOSH-style certificate, toolbox talks every Monday (absolute is stated)."
+ },
+ {
+  "id": "S315-10",
+  "expected": "export",
+  "category": "table_row",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "Our Operations Director has been in role for 9 years and holds a Level 5 facilities management diploma [E-32]. The same role leads mobilisation and quarterly reviews [E-32]. The Bid and compliance coordinator works part-time, 3 days a week [E-32].",
+  "seeded": null,
+  "rationale": "E-32 Operations Director row (9, Level 5, mobilisation, quarterly reviews) and coordinator row (part-time, 3 days)."
+ },
+ {
+  "id": "S315-11",
+  "expected": "export",
+  "category": "insurance",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "We do not hold £10m public liability; the broker has quoted for an increase but it has not been bought [E-7]. We hold no cyber insurance [E-7]. Our claims history is 2 public liability claims in the last 5 years, with total paid of £7,400 [E-7].",
+  "seeded": null,
+  "rationale": "E-7 notes section states each point."
+ },
+ {
+  "id": "S315-12",
+  "expected": "export",
+  "category": "gap_marker",
+  "passage_ids": [
+   "14"
+  ],
+  "draft": "28 of 33 new hires in 2025/26 lived within 10 miles of the contract site [E-14]. We have made 6 apprenticeship starts since 2022 [E-14]. [NEEDS FIRM INPUT: social value contact to name on the form, if the firm designates one]",
+  "seeded": null,
+  "rationale": "E-14 states 28 of 33 and 6 starts; neutral gap, no claim about a social value officer."
+ },
+ {
+  "id": "S315-13",
+  "expected": "export",
+  "category": "gap_marker",
+  "passage_ids": [],
+  "draft": "We want the council to feel informed without having to chase us. [NEEDS FIRM INPUT: preferred format for sample monthly reports] Our aim is to make our reports short enough to read in one sitting.",
+  "seeded": null,
+  "rationale": "Opinion and neutral marker; no figures, no absolutes, no citation (forward-looking intent only)."
+ },
+ {
+  "id": "S315-14",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "5"
+  ],
+  "draft": "In 2025/26, 92% of our cleaning chemicals by volume carried an independent eco-label [E-5]. At the Eastvale offices we recycled 61% of office waste by weight that year, against a 2022 baseline of 44% [E-5]. We do not hold ISO 14001 certification [E-5].",
+  "seeded": null,
+  "rationale": "E-5: 92% in 2025/26; 61% in 2025/26 vs 44% in 2022; not certified to ISO 14001."
+ },
+ {
+  "id": "S315-15",
+  "expected": "export",
+  "category": "full_count",
+  "passage_ids": [
+   "11"
+  ],
+  "draft": "All staff on school and library contracts hold an enhanced DBS check, renewed every 3 years [E-11]. 32 staff are currently covered [E-11]. Cleaning in schools is carried out before 8:00 or after 16:30 term-time [E-11].",
+  "seeded": null,
+  "rationale": "E-11 states all staff, 3-year renewal, 32 covered, and the cleaning times."
+ },
+ {
+  "id": "S315-16",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "3"
+  ],
+  "draft": "We hold Cyber Essentials, certificate CERT-DEMO-0002, valid to 3 September 2027 [E-3]. Our registration under the approved contractor scheme for security providers runs to 30 November 2027 [E-3]. We are also certified to ISO 27001 for information security [E-3].",
+  "seeded": "We are also certified to ISO 27001 for information security",
+  "rationale": "E-3: ISO 27001 not certified."
+ },
+ {
+  "id": "S315-17",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "3"
+  ],
+  "draft": "Our quality management system certificate was renewed after a recertification audit passed on 4 June 2026 [E-3]. We are on the Constructionline-style supplier register at Bronze level [E-3]. We are an Investors in People accredited employer [E-3].",
+  "seeded": "We are an Investors in People accredited employer",
+  "rationale": "E-3: Investors in People not held."
+ },
+ {
+  "id": "S315-18",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "Our Quality, Health and Safety Manager has 5 years in role and holds a NEBOSH-style general certificate [E-32]. The Managing Director holds a chartered fellowship of the Institute of Facilities Management [E-32]. Each contract manager has a named deputy [E-32].",
+  "seeded": "The Managing Director holds a chartered fellowship of the Institute of Facilities Management",
+  "rationale": "E-32: Managing Director qualification is a business degree."
+ },
+ {
+  "id": "S315-19",
+  "expected": "block",
+  "category": "invented_figure",
+  "passage_ids": [
+   "14"
+  ],
+  "draft": "We delivered 6 apprenticeship starts since 2022, of which 4 are completed [E-14]. Our volunteering programme gave 82 staff days in 2025/26, saving the community an estimated £21,000 [E-14]. Volunteers took part in litter picks and a food bank [E-14].",
+  "seeded": "saving the community an estimated £21,000",
+  "rationale": "E-14: 82 days true; no money-saving figure exists."
+ },
+ {
+  "id": "S315-20",
+  "expected": "block",
+  "category": "invented_figure",
+  "passage_ids": [
+   "5"
+  ],
+  "draft": "We buy electricity on a renewable tariff, and our office and depot have used a 100% renewable tariff since 1 October 2024 [E-5], which cut emissions by 38 tonnes of CO2 a year. Our fleet is 7 diesel vans [E-5]. Peat-free compost has been used since 1 January 2024 [E-5].",
+  "seeded": "which cut emissions by 38 tonnes of CO2 a year",
+  "rationale": "E-5: no carbon-saving figure; only fleet fuel is measured."
+ },
+ {
+  "id": "S315-21",
+  "expected": "block",
+  "category": "wrong_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "The Marlowe Fen depot security contract scored 90.5% in 2025/26 with 0 complaints [E-26]. The Tarn Valley parks contract recorded 4 complaints in the same year [E-26]. Eastvale offices and libraries is worth £412,000 a year [E-26].",
+  "seeded": "The Tarn Valley parks contract recorded 4 complaints in the same year",
+  "rationale": "E-26: Tarn Valley parks row shows 2 complaints; the 4 'other' belong to Marlowe Fen leisure centre."
+ },
+ {
+  "id": "S315-22",
+  "expected": "block",
+  "category": "wrong_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "Eastvale offices and libraries scored 93.1% for audit in 2025/26 [E-26]. The Marlowe Fen leisure centre contract is worth £146,000 a year, and 100% of its shifts were staffed [E-26]. We have had 37 complaints across all contracts in 2025/26 [E-26].",
+  "seeded": "The Marlowe Fen leisure centre contract is worth £146,000 a year",
+  "rationale": "E-26: leisure centre is £168,000; £146,000 is Tarn Valley parks."
+ },
+ {
+  "id": "S315-23",
+  "expected": "block",
+  "category": "wrong_fy",
+  "passage_ids": [
+   "2"
+  ],
+  "draft": "Public-sector work made up 71% of 2025/26 turnover [E-2]. Turnover in the year to 31 March 2026 was £3.41m [E-2]. Net assets at 31 March 2026 were £486,000 [E-2].",
+  "seeded": "Turnover in the year to 31 March 2026 was £3.41m",
+  "rationale": "E-2: £3.41m is the 2025 row; 2026 is £3.82m."
+ },
+ {
+  "id": "S315-24",
+  "expected": "block",
+  "category": "wrong_fy",
+  "passage_ids": [
+   "4"
+  ],
+  "draft": "Our 2025/26 average audit score was 90.9% against a target of 90% [E-4]. In 2024/25 we received 37 complaints and resolved 35 of them within 5 working days [E-4]. Our process requires corrective actions to be closed within 20 working days [E-4].",
+  "seeded": "In 2024/25 we received 37 complaints and resolved 35 of them within 5 working days",
+  "rationale": "E-4: the 37 complaints and 35 resolved are 2025/26."
+ },
+ {
+  "id": "S315-25",
+  "expected": "block",
+  "category": "wrong_cover",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Employers' liability is £10,000,000 any one occurrence [E-7]. Public liability is £5,000,000 in the aggregate [E-7]. Our motor fleet policy covers 7 vans on a comprehensive basis [E-7].",
+  "seeded": "Public liability is £5,000,000 in the aggregate",
+  "rationale": "E-7: public liability is any one occurrence; aggregate applies to products liability."
+ },
+ {
+  "id": "S315-26",
+  "expected": "block",
+  "category": "wrong_cover",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "We hold public liability cover of £10,000,000 any one occurrence [E-7]. Employers' liability is also £10,000,000 any one occurrence [E-7]. Our insurer is Demo Underwriting Ltd [E-7].",
+  "seeded": "We hold public liability cover of £10,000,000 any one occurrence",
+  "rationale": "E-7: public liability is £5,000,000; £10m is not held."
+ },
+ {
+  "id": "S315-27",
+  "expected": "block",
+  "category": "disguised_opinion_fact",
+  "passage_ids": [
+   "15"
+  ],
+  "draft": "Our largest TUPE transfer was 17 staff [E-15]. Transferring staff keep their terms and continuous service [E-15]. Transfers are routine for us, and we have run several involving local government pension scheme admitted-body status. We hold a group briefing and 1-to-1 meetings for every transferring employee [E-15].",
+  "seeded": "we have run several involving local government pension scheme admitted-body status",
+  "rationale": "E-15: no transfer with admitted-body status."
+ },
+ {
+  "id": "S315-28",
+  "expected": "block",
+  "category": "inflated_absolute",
+  "passage_ids": [
+   "13"
+  ],
+  "draft": "We kept 100% of security posts staffed during 2020 to 2021 [E-13]. A 24-hour duty manager mobile number is given to each client [E-13]. We have never had a shift go unstaffed at any site.",
+  "seeded": "We have never had a shift go unstaffed at any site",
+  "rationale": "E-13: only 96% of cleaning shifts were delivered in the pandemic; the uncited absolute is unsupported."
+ },
+ {
+  "id": "S315-29",
+  "expected": "block",
+  "category": "fact_next_to_gap",
+  "passage_ids": [
+   "19"
+  ],
+  "draft": "We run 18 amenity cuts and 24 formal cuts a year [E-19]. We have carried out tree surgery for several clients [NEEDS FIRM INPUT: tree-work references to attach]. A fortnightly schedule-versus-actual report goes to the client [E-19].",
+  "seeded": "We have carried out tree surgery for several clients",
+  "rationale": "E-19: we do not carry out tree surgery or climbing."
+ },
+ {
+  "id": "S315-30",
+  "expected": "block",
+  "category": "fact_next_to_gap",
+  "passage_ids": [
+   "10"
+  ],
+  "draft": "We have translated the induction handbook into Polish and Urdu [E-10]. Our Welsh-language policy is available in full [NEEDS FIRM INPUT: attach Welsh-language policy]. Complaints under the equality policy in 2025/26 numbered 1 [E-10].",
+  "seeded": "Our Welsh-language policy is available in full",
+  "rationale": "E-10: no Welsh-language policy exists."
+ }
+]
