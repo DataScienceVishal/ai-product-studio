@@ -108,3 +108,26 @@ def test_pending_cancels_last_attempt_migration_upgrades_and_downgrades(scratch_
         assert "last_attempt_at" not in {c["name"] for c in inspect(engine).get_columns("pending_cancels")}
     finally:
         engine.dispose()
+
+
+def test_claim_attestations_migration_upgrades_and_downgrades(scratch_url):
+    config = _config(scratch_url)
+    command.upgrade(config, "0019")
+    engine = create_engine(scratch_url)
+    try:
+        assert "claim_attestations" not in inspect(engine).get_table_names()
+        command.upgrade(config, "head")
+        insp = inspect(engine)
+        assert "claim_attestations" in insp.get_table_names()
+        cols = {c["name"]: c for c in insp.get_columns("claim_attestations")}
+        assert {"tenant_id", "pack_id", "claim_id", "draft_id", "text_sha256", "claim_span", "signer_user_id", "note",
+                "created_at", "voided_at"} <= set(cols)
+        assert cols["tenant_id"]["nullable"] is False and cols["note"]["nullable"] is False and cols["voided_at"]["nullable"] is True
+        fks = {f["name"] for f in insp.get_foreign_keys("claim_attestations")}
+        assert {"fk_claim_attestations_pack", "fk_claim_attestations_draft"} <= fks
+        assert any(i["name"] == "uq_claim_attestations_active" and i["unique"] for i in insp.get_indexes("claim_attestations"))
+        command.check(config)
+        command.downgrade(config, "0019")
+        assert "claim_attestations" not in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()
