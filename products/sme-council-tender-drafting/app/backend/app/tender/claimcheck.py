@@ -878,9 +878,11 @@ def _single_year(span: str, passages: list[str], evidence: str) -> bool:
 
 # T-309: parsed-table financial-year model. Fail closed: every test below must hold, and anything else keeps the pre-T-309 behaviour (block).
 _FY_HDR = re.compile(r"(?i)(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending)\s+(?:the\s+)?31(?:st)?\s+march")
-_FY_PHRASE = re.compile(r"(?i)\b(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?31(?:st)?\s+March,?\s+"
+_FY_PHRASE = re.compile(r"(?i)\b(?:in|for|during|throughout|over|across)\s+(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?31(?:st)?\s+March,?\s+"
                         r"((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
 _PLAIN_YEAR = re.compile(r"(?:19|20)\d\d")
+_FY_LEAD = re.compile(r"(?i)\b(?:in|for|during|throughout|over|across)\s+(?:the\s+)?(?:(?:financial|fiscal)\s+year\s+)?(?:fy\s?)?$")
+_FY_TAIL_QUAL = re.compile(r"(?i)(?:['\u2019]s\b|\s*[(,]?\s*(?:q[1-4]|h[12]|quarters?|halves|half|months?|weeks?|days?|so|only|alone|onwards?|ytd|to|until|and|or|compared|against|vs)\b)")
 
 
 class _Tbl:
@@ -961,6 +963,10 @@ def _table_fy_label(span: str, quote: str, pool: list[str]) -> str:
     if len(mine) != 1 or len(_fys(sp)) != 1 or len({m.group(0) for m in _years(sp, loose=True)}) != 1 or _DATE.search(_numeric_dates(sp)):
         return span
     (y1, y2), = mine
+    cs = _fy_canon(sp)
+    fm = [m for m in _FY.finditer(cs) if _fy293_ok(m)]
+    if len(fm) != 1 or not _FY_LEAD.search(cs[:fm[0].start()]) or _FY_TAIL_QUAL.match(cs, fm[0].end()):
+        return span   # the FY must be named plainly ("in 2025/26"): not "first half of 2025/26", "2025/26 Q3", "by 2025/26"
     found = []
     for p in pool:
         for t in _passage_tables(p):

@@ -118,3 +118,23 @@ def test_header_companion_quote():
     bad = item1.model_copy(update={"evidence_quote": "| 2026 | £3.82m | 100 |"})
     assert cc.blocking(cc.apply_rules(item1.span, [bad, item2], {1: FINYR}, set()))   # the sibling fails, so the companion does not rescue it
     assert cc.blocking(cc.apply_rules(item1.span, [item2], {1: FINYR}, set()))        # header alone never backs a figure
+
+
+# ---- qualified periods: the FY must be named plainly (the four earlier regex attempts leaked on these shapes) -------------------------------
+@pytest.mark.parametrize("claim", [
+    "Marlowe Fen leisure centre scored 91.0% in the first half of 2025/26 [E-1].",
+    "Marlowe Fen leisure centre scored 91.0% in 2025/26 Q3 [E-1].",
+    "Marlowe Fen leisure centre scored 91.0% in 2025/26 so far [E-1].",
+    "Marlowe Fen leisure centre scored 91.0% by 2025/26 [E-1].",
+    "Marlowe Fen leisure centre scored 91.0% in 2025/26's first half [E-1].",
+    "Marlowe Fen leisure centre scored 91.0% (2025/26) [E-1].",
+    "2025/26 saw Marlowe Fen leisure centre score 91.0% [E-1].",
+])
+def test_title_fy_qualified_period_blocks(claim):
+    assert _blocked(claim, ROW_M, KPI)
+
+
+@pytest.mark.parametrize("w", ["half year", "half-year", "each year", "every year", "prior year", "previous financial year", "quarter year",
+                               "mid-year", "multi-year", "interim, year"])
+def test_year_to_31_march_qualified_blocks(w):
+    assert _blocked(f"Turnover in the {w} to 31 March 2025 was £3.41m [E-1].", "| 2025 | £3.41m | 91 |", FINYR)
