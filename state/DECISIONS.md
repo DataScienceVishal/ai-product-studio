@@ -1009,3 +1009,8 @@ Claimed T-310 (small salvage: opinion cap by occurrence, lookalike normalisation
 
 ## 2026-12-03T12:42Z run b701: T-309 one last allowlist round, then drop
 Reviewer re-check 1 CHANGES (49 leaks from synonyms of the title and period deny-lists); security re-check 1 PASS; harness 0 invented flips; suite green. Decided (reversible, same rule as T-293d/T-293g): replace the deny-lists with closed allowlists (title words, alias between-text) plus a period-word veto anywhere in the table or claim. If re-check 2 finds any leak, T-309 is dropped, honest FY over-blocks are accepted, and the convergence-watch scope question (signer review of flagged sentences instead of auto-block) goes to Vishal.
+
+## 2026-12-03T14:15Z run fcb1: drop T-309 (FY-title / year-to alias figure binding)
+- Reviewer re-check 2 (last attempt per run b701 decision) found 117 invented rows that block on main and export on the branch (reviews/T-309-review.md Re-check 2, branch p/sme-council-tender-drafting/T-309 f12b6b35); lead reproduced 118. Not merged. Honest FY-title rows (S293W-03/05/06, S293V-02) keep over-blocking on main: fail closed is the accepted cost.
+- Lesson: allowlisted table titles cannot be made safe while any header, footnote, document-ref or second-table text can carry a period qualifier; a future attempt needs parsed column semantics (actual vs prior/forecast) proven on a sealed attack set before code.
+- Next for the demo gate: T-293 continues without T-309 (re-measure the false-block rate on a fresh sealed set; FY-title over-blocks count against it).
