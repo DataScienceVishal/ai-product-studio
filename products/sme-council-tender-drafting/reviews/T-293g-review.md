@@ -260,4 +260,4 @@ Fix (fail closed), in order of preference:
 - t293g tests and the full suite are green (above).
 
 ## Suggestion
-- The `prose_header_sep3` and `two_tables_second_nosep` strict xfails are correctly labelled "pre-existing on main" (they export on main too). Add the `Rev 2. ` variant of `prose_header_sep3` as a must-block test. Main blocks it because `_header_cells` left-trims a prelude that holds a digit, so it is a regression and not pre-existing.
+- The `prose_header_sep3` and `two_tables_second_nosep` strict xfails are correctly labelled "pre-existing on main" (they export on main too). The `Rev 2. ` variant of `prose_header_sep3` with full 4-wide middle rows blocks on both main and the branch (60/60 rows). Pin it as a must-block test next to the 4-a repro rows, which are its ragged and empty-Note siblings.
