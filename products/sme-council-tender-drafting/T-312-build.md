@@ -21,3 +21,50 @@ Branch `p/sme-council-tender-drafting/T-312` (not merged). Decision: state/DECIS
 - `pack_checked` now accepts `blocked` drafts and relies on the gate; check it cannot mark a pack ready for any blocked draft the gate misses (gate and `blocking()` use the same verdict test).
 - Withdraw on a signed pack leaves status `signed`; export is refused by the gate (digest_mismatch, claims_blocked) until the owner reopens.
 - Frontend untouched: no UI to attest yet (slice 2). The eval invented-claim 15/15 must be re-measured on a fresh sealed set.
+
+## Fix round 1 (reviewer C1, C2, S2, S4; security S1, S2, S3)
+
+Code head for this round: 199b0905 (fix) plus the note commit that carries the final head sha below. Full-suite counts are in the last line of this section.
+
+### What changed
+- **C1 (reviewer, High):** `export.effective_attestations` now takes the requirements and keeps an attestation only when its draft is the latest draft of a requirement with `status == "confirmed"` and `kind == "question"`, the set the gate and the export body use. `gate.drafts_digest` builds its ATTEST lines from the same set. Remove Q1 or change it to `mandatory` after attesting it: the header counts only Q2's attestation and never quotes Q1 (route tests for both).
+- **C2:** new tests for every guard the review listed (loader span, both hash checks, verdict, tenant filter; route requirement status/kind; withdraw pack filter; `pack_checked` flag branch; re-check of the same text after attesting).
+- **S1 (security):** `delete_pack` counts any `claim_attestations` row for the pack, withdrawn ones included, as audit history: only the owner may delete such a pack (members get 403). The owner can.
+- **S2 (security, reviewer S2):** `attest_note` refuses Unicode categories Cf, Zl and Zp plus control characters. The 12-character minimum counts visible characters (not whitespace, not the filler characters in `textsafe._FILLERS`). The 500 maximum stays on the stored length.
+- **S3 (security):** `gate._env_flag` fails closed. Unset gives the default (True for `ATTESTATION_ENABLED`). Only `1/true/yes/on` (trimmed, any case) enable. Any other set value disables, and an unrecognised one (not `0/false/no/off`) logs one warning per variable.
+- **Reviewer S4:** the coverage read's `attestable` is `[]` when the flag is off.
+
+### Tests
+`tests/test_tender_t312.py`: 95 tests; new groups cover the above, including parametrised note strings for zero-width padding, RLO/PDF bidi controls, U+2028, U+2029, BOM, word joiner, ZWJ, spaced-out short notes, and env values `1 true TRUE " Yes " on 0 false no off "" disable disabled n y enabled 2 tru`.
+
+### Mutation check (each guard removed locally in the worktree, `test_tender_t312.py` run, guard restored; tree verified clean after)
+| Guard removed | Result |
+|---|---|
+| loader `c.span != a.claim_span` | killed (1 failed) |
+| loader `a.text_sha256 != d.text_sha256` | killed (1) |
+| loader `d.text_sha256 != gate.sha(d.text)` | killed (1) |
+| loader `c.verdict != "unsupported"` | killed (1) |
+| loader `ClaimAttestation.tenant_id == tenant_id` | killed (1) |
+| loader confirmed-question filter (C1) | killed (2) |
+| digest confirmed-question filter (C1) | killed (1) |
+| route `req.status != "confirmed" or req.kind != "question"` | killed (2) |
+| withdraw `ClaimAttestation.pack_id == pack_id` | killed (1) |
+| `pack_checked` ATTESTATION_ENABLED branch | killed (1) |
+| `delete_pack` attestation audit count | killed (2) |
+| note Cf/Zl/Zp refusal | killed (7) |
+| note visible-character count | killed (1) |
+| flag fail-closed parse | killed (8) |
+| `attestable` empty when flag off | killed (1) |
+
+Notes on how two of the formerly surviving mutants are now killed: the tenant filter test calls `effective_attestations` with a random tenant id and the real pack id (the composite FK stops a cross-tenant row, so the test reaches the guard that way); the `pack_checked` branch test sets a draft to `blocked` with every claim fine and flag off, since with the flag off the gate would otherwise block any unsupported claim and mask the branch.
+
+### Follow-ups left for later (not in this round)
+- Reviewer S1: move attestation sentences and notes out of the repeating Word header into a disclosure section.
+- Reviewer S3 and security S4: void superseded attestation rows on re-check or new draft version with a reason, or list them as `stale` in the coverage read.
+- Reviewer S5: status after the flag is turned off (a `ready` pack stays `ready`); document in the ADR revert steps or re-judge lazily.
+- Reviewer S6: record in the ADR that an attestation by a removed signer still counting is intended.
+- Reviewer S7: slice 2 UI should warn that a re-check invalidates N attestations.
+- Security S5: move the flush inside the `try` in `attest_claim`.
+
+### Full suite, fix round 1
+Run on the exact code tree 199b0905 (the later commit on the branch only adds this note), from `app/backend`: `python -m pytest -q -n 4 -o addopts=""`, local Postgres 16, venv from requirements-dev.txt plus pytest-xdist: **8772 passed, 1 skipped, 46 xfailed, 0 failed** (379 s). Before this round: 8723 passed (49 new tests).
