@@ -261,3 +261,23 @@ Fix (fail closed), in order of preference:
 
 ## Suggestion
 - The `prose_header_sep3` and `two_tables_second_nosep` strict xfails are correctly labelled "pre-existing on main" (they export on main too). The `Rev 2. ` variant of `prose_header_sep3` with full 4-wide middle rows blocks on both main and the branch (60/60 rows). Pin it as a must-block test next to the 4-a repro rows, which are its ragged and empty-Note siblings.
+
+---
+
+# Re-check 5 (head 2055dc43, vs origin/main 8802c6c7)
+
+**Verdict: PASS**
+
+## Summary
+The wide-header exception in `_trim_trailing_block` is gone (claimcheck.py:422-425 now return the passage unchanged whenever header width differs from separator width). That closes Critical 4-a: the 360 `Rev 2. `/`## Sites ` narrow-separator rows now block. E-2 "an average of 100 employees" is now an over-block, accepted on the safe side and tracked as T-307 with strict xfails. No wrong claim goes from BLOCK on main to EXPORT on the branch anywhere in the grid.
+
+## Evidence
+- Private detached worktrees: the branch at 2055dc43 and origin/main at 8802c6c7. `git merge-tree --write-tree origin/main 2055dc43` is clean. The diff since 35d6be7b touches only the `hdr != width` block in `_trim_trailing_block`, the t293g test file (3 strict xfails plus the re-check-4 must-block parametrisation) and the build note.
+- Full backend suite on the exact tree, `pytest -o addopts="" -q tests/ -n 4`: **8662 passed, 1 skipped, 46 xfailed, 0 failed** (201 s). That is 116 more passed and 4 more xfailed than re-check 4: the 120 new cases minus the 4 moved to xfail.
+- Re-check-3/4 harness, unchanged, the same 118,815 rows: 0 errors. **Wrong claims that BLOCK on main and EXPORT on the branch: 0** (was 360). Wrong claims that go EXPORT on main to BLOCK on the branch: 225 (fixes). Correct claims: 450 go EXPORT to BLOCK (safe-side over-blocks) and **0** go BLOCK to EXPORT (was 1).
+- Re-check-3 rows: 35/35 block on both. The `Rev 2. ` + full-middle `prose_header_sep3` rows block on both (60/60). The minutes/call-outs rows block on both.
+- E-2 rows: "100 employees", "91", "82", wrong-row 2025 and "£3.41m in 2026" all block on main and on the branch. "a turnover band of 100" **exports on both main and the branch**, so the builder's claim is right. Running the branch's `test_wrong_column_blocks` and `test_last_row_employees_exports` against origin/main's code with `--runxfail` gives 3 failed. The strict xfails therefore record behaviour that already exists on main. They are not regressions.
+
+## Remaining (not blocking, tracked)
+- T-307: E-2 "100 employees" over-blocks (false block, safe side). "a turnover band of 100" is a wrong-column export that already exists on main and is unchanged here. It needs metadata-aware header parsing, not a width rule (see re-check 4, fix option 2).
+- Carried from earlier re-checks, the same on both: empty corner header cells, passages with no separator, and preludes without a digit or `#` (`Sites below. `) still export wrong-column claims on main and on the branch.
