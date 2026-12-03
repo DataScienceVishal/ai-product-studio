@@ -80,3 +80,31 @@ cheap hardening is to move the flush inside the `try`.
 - T-312 follow-up: refuse format and bidi characters in the attestation note, and count visible length (S2).
 - T-312 follow-up: strict, fail-closed parsing of `ATTESTATION_ENABLED` (S3).
 - Slice 2 (UI): render `note` and `span` as text only, and add the attestation disclosure to the privacy notice draft (marked DRAFT, not legal advice).
+
+## Re-check 1 (security agent, 2026-12-03): PASS (one new low follow-up, S6)
+
+- Scope: code `199b0905`, diffed against `bac2e5ce` (routes/tender.py, tender/export.py, tender/gate.py, tests/test_tender_t312.py). Branch head `7945418b` adds only T-312-build.md.
+- Ran in a separate worktree (Postgres 16, Python 3.11, fresh venv from requirements-dev.txt): `pytest -o addopts="" tests/test_tender_t312.py tests/test_migrations.py tests/test_tender_model.py tests/test_tender_export.py`, **142 passed**, 0 failed.
+- I also probed `attest_note` directly from a scratch script (not committed). No dependency files changed, so the earlier `pip-audit` result still holds. A grep of the fix diff for keys, tokens and passwords found nothing.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| S1 member deletes a pack with attestations | FIXED | `delete_pack` now also counts `ClaimAttestation` rows for `(tenant, pack)` in the `audited` test, and that count includes voided rows. `test_member_cannot_delete_a_pack_with_attestations_but_the_owner_can` checks three things: a member gets 403 on an active attestation, a member still gets 403 after the attestation is withdrawn, and the owner gets 204 with the rows cascaded. `test_member_can_still_delete_a_pack_without_audit_rows` covers the plain-pack case, so there is no regression. |
+| S2 zero-width, bidi, U+2028 in the note | FIXED for the reported set (residual: S6) | The note now refuses Unicode categories Cf, Zl and Zp. The 12-character minimum counts visible characters only (not whitespace, not `_FILLERS`). `test_note_validation` adds ZW padding, RLO/PDF, U+2028, U+2029, BOM, WJ, ZWJ, spaced-out text and ideographic-space padding, and all of them return 422 with no row written. |
+| S3 kill switch fails open | FIXED | `_env_flag` now enables only on `1/true/yes/on` (trimmed, any case). Any other set value disables, and an unrecognised one logs a single warning (the value is cut to 40 characters, and the log line holds no secrets). If the variable is unset, the flag defaults to on. There are 18 parametrised cases (`disable`, `disabled`, `n`, `y`, `enabled`, `2`, `tru` and `""` all give off). The fix does not log the effective value at startup when the variable is unset. That is a nice-to-have, not a requirement. |
+
+Checks on what the fix round changed:
+- **Authz:** attest, DELETE-withdraw and POST-withdraw still use `Depends(owner)` (tender.py:776, 842, 850). The fix did not touch them, and the member-403 test still passes.
+- **Tenancy:** the new `reqs` argument to `effective_attestations` comes from `load_rows`, which is already tenant- and pack-scoped. The loader still filters `ClaimAttestation.tenant_id`, and the new `test_loader_filters_by_tenant` (random tenant id, real pack id) catches any removal of that filter.
+- **Audit and gate integrity:** the loader now keeps only latest drafts of `confirmed` `question` requirements, and the digest's ATTEST lines use the same set. Before this fix, the header could quote an answer that was not in the file. Narrowing the set only fails closed: if a claim drops out, the gate blocks it. Digests of sign-offs made before T-312 have no ATTEST lines, so they are unchanged (`test_old_signoff_without_attestations_stays_valid` passes). Coverage `attestable` is `[]` when the flag is off.
+- **Export header:** the note still goes through python-docx escaping and `clean()`. Since S2, it can no longer carry bidi overrides or line and paragraph separators into the header.
+
+### S6 (low, new follow-up): C1 controls and combining-mark padding still get through `attest_note`
+The new docstring says the note refuses Cc characters. But `LINE_BAD` only matches C0 and DEL (`[\x00-\x1f\x7f]`), and the category test lists only Cf, Zl and Zp. Probe results:
+- `"Payroll export\u0085Nov 2026"` (NEL, a Unicode line break) and `"\u009b"` (CSI) are **accepted** and reach the docx header unchanged, because `_XML_BAD` does not strip them. NEL can get around the one-line rule in the same way U+2028 did.
+- `"abc" + "́" * 9` (combining marks) and `"abc" + "️" * 9` (variation selectors) are **accepted**. They show as 3 characters but count as 12 "visible" characters.
+- Private-use and unassigned code points are accepted (cosmetic only).
+
+The impact is the same class as S2, and it is still low: the owner is the only writer, and the `Signed as true ... by {email}` line is a separate paragraph that this cannot affect. Fix: add `"Cc"` (and optionally `"Co"`, `"Cn"`) to the refused categories. Leave out `Mn`, `Me` and `Cf` from the visible count, or count grapheme clusters instead. Add the four probe strings to `test_note_validation`.
+
+Board task: T-312 follow-up S6 (attestation note: refuse C1 controls, exclude combining marks from the visible count). Earlier follow-ups still open: S4 (void orphaned attestations on re-check), S5 (flush inside `try`), and slice 2 UI text-only rendering plus the privacy notice DRAFT line. Nothing is exposed and the branch is not deployed, so no urgent ping is needed.
