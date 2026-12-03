@@ -209,3 +209,34 @@ def test_recheck1_by_year_to_keeps_preposition():
 def test_recheck2_alias_fails_closed(s, q):
     t_comma = " ".join(["| Financial year to 31 March | Turnover | Employees |", "|---|---|---|", R24, "| 2025, restated | £3.41m | 91 |", "| 2026 | £3.82m | 97 |"])
     assert fy_blocks(s, q, t_comma if "restated" in q else E2)
+
+
+# ---- re-check 3 (C5, C6): each blocked on main; the alias must fail closed
+@pytest.mark.parametrize("w", ["each year", "each financial year", "every year", "half year", "quarter year", "prior year", "previous financial year",
+                               "six-month period year", "any year"])
+def test_recheck3_c5_qualified_year_not_aliased(w):   # r2-17, r2-21..r2-25
+    assert fy_blocks(f"We employed 82 staff in the {w} to 31 March 2024 [E-2].", R24)
+    assert fy_blocks(f"We employed 82 staff in {w} to 31 March 2024 [E-2].", R24)
+
+
+CALP = "In the calendar year 2024 we employed 82 staff."
+
+
+@pytest.mark.parametrize("quote,p3", [
+    ("In the calendar year 2024 we employed 82 staff", CALP),                                                    # r2-26
+    ("Between January and December 2024 we employed 82 staff", "Between January and December 2024 we employed 82 staff."),   # r2-27
+    ("In 2024 we employed 82 staff", "In 2024 we employed 82 staff."),                                           # r2-09
+])
+def test_recheck3_c6_prose_year_in_other_passage(quote, p3):
+    s = "We employed 82 staff in the year to 31 March 2024 [E-2][E-3]."
+    assert blocks(CITED + " " + s, [CL, item(s, cited=[2, 3], quote=quote)], {1: P1, 2: E2, 3: p3})
+
+
+def test_recheck3_c6_prose_in_header_passage():   # r2-28
+    s = "We employed 82 staff in the year to 31 March 2024 [E-2]."
+    assert fy_blocks(s, "In 2024 we employed 82 staff", E2 + " In 2024 we employed 82 staff.")
+
+
+def test_recheck3_honest_still_exports():
+    assert not fy_blocks("We employed 82 staff in the year to 31 March 2024 [E-2].", R24)
+    assert not fy_blocks("Turnover was £3.41m in the financial year ended 31 March 2025 [E-2].", R25)

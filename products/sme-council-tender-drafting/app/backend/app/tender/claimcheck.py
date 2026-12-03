@@ -192,6 +192,12 @@ _FY_CLAIM = re.compile(r"(?i)\b(?:in\s+)?(?:the\s+)?(?:(?:financial|fiscal)\s+)?
                        + _MONTH_WORD0 + r"),?\s+((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
 _FY_BARE = re.compile(r"(?<![\d/.,])(?:19|20)\d\d(?![\d/%,]|\.\d)")
 _FY_ANY = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
+# T-293e re-check 3 (C5): only the plain "(in) the (financial) year to ..." form is aliased; a word before "year" that narrows or generalises
+# the period (each, half, quarter, prior, six-month, a number ...) fails closed. C6: a calendar word or month name in the quote blocks it.
+_FY_QUAL = re.compile(r"(?i)\b(?:each|every|half|quarter|prior|previous|last|first|second|third|fourth|any|all|those|these|other|same|"
+                      r"preceding|following|next|interim|quarterly|annual|monthly|\w+[- ]month|(?<![\w.,\u00a3$])\d+\w*)\s*$")
+_FY_PREP_OK = re.compile(r"(?i)(?:^|[\s(,;:.])(?:in|during|for|by|of|from|since|until|till|to|over|before|after|between|and|than|that|with)\s*$|(?:^|[(,;:.\u2013\u2014-])\s*$")
+_FY_CAL = re.compile(r"(?i)\bcalendar\b|\b" + _MONTH_WORD0 + r"\b")
 _FY_PREP_BEFORE = re.compile(r"(?i)\b(?:by|of|from|since|until|till|to|for|during|over|before|after|between|and)\s+$")
 
 
@@ -202,9 +208,19 @@ def _fy_header_alias(span: str, pool: list[str], quote: str = "") -> str:
     cl = list(_FY_CLAIM.finditer(span))
     if not cl:
         return span
-    hdr = {(m.group(1).lstrip("0"), m.group(2)[:3].casefold()) for p in pool for m in _FY_HDR.finditer(p)}
-    if not hdr or _fys(quote) or any(_fys(p) for p in pool):
+    frags = quote_fragments(quote) if quote else []
+    own_pool = [p for p in pool if frags and any(f in _text(match_tokens(p)) for f in frags)]   # C6: the header must sit in the quote's own passage
+    hdr = {(m.group(1).lstrip("0"), m.group(2)[:3].casefold()) for p in own_pool for m in _FY_HDR.finditer(p)}
+    if not hdr or _fys(quote) or any(_fys(p) for p in pool) or _FY_CAL.search(quote):
         return span
+    if any(not re.search(r"\|\s*" + y + r"\b[^|]*\|", quote) for y in set(_FY_ANY.findall(quote))):
+        return span   # C6: the quote's year must be a table cell, never prose
+    for m in cl:      # C5: no qualifier before "year" ("each / half / quarter / prior year to ...")
+        pre = span[:m.start()]
+        if re.match(r"(?i)in\b", m.group(0)):
+            continue
+        if _FY_QUAL.search(pre) or (not re.match(r"(?i)the\b", m.group(0)) and not _FY_PREP_OK.search(pre)):
+            return span
     own = {m.group(3) for m in cl if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) in hdr}
     if len(own) != 1 or set(_FY_ANY.findall(quote)) != own:
         return span   # T-293e C3/C4: one claimed year, and the quote's years (every year, "2025, restated" too) are exactly that year
