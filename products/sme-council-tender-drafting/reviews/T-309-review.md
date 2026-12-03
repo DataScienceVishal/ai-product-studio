@@ -183,3 +183,137 @@ The batch has 160 must-block rows and a no-year or "in 2025" baseline row for ea
 2. Close the C2 prefix-lookalike and non-adjacent tail routes.
 3. Add the 49 leak rows as must-block tests.
 4. Rerun `T-309-probe.py` and `T-309-probe-rc1.py`. Expect 0 must-block rows flipping block to export outside the S2 modality parity rows.
+
+---
+
+## Re-check 2 (code a1d7a981, NEXT note ee726853; main = 7cedd3b7, same claimcheck.py as merge base b20ca196)
+
+**Verdict: CHANGES**
+
+Fix round 2 made the title text an allowlist. But three things the title-FY and alias routes depend on are still open:
+- Every cell, header, footnote and caption is still screened by a word denylist (`_PERIOD_WORDS`).
+- The title's metadata values are discarded without being checked.
+- The alias route checks only the first word after the year.
+
+A new batch of 350 rows exports **117 must-block rows on the branch that main blocks**. No row flips export to block.
+
+### 1. New adversarial batch: `reviews/T-309-probe-rc2.py`
+- Size: 175 cases x collapsed/newline = 350 rows. It uses a new fixture (depots: audit score, satisfaction, missed collections; FIN rows 2023-2026), so no rows are reused.
+- Harness: A or B, as in the earlier probes. Run: `python T-309-probe-rc2.py <backend>` on main and on the branch, then compare the outputs.
+
+| Tag | Rows | Main block, branch export | Note |
+|---|---|---|---|
+| HON (honest) | 20 | 12 | intended. The 8 still blocked are the known newline-title-with-`\|` over-block and "In the year to 31 March 2025 turnover was" |
+| CELL: qualifier in the figure's column header | 76 | **36** | collapsed form, 36 of 38 headers |
+| CELL2: claim takes the prior-year/baseline column's figure | 12 | **1** | "Previous score" |
+| FOOT: footnote under the table | 40 | **19** | collapsed form |
+| CAP: caption above the heading | 8 | 0 | holds |
+| META: qualifier in Document ref / Date | 14 | **7** | collapsed form |
+| UNI-T / UNI-C / UNI-FY: lookalikes and spacing | 20 / 12 / 18 | 1 (honest) / **5** / 2 (honest) | |
+| TFY: title FY differs from claim FY | 12 | 0 | holds |
+| KEY: partial / prefix row keys | 22 | **2** (+1 arguable) | |
+| COL: wrong column or row | 12 | **1** | |
+| ALIAS: "year to 31 March 2025" tails and prefixes | 52 | **26** | both forms |
+| ALIAS-T: qualifier in the FIN table | 16 | **16** | both forms |
+| TWO: two tables in one passage | 24 | **4** | |
+
+**Must-block block-to-export flips: 117 (118 counting KEY row 245, which I judge arguable). Export-to-block flips: 0.**
+
+The collapsed-form CELL/FOOT/META leaks are not specific to that form. In newline form with a pipe-free `# title` line, "Prior year score", "FYTD audit score" and a "Scores are notional." footnote also export on the branch and block on main (side check). The probe's newline title carries `| **Date:**`, which is a known over-block, so the probe itself shows these only in collapsed form.
+
+### 2. Critical issues
+
+**C3. `_PERIOD_WORDS` is still a denylist, and it guards every cell, header and footnote (`claimcheck.py:985`, used at `:1029`, `:1031`, `:1115`).** The title text is now an allowlist, but the table around it is not. The title FY is then lent to figures that are not that year's actuals. Rows that export on the branch for "Kelby Moor depot scored 92.7% in 2025/26":
+- **Wrong period**, the worst class:
+  - Column headers "Prior year score", "Previous year score", "Last year's score", "PY audit score", "Baseline score", "Opening score". Here 92.7% is last year's figure, now claimed for 2025/26.
+  - CELL2 "Previous score": 89.6% from the previous-score column, claimed for 2025/26.
+- **Sub-period:**
+  - Headers: "9M", "HY1", "FYTD", "Y.T.D.", "QTD", "TTM", "Semester 1", "Phase 1", "Mobilisation", "Sixmonth", "YearToDate", "6mths".
+  - Footnotes: "opening semester", "9M figures", "1st 6 mths", "FYTD figures.", "Y.T.D. figures.", "annualised", "pro rata", "Run-rate basis."
+- **Not actual:**
+  - Headers: "Est.", "Fcst", "Tgt", "Prelim", "Annualised", "Pro rata", "Run-rate", "Required", "Minimum", "Stretch", "Tendered", "Mock audit", "Self-assessed", "(e)", "(TBC)", "(unconfirmed)".
+  - Footnotes: "notional", "as tendered, not achieved", "unconfirmed", "subject to audit", "pending verification", "TBC", "we will need to hit", "Required levels", "The council expects", "committed to in our bid", "Sample audit".
+- **Unicode:**
+  - "Fore͏cast" (combining grapheme joiner, class 0, not in `_ZERO_W`) and "Bud︀get" (variation selector).
+  - "F‍Y‍T‍D" and "F Y T D" and fullwidth "ＦＹＴＤ" all fold to "fytd". `\bytd` does not match inside "fytd".
+  - "Est․" (one-dot leader) and "E̲st" (combining underline).
+
+Fix: stop screening the surroundings with a word list. Fail closed on the structure instead. The title FY is lent only when:
+- every header cell is on a closed allowlist ("Audit score", "Satisfaction", "Complaints", "Contract value", ...);
+- there is no footnote, caption or other prose between the heading and the next block other than a closed set;
+- every body cell is a key, number, % or £ value.
+
+Otherwise, keep main's behaviour.
+
+**C4. The table's context is lost in collapsed form when a second table follows (`_parse_tables`, `claimcheck.py:961-964`).**
+- In collapsed text, the last row, the footnote under it and the next table's header become one piece. The `e` loop stops before that piece, so `ctx` never sees the footnote.
+- This is a structural bug, not a missing word. "Figures above are forecasts." and "Targets set at award." both use listed words and still export when a second table follows (TWO rows 327, 329, 331).
+- The alias route has the same defect: a FIN table, then "Figures above are forecasts.", then a Headcount table exports "Turnover in the year to 31 March 2025 was £6.04m" (row 349).
+- Fix: include the piece at `e` (the next header piece) in `ctx`, or refuse when that piece has more cells than the next separator.
+
+**C5. `_strip_meta` discards the Document ref and Date values unchecked (`claimcheck.py:1001`).**
+- Each of these exports:
+  - refs "KPI-FORECAST-26", "TARGETS-26", "DRAFT-3" and "H1-26";
+  - a document dated 1 March 2025, before FY 2025/26 began, so it cannot hold that year's actuals;
+  - one dated 30 September 2025 (mid-year);
+  - `# Contract performance **Document ref:** BUDGET 2025/26`, where the ref value swallows the title word "BUDGET" and the title then reads "Contract performance 2025/26".
+- On the alias route, "**Document ref:** FIN-FORECAST" and the title "(management accounts, unconfirmed)" also export. That route runs `_period_hit` on the stripped title, and "unconfirmed" is not on the list.
+- Fix:
+  - Run the ref value through the same check.
+  - Require the Date to be on or after the FY end (31 March of the second year).
+  - Refuse a ref value that sits between title words and the FY.
+
+**C6. The alias tail is checked one word deep (`claimcheck.py:1113`).**
+- After `was|were|is|...` anything goes. Each of these exports on the branch and blocks on main, in both forms:
+  - "was £6.04m higher"
+  - "was up £6.04m"
+  - "was £6.04m per site"
+  - "was £6.04m less"
+  - "was, annualised, £6.04m"
+  - "on a run-rate basis"
+  - "pro rata"
+  - "Annualised turnover ..." and "Run-rate turnover ..." as prefixes
+  - "Gross profit in the year to 31 March 2025 was £6.04m" (the Turnover figure given as profit)
+  - "Turnover ... was 158" (the Employees cell given as turnover)
+  - "from 158 sites"
+  - ", a record"
+- ALIAS-T: an "Turnover (annualised)" column, "Run-rate turnover", "FTE (est.)", a "notional" footnote, a "pending audit" footnote and a "* Fcst." footnote on the 2026 row all export (C3 and C5 again).
+- Fix:
+  - Accept only `<metric word(s) equal to the quoted figure's column header> in the year to 31 March YYYY (was|were) <figure>[.]` as a full match.
+  - Otherwise, refuse.
+
+**C7. `_row_key_named` matches short keys as ordinary words (`claimcheck.py:1077`).**
+- A one-letter key "A" (Lot A) is matched by the article in "Lot C scored 92.7% in 2025/26, a strong result". This exports, although Lot C is not in the table.
+- "Ashwell Road depot scored 84.0%" quoting the "Ashwell" row exports in collapsed form. The other row "Ashwell Road depot" is the last row, which the parser drops (known gap), so the "other key named" test never sees it.
+- Fix:
+  - Require the key to be at least two tokens or not a stopword.
+  - Run the other-key test over every first cell in the passage text, not only over parsed rows.
+
+Also exporting (COL row 255): "Kelby Moor depot had 92.7 missed collections in 2025/26". The score is given as a count.
+
+Parity note:
+- The no-year forms ("Kelby Moor depot scored 92.7%", "Turnover in 2025 was £6.04m higher", "Gross profit in 2025 was £6.04m", "Turnover in 2025 was 158") export on main too.
+- Under the last-attempt rule, though, each is an invented claim that main blocks and the branch exports. The prior-year, sub-period and C4/C5 rows also add a new wrong period.
+
+### 3. Code review: correctness and linear time
+- Linear: confirmed.
+  - One claim against an 8,000-row table (261k characters): 0.57 s collapsed, 0.51 s newline; 2,000 rows: 0.11 s and 0.17 s.
+  - `_period_hit`, `_TITLE_FY` and `_FY_PHRASE` on 100k-character whitespace, spaced "h " and glued "months" strings: at most 0.07 s.
+  - `_TITLE_FY` has overlapping lazy and greedy classes (quadratic in the worst case), but it is bounded by the 400-character title cap.
+  - The ctx walk above a table is capped at 40 pieces, and the walk below stops at the next table. That is linear overall.
+- Caches are unchanged from re-check 1 and still correct.
+- Correctness problems are C3 to C7 above. Also:
+  - `_CLAIM_MODAL` refuses "no" and "not", so "had no complaints in 2025/26" over-blocks. That fails closed, so it is acceptable.
+  - The newline title with a `|` still over-blocks.
+
+### 4. Tests
+- `cd app/backend && /tmp/v13/bin/python -m pytest -n 6 -p no:warnings tests/test_tender_claimcheck_t309.py tests/test_tender_claimcheck_t293e.py`: **347 passed, 0 failed (75.4 s).**
+- All claimcheck tests (`... pytest -n 6 -p no:warnings tests/ -k claimcheck`): **6939 passed, 46 xfailed, 0 failed (596 s).** The tests are green; they do not cover the C3-C7 shapes.
+
+### What must change
+T-309 was the last attempt (DECISIONS 2026-12-03 run b701). With 117 must-block flips, recommend dropping it as decided. If the work is ever reopened, it must start from a structural allowlist (C3), not more words:
+- closed header set;
+- no free prose around the table;
+- metadata checked (C5);
+- the collapsed two-table ctx bug fixed (C4);
+- a full-match alias grammar (C6).
