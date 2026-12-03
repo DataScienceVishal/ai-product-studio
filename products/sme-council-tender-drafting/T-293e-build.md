@@ -64,3 +64,10 @@ Numbers (`python -I reviews/T-293e-attack.py <backend>`, origin/main vs branch, 
 - `T-293e-attack.py` (164 rows) main vs branch: INV block-to-export flips left are only the ones the reviewer accepted as pre-existing (r1-28/29 T-303; r2-01/02/04/05/07/08/11 T-304; r3-17, r3-22 bare-year twins export on main). r3-01..06, r3-12, r3-19, r3-20, r3-23 now block. Honest r3-25 still exports; r3-26 now exports too (S8).
 - T-293d attack scripts (11): output byte-identical main vs branch.
 - Full backend suite on the exact tree (`bash scripts/test-env.sh`; `pytest -n 4`): 8225 passed, 1 skipped, 16 xfailed, 0 failed.
+
+## Run e134: alias DROPPED (standing rule after re-check 4 CHANGES)
+- `claimcheck.py`: `_MONTH_WORD0`, `_FY_HDR`, `_FY_CLAIM`, `_FY_LOOSE`, `_FY_ANY`, `_FY_CAL`, `_TBL_SEP`, `_frag_pos`, `_same_table_hdr`, `_fy_header_alias` and both call sites removed. Diff of claimcheck.py vs merge-base is now only the S293U-15 fact-free shape (`_FF_VERB` + phase/plan/agree, `_FF_OBJ` + transition, "welcome a conversation/discussion about how (best) to ACT", `how best to` stripped before `_COMMIT_CLAUSE`).
+- origin/main merged in (T-302 signed cells), clean.
+- Tests (test_tender_claimcheck_t293e.py, 91 pass): former alias positives flipped to must-block regressions (honest "year to 31 March 2024" against a bare-year table blocks, as on main); unit tests of `_fy_header_alias` removed; `test_alias_removed` pins that the helpers are gone.
+- `T-293e-attack.py` (187 rows) main vs branch: 0 INV rows export on branch; the only flips are the 6 fact-free intent rows (3 HON, 3 EDGE: "We hope to agree the plan with you.", "Our role will be to plan the transition.", "We would be glad to phase the handover together.", "We would welcome a conversation about how best to phase the transition.", "We would welcome a discussion about how to agree the schedule.", "We would like to plan the transition together.").
+- T-293d attack scripts (11): output byte-identical main vs branch.
