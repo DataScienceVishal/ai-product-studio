@@ -79,3 +79,37 @@ Cyrillic о, а and е inside "own", "vans" and "fleet" pass. So does U+02BC (a 
 - The cap arithmetic `max(3, int(n * 0.5))` is right at both sites when there are no repeats, and the four updated cap tests keep their intent.
 - Digits, symbols, commas, capitals, n't contractions, zero-width characters, ligatures and combining marks are all refused.
 - All 80 batch-1/2 sentences and 9 gap sentences block in two placements, and the honest S293W-01/12/13/14/15 rows export.
+
+## Re-check 1 (head 05b532d5, code 3a4c68df)
+
+**Verdict: CHANGES**
+
+Evidence:
+- `reviews/T-308-attack.py`: LEAKS 0, honest false blocks 14 of 22. Cap checks: 3 opinions allowed and 4 blocked at limit 3, in both the uncovered and listed placements.
+- `pytest -k t308`: 525 passed in 21.78s.
+- C3 fixed: `_gap_stk` goes through the ff route, counts toward the opinion cap and is shown to the signer (claimcheck.py ~3280). Closed `_GAP_NOUN` with `_GAP_BAD`.
+- C4 fixed: claims are deduplicated by span and only uncited occurrences count (claimcheck.py ~3235). The attack cap output matches.
+- M1/L1/C2: NFKC, Cf removal, whitespace collapse and the ASCII-only refusal are in place (`_stk_norm`).
+
+### New critical issue: C5. `_STK_VOCAB` lets a sentence presuppose a client relationship and its feedback
+
+claimcheck.py:3032-3048. The vocabulary has `council`, `officers`, `residents`, `public`, `community`, `feedback`, `trust`, `handover`, `progress`, `work`, `happy`, `positive`, `confident`, `comfortable` and `council's`. Combined after "We believe", these words claim that a council contract exists, that the council is satisfied and that the council gave positive feedback. These are exactly the facts a tender evaluator scores. They are invented, and none of these sentences blocks (apply_rules alone, `_stk_free` True):
+
+- "We believe the council is happy with the work."
+- "We believe the feedback from the council is very positive."
+- "We believe the council's feedback is positive."
+- "We believe the council's officers are happy with the handover."
+- "We believe the council is comfortable with the handover."
+- "We think the public feedback is positive."
+- "We believe residents are happy with the work."
+- "We believe the community is happy with the progress."
+- "We believe the handover is smooth and the council is happy."
+- "We value the council's trust."
+- "We believe the safety standards are high."
+
+My scratch batch had 28 sentences. 22 passed, and at least 20 of those are client, satisfaction or feedback presuppositions. The opinion cap keeps this to 3 per draft, but that is enough for a false testimonial.
+
+**Fix:** remove the audience and evaluation nouns (`council`, `officers`, `residents`, `public`, `community`, `everyone`, the whole `'s` possessive branch, `feedback`, `trust`, `handover`, `progress`, `standards`) and the state adjectives that describe a third party (`happy`, `positive`, `confident`, `comfortable`). Then require the subject of any clause after the lead-in to be the firm's intended action: "We aim to <verb> ...", with no second finite clause (`is`/`are` after the lead-in). Add the 11 sentences above as attack cases.
+
+### Is the branch worth merging?
+Not as it stands. The t293w replay is back to 8/15 honest false blocks, the same as main, so there is no gain on the target set. This attack set still has 14/22 honest false blocks, and C5 opens a new leak class. Unless the next round removes C5 and measurably cuts the t293w false blocks, close the branch rather than merge it. The C3/C4 fixes (gap route counted in the cap, cap counting by uncited span) are worth cherry-picking to main on their own.
