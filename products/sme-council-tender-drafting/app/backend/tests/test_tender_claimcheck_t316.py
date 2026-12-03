@@ -38,7 +38,8 @@ def test_fact_free_uncited_uncovered_is_unsupported_and_attestable(s):
     c = entry(out, s.split("] ")[-1][:25])
     assert (c.verdict, c.decided_by, c.cited_ids) == ("unsupported", "rule", [])
     assert c.reason == cc.UNCOVERED_FACT_FREE_REASON
-    assert "no figure, name or code" in c.reason and "signer may sign it as true with a source note" in c.reason
+    assert "Not checked" in c.reason and "may still state a fact" in c.reason and "name the source" in c.reason
+    assert "no figure" not in c.reason   # T-316 security S1: never claim the sentence is fact-free
     assert cc.blocking(out)                       # still blocks until attested
     assert attestable(c)
 

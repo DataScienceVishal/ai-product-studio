@@ -2061,8 +2061,9 @@ def sentence_spans(text: str) -> list[tuple[int, int]]:
     return out
 
 
-UNCOVERED_FACT_FREE_REASON = ("No claim covered this sentence and it holds no figure, name or code; "
-                              "the signer may sign it as true with a source note.")
+# T-316 security S1: do not tell the signer the sentence is fact-free; the detector misses number words, lower-case names and more.
+UNCOVERED_FACT_FREE_REASON = ("Not checked: no claim covered this sentence and it cites no evidence. It may still state a fact "
+                              "(number words, names, promises). Sign it as true only if you can name the source.")
 
 
 def fact_triggers(text: str, a: int, b: int) -> list[tuple[int, int]]:
