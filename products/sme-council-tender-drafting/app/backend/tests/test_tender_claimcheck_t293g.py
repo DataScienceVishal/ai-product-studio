@@ -240,8 +240,50 @@ def test_c2_recheck2_attack_rows_block(claim, quote, src):
     assert blocks(claim, quote, src, 9)
 
 
-def test_c1_third_row_ragged_table_trims_by_separator_width():
+def test_c3_ragged_earlier_row_is_not_trimmed():
+    # re-check 3: a table that is not exactly header-wide in every row is left alone (fail closed)
     p = "| Site | Staff | Note | | --- | --- | --- | | A | 1 | x | | B | 2 | | | C | 3 | y | - Accounts filed"
+    assert not any(u.startswith("- Accounts filed") for u in cc._units(p))
+
+
+def test_c3_well_formed_table_trims():
+    p = "| Site | Staff | Note | | --- | --- | --- | | A | 1 | x | | C | 3 | y | - Accounts filed"
     us = cc._units(p)
     assert any(u.strip(" |") == "C | 3 | y" for u in us)
     assert any(u.startswith("- Accounts filed") for u in us)
+
+
+MARKERS = ["- Closed in winter", "* Leased site", "+ Leased site", "## Leased site", "- see below"]
+T1 = "| Year | Staff | | --- | --- | | 2025 | 40 | Sites below. "
+SHAPES = {   # name -> passage builder (note) ; every one holds the real last row | Depot | 14 | 6 | {note} with staff=14, vans=6
+    "sep3_under_4_final_nopipe": lambda n: f"| Site | Staff | Vans | Note | | --- | --- | --- | | HQ | 30 | 9 | open | | Depot | 14 | 6 | {n}",
+    "sep3_under_4_ragged": lambda n: f"| Site | Staff | Vans | Note | | --- | --- | --- | | HQ | 30 | 9 | | Depot | 14 | 6 | {n}",
+    "sep3_under_4_one_row": lambda n: f"| Site | Staff | Vans | Note | | --- | --- | --- | | Depot | 14 | 6 | {n}",
+    "two_tables_dd": lambda n: T1 + f"| Site | Staff | Vans | Note | | -- | -- | -- | -- | | HQ | 30 | 9 | open | | Depot | 14 | 6 | {n}",
+    "two_tables_d": lambda n: T1 + f"| Site | Staff | Vans | Note | | - | - | - | - | | HQ | 30 | 9 | open | | Depot | 14 | 6 | {n}",
+    "two_tables_second_wider_sep3": lambda n: T1 + f"| Site | Staff | Vans | Note | | --- | --- | --- | | HQ | 30 | 9 | open | | Depot | 14 | 6 | {n}",
+    "two_tables_second_nosep": lambda n: T1 + f"| Site | Staff | Vans | Note | | HQ | 30 | 9 | open | | Depot | 14 | 6 | {n}",
+    "colon_sep": lambda n: f"| Site | Staff | Vans | Note | | :--- | :---: | ---: | :-: | | HQ | 30 | 9 | open | | Depot | 14 | 6 | {n}",
+    "sep5": lambda n: f"| Site | Staff | Vans | Note | | --- | --- | --- | --- | --- | | HQ | 30 | 9 | open | | Depot | 14 | 6 | {n}",
+    "prose_header_sep3": lambda n: f"Sites below. | Site | Staff | Vans | Note | | --- | --- | --- | | HQ | 30 | 9 | open | | Depot | 14 | 6 | {n}",
+}
+
+
+# pre-existing on main (no separator for the last table: wrong-column claims export on main too, review re-check 1/3): not a regression
+PRE_EXISTING = {"prose_header_sep3", "two_tables_second_nosep"}
+
+
+@pytest.mark.parametrize("note", MARKERS)
+@pytest.mark.parametrize("shape", [pytest.param(k, marks=pytest.mark.xfail(strict=True, reason="pre-existing on main")) if k in PRE_EXISTING else k
+                                   for k in sorted(SHAPES)])
+@pytest.mark.parametrize("claim", ["The Depot has 14 vans", "The Depot has 6 staff"])
+def test_c3_wrong_column_blocks_in_every_shape(shape, note, claim):
+    q = "| Depot | 14 | 6 |"
+    assert blocks(claim, q, SHAPES[shape](note), 7)
+
+
+@pytest.mark.parametrize("shape", sorted(SHAPES))
+def test_c3_final_row_is_never_cut_in_half(shape):
+    us = cc._units(SHAPES[shape]("- Closed in winter"))
+    # the real last cell is never cut off its row, whatever the separator (narrow, foreign, none, wider or aligned)
+    assert not any(u.startswith("- Closed in winter") for u in us)
