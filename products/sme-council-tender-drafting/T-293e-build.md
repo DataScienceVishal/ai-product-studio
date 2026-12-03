@@ -63,3 +63,4 @@ Numbers (`python -I reviews/T-293e-attack.py <backend>`, origin/main vs branch, 
 - Tests: 14 added (79 -> 93) as `test_recheck4_*` (r3-01..r3-06, r3-12, r3-23, r1-20 shape, r3-19/20, unit cases, same-table positives). With claimcheck.py reverted: 12 fail, 81 pass.
 - `T-293e-attack.py` (164 rows) main vs branch: INV block-to-export flips left are only the ones the reviewer accepted as pre-existing (r1-28/29 T-303; r2-01/02/04/05/07/08/11 T-304; r3-17, r3-22 bare-year twins export on main). r3-01..06, r3-12, r3-19, r3-20, r3-23 now block. Honest r3-25 still exports; r3-26 now exports too (S8).
 - T-293d attack scripts (11): output byte-identical main vs branch.
+- Full backend suite on the exact tree (`bash scripts/test-env.sh`; `pytest -n 4`): 8225 passed, 1 skipped, 16 xfailed, 0 failed.
