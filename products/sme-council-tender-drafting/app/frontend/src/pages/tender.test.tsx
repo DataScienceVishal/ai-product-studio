@@ -765,3 +765,106 @@ describe("unverified trial users and AI refusals (T-258)", () => {
     expect(aiErrorText(new Error("boom"))).toBe("Something went wrong. Please try again.");
   });
 });
+
+describe("attestation of unsupported claims (T-312 slice 2)", () => {
+  const CID = "33333333-3333-4333-8333-333333333333";
+  const AID = "44444444-4444-4444-8444-444444444444";
+  const row = { requirement_id: RID, seq: 1, ref: "Q1", kind: "question", text: "Quality", answered: true, words: 120, word_limit: 300, within_limit: true, gaps: 0, checked: true, claims: { unsupported: 1 }, covered: true };
+  const item = (over = {}) => ({ claim_id: CID, requirement_id: RID, ref: "Q1", seq: 1, span: "We employ 40 staff.", draft_text_sha256: "a".repeat(64), attestation_id: null, ...over });
+  const att = (over = {}) => ({ id: AID, claim_id: CID, requirement_id: RID, span: "We employ 40 staff.", note: "Payroll export Nov 2026", signer_email: "owner@acme.test", created_at: "2026-12-01T10:00:00Z", ...over });
+  const cov = (over = {}) => ({ pack: pack({ status: "drafting" }), rows: [row], attestable: [item()], attestations: [], attestation_enabled: true,
+    export: { allowed: false, reasons: ["claims_blocked: 1 claim"] }, statement: { version: "v1", text: "Statement." }, signoff: null, notice: "Checklist.", ...over });
+  const tbl = (c: Record<string, unknown>, extra: Record<string, Handler | Record<string, unknown>> = {}) =>
+    ({ [`GET /api/packs/${PID}/coverage`]: c, [`GET /api/packs/${PID}/status`]: { pack: pack(), tasks: [] }, ...extra });
+  const ATT = `POST /api/packs/${PID}/claims/${CID}/attest`;
+  const open = async () => { fireEvent.click(await screen.findByRole("button", { name: "Attest" })); return screen.findByLabelText("Where does this fact come from?"); };
+
+  it("owner opens the form, a short note is refused on the client without a call", async () => {
+    at(`/coverage?id=${PID}`);
+    const m = serve(tbl(cov()));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    fireEvent.change(await open(), { target: { value: "too short" } });
+    fireEvent.click(screen.getByRole("button", { name: "Attest this sentence" }));
+    expect(await screen.findByText(/in 12 to 500 characters/, { selector: '[role="alert"], [role="alert"] *' })).toBeTruthy();
+    expect(calls(m, ATT)).toBe(0);
+  });
+
+  it("submits the trimmed note with the text hash and reloads to show the attestation with a Withdraw button", async () => {
+    at(`/coverage?id=${PID}`);
+    let done = false;
+    let body: Record<string, string> = {};
+    serve({ [`GET /api/packs/${PID}/coverage`]: () => reply(200, done ? cov({ attestable: [item({ attestation_id: AID })], attestations: [att()] }) : cov()),
+      [`GET /api/packs/${PID}/status`]: { pack: pack(), tasks: [] },
+      [ATT]: (init) => { body = JSON.parse(init.body as string); done = true; return reply(201, { id: AID }); } });
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    fireEvent.change(await open(), { target: { value: "  Payroll export Nov 2026  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Attest this sentence" }));
+    expect(await screen.findByTestId("att-note")).toBeTruthy();
+    expect(body).toEqual({ note: "Payroll export Nov 2026", draft_text_sha256: "a".repeat(64) });
+    expect(screen.getByTestId("att-signer").textContent).toBe("owner@acme.test");
+    expect(screen.getByRole("button", { name: "Withdraw" })).toBeTruthy();
+    expect(screen.queryByTestId("att-previous")).toBeNull();
+  });
+
+  it.each([[422, "invalid_note", "Say where the fact comes from, server text."], [409, "draft_changed", "The answer changed since you looked at it."],
+    [404, "not_found", "That claim doesn't exist."], [403, "forbidden", "Only the account owner can do that."]])("shows a %i from the server clearly", async (status, error, message) => {
+    at(`/coverage?id=${PID}`);
+    const m = serve(tbl(cov(), { [ATT]: () => reply(status, { error, message }) }));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    fireEvent.change(await open(), { target: { value: "Payroll export Nov 2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Attest this sentence" }));
+    const text = status === 403 ? /Only the account owner can attest/ : new RegExp(message.slice(0, 20));
+    expect(await screen.findByText(text)).toBeTruthy();
+    if (status === 404 || status === 409) await waitFor(() => expect(calls(m, `GET /api/packs/${PID}/coverage`)).toBe(2)); // reloaded
+  });
+
+  it("a member sees attestations read-only: no Attest, no Withdraw", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov({ attestable: [item({ attestation_id: AID }), item({ claim_id: "55555555-5555-4555-8555-555555555555" })], attestations: [att()] })));
+    render(<CoveragePage me={makeMe({}, "member")} />);
+    expect(await screen.findByTestId("att-note")).toBeTruthy();
+    expect(screen.getByTestId("owner-only-attest")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Attest" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
+  });
+
+  it("an attestation already there on load carries the previously-attested hint", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov({ attestable: [item({ attestation_id: AID })], attestations: [att()] })));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    expect(await screen.findByTestId("att-previous")).toBeTruthy();
+  });
+
+  it("withdraw asks first, calls DELETE and reloads", async () => {
+    at(`/coverage?id=${PID}`);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let gone = false;
+    const m = serve({ [`GET /api/packs/${PID}/coverage`]: () => reply(200, gone ? cov() : cov({ attestable: [item({ attestation_id: AID })], attestations: [att()] })),
+      [`GET /api/packs/${PID}/status`]: { pack: pack(), tasks: [] },
+      [`DELETE /api/packs/${PID}/attestations/${AID}`]: () => { gone = true; return reply(200, {}); } });
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+    expect(await screen.findByRole("button", { name: "Attest" })).toBeTruthy();
+    expect(calls(m, `DELETE /api/packs/${PID}/attestations/${AID}`)).toBe(1);
+  });
+
+  it("renders note, claim span and signer strictly as text", async () => {
+    at(`/coverage?id=${PID}`);
+    const evil = '<img src=x onerror=alert(1)><b>bold</b>';
+    serve(tbl(cov({ attestable: [item({ span: evil, attestation_id: AID })], attestations: [att({ note: evil + " note", signer_email: evil, span: evil })] })));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    expect((await screen.findByTestId("att-note")).textContent).toBe(evil + " note");
+    expect(screen.getByTestId("att-span").textContent).toBe(evil);
+    expect(screen.getByTestId("att-signer").textContent).toBe(evil);
+    expect(document.querySelector("img")).toBeNull();
+    expect(document.querySelector("b")).toBeNull();
+  });
+
+  it("shows nothing when there is nothing to attest", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov({ attestable: [], attestations: [] })));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    await screen.findByText("Checklist.");
+    expect(screen.queryByText("Sentences the check could not support")).toBeNull();
+  });
+});

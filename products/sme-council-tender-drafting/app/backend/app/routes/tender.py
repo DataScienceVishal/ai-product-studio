@@ -716,7 +716,7 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
         for uc in db.scalars(scoped(_Claim, me.tenant.id).where(_Claim.draft_id.in_(draft_ids), _Claim.verdict == "unsupported")
                              .order_by(_Claim.draft_id, _Claim.seq)):
             r_ = req_of.get(uc.draft_id)
-            if r_ is None:
+            if r_ is None or r_.kind != "question":   # N1: a re-kinded question keeps claims the route would refuse
                 continue
             a_ = by_claim.get(uc.id)
             attestable.append({"claim_id": str(uc.id), "requirement_id": str(r_.id), "ref": r_.ref, "seq": uc.seq, "span": uc.span,
