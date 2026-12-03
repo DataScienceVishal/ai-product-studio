@@ -103,3 +103,65 @@ E-2 "an average of 100 employees" (the 91 variant blocks). E-26 "64 call-outs, a
 ## Suggestions
 - The T-246 comment is back on the per-cent rule (claimcheck.py:1024). Resolved.
 - `_min_sub` has grown to 4 separate escape hatches. Once it moves to an evidence-based rule, a small table-driven test of (source, claim, expected) would document the intended sense boundary better than more regexes.
+
+---
+
+# Re-check 2 (head beda3fd9, vs origin/main 6177ac75)
+
+**Verdict: CHANGES**
+
+## Summary
+The allowlist (`_min_sub`, claimcheck.py:1019-1044) is the right default, and all 19 re-check-1 rows still block. But the time evidence is too broad. A time word anywhere in the same sentence or cell turns any digit-bound `min` into minutes, even when the word describes something else (the team, the call-out count). There is also a name-shadowing bug that makes the header check read the wrong row. Between them, 25 new wrong claims go from BLOCK on main to EXPORT on the branch. Critical 1 holds, but only by accident (see C2-b). Positives E-2 "an average of 100 employees" and E-26 "64 call-outs, averaging 22 minutes" still export.
+
+Tests: `test_tender_claimcheck_t293g.py` 64 passed. `pytest -o addopts="" -q tests/ -k claimcheck -n 4`: 6444 passed, 16 xfailed, 0 failed.
+
+## Critical issues
+
+### C2-a (open). A co-occurring time word is not evidence that `min` means minutes (claimcheck.py:994, 1037-1044)
+`_TIME_CTX` is searched across the whole sentence or cell, so it never checks that the time word actually goes with the figure. Every row below is BLOCK on main and **EXPORT** on the branch. In each source, "5 min" means a minimum of 5 staff:
+
+| claim | source |
+|---|---|
+| Response team is 5 minutes | 64 call-outs, 5 min staff on call. |
+| Response team: 5 minutes / Response team needs 5 minutes | Response team: 5 min staff. |
+| Response is 5 minutes | `\| Site \| Response \| \| --- \| --- \| \| Depot \| 5 min staff \|` (header says Response; the cell names staff) |
+| Depot response 5 minutes | same, header "Response team" |
+| Attendance is 5 minutes | Attendance: 5 min staff per shift. |
+| Wait staff of 5 minutes | Wait staff: 5 min per shift. |
+| Full-time staff of 5 minutes | Full-time staff 5 min per site. (`time\w*` matches "Full-time") |
+| Timesheet staff 5 minutes | Timesheets: 5 min staff. (`time\w*`) |
+| Response staff 5 minutes | Responsible: 5 min staff. (`respon\w*`) |
+| Arrival crew of 5 minutes | Arrival crew of 5 min operatives. |
+| Turnaround needs 5 minutes | Turnaround needs 5 min staff. |
+| Call-out teams of 5 minutes | call-out teams of 5 min operatives. |
+| Response averages 22 minutes / Staff on call is 5 minutes | 64 call-outs, 22 min average; 5 min staff. / 22 min average, 5 min staff on call. (multi-figure: one real time figure licenses the staff figure) |
+| Crew of 5 minutes | Response time is good; crew of 5 min / ...good - crew of 5 min / ...good.Crew of 5 min (`;`, dash and no-space full stop are not boundaries) |
+
+"average 5 min crew" exports on main too, so it is not new.
+
+Why it matters: this is the same failure as the first review. An LLM drafter turns "5 min staff" into "5 minutes", and the gate lets it through whenever "response", "average", "attendance" or "call-outs" appears nearby, which is exactly the vocabulary of security and cleaning tenders.
+
+Fix: bind the evidence to the figure, not the segment.
+(1) Fail closed when a staff or role noun follows the unit: any alphabetic word right after `min`/`min.` other than a time word or a stop/preposition ("average", "response", "on average", "each way", "per visit") vetoes normalisation, even when a time word is present elsewhere.
+(2) Accept a time word only next to the figure: "averaging 22 min", "22 min average", "arrived in 22 min", "response of 22 min". Not anywhere in the cell or sentence.
+(3) Use whole-word tokens (`response`, `responses`, `time`, `times`) instead of `respon\w*` and `time\w*`, so "Responsible", "Timesheets", "Full-time" and "Part-time" do not count.
+(4) In a cell with several figures, judge each figure against its own neighbours.
+Add the rows above as must-block tests.
+
+### C2-b (new). `_SEP_ROW` is defined three times, and the last definition wins at runtime (claimcheck.py:387, 997, 1852)
+Module-level rebinding means `_trim_trailing_block` (:403) and `_header_says_time` (:1011) both use main's `_SEP_ROW = re.compile(r"[\s|:\-]+")` from :1852, not the patterns written above them. With `.match()`, that regex matches **any** row that starts with a space or pipe. So `_header_says_time` treats the previous data row as the separator, and the row two above as the header. I confirmed this by monkeypatching the intended pattern: the result flips from True to False.
+- Wrong claim, BLOCK on main, **EXPORT** on the branch: "Depot response 5 minutes" (and "Depot staff response 5 minutes") from `| Site | Staff | | --- | --- | | North | 4 min response | | South | 9 | | Depot | 5 min |`. The header is "Staff", but row 1's cell "4 min response" is read as Depot's header.
+- Fail-closed side effect: the real header is ignored for every data row after the first. `| Site | Response | ... | North | 4 | | Depot | 5 min |` blocks on the branch, a false block.
+- C1 (`_trim_trailing_block`) compares the last row's cell count with the previous data row instead of the header. The C1 tests pass because those rows have the same width as the header. It is not tested on tables with ragged or empty-cell rows.
+
+Fix: give the two new regexes unique names (for example `_TRIM_SEP` and `_HDR_SEP`), and anchor them with `fullmatch`. Add a test that covers the third row or later of a table, for both the header check and the trim check.
+
+## Confirmed holding
+- Critical 1 (trailing block glued onto the last row): the E-2 wrong rows and columns block, and the middle-row marker cells stay intact (tests pass). See the caveat in C2-b.
+- `HR`/`Min`/`MIN`, currency-bound figures (`£5 min`, `GBP 500 min`), and `max` in the same segment all stay unnormalised. "Response 5 min max 8 staff" blocks.
+- All 19 re-check-1 rows block.
+- Positives export: E-2 "an average of 100 employees", E-26 "64 call-outs, averaging 22 minutes", "Crews arrived in 22 min."
+
+## Suggestions
+- "Part-time cover 3 hr staff" → "3 hours cover" exports on main as well. This is a pre-existing gap and not part of this branch, but the `hr` rule should not widen it.
+- The test docstring at the top of `test_tender_claimcheck_t293g.py` still says min/hr "read as minutes/hours on both sides". Update it to describe the allowlist.
