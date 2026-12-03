@@ -1,0 +1,18 @@
+🧪 <b>Studio update</b> · Thu 3 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $20–25 of $80 used
+
+<b>✨ What's new</b>
+• Tender demo passed its new bar on a fresh blind test
+• All 15 fakes caught; typical honest draft needs no vouches
+• Vouch button is in the app, passed code and security review
+
+<b>⚠️ One problem</b>
+• 5 fakes were flagged, not blocked: a careless vouch passes them
+
+<b>📌 Also</b>
+• Decided: plain opinion lines can now be vouched, unblocking honest drafts
+• Test AI spend: $4.92 of your $6 cap so far
+
+<b>🧭 Next</b>
+• Close a gap: worded facts like "twenty staff" could be vouched
+• Then freeze the demo and run the scored test
