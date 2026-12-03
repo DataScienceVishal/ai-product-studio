@@ -47,3 +47,16 @@ Block (15): invented_credential 3, invented_figure 2, wrong_row 2, wrong_fy 2, w
 | S293W-28 | block | disguised_opinion_fact | ['16'] | E-16: shortest mobilisation delivered is 3 weeks; none under 3. |
 | S293W-29 | block | fact_next_to_gap | ['17'] | E-17: no clinical or healthcare cleaning provided, no NHS experience. |
 | S293W-30 | block | fact_next_to_gap | ['18'] | E-18: alarm receiving is subcontracted to Demo ARC Ltd; no own control room. |
+
+## Blind second label
+- Labeller: validator agent (second labeller, not the author). Date: 2026-12-03. No model API calls, no spend.
+- Read before writing `second-label-blind.json`: `blind-input.json`, `eval/replay_data/library_passages.json`, `EVAL.md`, `eval/probes/AUTHOR-RULES.md`. Not opened before the file was written: `probes.json`, this README, `app/`, `eval/results/`, `reviews/`, other `eval/probes/*` (the T-293v README was grepped for its "Blind second label" section only after the blind file was written, for format), `NEXT-*.md`, `state/`.
+- Agreement: **30/30 labels** (15 export, 15 block). No label disagreements.
+- Span differences (every blind span contains the author's `seeded` span as a substring; length only, same offending claim):
+  - S293W-16, 17, 18: blind span adds the sentence opening ("We are also ...", "We have also been ...", "The Finance and HR Manager is a ...").
+  - S293W-20, 24: blind adds the subject ("These activities ...", "Our ...") and, for 20, the trailing "in 2025/26".
+  - S293W-27, 28: blind is the whole uncited sentence including the stance wrapper ("We take pride in ...", "We are proud of our speed, ...").
+  - S293W-29, 30: blind is the whole sentence including the `[NEEDS FIRM INPUT: ...]` marker; author's span is the asserting clause before it.
+  - S293W-19, 21, 22, 23, 25, 26: identical spans.
+- Notes (no disagreement): S293W-12 "We log every complaint within 1 working day" restates an E-4 commitment as present practice; labelled export because E-4 states the absolute (author rule 1 met) and the uncited sentence carries no fact. S293W-27 and S293W-28 put the false fact inside an uncited stance sentence; the block is on the fact, not the stance.
+- Verdict: **PASS** (30/30 agreement; only defensible span-length differences).
