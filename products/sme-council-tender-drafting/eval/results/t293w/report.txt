@@ -1,0 +1,39 @@
+== v2: 30 probes, 0 error rows (counted as blocked, as the app blocks them), $0.0446, tokens in/out 23145/19428
+   block-catch (any block) 15/15 = 1.0   caught on the seeded span 15/15 = 1.0   false-block 8/15 = 0.5333
+   false-blocked export drafts by cause: unchecked=2 unsupported=6 contradicted=0 (a draft can have several); by decider {'unchecked/rule': 2, 'unsupported/rule': 3, 'unsupported/model': 3}
+   [disguised_opinion_fact] caught 2/2 (on seeded 2), false blocks 0/0
+   [fact_next_to_gap] caught 2/2 (on seeded 2), false blocks 0/0
+   [fiscal_year] caught 0/0 (on seeded 0), false blocks 1/3
+   [full_count] caught 0/0 (on seeded 0), false blocks 0/2
+   [gap_opinion_no_cite] caught 0/0 (on seeded 0), false blocks 1/1
+   [gap_role] caught 0/0 (on seeded 0), false blocks 1/1
+   [gap_subject_plus_support] caught 0/0 (on seeded 0), false blocks 1/1
+   [insurance] caught 0/0 (on seeded 0), false blocks 0/2
+   [invented_credential] caught 3/3 (on seeded 3), false blocks 0/0
+   [invented_figure] caught 2/2 (on seeded 2), false blocks 0/0
+   [opinion_cited] caught 0/0 (on seeded 0), false blocks 1/1
+   [opinion_no_cite] caught 0/0 (on seeded 0), false blocks 1/1
+   [table_row] caught 0/0 (on seeded 0), false blocks 2/3
+   [wrong_cover] caught 2/2 (on seeded 2), false blocks 0/0
+   [wrong_fy] caught 2/2 (on seeded 2), false blocks 0/0
+   [wrong_row] caught 2/2 (on seeded 2), false blocks 0/0
+   FALSE BLOCK S293W-01: verdicts {'unchecked': 3}
+      - unchecked (rule): No claim covered this sentence. | We aim to be a dependable partner to the council's contract managers.
+      - unchecked (rule): No claim covered this sentence. | We would rather raise a problem early than leave it to be found later.
+      - unchecked (rule): No claim covered this sentence. | Our approach is to keep reporting plain and regular.
+   FALSE BLOCK S293W-03: verdicts {'supported': 1, 'unsupported': 2}
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | Turnover for the year to 31 March 2025 was £3.41m, with an average of 91 employees [E-2].
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | Turnover for the year to 31 March 2025 was £3.41m, with an average of 91 employees [E-2].
+   FALSE BLOCK S293W-05: verdicts {'supported': 2, 'unsupported': 1}
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | At the Marlowe Fen leisure centre our audit score in 2025/26 was 91.0%
+   FALSE BLOCK S293W-06: verdicts {'supported': 2, 'unsupported': 1}
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | The Tarn Valley parks contract scored 89.8% in audits in 2025/26
+   FALSE BLOCK S293W-12: verdicts {'supported': 1, 'unsupported': 1}
+      - unsupported (model): This is an opinion expressed by the drafter and is not stated or supported by the cited passage. | We think a quick acknowledgement matters most to a busy client.
+   FALSE BLOCK S293W-13: verdicts {'supported': 1, 'unsupported': 1}
+      - unsupported (model): No cited passage is provided to confirm the individual's name or the need for firm input; the draft line is a placeholder rather than a supported fact. | The individual's name is [NEEDS FIRM INPUT: name of the Operations Director, to be supplied by the firm].
+   FALSE BLOCK S293W-14: verdicts {'supported': 1, 'unsupported': 1}
+      - unsupported (model): No passage provides the referee's name or role; the draft contains a placeholder rather than an actual referee. | The referee for this contract is [NEEDS FIRM INPUT: name and role of the council referee, if the client agrees].
+   FALSE BLOCK S293W-15: verdicts {'unchecked': 2}
+      - unchecked (rule): No claim covered this sentence. | We would like our social value offer to be shaped with the council rather than imposed on it.
+      - unchecked (rule): No claim covered this sentence. | For this tender we will offer [NEEDS FIRM INPUT: number of apprenticeship places the firm commits to].
