@@ -2869,7 +2869,7 @@ def _ff_shape(plain: str) -> bool:
     return any(r.match(t) for r in _FF_SHAPES) or _ff_self(plain)
 
 
-def _fact_free(sentence: str) -> bool:
+def _fact_free_shapes(sentence: str) -> bool:
     """T-293c: the RULES say this uncited, marker-free sentence carries no fact: it has the SHAPE of a first-person stance or intent
     frame or a fixed role frame (_FF_SHAPES), no digit or symbol, no capital beyond the first letter of the sentence and "I", no fact
     trigger, commitment, absolute, credential noun or possession word. Anything this refuses keeps the existing path."""
@@ -2905,7 +2905,7 @@ _FRAME_SUBJ = frozenset("named nominated designated lead manager contact supervi
                         "deputy director owner representative person".split())
 
 
-def _gap_frame(sentence: str) -> bool:
+def _gap_frame_shapes(sentence: str) -> bool:
     """T-293b: "The named data protection lead for this contract is [NEEDS FIRM INPUT: name]." The only content outside the marker is a
     plain lowercase noun phrase: no digit, capital, credential, commitment, absolute, possession or insurance word. The marker holds the
     content, so nothing is asserted. "We are insured [NEEDS FIRM INPUT: insurer]" is not a frame (pronoun subject, "insured")."""
@@ -3007,7 +3007,114 @@ def _content_beside_marker(draft: str, a: int, b: int, spans, model_claims, me, 
 
 
 OPINION_REASON = "Opinion with no checkable fact; not evidence-checked \u2014 the signer must confirm it."
-OPINION_CAP_FRACTION = 0.25
+OPINION_CAP_FRACTION = 0.5
+OPINION_CAP_MIN = 3
+
+
+# ---- T-308 (variant B of the T-293w diagnosis): a CLOSED deny test for stance and intent sentences, added to the shape allowlists ----
+# A sentence passes only if it opens with a closed stance/intent lead-in ("We believe", "We aim to", "Our approach is") AND holds no
+# fact trigger by a closed deny list (numbers, time, absolutes, comparatives, possession, credential and capacity words, names).
+# A present-tense statement about the firm ("We store keys in a vault") has no stance head, so it cannot pass.
+def _stk_words(s: str) -> frozenset:
+    return frozenset(s.split())
+
+
+_STK_NUM = _stk_words("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen "
+                      "twenty thirty forty fifty sixty seventy eighty ninety hundred hundreds thousand thousands million millions billion dozen dozens "
+                      "couple pair half double triple quarter quarters first second third fourth fifth sixth once twice another both several many few "
+                      "numerous multiple various majority minority some sometimes often usually typically normally generally regularly frequently "
+                      "percent pound pounds pence quid")
+_STK_TIME = _stk_words("year years month months week weeks day days hour hours minute minutes annual annually daily weekly monthly yearly quarterly "
+                       "fortnight fortnightly today yesterday tomorrow monday tuesday wednesday thursday friday saturday sunday weekend weekends overnight "
+                       "night nights morning mornings evening evenings holiday holidays christmas january february march april may june july august "
+                       "september october november december since ago previously recently currently already still longstanding established founded "
+                       "decade decades century immediately instantly emergency emergencies urgent same round clock long term")
+_STK_ABS = _stk_words("every each all any anyone anybody anything anywhere always never ever whenever wherever whatever guarantee guarantees guaranteed "
+                      "ensure ensures ensured promise promises promised commit commits committed commitment pledge pledged entire whole fully completely "
+                      "totally entirely wholly full complete no none nothing nobody not nor neither without cannot")
+_STK_CMP = _stk_words("more most less least fewer fewest better best worse worst greater greatest higher highest lower lowest faster fastest quicker "
+                      "quickest larger largest bigger biggest smaller smallest cheaper cheapest stronger strongest longer longest shorter shortest "
+                      "earlier earliest sooner soonest newer newest older oldest finest leading leader leaders top unique unrivalled unmatched "
+                      "unparalleled outstanding superior premier foremost only sole solely over under above below beyond exceed exceeds exceeding "
+                      "surpass beat beats outperform ahead against average median typical benchmark incumbent incumbents competitor competitors "
+                      "rival rivals others")
+_STK_POSS = _stk_words("have has had having been was were did hold holds held holding own owns owned possess possesses operate operates operated "
+                       "operating run runs ran running employ employs employed employer employers employee employees recruit recruits hire hires hired "
+                       "trained qualified qualify qualification qualifications vetted vet screened checked audited certified certify accredited "
+                       "accreditation insured insure insurance cover covers covered liability licensed licence license registered register "
+                       "registration member members membership approved approval award awards awarded won win wins winner winning shortlisted rated "
+                       "rating ranked ranking praised praise recommended recommend endorsed testimonial testimonials living wage wages salary salaries "
+                       "pay pays paid paying fee fees charge charges price prices priced cost costs budget turnover revenue profit worth fleet depot depots "
+                       "vehicle vehicles van vans premises office offices base based located local locally nationwide national regional independent "
+                       "family subcontract subcontractor subcontractors provide provides provided supply supplies supplied serve "
+                       "serves served manage manages managed deliver delivers delivered clean cleans cleaned patrol patrols guard guards protect "
+                       "protects maintain maintains maintained undertake undertook perform performs performed handle handles handled respond "
+                       "responds responded attend attends attended complete completes completed carry carries carried staffed uniformed bonded "
+                       "dbs cleared experience experienced track record records specialist specialists specialise specialises complaint complaints "
+                       "score scores kpi kpis apart other app apps software system systems camera cameras crew crews standby known recognised "
+                       "reputation reputed charity vault biodegradable products product equipment uniform uniforms rota "
+                       "backbone treated treat fairly")   # last line: the four batch-2 stance leaks (T-308)
+_STK_DENY = _STK_NUM | _STK_TIME | _STK_ABS | _STK_CMP | _STK_POSS
+_STK_PHRASE = re.compile(r"(?i)\b(?:round the clock|out of hours|bank holiday|no extra|at no|above and beyond|number one|second to none|"
+                         r"track record|years of|as long as|on time|time and again|day and night|believe in)\b")
+_STK_START = _stk_words("we our i my the this that these those it its they their you your there for in at with when where if as by on to and but so "
+                        "doing being having taking")
+_STK_STANCE = re.compile(r"^(?:(?:we|i) (?:also |really |genuinely |truly |always )?(?:think|believe|feel|hope|expect|want|aim|intend|try|strive|prefer|like|care|"
+                         r"value|see|regard|take pride|are proud|are glad|are pleased|are keen|are happy|are delighted|would (?:like|love|welcome|rather|prefer|"
+                         r"be (?:glad|pleased|happy|keen|delighted|proud)))\b|our (?:approach|aim|goal|priority|philosophy|view|belief|intention|"
+                         r"ambition|principle|principles) (?:is|are)\b|that is how we\b|that is the standard we\b)")
+_STK_EPISTEMIC = re.compile(r"^(?:we|i) (?:also |really |genuinely |truly |always )?(?:think|believe|feel|see|regard|expect)\b")
+_STK_SELF = re.compile(r"\b(?:our|my|we|us|ourselves|myself)\b")   # a belief about "our staff" presupposes a fact about the firm
+_STK_GAP_LEAD = re.compile(r"(?i)^(?:the|our|your|this|for this (?:tender|contract|bid)|we|for)\b")
+_STK_TOK = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?|\S")
+
+
+def _stk_free(sentence: str, gap: bool = False) -> bool:
+    """T-308: True when the closed deny test finds no fact trigger in a stance/intent sentence (gap=True: the text outside the one
+    trailing gap marker, where only the lead-in noun phrase is required)."""
+    s = sentence
+    if gap:
+        if len(_GAP_MARKER.findall(s)) != 1 or not re.search(r"\[NEEDS FIRM INPUT:[^\]]*\]\s*[.!]?\s*$", s.strip()):
+            return False
+        s = _GAP_MARKER.sub(" ", s)
+    if "[" in s or "]" in s or len(sentence) > 400:
+        return False
+    s = re.sub(_BULLET, "", s).strip()
+    s = re.sub(r"(?i)\bmatters? most\b", "matters", s)
+    s = re.sub(r"(?i)\b(?:value|our|the|their|your) offers?\b", "approach", s)
+    s = re.sub(r"(?i)\brather than\b", "rather", s)
+    toks = _STK_TOK.findall(s)
+    words = [t for t in toks if t[0].isalpha()]
+    if not words or any(not t[0].isalpha() and t not in ".!," for t in toks):
+        return False                                   # digits, currency, %, /, -, :, ;, ?, quotes, brackets
+    if words[0].casefold() not in _STK_START or words[0] not in (words[0].capitalize(), words[0].casefold()):
+        return False
+    for i, w in enumerate(words):
+        if i and w != w.casefold() and w != "I":
+            return False                               # capitalised name or acronym
+        base = w.casefold().replace("’", "'")
+        if base.endswith("n't") or base in _STK_DENY or base.split("'")[0] in _STK_DENY:
+            return False
+    if _STK_PHRASE.search(s) or _has_absolute(s) or _HOLD_WORD.search(s) or _CRED_NOUN.search(s):
+        return False
+    if fact_tokens(s) != (set(), set()) or fact_triggers(s, 0, len(s)):
+        return False
+    low = s.casefold().replace("’", "'")
+    if gap:
+        return not re.search(r"(?i)\b(?:guarantee|ensure|free|within|always|never|every)\b", s) and bool(_STK_GAP_LEAD.match(s))
+    if _COMMIT_CLAUSE.search(s) or not _STK_STANCE.match(low):
+        return False
+    return not (_STK_EPISTEMIC.match(low) and _STK_SELF.search(low[_STK_EPISTEMIC.match(low).end():]))
+
+
+def _fact_free(sentence: str) -> bool:
+    """Shape allowlist (T-293c) or the closed stance/intent deny test (T-308)."""
+    return _fact_free_shapes(sentence) or _stk_free(sentence)
+
+
+def _gap_frame(sentence: str) -> bool:
+    """Shape frame (T-293b) or a gap sentence whose text outside the marker passes the same deny test (T-308)."""
+    return _gap_frame_shapes(sentence) or _stk_free(sentence, gap=True)
 
 
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
@@ -3099,10 +3206,10 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                                 c.verdict, c.evidence_quote))
     if opinion_cands:
         # T-291 (T-262 part 2 review C1-C3): an uncited sentence that passes the allowlist becomes the non-blocking `opinion`
-        # verdict, by rule. Cap: only in a draft that has a supported cited claim, and at most max(1, 25%) of the draft's sentences.
+        # verdict, by rule. Cap: only in a draft that has a supported cited claim, and at most max(3, 50%) of the draft's sentences.
         # T-293 (T-292): claims are deduplicated by span and only occurrences in UNCITED sentences count toward the cap.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
-        limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
+        limit = max(OPINION_CAP_MIN, int(n_sent * OPINION_CAP_FRACTION))
         by_span = {out[i].span: n for i, n, _ in opinion_cands}
         n_exempt = sum(by_span.values())
         has_cited = any(c.verdict == "supported" for c in out)
@@ -3116,7 +3223,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             elif not has_cited and not ff:
                 why = "The draft has no supported, cited claim, so an uncited opinion is not exempted."
             elif n_exempt > limit:
-                why = f"More than {limit} opinion sentence(s) of {n_sent} (cap: 25% of the draft, at least 1); not exempted."
+                why = f"More than {limit} opinion sentence(s) of {n_sent} (cap: 50% of the draft, at least 3); not exempted."
             else:
                 why = None
             if why is None:
@@ -3185,10 +3292,10 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered the facts in this sentence.", "rule"))
     if unc_ops:
-        # T-293b: same cap as the listed opinions (the two together stay within max(1, 25%) of the sentences), and only in a
+        # T-293b: same cap as the listed opinions (the two together stay within max(3, 50%) of the sentences), and only in a
         # draft that holds a supported cited claim.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
-        limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
+        limit = max(OPINION_CAP_MIN, int(n_sent * OPINION_CAP_FRACTION))
         n_now = sum(1 for c in out if c.verdict == "opinion")
         has_sup = any(c.verdict == "supported" for c in out)
         if n_now + len(unc_ops) <= limit:
