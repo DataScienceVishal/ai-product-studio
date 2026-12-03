@@ -1061,3 +1061,7 @@ Reviewer PASS and security PASS on T-312b head da2ef3ae, full backend suite on t
 - Narrowed to keep honest cost at zero: 'one' counts only next to a unit/count word or after within/every/over/under/than/least/most; 'without' is exempt only in "without having/needing to" (reviewer B1 showed the wider gerund exemption leaked).
 - Deny-list by nature: residual attestable classes are listed in ADR 0002 (T-318 amendment); the named signer and export header remain the barrier. Lows to T-319. Reversible (one predicate in claimcheck rule 6).
 - Next on the priority path: T-317 (honest false flags, same file), then the T-229 freeze and scored rerun.
+
+## 2026-12-03T21:05Z run 6985: T-317 not merged after both gates said CHANGES
+- Builder fixed the 3 T-315 honest false flags (suite 8889/0 at dc1afe61, replay honest rule blocks 3 -> 0), but reviewer found 11 and security 2 more invented claims that block on main and export on the branch. Safety gate wins over honest cost: branch kept, not merged.
+- Next attempt splits the fixes (NEXT-T-317.md on the branch): S315-04 column exemption first with negation, other-column-figure and row-label guards; day blanking only after FY-row binding (pre-existing F1) and never from metadata dates; newline-as-ellipsis only within one passage on token boundaries, or replaced by a prompt-side "..." instruction. If a split fix fails its gate again it is dropped and that false flag is accepted (T-229 freeze is not blocked by these 3 flags: the amended demo bar is already met).
