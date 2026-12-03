@@ -100,12 +100,14 @@ def delete_pack(pack_id: uuid.UUID, me: Current = Depends(current), db: Session 
     pack = _lock_pack(db, me.tenant.id, pack_id)
     if me.user.role != "owner":
         audited = pack.status in ("signed", "exported") or db.scalar(
+            select(func.count()).select_from(ClaimAttestation).where(ClaimAttestation.tenant_id == me.tenant.id, ClaimAttestation.pack_id == pack_id)) \
+            or db.scalar(
             select(func.count()).select_from(_Signoff).where(_Signoff.tenant_id == me.tenant.id, _Signoff.pack_id == pack_id)) \
             or db.scalar(select(func.count()).select_from(ExportRecord)
                          .where(ExportRecord.tenant_id == me.tenant.id, ExportRecord.pack_id == pack_id))
         if audited:
             raise AppError(403, "forbidden", "Only the account owner can delete a pack that has been signed off or exported, "
-                           "because deleting it also deletes the sign-off and export record.")
+                           "or that carries signer attestations, because deleting it also deletes that audit record.")
     delete_row(db, pack)
     return Response(status_code=204)
 
@@ -615,10 +617,16 @@ class AttestIn(BaseModel):
 
 
 def attest_note(raw: str) -> str:
-    """The where-the-fact-comes-from note (T-312): trimmed, 12..500 characters, at least 3 letters, no control characters."""
-    from ..textsafe import LINE_BAD, is_blank
+    """The where-the-fact-comes-from note (T-312): trimmed, at least 12 visible characters, at most 500, at least 3 letters,
+    no control or format characters (categories Cc, Cf, Zl, Zp)."""
+    import unicodedata
+    from ..textsafe import _FILLERS, LINE_BAD, is_blank
     note = "" if is_blank(raw) else raw.strip()
-    if LINE_BAD.search(note) or not (12 <= len(note) <= 500) or sum(ch.isalpha() for ch in note) < 3:
+    # Cf (zero-width, bidi overrides, BOM), Zl and Zp (line and paragraph separators) could reorder or hide text in the
+    # buyer's file or get past the one-line rule; the minimum counts visible characters only.
+    bad = LINE_BAD.search(note) or any(unicodedata.category(ch) in ("Cf", "Zl", "Zp") for ch in note)
+    visible = sum(1 for ch in note if not ch.isspace() and ch not in _FILLERS)
+    if bad or visible < 12 or len(note) > 500 or sum(ch.isalpha() for ch in note) < 3:
         raise AppError(422, "invalid_note", "Say where the fact comes from, in 12 to 500 characters on one line, "
                        "for example: Payroll export Nov 2026.")
     return note
@@ -704,7 +712,7 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
     by_claim = {a.claim_id: (a, email) for a, email in att_rows}
     req_of = {d_.id: r for r in reqs if (d_ := latest.get(r.id)) is not None}
     attestable = []   # T-312: every unsupported claim of a latest draft, so the signer can attest it (or see it is attested)
-    if draft_ids:
+    if draft_ids and gate.ATTESTATION_ENABLED:  # flag off: nothing to offer, the route would refuse
         for uc in db.scalars(scoped(_Claim, me.tenant.id).where(_Claim.draft_id.in_(draft_ids), _Claim.verdict == "unsupported")
                              .order_by(_Claim.draft_id, _Claim.seq)):
             r_ = req_of.get(uc.draft_id)

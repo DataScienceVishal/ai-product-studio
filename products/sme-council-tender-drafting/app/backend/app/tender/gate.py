@@ -12,13 +12,27 @@ so do bad_citation, evidence_removed, over_limit, not_checked and missing_draft.
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 from dataclasses import dataclass, field
 from typing import Iterable, Sequence
 
+_log = logging.getLogger(__name__)
+_TRUE = frozenset({"1", "true", "yes", "on"})
+_warned: set[str] = set()
+
+
 def _env_flag(name: str, default: bool) -> bool:
+    """Fail closed (T-312 security S3): unset gives `default`; only 1/true/yes/on (any case, trimmed) enable; any other set
+    value, including a typo such as `disable` or an empty string, disables and logs one warning per variable."""
     v = os.environ.get(name)
-    return default if v is None else v.strip().lower() not in ("0", "false", "no", "off", "")
+    if v is None:
+        return default
+    ok = v.strip().lower() in _TRUE
+    if not ok and v.strip().lower() not in ("0", "false", "no", "off") and name not in _warned:
+        _warned.add(name)
+        _log.warning("%s has the unrecognised value %r; treating it as off (use 1/true/yes/on to enable)", name, v[:40])
+    return ok
 
 
 # T-312 kill switch (ADR 0002): False makes the gate, the digest, the loader and the routes ignore every attestation.
@@ -112,7 +126,8 @@ def drafts_digest(requirements: Iterable[GateReq], drafts: Iterable[GateDraft], 
     for r in sorted((r for r in requirements if r.status == "confirmed"), key=lambda r: r.id):
         d = latest.get(r.id)
         parts.append(f"{r.id}|{r.kind}|{r.word_limit or ''}|{(d.text_sha256 + ':' + str(d.version)) if d else ''}")
-    live_drafts = {d.id for d in latest.values()}
+    live_ids = {r.id for r in requirements if r.status == "confirmed" and r.kind == "question"}  # the set the gate and export use
+    live_drafts = {d.id for rid, d in latest.items() if rid in live_ids}
     for c in sorted((c for c in claims if counts_as_attested(c) and c.draft_id in live_drafts), key=lambda c: (c.draft_id, c.claim_id, c.attestation_id)):
         parts.append(f"ATTEST|{c.draft_id}|{c.claim_id}|{c.attestation_id}")
     return sha("\n".join(parts))

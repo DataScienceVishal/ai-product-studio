@@ -86,13 +86,14 @@ def load_rows(db: Session, tenant_id, pack_id) -> Rows:
     ev = {e.display_no: (e, name) for e, name, _ in got}
     modes = {e.display_no: mode for e, _, mode in got}
     live -= (cited & live) - set(ev)  # one snapshot: a passage deleted between the two reads counts as not live (gate refuses, 409)
-    atts = effective_attestations(db, tenant_id, pack_id, drafts, claims)
+    atts = effective_attestations(db, tenant_id, pack_id, reqs, drafts, claims)
     return Rows(pack, tenant.name if tenant else "", reqs, drafts, claims, so, signer, live, ev, modes, atts)
 
 
-def effective_attestations(db: Session, tenant_id, pack_id, drafts: list[Draft], claims: list[Claim]) -> list[tuple[ClaimAttestation, str | None]]:
+def effective_attestations(db: Session, tenant_id, pack_id, reqs: list[Requirement], drafts: list[Draft], claims: list[Claim]) -> list[tuple[ClaimAttestation, str | None]]:
     """Non-voided attestations that still apply (fail closed): the claim row exists with the same span and is `unsupported`,
-    its draft is the latest of its question, and the draft's stored hash equals the hash attested and the text's real hash.
+    its draft is the latest of a requirement that is currently `confirmed` and a `question` (the set the gate and the export body
+    use, so the header cannot count or quote an answer that is not in the file), and the draft's stored hash equals the hash attested and the text's real hash.
     Anything else is ignored here, so the gate never sees it. Empty when ATTESTATION_ENABLED is off."""
     if not gate.ATTESTATION_ENABLED:
         return []
@@ -100,8 +101,11 @@ def effective_attestations(db: Session, tenant_id, pack_id, drafts: list[Draft],
                                                           ClaimAttestation.voided_at.is_(None)).order_by(ClaimAttestation.created_at)))
     if not rows:
         return []
+    live_reqs = {r.id for r in reqs if r.status == "confirmed" and r.kind == "question"}
     latest_by_req: dict[uuid.UUID, Draft] = {}
     for d in drafts:
+        if d.requirement_id not in live_reqs:
+            continue
         if d.requirement_id not in latest_by_req or d.version > latest_by_req[d.requirement_id].version:
             latest_by_req[d.requirement_id] = d
     latest = {d.id: d for d in latest_by_req.values()}

@@ -194,7 +194,12 @@ def test_contradicted_from_the_judge_cannot_be_attested(client, app, db):
 
 
 @pytest.mark.parametrize("note", ["", "   ", "too short", "12345678901234567", "!!! ??? ... ### ***", "ab 123456789012", "x" * 501,
-                                  "Payroll export\nNov 2026", "Payroll\x00export Nov", "​​​​​​​​​​​​​"])
+                                  "Payroll export\nNov 2026", "Payroll\x00export Nov", "\u200b" * 13,
+                                  "abc" + "\u200b" * 9,                            # zero-width padding: shows as 3 characters
+                                  "Payroll \u202eexport 2026 fake\u202c ok",       # bidi override and pop (Cf)
+                                  "Payroll export\u2028Nov 2026", "Payroll export\u2029Nov 2026",  # Zl, Zp
+                                  "\ufeffPayroll export Nov 2026", "Payroll export\u2060Nov 2026", "Payroll\u200dexport Nov 2026",
+                                  "a b c d e f g h i", "abc\u3000\u3000\u3000\u3000\u3000\u3000\u3000\u3000\u3000"])  # < 12 visible
 def test_note_validation(client, app, db, note):
     pid, _ = pack_with(client, app)
     r = attest(client, pid, target(client, pid), note=note)
@@ -344,3 +349,260 @@ def test_attest_rate_limit(client, app):
     limit = app.state.settings.tender_heavy_reads_per_minute
     codes_ = {attest(client, pid, t, note="short").status_code for _ in range(limit + 2)}
     assert 429 in codes_
+
+
+# ---------- fix round 1 ----------
+from app.tender import claimcheck as cc
+from app.tender import export as ex
+from app.tender_models import Requirement, TenderPack
+
+Q2 = "2. Describe your cleaning quality system and accreditations again (maximum 300 words)."
+
+
+def two_question_pack(client, app):
+    pid, rid1 = confirmed_pack(client, app)
+    r = client.post(f"/api/packs/{pid}/requirements", json={"text": Q2, "kind": "question", "ref": "2"})
+    assert r.status_code == 201, r.text
+    rid2 = r.json()["id"]
+    assert client.patch(f"/api/requirements/{rid2}", json={"status": "confirmed"}).status_code == 200
+    draft_now(client, app, pid)
+    check_now(client, app, pid, Judge(one_unsupported))
+    return pid, rid1, rid2
+
+
+def attestable_of(client, pid, rid):
+    got = [a for a in cov(client, pid)["attestable"] if a["requirement_id"] == rid]
+    assert got, "no unsupported claim for that question"
+    return got[0]
+
+
+def header_texts(client, pid):
+    resp = client.get(f"/api/packs/{pid}/export")
+    assert resp.status_code == 200, resp.text
+    return [p.text for p in Document(io.BytesIO(resp.content)).sections[0].header.paragraphs]
+
+
+@pytest.mark.parametrize("how", ["removed", "mandatory"])
+def test_header_and_digest_ignore_attestations_of_a_question_that_left_the_export(client, app, db, how):
+    """Reviewer C1: attest Q1, drop Q1 from the export, attest Q2, sign off, export: the header counts 1 and never quotes Q1."""
+    pid, rid1, rid2 = two_question_pack(client, app)
+    n1, n2 = "Q1 note payroll file 2026", "Q2 note HR system 2026"
+    assert attest(client, pid, attestable_of(client, pid, rid1), note=n1).status_code == 201
+    patch = {"status": "removed"} if how == "removed" else {"kind": "mandatory"}
+    assert client.patch(f"/api/requirements/{rid1}", json=patch).status_code == 200
+    assert pack_status(client, pid) == "drafting"
+    assert attest(client, pid, attestable_of(client, pid, rid2), note=n2).status_code == 201
+    c = cov(client, pid)
+    assert [a["note"] for a in c["attestations"]] == [n2]
+    assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
+    texts = header_texts(client, pid)
+    assert texts[1] == "Signed as true without evidence by owner@acme.test: 1 sentence(s)"
+    joined = "\n".join(texts)
+    assert n2 in joined and n1 not in joined and len(texts) == 3
+
+
+def test_digest_attest_lines_cover_confirmed_questions_only():
+    reqs = [GateReq("r1", "question", "confirmed", None), GateReq("r2", "question", "removed", None),
+            GateReq("r3", "mandatory", "confirmed", None)]
+    drafts = [GateDraft(f"d{i}", f"r{i}", 1, TEXT, sha(TEXT), sha(TEXT)) for i in (1, 2, 3)]
+    only_live = [GateClaim("d1", "unsupported", (3,), "model", True, "c1", "a1")]
+    stray = only_live + [GateClaim("d2", "unsupported", (3,), "model", True, "c2", "a2"),
+                         GateClaim("d3", "unsupported", (3,), "model", True, "c3", "a3")]
+    assert drafts_digest(reqs, drafts, stray) == drafts_digest(reqs, drafts, only_live)
+    assert drafts_digest(reqs, drafts, only_live) != drafts_digest(reqs, drafts)
+
+
+# ---------- loader guards: each mutated row must stop counting ----------
+def attested_pack(client, app, db):
+    pid, _ = pack_with(client, app)
+    assert attest(client, pid, target(client, pid)).status_code == 201
+    p = db.scalar(select(TenderPack).where(TenderPack.id == uuid.UUID(pid)))
+    return pid, p.tenant_id
+
+
+def effective(db, pid, tenant_id=None):
+    db.expire_all()
+    p = db.scalar(select(TenderPack).where(TenderPack.id == uuid.UUID(pid)))
+    return ex.load_rows(db, tenant_id or p.tenant_id, p.id).attestations
+
+
+def test_loader_counts_a_clean_attestation(client, app, db):
+    pid, _ = attested_pack(client, app, db)
+    assert len(effective(db, pid)) == 1
+
+
+def test_loader_ignores_attestation_when_claim_span_differs(client, app, db):
+    pid, _ = attested_pack(client, app, db)
+    db.scalar(select(ClaimAttestation)).claim_span = "some other sentence"
+    db.commit()
+    assert effective(db, pid) == []
+
+
+def test_loader_ignores_attestation_when_claim_is_no_longer_unsupported(client, app, db):
+    pid, _ = attested_pack(client, app, db)
+    db.scalar(select(Claim).where(Claim.verdict == "unsupported")).verdict = "contradicted"
+    db.commit()
+    assert effective(db, pid) == []
+
+
+def test_loader_ignores_attestation_when_attested_hash_differs_from_the_stored_hash(client, app, db):
+    pid, _ = attested_pack(client, app, db)
+    db.scalar(select(ClaimAttestation)).text_sha256 = sha("something the signer never saw")
+    db.commit()
+    assert effective(db, pid) == []
+
+
+def test_loader_ignores_attestation_when_draft_text_no_longer_matches_its_stored_hash(client, app, db):
+    pid, _ = attested_pack(client, app, db)
+    a = db.scalar(select(ClaimAttestation))
+    db.get(Draft, a.draft_id).text = TEXT + " Edited behind the hash."  # text_sha256 left alone
+    db.commit()
+    assert effective(db, pid) == []
+
+
+def test_loader_filters_by_tenant(client, app, db):
+    """The row is reachable by pack id alone; a different tenant id must still see nothing."""
+    pid, tenant_id = attested_pack(client, app, db)
+    assert len(effective(db, pid, tenant_id)) == 1
+    p = db.scalar(select(TenderPack).where(TenderPack.id == uuid.UUID(pid)))
+    rows = ex.load_rows(db, tenant_id, p.id)
+    assert ex.effective_attestations(db, uuid.uuid4(), p.id, rows.requirements, rows.drafts, rows.claims) == []
+
+
+# ---------- route and withdraw guards ----------
+@pytest.mark.parametrize("patch", [{"status": "removed"}, {"kind": "mandatory"}])
+def test_attest_is_refused_when_the_question_left_the_checklist(client, app, db, patch):
+    pid, rid = pack_with(client, app)
+    t = target(client, pid)
+    assert client.patch(f"/api/requirements/{rid}", json=patch).status_code == 200
+    r = attest(client, pid, t)
+    assert r.status_code == 409 and r.json()["error"] == "claim_not_attestable"
+    assert db.scalar(select(ClaimAttestation)) is None
+
+
+def test_withdraw_through_another_pack_of_the_same_tenant_is_404(client, app, db):
+    pid, _ = pack_with(client, app)
+    a = attest(client, pid, target(client, pid)).json()
+    pid2 = client.post("/api/packs", json={"title": "Second"}).json()["id"]
+    assert client.delete(f"/api/packs/{pid2}/attestations/{a['id']}").status_code == 404
+    assert client.post(f"/api/packs/{pid2}/attestations/{a['id']}/withdraw").status_code == 404
+    assert db.scalar(select(ClaimAttestation)).voided_at is None
+
+
+# ---------- pack_checked and the flag ----------
+def test_pack_checked_accepts_a_blocked_draft_only_when_the_flag_is_on(client, app, db, monkeypatch):
+    pid, tenant_id = attested_pack(client, app, db)
+    d = db.scalar(select(Draft))
+    assert d.status == "blocked"
+    assert cc.pack_checked(db, tenant_id, uuid.UUID(pid)) is True       # gate is the judge: the claim is attested
+    monkeypatch.setattr(gate, "ATTESTATION_ENABLED", False)
+    assert cc.pack_checked(db, tenant_id, uuid.UUID(pid)) is False      # flag off: only checked_ok drafts count
+
+
+def test_pack_checked_status_branch_does_not_trust_a_blocked_draft_when_the_flag_is_off(client, app, db, monkeypatch):
+    """A `blocked` status with every claim fine (stale status) is accepted with the flag on and refused with it off."""
+    pid, _ = confirmed_pack(client, app)
+    draft_now(client, app, pid)
+    check_now(client, app, pid, Judge(honest))
+    d = db.scalar(select(Draft))
+    d.status = "blocked"
+    db.commit()
+    tenant_id = d.tenant_id
+    assert cc.pack_checked(db, tenant_id, uuid.UUID(pid)) is True
+    monkeypatch.setattr(gate, "ATTESTATION_ENABLED", False)
+    assert cc.pack_checked(db, tenant_id, uuid.UUID(pid)) is False
+
+
+def test_withdraw_with_the_flag_off_leaves_the_pack_in_drafting(client, app, db, monkeypatch):
+    pid, _ = pack_with(client, app)
+    a = attest(client, pid, target(client, pid)).json()
+    assert pack_status(client, pid) == "ready"
+    monkeypatch.setattr(gate, "ATTESTATION_ENABLED", False)
+    assert client.delete(f"/api/packs/{pid}/attestations/{a['id']}").json()["pack"]["status"] == "drafting"
+
+
+def test_attestable_is_empty_when_the_flag_is_off(client, app, monkeypatch):
+    pid, _ = pack_with(client, app)
+    assert cov(client, pid)["attestable"]
+    monkeypatch.setattr(gate, "ATTESTATION_ENABLED", False)
+    c = cov(client, pid)
+    assert c["attestable"] == [] and c["attestation_enabled"] is False
+
+
+def test_recheck_of_the_same_text_stops_the_attestation_counting(client, app, db):
+    pid, _ = pack_with(client, app)
+    t = target(client, pid)
+    assert attest(client, pid, t).json()["pack"]["status"] == "ready"
+    assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
+    assert client.post(f"/api/packs/{pid}/reopen").json()["pack"]["status"] == "ready"
+    d = db.scalar(select(Draft))
+    old_claim_ids = {str(c.id) for c in db.scalars(select(Claim))}
+    d.check_sha256 = sha("force a re-check on the same text")  # same text, check marked stale
+    db.commit()
+    check_now(client, app, pid, Judge(one_unsupported))
+    db.expire_all()
+    c = cov(client, pid)
+    assert c["attestations"] == []
+    assert pack_status(client, pid) == "drafting"
+    assert c["export"]["allowed"] is False and any(r.startswith("claims_blocked") for r in c["export"]["reasons"])
+    new = target(client, pid)
+    assert new["claim_id"] not in old_claim_ids and new["attestation_id"] is None
+    assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 409
+    assert len(db.scalars(select(ClaimAttestation)).all()) == 1  # the old row stays as history, counting for nothing
+
+
+# ---------- delete_pack (security S1) ----------
+def test_member_cannot_delete_a_pack_with_attestations_but_the_owner_can(client, app, new_client, outbox, db):
+    pid, _ = pack_with(client, app)
+    a = attest(client, pid, target(client, pid)).json()
+    m = member_of(client, new_client, outbox)
+    r = m.delete(f"/api/packs/{pid}")
+    assert r.status_code == 403 and r.json()["error"] == "forbidden"
+    assert db.scalar(select(ClaimAttestation)) is not None
+    client.delete(f"/api/packs/{pid}/attestations/{a['id']}")  # withdrawn rows are audit history too
+    assert m.delete(f"/api/packs/{pid}").status_code == 403
+    assert db.scalar(select(ClaimAttestation)).voided_at is not None
+    assert client.delete(f"/api/packs/{pid}").status_code == 204
+    db.expire_all()
+    assert db.scalar(select(ClaimAttestation)) is None
+
+
+def test_member_can_still_delete_a_pack_without_audit_rows(client, app, new_client, outbox):
+    pid, _ = pack_with(client, app)
+    m = member_of(client, new_client, outbox)
+    assert m.delete(f"/api/packs/{pid}").status_code == 204
+
+
+# ---------- ATTESTATION_ENABLED parsing (security S3) ----------
+@pytest.mark.parametrize("value,expected", [("1", True), ("true", True), ("TRUE", True), (" Yes ", True), ("on", True), ("On\n", True),
+                                            ("0", False), ("false", False), ("no", False), ("off", False),
+                                            ("", False), ("disable", False), ("disabled", False), ("n", False), ("y", False),
+                                            ("enabled", False), ("2", False), ("tru", False)])
+def test_env_flag_only_explicit_true_values_enable(monkeypatch, value, expected):
+    monkeypatch.setenv("T312_FLAG", value)
+    assert gate._env_flag("T312_FLAG", True) is expected
+
+
+def test_env_flag_unset_uses_the_default(monkeypatch):
+    monkeypatch.delenv("T312_FLAG", raising=False)
+    assert gate._env_flag("T312_FLAG", True) is True and gate._env_flag("T312_FLAG", False) is False
+
+
+def test_env_flag_warns_once_on_an_unrecognised_value(monkeypatch, caplog):
+    monkeypatch.setenv("T312_WARN", "disable")
+    monkeypatch.setattr(gate, "_warned", set())
+    with caplog.at_level("WARNING", logger=gate.__name__):
+        assert gate._env_flag("T312_WARN", True) is False
+        assert gate._env_flag("T312_WARN", True) is False
+    msgs = [r for r in caplog.records if "T312_WARN" in r.getMessage()]
+    assert len(msgs) == 1 and "unrecognised" in msgs[0].getMessage()
+    caplog.clear()
+    monkeypatch.setenv("T312_WARN", "off")  # a clear false value is not a typo: no warning
+    with caplog.at_level("WARNING", logger=gate.__name__):
+        gate._env_flag("T312_WARN", True)
+    assert not caplog.records
+
+
+def test_module_default_is_enabled_when_unset(monkeypatch):
+    monkeypatch.delenv("ATTESTATION_ENABLED", raising=False)
+    assert gate._env_flag("ATTESTATION_ENABLED", True) is True
