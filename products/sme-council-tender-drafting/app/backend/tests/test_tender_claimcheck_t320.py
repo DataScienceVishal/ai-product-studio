@@ -38,6 +38,10 @@ BLOCK = [
 HONEST = [
     ("all 16 completed", "All 16 staff completed conflict management [E-1].", Q8),
     ("16 have completed", "16 security officers have completed conflict management training [E-1].", Q8),
+    ("not only", "16 officers have not only completed conflict management but also lone working [E-1].", Q8),
+    ("never failed", "16 officers have never failed to pass conflict management [E-1].", Q8),
+    ("none failed", "None of the 16 officers has failed to complete conflict management [E-1].", Q8),
+    ("cannot work without", "Our 16 officers, who cannot work without training, have all completed conflict management [E-1].", Q8),
     ("coshh 76 completed", "76 staff have completed COSHH awareness [E-1].", Q8_COSHH),
 ]
 
