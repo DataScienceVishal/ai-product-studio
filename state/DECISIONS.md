@@ -1003,3 +1003,6 @@ Fix round 1 closed all 78 earlier leaks, but reviewer re-check 1 (reviews/T-308-
 
 ## 2026-12-03T10:35Z run c55d: run T-310 and T-309 in parallel; convergence watch
 Claimed T-310 (small salvage: opinion cap by occurrence, lookalike normalisation) and T-309 (table-title FY and 'year to 31 March' on parsed table structure). Both on their own branches, each needs reviewer PASS and 0 invented flips. Concern noted: honest false-block rate on fresh sealed sets has been 11, 8, 7, 8 of ~15 across four rounds of shape fixes. If T-309 merges and the next fresh sealed set is still above 3/15, the recommended next step is a scope decision (Q for Vishal: ship demo with signer-review of flagged sentences rather than auto-block), not another round of rule patches.
+
+## 2026-12-03T11:58Z run a5d6
+- T-309: reviewer and security both CHANGES (qualified-title FY leaks C1/C2; per-claim table re-parse S1/S2). Decided to fix on the branch this run rather than kill, because the fixes were narrow and fail-closed; merge waits for a reviewer re-check and a full harness rerun. Pre-existing quadratic _years split out as T-311 so it does not block T-309.
