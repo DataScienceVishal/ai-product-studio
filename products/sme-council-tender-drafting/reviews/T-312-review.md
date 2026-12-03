@@ -120,3 +120,54 @@ The bar for this task is "fail closed". The loader checks of span, hash, verdict
 `python -m pytest -q -n 6 -o addopts=""` on the branch tree (cbf3cb33): **8723 passed, 1 skipped, 46 xfailed, 0 failed** (342 s). This matches the build note.
 
 The C1 reproduction is a scratch test outside the repo: two questions, attest Q1, remove Q1, attest Q2, sign off, export. The header showed `Signed as true without evidence by owner@acme.test: 2 sentence(s)` and listed Q1's sentence.
+
+## Re-check 1
+
+- Reviewed at code commit 199b0905, branch head 7945418b, diff `bac2e5ce..199b0905`. Read T-312-build.md "Fix round 1" and reviews/T-312-security.md.
+- Reviewer agent, 2026-12-03, in a separate worktree from `git fetch origin p/sme-council-tender-drafting/T-312`.
+
+### Verdict: PASS
+
+Every blocking finding is fixed, and each fix has a test that fails when the fix is removed. I tried to break the fixes and found no way to export or count an invented claim. I also found no auth regression. The two new nits below are low and UI-only.
+
+### Findings, one by one
+
+| Finding | Status | Evidence |
+|---|---|---|
+| C1 header and digest count attestations from removed or re-kinded questions | **Fixed** | `export.effective_attestations` now takes `reqs` and keeps only drafts of `confirmed` + `question` requirements (export.py:104-109). `gate.drafts_digest` builds `live_drafts` from the same set (gate.py:129-130). There is one loader: `claimcheck.load_gate_inputs` goes through `export.load_rows`, so sign-off, `pack_checked`, coverage and export cannot drift apart. Tests: `test_header_and_digest_ignore_attestations_of_a_question_that_left_the_export[removed,mandatory]` and `test_digest_attest_lines_cover_confirmed_questions_only`. |
+| C2 fail-closed guards untested | **Fixed** | New loader tests for span, verdict, both hash checks and tenant filter. New tests for route status/kind, withdraw pack filter, the `pack_checked` flag branch, and a re-check of the same text. The build note's mutation table says all are killed. I re-ran three mutants myself (below). |
+| S2 bidi/format characters in note (also security S2) | Fixed | Cf/Zl/Zp are refused, and the minimum counts visible characters. |
+| S4 `attestable` filled with the flag off | Fixed | routes/tender.py:715 `if draft_ids and gate.ATTESTATION_ENABLED`. |
+| Security S1 member deletes a pack with attestation audit rows | Fixed | `delete_pack` counts any `claim_attestations` row, withdrawn ones included. |
+| Security S3 flag fails open on typos | Fixed | `_env_flag` accepts only `1/true/yes/on`. Any other set value disables the flag and logs one warning. |
+| S1, S3, S5, S6, S7, security S4/S5 | Deferred | Listed as follow-ups in the build note. None of them is blocking. |
+
+### My own mutation spot-checks (`tests/test_tender_t312.py`, `-n 4`; files restored with `git checkout` afterwards, tree clean)
+
+| Mutant | Result |
+|---|---|
+| export loader confirmed-question filter disabled (`if False and ...`) | killed: 2 failed, 93 passed |
+| digest `live_drafts` built from all latest drafts | killed: 1 failed, 94 passed |
+| coverage `attestable` ignores the flag | killed: 1 failed, 94 passed |
+
+### Break attempts (scratch test file `tests/test_zz_rev312_scratch.py`, run then deleted, never committed): 10 passed
+
+1. Remove Q1 or re-kind it to `mandatory` after attesting it, attest Q2, then sign off. The requirement PATCH while signed gives 409. Reopen, restore Q1, and export is 409 (`digest_mismatch`/`no_signoff`): bringing an attested question back needs a new sign-off. (2 cases.)
+2. Withdraw the only attestation, then a member tries `DELETE /api/packs/{id}`: 403. The pack is still there.
+3. Attest, edit the draft, edit it back to byte-identical text. The attestation is not revived (it belongs to the old draft id), export is blocked, and sign-off gives 409.
+4. After sign-off, insert a newer draft row with identical text and check hashes behind the API. Export gives 409, because the attestation is on a superseded draft.
+5. Flag set to `""`, `disable`, `nope`, `0` on a signed, attested pack: `_env_flag` gives False, export gives 409, and `attestable` and `attestations` are both `[]`. (4 cases.)
+6. Notes with RLO (U+202E), LRI (U+2066), zero-width padding, single-letter spacing, and ideographic-space padding under 12 visible characters: all 422.
+
+Non-owner and cross-tenant routes were already covered by existing tests, which I re-read: a member gets 403 on attest, DELETE withdraw and POST withdraw; another tenant gets 404 on attest via either pack, and 404 on withdraw. A same-tenant withdraw through the wrong pack gives 404 (new test).
+
+### Full suite on the exact tree (199b0905 code; 7945418b adds only the note)
+
+`cd app/backend && python -m pytest -q -n 6 -o addopts="" -p no:cacheprovider`, Postgres 16, fresh venv from requirements-dev.txt plus pytest-xdist (Python 3.11):
+**8772 passed, 1 skipped, 46 xfailed, 0 failed** (395 s). This matches the build note's 8772 (8723 before the round, plus 49 new).
+
+### New follow-ups (low, non-blocking)
+
+- **N1 (low, UI):** coverage `attestable` iterates confirmed requirements of any kind (routes/tender.py:672 and 715). A question re-kinded to `mandatory` keeps its draft and claims, so its unsupported claims are still offered as attestable, and the route then refuses them with 409 `claim_not_attestable`. Filter `req_of` to `kind == "question"`. This does not affect gating or export.
+- **N2 (info):** if an attested question is removed and later restored with unchanged text, its old attestation counts again. A fresh sign-off is still required, and the signer sees it in the coverage read. This is acceptable, but slice 2's UI should show it as "previously attested" rather than silently carrying it.
+- The earlier follow-ups stay open: S1 (header size), S3/security S4 (void or mark superseded rows), S5, S6, S7, security S5. S8: the branch still carries a `state/BOARD.md` change, so merge with care so main's board is not overwritten.
