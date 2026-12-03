@@ -201,7 +201,7 @@ def test_no_module_state_leaks(probes_file, tmp_path):
 
 def test_preflight_refuses_when_remaining_is_below_the_run_worst_case(probes_file, tmp_path, ledger):
     ledger.append({"kind": "settle", "hold_id": "h", "phase": "T8", "task": "claimcheck", "label": "x", "model": ledger.cfg.model,
-                   "input_tokens": 0, "output_tokens": 174_000, "usd": 0.0, "failed": False})     # $0.348 of $0.35 spent
+                   "input_tokens": 0, "output_tokens": 224_000, "usd": 0.0, "failed": False})     # $0.448 of $0.45 spent
     prov = Scripted()
     assert M.run(args(probes_file), ledger=ledger, provider=prov, out=tmp_path / "out") == 7
     assert prov.calls == 0 and not (tmp_path / "out" / "v2.jsonl").exists()
@@ -211,14 +211,14 @@ def test_run_stops_mid_run_when_a_call_would_pass_the_cap(probes_file, tmp_path,
     prov = Scripted()
     # a tiny preflight ceiling lets the run start; the real per-call hold (up to $0.019) then trips at the cap
     ledger.append({"kind": "settle", "hold_id": "h", "phase": "T8", "task": "claimcheck", "label": "x", "model": ledger.cfg.model,
-                   "input_tokens": 0, "output_tokens": 170_000, "usd": 0.0, "failed": False})     # $0.34 spent, $0.01 left: less than one call's hold
+                   "input_tokens": 0, "output_tokens": 220_000, "usd": 0.0, "failed": False})     # $0.44 spent, $0.01 left: less than one call's hold
     assert M.run(args(probes_file, specs="v2", out_tokens=1), ledger=ledger, provider=prov, out=tmp_path / "out") == 8
-    assert prov.calls == 0 and ledger.spent(group="sealed_m3") == pytest.approx(0.34)
+    assert prov.calls == 0 and ledger.spent(group="sealed_m3") == pytest.approx(0.44)
 
 
 def test_budget_json_totals_and_freeze_gate_unchanged():
     cfg = L.load_budget_config()
-    assert cfg.group_caps["sealed_m3"] == 0.35 and cfg.group_caps["recording_l3"] == 1.10 and cfg.group_of("T8") == "sealed_m3"
+    assert cfg.group_caps["sealed_m3"] == 0.45 and cfg.group_caps["recording_l3"] == 1.00 and cfg.group_of("T8") == "sealed_m3"
     assert round(sum(cfg.group_caps.values()), 9) == 6.0 == cfg.total_cap
     assert "T8" not in R.LIVE_PHASES and "T8" not in R.PHASES
     assert R.current_freeze_problems() == []
