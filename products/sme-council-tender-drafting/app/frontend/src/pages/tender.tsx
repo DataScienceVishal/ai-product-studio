@@ -730,9 +730,109 @@ export type CoverageRow = {
   word_limit: number | null; within_limit: boolean | null; gaps: number; checked: boolean; claims: Record<string, number>; covered: boolean;
 };
 export type Coverage = {
-  pack: Pack; rows: CoverageRow[]; opinions?: { requirement_id: string; ref: string; seq: number; span: string; reason: string }[]; export: { allowed: boolean; reasons: string[] }; statement: { version: string; text: string };
+  pack: Pack; rows: CoverageRow[]; opinions?: { requirement_id: string; ref: string; seq: number; span: string; reason: string }[];
+  attestable?: Attestable[]; attestations?: Attestation[]; attestation_enabled?: boolean; export: { allowed: boolean; reasons: string[] }; statement: { version: string; text: string };
   signoff: { reviewer_name: string; signed_at: string } | null; notice: string;
 };
+export type Attestable = { claim_id: string; requirement_id: string; ref: string; seq: number; span: string; draft_text_sha256: string; attestation_id: string | null };
+export type Attestation = { id: string; claim_id: string; requirement_id: string | null; span: string; note: string; signer_email: string; created_at: string };
+
+/** Client mirror of the backend `attest_note` (T-312). The server is authoritative and its 422 message is shown as is. */
+export const ATTEST_NOTE_HELP = "Say where the fact comes from, in 12 to 500 characters on one line, for example: Payroll export Nov 2026.";
+export function attestNoteProblem(raw: string): string | null {
+  const note = raw.trim();
+  const visible = [...note].filter((ch) => !/[\s\p{Cf}]/u.test(ch)).length;
+  const letters = [...note].filter((ch) => /\p{L}/u.test(ch)).length;
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(note) || visible < 12 || note.length > 500 || letters < 3) return ATTEST_NOTE_HELP;
+  return null;
+}
+export const ATTEST_WARNING = "Attesting says you know this sentence is true although the evidence does not show it. Your name and this note go into the exported Word file. Editing the answer or running the check again cancels the attestation.";
+export const PREVIOUSLY_ATTESTED = "Previously attested. It counts again only because the text has not changed since. Check the note still holds before you sign off.";
+
+/** Owner-only attestation of unsupported claims. Everything from the server is rendered as text (React escaping only). */
+function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string; c: Coverage; owner: boolean; locked: boolean; reload: () => void }) {
+  const items = c.attestable ?? [];
+  const atts = c.attestations ?? [];
+  const byId = new Map(atts.map((a) => [a.id, a]));
+  const shown = useRef(new Set<string>(atts.map((a) => a.id))); // attestations already there when the screen opened
+  const [open, setOpen] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState<{ claim: string; msg: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const listed = new Set(items.map((i) => i.attestation_id).filter(Boolean) as string[]);
+  const orphans = atts.filter((a) => !listed.has(a.id));
+  if (items.length === 0 && atts.length === 0) return null;
+
+  const fail = (claim: string, err: unknown) => {
+    const status = err instanceof ApiError ? err.status : 0;
+    const base = errorText(err);
+    const msg = status === 403 ? "Only the account owner can attest a sentence. Ask the owner of your account."
+      : status === 404 ? `${base} The screen was reloaded.`
+      : status === 409 ? `${base} The screen was reloaded.` : base;
+    setProblem({ claim, msg });
+    if (status === 404 || status === 409) { setOpen(null); reload(); }
+  };
+  const submit = async (e: React.FormEvent, it: Attestable) => {
+    e.preventDefault();
+    const bad = attestNoteProblem(text);
+    if (bad) { setProblem({ claim: it.claim_id, msg: bad }); return; }
+    setBusy(true); setProblem(null);
+    try {
+      await api(`/api/packs/${packId}/claims/${it.claim_id}/attest`, { method: "POST", body: { note: text.trim(), draft_text_sha256: it.draft_text_sha256 } });
+      setOpen(null); setText(""); reload();
+    } catch (err) { fail(it.claim_id, err); }
+    setBusy(false);
+  };
+  const withdraw = async (a: Attestation) => {
+    if (!window.confirm("Withdraw this attestation? The sentence will block export again until it is fixed or attested.")) return;
+    setBusy(true); setProblem(null);
+    try { await api(`/api/packs/${packId}/attestations/${a.id}`, { method: "DELETE" }); reload(); }
+    catch (err) { fail(a.claim_id, err); }
+    setBusy(false);
+  };
+  const attView = (a: Attestation) => (
+    <div className="mt-2 rounded-md border border-green-300 bg-green-50 p-3 text-sm text-slate-900" data-testid={`attested-${a.id}`}>
+      <p><Badge tone="green">Attested</Badge> by <span data-testid="att-signer">{a.signer_email}</span> on {new Date(a.created_at).toLocaleDateString("en-GB")}</p>
+      <p className="mt-1">Source note: <span data-testid="att-note">{a.note}</span></p>
+      {shown.current.has(a.id) && !locked && <p className="mt-1 text-amber-900" data-testid="att-previous">{PREVIOUSLY_ATTESTED}</p>}
+      {owner && <div className="mt-2"><Button type="button" variant="secondary" busy={busy} onClick={() => withdraw(a)}>Withdraw</Button></div>}
+    </div>
+  );
+  return (
+    <Card title="Sentences the check could not support">
+      <p className="mb-2 text-sm text-slate-700">The checker found no evidence for these sentences. Fix or remove them, or the account owner can sign them as true and say where the fact comes from. {ATTEST_WARNING}</p>
+      {!owner && <div data-testid="owner-only-attest"><Alert kind="info">Only the account owner can attest a sentence. You can see what has been attested.</Alert></div>}
+      <ul className="space-y-4" data-testid="attestable-list">
+        {items.map((it) => {
+          const a = it.attestation_id ? byId.get(it.attestation_id) : undefined;
+          return (
+            <li key={it.claim_id} data-testid={`attestable-${it.claim_id}`}>
+              <Link to={`/draft?id=${it.requirement_id}`}>{it.ref || `Q${it.seq}`}</Link>: <span data-testid="att-span">{it.span}</span>
+              {a ? attView(a) : owner && !locked && open !== it.claim_id && <div className="mt-2"><Button type="button" variant="secondary" onClick={() => { setOpen(it.claim_id); setText(""); setProblem(null); }}>Attest</Button></div>}
+              {!a && owner && open === it.claim_id && (
+                <form onSubmit={(e) => submit(e, it)} className="mt-2 space-y-2 rounded-md border border-slate-300 p-3">
+                  <Field id={`att-note-${it.claim_id}`} label="Where does this fact come from?" value={text} onChange={setText} required hint={ATTEST_NOTE_HELP} />
+                  <div className="flex gap-3">
+                    <Button type="submit" busy={busy}>Attest this sentence</Button>
+                    <Button type="button" variant="secondary" onClick={() => { setOpen(null); setProblem(null); }}>Cancel</Button>
+                  </div>
+                </form>
+              )}
+              {problem?.claim === it.claim_id && <div className="mt-2"><Alert>{problem.msg}</Alert></div>}
+            </li>
+          );
+        })}
+        {orphans.map((a) => (
+          <li key={a.id} data-testid={`attestation-orphan-${a.id}`}>
+            <span data-testid="att-span">{a.span}</span>{attView(a)}
+            {problem?.claim === a.claim_id && <div className="mt-2"><Alert>{problem.msg}</Alert></div>}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 const reasonText = (r: string) => r.split(": ").slice(1).join(": ") || r;
 const reasonCode = (r: string) => r.split(":", 1)[0];
 
@@ -833,6 +933,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
           </ul>
         </Card>
       )}
+      {c && <AttestationsCard packId={id} c={c} owner={!isMember} locked={signed} reload={cov.reload} />}
       {c && (
         <Card title="Sign-off">
           {signed && c.signoff ? (
