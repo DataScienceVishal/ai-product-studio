@@ -218,3 +218,46 @@ Fix (fail closed):
 - Improvement: in the "ragged-long" shape (`| Depot | 14 | 6 | x | - note`), 40 wrong-column rows go from EXPORT on main to BLOCK on the branch. "a turnover band of 100" also goes from EXPORT to BLOCK.
 - Check (3): E-2 "an average of 100 employees" goes from BLOCK on main to EXPORT on the branch. The 91, wrong-row and turnover-band variants block.
 - Pre-existing, the same on both: empty corner header cells and passages with no separator still let wrong-column claims export on main and on the branch (tracked since Re-check 1).
+
+---
+
+# Re-check 4 (head 65be21f6, vs origin/main 9456604f)
+
+**Verdict: CHANGES**
+
+## Summary
+The fail-closed rewrite of `_trim_trailing_block` holds for every re-check-3 shape. The E-2 exception (claimcheck.py:425) is the problem. It accepts a header piece wider than the separator when prose comes before it, and that brings back the narrow-separator failure from re-check 3 (b). Take a 4-column header with a short prelude containing a digit or `#` (`Rev 2.`, `## Sites`, the same kind of prelude E-2 has), a 3-cell separator, and middle rows that are 3 cells wide. A middle row becomes 3 cells wide when it is ragged, or when its last cell is **empty**, because `| |` is eaten by `_ROW_SPLIT`. In that table the real Note cell of the last row is trimmed. `_header_cells` then left-trims the header to `Staff | Vans | Note` (the dropped cells hold a digit or `#`) and lines it up with `Depot | 14 | 6`. The Staff figure reads as Vans. **360 wrong-column claims go from BLOCK on main to EXPORT on the branch.** This is the residual the builder flagged. It is reachable, and it does flip a wrong-column claim to EXPORT.
+
+## Evidence
+- Private detached worktrees: the branch at 65be21f6 and origin/main at 9456604f. `git merge-tree --write-tree origin/main 65be21f6` is clean. The branch's `claimcheck.py` diff touches only `_TRAIL_BLOCK`, `_SEP_CELL`, `_cells`, `_is_sep`, `_trim_trailing_block` and the `_units` line.
+- Full backend suite on the exact tree, `pytest -o addopts="" -q tests/ -n 4`: **8546 passed, 1 skipped, 42 xfailed, 0 failed** (266 s).
+- Attack harness: 118,815 rows, each run through `apply_rules`/`blocking` with the 4x cited ISO filler, the same as the t293g `blocks` helper. The grid is 10 preludes (none, prose, prose with a digit, prose with `#`, E-2-like metadata, a first table with or without a separator, an empty corner cell, ...) x 11 separators (`---` at 2/3/4/5 cells, `--`, `-` at 3/4 cells, colons at 3/4 cells, no outer pipes, none) x 9 middle-row sets (full, ragged 3-wide, empty Note, empty middle cell, two rows of each, none, 5-wide) x final row with or without a closing pipe x 5 markers x 4 claims x 3 quotes. On top of that: the E-2 rows and the minutes/call-outs rows. 0 errors. The scripts stay in the reviewer scratch dir and are not committed.
+- **Re-check-3 rows:** all 35 of them (a superset of the 31: `--`/`-` separators in two-table passages, 3-cell separator under a 4-cell header in the final-row, ragged and two-table shapes) block on both main and the branch. **0 flips.**
+- **Across the grid, wrong claims that BLOCK on main and EXPORT on the branch: 360.** Every one is `The Depot has 14 vans` (14 is Staff), and every one comes from the exception. Every one has the same ingredients: a prelude of `Rev 2. ` or `## Sites ` before the header, a 3-cell separator (`| --- | --- | --- |`, `| - | - | - |` or `|:---|:---:|---:|`), and 3-wide middle rows (ragged, empty Note, two of either). Each of the 24 prelude/separator/middle-row combinations gives 15 rows (5 markers x 3 quotes) once the closing-pipe shapes are counted. Going the other way, 226 wrong claims go from EXPORT on main to BLOCK on the branch (fixes). Correct claims: 1170 go from EXPORT to BLOCK (false blocks on the safe side) and 1 goes from BLOCK to EXPORT.
+- E-2: "an average of 100 employees" goes from BLOCK to EXPORT (as intended). The 91, 82, wrong-row 2025 and £3.41m variants block. "a turnover band of 100" goes from EXPORT to BLOCK (a fix). The minutes/call-outs wrong-column rows block on both.
+
+## Critical 4-a: the E-2 exception trims a real last cell under a narrow separator (claimcheck.py:422-426)
+Minimal repro, quote `| Depot | 14 | 6 |`:
+
+| passage | claim | main | branch |
+|---|---|---|---|
+| `Rev 2. \| Site \| Staff \| Vans \| Note \| \| --- \| --- \| --- \| \| HQ \| 30 \| 9 \| \| Depot \| 14 \| 6 \| - Closed in winter` | The Depot has 14 vans | BLOCK | **EXPORT** |
+| same with `\| HQ \| 30 \| 9 \| \|` (empty Note cell, which is common) | The Depot has 14 vans | BLOCK | **EXPORT** |
+| first passage | The Depot has 14 staff (true) | EXPORT | BLOCK |
+
+`_units` on the branch gives `['Rev 2. | Site | Staff | Vans | Note ', ' --- | --- | --- ', ' HQ | 30 | 9 ', ' Depot | 14 | 6 |', '- Closed in winter']`.
+
+Why it matters: this is the S293V-02 wrong-column failure again. It uses the narrow-separator shape that re-check 3 (b) said converters and LLM-written markdown produce, plus a title or revision prelude, which is what E-2 itself carries. Empty last cells in middle rows are routine in evidence tables. Counting cells cannot tell this table apart from E-2. "`Rev 2.` + 4 header cells over a 3-cell separator" parses just as consistently as "2 prose cells + 3 header cells". So no width-only tweak to the exception is safe.
+
+Fix (fail closed), in order of preference:
+1. Remove the `hdr > width` exception. Make E-2 "an average of 100 employees" a strict xfail tracked under its own task. That is an honest false block, on the safe side, like T-306.
+2. If E-2 must export in this slice, the exception needs evidence that does not depend on width. One option: the header piece's cells must split into a prefix that holds a markdown metadata marker (`**...:**` or a leading `#`) and exactly `width` cells after it, with every one of those cells free of digits. Even then, no middle row may come from an empty-cell merge (a `| | |` run in the passage, or a piece starting with `|` after the split). Be aware that E-2's "Financial year to 31 March" header cell holds a digit, so even this rule does not cover E-2 cleanly. That is why option 1 is recommended.
+3. Either way, add the four repro rows above (3-cell separator under a `Rev 2. `/`## Sites ` prelude, ragged and empty-Note middle rows, `-`/colon separators) as must-block tests.
+
+## Confirmed holding
+- Every re-check-3 row blocks (35/35). So do all original C1 rows (middle-row marker cells, final row with or without a closing pipe, every marker) and the minutes/call-outs rows.
+- With no prelude, or with a prelude that has no digit or `#` (`Sites below. `), the narrow separator never flips on the branch.
+- t293g tests and the full suite are green (above).
+
+## Suggestion
+- The `prose_header_sep3` and `two_tables_second_nosep` strict xfails are correctly labelled "pre-existing on main" (they export on main too). Add the `Rev 2. ` variant of `prose_header_sep3` as a must-block test. Main blocks it because `_header_cells` left-trims a prelude that holds a digit, so it is a regression and not pre-existing.
