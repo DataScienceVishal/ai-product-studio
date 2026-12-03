@@ -91,7 +91,7 @@ C3 and C4 fixed, with r1-05, r1-06 and r1-11 added as negative tests. Rerun `rev
 - `reviews/T-293e-attack.py` main vs branch, the 110 earlier rows: **0 INV flips apart from r1-28 and r1-29** (pre-existing, T-303). fy32, r1-05, r1-06 (C3) and r1-11 (C4) block, and so do fy01-04, fy07, fy14 and fy15 (C1/C2). The remaining flips are all HON or EDGE: fy24, fy25, r1-09, r1-22, r1-23, r1-25, r1-35, and the 6 intent rows.
 - The 11 T-293d attack scripts (attack, r1..r10), main vs branch: **output byte-identical, 0 tracebacks**.
 - `pytest -o addopts="" -q tests/test_tender_claimcheck_t293e.py`: **65 passed**.
-- Full backend suite on the branch tree (`scripts/test-env.sh`, `/usr/bin/python3 -m pytest -q -n 4`): see the result line below.
+- Full backend suite on the branch tree (`scripts/test-env.sh`, `/usr/bin/python3 -m pytest -q -n 4`): **8214 tests: 8197 passed, 0 failed, 0 errors, 1 skipped, 16 xfailed**, exit 0. Counted from the progress output, because this addopts prints no summary line.
 
 ### New attack (r2-01..r2-28, added to `reviews/T-293e-attack.py`; 138 rows in total)
 I checked each flipped row against its bare-year twin ("in 2024" in place of "in the year to 31 March 2024") on main. If main already exports the twin, the class is pre-existing and the alias only exposes it, as with r1-28 and r1-29.
