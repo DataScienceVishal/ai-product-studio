@@ -38,3 +38,11 @@ Numbers (`python -I reviews/T-293e-attack.py <backend>`, origin/main vs branch, 
 - T-293d attack scripts (attack, r1..r10, 11 scripts): output identical main vs branch, 0 flips.
 - Honest rows still exporting: fy24 (31st March), fy25 (31 Mar), fy34 (two-row claim, both rows quoted), S293U-15 sentence and its variants, plus the 3 fact-free EDGE rows. Lost: none of the listed honest rows. Claims quoting a whole multi-year table are no longer aliased and keep main's block (accepted over-block).
 - Full backend suite on the final tree (`bash scripts/test-env.sh`; `cd app/backend && /usr/bin/python3 -m pytest -q -n 4`): 8211 tests, 0 failed, 0 errors, 17 skipped/xfailed (1 skip + 16 xfail), 8194 passed.
+
+## Re-check 2 fixes (reviewer C3, C4)
+- C3: `_fy_header_alias` aliases only when the claim has exactly one aliased year AND the quote's set of years is exactly that year (`len(own) == 1 and set(years) == own`). Two-year claims (r1-05, r1-06) and quotes with no year (S4) now fail closed. Honest fy34 (two-row claim) goes back to main's block (accepted).
+- C4: the quote-year scan is `_FY_ANY = (?<!\d)(?:19|20)\d\d(?!\d)`, so "| 2025, restated |" counts (r1-11). `_FY_BARE` is now unused by the guard.
+- Tests: 3 added (62 -> 65): r1-05, r1-06, r1-11. With claimcheck.py reverted to re-check 1: those 3 fail, 62 pass.
+- `T-293e-attack.py` (110 rows) main vs branch: INV block-to-export flips 2, both r1-28 and r1-29 (pre-existing column-label class, S5, tracked separately). All other INV rows block. Remaining flips are HON/EDGE only (fy24, fy25, 3 EDGE + 3 HON intents, r1-09, r1-22, r1-23, r1-25, r1-35). fy34 no longer flips.
+- T-293d scripts (attack, r1..r10, 11): identical main vs branch.
+- Full backend suite on the final tree (`bash scripts/test-env.sh`; `cd app/backend && /usr/bin/python3 -m pytest -q -n 4`): 8214 tests, 0 failed, 0 errors, 17 skipped/xfailed (1 skip + 16 xfail), 8197 passed.

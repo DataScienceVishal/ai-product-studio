@@ -191,6 +191,7 @@ _FY_HDR = re.compile(r"(?i)\|[^|]{0,40}?\b(?:financial|fiscal)\s+year\s+(?:to|en
 _FY_CLAIM = re.compile(r"(?i)\b(?:in\s+)?(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+("
                        + _MONTH_WORD0 + r"),?\s+((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
 _FY_BARE = re.compile(r"(?<![\d/.,])(?:19|20)\d\d(?![\d/%,]|\.\d)")
+_FY_ANY = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
 _FY_PREP_BEFORE = re.compile(r"(?i)\b(?:by|of|from|since|until|till|to|for|during|over|before|after|between|and)\s+$")
 
 
@@ -205,8 +206,8 @@ def _fy_header_alias(span: str, pool: list[str], quote: str = "") -> str:
     if not hdr or _fys(quote) or any(_fys(p) for p in pool):
         return span
     own = {m.group(3) for m in cl if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) in hdr}
-    if any(y not in own for y in _FY_BARE.findall(quote)):
-        return span
+    if len(own) != 1 or set(_FY_ANY.findall(quote)) != own:
+        return span   # T-293e C3/C4: one claimed year, and the quote's years (every year, "2025, restated" too) are exactly that year
 
     def sub(m: "re.Match[str]") -> str:
         if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) not in hdr:

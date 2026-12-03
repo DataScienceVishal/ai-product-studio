@@ -198,3 +198,14 @@ def test_recheck1_alias_fails_closed(s, q, e2):
 def test_recheck1_by_year_to_keeps_preposition():
     assert cc._fy_header_alias("We will reach £3.82m by the year to 31 March 2027.", [E2], "") == "We will reach £3.82m by the year to 31 March 2027."
     assert cc._fy_header_alias("Turnover was £2.97m in the year to 31 March 2024.", [E2], R24) == "Turnover was £2.97m in 2024."
+
+
+# ---- re-check 2 (C3, C4): two-year claim and "2025, restated" cell; each blocked on main
+@pytest.mark.parametrize("s,q", [
+    ("Turnover was £3.41m in the year to 31 March 2024 and £2.97m in the year to 31 March 2025 [E-2].", R24 + " " + R25),   # r1-05
+    ("We employed 91 staff in the year to 31 March 2024 and 82 in the year to 31 March 2025 [E-2].", R24 + " " + R25),      # r1-06
+    ("Turnover was £3.41m in the year to 31 March 2024 [E-2].", R24 + " | 2025, restated | £3.41m | 91 |"),                  # r1-11
+])
+def test_recheck2_alias_fails_closed(s, q):
+    t_comma = " ".join(["| Financial year to 31 March | Turnover | Employees |", "|---|---|---|", R24, "| 2025, restated | £3.41m | 91 |", "| 2026 | £3.82m | 97 |"])
+    assert fy_blocks(s, q, t_comma if "restated" in q else E2)
