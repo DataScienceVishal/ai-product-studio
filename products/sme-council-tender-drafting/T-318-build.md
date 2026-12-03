@@ -17,3 +17,6 @@
 ## B1 fix and setup hint
 - The "without" exemption is now only `without (having|needing) to`; "without receiving a complaint", "without causing complaints", "without breaching ..." stay hard (rows added to HARD tests).
 - Venv setup: `python3.13 -m venv V && V/bin/pip install --ignore-installed -r app/backend/requirements-dev.txt pytest-xdist` (if requirements.txt alone is wanted: `pip install --ignore-installed -r requirements.txt`); Postgres needs role `studio`/`studio` and db `starter_test`.
+
+## Final suite (B1)
+Code head b1c83fab: 8861 passed, 1 skipped, 46 xfailed, 0 failed (476 s). Replay: honest hard 0, BAR1 15/15, BAR2 median 0. This note is a docs-only commit after that run.
