@@ -100,8 +100,10 @@ def test_without_a_gerund_is_let_through_but_without_a_noun_is_not():
 
 def test_no_claim_covered_the_facts_path_sees_hidden_facts():
     # S3: a cited sentence whose only fact is hidden by a zero-width or non-ASCII digit used to pass rule 6 silently
-    draft = "We hold ISO 9001 [E-1]. We respond within ② hours [E-1]."
-    out = cc.apply_rules(draft, [CL], {1: P1}, set())
+    draft = "We hold ISO 9001 [E-1]. We hold ISO 9001 and it is \u2461 days old [E-1]."
+    part = cc.ClaimItem(span="We hold ISO 9001 and it is", kind="factual", cited_ids=[1], verdict="supported",
+                        evidence_quote="holds ISO 9001 certification", reason=None)
+    out = cc.apply_rules(draft, [CL, part], {1: P1}, set())
     assert any(c.verdict == "unchecked" and c.reason == "No claim covered the facts in this sentence." for c in out)
     assert cc.blocking(out)
 

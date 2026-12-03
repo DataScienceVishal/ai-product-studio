@@ -1,0 +1,12 @@
+# T-318 build note
+
+## Change (claimcheck.py)
+- `t318_hard(sentence)`: S2 and S4 predicate, used only in the T-316 branch of rule 6. Reuses `_COMMIT_CLAUSE`, `_has_absolute`, `OPINION_NEVER`, `fact_triggers`, `_GAP_MARKER`; adds `_T318_NUMWORD`, `_T318_VERBS`, `_T318_ORG`, `_t318_capital`, `_t318_norm`.
+- `_hidden_fact`: S3, used in the "No claim covered the facts" check; only adds `unchecked` entries.
+- Narrowing after the first replay (honest S315-13 went hard): a gerund after "without" is allowed; "one" counts as a number only with a unit/count word or after within/every/over/under/than/least/most; marker prompt wording is not vocabulary-checked.
+- Nits: T-316 wording fixed (`T-316-build.md`, t316 docstring, claimcheck comment); weak asserts in t316 tests made exact; `test_attested_gate_no_longer_blocks` renamed.
+- ADR 0002 T-318 amendment; `reviews/T-318-attack-result.md`; `eval/replay_t318.py` (the replay command: `PYTHONPATH=app/backend python -m eval.replay_t318 --stage t316|t318` from the product dir).
+
+## Replay (eval/results/t315/v2.jsonl, offline)
+- stage t316 (reproduces T-316): honest hard 0, 8 drafts need 0, 14 need <=2, BAR1 15/15, BAR2 median 0.
+- stage t318: same numbers; all 5 honest flips stay attestable. Invented unchanged (15/15 surfaced).
