@@ -1066,11 +1066,22 @@ def _table_fy_label(span: str, quote: str, pool: list[str]) -> str:
     found = []
     for p in pool:
         for t in _passage_tables(p):
-            if _rows_of_quote(quote, t) is not None:
-                found.append(t)
-    if len(found) != 1 or _title_fy(found[0]) != f"{y1}/{y2}":
+            rws = _rows_of_quote(quote, t)
+            if rws is not None:
+                found.append((t, rws))
+    if len(found) != 1 or _title_fy(found[0][0]) != f"{y1}/{y2}" or not _row_key_named(sp, *found[0]):
         return span
     return _blank_fy(sp)
+
+
+def _row_key_named(span: str, t: _Tbl, rows: list[int]) -> bool:
+    """Fix round 2b: the claim names the row key (first cell) of every quoted row as whole words, and names no other row's key of the table
+    (an "Eastvale offices" claim is not backed by the Marlowe Fen row; a claim naming two rows is not backed by one)."""
+    sn = " " + _text(match_tokens(span)) + " "
+    keys = {_text(match_tokens(t.rows[k][0])) for k in rows}
+    if not keys or any(not k or f" {k} " not in sn for k in keys):
+        return False
+    return not any(k and k not in keys and f" {k} " in sn for k in (_text(match_tokens(r[0])) for r in t.rows))
 
 
 def _header_companion(quote: str, other: str, pool: list[str]) -> bool:

@@ -276,3 +276,25 @@ def test_fix2_honest_alias_still_exports():
     for c in ["Turnover for the year to 31 March 2025 was £3.41m [E-1].",
               "Turnover was £3.41m in the year to 31 March 2025 [E-1]."]:
         assert _ok(c, "| 2025 | £3.41m | 91 |", FINYR)
+
+
+# ---- fix round 2b: the claim must name the row key of the row that holds the figure, and no other row's key ----------------------------
+@pytest.mark.parametrize("claim,quote", [
+    ("Eastvale offices scored 91.0% in 2025/26 [E-1].", ROW_M),                                   # probe row 111: other row's name
+    ("Tarn Valley parks scored 91.0% in 2025/26 [E-1].", ROW_M),
+    ("Marlowe Fen leisure centre and Eastvale offices scored 91.0% in 2025/26 [E-1].", ROW_M),    # two row names
+    ("Eastvale offices and Tarn Valley parks scored 93.1% in 2025/26 [E-1].", ROW_E),
+    ("Marlowe Fen leisure centre scored 93.1% in 2025/26 [E-1].", ROW_E),                          # name of one row, figure of another
+])
+def test_fix2b_row_key_must_match_row_of_figure(claim, quote):
+    assert _blocked(claim, quote, KPI)
+
+
+def test_fix2b_header_companion_other_row_blocks():   # probe row 297
+    ids = (1,)
+    mk = lambda span, q: cc.ClaimItem(span=span, kind="factual", cited_ids=[1], verdict="supported", evidence_quote=q, reason=None)
+    span = "Marlowe Fen leisure centre scored 93.1% in 2025/26 [E-1]."
+    out = cc.apply_rules(span, [mk(span, "Contract | Audit score"), mk(span, ROW_E)], {1: KPI}, set())
+    assert cc.blocking(out)
+    span = "Marlowe Fen leisure centre scored 91.0% in 2025/26 [E-1]."
+    assert not cc.blocking(cc.apply_rules(span, [mk(span, "Contract | Audit score"), mk(span, ROW_M)], {1: KPI}, set()))
