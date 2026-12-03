@@ -56,3 +56,50 @@ Bullets and headings with figures glued after the final row stay in their own sc
 
 ## Process note
 The shared scratch dir had another agent's worktree at `scratchpad/wt`. That tree was switched to T-293h mid-review. All results above come from private detached worktrees at c2843875 and origin/main.
+
+---
+
+# Re-check 1 (head 5525c7b4)
+
+**Verdict: CHANGES**
+
+I checked this in a private detached worktree at 5525c7b4 and compared it with origin/main 51ace557. Main is an ancestor of the branch. origin/main is 1 commit ahead, and that commit is board state only. `git merge-tree --write-tree origin/main HEAD` is clean.
+
+## Evidence
+- `pytest -o addopts="" -q tests/test_tender_claimcheck_t293g.py`: **44 passed**.
+- `pytest -o addopts="" -q tests/ -k claimcheck -n 4`: **6424 passed, 16 xfailed, 0 failed** (219 s).
+- Attack harness: `python3 -I atk.py <backend>` against the main and branch backends, 110 rows. Each claim goes through `apply_rules` and `blocking` with a 4x cited ISO filler, the same as the t293g test helper. The script stays in the reviewer scratch dir and is not committed.
+
+## Critical 1 (row-trim): FIXED
+`_trim_trailing_block` (claimcheck.py:394) now runs at passage level, after the last `|`, and only when the row has more cells than the header. I re-ran every attack row against 7 markers (`- `, `* `, `+ `, `## `, `1. `, `- see below`, `•`). The shapes were: middle row, final row with no closing pipe, two tables in one passage (bullet after table 1 or after table 2), and the minutes/call-outs table. **No row flips to EXPORT.** All wrong-column claims block, and "Depot has 14 staff" and "2025 we had 40 staff" still export.
+
+Pre-existing, not a regression: when the table has an empty top-left header cell (`| | Staff | Vans | Note |`), `_ROW_SPLIT` treats the `| |` as a row break. Wrong-column claims ("Depot has 6 staff", "Depot has 14 vans", "Depot response of 64 minutes") then export on **both** main and the branch. That makes 22 rows that are BAD on both. Please track it as a separate task, because empty corner cells are common in tender tables.
+
+## Critical 2 (min/hr sense): NOT FIXED. It is narrowed to a denylist, and the same class still flips
+The builder fixed the exact rows I listed. But `_MIN_NOUN` (claimcheck.py:994) is a closed list of nouns, so any countable noun outside that list still turns "5 min X" (a minimum) into minutes. These all flip from BLOCK on main to **EXPORT** on the branch:
+
+| claim | source | main | branch |
+|---|---|---|---|
+| Each shift needs 5 minutes | Each shift needs 5 min operatives / drivers / guards / cleaners / employees / people / officers / visits / vehicles / sites on site. (10 rows) | BLOCK | **EXPORT** |
+| Each shift needs 5 minutes | Each shift needs 5 min. Operatives must be vetted. (`min.` then an uppercase word not on the list) | BLOCK | **EXPORT** |
+| Crew size is 5 minutes | Crew size is 5 min. All crew are vetted. / ...5 min. Each is vetted. (the sentence-final exception) | BLOCK | **EXPORT** |
+| Each shift needs 5 minutes | `Each shift needs 5 min\nstaff on site.` and `...5 min\noperatives...` (quote "Each shift needs 5 min") | BLOCK | **EXPORT** |
+| Depot crews work 5 minutes | `\| Site \| Crew \| \| --- \| --- \| \| Depot \| 5 min \|` | BLOCK | **EXPORT** |
+| Orders of GBP 500 minutes | Orders: GBP 500 min apply. | BLOCK | **EXPORT** |
+| A budget of 500 minutes | A budget of 500 min applies. | BLOCK | **EXPORT** |
+| Our office has 3 hours cover | Our office has 3 hr staff. (lower case) | BLOCK | **EXPORT** |
+
+Two more points on these rows:
+- In the newline rows, `_MIN_NOUN` does match "staff" across the newline in the source. The claim still exports, so the quote-scoped figure check normalises the cut quote "…5 min" on its own, without the noun after it. Any quote that ends at "min" is exposed this way.
+- Uppercase and lowercase `Min`/`MIN`, `5 min. Staff` (listed noun), `5 min. 8 max.` and "max" in the next sentence all block correctly.
+
+Why it matters: an LLM drafter that turns "5 min guards" into "5 minutes" is the same failure I raised in the first review. Security, cleaning and fleet tenders are full of "N min <role>" staffing lines, and no closed noun list will cover them all.
+
+Fix: change the default. Treat `min` as minutes **only on positive time evidence**. Examples are a time word next to the figure (average, response, wait, travel, drive, journey, turnaround, arrival, each way), a time verb or preposition before it (in, within, takes, took, averaging, every), or a table column header that names time (Response, Time, Duration). Anywhere else, leave `min` unchanged, so the claim falls back to a false block, which is the safe side. Apply the same decision to the quote as to the passage, so a quote that ends at "min" reads the text that follows it in the passage. Add the rows above as negatives. If lower-case `hr` + role noun is accepted as a residual risk, say so in DECISIONS. Otherwise apply the same evidence rule to `hr`.
+
+## Intended positives: still export
+E-2 "an average of 100 employees" (the 91 variant blocks). E-26 "64 call-outs, averaging 22 minutes" (the 23 variant blocks). "arrived in 22 min." at the end of a sentence, with or without a following sentence. "22 mins". "3 hrs". "22 min … Crews are 8 max." (max in another sentence). `22 min\nacross all sites`. All of these go from BLOCK on main to EXPORT on the branch, as intended. Note that the "C1 resp emptyhdr" positive also flips to export, which is correct.
+
+## Suggestions
+- The T-246 comment is back on the per-cent rule (claimcheck.py:1024). Resolved.
+- `_min_sub` has grown to 4 separate escape hatches. Once it moves to an evidence-based rule, a small table-driven test of (source, claim, expected) would document the intended sense boundary better than more regexes.
