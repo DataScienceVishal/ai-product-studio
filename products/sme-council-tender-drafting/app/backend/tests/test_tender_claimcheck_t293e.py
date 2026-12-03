@@ -240,3 +240,48 @@ def test_recheck3_c6_prose_in_header_passage():   # r2-28
 def test_recheck3_honest_still_exports():
     assert not fy_blocks("We employed 82 staff in the year to 31 March 2024 [E-2].", R24)
     assert not fy_blocks("Turnover was £3.41m in the financial year ended 31 March 2025 [E-2].", R25)
+
+
+# ---- re-check 4 (C7, C8): exact allowlist; each blocked on main. Rows are the reviewer's r3-01..r3-06, r3-12, r3-23 and S7 r3-19/r3-20
+@pytest.mark.parametrize("w", ["half-year", "part-year", "mid-year", "multi-year", "half–year", "half—year", "half‐year", "half (year"])
+def test_recheck4_c7_joined_qualifier_not_aliased(w):   # r3-01..r3-06
+    close = ")" if w.endswith("(year") else ""
+    assert fy_blocks(f"Turnover was £2.97m in the {w} to 31 March 2024{close} [E-2].", R24)
+    assert fy_blocks(f"We employed 82 staff in the {w} to 31 March 2024{close} [E-2].", R24)
+
+
+def test_recheck4_c7_comma_qualifier_and_mixed_phrases():   # r3-23; one exact phrase must not vouch for a second, loose one
+    assert fy_blocks("Turnover was £2.97m in the interim, year to 31 March 2024 [E-2].", R24)
+    assert fy_blocks("Turnover was £2.97m in the half-year to 31 March 2024 and in the year to 31 March 2024 [E-2].", R24)
+
+
+def test_recheck4_exact_phrase_unit():
+    for bad in ("in the half-year to 31 March 2024", "in the year before the year to 31 March 2024", "year to 31 March 2024",
+                "by the year to 31 March 2024", "in the year, to 31 March 2024"):
+        assert cc._fy_header_alias(f"Turnover was £2.97m {bad}.", [E2], R24) == f"Turnover was £2.97m {bad}."
+    assert cc._fy_header_alias("In the year to 31 March 2024 we employed 82 staff.", [E2], R24) == "In 2024 we employed 82 staff."   # S8 keeps case
+    assert cc._fy_header_alias("We employed 82 staff during the fiscal year ending 31st March 2024.", [E2], R24) == "We employed 82 staff during 2024."
+
+
+HALF = "| Half year to 31 March | Turnover | |---|---| | 2024 | £1.50m |"
+
+
+def test_recheck4_c8_header_of_another_table_in_passage():   # r3-12 and r1-20 shape
+    assert fy_blocks("Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £1.50m |", E2 + " " + HALF)
+    assert fy_blocks("Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £1.50m |", HALF + " " + E2)
+    cal = "| Calendar year | Contracts | |---|---| | 2024 | 6 |"
+    assert fy_blocks("We held 6 contracts in the year to 31 March 2024 [E-2].", "| 2024 | 6 |", E2 + " " + cal)
+
+
+def test_recheck4_c8_same_table_still_aliased_with_second_table_present():
+    assert not fy_blocks("Turnover was £2.97m in the year to 31 March 2024 [E-2].", R24, HALF + " " + E2)
+    assert not fy_blocks("Turnover was £2.97m in the year to 31 March 2024 [E-2].", R24, E2 + "\n\n" + HALF)
+
+
+@pytest.mark.parametrize("row,s", [
+    ("| 2024 (H1) | £1.50m | 40 |", "Turnover was £1.50m in the year to 31 March 2024 [E-2]."),    # r3-19 (S7)
+    ("| 2024 budget | £3.50m | 85 |", "Turnover was £3.50m in the year to 31 March 2024 [E-2]."),   # r3-20 (S7)
+])
+def test_recheck4_s7_year_cell_must_be_exactly_the_year(row, s):
+    hdr = "| Financial year to 31 March | Turnover | Employees |"
+    assert fy_blocks(s, row, " ".join([hdr, "|---|---|---|", row, R24]))

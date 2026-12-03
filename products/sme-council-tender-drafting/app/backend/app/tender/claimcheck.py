@@ -188,50 +188,72 @@ def _fy_end_canon(s: str) -> str:
 # month; the year is kept, so a wrong year or figure still meets the row of the year named.
 _FY_HDR = re.compile(r"(?i)\|[^|]{0,40}?\b(?:financial|fiscal)\s+year\s+(?:to|ended|ending)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTH_WORD0
                      + r")\s*(?=\|)")
-_FY_CLAIM = re.compile(r"(?i)\b(?:in\s+)?(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+("
+# T-293e re-check 4 (C7, C8): the alias is a fail-closed EXACT allowlist. The claim phrase must be exactly
+# "(in|for|during) the (financial |fiscal )?year (ended|ending|to) <day> <month> <year>", tokens separated by whitespace only, so no
+# qualifier, hyphen, dash or bracket can sit before "year" (half-year, part-year, mid-year, multi-year, "half (year to ...)" all fail).
+# The FY header must head the SAME table as the quoted row (the last separator row before the quote follows it), not just the passage.
+_FY_CLAIM = re.compile(r"(?i)(?<![\w\u2010-\u2015\u2212-])(in|for|during)\s+the\s+((?:(?:financial|fiscal)\s+)?)year\s+(ended|ending|to)\s+(\d{1,2})(?:st|nd|rd|th)?\s+("
                        + _MONTH_WORD0 + r"),?\s+((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
-_FY_BARE = re.compile(r"(?<![\d/.,])(?:19|20)\d\d(?![\d/%,]|\.\d)")
+_FY_LOOSE = re.compile(r"(?i)\byear\W+(?:to|ended|ending)\b")
 _FY_ANY = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
-# T-293e re-check 3 (C5): only the plain "(in) the (financial) year to ..." form is aliased; a word before "year" that narrows or generalises
-# the period (each, half, quarter, prior, six-month, a number ...) fails closed. C6: a calendar word or month name in the quote blocks it.
-_FY_QUAL = re.compile(r"(?i)\b(?:each|every|half|quarter|prior|previous|last|first|second|third|fourth|any|all|those|these|other|same|"
-                      r"preceding|following|next|interim|quarterly|annual|monthly|\w+[- ]month|(?<![\w.,\u00a3$])\d+\w*)\s*$")
-_FY_PREP_OK = re.compile(r"(?i)(?:^|[\s(,;:.])(?:in|during|for|by|of|from|since|until|till|to|over|before|after|between|and|than|that|with)\s*$|(?:^|[(,;:.\u2013\u2014-])\s*$")
 _FY_CAL = re.compile(r"(?i)\bcalendar\b|\b" + _MONTH_WORD0 + r"\b")
-_FY_PREP_BEFORE = re.compile(r"(?i)\b(?:by|of|from|since|until|till|to|for|during|over|before|after|between|and)\s+$")
+_TBL_SEP = re.compile(r"\|[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)*\|?")
+
+
+def _frag_pos(passage: str, frag: str) -> tuple[int, int] | None:
+    """Raw position of a normalised quote fragment inside the raw passage (tokens may be separated by any punctuation)."""
+    toks = frag.split()
+    if not toks:
+        return None
+    m = re.search(r"(?i)" + r"[\W_]*".join(re.escape(t) for t in toks), passage)
+    return (m.start(), m.end()) if m else None
+
+
+def _same_table_hdr(p: str, frags: list[str]) -> set[tuple[str, str]]:
+    """The FY header cells (day, month) of the table that holds the quote: an FY header cell directly above a separator row, with no other
+    separator row between that separator and the end of the quote. Anything not found is no header (fail closed)."""
+    spans = [_frag_pos(p, f) for f in frags]
+    if not spans or any(x is None for x in spans):
+        return set()
+    qs, qe = min(x[0] for x in spans), max(x[1] for x in spans)
+    seps = list(_TBL_SEP.finditer(p))
+    out: set[tuple[str, str]] = set()
+    for i, sp in enumerate(seps):
+        if sp.end() > qs or (i + 1 < len(seps) and seps[i + 1].start() < qe):
+            continue   # the separator must end before the quote, and be the last one before the quote's end
+        before = p[max(0, sp.start() - 240):sp.start()]
+        for h in _FY_HDR.finditer(before):
+            rest = before[h.end():]
+            if not _FY_ANY.search(rest) and "---" not in rest:   # the header row: no data row (no year) between header cell and separator
+                out.add((h.group(1).lstrip("0"), h.group(2)[:3].casefold()))
+    return out
 
 
 def _fy_header_alias(span: str, pool: list[str], quote: str = "") -> str:
-    """T-293e re-check 1 (C1, C2): fail closed. The alias fires only when (a) a header CELL names the same day and month, (b) neither the quote
-    nor the cited passages hold a slash-FY token (2024/25 is not the year to March 2024), and (c) every bare year in the quote is one of the
-    claim's own aliased years, so a figure of another year's row can never be lent to the claimed year."""
+    """Fail closed (re-checks 1-4). Alias "in the year to 31 March 2024" to "in 2024" only when ALL hold: the phrase is exactly the allowlisted
+    form and every "year to/ended/ending" in the claim is such a phrase; the FY header cell names the same day and month and heads the same
+    table as the quoted row; neither quote nor passages hold a slash-FY token; the claim has one year, and the quote's years are exactly that
+    year, each a whole table cell; no calendar or month word in the quote."""
     cl = list(_FY_CLAIM.finditer(span))
-    if not cl:
+    if not cl or len(_FY_LOOSE.findall(span)) != len(cl):
         return span
     frags = quote_fragments(quote) if quote else []
-    own_pool = [p for p in pool if frags and any(f in _text(match_tokens(p)) for f in frags)]   # C6: the header must sit in the quote's own passage
-    hdr = {(m.group(1).lstrip("0"), m.group(2)[:3].casefold()) for p in own_pool for m in _FY_HDR.finditer(p)}
+    if not frags:
+        return span
+    hdr: set[tuple[str, str]] = set()
+    for p in pool:
+        if all(f in _text(match_tokens(p)) for f in frags):
+            hdr |= _same_table_hdr(p, frags)
     if not hdr or _fys(quote) or any(_fys(p) for p in pool) or _FY_CAL.search(quote):
         return span
-    if any(not re.search(r"\|\s*" + y + r"\b[^|]*\|", quote) for y in set(_FY_ANY.findall(quote))):
-        return span   # C6: the quote's year must be a table cell, never prose
-    for m in cl:      # C5: no qualifier before "year" ("each / half / quarter / prior year to ...")
-        pre = span[:m.start()]
-        if re.match(r"(?i)in\b", m.group(0)):
-            continue
-        if _FY_QUAL.search(pre) or (not re.match(r"(?i)the\b", m.group(0)) and not _FY_PREP_OK.search(pre)):
-            return span
-    own = {m.group(3) for m in cl if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) in hdr}
-    if len(own) != 1 or set(_FY_ANY.findall(quote)) != own:
-        return span   # T-293e C3/C4: one claimed year, and the quote's years (every year, "2025, restated" too) are exactly that year
+    yrs = set(_FY_ANY.findall(quote))
+    if any(not re.search(r"\|\s*" + y + r"\s*\|", quote) for y in yrs):
+        return span   # the quote's year must be exactly a table cell, never prose or "2024 (H1)"
+    own = {m.group(6) for m in cl if (m.group(4).lstrip("0"), m.group(5)[:3].casefold()) in hdr}
+    if len(own) != 1 or yrs != own or any((m.group(4).lstrip("0"), m.group(5)[:3].casefold()) not in hdr for m in cl):
+        return span
 
-    def sub(m: "re.Match[str]") -> str:
-        if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) not in hdr:
-            return m.group(0)
-        if not m.group(0).lower().startswith("in") and _FY_PREP_BEFORE.search(span[:m.start()]):
-            return m.group(0)   # "by the year to 31 March 2027": no "by in 2027"
-        return f"in {m.group(3)}"
-    return _FY_CLAIM.sub(sub, span)
+    return _FY_CLAIM.sub(lambda m: f"{m.group(1)} {m.group(6)}", span)
 
 
 def _fy_canon(s: str) -> str:
