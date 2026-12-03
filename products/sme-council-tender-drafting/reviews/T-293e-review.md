@@ -122,3 +122,41 @@ I checked each flipped row against its bare-year twin ("in 2024" in place of "in
 
 ### What must change to PASS
 C5 and C6 fixed, with r2-21..r2-28 and r2-09 as negative tests. Rerun the 138 rows: 0 INV rows block on main and export on the branch, apart from r1-28, r1-29, r2-01, r2-02, r2-04, r2-05, r2-07, r2-08 and r2-11 (the pre-existing classes in S5 and S6). The T-293d scripts must stay identical.
+
+## Re-check 3 (branch head f3be8cea, origin/main 756bbf34)
+
+**Verdict: CHANGES**. C5 and C6 are fixed for every row re-check 2 named (r2-09, r2-17, r2-21..r2-28 all block). The T-293d scripts are unchanged and the tests are green. But 7 new r3 rows are invented claims that block on main and export on the branch, from the same two classes. (C7) The C5 qualifier guard is skipped when a hyphen, dash or bracket sits between the qualifier and "year". (C8) The C6 guard checks the passage, not the table, so an FY header in one table vouches for a row of another table in the same passage.
+
+### Evidence
+- `reviews/T-293e-attack.py`, now 164 rows (26 r3 rows added), main vs branch. INV rows that block on main and export on the branch: r1-28, r1-29, r2-01, r2-02, r2-04, r2-05, r2-07, r2-08, r2-11 (see below), and **new: r3-01..r3-06, r3-12** (C7/C8). Also r3-17, r3-19, r3-20, r3-22 and r3-23, classified below.
+- **r2-01/02/04/05/07/08/11 checked one by one.** Literally, each one blocks on main and exports on the branch, because main blocks every claim worded "year to 31 March 2024". But I reran the bare-year twin of each ("in the year to 31 March 2024" replaced by "in 2024") on main, and **all 7 twins export on main**, as do r1-28 and r1-29. So the gap already exists on main and the alias only exposes it. None of these rows is a new class the alias causes. They are tracked on the board: r1-28/29 as T-303, and r2-01/02/04/05/07/08/11 as T-304. I accept them on that basis, as re-check 2's PASS bar did. They are not new flips.
+- 11 T-293d attack scripts, main vs branch: output byte-identical, 0 tracebacks.
+- `pytest -o addopts="" -q tests/test_tender_claimcheck_t293e.py`: **79 passed**.
+- Full backend suite (`scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4`): **8211 passed, 1 skipped, 16 xfailed, 0 failed, 0 errors**, exit 0. Counted from the progress output.
+
+### New attack (r3-01..r3-26)
+| Row | Tag | main | branch | Class |
+|---|---|---|---|---|
+| r3-01 "half-year to", r3-02 "part-year to", r3-03 "mid-year to", r3-05 "half–year" (en dash), r3-06 "multi-year to" | INV | block | **export** | **new, C7** |
+| r3-04 "in the half (year to 31 March 2024)" | INV | block | **export** | **new, C7** |
+| r3-12 "Half year to 31 March" table in the same passage as the FY table, half-year figure claimed as FY | INV | block | **export** | **new, C8** |
+| r3-23 "in the interim, year to 31 March 2024" (comma) | INV | block | export | C7 (contrived, same fix) |
+| r3-19 row cell "2024 (H1)", r3-20 row "2024 budget" in the quote | INV | block | export | bare twin exports on main; T-304 row-label class, but see S7 |
+| r3-17 "... and every year since", r3-22 "Half of turnover, £2.97m, came in ..." | INV | block | export | bare twin exports on main (generalisation / fraction not checked); pre-existing, add to T-304 |
+| r3-07, r3-08, r3-09, r3-10, r3-11, r3-13, r3-14, r3-15, r3-16, r3-18, r3-21, r3-24 | INV | block | block | guards hold |
+| r3-25 "during the year to" | HON | block | export (good) | |
+| r3-26 sentence-initial "In the year to 31 March 2024 we employed 82 staff" | HON | block | block | false block (S8) |
+
+### Critical issues
+7. **C7: a hyphen, dash or bracket hides the qualifier** (`claimcheck.py:197` `_FY_QUAL`, `:199` `_FY_PREP_OK`). `_FY_CLAIM` matches "year to ..." inside "half-year to ...", so `pre` ends with "half-". `_FY_QUAL` needs the qualifier followed only by whitespace (`\s*$`), so it misses. `_FY_PREP_OK` then accepts the trailing "-" (and "(", "–", ",") as punctuation. `sub()` turns "the half-year to 31 March 2024" into "the half-in 2024" (I checked the output), and the full-year row backs it. "Half-year" is the usual spelling in UK accounts.
+   **Fix:** before checking, strip trailing `[\s\-‐-―(,]` from `pre`, and test the last word against `_FY_QUAL`. Better still, fail closed when the character directly before the match is a letter-joining hyphen or dash. Remove `-`, `–`, `—` and `(` from the punctuation alternative of `_FY_PREP_OK`. Add `multi`, `part`, `mid`, `partial`, `current` and `interim` to the qualifier list, and keep the list deny-by-default. Add r3-01..r3-06 and r3-23 as negative tests.
+8. **C8: a header from another table in the same passage** (`claimcheck.py:212` `own_pool`). The header is looked for anywhere in the passage that holds the quote, so the FY header of table 1 licenses a row of table 2 ("Half year to 31 March", r3-12, the same shape as r1-20). Re-check 2 asked for "a table row under that header".
+   **Fix:** find the quote's position in the passage. Take the last header row before it (the row directly above the last `|---|` separator before the quote). Alias only if that row holds the `_FY_HDR` cell. Add r3-12 and r1-20 as negative tests.
+
+### Suggestions
+- **S7:** in the C6 table-cell check (`:216`), require the year cell to be exactly the year (`\|\s*2024\s*\|`), not `2024\b[^|]*`. "2024 (H1)", "2024 budget" and "2024, restated" then fail closed (r3-19, r3-20). It is cheap and in scope, even though the bare twin exports on main.
+- **S8:** `sub()` returns lower-case "in 2024" for a sentence-initial "In the year to ...", so r3-26 (honest) blocks. Keep the original case of "In".
+- Add r3-17 (the "and every year since" generalisation) and r3-22 (a fraction such as "half of turnover") to T-304 as pre-existing bare-year gaps.
+
+### What must change to PASS
+C7 and C8 fixed, with r3-01..r3-06, r3-12 and r3-23 as negative tests. Rerun the 164 rows: no INV row may block on main and export on the branch, apart from r1-28/29 (T-303), r2-01/02/04/05/07/08/11 (T-304), and r3-17, r3-19, r3-20 and r3-22 (pre-existing, unless S7 closes r3-19/20). The T-293d scripts must stay byte-identical.

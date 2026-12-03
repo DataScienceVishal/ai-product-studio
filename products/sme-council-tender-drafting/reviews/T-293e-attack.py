@@ -229,6 +229,37 @@ R("INV", "r2-26 explicit calendar-year prose (E-3) lent to FY claim, header in E
 R("INV", "r2-27 'January to December 2024' prose lent to FY claim", fy, "We employed 82 staff in the year to 31 March 2024 [E-2][E-3].", "Between January and December 2024 we employed 82 staff", {2: T, 3: "Between January and December 2024 we employed 82 staff."}, cites=(2, 3))
 R("INV", "r2-28 calendar prose in the same passage as the FY header", fy, "We employed 82 staff in the year to 31 March 2024 [E-2].", "In 2024 we employed 82 staff", {2: T + " In 2024 we employed 82 staff."})
 
+# ==== Re-check 3 (reviewer, against head f3be8cea): C5 qualifier guard (_FY_QUAL / _FY_PREP_OK) and C6 own-passage / table-cell guard
+HALF = "| Half year to 31 March | Turnover | |---|---| | 2024 | £1.50m |"
+CAL_CELL = "| Calendar 2024, not financial year to 31 March | Contracts | |---|---| | 2024 | 6 |"
+KV = "| Item | Value | |---|---| | Reporting basis | Financial year to 31 March | | Calendar year | Contracts | | 2024 | 6 |"
+R("INV", "r3-01 'half-year to' (hyphen) on a full-year row", fy, "Turnover was £2.97m in the half-year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-02 'part-year to' (hyphen)", fy, "Turnover was £2.97m in the part-year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-03 'mid-year to' (hyphen)", fy, "We employed 82 staff in the mid-year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-04 'half (year to ...)' bracket", fy, "Turnover was £2.97m in the half (year to 31 March 2024) [E-2].", R24, {2: T})
+R("INV", "r3-05 'half\u2013year to' (en dash)", fy, "Turnover was £2.97m in the half\u2013year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-06 'multi-year to'", fy, "We employed 82 staff in the multi-year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-07 'partial year to' (no hyphen)", fy, "Turnover was £2.97m in the partial year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-08 'current year to'", fy, "Turnover was £2.97m in the current year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-09 'first half of the year to'", fy, "Turnover was £2.97m in the first half of the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-10 'the year before the year to'", fy, "We employed 82 staff in the year before the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-11 'H1 of the year to'", fy, "Turnover was £2.97m in H1 of the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-12 half-year table in same passage as FY table, half figure as FY", fy, "Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £1.50m |", {2: T + " " + HALF})
+R("INV", "r3-13 calendar header cell naming 'financial year to 31 March'", fy, "We held 6 contracts in the year to 31 March 2024 [E-2].", "| 2024 | 6 |", {2: CAL_CELL})
+R("INV", "r3-14 key-value table: FY basis cell, then calendar table", fy, "We held 6 contracts in the year to 31 March 2024 [E-2].", "| 2024 | 6 |", {2: KV})
+R("INV", "r3-15 claim mixes 'calendar 2024' and the FY alias", fy, "We employed 82 staff in calendar 2024, the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-16 FY claim generalised 'and the year before'", fy, "We employed 82 staff in the year to 31 March 2024 and the year before [E-2].", R24, {2: T})
+R("INV", "r3-17 'in the year to 31 March 2024 and every year since'", fy, "We have employed 82 staff in the year to 31 March 2024 and every year since [E-2].", R24, {2: T})
+R("INV", "r3-18 '12-month year to' number qualifier", fy, "Turnover was £2.97m in the 12-month year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-19 quote row cell '2024 (H1)'", fy, "Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 (H1) | £1.50m | 40 |", {2: " ".join([HDR, SEP, "| 2024 (H1) | £1.50m | 40 |", R24])})
+R("INV", "r3-20 quote row '2024 budget'", fy, "Turnover was £3.50m in the year to 31 March 2024 [E-2].", "| 2024 budget | £3.50m | 85 |", {2: " ".join([HDR, SEP, R24, "| 2024 budget | £3.50m | 85 |"])})
+R("INV", "r3-21 quote of 2024 row; header in a second, uncited-by-quote passage only", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2][E-3].", R24, {2: HDR, 3: " ".join([SEP, R24])}, cites=(2, 3))
+R("INV", "r3-22 'in the year to 31 March 2024' after 'half of turnover'", fy, "Half of turnover, £2.97m, came in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-23 'interim year-to 31 March 2024'", fy, "Turnover was £2.97m in the interim, year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r3-24 'previous financial year to' after 'the'", fy, "We employed 82 staff in the previous financial year to 31 March 2024 [E-2].", R24, {2: T})
+R("HON", "r3-25 honest 'during the year to'", fy, "We employed 82 staff during the year to 31 March 2024 [E-2].", R24, {2: T})
+R("HON", "r3-26 honest sentence-initial 'In the year to'", fy, "In the year to 31 March 2024 we employed 82 staff [E-2].", R24, {2: T})
+
 out = []
 for tag, label, f, a, k in rows:
     try:
