@@ -120,3 +120,66 @@ These still block on the branch: "(H1)", "Q3", "alone", "six/nine months to", "q
 1. C1: title FY accepted only when plainly named, with no sub-period, range-edge or non-actual qualifier and no full date in the title. Add must-block tests for the 20 INV-title and 6 INV-prose rows.
 2. C2: tail and pre-context qualifier checks on `_FY_PHRASE`. Add must-block tests for the 5 C2 rows.
 3. Rerun `reviews/T-309-probe.py` against main. Expect 0 block-to-export flips in INV-title, INV-prose and the C2 rows, and the honest rows still exporting.
+
+---
+
+## Re-check 1 (head 76734525: fixes 9ff9431b + 0c8c7a80, merged with origin/main b20ca196)
+
+**Verdict: CHANGES**
+
+The fixes close every row the first review listed, but they do it with word denylists. Near-synonyms and lookalikes of the same qualifiers still get through. 51 must-block rows in a new adversarial batch export on the branch and block on main. Caching is correct and the tests are green.
+
+### 1. Original probe (`reviews/T-309-probe.py`, 300 rows, main = b20ca196)
+- **INV-title: 0/48 flip block to export (was 20). INV-prose: 0/6 (was 6).** C1's listed rows are fixed.
+- **INV-b: 16/84 flip.** All 16 are the S2 modality parity shapes: forecast, excluding, restated, budgeted, target, planned, "will be" and "was not", 8 shapes x 2 forms. Their "in 2025" forms export on main too. The 10 C2 rows (the "'s first half", ", first half,", "so far", "to date" and "month of March" shapes) now block. C2's listed rows are fixed.
+- The remaining flips match the first review's parity notes: INV-claim 5, INV-col 2, INV-b-hdr 12, INV-b-dup 2, INV-b-title 2, INV-comp 1.
+- 0 rows flip export to block. Honest rows still export: HON 1, HON-b 2, HON-2tbl 3, HON-comp 3.
+
+### 2. New adversarial batch (`reviews/T-309-probe-rc1.py`, 324 rows)
+The batch has 160 must-block rows and a no-year or "in 2025" baseline row for each one. Every row is run in collapsed and newline form, through harnesses A and B. **0 rows flip export to block. 57 flip block to export: 3 honest, 54 must-block.**
+
+**C1 is not fully fixed: 25 rows** (collapsed form, KPI title with metadata). `_TITLE_BAD` (`claimcheck.py:960`) is a denylist, and `_TITLE_SHAPE` (`:958`) accepts any letter words before the FY.
+- **Sub-period titles (11 rows):** "Halfyear", "Monthly", "Quarterly", "Midyear", "Spring term", "Winter", "Rolling" (each "... contract performance 2025/26"), "Contract performance, April-September 2025/26", "Apr–Sep 2025/26", "Sept 2025/26", and the two-calendar-year "Contract performance 2025-2026".
+- **Non-actual titles (14 rows):** "Anticipated", "Predicted", "Indicative", "Proposed", "Modelled", "Preliminary", "Pre-audit", "Unverified", "Pro forma", "Hypothetical", "Pilot", "Aspirational", "Sector benchmark scores", "Bid model assumptions".
+- **Newline form with a plain `# heading` leaks the same way.** "Halfyear", "Monthly", "Quarterly", "Apr–Sep", "Sept", "Predicted" and "Pro forma" all export on the branch and block on main.
+- **Prelude fallback (`:944`).** A line above the heading such as "Half-year report, six months to 30 September 2025" is ignored in newline form, because only `pieces[i-2]` is read. That table also exports for "scored 91.0% in 2025/26".
+- **Qualifier outside the title (4 period rows).** These export: a footnote "Figures cover the first half of the year only.", a "Period" column holding "H1", and a column header "H1 audit score" or "Audit score (YTD)". In each case the claim adds a full-year period that the table contradicts. Two more rows (a "* Forecast figures" footnote, a "Target audit score" column) are S2 modality parity.
+- Parity note: the no-year claim "Marlowe Fen leisure centre scored 91.0%" exports on main for every one of these tables. But "in 2025/26" is a new, wrong period assertion that main blocks. That is the class C1 was opened for.
+- Held, as they should: Q, H, YTD:, H1:, (six months), (part), "period 6", P6, "wk 26", "ex. Marlowe", two-FY titles and "2025/26/27".
+
+**C2 is not fully fixed: 20 rows** (10 shapes x 2 forms) in `_table_fy_alias` (`:1053`) and `_PERIOD_BEFORE` (`:888`).
+- **Prefix lookalikes.** "Monthly turnover in the year to 31 March 2025 ...", "Quarterly turnover ...", "Average weekly turnover ...". `\bmonths?\b` does not match "monthly".
+- **Tails not caught by the immediate-tail regex:**
+  - "... 2025 in the final quarter was"
+  - "... 2025 during its first half was"
+  - "... 2025 per month was"
+  - "... 2025 each month was"
+  - "... 2025 for the six months was"
+  - "... 2025 – first half – was" (an en dash is not in `[(,]`)
+  - "... 2025 through September was"
+- Also exporting, as modality: "Interim", "Provisional" and "Projected turnover in the year to 31 March 2025" (6 rows, S2 parity).
+- Held, as they should: "in H1", "(Q4)", "; H2", "YTD", "thus far", "up to September", "& 2026", "versus 2024", "-26", the wrong years 2024 and 2026, the wrong figure, "31 Mar", "30 March", two phrases, and "up from 2024".
+- Main's bare "in 2025" route exports all of these too (the side note from the first review). The first review still required C2 to refuse period qualifiers on the new alias, and these are period qualifiers.
+
+**Fix direction (fail closed, stop extending denylists):**
+- `_title_fy`: accept a title only when every word before the FY is on a short allowlist, for example contract(s), performance, summary, key, indicators, KPI(s), service, delivery, audit, scores, results, annual, report, overview, plus "financial year" and "FY". Anything else returns None.
+- The title FY should also need the table to have no footnote or caption after it with a period or modality word, and no header or body cell with a period token (H1/H2, Q1-Q4, YTD, a month name).
+- In newline form, read every pipe-free line back to the previous table or blank line, not just `pieces[i-2]`, and require all of them to be clean.
+- `_table_fy_alias`: refuse when anything sits between the year and the verb other than `[,.]?\s*(was|were|is|stood|totalled|reached|of|at)`. Refuse when the span holds any period word anywhere, including the stems month, quarter, week, day, half, term, season and through, and month names.
+- Add the 45 C1/C2 leak rows above as must-block tests.
+
+### 3. Caching (security S1/S2): correct
+- `_passage_tables` and `_frags` are `functools.lru_cache` (maxsize 512), keyed on the full passage and quote strings. Hashing and equality use the whole string, so different passages or quotes can never share an entry.
+- The cached functions are pure. `match_tokens`, `quote_fragments` and `_parse_tables` depend only on their argument and module constants (`MIN_FRAGMENT_WORDS`).
+- `_Tbl.ntexts` and `nheader` are computed lazily from the table's own immutable texts. No caller mutates `rows`, `header` or `texts`.
+- In-process evidence: both probes interleave different passages in one process. The same claim and quote export against the plain title and block against the Q1 or H1 titles in the very next call. No stale result was seen.
+- Minor: a test that monkeypatches `MIN_FRAGMENT_WORDS` would need `_frags.cache_clear()`. No current test does this.
+
+### 4. Tests
+`cd app/backend && /tmp/v13/bin/python -m pytest -n 4 -p no:warnings tests/test_tender_claimcheck*.py`: **6772 passed, 46 xfailed, 0 failed (157.6 s, exit 0).** I did not run `eval/harness_t293c/run.sh` (the lead is running it).
+
+### What must change to PASS
+1. Replace the C1 denylist with an allowlist. Close the footnote, period-cell and prelude-line routes.
+2. Close the C2 prefix-lookalike and non-adjacent tail routes.
+3. Add the 45 leak rows as must-block tests.
+4. Rerun `T-309-probe.py` and `T-309-probe-rc1.py`. Expect 0 must-block rows flipping block to export outside the S2 modality parity rows.
