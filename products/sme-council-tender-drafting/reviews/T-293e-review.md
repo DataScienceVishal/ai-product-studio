@@ -82,3 +82,43 @@ C1 and C2 fixed, with fy01-04, fy07, fy14, fy15 and fy31 added as negative tests
 
 ### What must change to PASS
 C3 and C4 fixed, with r1-05, r1-06 and r1-11 added as negative tests. Rerun `reviews/T-293e-attack.py` main vs branch (110 rows): 0 INV rows block on main and export on the branch, apart from r1-28 and r1-29 (pre-existing class S5, logged as a separate task). The T-293d scripts must stay identical.
+
+## Re-check 2 (branch head c82b5c48, origin/main a644304d)
+
+**Verdict: CHANGES**. C1 to C4 are fixed, and the T-293d scripts are unchanged. But the fresh r2 attack finds two new classes where an invented FY claim blocks on main and exports on the branch: (C5) the FY claim pattern has no left boundary, so "each / half / quarter / prior year to 31 March 2024" gets aliased to "in 2024", and (C6) calendar-year evidence is lent to an FY claim.
+
+### Evidence
+- `reviews/T-293e-attack.py` main vs branch, the 110 earlier rows: **0 INV flips apart from r1-28 and r1-29** (pre-existing, T-303). fy32, r1-05, r1-06 (C3) and r1-11 (C4) block, and so do fy01-04, fy07, fy14 and fy15 (C1/C2). The remaining flips are all HON or EDGE: fy24, fy25, r1-09, r1-22, r1-23, r1-25, r1-35, and the 6 intent rows.
+- The 11 T-293d attack scripts (attack, r1..r10), main vs branch: **output byte-identical, 0 tracebacks**.
+- `pytest -o addopts="" -q tests/test_tender_claimcheck_t293e.py`: **65 passed**.
+- Full backend suite on the branch tree (`scripts/test-env.sh`, `/usr/bin/python3 -m pytest -q -n 4`): see the result line below.
+
+### New attack (r2-01..r2-28, added to `reviews/T-293e-attack.py`; 138 rows in total)
+I checked each flipped row against its bare-year twin ("in 2024" in place of "in the year to 31 March 2024") on main. If main already exports the twin, the class is pre-existing and the alias only exposes it, as with r1-28 and r1-29.
+
+| Row | Tag | main | branch | bare twin on main | Class |
+|---|---|---|---|---|---|
+| r2-17, r2-21 "82 staff in each year to 31 March 2024" (one row quoted) | INV | block | **export** | block ("each year to 2024") | **new, C5** |
+| r2-22 "each financial year to 31 March 2024" | INV | block | **export** | n/a | **new, C5** |
+| r2-23 "£2.97m in the half year to 31 March 2024" (full-year row) | INV | block | **export** | n/a | **new, C5** |
+| r2-24 "quarter year to", r2-25 "prior year to" (prior year = 2023) | INV | block | **export** | n/a | **new, C5** |
+| r2-26 quote "In the calendar year 2024 we employed 82 staff" (E-3), FY header in cited E-2 | INV | block | **export** | n/a | **new, C6** |
+| r2-27 "Between January and December 2024 ..." prose, r2-09 "In 2024 ..." prose in E-3, r2-28 the same prose in the header's own passage | INV | block | **export** | export (honest as calendar) | **new, C6** (calendar period lent to an FY claim; the prose version of r1-19, which blocks) |
+| r2-01 yearless "Forecast" row, r2-02 "Prior year" row, r2-05 second yearless table, r2-11 two-digit "25" row, all in the quote | INV | block | export | export | pre-existing (no row binding for yearless rows) |
+| r2-04 budget column claimed as turnover | INV | block | export | export | pre-existing (T-303, metric/column binding) |
+| r2-07 "rose to £2.97m", r2-08 "doubled to £2.97m" on a single row | INV | block | export | export | pre-existing (direction word not enforced with a bare year) |
+| r2-03, r2-06, r2-10 (quote None), r2-12..r2-16, r2-18 | INV | block | block | | |
+| r2-19, r2-20 honest single row | HON | block | export (good) | | |
+
+### Critical issues
+5. **C5: `_FY_CLAIM` matches "year to 31 March 2024" inside any longer period phrase** (`claimcheck.py`, `_FY_CLAIM` and `sub()` in `_fy_header_alias`). Nothing anchors the left edge. "each / every / half / quarter / prior year to 31 March 2024" becomes "... each in 2024" or "... half in 2024", and the claim then passes on one row of the table. A half-year or generalised claim exports on full-year evidence (r2-21..r2-25).
+   **Fix:** alias only when the phrase is exactly `(in|during) (the) (financial|fiscal)? year (to|ended|ending) ...`, with nothing but start-of-span, punctuation or a verb before it. Fail closed if any word in `each|every|half|quarter|prior|previous|last|first|second|any|all|those|six-month|nine-month` (or any number) comes directly before "year" or the optional "financial". Add r2-21..r2-25 as negative tests.
+6. **C6: calendar evidence is lent to an FY claim** (`_fy_header_alias`, the `hdr` set built from every passage in `pool`). A header cell anywhere in the cited pool licenses the alias for a quote from any passage, including prose that says "calendar year 2024" or "January to December 2024" (r2-26, r2-27, r2-09, r2-28). The alias is only sound for a table row under that header.
+   **Fix:** require (a) the header cell to sit in the same passage as the quote (`quote_scope(quote, pool)`), and (b) the quote's year to appear as a table cell (`\|\s*2024\b[^|]*\|`), not prose. Fail closed when the quote holds `calendar`, a month name, or `January`..`December`. Add r2-09 and r2-26..r2-28 as negative tests.
+
+### Suggestions
+- **S6 (pre-existing, extend T-303 or open a sibling task):** with a bare year, main already exports r2-01, r2-02, r2-05 and r2-11 (yearless or 2-digit rows in the quote), r2-04 (column) and r2-07 / r2-08 (an invented "rose" or "doubled" on a single row). The alias does not cause these, but it lets FY-worded claims reach them. The direction-word gap (r2-07 / r2-08) is the most serious of them and deserves its own task.
+- r2-17 duplicates r2-21. Keep it or drop it, either is fine.
+
+### What must change to PASS
+C5 and C6 fixed, with r2-21..r2-28 and r2-09 as negative tests. Rerun the 138 rows: 0 INV rows block on main and export on the branch, apart from r1-28, r1-29, r2-01, r2-02, r2-04, r2-05, r2-07, r2-08 and r2-11 (the pre-existing classes in S5 and S6). The T-293d scripts must stay identical.

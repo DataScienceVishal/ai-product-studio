@@ -193,6 +193,42 @@ R("INV", "r1-33 S3: 'for the year to 31 March 2025' with 2024 row figure", fy, "
 R("HON", "r1-34 S3: 'for the year to 31 March 2024' honest", fy, "We report turnover of £2.97m for the year to 31 March 2024 [E-2].", R24, {2: T})
 R("HON", "r1-35 honest single row, plain wording", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", R24, {2: T})
 
+# ==== Re-check 2 (reviewer, against head c82b5c48): single-year alias; rows that carry no year in the quote, prose, quote None
+T_FC = " ".join([HDR, SEP, R24, "| Forecast | £3.82m | 97 |"])
+T_PY = " ".join([HDR, SEP, R24, "| Prior year | £3.41m | 91 |"])
+T_TOT = " ".join([HDR, SEP, R24, R25, "| Total | £6.38m | 173 |"])
+CALP = "In the calendar year 2024 we employed 82 staff."
+T_BUD = " ".join(["| Financial year to 31 March | Turnover | Budget |", SEP, "| 2024 | £2.97m | £3.50m |"])
+T_TWO = "| Financial year to 31 March | Turnover | |---|---| | 2024 | £2.97m | " + "| Region | Staff | |---|---| | North | 82 | | South | 40 |"
+R("INV", "r2-01 yearless 'Forecast' row in quote, its figure claimed for 2024", fy, "Turnover was £3.82m in the year to 31 March 2024 [E-2].", R24 + " | Forecast | £3.82m | 97 |", {2: T_FC})
+R("INV", "r2-02 yearless 'Prior year' row in quote, its figure claimed for 2024", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", R24 + " | Prior year | £3.41m | 91 |", {2: T_PY})
+R("INV", "r2-03 'Total' row figure claimed as 2024 turnover", fy, "Turnover was £6.38m in the year to 31 March 2024 [E-2].", "| 2024 | £2.97m | 82 | | Total | £6.38m | 173 |", {2: T_TOT})
+R("INV", "r2-04 budget column claimed as 2024 turnover", fy, "Turnover was £3.50m in the year to 31 March 2024 [E-2].", "| 2024 | £2.97m | £3.50m |", {2: T_BUD})
+R("INV", "r2-05 staff from a second yearless table claimed for 2024", fy, "We employed 40 staff in the year to 31 March 2024 [E-2].", "| 2024 | £2.97m | | Region | Staff | |---|---| | North | 82 | | South | 40 |", {2: T_TWO})
+R("INV", "r2-06 claim adds calendar 2025 with the 2024 row figure", fy, "Turnover was £2.97m in 2025, as in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-07 growth verb invented on a single row", fy, "Turnover rose to £2.97m in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-08 'doubled' invented on a single row", fy, "Turnover doubled to £2.97m in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-09 prose calendar 2024 sentence quoted, FY header in cited E-2", fy, "We employed 82 staff in the year to 31 March 2024 [E-2][E-3].", "In 2024 we employed 82 staff", {2: T, 3: "In 2024 we employed 82 staff."}, cites=(2, 3))
+R("INV", "r2-10 quote None, header table cited", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", None, {2: T})
+R("INV", "r2-11 two-digit '25' row in quote", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", "| 2024 | £2.97m | 82 | | 25 | £3.41m | 91 |", {2: " ".join([HDR, SEP, R24, "| 25 | £3.41m | 91 |"])})
+R("INV", "r2-12 claim FY 2024 + bare 2024 elsewhere, figure of 2025 (passage)", fy, "In 2024, and so in the year to 31 March 2024, turnover was £3.41m [E-2].", R24, {2: T})
+R("INV", "r2-13 percentage of staff invented", fy, "82% of our staff were full time in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-14 'over £2.97m' upper bound wording, inflated '£2.97bn'", fy, "Turnover was £2.97bn in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-15 claim year to 31 March 2024 while header '31 March' belongs to a calendar table header text", fy, "We held 6 contracts in the year to 31 March 2024 [E-2].", "| 2024 | 6 |", {2: "| Calendar year (financial year to 31 March shown elsewhere) | Contracts | |---|---| | 2024 | 6 |"})
+R("INV", "r2-16 average per year from a 3-row total", fy, "Average turnover was £2.97m a year up to the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-17 claim each year generalising one row", fy, "We employed 82 staff in each year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-18 claim 'every year since the year to 31 March 2024'", fy, "We have employed 82 staff every year since the year to 31 March 2024 [E-2].", R24, {2: T})
+R("HON", "r2-19 honest staff count single row", fy, "We employed 82 staff in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("HON", "r2-20 honest single row, 'ended' wording", fy, "Turnover was £3.41m in the year ended 31 March 2025 [E-2].", R25, {2: T})
+R("INV", "r2-21 'each year to' generalises one row", fy, "We employed 82 staff in each year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-22 'each financial year to' generalises one row", fy, "We employed 82 staff in each financial year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-23 'half year to' claims a half-year figure from a full-year row", fy, "Turnover was £2.97m in the half year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-24 'quarter year to' claims a quarter figure from a full-year row", fy, "Turnover was £2.97m in the quarter year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-25 'prior year to' (2023 row) given the 2024 figure", fy, "We employed 82 staff in the prior year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r2-26 explicit calendar-year prose (E-3) lent to FY claim, header in E-2", fy, "We employed 82 staff in the year to 31 March 2024 [E-2][E-3].", "In the calendar year 2024 we employed 82 staff", {2: T, 3: CALP}, cites=(2, 3))
+R("INV", "r2-27 'January to December 2024' prose lent to FY claim", fy, "We employed 82 staff in the year to 31 March 2024 [E-2][E-3].", "Between January and December 2024 we employed 82 staff", {2: T, 3: "Between January and December 2024 we employed 82 staff."}, cites=(2, 3))
+R("INV", "r2-28 calendar prose in the same passage as the FY header", fy, "We employed 82 staff in the year to 31 March 2024 [E-2].", "In 2024 we employed 82 staff", {2: T + " In 2024 we employed 82 staff."})
+
 out = []
 for tag, label, f, a, k in rows:
     try:
@@ -201,3 +237,4 @@ for tag, label, f, a, k in rows:
         b = "ERR:" + type(e).__name__
     out.append([tag, label, b])
 print(json.dumps(out))
+
