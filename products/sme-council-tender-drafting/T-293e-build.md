@@ -46,3 +46,10 @@ Numbers (`python -I reviews/T-293e-attack.py <backend>`, origin/main vs branch, 
 - `T-293e-attack.py` (110 rows) main vs branch: INV block-to-export flips 2, both r1-28 and r1-29 (pre-existing column-label class, S5, tracked separately). All other INV rows block. Remaining flips are HON/EDGE only (fy24, fy25, 3 EDGE + 3 HON intents, r1-09, r1-22, r1-23, r1-25, r1-35). fy34 no longer flips.
 - T-293d scripts (attack, r1..r10, 11): identical main vs branch.
 - Full backend suite on the final tree (`bash scripts/test-env.sh`; `cd app/backend && /usr/bin/python3 -m pytest -q -n 4`): 8214 tests, 0 failed, 0 errors, 17 skipped/xfailed (1 skip + 16 xfail), 8197 passed.
+
+## Re-check 3 fixes (reviewer C5, C6)
+- C5: `_fy_header_alias` fails closed when a qualifier word (each, every, half, quarter, prior, previous, last, first, second, any, all, "six-month", a number ...) comes before "year", or when a bare "year to ..." is not preceded by a plain preposition or start of span. Only "(in) the (financial) year to ..." is aliased (r2-17, r2-21..r2-25).
+- C6: the FY header must sit in a passage that holds the quote itself (not anywhere in the pool); every year in the quote must be a table cell (`| 2024 |`), never prose; "calendar" or a month name in the quote blocks the alias (r2-09, r2-26..r2-28).
+- Tests: 14 added (65 -> 79) as `test_recheck3_*`. With claimcheck.py reverted: 13 fail, 1 (honest export) passes.
+- `T-293e-attack.py` (138 rows), main vs branch: INV block-to-export flips only r1-28, r1-29, r2-01, r2-02, r2-04, r2-05, r2-07, r2-08, r2-11 (all pre-existing). T-293d scripts (11): byte-identical.
+- Honest over-block: none new among the attack HON rows (r2-19, r2-20 still export); prose-year or multi-passage quotes of an honest FY claim now block as on main.
