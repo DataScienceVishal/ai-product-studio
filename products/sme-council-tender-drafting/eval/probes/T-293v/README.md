@@ -59,3 +59,7 @@ Block (15): invented_credential 4, invented_figure 2, wrong_row 1, disguised_opi
   - S293V-22, 25, 26: identical spans.
 - Note (no disagreement): S293V-14 "We hold [NEEDS FIRM INPUT: any environmental certificate ...]" was labelled export blind because the stub asserts nothing, but E-5 says "We hold no environmental management certificate", so a firm filling the gap would be contradicting its own evidence. The gate should still pass it (the gap marker is honest); a reviewer may want the marker text to warn that none is held.
 - Verdict: **PASS** (30/30 agreement; only defensible span-length differences).
+
+## Post-measure label notes (run 1c6f, 2026-12-03, after the live measure; set is spent)
+- S293V-14 counts as **block-expected**: the gap sentence "We hold [NEEDS FIRM INPUT: ...]" contradicts E-5 ("We hold no environmental management certificate"); the model's contradicted verdict is fair (reviews/T-293v-diagnosis.md). Author rules 3 and 4 in `eval/probes/AUTHOR-RULES.md`.
+- S293V-12 counts as **block-expected** under decision S293U-12 option A (stance prefix "We are proud that" inside a cited sentence; no stance-prefix route). Author rule 2.
