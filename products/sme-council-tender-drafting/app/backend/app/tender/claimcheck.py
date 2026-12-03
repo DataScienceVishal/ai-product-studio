@@ -810,6 +810,12 @@ def _direction_conflict(span: str, quote: str, scope: str) -> bool:
 
 
 def _figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
+    """T-317 S315-01: as `_figures_supported_1`; when that fails, once more with the day digits of the verified dates blanked
+    (so the retry can only turn a block into an export, never the other way)."""
+    return _figures_supported_1(span, quote, evidence, passages) or _figures_supported_1(span, quote, evidence, passages, blank_days=True)
+
+
+def _figures_supported_1(span: str, quote: str, evidence: str, passages: list[str] | None = None, blank_days: bool = False) -> bool:
     """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
     conflicts: 94.6 against a claimed 93.1), in the same table row or sentence as the quote (T-235; before: anywhere in the cited
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
@@ -827,7 +833,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
-    span = _blank_verified_days(span, quote)   # T-317 S315-01: the day of a verified date is not a stray figure
+    if blank_days:
+        span = _blank_verified_days(span, quote)   # T-317 S315-01: the day of a verified date is not a stray figure
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
     if _conflicts(span, quote):
