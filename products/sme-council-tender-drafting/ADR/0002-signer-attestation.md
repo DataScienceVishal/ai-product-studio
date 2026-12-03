@@ -1,0 +1,36 @@
+# ADR 0002: Signer attestation of `unsupported` claims
+
+- Status: accepted by the studio lead (run 8df0, 2026-12-03, `state/DECISIONS.md` 14:28Z), reversible. Task T-312. Needs reviewer and security PASS before merge.
+- Amends: `DESIGN.md` 4.5 ("no override"), `EVAL.md` (demo bar, dated entry 2026-12-03).
+
+## Context
+- The export gate blocks on any claim that is not `supported`. DESIGN 4.5 said there was no override.
+- Honest drafts kept dead-ending on `unsupported` claims: the honest false-block rate on fresh sealed sets was **11, 8, 7, 8 of about 15** across four rounds of rule patches (T-293 series). Closed allowlists of opinion and gap shapes did not generalise to new wording.
+- Two attempts to relax the gate by rule leaked invented claims and were dropped: T-308 (55 of 78, then 22 of 28 adversarial sentences leaked) and T-309 (117 invented rows exported on the branch).
+- Failing closed is correct, but a draft the signer knows to be true (the firm really has 40 staff, in the payroll export) cannot be exported at all.
+
+## Decision
+- The **account owner** may attest a claim whose verdict is exactly `unsupported`, giving a **source note** (trimmed, 12 to 500 characters, at least 3 letters, one line; for example "Payroll export Nov 2026").
+- The attestation is stored in `claim_attestations` (tenant scoped, pack, claim, draft, the draft's `text_sha256` at attest time, claim span, signer, note, `created_at`, `voided_at`, `voided_by`). Soft-void only; no code deletes a row.
+- Routes: `POST /api/packs/{id}/claims/{claim_id}/attest`, `DELETE /api/packs/{id}/attestations/{aid}` and `POST .../withdraw`. Owner only (member 403 `forbidden`, other tenants 404), per-tenant rate limit, audit log line like sign-off. The coverage read lists `attestations` and the `attestable` claims.
+- Refused with 409: verdict not `unsupported` (`claim_not_attestable`), draft not the latest of its question (`draft_not_latest`), draft text hash changed or differs from the hash the signer saw (`draft_changed`), pack signed or exported (`pack_locked`), already attested, switch off.
+- Gate: `GateClaim.attested` is set by the loader only for a non-voided attestation whose hash equals the current draft hash, on the latest draft, for a claim row with the same span. `export_allowed` stops counting a claim toward `claims_blocked` only when `verdict == "unsupported"` and `attested`.
+- Sign-off digest: every attestation that counts is part of `drafts_digest`. Attesting or withdrawing after sign-off gives `digest_mismatch`. With no attestations the digest equals the old value, so existing sign-offs stay valid.
+- Export header: "Signed as true without evidence by {email}: N sentence(s)", then each sentence with its source note.
+
+## What still hard-blocks (attested or not)
+`contradicted`, `unchecked`, any unknown verdict, `opinion` not decided by a rule, `bad_citation`, `evidence_removed`, `over_limit`, `not_checked`, `missing_draft`, `no_signoff`, `statement_changed`, `digest_mismatch`, pack not in an exportable state.
+
+## Options considered
+- A. Keep patching rules. Rejected: five rounds, no convergence, two leaks.
+- B. Signer attestation with a note (chosen). Every invented claim still surfaces to a named human; catch rate (15/15 invented claims surfaced) is unchanged because the claim check still flags them.
+- C. Drop auto-block. Rejected: removes the demo's headline protection.
+
+## Risks and mitigations
+- **Rubber-stamping:** an owner could attest everything. Mitigations: a required per-claim note with content rules; owner only; the export header names the signer and prints each attested sentence and note, so the buyer-facing file is not silent; the digest binds attestations to the sign-off; attestation dies on any edit of the text. Not mitigated: nothing checks that the note is true. The product's statement already makes the firm responsible for every sentence.
+- **Stale attestation after re-check:** a re-check replaces claim rows, so the attestation matches no claim and counts for nothing; the owner must attest again. Fail closed, at the cost of rework.
+- **Note quality:** the content rule (3 letters, 12 characters) is a speed bump, not proof.
+- **Eval:** the honest-block bar is retired for the demo and replaced (EVAL amendment); invented-claim surfacing must be re-measured on a fresh sealed set.
+
+## How to revert
+Set `ATTESTATION_ENABLED=false` (environment, read at start). The routes return 409 `attestation_disabled`, the loader, digest and gate ignore every attestation, and the coverage read shows `attestation_enabled: false`. Rows are kept. Full removal: migration 0020 downgrade drops the table (destructive: loses the audit rows).
