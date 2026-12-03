@@ -827,7 +827,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
-    span = _blank_verified_days(span)   # T-317 S315-01: the day of a verified date is not a stray figure
+    span = _blank_verified_days(span, quote)   # T-317 S315-01: the day of a verified date is not a stray figure
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
     if _conflicts(span, quote):
@@ -849,7 +849,10 @@ _DATE = re.compile(r"(?i)(?<![\d.,£/])(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTH_W
                    + r")\b\.?(?:,?\s+((?:19|20)\d\d)(?![\d/]|\.\d|%))?")
 
 
-def _blank_verified_days(span: str) -> str:
+_YEARISH = re.compile(r"(?<![\d.,£/])(?:(?:19|20)\d\d|\d{4}/\d\d)(?![\d%]|\.\d)")
+
+
+def _blank_verified_days(span: str, quote: str) -> str:
     """T-317 S315-01: call only after `_dates_ok` passed. The day of each date of the span ("31" of "31 March 2026") is blanked BY
     POSITION, so the figure check no longer wants it inside the quote (the date was verified against the quote and its row or
     sentence; a "31 March" header outside the quoted rows made the "31" look like an invented figure). Another "31" elsewhere in
@@ -860,6 +863,15 @@ def _blank_verified_days(span: str) -> str:
         return span
     for m in reversed(ms):
         t = t[:m.start(1)] + " " * (m.start(2) - m.start(1)) + t[m.start(2):]
+    # Guard (found by the T-293e r2 grid): the "31" used to fence off a quote row that has no year ("| Forecast | £3.82m |",
+    # "| 25 | £3.41m |", a second yearless table) from a claim that puts its figure in a dated year. Only blank when every
+    # table row of the quote that holds a figure of the claim also holds a year or FY token.
+    for u in _units(quote):
+        if "|" not in u or _YEARISH.search(_fy_canon(u)):
+            continue
+        for m in _NUM.finditer(t):
+            if not _is_year(t, m) and figures_in(_fig_text(t, m), u):
+                return span
     return t
 
 
