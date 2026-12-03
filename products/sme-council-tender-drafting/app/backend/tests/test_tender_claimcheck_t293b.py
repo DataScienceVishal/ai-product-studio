@@ -50,8 +50,11 @@ def test_uncovered_opinion_needs_a_supported_cited_claim():
 
 
 def test_uncovered_opinion_cap_shared_with_listed_ones():
-    # 5 sentences -> limit 1: two uncovered opinions cannot both pass
+    # T-308: limit max(3, 50%). 5 sentences -> limit 3: two uncovered opinions pass; four (7 sentences, limit 3) cannot
     d = " ".join([CITED, CITED, CITED, "We care about quality.", "We are proud of our team."])
+    assert not blocks(d, [CL])
+    d = " ".join([CITED, CITED, CITED, "We care about quality.", "We are proud of our team.", "We take pride in our work.",
+                  "We would be glad to share the schedule."])
     assert blocks(d, [CL])
 
 

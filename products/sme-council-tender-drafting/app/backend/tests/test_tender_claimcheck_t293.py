@@ -88,8 +88,12 @@ def test_opinion_with_no_cited_support_in_the_draft_still_blocks():
 
 def test_cap_still_applies_to_model_unsupported_opinions():
     a, b = "We care about quality.", "We are proud of our team."
-    out = run(room(a, b), [cited_claim(), item(a, "unsupported"), item(b, "unsupported")])   # 6 sentences: cap 1
-    assert cc.blocking(out) and not any(c.verdict == "opinion" for c in out)
+    out = run(room(a, b), [cited_claim(), item(a, "unsupported"), item(b, "unsupported")])   # 6 sentences: T-308 cap max(3, 50%) = 3
+    assert not cc.blocking(out) and sum(c.verdict == "opinion" for c in out) == 2
+    c, d = "We take pride in our work.", "We would be glad to share the schedule."
+    e = "We are proud of our work."
+    out = run(room(a, b, c, d, e), [cited_claim()] + [item(x, "unsupported") for x in (a, b, c, d, e)])
+    assert cc.blocking(out) and not any(x.verdict == "opinion" for x in out)                   # 9 sentences: cap 4, 5 opinions
 
 
 def test_duplicate_claims_for_one_span_count_once_toward_the_cap():
@@ -101,7 +105,7 @@ def test_duplicate_claims_for_one_span_count_once_toward_the_cap():
 
 def test_repeated_uncited_sentence_counts_each_occurrence():
     s = "We care about quality."
-    out = run(room(s, s), [cited_claim(), item(s, "unsupported")])                           # 6 sentences: cap 1, 2 occurrences
+    out = run(room(s, s, s, s, s), [cited_claim(), item(s, "unsupported")])                  # 9 sentences: cap max(3, 4) = 4, 5 occurrences
     assert cc.blocking(out)
 
 

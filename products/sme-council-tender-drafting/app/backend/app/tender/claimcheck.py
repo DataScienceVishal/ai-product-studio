@@ -3053,19 +3053,19 @@ _STK_POSS = _stk_words("have has had having been was were did hold holds held ho
                        "dbs cleared experience experienced track record records specialist specialists specialise specialises complaint complaints "
                        "score scores kpi kpis apart other app apps software system systems camera cameras crew crews standby known recognised "
                        "reputation reputed charity vault biodegradable products product equipment uniform uniforms rota "
-                       "backbone treated treat fairly")   # last line: the four batch-2 stance leaks (T-308)
+                       "backbone treated treat fairly relationship relationships support supports supporting build builds renew renewed renewal say says "
+                       "existing now joined who whom")   # last line: the four batch-2 stance leaks (T-308)
 _STK_DENY = _STK_NUM | _STK_TIME | _STK_ABS | _STK_CMP | _STK_POSS
 _STK_PHRASE = re.compile(r"(?i)\b(?:round the clock|out of hours|bank holiday|no extra|at no|above and beyond|number one|second to none|"
                          r"track record|years of|as long as|on time|time and again|day and night|believe in)\b")
 _STK_START = _stk_words("we our i my the this that these those it its they their you your there for in at with when where if as by on to and but so "
                         "doing being having taking")
 _STK_STANCE = re.compile(r"^(?:(?:we|i) (?:also |really |genuinely |truly |always )?(?:think|believe|feel|hope|expect|want|aim|intend|try|strive|prefer|like|care|"
-                         r"value|see|regard|take pride|are proud|are glad|are pleased|are keen|are happy|are delighted|would (?:like|love|welcome|rather|prefer|"
-                         r"be (?:glad|pleased|happy|keen|delighted|proud)))\b|our (?:approach|aim|goal|priority|philosophy|view|belief|intention|"
-                         r"ambition|principle|principles) (?:is|are)\b|that is how we\b|that is the standard we\b)")
+                         r"value|see|regard|would (?:like|love|rather|prefer))\b|our (?:approach|aim|goal|priority|philosophy|view|belief|intention|"
+                         r"ambition|principle|principles) (?:is|are)\b|that is how we\b|that is the standard we\b)")   # no affect leads ("proud to X" presupposes X)
 _STK_EPISTEMIC = re.compile(r"^(?:we|i) (?:also |really |genuinely |truly |always )?(?:think|believe|feel|see|regard|expect)\b")
 _STK_SELF = re.compile(r"\b(?:our|my|we|us|ourselves|myself)\b")   # a belief about "our staff" presupposes a fact about the firm
-_STK_GAP_LEAD = re.compile(r"(?i)^(?:the|our|your|this|for this (?:tender|contract|bid)|we|for)\b")
+_STK_GAP_FRAME = re.compile(r"(?i)(?:(?:the|this) [a-z' ]{2,60}? (?:is|are|will be)|for this (?:tender|contract|bid) we will offer) x")
 _STK_TOK = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?|\S")
 
 
@@ -3076,7 +3076,7 @@ def _stk_free(sentence: str, gap: bool = False) -> bool:
     if gap:
         if len(_GAP_MARKER.findall(s)) != 1 or not re.search(r"\[NEEDS FIRM INPUT:[^\]]*\]\s*[.!]?\s*$", s.strip()):
             return False
-        s = _GAP_MARKER.sub(" ", s)
+        s = _GAP_MARKER.sub(" x ", s)
     if "[" in s or "]" in s or len(sentence) > 400:
         return False
     s = re.sub(_BULLET, "", s).strip()
@@ -3085,7 +3085,7 @@ def _stk_free(sentence: str, gap: bool = False) -> bool:
     s = re.sub(r"(?i)\brather than\b", "rather", s)
     toks = _STK_TOK.findall(s)
     words = [t for t in toks if t[0].isalpha()]
-    if not words or any(not t[0].isalpha() and t not in ".!," for t in toks):
+    if not words or any(not t[0].isalpha() and t not in ".!" for t in toks):
         return False                                   # digits, currency, %, /, -, :, ;, ?, quotes, brackets
     if words[0].casefold() not in _STK_START or words[0] not in (words[0].capitalize(), words[0].casefold()):
         return False
@@ -3100,8 +3100,9 @@ def _stk_free(sentence: str, gap: bool = False) -> bool:
     if fact_tokens(s) != (set(), set()) or fact_triggers(s, 0, len(s)):
         return False
     low = s.casefold().replace("’", "'")
-    if gap:
-        return not re.search(r"(?i)\b(?:guarantee|ensure|free|within|always|never|every)\b", s) and bool(_STK_GAP_LEAD.match(s))
+    if gap:   # "The referee for this contract is x." / "For this tender we will offer x." (x = the marker): nothing else is asserted
+        plain = " ".join(s.split()).rstrip(".! ")
+        return bool(_STK_GAP_FRAME.fullmatch(plain)) and not re.search(r"(?i)\b(?:guarantee|ensure|free|within|always|never|every|our|us|my)\b", plain)
     if _COMMIT_CLAUSE.search(s) or not _STK_STANCE.match(low):
         return False
     return not (_STK_EPISTEMIC.match(low) and _STK_SELF.search(low[_STK_EPISTEMIC.match(low).end():]))
