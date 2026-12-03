@@ -606,3 +606,11 @@ def test_env_flag_warns_once_on_an_unrecognised_value(monkeypatch, caplog):
 def test_module_default_is_enabled_when_unset(monkeypatch):
     monkeypatch.delenv("ATTESTATION_ENABLED", raising=False)
     assert gate._env_flag("ATTESTATION_ENABLED", True) is True
+
+
+def test_coverage_attestable_skips_a_requirement_that_is_no_longer_a_question(client, app):
+    """Reviewer N1: a question re-kinded to `mandatory` keeps its draft and claims, but must not be offered as attestable."""
+    pid, rid = pack_with(client, app)
+    assert len(cov(client, pid)["attestable"]) == 1
+    assert client.patch(f"/api/requirements/{rid}", json={"kind": "mandatory"}).status_code == 200
+    assert cov(client, pid)["attestable"] == []
