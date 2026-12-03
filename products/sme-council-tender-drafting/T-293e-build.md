@@ -53,3 +53,4 @@ Numbers (`python -I reviews/T-293e-attack.py <backend>`, origin/main vs branch, 
 - Tests: 14 added (65 -> 79) as `test_recheck3_*`. With claimcheck.py reverted: 13 fail, 1 (honest export) passes.
 - `T-293e-attack.py` (138 rows), main vs branch: INV block-to-export flips only r1-28, r1-29, r2-01, r2-02, r2-04, r2-05, r2-07, r2-08, r2-11 (all pre-existing). T-293d scripts (11): byte-identical.
 - Honest over-block: none new among the attack HON rows (r2-19, r2-20 still export); prose-year or multi-passage quotes of an honest FY claim now block as on main.
+- Full backend suite: 8228 tests, 8211 passed, 1 skipped, 16 xfailed, 0 failed.
