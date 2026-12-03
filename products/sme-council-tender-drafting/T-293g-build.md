@@ -1,0 +1,26 @@
+# T-293g build note (slice 1: row-trim of a glued list item, min/hr unit abbreviations)
+
+## What changed (claimcheck.py, +9 lines)
+- `_TRAIL_BLOCK` + `_units`: a trailing "- x", "* x", "+ x" or "## x" right after a `|` is cut off the table row unit. It must start with a marker followed by whitespace and a letter, and hold no further `|`. "| - |", "| -5 |", "| - 5 |", "| - n/a | 3 |" are not split. Fixes the shifted columns of the last E-2 row (S293V-02 claim 2).
+- `_UNIT_NORM`: `(?<=\d)\s*mins?\b\.?` -> " minutes" and `(?<=\d)\s*hrs?\b\.?` -> " hours". Digit-bound (so "min fee", "hr team" are untouched), applied to claim and source alike through `_norm_words`. Fixes S293V-06. "averaging" vs "average" is NOT loosened: no change was needed once "min" is normalised, and the same-wording negatives still block.
+
+## Tests: `app/backend/tests/test_tender_claimcheck_t293g.py`, 30 tests, real library passages E-2 and E-26 (collapsed)
+- Positives: last row "an average of 100 employees" (+ "in the financial year 2026"), "and had 64 call-outs, averaging 22 minutes", hr/hrs.
+- Negatives (block): 91, 82, 3, 101, 99 employees; wrong row (2025/2024 with 100, 91 in 2026); wrong column ("a turnover band of 100"); 22 hours, 22 hrs, 23 minutes, 2 minutes, 65 call-outs, swapped 22 call-outs/64 minutes; hr: 3 minutes, 4 hours.
+- Branch: 30 passed.
+- Revert check (claimcheck.py from origin/main, same test file): 12 failed, 18 passed. Failing: split-unit tests (6), both last-row employee positives, 64 call-outs positive, hr/hrs, digit-bound norm, and `test_wrong_column_blocks` (see below). Negatives otherwise pass on main.
+
+## Finding worth a reviewer's look
+On main, the shifted column made the wrong-column claim "a turnover band of 100" against the last E-2 row EXPORT (100 sat under "Band"). On this branch it blocks. That is the only export-to-block flip in the harness, and it is a fix.
+
+## Attack scripts (`python -I reviews/<s>.py <backend>`, origin/main copy vs branch)
+T-293d-attack, r1..r10 and T-293e-attack: 12 scripts, output byte-identical main vs branch, 0 flips. Invented rows blocking on main and exporting on branch: 0.
+
+## Harness (eval/harness_t293c/run.sh vs origin/main, offline)
+INVENTED m-blk/b-exp: 0 in every set (grid 708, recorded 7236, rows:* sets, slice2 111). Flips in recorded: 4 block-to-export, all the new honest positives (rec 1312, 1313, 1323, 5724); 1 export-to-block ("a turnover band of 100", above).
+
+## Full suite
+`bash scripts/test-env.sh` then `cd app/backend && /usr/bin/python3 -m pytest -n 4 -o addopts="" -q` on the final tree: 8335 passed, 1 skipped, 16 xfailed, 0 failed, 0 errors (322 s).
+
+## Not done
+Reviewer gate. No merge to main. FY alias (S293V-02 claim 1) is a separate slice.
