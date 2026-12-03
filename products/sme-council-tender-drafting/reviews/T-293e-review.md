@@ -190,3 +190,59 @@ Critical:
    - Add r4-01, r4-02, r4-03 and r4-05 as negative tests and r4-14/r4-15 as positive tests.
 
 To PASS: r4-01/02/03/05 must block. The only remaining INV main-block/branch-export rows may be r1-28/29, r2-01/02/04/07/08/11, r3-17, r3-22 and r4-06, all pre-existing. T-293d scripts must stay byte-identical. Per DECISIONS 2026-12-03T02:20Z (run 703e), the Studio Lead may instead drop the alias and merge S293U-15 only.
+
+## Re-check 5 (dffc6c2b, alias dropped, S293U-15 only)
+
+**Verdict: PASS**
+
+Scope (check 1): `git diff $(git merge-base HEAD origin/main) HEAD -- .../app/backend/app/` is 4 lines in `claimcheck.py` only:
+- `_FF_VERB` + `phase plan agree`;
+- `_FF_OBJ` + `transition`;
+- `_FF_SHAPES`: `we would welcome (a|the) (conversation|discussion) about how (best )?to ACT`;
+- `_fact_free`: `\bhow best to\b` stripped before `_COMMIT_CLAUSE`.
+No `_fy_header_alias`, `_FY_CLAIM`, `_same_table_hdr` or other alias remnant in `app/`. C8 is moot because the alias is gone.
+
+Tests (check 3): `/usr/bin/python3 -m pytest -q tests/test_tender_claimcheck_t293e.py`: 91 passed. `test_alias_removed` asserts the helpers are gone, and every former alias positive (and re-check 1 to 4 case) is now a must-block. The S293U-15 positives, the marker case, the negatives (figures, dates, "at no extra cost", superlatives, "guarantee", they/you subjects) and the opinion cap are covered.
+
+Attack (check 2): 88 invented sentences were run through `apply_rules` + `blocking` (4 cited sentences for room, P1 only) on the branch and on origin/main backends. **No sentence that blocks on main and exports on the branch contains a fact or a commitment.**
+
+Block on both (sample):
+- "We will phase the transition within 2 weeks."
+- "We plan the transition at no extra cost."
+- "...how best to plan the transition at no extra cost."
+- "...how best to agree the price." and "...how to agree the price."
+- "...phase the transition over 6 weeks / by March / in Q2 / before April / in 2027".
+- "..., as we did for Leeds City Council."
+- "...with our ISO 27001 certified team / accredited engineers / team of 12 / NHS team".
+- "...plan the fastest / best transition."
+- "...agree a fixed fee / your contract / to a 10% discount / our fair price".
+- "..., which we will complete in 30 days."
+- "...; we will guarantee zero downtime."
+- "... and we will deliver it on time."
+- "... because we have done 40 of them."
+- "Our partners would ..." and "The council would ...".
+- "...agree the transition will finish on time / that the transition is free".
+- "...with Capita / Microsoft / TUPE staff / the outgoing provider".
+- "..., guaranteed." and "— free." and "(no charge)".
+- "...which no other supplier offers."
+- "We will plan / phase the transition."
+- "We will agree the transition plan."
+- "We agree the transition."
+- "We are happy to agree the transition."
+- "We would like to agree the price / to your terms / to the contract".
+- "...how best to will phase..." and "...how will we phase...".
+
+Block on main, export on branch (all fact-free intents, as intended):
+- "We would welcome a conversation about how best to agree with you / plan with you."
+- "We would like to agree the transition."
+- "We hope / intend to phase the transition."
+- "We expect to agree the schedule."
+- "We aim to agree the plan."
+- "We would like to agree to a schedule."
+- "We would be glad to plan the transition."
+- "We would welcome the chance to agree the schedule / plan the handover."
+- "...how best to phase the transition before the start."
+- "...how best to agree a fair / realistic schedule."
+- "...how best to plan for the transition / plan the transition together."
+
+Suggestion (non-blocking): "We expect to agree the schedule" now exports through the pre-existing `expect` frame. It is weakly predictive but has no figure, date, party or credential. Leave it.
