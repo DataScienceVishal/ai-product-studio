@@ -13,3 +13,7 @@
 
 ## Suite
 `cd app/backend && python -m pytest -q -n 4 -o addopts=""` (local Postgres 16, py3.13) on code head b26d2afe: **8858 passed, 1 skipped, 46 xfailed, 0 failed** (445 s). Targeted: t318 47 passed; t316/t252/claimcheck/score_attest all green. This note is committed after that run (docs only).
+
+## B1 fix and setup hint
+- The "without" exemption is now only `without (having|needing) to`; "without receiving a complaint", "without causing complaints", "without breaching ..." stay hard (rows added to HARD tests).
+- Venv setup: `python3.13 -m venv V && V/bin/pip install --ignore-installed -r app/backend/requirements-dev.txt pytest-xdist` (if requirements.txt alone is wanted: `pip install --ignore-installed -r requirements.txt`); Postgres needs role `studio`/`studio` and db `starter_test`.

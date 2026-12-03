@@ -2104,6 +2104,7 @@ def _t318_capital(plain: str) -> bool:
         if len(w) >= 2 and w.isupper():
             return True
         if w[0].isupper() and w != "I" and not w.startswith("I'"):
+            # what precedes the word, minus spaces, bullet and list markers (digits, ".", ")"): empty or a stop means it opens a sentence
             before = plain[:m.start()].rstrip(" \t\n\u00a0-\u2022*>#0123456789.)")
             if before and before[-1] not in "]!?.:;":
                 return True
@@ -2127,8 +2128,8 @@ def t318_hard(sentence: str) -> bool:
     for part in ((frame, inner) if inner else (frame,)):
         if _COMMIT_CLAUSE.search(part) or _has_absolute(part) or _T318_NUMWORD.search(part):
             return True
-    # "without having to chase us" is an intent frame; "without a complaint" is a claim, so only a gerund after "without" is let through
-    words = {w.casefold() for w in _T318_WORD.findall(re.sub(r"(?i)\bwithout\s+(?=\w+ing\b)", " ", frame))}
+    # "without having to chase us" is an intent frame; any other "without ..." ("without receiving a complaint") is a claim
+    words = {w.casefold() for w in _T318_WORD.findall(re.sub(r"(?i)\bwithout\s+(?=(?:having|needing)\s+to\b)", " ", frame))}
     if words & OPINION_NEVER or _T318_VERBS.search(frame) or _T318_VERBS.search(inner) or _T318_ORG.search(frame):
         return True
     return _t318_capital(frame)
