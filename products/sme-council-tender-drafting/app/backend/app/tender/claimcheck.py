@@ -2765,12 +2765,12 @@ def _rule_opinion_sentence(sentence: str) -> bool:
 # lists below, and (b) the fixed role frames. A third-party or second-person subject (they, you, your team, client, partner, feedback,
 # people), a present-tense service statement ("We support your team.") and every comparative or superlative never match, whatever words follow.
 _FF_ADJ = "good clear honest open fair demanding realistic friendly helpful simple transparent useful"
-_FF_VERB = "share discuss explain talk listen understand help support adjust build answer meet own"
+_FF_VERB = "share discuss explain talk listen understand help support adjust build answer meet own phase plan agree"
 # T-293c2 re-check 3 (M1, L1): "that/these/those" only as a determiner directly before a noun below (never before your/our/the/a or a pronoun, which
 # would open a clause: "share that your team plan with us"); "before" only as "before the start" / "before the handover".
 _FF_DETN = "part schedule handover role question questions chance"
 _FF_OBJ = ("the a an any this your our you us with about of to for from part plan schedule team handover role "
-           "question questions chance start together contractofficer " + _FF_ADJ)
+           "question questions chance start together transition contractofficer " + _FF_ADJ)
 _FF_OBJX = "(?:that|these|those) (?:%s)|before the (?:start|handover)" % "|".join(_FF_DETN.split())
 _FF_NOUN = "communication|reporting|listening|planning|handover|honesty|openness|transparency"
 # T-293c2 re-check 2 (H1): "relationship" only after a/an (+ adjectives): "a good relationship" is an intent, "the/our relationship" presupposes one.
@@ -2787,7 +2787,7 @@ _FF_SHAPES = tuple(re.compile(x) for x in (
     r"we regard that as the minimum a client should expect",
     r"we (?:would|will) be (?:glad|pleased|happy|delighted|keen|eager) to ACT",
     r"we are (?:glad|pleased|happy|delighted|keen|eager) to ACTOFFER",
-    r"we would (?:welcome (?:the chance to ACT|your feedback)|like to ACT|love to ACT)",
+    r"we would (?:welcome (?:the chance to ACT|your feedback|(?:a|the) (?:conversation|discussion) about how (?:best )?to ACT)|like to ACT|love to ACT)",
     r"we (?:hope|expect|want|aim|intend) to ACT",
     r"we (?:see|regard) the handover as an? (?:chance|opportunity) to ACT",
     r"we (?:think|believe|feel) (?:that )?(?:(?:ADJS) )*(?:NOUN) (?:matters(?: most)?(?: in this kind of work)?|helps everyone|is (?:very |really )?(?:ADJS))",
@@ -2826,7 +2826,7 @@ def _fact_free(sentence: str) -> bool:
         return False
     chk = re.sub(r"(?i)\bstandards?\b|\bhold ourselves to\b", " ", plain)
     return bool(not fact_triggers(plain, 0, len(plain)) and not _CRED_NOUN.search(chk) and not _HOLD_WORD.search(chk)
-                and not _COMMIT_CLAUSE.search(re.sub(r"(?i)\bwill be to\b", " ", plain))
+                and not _COMMIT_CLAUSE.search(re.sub(r"(?i)\bwill be to\b|\bhow best to\b", " ", plain))
                 and not _has_absolute(plain) and not _CAPS_RUN.search(plain) and fact_tokens(plain) == (set(), set()))
 
 
