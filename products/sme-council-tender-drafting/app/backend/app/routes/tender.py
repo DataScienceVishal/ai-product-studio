@@ -28,7 +28,7 @@ from ..tender import gate
 from ..tender import cite as _cite
 from ..tender import export as _export
 from ..tender.labels import page_label
-from ..tender_models import Claim as _Claim, ExportRecord, Signoff as _Signoff, AITask, Draft, DocumentPage, EvidenceItem, Requirement, SourceDocument, TenderPack
+from ..tender_models import Claim as _Claim, ClaimAttestation, ExportRecord, Signoff as _Signoff, AITask, Draft, DocumentPage, EvidenceItem, Requirement, SourceDocument, TenderPack
 from ..textsafe import FreeText, StrippedLine
 
 log = logging.getLogger("app.tender")
@@ -609,6 +609,21 @@ def get_claims(req_id: uuid.UUID, me: Current = Depends(current), db: Session = 
 
 
 # ---------- screens: one pack, cited passages, coverage and sign-off (S7) ----------
+class AttestIn(BaseModel):
+    note: str = Field(max_length=2000)                    # length and content are checked by attest_note (clear error codes)
+    draft_text_sha256: str = Field(min_length=64, max_length=64)  # the hash of the draft text the signer was looking at
+
+
+def attest_note(raw: str) -> str:
+    """The where-the-fact-comes-from note (T-312): trimmed, 12..500 characters, at least 3 letters, no control characters."""
+    from ..textsafe import LINE_BAD, is_blank
+    note = "" if is_blank(raw) else raw.strip()
+    if LINE_BAD.search(note) or not (12 <= len(note) <= 500) or sum(ch.isalpha() for ch in note) < 3:
+        raise AppError(422, "invalid_note", "Say where the fact comes from, in 12 to 500 characters on one line, "
+                       "for example: Payroll export Nov 2026.")
+    return note
+
+
 class SignoffIn(BaseModel):
     reviewer_name: StrippedLine = Field(min_length=1, max_length=120)
     accept_statement: bool = False
@@ -684,8 +699,25 @@ def coverage(pack_id: uuid.UUID, request: Request, me: Current = Depends(current
                      "gaps": d.gap_count if d else 0, "checked": bool(d and d.check_sha256 == d.text_sha256),
                      "claims": verdicts, "covered": (d is not None) if question else True})
     allowed, reasons = _check.export_check(db, me.tenant.id, pack_id)
+    att_rows = _export.load_rows(db, me.tenant.id, pack_id).attestations if gate.ATTESTATION_ENABLED else []
+    by_claim = {a.claim_id: (a, email) for a, email in att_rows}
+    req_of = {d_.id: r for r in reqs if (d_ := latest.get(r.id)) is not None}
+    attestable = []   # T-312: every unsupported claim of a latest draft, so the signer can attest it (or see it is attested)
+    if draft_ids:
+        for uc in db.scalars(scoped(_Claim, me.tenant.id).where(_Claim.draft_id.in_(draft_ids), _Claim.verdict == "unsupported")
+                             .order_by(_Claim.draft_id, _Claim.seq)):
+            r_ = req_of.get(uc.draft_id)
+            if r_ is None:
+                continue
+            a_ = by_claim.get(uc.id)
+            attestable.append({"claim_id": str(uc.id), "requirement_id": str(r_.id), "ref": r_.ref, "seq": uc.seq, "span": uc.span,
+                               "draft_text_sha256": latest[r_.id].text_sha256, "attestation_id": str(a_[0].id) if a_ else None})
+    attestations = [{"id": str(a.id), "claim_id": str(a.claim_id), "requirement_id": str(req_of[a.draft_id].id) if a.draft_id in req_of else None,
+                     "span": a.claim_span, "note": a.note, "signer_email": email, "created_at": a.created_at.isoformat()}
+                    for a, email in att_rows]
     so = db.scalar(scoped(_Signoff, me.tenant.id).where(_Signoff.pack_id == pack_id, _Signoff.voided_at.is_(None)).order_by(_Signoff.signed_at.desc()).limit(1))
-    return {"pack": pack_out(pack), "rows": rows, "opinions": opinions, "export": {"allowed": allowed, "reasons": reasons},
+    return {"pack": pack_out(pack), "rows": rows, "opinions": opinions, "attestations": attestations,
+            "attestable": attestable, "attestation_enabled": gate.ATTESTATION_ENABLED, "export": {"allowed": allowed, "reasons": reasons},
             "statement": {"version": gate.STATEMENT_VERSION, "text": gate.STATEMENT_TEXT},
             "signoff": None if so is None else {"reviewer_name": so.reviewer_name, "statement_version": so.statement_version,
                                                 "signed_at": so.signed_at.isoformat()},
@@ -707,7 +739,7 @@ def sign_off(pack_id: uuid.UUID, body: SignoffIn, me: Current = Depends(owner), 
     if pack.status != "ready":
         raise AppError(409, "not_ready", "Every answer must be checked and clear before sign-off.")
     gpack, reqs, drafts, claims, _, live = _check.load_gate_inputs(db, me.tenant.id, pack_id)
-    digest = gate.drafts_digest(reqs, drafts)
+    digest = gate.drafts_digest(reqs, drafts, claims)
     allowed, reasons = gate.export_allowed(gpack, reqs, drafts, claims, gate.GateSignoff(gate.STATEMENT_VERSION, digest), live,
                                            gate.STATEMENT_VERSION)
     if not allowed:
@@ -720,6 +752,95 @@ def sign_off(pack_id: uuid.UUID, body: SignoffIn, me: Current = Depends(owner), 
     log.info("pack signed off", extra={"pack_id": str(pack_id)})
     return {"reviewer_name": row.reviewer_name, "statement_version": row.statement_version,
             "signed_at": row.signed_at.isoformat(), "pack": pack_out(pack)}
+
+
+def _refresh_pack_status(db: Session, tenant_id: uuid.UUID, pack: TenderPack) -> None:
+    """After an attestation changes: a `drafting` or `ready` pack is re-judged by the same test the end of a claim check uses.
+    A signed or exported pack is left alone: the gate (digest_mismatch, claims_blocked) refuses its export, and the owner
+    reopens it."""
+    if pack.status in ("drafting", "ready"):
+        db.flush()
+        pack.status = "ready" if _check.pack_checked(db, tenant_id, pack.id) else "drafting"
+
+
+@router.post("/packs/{pack_id}/claims/{claim_id}/attest", status_code=201)
+def attest_claim(pack_id: uuid.UUID, claim_id: uuid.UUID, body: AttestIn, request: Request, me: Current = Depends(owner),
+                 db: Session = Depends(get_db)):
+    """T-312 (ADR 0002). Owner-only like sign-off (403 `forbidden` for a member; another tenant's pack or claim is 404). The
+    signer says an `unsupported` sentence is true and where the fact comes from. Fails closed: only `unsupported` verdicts,
+    only on the latest draft of a live question, only while the draft text still has the hash the signer saw."""
+    get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
+    _rate(request, me, "attest")
+    if not gate.ATTESTATION_ENABLED:
+        raise AppError(409, "attestation_disabled", "Signer attestation is switched off.")
+    note = attest_note(body.note)
+    pack = _lock_pack(db, me.tenant.id, pack_id)
+    if pack.status in ("signed", "exported"):
+        raise AppError(409, "pack_locked", "This pack is already signed off. Reopen it to change attestations.")
+    claim = get_scoped(db, _Claim, me.tenant.id, claim_id, "claim")
+    draft = db.scalar(scoped(Draft, me.tenant.id).where(Draft.id == claim.draft_id))
+    req = db.scalar(scoped(Requirement, me.tenant.id).where(Requirement.id == draft.requirement_id)) if draft else None
+    if draft is None or req is None or req.pack_id != pack_id:
+        raise AppError(404, "not_found", "That claim doesn't exist.")
+    if req.status != "confirmed" or req.kind != "question":
+        raise AppError(409, "claim_not_attestable", "That question is no longer on the checklist.")
+    if claim.verdict != "unsupported":
+        raise AppError(409, "claim_not_attestable", "Only a claim the check found unsupported can be attested; "
+                       f"this one is '{claim.verdict}'. Fix or remove the sentence.")
+    newest = db.scalar(scoped(Draft, me.tenant.id).where(Draft.requirement_id == req.id).order_by(Draft.version.desc()).limit(1))
+    if newest is None or newest.id != draft.id:
+        raise AppError(409, "draft_not_latest", "A newer version of this answer exists. Check it and attest there.")
+    if (draft.check_sha256 != draft.text_sha256 or draft.text_sha256 != gate.sha(draft.text)
+            or body.draft_text_sha256 != draft.text_sha256):
+        raise AppError(409, "draft_changed", "The answer changed since you looked at it. Reload and review it again.")
+    if db.scalar(select(func.count()).select_from(ClaimAttestation).where(
+            ClaimAttestation.tenant_id == me.tenant.id, ClaimAttestation.claim_id == claim.id, ClaimAttestation.voided_at.is_(None))):
+        raise AppError(409, "already_attested", "This sentence is already attested.")
+    row = ClaimAttestation(tenant_id=me.tenant.id, pack_id=pack_id, claim_id=claim.id, draft_id=draft.id,
+                           text_sha256=draft.text_sha256, claim_span=claim.span, signer_user_id=me.user.id, note=note)
+    db.add(row)
+    _refresh_pack_status(db, me.tenant.id, pack)
+    try:
+        db.commit()
+    except IntegrityError:  # a concurrent attest of the same claim hit the partial unique index
+        db.rollback()
+        raise AppError(409, "already_attested", "This sentence is already attested.")
+    log.info("claim attested", extra={"pack_id": str(pack_id), "claim_id": str(claim.id), "attestation_id": str(row.id),
+                                      "user_id": str(me.user.id)})
+    return {"id": str(row.id), "claim_id": str(claim.id), "note": row.note, "created_at": row.created_at.isoformat(),
+            "pack": pack_out(pack)}
+
+
+def _withdraw(pack_id: uuid.UUID, attestation_id: uuid.UUID, request: Request, me: Current, db: Session) -> dict:
+    get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
+    _rate(request, me, "attest")
+    pack = _lock_pack(db, me.tenant.id, pack_id)
+    row = db.scalar(scoped(ClaimAttestation, me.tenant.id).where(ClaimAttestation.id == attestation_id, ClaimAttestation.pack_id == pack_id)
+                    .with_for_update())
+    if row is None:
+        raise AppError(404, "not_found", "That attestation doesn't exist.")
+    if row.voided_at is not None:
+        raise AppError(409, "already_withdrawn", "That attestation was already withdrawn.")
+    row.voided_at, row.voided_by = datetime.now(timezone.utc), me.user.id
+    _refresh_pack_status(db, me.tenant.id, pack)  # withdrawing is always allowed, also after sign-off: it only blocks more
+    db.commit()
+    log.info("claim attestation withdrawn", extra={"pack_id": str(pack_id), "attestation_id": str(attestation_id),
+                                                   "user_id": str(me.user.id)})
+    return {"id": str(row.id), "voided_at": row.voided_at.isoformat(), "pack": pack_out(pack)}
+
+
+@router.delete("/packs/{pack_id}/attestations/{attestation_id}")
+def withdraw_attestation(pack_id: uuid.UUID, attestation_id: uuid.UUID, request: Request, me: Current = Depends(owner),
+                         db: Session = Depends(get_db)):
+    """Soft void (the row stays for audit). Owner-only. Allowed on a signed pack too: the gate then refuses export
+    (digest_mismatch, claims_blocked) until the owner reopens, fixes and signs again."""
+    return _withdraw(pack_id, attestation_id, request, me, db)
+
+
+@router.post("/packs/{pack_id}/attestations/{attestation_id}/withdraw")
+def withdraw_attestation_post(pack_id: uuid.UUID, attestation_id: uuid.UUID, request: Request, me: Current = Depends(owner),
+                              db: Session = Depends(get_db)):
+    return _withdraw(pack_id, attestation_id, request, me, db)
 
 
 @router.get("/packs/{pack_id}/export")

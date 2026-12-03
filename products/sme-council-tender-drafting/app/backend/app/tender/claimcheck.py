@@ -3296,7 +3296,8 @@ def pack_checked(db: Session, tenant_id, pack_id) -> bool:
     for rid in reqs:
         d = db.scalar(select(Draft).where(Draft.tenant_id == tenant_id, Draft.requirement_id == rid)
                       .order_by(Draft.version.desc()).limit(1))
-        if d is None or d.check_sha256 != d.text_sha256 or d.status != "checked_ok":
+        # T-312: a `blocked` draft may be ready when every blocking claim is attested; the gate below is the judge
+        if d is None or d.check_sha256 != d.text_sha256 or d.status not in (("checked_ok", "blocked") if gate.ATTESTATION_ENABLED else ("checked_ok",)):
             return False
     # T-201 item 5: evidence deleted while the check ran must not leave the pack `ready` (the gate would block it anyway).
     allowed, reasons = export_check(db, tenant_id, pack_id)
