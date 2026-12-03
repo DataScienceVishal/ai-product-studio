@@ -111,7 +111,7 @@ E-2 "an average of 100 employees" (the 91 variant blocks). E-26 "64 call-outs, a
 **Verdict: CHANGES**
 
 ## Summary
-The allowlist (`_min_sub`, claimcheck.py:1019-1044) is the right default, and all 19 re-check-1 rows still block. But the time evidence is too broad. A time word anywhere in the same sentence or cell turns any digit-bound `min` into minutes, even when the word describes something else (the team, the call-out count). There is also a name-shadowing bug that makes the header check read the wrong row. Between them, 25 new wrong claims go from BLOCK on main to EXPORT on the branch. Critical 1 holds, but only by accident (see C2-b). Positives E-2 "an average of 100 employees" and E-26 "64 call-outs, averaging 22 minutes" still export.
+The allowlist (`_min_sub`, claimcheck.py:1019-1044) is the right default, and all 19 re-check-1 rows still block. But the time evidence is too broad. A time word anywhere in the same sentence or cell turns any digit-bound `min` into minutes, even when the word describes something else (the team, the call-out count). There is also a name-shadowing bug that makes the header check read the wrong row. Between them, 21 new wrong claims go from BLOCK on main to EXPORT on the branch (19 from C2-a, 2 from C2-b). Critical 1 holds, but only by accident (see C2-b). Positives E-2 "an average of 100 employees" and E-26 "64 call-outs, averaging 22 minutes" still export.
 
 Tests: `test_tender_claimcheck_t293g.py` 64 passed. `pytest -o addopts="" -q tests/ -k claimcheck -n 4`: 6444 passed, 16 xfailed, 0 failed.
 
