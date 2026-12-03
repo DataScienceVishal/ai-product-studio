@@ -384,26 +384,49 @@ _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[#*\-])")
 # LAST '|' of the passage can be such a block, it must start "- x", "* x", "+ x" or "## x", and the last row counted with it must have MORE
 # cells than the header (a real last cell "- Closed in winter" of a full row, in any row, or of a final row with no closing pipe, stays intact).
 _TRAIL_BLOCK = re.compile(r"\s+(?=(?:[-*+]|#{1,6})\s+[^\W\d_])")
-_TRIM_SEP = re.compile(r"[\s|:\-]*-{3,}[\s|:\-]*")
+_SEP_CELL = re.compile(r":?-+:?")   # any GFM separator cell, one dash is enough
 
 
 def _cells(row: str) -> int:
     return len([c for c in row.split("|") if c.strip()])
 
 
+def _is_sep(piece: str) -> bool:
+    cells = [c.strip() for c in piece.split("|") if c.strip()]
+    return len(cells) >= 2 and all(_SEP_CELL.fullmatch(c) for c in cells)
+
+
 def _trim_trailing_block(passage: str) -> str:
+    """Fail closed (re-check 3): trim only when the last row belongs to a well-formed table, found by walking back from the last row
+    over a contiguous block to ITS OWN nearest separator: header width == separator width, every row in between exactly that wide, the
+    last row without the tail exactly that wide and with the tail wider. Anything else (no separator, ragged, empty cells, prose in
+    the header piece, a narrower or wider separator) leaves the passage alone."""
     last = passage.rfind("|")
     if last < 0:
         return passage
     tail = passage[last + 1:]
-    m = _TRAIL_BLOCK.match(tail)
-    if not m:
+    if not _TRAIL_BLOCK.match(tail):
         return passage
     pieces = _ROW_SPLIT.split(passage[:last + 1])
-    seps = [i for i, pc in enumerate(pieces) if _TRIM_SEP.fullmatch(pc) and "|" in pc]
-    if not seps or seps[-1] == 0 or not pieces[-1].strip():
+    if len(pieces) < 3 or not pieces[-1].strip():
         return passage
-    if _cells(pieces[-1] + tail) <= _cells(pieces[seps[-1]]):   # the separator row's width = the table's; the header piece may carry prose
+    s = len(pieces) - 2
+    while s >= 0 and not _is_sep(pieces[s]):
+        if not pieces[s].strip():
+            return passage
+        s -= 1
+    if s < 1:
+        return passage
+    width = _cells(pieces[s])
+    hdr = _cells(pieces[s - 1])
+    if hdr != width:
+        # prose with pipes in front of the header in the same piece (E-2: "**Version:** 2.1 | ... | Turnover | Band") makes it wider; read it
+        # only when it is the first piece of the passage and prose really precedes it (it does not start with '|') and a full data row proves the width. Else fail closed.
+        if not (hdr > width and s == 1 and not pieces[s - 1].lstrip().startswith("|") and s + 1 < len(pieces) - 1):
+            return passage
+    if any(_cells(pc) != width for pc in pieces[s + 1:-1]):
+        return passage
+    if _cells(pieces[-1]) != width or _cells(pieces[-1] + tail) <= width:
         return passage
     return passage[:last + 1] + "\n" + tail.lstrip()
 
