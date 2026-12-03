@@ -108,3 +108,60 @@ span length before the rules run. If that is not fixed, T-309 should at least no
 2. S2: compute the quote fragments once per helper call.
 3. S3: open a board task for the pre-existing quadratic `_year_ctx`. It does not block T-309, but T-309 should not add a
    second strict `_years` pass on long spans without a guard.
+
+## Re-check 1 (security agent, 2026-12-03, branch at 76734525, fix commit 9ff9431b)
+
+### Verdict: PASS
+
+S1 and S2 are fixed. Two low/info notes below do not block. Probes (not committed) live in the session scratchpad `probes/`
+(`p3.py` = earlier probe 3, `p2.py` = earlier probe 2, `count.py`, `mem_fuzz.py`). They ran with `/tmp/v13/bin/python` (3.13)
+against this branch and a detached worktree of `origin/main` (b20ca196). Product code was not modified.
+
+**S1, same-span companion loop** (6 cited passages of 1700 chars, header and row quotes alternating, figure not in the passages, caches cleared before each run):
+
+| claims | main | T-309 before fix | T-309 now |
+|---|---|---|---|
+| 20 | 191 ms | 948 ms | 188 ms |
+| 60 | 503 ms | 8,892 ms | 542 ms |
+| 150 | 1,048 ms | 54,379 ms | 1,294 ms |
+| 300 | 2,108 ms | n/a | 2,591 ms |
+
+All verdicts are still `unsupported`, so the check still fails closed. Growth is now linear and within about 25% of main. Call counts at 300 claims:
+`_parse_tables` was called 6 times per run (once per distinct passage), and the `_passage_tables` cache had 269,994 hits and 6 misses.
+`_header_companion` is still called O(n^2) times (58,250 calls in the 20+60+150+300 series), because the claims were not grouped
+by span. Each call is now a few substring tests on cached text, so this is not a CPU problem at the 6000-token output cap. The new
+`test_s1_tables_parsed_once_per_passage_not_per_claim` checks the parse count, which fixes the root cause deterministically. I accept it
+in place of a wall-clock budget test.
+
+**S2, quote tokenisation per table** (`_figures_supported`, 6 passages of 1700 chars of small tables): short 0.7 ms (main 0.3), 2 KB
+2.4 ms (main 1.8, before fix 188), 20 KB 21.9 ms (main 38.9, before fix 1,754). Fixed.
+
+**Caches** (`_passage_tables` and `_frags`, both `functools.lru_cache(maxsize=512)`, process-wide):
+- Bounded: yes. Measured with tracemalloc after filling each cache with 2,000 distinct keys. `_passage_tables`: 0.9 MB retained for
+  1700-char passages (the production cap from `live_passages`), and 15.4 MB even for 30 KB passages. `_frags`: **62.4 MB** retained
+  with 512 quotes of about 24 KB each (see L1).
+- Leak between tenants or passages: none found. Both functions are pure functions of the full key string. The cache compares full
+  strings, so a hit can only return what parsing the caller's own text would return. No caller changes the cached `_Tbl` objects or
+  tuples: `found`/`holders` are local lists and `t.header + [...]` makes a new list. The lazy `ntexts`/`nheader` fields are derived
+  only from the table's own cells, so a race between threads is harmless (both threads write the same value). `lru_cache` is thread-safe.
+  The fuzz below compared cached and fresh results: 0 mismatches between `_passage_tables(p)` and a fresh `_parse_tables(p)` (all fields
+  including `ntexts`/`nheader`), and 0 mismatches between `apply_rules` with a warm cache and with a cold cache on the same input.
+- Timing side channel: a cache hit only shows that the same exact passage text was checked recently. Probing that needs the exact
+  text already and a full LLM round trip. Not exploitable.
+
+**Fuzz:** 74,936 random iterations in 90 s (seed 3091). Each one ran `_passage_tables`, `_parse_tables`, `_rows_of_quote`, `_header_companion`,
+`_table_fy_alias`, `_table_fy_label` and `apply_rules` with 1 to 6 claims, using pipes, separators, FY forms, "Year to 31 March", the new
+period qualifiers, NBSP, Arabic-Indic digits, cite markers and dense tables. Result: **0 exceptions**. (The first run's exceptions came
+from a bug in my harness, an empty passage dict, and not from product code.)
+
+**Tests:** `tests/test_tender_claimcheck_t309.py` and `tests/test_tender_claimcheck_t293e.py`: 196 passed (Python 3.13).
+
+### Notes (non-blocking)
+- **L1 (low): `_frags` memory ceiling.** Its keys are model-controlled quotes. The per-response output cap allows about one quote of about
+  24 KB, but across many requests the cache can keep 512 such quotes: about 62 MB per worker process. That is bounded but large. Suggest
+  not caching quotes over about 2 KB, or `maxsize=128`. Can be done as follow-up work.
+- **I1 (info, privacy): cached document text outlives the request.** Up to 512 passages (customer document text) and 512 quotes stay in
+  the worker's memory after the request ends. They also stay after the tenant deletes the document, until they are evicted or the
+  process restarts. Nothing reaches logs or responses, and memory is per process. Note it in the data inventory or retention section of
+  SECURITY.md ("transient in-process caches, bounded, not persisted").
+- S3 (quadratic `_years`) is not re-checked here. It is tracked as T-311.
