@@ -9,13 +9,13 @@ from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
 from .scoped import scoped
-from .tender_models import (Claim, Draft, DocumentPage, EvidenceItem, ExportRecord, Requirement, Signoff,
+from .tender_models import (Claim, ClaimAttestation, Draft, DocumentPage, EvidenceItem, ExportRecord, Requirement, Signoff,
                             SourceDocument, TenderPack)
 
 # export key -> (model, columns left out). Original file bytes are never stored, so there are none to export.
 _TABLES = {"packs": TenderPack, "source_documents": SourceDocument, "document_pages": DocumentPage,
            "requirements": Requirement, "evidence_items": EvidenceItem, "drafts": Draft, "claims": Claim,
-           "signoffs": Signoff, "export_records": ExportRecord}
+           "signoffs": Signoff, "claim_attestations": ClaimAttestation, "export_records": ExportRecord}
 _SKIP = {"tsv"}  # generated search column
 
 

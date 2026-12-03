@@ -1,14 +1,29 @@
 """The export gate (DESIGN 4.5): a pure function, no database and no AI, so it can be tested exhaustively (A6b).
 
 `export_allowed` takes plain values (the dataclasses below; `load_gate_inputs` in claimcheck_store builds them from
-rows) and returns (allowed, reasons). Each reason is "code: message". There is no override: a block is fixed by editing
-or removing the text, or by re-checking.
+rows) and returns (allowed, reasons). Each reason is "code: message". There is no general override: a block is fixed by
+editing or removing the text, or by re-checking.
+
+2026-12-03 T-312 (ADR 0002): one narrow exception. A claim whose verdict is `unsupported` does not block when a named owner
+attested it (GateClaim.attested, set by the loader only for a non-voided attestation on the current text hash of the latest
+draft) and ATTESTATION_ENABLED is on. `contradicted`, `unchecked` and any unknown verdict still block, attested or not, and
+so do bad_citation, evidence_removed, over_limit, not_checked and missing_draft. Attestations are part of the sign-off digest.
 """
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import dataclass, field
 from typing import Iterable, Sequence
+
+def _env_flag(name: str, default: bool) -> bool:
+    v = os.environ.get(name)
+    return default if v is None else v.strip().lower() not in ("0", "false", "no", "off", "")
+
+
+# T-312 kill switch (ADR 0002): False makes the gate, the digest, the loader and the routes ignore every attestation.
+# Read at call time as gate.ATTESTATION_ENABLED, so tests and an operator restart with ATTESTATION_ENABLED=false both work.
+ATTESTATION_ENABLED: bool = _env_flag("ATTESTATION_ENABLED", True)
 
 STATEMENT_VERSION = "v1"
 # Fixed in code (DESIGN 4.5): the sign-off stores the version, and a change of text means a new version.
@@ -59,6 +74,9 @@ class GateClaim:
     verdict: str
     cited_ids: Sequence[int] = field(default_factory=tuple)
     decided_by: str = ""   # T-291: `opinion` counts only when a rule decided it
+    attested: bool = False  # T-312: set only by the loader, for a live attestation on the current text of the latest draft
+    claim_id: str = ""
+    attestation_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -79,14 +97,24 @@ def latest_drafts(drafts: Iterable[GateDraft]) -> dict[str, GateDraft]:
     return out
 
 
-def drafts_digest(requirements: Iterable[GateReq], drafts: Iterable[GateDraft]) -> str:
+def counts_as_attested(c: GateClaim) -> bool:
+    """The one place that decides an attestation counts: unsupported only, flag on."""
+    return bool(ATTESTATION_ENABLED and c.attested and c.verdict == "unsupported")
+
+
+def drafts_digest(requirements: Iterable[GateReq], drafts: Iterable[GateDraft], claims: Iterable[GateClaim] = ()) -> str:
     """What a sign-off covers: every confirmed requirement (so an added or removed one changes it, and so does a changed
-    word limit) and the text hash of each question's latest draft."""
+    word limit) and the text hash of each question's latest draft. T-312: also every attestation that counts (claim,
+    attestation row and draft), so attesting or withdrawing after sign-off changes it. With no attestations the value is
+    exactly the pre-T-312 one, so existing sign-offs stay valid."""
     latest = latest_drafts(drafts)
     parts = []
     for r in sorted((r for r in requirements if r.status == "confirmed"), key=lambda r: r.id):
         d = latest.get(r.id)
         parts.append(f"{r.id}|{r.kind}|{r.word_limit or ''}|{(d.text_sha256 + ':' + str(d.version)) if d else ''}")
+    live_drafts = {d.id for d in latest.values()}
+    for c in sorted((c for c in claims if counts_as_attested(c) and c.draft_id in live_drafts), key=lambda c: (c.draft_id, c.claim_id, c.attestation_id)):
+        parts.append(f"ATTEST|{c.draft_id}|{c.claim_id}|{c.attestation_id}")
     return sha("\n".join(parts))
 
 
@@ -115,7 +143,8 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
         if d.check_sha256 is None or d.check_sha256 != d.text_sha256 or d.text_sha256 != sha(d.text):
             reasons.append(f"not_checked: the latest answer to question {r.id} has no claim check for its current text")
         mine = by_draft.get(d.id, [])
-        bad = [c for c in mine if not (c.verdict == "supported" or (c.verdict == "opinion" and c.decided_by == "rule"))]  # opinion (T-291, rule-set, shown to the signer) does not block; unsupported, contradicted, unchecked or anything unknown
+        bad = [c for c in mine if not (c.verdict == "supported" or (c.verdict == "opinion" and c.decided_by == "rule")
+                                       or counts_as_attested(c))]  # T-312 attested unsupported; opinion (T-291, rule-set, shown to the signer) does not block; unsupported, contradicted, unchecked or anything unknown
         if bad:
             reasons.append(f"claims_blocked: {len(bad)} claim(s) in question {r.id} are not supported by evidence")
         cited = _cite.mentioned_ids(d.text) | {int(n) for c in mine for n in c.cited_ids}
@@ -133,7 +162,7 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
     else:
         if signoff.statement_version != statement_version:
             reasons.append("statement_changed: the responsibility statement changed since sign-off; sign off again")
-        if signoff.drafts_digest != drafts_digest(requirements, drafts):
+        if signoff.drafts_digest != drafts_digest(requirements, drafts, claims):
             reasons.append("digest_mismatch: the answers or the checklist changed since sign-off; sign off again")
     return (not reasons, reasons)
 

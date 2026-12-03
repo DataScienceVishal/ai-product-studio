@@ -8,7 +8,7 @@ from app.errors import AppError
 from app.models import Tenant
 from app.scoped import get_scoped, scoped
 from app.tender_export import tender_export
-from app.tender_models import (AICache, AITask, Claim, DocumentPage, Draft, EvidenceCounter, EvidenceItem,
+from app.tender_models import (AICache, AITask, Claim, ClaimAttestation, DocumentPage, Draft, EvidenceCounter, EvidenceItem,
                                ExportRecord, Requirement, Signoff, SourceDocument, TenderPack)
 
 from .conftest import sign_up
@@ -36,11 +36,13 @@ def _chain(db, tenant_id, tag="x"):
     db.add_all([claim, signoff]); db.flush()
     export = ExportRecord(tenant_id=tenant_id, pack_id=pack.id, signoff_id=signoff.id, docx_sha256="2" * 64)
     task = AITask(tenant_id=tenant_id, pack_id=pack.id, kind="extract")
-    db.add_all([export, task, EvidenceCounter(tenant_id=tenant_id, next_no=2),
+    att = ClaimAttestation(tenant_id=tenant_id, pack_id=pack.id, claim_id=claim.id, draft_id=draft.id, text_sha256="0" * 64,
+                           claim_span="draft", note="Payroll export Nov 2026")
+    db.add_all([export, task, att, EvidenceCounter(tenant_id=tenant_id, next_no=2),
                 AICache(tenant_id=tenant_id, key=tag * 64, output_json={"a": 1})])
     db.commit()
     return dict(pack=pack, doc=doc, page=page, req=req, ev=ev, draft=draft, claim=claim, signoff=signoff,
-                export=export, task=task)
+                export=export, task=task, att=att)
 
 
 @pytest.fixture
@@ -76,6 +78,8 @@ def test_every_new_object_is_404_for_another_tenant(two):
     lambda t, r: Signoff(tenant_id=t, pack_id=r["pack"].id, reviewer_name="R", statement_version="1",
                          drafts_digest="1" * 64),
     lambda t, r: ExportRecord(tenant_id=t, pack_id=r["pack"].id, signoff_id=r["signoff"].id, docx_sha256="2" * 64),
+    lambda t, r: ClaimAttestation(tenant_id=t, pack_id=r["pack"].id, claim_id=r["claim"].id, draft_id=r["draft"].id,
+                                  text_sha256="0" * 64, claim_span="s", note="Payroll export Nov 2026"),
     lambda t, r: AITask(tenant_id=t, pack_id=r["pack"].id, kind="draft"),
     lambda t, r: SourceDocument(tenant_id=t, kind="tender", pack_id=r["pack"].id, filename="f", sha256="9" * 64,
                                 mime="m", page_mode="pdf_page", size_bytes=1),
@@ -164,7 +168,7 @@ def test_account_export_covers_the_new_tables_and_only_own_rows(two, new_client)
     db, a, b, rows_a, rows_b = two
     data = tender_export(db, b.id)
     assert set(data) == {"packs", "source_documents", "document_pages", "requirements", "evidence_items", "drafts",
-                         "claims", "signoffs", "export_records"}
+                         "claims", "signoffs", "claim_attestations", "export_records"}
     assert all(len(v) == 1 for v in data.values())
     assert {r["tenant_id"] for v in data.values() for r in v} == {str(b.id)}
     assert "tsv" not in data["evidence_items"][0]
