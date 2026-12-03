@@ -51,3 +51,16 @@ def test_range_claim_is_not_signed():
     # "12-30" is a range, so the hyphen is not a sign and a signed cell does not back it
     m = list(cc._NUM.finditer("12-30 staff"))[1]
     assert not cc._bare_cell(m, "| Staff | | -30 |")
+
+
+@pytest.mark.parametrize("cell", ["-30", "−30", "–30", "- 30", "— 30", "+30", "30-"])
+def test_signed_cell_in_quote_with_ref_blocks_end_to_end(cell):
+    # the r8 65-66 shape: the quote is the whole table, so the figure test sees the digits 30 and ignored the sign
+    t = f"| Contract | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | {cell} |"
+    for claim in ("Eastvale employs 30 staff [E-2].", "Eastvale (REF-0042) employs 30 staff [E-2]."):
+        assert not cc.figures_supported(claim, t, t, [t])
+
+
+def test_plain_cell_whole_table_quote_exports():
+    t = "| Contract | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |"
+    assert cc.figures_supported("Eastvale employs 30 staff [E-2].", t, t, [t])

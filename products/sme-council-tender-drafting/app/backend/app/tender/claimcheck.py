@@ -492,12 +492,28 @@ def quote_cell_row(quote: str, passages: list[str]) -> str | None:
     return rows[0] if len(rows) == 1 else None   # two rows match: ambiguous, no row is the evidence
 
 
+def _signed_cells_only(span: str, source: str) -> bool:
+    """T-302: an unsigned plain figure of the claim ("employs 30 staff") that the source holds only as signed whole table cells
+    ("| -30 |", "| \u2013 30 |", "| +30 |", "| 30- |"). The figure tests read digits and ignore the sign, so a signed cell backed the
+    unsigned claim; fail closed. A figure that also occurs unsigned anywhere in the source, or that the claim signs itself
+    ("Week -6", "minus 30"), is left to the other tests."""
+    for m in _NUM.finditer(strip_marks(span)):
+        if m.group(1) or _claim_signed(m):
+            continue
+        same = [x for x in _NUM.finditer(source) if x.group(2) == m.group(2) and x.group(3) == m.group(3) and not x.group(1)]
+        if same and all(_signed_cell(source, x) for x in same):
+            return True
+    return False
+
+
 def figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
     """`_figures_supported` plus the T-257 direction test: a figure the claim says rose where the source says it fell.
     The direction test only ever ADDS flags (it runs after `_figures_supported` passes and can only return False): it can never
     remove a flag the figure test raised, so it cannot make a claim pass (review S21)."""
     if not _figures_supported(span, quote, evidence, passages):
         return False
+    if _signed_cells_only(span, " | ".join([quote, evidence, *(passages or [])])):
+        return False   # T-302
     pool = passages if passages is not None else [evidence]
     if (_COVER_RX.search(span) or _COVER_KW.search(span)) and _cover_conflict(span, quote, quote_scope(quote, pool) or evidence):
         return False
