@@ -991,3 +991,6 @@ Re-check 3 CHANGES (separator binding). Decided: one more fail-closed attempt (t
 ## 2026-12-03T08:35Z run e82b: T-293w measured, freeze not taken
 - Fresh blind sealed set T-293w (qa author, validator blind 30/30 PASS) measured live with v2: catch 15/15 (on seeded span 15/15), honest false-block 8/15, cost $0.045 (T8 sealed_m3 now $0.346 of $0.45, ~$0.104 left). Bar for the freeze is <= 3/15, so T-229 freeze and scored rerun stay waiting (rule set at desk a42d; reversible).
 - Four fresh sets in a row (11, 8, 7, 8 of 15) show closed allowlists of opinion/gap shapes do not generalise to new wording. Decided: stop adding shapes one probe at a time; qa evaluates a structural deny-test route (no-fact-trigger sentences become non-blocking signer-tick opinion) by offline replay across all recorded live sets before any build. T-293w is now spent for tuning.
+
+## 2026-12-03T09:10Z run e82b: adopt variant B (T-308), not variant A
+qa's deny-test-only variant A leaked invented disguised facts (fail-open); variant B (closed stance lead-in + deny list) leaked 0 after builder hardening, 0 block flips on all recorded sets. Adopted as T-308 pending reviewer + security PASS; opinion cap raised from 25% to max(3, 50%) of sentences so an all-opinion intro can pass (reversible). Figure/FY causes filed as T-309.
