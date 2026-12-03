@@ -839,7 +839,8 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
             continue
         key = _fig_key(s, m)
         if not any(k == key and (not (sl or sr) or (cr & sr) or (cl & sl) or (cr & sl if not slc else False) or (cl & sr if not clc else False))
-                   for m2, k, (sl, sr, slc) in scope_figs):
+                   for m2, k, (sl, sr, slc) in scope_figs
+                   if not (_signed_cell(sc, m2) and not _claim_signed(m))):   # T-302: a signed cell does not back an unsigned figure
             return False
     return True
 
@@ -869,7 +870,7 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
         a = max(c for c in cuts if c <= pos)
         b = min((c for c in cuts if c > pos), default=len(src))
         return {_fy_key(m) for m in _FY_TOKEN.finditer(src, a, b) if _fy_ok(m)}
-    cand = [(_fig_key(src, m2), _near_words(src, m2, label=True), m2.start()) for m2 in _NUM.finditer(src)
+    cand = [(_fig_key(src, m2), _near_words(src, m2, label=True), m2.start(), _signed_cell(src, m2)) for m2 in _NUM.finditer(src)
             if not any(a <= m2.start() < b for a, b in fy)]
     drop = lambda ws: {w for w in ws if w not in _STOP_STEMS}  # noqa: E731
     skipped_ref = weak = False
@@ -893,7 +894,7 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
         if not cr:
             continue
         key = _fig_key(s, m)
-        same = [(sl, sr, slc, pos) for k, (sl, sr, slc), pos in cand if k == key]
+        same = [(sl, sr, slc, pos) for k, (sl, sr, slc), pos, sgn in cand if k == key and not (sgn and not _claim_signed(m))]
         if not same:
             continue   # the figure is not in the source as a count (handled elsewhere)
         ok = [(cr & drop(sr)) or (not slc and cr & drop(sl)) for sl, sr, slc, pos in same
@@ -1151,6 +1152,22 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str], raw: str) -> bool:
     return ok
 
 
+_SIGN = r"[-\u2212\u2013\u2014+]"
+
+
+def _claim_signed(m: re.Match) -> bool:
+    """T-302: the claim figure of `m` carries its own sign ("Week -6", "(-30)", "minus 30"). A sign counts only after the start, a
+    space or "(", so "12-30" (a range) and "Week-6" are unsigned."""
+    return re.search(rf"(?:^|[\s(])(?:{_SIGN}|minus)\s*$", m.string[:m.start()], re.I) is not None
+
+
+def _signed_cell(text: str, m: re.Match) -> bool:
+    """T-302: the figure of `m` is a whole table cell of `text` with a sign before or after it ("| -30 |", "| \u2013 30 |", "| 30- |", "| +30 |")."""
+    a, b = text[:m.start()], text[m.end():]
+    return re.search(rf"(?:^|\|)\s*{_SIGN}\s*$", a) is not None and re.match(r"\s*%?\s*(?:\||$)", b) is not None \
+        or re.search(r"(?:^|\|)\s*$", a) is not None and re.match(rf"\s*%?\s*{_SIGN}\s*(?:\||$)", b) is not None
+
+
 def _bare_cell(m: re.Match, scope: str) -> bool:
     """A number or percentage that is a whole table cell of the scope ("-6 | Contract kick-off ...": a table row is cut at "| |", so
     its first cell has no leading pipe; "... | 30 / 32 | 94% | 2 years"), or a figure of an n / m or n of m count cell ("| 78 / 78 |"):
@@ -1160,7 +1177,13 @@ def _bare_cell(m: re.Match, scope: str) -> bool:
         return False
     d = re.escape(m.group(2))
     pct = r"\s*%" if m.group(3) else ""
-    if re.search(rf"(?:^|\|)\s*[-\u2212\u2013]?\s*{d}{pct}\s*(?=\||$)", scope):
+    # T-302: a signed cell ("-30", "\u2013 30", "+30", "30-") is not the unsigned figure 30 (fail closed); it matches only a claim figure that
+    # itself carries a sign ("Week -6", "minus 30").
+    sg = _SIGN
+    claim_signed = _claim_signed(m)
+    sign = rf"(?:{sg}\s*)?" if claim_signed else ""
+    tsign = rf"(?:\s*{sg})?" if claim_signed else ""
+    if re.search(rf"(?:^|\|)\s*{sign}{d}{pct}{tsign}\s*(?=\||$)", scope):
         return True
     return not pct and re.search(rf"(?:^|\|)\s*(?:{d}\s*(?:/|of|out\s+of)\s*\d+|\d+\s*(?:/|of|out\s+of)\s*{d})\s*(?=\||$)", scope) is not None
 
