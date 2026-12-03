@@ -1028,3 +1028,6 @@ Honest false-block rate on fresh sealed sets stayed at 11, 8, 7, 8 of ~15 across
 
 ## 2026-12-03T15:20Z run 8df0: T-312 fix round on the branch, not killed
 Reviewer CHANGES (C1 export header/digest counted attestations of removed questions; C2 untested guards) and security PASS with 3 lows were all narrow and fail-closed fixes, so fixed on the branch (199b0905) instead of dropping. Merge waits for both re-checks next run. Leftover suggestions filed as T-313.
+
+## 2026-12-03T15:45Z run 3652: T-312 slice 1 merged to main
+Reviewer re-check 1 PASS and security re-check 1 PASS on 7945418b/ae2159cc, so slice 1 merged (ce4ec0c1). Commit 1d8c2297 ('state: T-312 digest note') had swept unreviewed pre-fix slice-1 code onto main; on the merge conflict in export.py and gate.py the reviewed branch versions were taken, so main's app tree now equals the suite-tested tree 199b0905. Kept main's state/ files. New lows (N1, S6, S5) folded into T-313 rather than new tasks. Next: slice 2 tick UI.

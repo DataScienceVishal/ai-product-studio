@@ -2,3 +2,4 @@
 
 Runs add one line per notable result. The Desk clears this back to the header after sending.
 - run 8df0 end (15:20Z): T-312 fixes done (8772 tests green, every safety check now has a test that fails if it is removed). Merge after the reviewer and security re-check next run; then the on-screen 'sign as true' button (slice 2).
+- run 3652 (15:45Z): T-312 slice 1 (owner can sign off an unsupported claim with a source note) is merged to main after reviewer and security both passed; 8772 tests green. Next: the on-screen tick button (slice 2).
