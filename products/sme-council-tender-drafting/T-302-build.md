@@ -24,3 +24,14 @@ With `claimcheck.py` reverted to the base: 25 failed, 8 passed (the signed-cell 
 **T-293d attack scripts** (`reviews/T-293d-attack*.py`, offline, run against origin/main a644304d and this branch): r0 to r10 identical on every INV and HON row,
 **0 invented-claim flips to export**. 9 rows flip from export to block, all NOREF controls of the signed-cell rows (r8 166-169, r9 42, 53, 54, 59, 60): the hole closed.
 Note: on main the REF-code variants (r8 65-68) blocked only by accident, via the weak-bare-cell path; the new guard keeps them blocked on purpose.
+
+## Review fix (C1): spaced dash is punctuation
+
+`_claim_signed` now needs a symbol sign that touches the digits (`-30`, `(-30)`, `Week −30`); `minus 30` still counts. `12 - 30`, `12 – 30`, `Eastvale — 30 staff` and `of - 30` are unsigned, so a signed cell no longer backs them.
+Cell side unchanged (a spaced cell sign still marks the cell signed); any signed cell never backs an unsigned claim figure.
+Tests: +41 in `tests/test_tender_claimcheck_t302.py` (now 82). With `claimcheck.py` reverted: 17 failed, 65 passed. With the fix: 82 passed.
+Probe `reviews/T-302-probe.py` (116 rows, main f2e5eb7c vs branch): 0 invented rows export on the branch and block on main; 58 invented rows now blocked (gains, includes all 24 spaced-dash rows); 4 honest over-blocks.
+Attack scripts r0-r10: 0 block-to-export flips (r8 4, r9 5 export-to-block NOREF controls).
+Accepted over-blocks (fail closed, documented, not fixed): `30+` / `over 30` against `| 30+ |`, `rose by 30` against `| +30 |`, `fell by 30` against `| -30 |`.
+Opening them (trailing + as "at least", change words matching signs) needs claim-wording logic and risks letting signed cells back unsigned figures; left for a follow-up.
+Still exporting on main and branch (out of scope, reviewer S2/S3): `±30` and `(30)` cells, `-£30` / `£-30` cells vs an unsigned figure.
