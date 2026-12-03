@@ -1172,9 +1172,10 @@ _SIGN = r"[-\u2212\u2013\u2014+]"
 
 
 def _claim_signed(m: re.Match) -> bool:
-    """T-302: the claim figure of `m` carries its own sign ("Week -6", "(-30)", "minus 30"). A sign counts only after the start, a
-    space or "(", so "12-30" (a range) and "Week-6" are unsigned."""
-    return re.search(rf"(?:^|[\s(])(?:{_SIGN}|minus)\s*$", m.string[:m.start()], re.I) is not None
+    """T-302: the claim figure of `m` carries its own sign ("Week -6", "(-30)", "minus 30"). A symbol sign counts only when it touches the digits and follows the start, a
+    space or "(": "12-30", "12 - 30" and "Eastvale \u2014 30 staff" are unsigned; "minus 30" counts."""
+    pre = m.string[:m.start()]
+    return re.search(rf"(?:^|[\s(]){_SIGN}$", pre) is not None or re.search(r"(?:^|[\s(])minus\s+$", pre, re.I) is not None
 
 
 def _signed_cell(text: str, m: re.Match) -> bool:

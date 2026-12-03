@@ -64,3 +64,38 @@ def test_signed_cell_in_quote_with_ref_blocks_end_to_end(cell):
 def test_plain_cell_whole_table_quote_exports():
     t = "| Contract | Ref | Vehicles | Staff |\n| --- | --- | --- | --- |\n| Eastvale | REF-0042 | 12 | 30 |"
     assert cc.figures_supported("Eastvale employs 30 staff [E-2].", t, t, [t])
+
+
+# --- reviewer C1: a spaced dash in prose is punctuation, not a sign ---
+_SPACED_CLAIMS = [
+    "Eastvale — 30 staff — is our largest site [E-1].",
+    "Eastvale employs 12 – 30 staff [E-1].",
+    "Eastvale employs 12 - 30 staff [E-1].",
+    "Eastvale has a team of - 30 staff [E-1].",
+]
+
+
+@pytest.mark.parametrize("claim", _SPACED_CLAIMS)
+@pytest.mark.parametrize("cell", ["-30", "– 30", "−30", "—30", "+30", "30-", "30 –"])
+def test_spaced_dash_claim_does_not_match_signed_cell(claim, cell):
+    ev = _table(cell)
+    assert not cc.figures_supported(claim, "Eastvale", ev, [ev])
+
+
+@pytest.mark.parametrize("claim", _SPACED_CLAIMS)
+def test_spaced_dash_claim_matches_plain_cell(claim):
+    ev = "| Contract | Vehicles | Staff | | Eastvale | 12 | 30 |"
+    assert cc.figures_supported(claim, "Eastvale", ev, [ev])
+
+
+@pytest.mark.parametrize("claim", ["Week -30 tasks", "Week −30 tasks", "Week –30 tasks", "Tasks (-30) due", "Week minus 30 tasks"])
+def test_touching_sign_claim_still_matches_signed_cell(claim):
+    m = next(x for x in cc._NUM.finditer(claim) if x.group(0) == "30")
+    assert cc._claim_signed(m)
+    assert cc._bare_cell(m, "| -30 | Kick-off |")
+
+
+@pytest.mark.parametrize("claim", ["Eastvale - 30 staff", "12 - 30 staff", "12-30 staff", "of — 30 staff"])
+def test_spaced_or_range_not_signed(claim):
+    m = next(x for x in cc._NUM.finditer(claim) if x.group(0) == "30")
+    assert not cc._claim_signed(m)
