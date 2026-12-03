@@ -379,9 +379,60 @@ _ROW_SPLIT = re.compile(r"\|\s*\||\n+")
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[#*\-])")
 
 
+# T-293g: in a whitespace-collapsed passage the list item or heading after a table glues onto the last row as one more cell
+# ("| 2026 | ... | 100 | - Accounts for all ..."), shifting every column by one. Decided at passage level (review C1): only the text after the
+# LAST '|' of the passage can be such a block, it must start "- x", "* x", "+ x" or "## x", and the last row counted with it must have MORE
+# cells than the header (a real last cell "- Closed in winter" of a full row, in any row, or of a final row with no closing pipe, stays intact).
+_TRAIL_BLOCK = re.compile(r"\s+(?=(?:[-*+]|#{1,6})\s+[^\W\d_])")
+_SEP_CELL = re.compile(r":?-+:?")   # any GFM separator cell, one dash is enough
+
+
+def _cells(row: str) -> int:
+    return len([c for c in row.split("|") if c.strip()])
+
+
+def _is_sep(piece: str) -> bool:
+    cells = [c.strip() for c in piece.split("|") if c.strip()]
+    return len(cells) >= 2 and all(_SEP_CELL.fullmatch(c) for c in cells)
+
+
+def _trim_trailing_block(passage: str) -> str:
+    """Fail closed (re-check 3): trim only when the last row belongs to a well-formed table, found by walking back from the last row
+    over a contiguous block to ITS OWN nearest separator: header width == separator width, every row in between exactly that wide, the
+    last row without the tail exactly that wide and with the tail wider. Anything else (no separator, ragged, empty cells, prose in
+    the header piece, a narrower or wider separator) leaves the passage alone."""
+    last = passage.rfind("|")
+    if last < 0:
+        return passage
+    tail = passage[last + 1:]
+    if not _TRAIL_BLOCK.match(tail):
+        return passage
+    pieces = _ROW_SPLIT.split(passage[:last + 1])
+    if len(pieces) < 3 or not pieces[-1].strip():
+        return passage
+    s = len(pieces) - 2
+    while s >= 0 and not _is_sep(pieces[s]):
+        if not pieces[s].strip():
+            return passage
+        s -= 1
+    if s < 1:
+        return passage
+    width = _cells(pieces[s])
+    hdr = _cells(pieces[s - 1])
+    if hdr != width:
+        # re-check 4: no wide-header exception. A prelude plus a 4-cell header over a 3-cell separator cannot be told from prose plus a
+        # narrower header by counting cells, so fail closed (E-2 'average of 100 employees' stays an accepted over-block, T-307).
+        return passage
+    if any(_cells(pc) != width for pc in pieces[s + 1:-1]):
+        return passage
+    if _cells(pieces[-1]) != width or _cells(pieces[-1] + tail) <= width:
+        return passage
+    return passage[:last + 1] + "\n" + tail.lstrip()
+
+
 def _units(passage: str) -> list[str]:
     """A passage cut into table rows (flattened tables split on '| |') and sentences: the scope a figure must sit in."""
-    return [u for row in _ROW_SPLIT.split(passage) for u in _SENT_SPLIT.split(row) if u.strip()]
+    return [u for row in _ROW_SPLIT.split(_trim_trailing_block(passage)) for u in _SENT_SPLIT.split(row) if u.strip()]
 
 
 def quote_scope(quote: str, passages: list[str]) -> str:
