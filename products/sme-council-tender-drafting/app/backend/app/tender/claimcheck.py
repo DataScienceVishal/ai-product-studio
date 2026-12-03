@@ -1005,8 +1005,9 @@ def _table_fy_alias(span: str, quote: str, pool: list[str]) -> str:
     if len(holders) != 1:
         return span
     t, rows = holders[0]
-    if not _FY_HDR.fullmatch(t.header[0]) or sum(1 for r in t.rows if r[0] == year) != 1 \
-            or any(t.rows[k][0] != year for k in rows):
+    keyed = re.compile(r"(?:^|\|)\s*" + year + r"\s*(?=\|)")
+    if not _FY_HDR.fullmatch(t.header[0]) or any(t.rows[k][0] != year for k in rows) \
+            or sum(len(keyed.findall(_trim_trailing_block(p))) for p in pool) != 1:   # the key is unique in ALL passage text (a last row the parser dropped counts)
         return span
     return _FY_PHRASE.sub(f"in {year}", strip_marks(span), count=1)
 
