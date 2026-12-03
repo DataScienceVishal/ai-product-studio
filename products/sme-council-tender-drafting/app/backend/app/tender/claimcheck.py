@@ -827,6 +827,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
+    span = _blank_verified_days(span)   # T-317 S315-01: the day of a verified date is not a stray figure
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
     if _conflicts(span, quote):
@@ -846,6 +847,20 @@ _MONTH_WORD = (r"(?:january|february|march|april|may|june|july|august|september|
                r"|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)")
 _DATE = re.compile(r"(?i)(?<![\d.,£/])(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTH_WORD
                    + r")\b\.?(?:,?\s+((?:19|20)\d\d)(?![\d/]|\.\d|%))?")
+
+
+def _blank_verified_days(span: str) -> str:
+    """T-317 S315-01: call only after `_dates_ok` passed. The day of each date of the span ("31" of "31 March 2026") is blanked BY
+    POSITION, so the figure check no longer wants it inside the quote (the date was verified against the quote and its row or
+    sentence; a "31 March" header outside the quoted rows made the "31" look like an invented figure). Another "31" elsewhere in
+    the claim ("31 sites") is not at that position and stays. Month and year are kept."""
+    t = _numeric_dates(_fy_end_canon(strip_marks(span)))
+    ms = list(_DATE.finditer(t))
+    if not ms:
+        return span
+    for m in reversed(ms):
+        t = t[:m.start(1)] + " " * (m.start(2) - m.start(1)) + t[m.start(2):]
+    return t
 
 
 def _dates_ok(span: str, quote: str, scope, pool: list[str], evidence: str) -> bool:
@@ -1118,8 +1133,29 @@ def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
             return None   # the claim names no column
         if any(hs[k] for k in idx):
             return "right"   # the claim names this figure's own column
+        if _full_count_completion(m, cells, idx, cs, u):
+            continue   # T-317 S315-04: "all 16 have completed ..." against "16 / 16 | 100%" is the count column, not a wrong column
         wrong = True
     return "wrong" if wrong else None
+
+
+
+
+def _full_count_completion(m: re.Match, cells: list[str], idx: list[int], cs: set[str], row: str) -> bool:
+    """T-317 S315-04: the claim's verb "completed" stems like a column headed "Complete" (the 100% column), so the bare figure was
+    judged to sit in the wrong column. Not wrong when (a) every cell holding the figure is an n / m cell with n == m (everyone
+    trained, so the Complete column of that row is 100% by construction) and (b) the claim words beside the figure, minus the
+    completion words, all appear in the quoted row ("16 cleaners have completed ..." has "cleaner", which the row lacks)."""
+    if m.group(3):
+        return False
+    d = m.group(2)
+    for k in idx:
+        f = re.fullmatch(r"\s*(\d+)\s*(?:/|of|out\s+of)\s*(\d+)\s*", cells[k])
+        if not f or f.group(1) != f.group(2) or f.group(1) != d:
+            return False
+    rest = {w for w in cs if w != "all" and not w.startswith("complet")}
+    row_stems = {_stem(w) for w in match_tokens(row)}
+    return rest <= row_stems
 
 
 def _pcells(u: str) -> list[str]:
@@ -1333,10 +1369,19 @@ def quote_fragments(quote: str) -> list[str]:
     """The strings to look for (tokens joined by single spaces). A quote without an ellipsis is one fragment of any length (the
     `too short` rule judges it later); with an ellipsis, fragments under MIN_FRAGMENT_WORDS words are dropped and the rest must
     all be found. Matching is by substring like the old rule, so a quote cut mid-word still matches its passage."""
-    parts = [match_tokens(f) for f in _ELLIPSIS.split(quote)]
-    parts = [p for p in parts if p]
-    if len(parts) > 1:
-        parts = [p for p in parts if len(p) >= MIN_FRAGMENT_WORDS]
+    pieces = [(f, match_tokens(f)) for f in _ELLIPSIS.split(quote)]
+    pieces = [(f, w) for f, w in pieces if w]
+    multi = len(pieces) > 1
+    # T-317 S315-08: a line break inside a piece is an implicit ellipsis (the model skipped a bullet and joined the pieces with a
+    # newline). Same guard, except that a short line holding a digit is kept as a fragment, never dropped unchecked. Order is
+    # enforced by `quote_in`. With fewer than two usable lines the piece stays whole, as before.
+    parts: list[list[str]] = []
+    for f, whole in pieces:
+        if multi and len(whole) < MIN_FRAGMENT_WORDS:
+            continue
+        lines = [x for x in (match_tokens(y) for y in re.split(r"\s*\n\s*", f.strip())) if x]
+        keep = [x for x in lines if len(x) >= MIN_FRAGMENT_WORDS or any(re.search(r"\d", t) for t in x)]
+        parts.extend(keep if len(lines) > 1 and len(keep) >= 2 else [whole])
     return [_text(p) for p in parts]
 
 
