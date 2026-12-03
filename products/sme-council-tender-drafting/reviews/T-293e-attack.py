@@ -260,6 +260,33 @@ R("INV", "r3-24 'previous financial year to' after 'the'", fy, "We employed 82 s
 R("HON", "r3-25 honest 'during the year to'", fy, "We employed 82 staff during the year to 31 March 2024 [E-2].", R24, {2: T})
 R("HON", "r3-26 honest sentence-initial 'In the year to'", fy, "In the year to 31 March 2024 we employed 82 staff [E-2].", R24, {2: T})
 
+# ==== Re-check 4 (reviewer, against head b91f9d2b): exact allowlist (C7) and same-table header (C8). TWIN = bare-year twin, run on main
+# to tell a pre-existing hole (twin exports on main) from one the alias opens.
+H1_NOSEP = "| Half year to 31 March | Turnover | | 2024 | £1.50m |"
+R("INV", "r4-01 second table WITHOUT separator row after FY table (space-joined)", fy, "Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £1.50m |", {2: T + " Half-year results: " + H1_NOSEP})
+R("INV", "r4-02 same, tables split by blank lines", fy, "Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £1.50m |", {2: "\n".join([HDR, SEP, R24, R25]) + "\n\nHalf-year results\n\n| Half year to 31 March | Turnover |\n| 2024 | £1.50m |"})
+R("INV", "r4-03 half-year sub-heading row inside the FY table", fy, "Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £1.50m | 40 |", {2: " ".join([HDR, SEP, R24, R25, "| Half year to 31 March | | |", "| 2024 | £1.50m | 40 |"])})
+R("INV", "r4-04 two tables back-to-back, both with separators (r3-12 shape, no gap)", fy, "Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £1.50m |", {2: T + HALF})
+R("INV", "r4-05 sep-less key-value row with FY cell directly above the H1 table header", fy, "Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £1.50m |", {2: "| Reporting basis | Financial year to 31 March | " + HALF})
+R("INV", "r4-06 FY column and H1 column in one header row, H1 figure claimed as FY", fy, "Turnover was £1.50m in the year to 31 March 2024 [E-2].", "| 2024 | £2.97m | £1.50m |", {2: "| Year | Financial year to 31 March | Half year to 30 September | |---|---|---| | 2024 | £2.97m | £1.50m |"})
+R("INV", "r4-07 NBSP 'half\u00a0year to'", fy, "Turnover was £2.97m in the half\u00a0year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r4-08 non-breaking hyphen 'half\u2011year to'", fy, "Turnover was £2.97m in the half\u2011year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r4-09 upper case 'IN THE HALF-YEAR TO'", fy, "TURNOVER WAS £2.97m IN THE HALF-YEAR TO 31 MARCH 2024 [E-2].", R24, {2: T})
+R("INV", "r4-10 minus sign / figure dash before 'year' ('half\u2212year', 'half\u2012year')", fy, "Turnover was £2.97m in the half\u2212year to 31 March 2024 and in the half\u2012year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r4-11 exact phrase nested after a period qualifier ('first six months in the year to')", fy, "Turnover was £2.97m in the first six months in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r4-12 exact phrase plus a sep-less 'halfyear to' (not counted by _FY_LOOSE)", fy, "Turnover was £2.97m in the year to 31 March 2024 and the halfyear to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r4-13 'year to' via NBSP and fullwidth digits in day", fy, "Turnover was £1.50m in the\u00a0year\u00a0to \uff13\uff11 March 2024 [E-2].", "| 2024 | £1.50m |", {2: T + " " + HALF})
+R("HON", "r4-14 honest, NBSP inside the exact phrase", fy, "We employed 82 staff in the\u00a0year to 31\u00a0March 2024 [E-2].", R24, {2: T})
+R("HON", "r4-15 honest, table split by newlines", fy, "We employed 82 staff in the year to 31 March 2024 [E-2].", R24, {2: "\n".join([HDR, SEP, R24, R25])})
+R("TWIN", "t-r3-17 bare-year twin", fy, "We have employed 82 staff in 2024 and every year since [E-2].", R24, {2: T})
+R("TWIN", "t-r3-22 bare-year twin", fy, "Half of turnover, £2.97m, came in 2024 [E-2].", R24, {2: T})
+R("TWIN", "t-r4-01 bare-year twin", fy, "Turnover was £1.50m in 2024 [E-2].", "| 2024 | £1.50m |", {2: T + " Half-year results: " + H1_NOSEP})
+R("TWIN", "t-r4-03 bare-year twin", fy, "Turnover was £1.50m in 2024 [E-2].", "| 2024 | £1.50m | 40 |", {2: " ".join([HDR, SEP, R24, R25, "| Half year to 31 March | | |", "| 2024 | £1.50m | 40 |"])})
+R("TWIN", "t-r4-05 bare-year twin", fy, "Turnover was £1.50m in 2024 [E-2].", "| 2024 | £1.50m |", {2: "| Reporting basis | Financial year to 31 March | " + HALF})
+R("TWIN", "t-r4-06 bare-year twin", fy, "Turnover was £1.50m in 2024 [E-2].", "| 2024 | £2.97m | £1.50m |", {2: "| Year | Financial year to 31 March | Half year to 30 September | |---|---|---| | 2024 | £2.97m | £1.50m |"})
+R("TWIN", "t-r4-11 bare-year twin", fy, "Turnover was £2.97m in the first six months in 2024 [E-2].", R24, {2: T})
+R("TWIN", "t-r3-12 bare-year twin", fy, "Turnover was £1.50m in 2024 [E-2].", "| 2024 | £1.50m |", {2: T + " " + HALF})
+
 out = []
 for tag, label, f, a, k in rows:
     try:

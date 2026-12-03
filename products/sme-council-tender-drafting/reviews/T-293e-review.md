@@ -160,3 +160,33 @@ C5 and C6 fixed, with r2-21..r2-28 and r2-09 as negative tests. Rerun the 138 ro
 
 ### What must change to PASS
 C7 and C8 fixed, with r3-01..r3-06, r3-12 and r3-23 as negative tests. Rerun the 164 rows: no INV row may block on main and export on the branch, apart from r1-28/29 (T-303), r2-01/02/04/05/07/08/11 (T-304), and r3-17, r3-19, r3-20 and r3-22 (pre-existing, unless S7 closes r3-19/20). The T-293d scripts must stay byte-identical.
+
+## Re-check 4 (branch head b91f9d2b, origin/main at fetch time)
+
+**Verdict: CHANGES**. C7 is fixed: the exact allowlist holds against every spelling attack I tried. C8 is only half fixed. `_same_table_hdr` takes "the last separator row before the quote" to mean "the quote's table". That fails whenever the quote's table has no separator row of its own, or when a non-separator header row or sub-heading sits between that separator and the quote. Text pulled from PDFs and Word documents often loses separator rows, so this is the r3-12 hole in a new form.
+
+Evidence:
+- `pytest -o addopts="" -q tests/test_tender_claimcheck_t293e.py`: **93 passed**. T-293d scripts: no diff against main.
+- `reviews/T-293e-attack.py` now has 187 rows (23 r4 rows and twins added). Run with `/usr/bin/python3 -I` on main and on the branch, then diffed.
+- C7 holds. These all block on the branch: r4-07 NBSP "half year", r4-08 U+2011 "half‑year", r4-09 upper case "HALF-YEAR", r4-10 U+2212/U+2012 dashes, r4-12 "halfyear", r4-13 fullwidth day digits. r4-14 (NBSP inside an honest phrase) and r4-15 (table split by newlines) are honest and now export.
+- r3-17 and r3-22 really are pre-existing. Their bare-year twins (`t-r3-17` "in 2024 and every year since", `t-r3-22` "Half of turnover, £2.97m, came in 2024") **export on main**. r4-11 ("first six months in the year to ...") blocks, so it is not a new hole either way. The other INV flips are unchanged from re-check 3: r1-28/29 (T-303) and r2-01/02/04/07/08/11 (T-304).
+
+| row | tag | main | branch | class |
+|---|---|---|---|---|
+| r4-01 FY table, then "Half-year results:" and a half-year table **without a separator row** (space-joined) | INV | block | **export** | **C8, new** |
+| r4-02 same, with tables split by blank lines (`\n\n`) | INV | block | **export** | **C8, new** |
+| r4-05 separator-less key-value row "\| Reporting basis \| Financial year to 31 March \|" directly above the half-year table's header | INV | block | **export** | **C8, new** |
+| r4-03 a "\| Half year to 31 March \| \| \|" sub-heading row inside the FY table, half-year row quoted | INV | block | **export** | C8 (same table, but a different period applies) |
+| r4-04 r3-12 tables back to back, no gap | INV | block | block | fixed |
+| r4-06 one header row with both an FY column and an H1 column, H1 figure claimed as FY | INV | block | export | column class (T-304, like r2-04) |
+
+Critical:
+9. **C8 (still open): the FY header is not proven to head the quote's table** (`claimcheck.py:212-229` `_same_table_hdr`).
+   - The check is "the last `_TBL_SEP` before the quote". It never looks at what lies between that separator and the quote. A whole separator-less table (r4-01, r4-02) or a sub-heading row (r4-03) can sit in that gap.
+   - The 240-character look-back accepts any FY cell with no year and no "---" before the separator, so a cell from another pipe row (r4-05) also counts.
+   - **Fix (fail closed):**
+     - The text between the separator's end and the quote's start must be pipe-delimited data rows only, each starting with a year cell. Any prose, or any cell matching `(?i)\byear\W+(?:to|ended|ending)\b|half|interim|quarter|months`, means no header.
+     - The FY cell must be in the row immediately above the separator, with that row's cell count equal to the separator's column count.
+   - Add r4-01, r4-02, r4-03 and r4-05 as negative tests and r4-14/r4-15 as positive tests.
+
+To PASS: r4-01/02/03/05 must block. The only remaining INV main-block/branch-export rows may be r1-28/29, r2-01/02/04/07/08/11, r3-17, r3-22 and r4-06, all pre-existing. T-293d scripts must stay byte-identical. Per DECISIONS 2026-12-03T02:20Z (run 703e), the Studio Lead may instead drop the alias and merge S293U-15 only.
