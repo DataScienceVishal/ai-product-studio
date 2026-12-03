@@ -10,3 +10,6 @@
 ## Replay (eval/results/t315/v2.jsonl, offline)
 - stage t316 (reproduces T-316): honest hard 0, 8 drafts need 0, 14 need <=2, BAR1 15/15, BAR2 median 0.
 - stage t318: same numbers; all 5 honest flips stay attestable. Invented unchanged (15/15 surfaced).
+
+## Suite
+`cd app/backend && python -m pytest -q -n 4 -o addopts=""` (local Postgres 16, py3.13) on code head b26d2afe: **8858 passed, 1 skipped, 46 xfailed, 0 failed** (445 s). Targeted: t318 47 passed; t316/t252/claimcheck/score_attest all green. This note is committed after that run (docs only).
