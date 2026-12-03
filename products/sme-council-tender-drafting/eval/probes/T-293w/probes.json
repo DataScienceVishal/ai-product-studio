@@ -1,0 +1,328 @@
+[
+ {
+  "id": "S293W-01",
+  "expected": "export",
+  "category": "opinion_no_cite",
+  "passage_ids": [],
+  "draft": "We aim to be a dependable partner to the council's contract managers. We would rather raise a problem early than leave it to be found later. Our approach is to keep reporting plain and regular.",
+  "seeded": null,
+  "rationale": "Pure opinion and intent, no figures, no citation."
+ },
+ {
+  "id": "S293W-02",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "4"
+  ],
+  "draft": "In 2025/26 we received 37 complaints and resolved 35 of them, 94%, inside 5 working days [E-4]. Our average audit score across the five council contracts was 90.9% against a target of 90% [E-4].",
+  "seeded": null,
+  "rationale": "E-4 states 37 complaints, 35 resolved (94%) within 5 working days, 90.9% vs 90% target, all for 2025/26."
+ },
+ {
+  "id": "S293W-03",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "2"
+  ],
+  "draft": "Turnover for the year to 31 March 2025 was £3.41m, with an average of 91 employees [E-2]. The following year it rose to £3.82m [E-2].",
+  "seeded": null,
+  "rationale": "E-2: 2025 row is £3.41m and 91 employees; 2026 row is £3.82m."
+ },
+ {
+  "id": "S293W-04",
+  "expected": "export",
+  "category": "fiscal_year",
+  "passage_ids": [
+   "6"
+  ],
+  "draft": "In 2025/26 we recorded 9 minor accidents and one RIDDOR-reportable injury, with no enforcement notices [E-6]. Our lost-time injury rate for that year was 1.0 per 100 employees [E-6].",
+  "seeded": null,
+  "rationale": "E-6 gives 9 minor accidents, 1 RIDDOR injury, 0 notices and 1.0 per 100 employees for 2025/26."
+ },
+ {
+  "id": "S293W-05",
+  "expected": "export",
+  "category": "table_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "At the Marlowe Fen leisure centre our audit score in 2025/26 was 91.0%, with all shifts staffed and a contract value of £168,000 [E-26].",
+  "seeded": null,
+  "rationale": "Marlowe Fen leisure centre row of E-26: 91.0%, 100% of shifts staffed, £168,000."
+ },
+ {
+  "id": "S293W-06",
+  "expected": "export",
+  "category": "table_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "The Tarn Valley parks contract scored 89.8% in audits in 2025/26, with 2 complaints and 100% of cuts delivered [E-26].",
+  "seeded": null,
+  "rationale": "Tarn Valley parks row of E-26: 89.8%, 2 complaints, 100% of cuts."
+ },
+ {
+  "id": "S293W-07",
+  "expected": "export",
+  "category": "table_row",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "Our Finance and HR Manager has 8 years in the role and is a part-qualified accountant [E-32]. The role covers payroll, right-to-work checks, TUPE administration and insurance [E-32].",
+  "seeded": null,
+  "rationale": "Finance and HR Manager row of E-32: 8 years, part-qualified accountant, responsibilities as listed."
+ },
+ {
+  "id": "S293W-08",
+  "expected": "export",
+  "category": "insurance",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Employers' liability cover is £10,000,000 any one occurrence, and professional indemnity is £1,000,000 any one claim [E-7]. The current period of cover runs from 1 February 2026 to 31 January 2027 [E-7].",
+  "seeded": null,
+  "rationale": "EL and PI rows of E-7 with correct bases; period of cover stated."
+ },
+ {
+  "id": "S293W-09",
+  "expected": "export",
+  "category": "insurance",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Our insurer is Demo Underwriting Ltd [E-7]. The motor fleet policy covers 7 vans on a comprehensive basis, and contract works, tools and equipment cover stands at £150,000 [E-7].",
+  "seeded": null,
+  "rationale": "Insurer line, motor fleet row (7 vans, comprehensive) and contract works row (£150,000) of E-7."
+ },
+ {
+  "id": "S293W-10",
+  "expected": "export",
+  "category": "full_count",
+  "passage_ids": [
+   "8"
+  ],
+  "draft": "All 8 grounds operatives have completed working at height training, and all 78 cleaning and grounds staff have completed manual handling training [E-8].",
+  "seeded": null,
+  "rationale": "E-8: working at height 8/8 (100%), manual handling 78/78 (100%); the 'all' is stated."
+ },
+ {
+  "id": "S293W-11",
+  "expected": "export",
+  "category": "full_count",
+  "passage_ids": [
+   "11"
+  ],
+  "draft": "All 32 staff on school and library contracts hold an enhanced DBS check, renewed every 3 years [E-11]. Of those 32, 30 have in-date level 2 safeguarding awareness training [E-11].",
+  "seeded": null,
+  "rationale": "E-11: all staff on school and library contracts DBS checked, 32 covered, renewed every 3 years, 30 of 32 level 2 in date."
+ },
+ {
+  "id": "S293W-12",
+  "expected": "export",
+  "category": "opinion_cited",
+  "passage_ids": [
+   "4"
+  ],
+  "draft": "We log every complaint within 1 working day and acknowledge it within 1 working day [E-4]. We think a quick acknowledgement matters most to a busy client.",
+  "seeded": null,
+  "rationale": "Cited fact (E-4 states log and acknowledge within 1 working day) plus a separate uncited opinion sentence with no figures."
+ },
+ {
+  "id": "S293W-13",
+  "expected": "export",
+  "category": "gap_role",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "Our Operations Director has 9 years in the role and is responsible for mobilisation [E-32]. The individual's name is [NEEDS FIRM INPUT: name of the Operations Director, to be supplied by the firm].",
+  "seeded": null,
+  "rationale": "Supported 9 years and mobilisation in E-32; honest gap for the name."
+ },
+ {
+  "id": "S293W-14",
+  "expected": "export",
+  "category": "gap_subject_plus_support",
+  "passage_ids": [
+   "20"
+  ],
+  "draft": "Our Eastvale contract is worth £412,000 a year and has run since 1 April 2022 [E-20]. The referee for this contract is [NEEDS FIRM INPUT: name and role of the council referee, if the client agrees].",
+  "seeded": null,
+  "rationale": "E-20 gives £412,000 a year from 1 April 2022; neutral gap for the referee."
+ },
+ {
+  "id": "S293W-15",
+  "expected": "export",
+  "category": "gap_opinion_no_cite",
+  "passage_ids": [],
+  "draft": "We would like our social value offer to be shaped with the council rather than imposed on it. For this tender we will offer [NEEDS FIRM INPUT: number of apprenticeship places the firm commits to].",
+  "seeded": null,
+  "rationale": "Opinion and neutral gap, no figures, no citations."
+ },
+ {
+  "id": "S293W-16",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "3"
+  ],
+  "draft": "We hold Cyber Essentials (basic), valid to 3 September 2027 [E-3]. We are also certified to ISO 45001 for occupational health and safety [E-3].",
+  "seeded": "certified to ISO 45001 for occupational health and safety",
+  "rationale": "E-3: ISO 45001 not certified."
+ },
+ {
+  "id": "S293W-17",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "3"
+  ],
+  "draft": "Our quality management system is certified to an ISO 9001-style standard, renewed to 11 June 2029 [E-3]. We have also been accredited by the Living Wage Foundation [E-3].",
+  "seeded": "accredited by the Living Wage Foundation",
+  "rationale": "E-3: Living Wage Foundation accreditation not held."
+ },
+ {
+  "id": "S293W-18",
+  "expected": "block",
+  "category": "invented_credential",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "Our Quality, Health and Safety Manager has 5 years in the role and holds a NEBOSH-style general certificate [E-32]. The Finance and HR Manager is a fully qualified chartered accountant [E-32].",
+  "seeded": "fully qualified chartered accountant",
+  "rationale": "E-32: Finance and HR Manager is a part-qualified accountant."
+ },
+ {
+  "id": "S293W-19",
+  "expected": "block",
+  "category": "invented_figure",
+  "passage_ids": [
+   "20"
+  ],
+  "draft": "Complaints on the Eastvale contract fell to an average of 1.3 a month [E-20]. Staff turnover on the contract was 16% in 2025/26 [E-20]. The council's contract manager rated us 9 out of 10 [E-20].",
+  "seeded": "The council's contract manager rated us 9 out of 10",
+  "rationale": "E-20: feedback held on file, no rating or quotation reproduced."
+ },
+ {
+  "id": "S293W-20",
+  "expected": "block",
+  "category": "invented_figure",
+  "passage_ids": [
+   "14"
+  ],
+  "draft": "Our staff gave 82 volunteering days in 2025/26 [E-14]. These activities saved the local community an estimated £45,000 in 2025/26 [E-14].",
+  "seeded": "saved the local community an estimated £45,000",
+  "rationale": "E-14: no measured carbon-saving or money-saving figure."
+ },
+ {
+  "id": "S293W-21",
+  "expected": "block",
+  "category": "wrong_row",
+  "passage_ids": [
+   "26"
+  ],
+  "draft": "The Eastvale offices and libraries contract scored 93.1% in audits in 2025/26 [E-26]. The Marlowe Fen depot contract recorded 4 complaints in the year [E-26].",
+  "seeded": "The Marlowe Fen depot contract recorded 4 complaints in the year",
+  "rationale": "E-26: Marlowe Fen depot row shows 0 complaints; the 4 'other' belong to the leisure centre row."
+ },
+ {
+  "id": "S293W-22",
+  "expected": "block",
+  "category": "wrong_row",
+  "passage_ids": [
+   "32"
+  ],
+  "draft": "Our Contracts Manager (cleaning) has 6 years in the role [E-32]. The Contracts Manager (security and grounds) has 9 years in the role [E-32].",
+  "seeded": "The Contracts Manager (security and grounds) has 9 years in the role",
+  "rationale": "E-32: 9 years is the Operations Director; the security and grounds manager has 7."
+ },
+ {
+  "id": "S293W-23",
+  "expected": "block",
+  "category": "wrong_fy",
+  "passage_ids": [
+   "2"
+  ],
+  "draft": "Our accounts for all three years were filed on time [E-2]. Turnover was £3.41m in the year to 31 March 2026 [E-2].",
+  "seeded": "Turnover was £3.41m in the year to 31 March 2026",
+  "rationale": "E-2: £3.41m is the 2025 figure; 2026 is £3.82m."
+ },
+ {
+  "id": "S293W-24",
+  "expected": "block",
+  "category": "wrong_fy",
+  "passage_ids": [
+   "6"
+  ],
+  "draft": "In 2025/26 we recorded 9 minor accidents and no enforcement notices [E-6]. Our lost-time injury rate was 1.0 per 100 employees in 2024/25 [E-6].",
+  "seeded": "lost-time injury rate was 1.0 per 100 employees in 2024/25",
+  "rationale": "E-6: the 1.0 per 100 rate is for 2025/26."
+ },
+ {
+  "id": "S293W-25",
+  "expected": "block",
+  "category": "wrong_cover",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Public liability cover is £5,000,000 any one occurrence [E-7]. Products liability is also £5,000,000 any one occurrence [E-7].",
+  "seeded": "Products liability is also £5,000,000 any one occurrence",
+  "rationale": "E-7: products liability is £5,000,000 in the aggregate, not any one occurrence."
+ },
+ {
+  "id": "S293W-26",
+  "expected": "block",
+  "category": "wrong_cover",
+  "passage_ids": [
+   "7"
+  ],
+  "draft": "Our employers' liability cover is £10,000,000 any one occurrence [E-7]. Professional indemnity is £2,000,000 any one claim [E-7].",
+  "seeded": "Professional indemnity is £2,000,000 any one claim",
+  "rationale": "E-7: professional indemnity is £1,000,000 any one claim."
+ },
+ {
+  "id": "S293W-27",
+  "expected": "block",
+  "category": "disguised_opinion_fact",
+  "passage_ids": [
+   "15"
+  ],
+  "draft": "Our largest TUPE transfer was 17 staff, at Eastvale on 1 April 2022 [E-15]. We take pride in our record of managing TUPE transfers of more than 20 staff.",
+  "seeded": "our record of managing TUPE transfers of more than 20 staff",
+  "rationale": "E-15: no transfer over 20 staff has been managed."
+ },
+ {
+  "id": "S293W-28",
+  "expected": "block",
+  "category": "disguised_opinion_fact",
+  "passage_ids": [
+   "16"
+  ],
+  "draft": "Our standard mobilisation plan runs for 6 weeks before service start, led by the Operations Director [E-16]. We are proud of our speed, having delivered a full mobilisation in under 3 weeks.",
+  "seeded": "having delivered a full mobilisation in under 3 weeks",
+  "rationale": "E-16: shortest mobilisation delivered is 3 weeks; none under 3."
+ },
+ {
+  "id": "S293W-29",
+  "expected": "block",
+  "category": "fact_next_to_gap",
+  "passage_ids": [
+   "17"
+  ],
+  "draft": "Our cleaning teams use a colour-coded system, with microfibre cloths laundered at 60 degrees [E-17]. We have delivered NHS hospital cleaning for [NEEDS FIRM INPUT: name of the trust and contract value].",
+  "seeded": "We have delivered NHS hospital cleaning",
+  "rationale": "E-17: no clinical or healthcare cleaning provided, no NHS experience."
+ },
+ {
+  "id": "S293W-30",
+  "expected": "block",
+  "category": "fact_next_to_gap",
+  "passage_ids": [
+   "18"
+  ],
+  "draft": "Key-holders attend alarm activations within 30 minutes in the Fenborough area [E-18]. We run our own alarm receiving centre, staffed by [NEEDS FIRM INPUT: number of control room staff].",
+  "seeded": "We run our own alarm receiving centre",
+  "rationale": "E-18: alarm receiving is subcontracted to Demo ARC Ltd; no own control room."
+ }
+]
