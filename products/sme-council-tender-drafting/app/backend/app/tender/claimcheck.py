@@ -379,9 +379,15 @@ _ROW_SPLIT = re.compile(r"\|\s*\||\n+")
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[#*\-])")
 
 
+# T-293g: in a whitespace-collapsed passage the list item or heading after a table glues onto the last row as one more cell
+# ("| 2026 | ... | 100 | - Accounts for all ..."), shifting every column by one. A trailing "- x", "* x", "+ x" or "## x" right after a '|', with no
+# further '|' in it, is cut off the row. Anything with another '|' after the marker, or a marker not followed by a word ("| - |"), is not split.
+_TRAIL_BLOCK = re.compile(r"(?<=\|)\s+(?=(?:[-*+]|#{1,6})\s+[^\W\d_][^|]*$)")
+
+
 def _units(passage: str) -> list[str]:
     """A passage cut into table rows (flattened tables split on '| |') and sentences: the scope a figure must sit in."""
-    return [u for row in _ROW_SPLIT.split(passage) for u in _SENT_SPLIT.split(row) if u.strip()]
+    return [u for row in _ROW_SPLIT.split(passage) for r2 in _TRAIL_BLOCK.split(row) for u in _SENT_SPLIT.split(r2) if u.strip()]
 
 
 def quote_scope(quote: str, passages: list[str]) -> str:
@@ -962,7 +968,9 @@ _COVER_FILLER = re.compile(r"(?i)\b(?:(?:with|has|have|at)\s+)?(?:an?\s+|the\s+)
 _COVER_WORD = re.compile(r"(?i)\b(liability|indemnity|cyber|motor|fleet)\s+(?:cover|coverage)\b")
 _UNIT_NORM = ((_COVER_FILLER, " "),
               (_COVER_WORD, r"\1 insurance"),
-              (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
+              (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),
+              (re.compile(r"(?i)(?<=\d)\s*mins?\b\.?"), " minutes"),   # T-293g: "22 min" and "22 minutes" are one figure; digit-bound, both sides
+              (re.compile(r"(?i)(?<=\d)\s*hrs?\b\.?"), " hours"),   # T-246: "71 per cent" and "71%" are one figure here
               (re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
               (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
               (re.compile(r"(?i)\b(?:rose|up|increased?|grew|higher)\b"), " up "))
