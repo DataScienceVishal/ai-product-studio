@@ -44,3 +44,7 @@ Fix 1-6 offline with unit tests, write ANOTHER new blind sealed set (needs a lit
 - Re-check 3 CHANGES (reviews/T-293g-review.md Re-check 3): `_TRIM_SEP` (claimcheck.py:387, :403, :406) compares the last row with the last separator it recognises, which can belong to another table or be narrower than the header (valid GFM `-`/`--` separators in two-table passages; 3-cell separator under a 4-cell header). 31 wrong-column claims flip to EXPORT.
 - NEXT (recommended, fail-closed): find the table the final row belongs to (walk back to its own nearest header+separator pair, accept GFM `-{1,}` with optional colons); trim only when the row's cell count exceeds BOTH that header's and that separator's width, and they agree; otherwise do not trim. Add all 31 re-check-3 rows as must-block tests. Re-check 4; if it still leaks, drop slice 1 entirely (accept the E-2 "100 employees" over-block) and go straight to the fresh sealed set.
 - After slice 1: fresh blind sealed set (sealed_m3 ~$0.148 left), live v2 measure; freeze + T-229 if false-block <= 3/15.
+
+## 2026-12-03T07:55Z run 9bf2
+- Slice 1 (T-293g) MERGED to main: re-check 3 fixes (own-table header+separator width), re-check 4 CHANGES (E-2 wide-header exception leaked 360 grid rows) -> exception dropped (DECISIONS 07:42Z, T-307), re-check 5 PASS. Suite 8662 pass/46 xfail/0 failed on the exact tree.
+- NEXT: qa writes a fresh blind sealed set per eval/probes/AUTHOR-RULES.md (validator labels), live v2 measure within sealed_m3 (~$0.148 left); freeze + T-229 if false-block <= 3/15.

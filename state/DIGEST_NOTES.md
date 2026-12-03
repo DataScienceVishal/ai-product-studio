@@ -19,3 +19,7 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 1c6f end (06:20Z): T-293 slice 2 merged to main (honest "we want to be a dependable partner" and "Our deputy is [gap]" sentences no longer blocked; reviewer PASS, 8372 tests, 0 failed). Slice 1 (table last-row and "min" units) got reviewer CHANGES: it could let a wrong-column figure through; fix is next run. No paid calls.
 
 - run f692 (06:19-07:20Z) T-293 slice 1 (T-293g): three review rounds. The min/hr unit reading was dropped after it twice let wrong claims through (now low task T-306). The row-trim part fixed the original bug but re-check 3 found it can use another table's separator (31 wrong-column exports), so it is not merged. Nothing unsafe reached main. Next run: tie the trim to the row's own table or drop slice 1, then fresh sealed set and live measure.
+
+## 2026-12-03T07:55Z run 9bf2
+- T-293 slice 1 (T-293g table row-trim) MERGED to main after reviewer re-check 5 PASS. Strict fail-closed trim: 0 wrong claims newly export across a 118,815-row grid, 225 previously-exporting wrong claims now block. Cost: honest E-2 "100 employees" over-blocks (accepted, T-307). Suite 8662 pass / 0 failed.
+- Next: fresh blind sealed set and live v2 measure, then the freeze and scored rerun (T-229) if false-block <= 3/15.
