@@ -168,9 +168,10 @@ def test_unchecked_sentence_detector_triggers():
         assert [c.verdict for c in out] == ["unchecked"], sentence
     # T-252: a plain sentence no claim covers is `unchecked` too (fail closed); only gap markers are exempt, and an opinion
     # passes when the model lists it as an opinion claim
-    for sentence in ["We care about quality.", "Our approach is simple and reliable [E-3]."]:
+    # T-316: the uncited, fact-free one is `unsupported` (attestable, still blocking); the cited one stays `unchecked`
+    for sentence, verdict in [("We care about quality.", "unsupported"), ("Our approach is simple and reliable [E-3].", "unchecked")]:
         out = cc.apply_rules(sentence, [], {}, set())
-        assert [c.verdict for c in out] == ["unchecked"] and cc.blocking(out), sentence
+        assert [c.verdict for c in out] == [verdict] and cc.blocking(out), sentence
     assert cc.apply_rules("[NEEDS FIRM INPUT: no evidence found for this question]", [], {}, set()) == []
     op = cc.ClaimItem(span="We care about quality.", kind="opinion", cited_ids=[], verdict="supported", evidence_quote=None, reason=None)
     assert not [c for c in cc.apply_rules("We care about quality.", [op], {}, set()) if c.verdict == "unchecked"]
