@@ -160,3 +160,41 @@ def test_widened_verbs_fact_free_pass(s):
                                "We hope to agree the schedule and guarantee delivery."])
 def test_widened_verbs_with_facts_block(s):
     assert blocks(room(s), [CL])
+
+
+# ---- re-check 1 (reviewer C1/C2/S1/S2/S3): the alias is fail-closed; each row below blocked on main and must still block
+BODY = " ".join([R24, R25, "| 2026 | £3.82m | £3m to £5m | 97 |"])
+T2 = E2 + " | Calendar year | Contracts | |---|---| | 2024 | 6 | | 2025 | 9 |"
+
+
+@pytest.mark.parametrize("s,q,e2", [
+    ("Turnover was £3.41m in the year to 31 March 2024 [E-2].", BODY, E2),                              # fy01
+    ("Turnover was £3.82m in the financial year to 31 March 2024 [E-2].", E2, E2),                      # fy02
+    ("We employed 97 staff in the year to 31 March 2024 [E-2].", BODY, E2),                             # fy03
+    ("Turnover was £3.41m in the year ended 31 March 2024 [E-2].", R24 + " " + R25, E2),                # fy04
+    ("Turnover was £2.97m in the year ending 31 March 2025 [E-2].", R24 + " " + R25, E2),               # fy07
+    ("Turnover was £2.97m in the year to 31 March 2024 [E-2].", "| 2024/25 | £2.97m | 82 |",
+     "| Financial year to 31 March | Turnover | Employees | |---|---|---| | 2024/25 | £2.97m | 82 |"),   # fy14
+    ("Turnover was £3.41m in the year to 31 March 2025 [E-2].", "| 2025/26 | £3.41m | 91 |",
+     "| Financial year to 31 March | Turnover | Employees | |---|---|---| | 2025/26 | £3.41m | 91 |"),   # fy15
+    ("We held 9 contracts in the year to 31 March 2024 [E-2].", "| 2024 | 6 | | 2025 | 9 |", T2),          # fy31
+    ("Turnover was £2.97m in the year to 31 March 2024 [E-2].", R24,
+     E2.replace("Financial year to 31 March", "Financial year to 31 March (2025)")),                      # fy11
+    ("Turnover was £3.41m in the year to 31 March 2025 [E-2][E-3].", "In 2025 the company turnover was £3.41m", None),  # fy17
+    ("We won 4 council contracts in the year to 31 March 2025 [E-2].", "In 2025 we won 4 council contracts", None),    # fy18
+])
+def test_recheck1_alias_fails_closed(s, q, e2):
+    if e2 is None and "[E-3]" in s:
+        out = blocks(CITED + " " + s, [CL, item(s, cited=[2, 3], quote=q)],
+                     {1: P1, 2: "In 2025 the company turnover was £3.41m.", 3: "Our financial year to 31 March is the reporting basis."})
+    elif e2 is None:
+        out = blocks(CITED + " " + s, [CL, item(s, cited=[2], quote=q)],
+                     {1: P1, 2: "Our financial year ending 31 March is the reporting basis. In 2025 we won 4 council contracts."})
+    else:
+        out = fy_blocks(s, q, e2)
+    assert out
+
+
+def test_recheck1_by_year_to_keeps_preposition():
+    assert cc._fy_header_alias("We will reach £3.82m by the year to 31 March 2027.", [E2], "") == "We will reach £3.82m by the year to 31 March 2027."
+    assert cc._fy_header_alias("Turnover was £2.97m in the year to 31 March 2024.", [E2], R24) == "Turnover was £2.97m in 2024."

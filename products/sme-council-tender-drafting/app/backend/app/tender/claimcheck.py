@@ -186,19 +186,35 @@ def _fy_end_canon(s: str) -> str:
 # T-293e S293U-02: a table headed "Financial year to 31 March" (no year in the header cell) keys its rows by the bare year. A claim
 # "(in) the (financial) year to 31 March 2024" is then read as "in 2024", but only when a cited passage holds a header with the SAME day and
 # month; the year is kept, so a wrong year or figure still meets the row of the year named.
-_FY_HDR = re.compile(r"(?i)\b(?:financial|fiscal)\s+year\s+(?:to|ended|ending)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTH_WORD0
-                     + r")\b(?!\.?,?\s*(?:19|20)\d\d)")
+_FY_HDR = re.compile(r"(?i)\|[^|]{0,40}?\b(?:financial|fiscal)\s+year\s+(?:to|ended|ending)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTH_WORD0
+                     + r")\s*(?=\|)")
 _FY_CLAIM = re.compile(r"(?i)\b(?:in\s+)?(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+("
                        + _MONTH_WORD0 + r"),?\s+((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
+_FY_BARE = re.compile(r"(?<![\d/.,])(?:19|20)\d\d(?![\d/%,]|\.\d)")
+_FY_PREP_BEFORE = re.compile(r"(?i)\b(?:by|of|from|since|until|till|to|for|during|over|before|after|between|and)\s+$")
 
 
-def _fy_header_alias(span: str, pool: list[str]) -> str:
-    if not _FY_CLAIM.search(span):
+def _fy_header_alias(span: str, pool: list[str], quote: str = "") -> str:
+    """T-293e re-check 1 (C1, C2): fail closed. The alias fires only when (a) a header CELL names the same day and month, (b) neither the quote
+    nor the cited passages hold a slash-FY token (2024/25 is not the year to March 2024), and (c) every bare year in the quote is one of the
+    claim's own aliased years, so a figure of another year's row can never be lent to the claimed year."""
+    cl = list(_FY_CLAIM.finditer(span))
+    if not cl:
         return span
     hdr = {(m.group(1).lstrip("0"), m.group(2)[:3].casefold()) for p in pool for m in _FY_HDR.finditer(p)}
-    if not hdr:
+    if not hdr or _fys(quote) or any(_fys(p) for p in pool):
         return span
-    return _FY_CLAIM.sub(lambda m: f"in {m.group(3)}" if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) in hdr else m.group(0), span)
+    own = {m.group(3) for m in cl if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) in hdr}
+    if any(y not in own for y in _FY_BARE.findall(quote)):
+        return span
+
+    def sub(m: "re.Match[str]") -> str:
+        if (m.group(1).lstrip("0"), m.group(2)[:3].casefold()) not in hdr:
+            return m.group(0)
+        if not m.group(0).lower().startswith("in") and _FY_PREP_BEFORE.search(span[:m.start()]):
+            return m.group(0)   # "by the year to 31 March 2027": no "by in 2027"
+        return f"in {m.group(3)}"
+    return _FY_CLAIM.sub(sub, span)
 
 
 def _fy_canon(s: str) -> str:
@@ -519,7 +535,7 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
     if not _figures_supported(span, quote, evidence, passages):
         return False
     pool = passages if passages is not None else [evidence]
-    span = _fy_header_alias(span, pool)
+    span = _fy_header_alias(span, pool, quote)
     if (_COVER_RX.search(span) or _COVER_KW.search(span)) and _cover_conflict(span, quote, quote_scope(quote, pool) or evidence):
         return False
     if not _DIR_WORD.search(span):
@@ -769,7 +785,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
     `passages` the scope is `evidence` as one text."""
     pool = passages if passages is not None else [evidence]
-    span = _fy_header_alias(span, pool)
+    span = _fy_header_alias(span, pool, quote)
     if _fy_row_conflict(span, quote):
         return False   # T-299 M1: a figure of another FY row, claimed for this FY
     if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(r) for r in _ratios(" ".join(pool) + " " + evidence)):
