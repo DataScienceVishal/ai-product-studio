@@ -815,6 +815,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
     `passages` the scope is `evidence` as one text."""
     pool = passages if passages is not None else [evidence]
+    span = _table_fy_alias(span, quote, pool)   # T-309 (b)
+    span = _table_fy_label(span, quote, pool)   # T-309 (a)
     if _fy_row_conflict(span, quote):
         return False   # T-299 M1: a figure of another FY row, claimed for this FY
     if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(r) for r in _ratios(" ".join(pool) + " " + evidence)):
@@ -872,6 +874,141 @@ def _single_year(span: str, passages: list[str], evidence: str) -> bool:
     found = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(text, loose=True)}
     mine = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(strip_marks(span))}
     return bool(mine) and len(found) == 1 and mine <= found
+
+
+# T-309: parsed-table financial-year model. Fail closed: every test below must hold, and anything else keeps the pre-T-309 behaviour (block).
+_FY_HDR = re.compile(r"(?i)(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending)\s+(?:the\s+)?31(?:st)?\s+march")
+_FY_PHRASE = re.compile(r"(?i)\b(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|ended\s+on)\s+(?:the\s+)?31(?:st)?\s+March,?\s+"
+                        r"((?:19|20)\d\d)\b(?![\d/%]|\.\d)")
+_PLAIN_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+class _Tbl:
+    """A GFM table found in a passage: its header cells, its body rows (cells and the row text) and the prelude (text before the header
+    cells in the header's own piece, or a short pipe-free piece just before it): the table's title or caption."""
+    def __init__(self, prelude: str, header: list[str], rows: list[list[str]], texts: list[str]):
+        self.prelude, self.header, self.rows, self.texts = prelude, header, rows, texts
+
+
+def _passage_tables(passage: str) -> list[_Tbl]:
+    pieces = _ROW_SPLIT.split(_trim_trailing_block(passage))
+    out: list[_Tbl] = []
+    for i, pc in enumerate(pieces):
+        if i < 1 or not _is_sep(pc):
+            continue
+        width = _cells(pc)
+        hc = [c.strip() for c in pieces[i - 1].split("|")]
+        while hc and not hc[0]:
+            hc.pop(0)
+        while hc and not hc[-1]:
+            hc.pop()
+        if len(hc) < width or any(not c for c in hc[-width:]):
+            continue
+        header, prelude = hc[-width:], " | ".join(hc[:-width])
+        if not prelude.strip() and i >= 2 and "|" not in pieces[i - 2] and len(pieces[i - 2]) <= 200:
+            prelude = pieces[i - 2]
+        rows, texts = [], []
+        j = i + 1
+        while j < len(pieces) and not _is_sep(pieces[j]) and not (j + 1 < len(pieces) and _is_sep(pieces[j + 1])):
+            cells = [c.strip() for c in pieces[j].strip().strip("|").split("|")]
+            if len(cells) != width or any(not c for c in cells):
+                break
+            rows.append(cells)
+            texts.append(pieces[j].strip())
+            j += 1
+        out.append(_Tbl(prelude, header, rows, texts))
+    return out
+
+
+def _title_fy(t: _Tbl) -> str | None:
+    """The ONE financial year ("2025/26") that the table's title states, or None. None when the title holds two FYs, another plain year
+    outside a full date, or more than one sentence, or when any header or body cell holds a year or FY (then the table has its own year
+    labels and a title FY is not applied to its rows)."""
+    pre = t.prelude
+    fys = _fys(pre)
+    if len(fys) != 1:
+        return None
+    rest = _DATE.sub(" ", _numeric_dates(_blank_fy(pre)))
+    if _PLAIN_YEAR.search(rest) or re.search(r"[.!?]\s+[A-Z#*\[]", rest) or len(pre) > 400:
+        return None
+    for cell in t.header + [c for r in t.rows for c in r]:
+        if _fys(cell) or _PLAIN_YEAR.search(_numeric_dates(cell)):
+            return None
+    return next(iter(fys))
+
+
+def _rows_of_quote(quote: str, t: _Tbl, rows: list[int] | None = None) -> list[int] | None:
+    """Indexes of the body rows of `t` that hold the fragments of `quote`; None unless EVERY fragment sits in a body row of `t`."""
+    frags = quote_fragments(quote)
+    if not frags:
+        return None
+    hits: list[int] = []
+    for f in frags:
+        h = [k for k, tx in enumerate(t.texts) if f in _text(match_tokens(tx))]
+        if not h:
+            return None
+        hits += h
+    return sorted(set(hits))
+
+
+def _table_fy_label(span: str, quote: str, pool: list[str]) -> str:
+    """T-309 (a): a span that names a financial year only through the TITLE of the table that holds the quoted row ("in 2025/26" for a row of
+    "Contract performance summary, financial year 2025/26") has that FY label dropped, so the rest of the span is checked against the quote
+    and its row as for any row figure. Needs: the span's years are exactly the one FY the table title states (a plain "2026" is not it);
+    the quote lies wholly in body rows of that one table and of no other passage table. Anything else returns the span unchanged."""
+    sp = strip_marks(span)
+    mine = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(sp)}
+    if len(mine) != 1 or len(_fys(sp)) != 1 or len({m.group(0) for m in _years(sp, loose=True)}) != 1 or _DATE.search(_numeric_dates(sp)):
+        return span
+    (y1, y2), = mine
+    found = []
+    for p in pool:
+        for t in _passage_tables(p):
+            if _rows_of_quote(quote, t) is not None:
+                found.append(t)
+    if len(found) != 1 or _title_fy(found[0]) != f"{y1}/{y2}":
+        return span
+    return _blank_fy(sp)
+
+
+def _header_companion(quote: str, other: str, pool: list[str]) -> bool:
+    """T-309: `quote` lies wholly in the HEADER cells of a passage table and `other` wholly in body rows of that same table (the model quotes
+    the header for the column label and a row for the figures of one claim)."""
+    frags = quote_fragments(quote)
+    if not frags:
+        return False
+    for p in pool:
+        for t in _passage_tables(p):
+            hdr = _text(match_tokens(" | ".join(t.header)))
+            if all(f in hdr for f in frags) and _rows_of_quote(other, t) is not None:
+                return True
+    return False
+
+
+def _table_fy_alias(span: str, quote: str, pool: list[str]) -> str:
+    """T-309 (b): "the (financial) year to 31 March 2025" in the span, with the quote wholly in the ONE body row keyed `2025` of a table
+    whose first header cell is exactly "(Financial) year to 31 March", is that row: the phrase is read as "in 2025" (the row key). Any other
+    shape (another row, a header-only quote, a duplicate key, a prefix cell, a second year in the span) returns the span unchanged."""
+    ms = list(_FY_PHRASE.finditer(strip_marks(span)))
+    if len(ms) != 1 or not ms[0].group(1):
+        return span
+    year = ms[0].group(1)
+    rest = _FY_PHRASE.sub(" ", strip_marks(span))
+    if _years(rest, loose=True) or _fys(rest) or _DATE.search(_numeric_dates(rest)):
+        return span
+    holders = []
+    for p in pool:
+        for t in _passage_tables(p):
+            rows = _rows_of_quote(quote, t)
+            if rows is not None:
+                holders.append((t, rows))
+    if len(holders) != 1:
+        return span
+    t, rows = holders[0]
+    if not _FY_HDR.fullmatch(t.header[0]) or sum(1 for r in t.rows if r[0] == year) != 1 \
+            or any(t.rows[k][0] != year for k in rows):
+        return span
+    return _FY_PHRASE.sub(f"in {year}", strip_marks(span), count=1)
 
 
 def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | None = None, tables: str = "") -> bool:
@@ -3067,7 +3204,10 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A cited passage says the organisation does not hold what the claim asserts.", "rule"  # 3
             elif negating_cell(span, quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted table row says the organisation does not hold what the claim asserts.", "rule"  # 3 (T-287)
-            elif not figures_supported(span, quote, evidence, [passages[n] for n in cited]):
+            elif not figures_supported(span, quote, evidence, [passages[n] for n in cited]) and not any(
+                    o is not c and o.span.strip() == span and o.evidence_quote and o.evidence_quote != quote
+                    and _header_companion(quote, o.evidence_quote, [passages[n] for n in cited])
+                    and figures_supported(span, o.evidence_quote, evidence, [passages[n] for n in cited]) for o in model_claims):
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):
                 verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
