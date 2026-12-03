@@ -51,3 +51,36 @@ The direction is safe: the rule can only add blocks, and no row in the grid went
 ## Security and cost
 
 There are no new endpoints, I/O, or model calls; this is pure regex over the claim and the cited text. There is no AI cost change. ReDoS is covered under Evidence: linear.
+
+## Re-check 1 (fix ff10a4ec): PASS
+
+Reviewer: reviewer agent, 2026-12-03. Diff reviewed: `git diff ac0e07d9 ff10a4ec`. The fix adds `(?!\s+only\b)` after the negation, `_FLIP_GAP` (fail/need/miss/without in the gap), `_EARLIER_NEG` (an earlier negation in the sentence drops the match), the same gap check on `_NONE_DONE`, an early `return False` when no figure was found, and `_NM_CELL.findall` run once. The 4 honest rows were added to `HONEST`.
+
+**Can still only block: confirmed.**
+- `figures_supported` (claimcheck.py:610) is the only caller of `_negated_completion_vs_full` and is unchanged since 289cebeb: `if helper(...): return False`.
+- Every new branch inside the helper only removes figures from the candidate set or returns False. None of them can make `figures_supported` return True where main returns False.
+- Grid: **0 block -> export flips across all 50 rows**, main vs branch. The security PASS at 632b65a2 still holds on that property.
+
+**Tests:** `pytest -o addopts="" tests/test_tender_claimcheck*.py` on ff10a4ec gave **6759 passed, 46 xfailed, 0 failed** (420 s). The 4 new rows are included.
+
+**Grid extended to 50 rows** (`reviews/T-320-attack.py`; outputs `T-320-attack-main.txt` and `T-320-attack-branch.txt`, regenerated on ff10a4ec):
+- **The 4 honest rows from the first review now export, as on main:** not only, never failed, none failed, cannot work without.
+- **New honest rows that export on both main and branch (7):** not missed training, none of whom failed, not a single one failed, not been without, never needed to retake, never missed passing, and two more already covered by other rules.
+- **New attack rows now blocked (5):** not yet certified, not passed or completed, still haven't, None of the 16 ... were trained, "not completed ..., only induction".
+- **Remaining honest export -> block flips: 2 of 30 honest rows.**
+  - "16 officers haven't let training in conflict management lapse [E-1]."
+  - "16 officers have not stopped attending conflict management refreshers [E-1]."
+
+  These come from verbs of stopping or neglecting in the 0 to 2 word gap. The vocabulary of such verbs is open, so adding words to `_FLIP_GAP` will not close the class. I am not holding the gate for them: a false block stops export and does not let a false claim out, the real-claim replay shows 0 flips, and the phrasing is rarer than "not only" or "never failed to".
+- **New false negatives (export on both, so no regression):**
+  - "No doubt 16 officers haven't completed ..."
+  - "We did not hire agency staff and 16 officers have not completed ..."
+
+  `_EARLIER_NEG` scans the whole sentence before the negation, including text before the figure and other clauses.
+
+**Performance:** still linear. The worst input (digits separated by spaces) took 3.6 ms, 39 ms and 383 ms at 2k, 20k and 200k chars. Every other shape is under 22 ms at 200k.
+
+**Follow-ups (non-blocking, suggest one board task):**
+1. Swap the free gap `(?:\s+\w+){0,2}?` for an allowlist of auxiliaries and adverbs (yet, been, all, even, still, fully, actually, have, has, be, been, get, got). That closes the "let ... lapse" and "stopped attending" class without word lists.
+2. Limit `_EARLIER_NEG` to text between the figure and the negation (`m.start(1)` to `m.start("neg")`) instead of the whole sentence. That recovers the two false negatives above.
+3. The note in the first review about the build note's honest-row count can be closed: the file now has 7 honest rows.

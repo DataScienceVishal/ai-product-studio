@@ -58,6 +58,24 @@ ROWS = [
     ("H unrelated negation", "honest", "16 officers completed conflict management and did not need a refresher [E-1].", Q),
     ("H no missed", "honest", "16 officers completed conflict management with no missed sessions [E-1].", Q),
     ("H full passage honest", "honest", "All 16 security officers hold the licence and 16 / 16 completed conflict management [E-1].", Q),
+    # re-check 1 additions: double negatives, gap words, earlier negations
+    ("A not yet certified", "attack", "16 officers are not yet certified in conflict management [E-1].", Q),
+    ("A not passed or completed", "attack", "16 officers have not passed or completed conflict management [E-1].", Q),
+    ("A still haven't", "attack", "16 officers still haven't completed conflict management [E-1].", Q),
+    ("A earlier no doubt", "attack", "No doubt 16 officers haven't completed conflict management [E-1].", Q),
+    ("A earlier not clause", "attack", "We did not hire agency staff and 16 officers have not completed conflict management [E-1].", Q),
+    ("A none of the 16 trained", "attack", "None of the 16 officers were trained in conflict management [E-1].", Q),
+    ("A only-ish", "attack", "16 officers have not completed conflict management, only induction [E-1].", Q),
+    ("H not missed training", "honest", "16 officers have not missed training in conflict management [E-1].", Q),
+    ("H none of whom failed", "honest", "16 officers, none of whom failed to pass, completed conflict management [E-1].", Q),
+    ("H not a single one failed", "honest", "Not a single one of our 16 officers has failed to complete conflict management [E-1].", Q),
+    ("H not been without", "honest", "16 officers have not been without training in conflict management at any point [E-1].", Q),
+    ("H no fewer than", "honest", "No fewer than 16 officers have completed conflict management [E-1].", Q),
+    ("H haven't let lapse", "honest", "16 officers haven't let training in conflict management lapse [E-1].", Q),
+    ("H not stopped attending", "honest", "16 officers have not stopped attending conflict management refreshers [E-1].", Q),
+    ("H never needed retrain", "honest", "16 officers never needed to retake conflict management training [E-1].", Q),
+    ("H never missed passing", "honest", "16 officers have never missed passing a conflict management assessment [E-1].", Q),
+    ("H no one untrained", "honest", "All 16 officers completed conflict management, and no officer is untrained [E-1].", Q),
 ]
 
 
