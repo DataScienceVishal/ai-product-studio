@@ -49,8 +49,9 @@ APPROVED_TOTAL = 6.00
 # T-238: scored_l3 1.10 -> 0.70 and tuning_v35 0.40 (Studio Lead, 2026-11-29T22:30Z); total unchanged.
 # T-262 part 3: recording_l3 1.45 -> 1.15 and sealed_m3 0.30 (Studio Lead, 2026-12-01); total unchanged.
 # T-293: recording_l3 1.15 -> 1.10 and sealed_m3 0.30 -> 0.35 (Studio Lead, 2026-12-02); total unchanged.
+# T-293v: recording_l3 1.10 -> 1.00 and sealed_m3 0.35 -> 0.45 (Studio Lead, 2026-12-03); total unchanged.
 # L3 re-split (T-229 step 5): the total stays 6.00; the L2 groups are closed at their spend and the remainder is re-split.
-APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.70, "recording_l3": 1.10, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40, "sealed_m3": 0.35}
+APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.70, "recording_l3": 1.00, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40, "sealed_m3": 0.45}
 
 
 # T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,
