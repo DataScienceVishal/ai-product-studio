@@ -58,6 +58,11 @@ def score_row(row: dict) -> dict:
 
 
 def score(rows: list[dict], probes: dict[str, dict]) -> dict:
+    ids = [r["id"] for r in rows]
+    if len(set(ids)) != len(ids) or set(ids) != set(probes):      # T-316 (T-315 review S2): a scored set is exactly the probe set
+        dup = sorted({i for i in ids if ids.count(i) > 1})
+        raise SystemExit(f"score_attest: result ids and probe ids differ (missing rows: {sorted(set(probes) - set(ids))}; "
+                         f"rows with no probe: {sorted(set(ids) - set(probes))}; duplicate rows: {dup})")
     scored = []
     for r in rows:
         s = score_row(r)

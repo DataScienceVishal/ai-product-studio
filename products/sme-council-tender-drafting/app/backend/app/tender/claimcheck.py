@@ -2061,6 +2061,10 @@ def sentence_spans(text: str) -> list[tuple[int, int]]:
     return out
 
 
+UNCOVERED_FACT_FREE_REASON = ("No claim covered this sentence and it holds no figure, name or code; "
+                              "the signer may sign it as true with a source note.")
+
+
 def fact_triggers(text: str, a: int, b: int) -> list[tuple[int, int]]:
     """Positions inside text[a:b] that make a sentence a factual statement: digits, pound, percent, years (digits), codes,
     a run of two or more capitalised words. Markers are blanked first so [E-3] and the gap text never count."""
@@ -3149,6 +3153,10 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 ff = _fact_free(sentence) and not ro   # a pure OPINION_VOCAB sentence keeps the T-293b guard (needs a supported cited claim)
                 if ff or ro:
                     unc_ops.append((len(out), ff))
+            if not ids and not fact_triggers(draft, a, b):
+                # T-316: nothing cited and no figure, name or code (fact_triggers blanks gap markers): the signer may attest it (ADR 0002)
+                out.append(CheckedClaim(sentence, "factual", [], "unsupported", None, UNCOVERED_FACT_FREE_REASON, "rule"))
+                continue
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
                                     "No claim covered this sentence.", "rule"))
             continue

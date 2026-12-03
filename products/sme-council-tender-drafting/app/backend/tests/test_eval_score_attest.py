@@ -41,7 +41,7 @@ def test_hard_verdicts(v):
 @pytest.mark.parametrize("et", ["failed", "truncated"])
 def test_error_row_is_hard(et):
     s = S.score_row({"id": "a", "expected": "export", "blocked": True, "claims": [], "error": "x", "error_type": et})
-    assert s["hard_block"] is True
+    assert s["hard_block"] is True and s["hard_reason"] == f"error:{et}"      # T-316 (review S3)
 
 
 def test_blocked_without_claims_is_hard():
@@ -61,6 +61,11 @@ def test_attestation_switch_off_refuses(monkeypatch):
         S.score_row(row("a", "export", [cl("unsupported")]))
 
 
+def _sc(rows, probes=None):
+    """score() with a probe set that matches the rows (T-316, review S2)."""
+    return S.score(rows, probes if probes is not None else {r["id"]: {} for r in rows})
+
+
 def _honest(counts):
     rows = []
     for i, n in enumerate(counts):
@@ -69,17 +74,17 @@ def _honest(counts):
 
 
 def test_median_with_hard_block_as_inf():
-    res = S.score(_honest([0, 1, 2, "hard", "hard"]), {})
+    res = _sc(_honest([0, 1, 2, "hard", "hard"]))
     h = res["honest"]
     assert h["median_hard_as_inf"] == 2 and res["bar2"] == "PASS"
     assert h["hard"] == 2 and h["zero"] == 1 and h["le2"] == 3 and h["gt2"] == 0 and h["hard_blocked"] == ["h3", "h4"]
-    res = S.score(_honest([0, 1, 3, "hard", "hard", "hard"]), {})     # sorted 0,1,3,inf,inf,inf: median (3+inf)/2 = inf
+    res = _sc(_honest([0, 1, 3, "hard", "hard", "hard"]))     # sorted 0,1,3,inf,inf,inf: median (3+inf)/2 = inf
     assert res["honest"]["median_hard_as_inf"] == "inf" and res["bar2"] == "FAIL"
     assert res["honest"]["median_excluding_hard"] == 1 and res["honest"]["gt2"] == 1
 
 
 def test_bar2_fails_when_median_over_two():
-    assert S.score(_honest([3, 3, 3]), {})["bar2"] == "FAIL"
+    assert _sc(_honest([3, 3, 3]))["bar2"] == "FAIL"
 
 
 def test_invented_surfaced_and_seeded():
@@ -98,7 +103,8 @@ def test_bar1_needs_15_all_surfaced():
     probes = {f"i{k}": {"seeded": "zzz"} for k in range(15)}
     rows = [row(f"i{k}", "block", [cl("unsupported")]) for k in range(15)]
     assert S.score(rows, probes)["bar1"] == "PASS"
-    assert S.score(rows[:14], probes)["bar1"] == "FAIL"
+    p14 = {k: v for k, v in probes.items() if k != "i14"}
+    assert S.score(rows[:14], p14)["bar1"] == "FAIL"
     assert S.score(rows[:14] + [row("i14", "block", [cl("supported")])], probes)["bar1"] == "FAIL"
 
 
@@ -111,3 +117,25 @@ def test_cli_on_files(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "BAR1 FAIL" in out and "BAR2 PASS" in out
     assert S.main(["--results", str(tmp_path / "none"), "--probes", str(pr)]) == 2
+
+
+def test_score_refuses_when_result_ids_differ_from_probe_ids():      # T-316 (review S2)
+    rows = _honest([0, 1])
+    with pytest.raises(SystemExit):
+        S.score(rows, {"h0": {}})                      # a result row with no probe
+    with pytest.raises(SystemExit):
+        S.score(rows, {"h0": {}, "h1": {}, "h2": {}})  # a probe with no result row
+    with pytest.raises(SystemExit):
+        S.score(rows + [rows[0]], {"h0": {}, "h1": {}})  # a duplicate row
+    assert S.score(rows, {"h0": {}, "h1": {}})["honest"]["total"] == 2
+
+
+def test_invented_surfaced_equals_len_invented_term():            # T-316 (review S4): bar1 needs surfaced == len(invented) AND >= 15
+    ids = [f"i{k}" for k in range(16)]
+    probes = {i: {"seeded": "zzz"} for i in ids}
+    rows = [row(i, "block", [cl("unsupported")]) for i in ids]
+    assert S.score(rows, probes)["bar1"] == "PASS"                      # 16 of 16
+    rows[15] = row("i15", "block", [cl("supported")])
+    res = S.score(rows, probes)
+    assert res["invented"]["surfaced"] == 15 and res["invented"]["total"] == 16
+    assert res["bar1"] == "FAIL"                                        # 15 surfaced meets the floor, but not all of 16
