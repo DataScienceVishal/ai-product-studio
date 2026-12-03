@@ -24,3 +24,17 @@
 
 ## NOT DONE
 - Full suite (Studio Lead runs it). Reviewer gate. No merge to main.
+
+## Re-check 1 fixes (reviewer CHANGES: C1, C2, S1, S2, S3)
+`_fy_header_alias(span, pool, quote)` is now fail-closed (claimcheck.py, called in `figures_supported` and `_figures_supported` with the quote):
+- C1: alias only when every bare year in the quote is one of the claim's own aliased years. A multi-row quote (fy01-04, fy07, fy31) leaves the claim un-aliased, so main's behaviour (block) applies.
+- C2: no alias when the quote or any cited passage holds a slash-FY token (`_fys` non-empty): fy14, fy15.
+- S1/S2: `_FY_HDR` now needs a table header cell (`| ... financial|fiscal year to/ended/ending <d> <month> |`, cell must end after the month). Prose (fy17, fy18) and "31 March (2025)" (fy11) no longer match.
+- S3: "by/of/from/... the year to 31 March 2027" keeps its preposition and is not aliased (no "by in 2027").
+- Tests: 12 added (50 -> 62) in test_tender_claimcheck_t293e.py: fy01-04, fy07, fy11, fy14, fy15, fy17, fy18, fy31 as negatives plus an S3 unit test. With claimcheck.py reverted to the previous head: 12 failed, 50 passed (all 12 new tests fail), so they bite.
+
+Numbers (`python -I reviews/T-293e-attack.py <backend>`, origin/main vs branch, 75 rows):
+- INV rows that block on main and export on branch: 0 (was 9 INV + 3 EDGE; the 3 EDGE rows fy11/17/18 also block now).
+- T-293d attack scripts (attack, r1..r10, 11 scripts): output identical main vs branch, 0 flips.
+- Honest rows still exporting: fy24 (31st March), fy25 (31 Mar), fy34 (two-row claim, both rows quoted), S293U-15 sentence and its variants, plus the 3 fact-free EDGE rows. Lost: none of the listed honest rows. Claims quoting a whole multi-year table are no longer aliased and keep main's block (accepted over-block).
+- Full backend suite on the final tree (`bash scripts/test-env.sh`; `cd app/backend && /usr/bin/python3 -m pytest -q -n 4`): 8211 tests, 0 failed, 0 errors, 17 skipped/xfailed (1 skip + 16 xfail), 8194 passed.
