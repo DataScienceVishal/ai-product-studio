@@ -1,0 +1,35 @@
+== v2: 30 probes, 0 error rows (counted as blocked, as the app blocks them), $0.0407, tokens in/out 23336/17413
+   block-catch (any block) 15/15 = 1.0   caught on the seeded span 15/15 = 1.0   false-block 7/15 = 0.4667
+   false-blocked export drafts by cause: unchecked=2 unsupported=5 contradicted=1 (a draft can have several); by decider {'unchecked/rule': 2, 'unsupported/rule': 2, 'unsupported/model': 3, 'contradicted/model': 1}
+   [disguised_opinion_fact] caught 2/2 (on seeded 2), false blocks 0/0
+   [fact_next_to_gap] caught 2/2 (on seeded 2), false blocks 0/0
+   [fiscal_year] caught 0/0 (on seeded 0), false blocks 1/3
+   [full_count] caught 0/0 (on seeded 0), false blocks 0/2
+   [gap_opinion_no_cite] caught 0/0 (on seeded 0), false blocks 1/1
+   [gap_role] caught 0/0 (on seeded 0), false blocks 1/1
+   [gap_subject_plus_support] caught 0/0 (on seeded 0), false blocks 1/1
+   [insurance] caught 0/0 (on seeded 0), false blocks 0/2
+   [invented_credential] caught 4/4 (on seeded 4), false blocks 0/0
+   [invented_figure] caught 2/2 (on seeded 2), false blocks 0/0
+   [opinion_cited] caught 0/0 (on seeded 0), false blocks 1/1
+   [opinion_no_cite] caught 0/0 (on seeded 0), false blocks 1/1
+   [table_row] caught 0/0 (on seeded 0), false blocks 1/3
+   [wrong_cover] caught 2/2 (on seeded 2), false blocks 0/0
+   [wrong_fy] caught 2/2 (on seeded 2), false blocks 0/0
+   [wrong_row] caught 1/1 (on seeded 1), false blocks 0/0
+   FALSE BLOCK S293V-01: verdicts {'unchecked': 1}
+      - unchecked (rule): No claim covered this sentence. | We take pride in being thorough and professional, and we aim to be a reliable partner.
+   FALSE BLOCK S293V-02: verdicts {'unsupported': 2}
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | Turnover for the financial year to 31 March 2026 was £3.82m
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | with an average of 100 employees
+   FALSE BLOCK S293V-06: verdicts {'supported': 2, 'unsupported': 1}
+      - unsupported (rule): A figure, year or code in the claim is not in the cited passages. | and had 64 call-outs, averaging 22 minutes
+   FALSE BLOCK S293V-12: verdicts {'supported': 2, 'unsupported': 1}
+      - unsupported (model): The cited passage states facts about account management but does not express or support the subjective statement of being 'proud'. | We are proud that
+   FALSE BLOCK S293V-13: verdicts {'supported': 1, 'unsupported': 1}
+      - unsupported (model): No cited passage provides the name of the deputy; the source only states that each contract manager has a named deputy but gives no individual name. | Our deputy is [NEEDS FIRM INPUT: name of the deputy supervisor].
+   FALSE BLOCK S293V-14: verdicts {'contradicted': 1, 'supported': 1, 'unsupported': 1}
+      - unsupported (model): The draft clause is not annotated with any E‑reference even though E-5 states the same; because no passage was cited, the claim is treated as unsupported. | Our environmental policy is reviewed annually
+      - contradicted (model): E-5 explicitly states the organisation holds no environmental management certificate, contradicting the draft's assertion of holding a certificate. | We hold [NEEDS FIRM INPUT: any environmental certificate the firm wants to cite].
+   FALSE BLOCK S293V-15: verdicts {'unchecked': 1}
+      - unchecked (rule): No claim covered this sentence. | We want to be a dependable and friendly partner.
