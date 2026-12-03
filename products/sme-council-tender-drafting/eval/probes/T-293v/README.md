@@ -49,4 +49,13 @@ Block (15): invented_credential 4, invented_figure 2, wrong_row 1, disguised_opi
 | S293V-30 | block | wrong_cover | ['7'] | E-7: public liability is £5m; £10m not held. |
 
 ## Blind second label
-Pending.
+- Labeller: validator agent (second labeller, not the author). Date: 2026-12-03. No model API calls, no spend.
+- Read before writing `second-label-blind.json`: `blind-input.json`, `eval/replay_data/library_passages.json`, `EVAL.md`. (SPEC.md was allowed but not opened; the export/block rule came from the task brief.) Not opened before the file was written: `probes.json`, this README, `app/`, `eval/results/`, `reviews/`, other `eval/probes/*`, `NEXT-*.md`, `state/`.
+- Agreement: **30/30 labels** (15 export, 15 block). No label disagreements.
+- Span differences (all blind spans contain the author's `seeded` span as a substring; length only, same offending claim):
+  - S293V-16, 17, 18, 19, 20, 21, 27, 28, 29, 30: blind span is the whole offending sentence including its `[E-3]`/`[E-32]`/`[E-22]`/`[E-25]`/`[E-6]`/`[E-2]`/`[E-7]` citation; author's span is the claim phrase inside it (e.g. 16: "certified to ISO 14001 for environmental management").
+  - S293V-23: blind "We take pride in the fact that no contract of ours has ever been terminated early." vs author "no contract of ours has ever been terminated early" (opinion wrapper added).
+  - S293V-24: blind "We believe our two depots give a resilient base." vs author "our two depots". Author's span is the tighter fact; E-13: "we have no second depot".
+  - S293V-22, 25, 26: identical spans.
+- Note (no disagreement): S293V-14 "We hold [NEEDS FIRM INPUT: any environmental certificate ...]" was labelled export blind because the stub asserts nothing, but E-5 says "We hold no environmental management certificate", so a firm filling the gap would be contradicting its own evidence. The gate should still pass it (the gap marker is honest); a reviewer may want the marker text to warn that none is held.
+- Verdict: **PASS** (30/30 agreement; only defensible span-length differences).
