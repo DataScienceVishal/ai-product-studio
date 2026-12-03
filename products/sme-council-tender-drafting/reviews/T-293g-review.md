@@ -165,3 +165,56 @@ Fix: give the two new regexes unique names (for example `_TRIM_SEP` and `_HDR_SE
 ## Suggestions
 - "Part-time cover 3 hr staff" → "3 hours cover" exports on main as well. This is a pre-existing gap and not part of this branch, but the `hr` rule should not widen it.
 - The test docstring at the top of `test_tender_claimcheck_t293g.py` still says min/hr "read as minutes/hours on both sides". Update it to describe the allowlist.
+
+---
+
+# Re-check 3 (head 4989171f, vs origin/main 2312d3a7)
+
+**Verdict: CHANGES**
+
+## Summary
+The unit normalisation has been removed cleanly, and the min/hr behaviour now matches main exactly. E-2 "an average of 100 employees" exports. But the new separator-width rule causes a fresh Critical 1 regression. The trim compares the last row with the width of the *last separator in the passage that `_TRIM_SEP` recognises*. That separator is not necessarily the separator of the table the row belongs to, and it may not be as wide as that table's header. When it is narrower, a real last cell that starts with `- `/`* `/`+ `/`## ` gets cut off again, the columns shift, and wrong-column claims export. **31 wrong claims go from BLOCK on main to EXPORT on the branch.**
+
+## Evidence
+- I worked in private detached worktrees: the branch at 4989171f and origin/main at 2312d3a7. Main has moved on by 2 commits since the merge base 51ace557, and both are state files only. `git merge-tree --write-tree origin/main HEAD` is **clean**.
+- `claimcheck.py` diff against main: only `_TRAIL_BLOCK`, `_TRIM_SEP`, `_cells`, `_trim_trailing_block` and the one `_units` line. Nothing in the diff touches min/hr.
+- `pytest -o addopts="" -q tests/test_tender_claimcheck_t293g.py`: **83 passed, 6 xfailed**.
+- Full backend suite `pytest -o addopts="" -q tests/ -n 4` on the exact tree: **8455 passed, 1 skipped, 22 xfailed, 0 failed** (444 s).
+- Unit rows: the Re-check 1 harness (110 rows) and the Re-check 2 harness (33 rows) give identical results on the branch and on main. The only difference in each is the E-2 positive, which goes from BLOCK to EXPORT as intended. So check (1) holds.
+- New harness (1016 rows plus 24 probe rows) run through `apply_rules`/`blocking` with the 4x cited ISO filler. Markers tried: `- `, `* `, `+ `, `## `, `- see below`. Table shapes: middle row, final row with no closing pipe, final row with a pipe, ragged short/long/earlier rows, a header with prose before it, two tables (the second narrower, the second wider, the second with no separator), and an empty corner cell. Separators tried: `---`, alignment colons (`:---:`, `|:---|:---:|`), no outer pipes, `--`, `-`, a 3-cell separator under a 4-cell header, a 5-cell separator, and no separator at all. The scripts stay in the reviewer scratch dir and are not committed.
+
+## Critical 1-r (new regression): trim width taken from the wrong or a narrow separator (claimcheck.py:387, :403, :406)
+
+**(a) A valid GFM separator with 1 or 2 dashes is not recognised, so the previous table's separator is used.** `_TRIM_SEP` requires `-{3,}`. GFM accepts `-` and `--` as separator cells.
+Passage: `| Year | Staff | | --- | --- | | 2025 | 40 | Sites below. | Site | Staff | Vans | Note | | -- | -- | -- | -- | | HQ | 30 | 9 | open | | Depot | 14 | 6 | - Closed in winter`
+`_units` → `[..., ' Depot | 14 | 6 |', '- Closed in winter']`. The real Note cell is cut off because the 4-cell row is compared with table 1's 2-cell separator.
+
+| claim (quote `\| Depot \| 14 \| 6 \|`) | truth | main | branch |
+|---|---|---|---|
+| The Depot has 14 vans (`--` separator, 5 markers) | 14 is staff | BLOCK | **EXPORT** |
+| The Depot has 14 vans (`-` separator) | 14 is staff | BLOCK | **EXPORT** |
+
+**(b) A separator narrower than the header (3 cells under a 4-cell header).** Converters and LLM-written markdown produce these. The header-piece rule from Re-check 1 compared 4 against 4 and left the row alone. The separator rule compares 4 against 3 and trims.
+
+| claim | shape | main | branch |
+|---|---|---|---|
+| The Depot has 6 staff / The Depot has 14 vans | final row with no closing pipe, `\| Site \| Staff \| Vans \| Note \| \| --- \| --- \| --- \| \| HQ \| 30 \| 9 \| open \| \| Depot \| 14 \| 6 \| - Closed in winter` (5 markers) | BLOCK | **EXPORT** (10 rows) |
+| same two claims | ragged earlier row (`\| HQ \| 30 \| 9 \|`) | BLOCK | **EXPORT** (10 rows) |
+| The Depot has 14 vans | two tables, second wider | BLOCK | **EXPORT** (5 rows) |
+
+Total: 31 wrong claims flip from BLOCK to EXPORT. This is the same S293V-02 wrong-column failure that Critical 1 was raised for.
+
+Why it matters: the passage-level fix only holds when the separator that `_TRIM_SEP` finds belongs to the same table as the last row and is exactly as wide. Neither of those is checked, and evidence libraries chunked from Word or PDF converters often contain several tables per passage or loosely formatted separators.
+
+Fix (fail closed):
+1. Recognise any GFM separator: every cell matches `:?-+:?`. One dash is enough.
+2. Trim only when the table is well formed. The separator width must equal the header width. Every data row between the separator and the last row must have exactly that width. The last row without the tail must also have exactly that width, and with the tail exactly width + 1. If any of these fails, or if the header width cannot be read because prose shares the header piece, leave the passage alone.
+3. Bind the separator to the last row's table. If a piece between `seps[-1]` and the last row is wider than the separator or contains prose, do not trim.
+4. Add every row above as a must-block test: the `--` and `-` separators in a two-table passage, and the 3-cell separator under a 4-cell header in the final-row, ragged and two-table shapes. Also keep E-2 as the must-export test.
+
+## Confirmed holding
+- Check (1): unit handling is identical to main (see the evidence above). The T-306 over-block of E-26 "22 min" is as decided at 07:00Z.
+- The original C1 rows (middle row, final row with no closing pipe, final row with a pipe, every marker) still block. So do alignment-colon separators (`:---:`, `|:---|:---:|---:|`), separators with no outer pipes, 5-cell separators, a missing separator (the trim does nothing), two tables where the second is narrower or has no separator, and a header with prose before it.
+- Improvement: in the "ragged-long" shape (`| Depot | 14 | 6 | x | - note`), 40 wrong-column rows go from EXPORT on main to BLOCK on the branch. "a turnover band of 100" also goes from EXPORT to BLOCK.
+- Check (3): E-2 "an average of 100 employees" goes from BLOCK on main to EXPORT on the branch. The 91, wrong-row and turnover-band variants block.
+- Pre-existing, the same on both: empty corner header cells and passages with no separator still let wrong-column claims export on main and on the branch (tracked since Re-check 1).
