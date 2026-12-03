@@ -990,23 +990,41 @@ _COVER_FILLER = re.compile(r"(?i)\b(?:(?:with|has|have|at)\s+)?(?:an?\s+|the\s+)
                            r"|\b(?:with|has|have)\s+(?:an?\s+)?limits?\s+of\b|\bper\s+(?:claim|occurrence|event)\b"
                            r"|\bfor\s+any\s+one\s+(?:occurrence|claim|event)\b|\bany\s+one\s+(?:occurrence|claim|event)\b")
 _COVER_WORD = re.compile(r"(?i)\b(liability|indemnity|cyber|motor|fleet)\s+(?:cover|coverage)\b")
-_MIN_RX = re.compile(r"(?<=\d)\s*mins?\b(\.?)")
-_MIN_NOUN = re.compile(r"\s*(?:max\b|maximum\b|(?:staff|crews?|orders?|fees?|spend|charges?|values?|baskets?|stock|terms?|contracts?|periods?|teams?|"
-                       r"headcount|purchases?|quantit(?:y|ies)|qty|volumes?|ages?|wages?|requirements?|covers?|numbers?|of|per)\b)", re.I)
-_MIN_LEAD = re.compile(r"(?:orders?|fees?|spend|charges?|values?|baskets?|purchases?|contracts?|terms?|quantit(?:y|ies)|volumes?|stock)\s+(?:of\s+|is\s+|are\s+)?\d[\d,.]*$", re.I)
+_MIN_RX = re.compile(r"(?<=\d)\s*(mins?|hrs?)\b(\.?)")
+_TIME_CTX = re.compile(r"(?i)\b(?:respon\w*|averag\w*|avg|wait\w*|arriv\w*|attend\w*|time\w*|duration|turnaround|call-?outs?)\b")
+_TIME_HDR = re.compile(r"(?i)\b(?:minutes?|mins?|time|response)\b")
 _MIN_MAX = re.compile(r"\b(?:max|maximum)\b", re.I)
+_SEP_ROW = re.compile(r"[\s|:\-]*-[\s|:\-]*$")
+
+
+def _header_says_time(s: str, pos: int) -> bool:
+    """The column header of the cell at `pos` names minutes/time/response (table rows split as `_ROW_SPLIT` does)."""
+    rows = []
+    last = 0
+    for sm in _ROW_SPLIT.finditer(s):
+        rows.append((last, sm.start()))
+        last = sm.end()
+    rows.append((last, len(s)))
+    i = next((k for k, (lo, hi) in enumerate(rows) if lo <= pos <= hi), None)
+    if i is None:
+        return False
+    j = next((k for k in range(i - 1, 0, -1) if _SEP_ROW.match(s[rows[k][0]:rows[k][1]])), None)
+    if j is None:
+        return False
+    idx = s[rows[i][0]:pos].count("|") - (1 if s[rows[i][0]:rows[i][1]].lstrip().startswith("|") else 0)
+    hdr = s[rows[j - 1][0]:rows[j - 1][1]].strip().strip("|").split("|")
+    return 0 <= idx < len(hdr) and bool(_TIME_HDR.search(hdr[idx]))
 
 
 def _min_sub(m: re.Match) -> str:
-    """"22 min" is minutes, but not the minimum of "5 min staff", "5 min. staff", "5 min / 8 max", "\u00a35 min" (review C2)."""
+    """T-293g C2, fail-closed allowlist: lower-case digit-bound min/mins/hr/hrs is minutes/hours only on time evidence (a time word in
+    the same cell or sentence, or a time column header); otherwise unchanged, so "5 min guards" stays a minimum. Not after a currency
+    sign and not beside max/maximum."""
     s, end = m.string, m.end()
+    unit = " minutes" if m.group(1).startswith("m") else " hours"
     if re.search(r"[\u00a3$\u20ac]\s?[\d,.]*$", s[:m.start()]):
         return m.group(0)
-    if m.group(1) and re.match(r"\s*[a-z]", s[end:]):   # "5 min. staff": an abbreviated minimum; "...in 22 min." ends a sentence
-        return m.group(0)
-    if _MIN_NOUN.match(s[end:]) or _MIN_LEAD.search(s[:m.start()]):
-        return m.group(0)
-    lo = 0   # the cell or sentence: a table row (a "| |" or a newline ends it), cut at a sentence end
+    lo = 0   # the row/sentence: a "| |" or newline ends a row, a sentence end cuts it
     for sm in re.finditer(r"\|\s*\||\n|[.!?]\s", s[:m.start()]):
         lo = sm.end()
     nxt_row = _ROW_SPLIT.search(s, end)
@@ -1014,16 +1032,22 @@ def _min_sub(m: re.Match) -> str:
     nxt = re.search(r"[.!?]\s", s[end:seg_end])
     if nxt:
         seg_end = end + nxt.start()
-    if _MIN_MAX.search(s[max(lo, 0):seg_end]):
+    if _MIN_MAX.search(s[lo:seg_end]):
         return m.group(0)
-    return " minutes"
+    if "|" in s[lo:seg_end]:   # a table row: the cell
+        clo = max(s.rfind("|", lo, m.start()) + 1, lo)
+        chi = s.find("|", end, seg_end)
+        cell = s[clo:chi if chi >= 0 else seg_end]
+        if _TIME_CTX.search(cell) or _header_says_time(s, m.start()):
+            return unit
+        return m.group(0)
+    return unit if _TIME_CTX.search(s[lo:seg_end]) else m.group(0)
 
 
 _UNIT_NORM = ((_COVER_FILLER, " "),
               (_COVER_WORD, r"\1 insurance"),
               (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
-              (_MIN_RX, _min_sub),   # T-293g: "22 min" and "22 minutes" are one figure; digit-bound, both sides, only where "min" is not minimum
-              (re.compile(r"(?<=\d)\s*hrs?\b\.?"), " hours"),   # T-293g: lower case only ("3 HR staff" is human resources)
+              (_MIN_RX, _min_sub),   # T-293g: "22 min"/"3 hr" = minutes/hours only on time evidence (allowlist); else unchanged
               (re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
               (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
               (re.compile(r"(?i)\b(?:rose|up|increased?|grew|higher)\b"), " up "))

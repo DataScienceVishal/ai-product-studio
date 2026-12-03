@@ -30,3 +30,9 @@ Reviewer gate. No merge to main. FY alias (S293V-02 claim 1) is a separate slice
 - C2: `hr`/`hrs` lower case only. `min` (`_min_sub`) is not minutes after a currency figure, after `orders of`/`fee`/`spend` etc., before `max`/a countable noun, before `. word` (abbreviation), or when the row/sentence also holds `max`.
 - Tests: t293g now 44 passed (14 added: Depot/HQ table all rows, 64 minutes both shapes, six review min/hr rows, norm unit checks).
 - Full suite on the merged tree: 8416 passed, 1 skipped, 16 xfailed, 0 failed, 0 errors (493 s).
+
+## Re-check 1 fix (critical 2): fail-closed allowlist
+- `_MIN_NOUN` and `_MIN_LEAD` removed. Lower-case digit-bound `min/mins/hr/hrs` read as minutes/hours only on time evidence: a time word (response, average, wait, arrival, attendance, time, duration, turnaround, call-out) in the same table cell or sentence, or a column header naming minutes/mins/time/response. Else unchanged. `HR`/`Min`/`MIN` never normalise. Currency-bound and same-segment `max` still block normalisation.
+- E-26 "64 call-outs, 22 min average" still exports (time word in the cell). Cost: bare "22 min" with no time word anywhere now over-blocks (e.g. `22 min\nacross all sites`).
+- Tests: t293g 64 passed (19 re-check-1 attack rows must-block, plus 2 allowlist positives; earlier 14 kept).
+- Full suite on the exact tree: 8436 passed, 1 skipped, 16 xfailed, 0 failed, 0 errors (469 s).

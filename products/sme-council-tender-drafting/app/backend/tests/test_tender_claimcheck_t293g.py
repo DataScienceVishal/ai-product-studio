@@ -98,8 +98,9 @@ def test_hr_hrs_abbreviation():
 
 
 def test_norm_digit_bound():
-    assert "minutes" in cc._norm_words("22 min") and "minutes" in cc._norm_words("22mins")
-    assert "hours" in cc._norm_words("3 hrs")
+    assert "minutes" in cc._norm_words("average 22 min") and "minutes" in cc._norm_words("response 22mins")
+    assert "hours" in cc._norm_words("duration 3 hrs")
+    assert "minutes" not in cc._norm_words("22 min") and "hours" not in cc._norm_words("3 hrs")   # no time evidence: unchanged
     assert "minutes" not in cc._norm_words("the min fee") and "hours" not in cc._norm_words("hr team")
 
 
@@ -147,5 +148,30 @@ def test_c2_norm_unit():
     n = cc._norm_words
     assert "minutes" not in n("5 min staff") and "minutes" not in n("5 min. staff") and "minutes" not in n("£5 min")
     assert "minutes" not in n("| 5 min | 8 max |") and "minutes" not in n("min 5 min and max 8")
-    assert "hours" not in n("3 HR staff") and "hours" in n("3 hr")
-    assert "minutes" in n("took 22 min.") and "minutes" in n("22 min | 64")
+    assert "hours" not in n("3 HR staff") and "hours" not in n("3 hr staff") and "hours" in n("wait 3 hr")
+    assert "minutes" in n("arrived in 22 min.") and "minutes" not in n("22 min | 64") and "minutes" in n("| Response | | --- | | 22 min |")
+    assert "minutes" not in n("Min 22 min and Min. 3 hr drivers") and "minutes" not in n("average 5 MIN")
+
+
+# ---- re-check 1 critical 2: fail-closed allowlist. Each row must block (BLOCK on main; the allowlist keeps it BLOCK)
+_NOUNS = ["operatives", "drivers", "guards", "cleaners", "employees", "people", "officers", "visits", "vehicles", "sites"]
+_C2_ROWS = ([("Each shift needs 5 minutes", f"Each shift needs 5 min {n} on site", f"Each shift needs 5 min {n} on site.") for n in _NOUNS]
+            + [("Each shift needs 5 minutes", "Each shift needs 5 min. Operatives must be vetted", "Each shift needs 5 min. Operatives must be vetted."),
+               ("Crew size is 5 minutes", "Crew size is 5 min. All crew are vetted", "Crew size is 5 min. All crew are vetted."),
+               ("Crew size is 5 minutes", "Crew size is 5 min. Each is vetted", "Crew size is 5 min. Each is vetted."),
+               ("Each shift needs 5 minutes", "Each shift needs 5 min", "Each shift needs 5 min\nstaff on site."),
+               ("Each shift needs 5 minutes", "Each shift needs 5 min", "Each shift needs 5 min\noperatives on site."),
+               ("Depot crews work 5 minutes", "| Depot | 5 min |", "| Site | Crew | | --- | --- | | Depot | 5 min |"),
+               ("Orders of GBP 500 minutes", "Orders: GBP 500 min apply", "Orders: GBP 500 min apply."),
+               ("A budget of 500 minutes", "A budget of 500 min applies", "A budget of 500 min applies."),
+               ("Our office has 3 hours cover", "Our office has 3 hr staff", "Our office has 3 hr staff.")])
+
+
+@pytest.mark.parametrize("claim,quote,src", _C2_ROWS)
+def test_c2_recheck1_attack_rows_block(claim, quote, src):
+    assert blocks(claim, quote, src, 9)
+
+
+def test_c2_allowlist_time_evidence_exports():
+    assert not blocks("Crews arrived in 22 minutes", "Crews arrived in 22 min", "Crews arrived in 22 min.", 9)
+    assert not blocks("Response is 22 minutes", "| Depot | 22 min |", "| Site | Response | | --- | --- | | Depot | 22 min |", 9)
