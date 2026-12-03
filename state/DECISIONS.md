@@ -1006,3 +1006,6 @@ Claimed T-310 (small salvage: opinion cap by occurrence, lookalike normalisation
 
 ## 2026-12-03T11:58Z run a5d6
 - T-309: reviewer and security both CHANGES (qualified-title FY leaks C1/C2; per-claim table re-parse S1/S2). Decided to fix on the branch this run rather than kill, because the fixes were narrow and fail-closed; merge waits for a reviewer re-check and a full harness rerun. Pre-existing quadratic _years split out as T-311 so it does not block T-309.
+
+## 2026-12-03T12:42Z run b701: T-309 one last allowlist round, then drop
+Reviewer re-check 1 CHANGES (49 leaks from synonyms of the title and period deny-lists); security re-check 1 PASS; harness 0 invented flips; suite green. Decided (reversible, same rule as T-293d/T-293g): replace the deny-lists with closed allowlists (title words, alias between-text) plus a period-word veto anywhere in the table or claim. If re-check 2 finds any leak, T-309 is dropped, honest FY over-blocks are accepted, and the convergence-watch scope question (signer review of flagged sentences instead of auto-block) goes to Vishal.
