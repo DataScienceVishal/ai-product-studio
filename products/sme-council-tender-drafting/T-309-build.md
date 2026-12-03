@@ -23,3 +23,11 @@ New parsed-table helpers (all fail closed; anything outside the shape keeps the 
 - Pre-existing, not changed: a bare cell backs a same-valued figure of another column ("Turnover in 2025 was 91" passes against `| 2025 | £3.41m | 91 |`); `In 2024 turnover was ...` on the first body row blocked on main already.
 - A FY label hidden only in the dropped last row is not seen by the "no year in cells" check; it cannot change the meaning of the parsed rows.
 - Claims that spell the year differently from "in 2025/26" (leading "2025/26 saw...", "(2025/26)", "FY2025/26 audit score") still block.
+
+## Review fixes (C1, C2, S1, S2)
+- C1: `_title_fy` accepts only `<noun words> [for|in] [financial year|FY] YYYY/YY` (allowlist shape plus qualifier/prose word denylist, no full date, only the Document ref and Date metadata fields skipped). 20 INV-title + 6 INV-prose probe rows block again; a collapsed "## heading" after a previous table's row cells is still read.
+- C2: `_table_fy_alias` refuses a `_FY_TAIL_QUAL` tail, "to date / so far / first|second|last... " tails and a period word in the 40 chars before the phrase. All 5 C2 rows block.
+- Probe: 0 rows flip block to export vs the pre-fix branch; remaining INV-b exports are the S2 modality parity rows (forecast/budget/target/restated/excluding/will be/not).
+- S1/S2: `_passage_tables` is `lru_cache`d per passage text, quote fragments and row/header tokens are computed once (`_Tbl.ntexts`, `nheader`). 150 same-span claims over 6 passages: 0.26 s (review: 54.4 s). Test counts parses, not wall clock.
+- Known over-blocks (fail closed): newline-form title with `|` metadata; "for the financial year to 31 March 2026" vs a 2025/26 title.
+- Not rerun in the time box: eval/harness_t293c/run.sh (exceeds 5 min); rerun before merge.
