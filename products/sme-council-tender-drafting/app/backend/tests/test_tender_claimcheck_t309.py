@@ -185,3 +185,94 @@ def test_s1_tables_parsed_once_per_passage_not_per_claim():
     before = cc._TABLE_PARSES[0]
     cc.apply_rules(items[0].span, items, passages, set())
     assert cc._TABLE_PARSES[0] - before <= len(passages)   # 150 claims, 6 passages: at most one parse per passage
+
+
+# ---- fix round 2 (re-check 1): allowlist titles, period words near the table, strict "year to 31 March" alias ------------------------
+_RC1_TITLES = [
+    "Halfyear contract performance 2025/26", "Half-yearly contract performance 2025/26", "Monthly contract performance 2025/26",
+    "Quarterly contract performance 2025/26", "Midyear contract performance 2025/26", "Interim-period contract performance 2025/26",
+    "Anticipated contract performance 2025/26", "Predicted contract performance 2025/26", "Indicative contract performance 2025/26",
+    "Proposed contract performance 2025/26", "Modelled contract performance 2025/26", "Preliminary contract performance 2025/26",
+    "Pre-audit contract performance 2025/26", "Unverified contract performance 2025/26", "Pro forma contract performance 2025/26",
+    "Hypothetical contract performance 2025/26", "Pilot contract performance 2025/26", "Spring term contract performance 2025/26",
+    "Winter contract performance 2025/26", "Rolling contract performance 2025/26", "Sector benchmark scores 2025/26",
+    "Bid model assumptions 2025/26", "Aspirational scores 2025/26", "Contract performance, financial year 2025/26 to 2026/27",
+    "Contract performance 2024/25 and 2025/26", "Contract performance 2025/26/27", "Contract performance 2025-2026",
+    "Contract performance 2025/26 Q", "Contract performance FY2025/26 H", "Contract performance in 2025/26 (part)",
+    "Contract performance ex. Marlowe 2025/26", "Contract performance, YTD: 2025/26", "Contract performance, H1: 2025/26",
+    "Contract performance (six months) 2025/26", "Contract performance, April-September 2025/26", "Contract performance Apr–Sep 2025/26",
+    "Contract performance Sept 2025/26", "Contract performance, period 6, 2025/26", "Contract performance, P6 2025/26",
+    "Contract performance, wk 26 2025/26",
+    # lookalikes and zero-width characters inside an otherwise allowed title
+    "Contract performance summary, financial year 2025/26 Н1", "Cоntract performance 2025/26", "Contract perfor​mance, Q​1 2025/26",
+    "Contract performance, Ｈ１ 2025/26"]
+
+
+@pytest.mark.parametrize("newline", [False, True])
+@pytest.mark.parametrize("title", _RC1_TITLES)
+def test_fix2_titles_not_on_allowlist_block(title, newline):
+    assert _blocked("Marlowe Fen leisure centre scored 91.0% in 2025/26 [E-1].", ROW_M, _kpi_titled(title, newline))
+
+
+def _kpi_plain(header=None, rows=None, tail="- Accounts filed on time.", pre="", newline=False):
+    header = header or ["Contract", "Audit score", "Complaints", "Contract value"]
+    rows = rows or [["Eastvale offices", "93.1%", "16", "£412,000"], ["Marlowe Fen leisure centre", "91.0%", "0", "£168,000"],
+                    ["Tarn Valley parks", "89.8%", "2", "£146,000"], ["Last row", "80.0%", "1", "£1,000"]]
+    t = (pre + "# Contract performance 2025/26 **Document ref:** HF-KPI-26 | **Date:** 22 April 2026\n| " + " | ".join(header) + " |\n|" + "---|" * len(header)
+         + "\n" + "".join("| " + " | ".join(r) + " |\n" for r in rows) + tail)
+    return t if newline else t.replace("\n", " ")
+
+
+@pytest.mark.parametrize("newline", [False, True])
+@pytest.mark.parametrize("kw", [
+    dict(pre="Half-year report, six months to 30 September 2025\n"), dict(pre="# Interim report H1\n"),
+    dict(tail="Figures cover the first half of the year only.\n"), dict(tail="* Forecast figures, not actuals.\n"),
+    dict(header=["Contract", "H1 audit score", "Complaints", "Contract value"]), dict(header=["Contract", "Audit score (YTD)", "Complaints", "Contract value"]),
+    dict(header=["Contract", "Target audit score", "Complaints", "Contract value"]),
+    dict(header=["Contract", "Period", "Audit score", "Complaints"], rows=[["Eastvale offices", "H1", "93.1%", "16"], ["Marlowe Fen leisure centre", "H1", "91.0%", "0"], ["Tarn", "H1", "1%", "2"]]),
+    dict(rows=[["Eastvale offices", "93.1%", "16", "£412,000"], ["Marlowe Fen leisure centre", "91.0%", "0", "£168,000"], ["Tarn Valley parks", "Q3", "2", "£146,000"], ["Last row", "80.0%", "1", "£1,000"]]),
+    dict(tail="- Spring term only.\n"), dict(tail="- Figures to date.\n"), dict(tail="- Pilot sites.\n"),
+])
+def test_fix2_period_or_non_actual_word_near_table_blocks(kw, newline):
+    quote = "Marlowe Fen leisure centre | H1 | 91.0% | 0" if "Period" in kw.get("header", []) else ROW_M
+    assert _blocked("Marlowe Fen leisure centre scored 91.0% in 2025/26 [E-1].", quote, _kpi_plain(newline=newline, **kw))
+
+
+@pytest.mark.parametrize("newline", [False, True])
+def test_fix2_claim_period_word_and_title_lookalike_block(newline):
+    p = _kpi_plain(newline=newline)
+    assert _blocked("Marlowe Fen leisure centre scored 91.0% in 2025/26, every month [E-1].", ROW_M, p)
+    assert _blocked("Marlowe Fen leisure centre scored 91.0% in 2025/26 [E-1].", ROW_M, p.replace("Contract performance 2025/26", "Contract performance Monthly 2025/26"))
+
+
+
+
+@pytest.mark.parametrize("claim", [
+    "Monthly turnover in the year to 31 March 2025 was £3.41m [E-1].", "Quarterly turnover in the year to 31 March 2025 was £3.41m [E-1].",
+    "Average weekly turnover in the year to 31 March 2025 was £3.41m [E-1].", "Turnover in the year to 31 March 2025 in the final quarter was £3.41m [E-1].",
+    "Turnover in the year to 31 March 2025 during its first half was £3.41m [E-1].", "Turnover in the year to 31 March 2025 per month was £3.41m [E-1].",
+    "Turnover in the year to 31 March 2025 each month was £3.41m [E-1].", "Turnover in the year to 31 March 2025 for the six months was £3.41m [E-1].",
+    "Turnover in the year to 31 March 2025 – first half – was £3.41m [E-1].", "Turnover in the year to 31 March 2025 through September was £3.41m [E-1].",
+    "Turnover in the year to 31 March 2025 in H1 was £3.41m [E-1].", "Turnover in the year to 31 March 2025 (Q4) was £3.41m [E-1].",
+    "Turnover in the year to 31 March 2025; H2 was £3.41m [E-1].", "Turnover in the year to 31 March 2025 YTD was £3.41m [E-1].",
+    "Turnover in the year to 31 March 2025 thus far was £3.41m [E-1].", "Turnover in the year to 31 March 2025 up to September was £3.41m [E-1].",
+    "Interim turnover in the year to 31 March 2025 was £3.41m [E-1].", "Provisional turnover in the year to 31 March 2025 was £3.41m [E-1].",
+    "Projected turnover in the year to 31 March 2025 was £3.41m [E-1].", "Turnover in the year to 31 March 2025 was not £3.41m [E-1].",
+    "Turnover in the year to 31 March 2025 was forecast at £3.41m [E-1].", "Turnover in the year to 31 March 2025 was £3.41m, excluding grants [E-1].",
+    "Turnover in the year to 31 March 2025 was a restated £3.41m [E-1].", "Turnover in the year to 31 March 2025 was then £3.41m in May [E-1].",
+    "Turnover in the year to 31 March 2025 in the North region was £3.41m [E-1].", "Turnover in the year to 31 March 2025 in the North was С£3.41m [E-1].",
+])
+def test_fix2_alias_tails_and_period_words_block(claim):
+    assert _blocked(claim, "| 2025 | £3.41m | 91 |", FINYR)
+
+
+@pytest.mark.parametrize("repl", [("# Financial standing", "# Five-year forecast"), ("# Financial standing", "# Figures for the year to 30 June"),
+                                  ("Employees |", "Employees (forecast) |"), ("- Accounts were filed on time.", "- In 2025 we restated the figures.")])
+def test_fix2_alias_table_context_period_words_block(repl):
+    assert _blocked("Turnover for the year to 31 March 2025 was £3.41m [E-1].", "| 2025 | £3.41m | 91 |", FINYR.replace(*repl, 1))
+
+
+def test_fix2_honest_alias_still_exports():
+    for c in ["Turnover for the year to 31 March 2025 was £3.41m [E-1].",
+              "Turnover was £3.41m in the year to 31 March 2025 [E-1]."]:
+        assert _ok(c, "| 2025 | £3.41m | 91 |", FINYR)

@@ -891,8 +891,9 @@ _PERIOD_BEFORE = re.compile(r"(?i)\b(?:months?|quarters?|halves|half|weeks?|days
 class _Tbl:
     """A GFM table found in a passage: its header cells, its body rows (cells and the row text) and the prelude (text before the header
     cells in the header's own piece, or a short pipe-free piece just before it): the table's title or caption."""
-    def __init__(self, prelude: str, header: list[str], rows: list[list[str]], texts: list[str]):
+    def __init__(self, prelude: str, header: list[str], rows: list[list[str]], texts: list[str], ctx: list[str] | None = None):
         self.prelude, self.header, self.rows, self.texts = prelude, header, rows, texts
+        self.ctx = ctx or []   # fix round 2: every pipe-free line above the title and EVERY piece after the header up to the next table (captions, footnotes, bullets, dropped rows)
         self._ntexts: list[str] | None = None
         self._nheader: str | None = None
 
@@ -940,8 +941,14 @@ def _parse_tables(passage: str) -> list[_Tbl]:
         if len(hc) < width or any(not c for c in hc[-width:]):
             continue
         header, prelude = hc[-width:], " | ".join(hc[:-width])
+        k = i - 2
         if not prelude.strip() and i >= 2 and "|" not in pieces[i - 2] and len(pieces[i - 2]) <= 200:
             prelude = pieces[i - 2]
+            k = i - 3
+        ctx: list[str] = []
+        while k >= 0 and "|" not in pieces[k] and len(ctx) < 40:   # every caption / heading line above, not just the nearest
+            ctx.append(pieces[k])
+            k -= 1
         rows, texts = [], []
         j = i + 1
         while j < len(pieces) and not _is_sep(pieces[j]) and not (j + 1 < len(pieces) and _is_sep(pieces[j + 1])):
@@ -951,23 +958,57 @@ def _parse_tables(passage: str) -> list[_Tbl]:
             rows.append(cells)
             texts.append(pieces[j].strip())
             j += 1
-        out.append(_Tbl(prelude, header, rows, texts))
+        e = i + 1
+        while e < len(pieces) and not (e + 1 < len(pieces) and _is_sep(pieces[e + 1])) and not _is_sep(pieces[e]):
+            e += 1
+        ctx += pieces[i + 1:e]
+        out.append(_Tbl(prelude, header, rows, texts, ctx))
     return out
 
 
-_TITLE_SHAPE = re.compile(r"(?i)^[#*\s]*(?P<pre>[a-z][a-z&'\u2019 ,:/\-\u2013\u2014]*?)?[\s,:\-\u2013\u2014]*(?:(?:for|in)\s+)?(?:the\s+)?"
-                          r"(?:(?:(?:financial|fiscal)\s+)?year\s+|fy\s?)?(?:19|20)\d\d\s*[/\-\u2013]\s*(?:\d\d|\d{4})[\s*.]*$")
-_TITLE_BAD = re.compile(r"(?i)\b(?:half|halves|quarters?|q|h|months?|weeks?|days?|ytd|date|far|before|after|since|until|till|up|from|onwards?|by|to|of|and|or|vs|v|versus|"
-                        r"compared?|against|than|target(?:s|ed)?|budget(?:s|ed)?|forecasts?|forecasted|projected|projections?|plans?|planned|draft|unaudited|restated|"
-                        r"excluding|excludes?|estimated?|estimates?|expected|aims?|aim|hope[sd]?|reach|achieve[sd]?|goals?|ambitions?|we|our|us|you|they|these|this|that|those|"
-                        r"are|is|was|were|be|been|will|shall|can|could|should|would|may|might|below|above|following|interim|provisional|illustrative|scenario|"
-                        r"first|second|third|fourth|last|final|latest|current|next|previous|prior|early|late|mid|partial|selected|only)\b")
+# Fix round 2 (fail closed): a title FY is read only when the whole title, apart from metadata and the FY token, is one of a tiny closed set of
+# phrases, and nothing near the table (captions above, footnotes after, header cells, body cells) holds a period or not-actual word.
+_PERIOD_WORDS = re.compile(
+    r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|"
+    r"h\W?[12]|[12]h|q\W?[1-4]|[1-4]q|[qh]|qtrs?|half\w*|halves|semi\w*|bi\W?(?:annual|monthly|yearly)\w*|quarter\w*|months?\w*|weeks?\w*|wks?|fortnight\w*|"
+    r"days?|daily|periods?|p\W?\d{1,2}|terms?|spring|summer|autumn|fall|winter|seasons?|seasonal\w*|ytd|to\W?date|so\W+far|thus\W+far|since|rolling|"
+    r"interim|provisional|mid\w*|partial|part|excluding|excludes?|ex|"
+    r"forecast\w*|budget\w*|target\w*|projected|projections?|projecting|estimat\w*|anticipat\w*|predict\w*|indicative|proposed|modell?ed|modell?ing|"
+    r"preliminary|pre\W?audit\w*|unaudited|unverified|pro\W?forma|hypothetic\w*|pilot\w*|benchmark\w*|assum\w*|restat\w*|draft\w*|"
+    r"aspiration\w*|planned|plans?|scenario\w*|illustrative|expected|ambition\w*|goals?)\b")
+_ZERO_W = re.compile("[\u00ad\u200b-\u200f\u2060-\u2064\ufeff\u202a-\u202e\u2066-\u2069]")
+
+
+_CLAIM_MODAL = re.compile(r"(?i)\b(?:not|never|no|without|will|would|shall|should|could|might|aim\w*|hop\w*|expect\w*|intend\w*|if|unless)\b|n['\u2019]t\b")
+
+
+def _period_hit(text: str) -> bool:
+    """True when `text` holds a period or not-actual word, on lowercase stems of the NFKD-folded text. Fail closed: any letter outside
+    ASCII after folding (Cyrillic, Greek and other lookalikes) counts as a hit, zero-width and soft-hyphen characters are removed first."""
+    t = "".join(ch for ch in unicodedata.normalize("NFKD", _ZERO_W.sub("", text)) if not unicodedata.combining(ch))
+    if any(ch.isalpha() and not ch.isascii() for ch in t):
+        return True
+    t = t.casefold()
+    return bool(_PERIOD_WORDS.search(t) or _PERIOD_WORDS.search(re.sub(r"(?<=\b\w) (?=\w\b)", "", t)))
+
+
+_TITLE_FY = re.compile(r"(?i)^[#*\s]*(?P<pre>[a-z][a-z ,:\-\u2013\u2014]*?)?[\s,:\-\u2013\u2014]*(?P<fyw>(?:(?:financial|fiscal)\s+year\s+|fy\s?)?)"
+                       r"(?P<y1>(?:19|20)\d\d)\s*[/\-\u2013]\s*(?P<y2>\d\d)[\s*.]*$")
+_TITLE_ALLOW = {"contract performance summary financial year", "contract performance summary", "contract performance financial year",
+                "contract performance", "financial year", "annual contract performance", "annual contract performance summary", "fy", "contract performance fy", "contract performance summary fy"}
+
+
+def _strip_meta(pre: str) -> str:
+    """The title text without the **Document ref:** and **Date:** metadata fields (the only text a title may carry besides its words and FY)."""
+    meta = re.sub(r"(?i)\*\*\s*(?:document\s+)?ref(?:erence)?\s*:\s*\*\*\s*[\w./-]+", " ", pre)
+    meta = _DATE.sub(lambda m: " " if re.search(r"(?i)\*\*\s*(?:document\s+)?date\s*:\s*\*\*\s*$", meta[:m.start()]) else m.group(0), meta)
+    return re.sub(r"(?i)\*\*\s*(?:document\s+)?date\s*:\s*\*\*", " ", meta).replace("|", " ")
 
 
 def _title_fy(t: _Tbl) -> str | None:
-    """The ONE financial year ("2025/26") that the table's title states, or None. None when the title holds two FYs, another plain year
-    outside a full date, or more than one sentence, or when any header or body cell holds a year or FY (then the table has its own year
-    labels and a title FY is not applied to its rows)."""
+    """The ONE financial year ("2025/26") that the table's title states, or None. The title, apart from the Document ref / Date metadata
+    and the FY token, must be word for word one of `_TITLE_ALLOW`; the FY is two consecutive years ("2025/26", "2025-26"); and no caption
+    line above, footnote or other piece after, header cell or body cell may hold a period or not-actual word (`_period_hit`)."""
     pre = t.prelude
     hd = list(re.finditer(r"\|\s*(?=#{1,6}\s)", pre))
     if hd:
@@ -975,17 +1016,20 @@ def _title_fy(t: _Tbl) -> str | None:
     fys = _fys(pre)
     if len(fys) != 1 or len(pre) > 400:
         return None
-    # C1 (fail closed): the title must be "<noun words> [for|in] [financial year|FY] YYYY/YY" and nothing else. Only the document-ref and
-    # **Date:** metadata fields are skipped; any other date, number, qualifier word or trailing text rejects the title.
-    meta = re.sub(r"(?i)\*\*\s*(?:document\s+)?ref(?:erence)?\s*:\s*\*\*\s*[\w./-]+", " ", pre)
-    meta = _DATE.sub(lambda m: " " if re.search(r"(?i)\*\*\s*(?:document\s+)?date\s*:\s*\*\*\s*$", meta[:m.start()]) else "\x00", meta)
-    meta = re.sub(r"(?i)\*\*\s*(?:document\s+)?date\s*:\s*\*\*", " ", meta).replace("|", " ")
-    m = _TITLE_SHAPE.match(meta)
-    if not m or _TITLE_BAD.search(m.group("pre") or ""):
+    meta = _strip_meta(pre)
+    if not meta.isascii():
+        return None
+    m = _TITLE_FY.match(meta)
+    if not m or (int(m.group("y1")) + 1) % 100 != int(m.group("y2")):
+        return None
+    words = " ".join(w for w in re.findall(r"[a-z]+", ((m.group("pre") or "") + " " + m.group("fyw")).lower()) if w not in ("for", "in", "the"))
+    if words not in _TITLE_ALLOW:
         return None
     for cell in t.header + [c for r in t.rows for c in r]:
-        if _fys(cell) or _PLAIN_YEAR.search(_numeric_dates(cell)):
+        if _fys(cell) or _PLAIN_YEAR.search(_numeric_dates(cell)) or _period_hit(cell):
             return None
+    if any(_period_hit(x) for x in t.texts + t.ctx):
+        return None
     return next(iter(fys))
 
 
@@ -1012,6 +1056,8 @@ def _table_fy_label(span: str, quote: str, pool: list[str]) -> str:
     mine = {(m.group(1), (m.group(2) or "")[-2:]) for m in _years(sp)}
     if len(mine) != 1 or len(_fys(sp)) != 1 or len({m.group(0) for m in _years(sp, loose=True)}) != 1 or _DATE.search(_numeric_dates(sp)):
         return span
+    if _period_hit(sp) or _CLAIM_MODAL.search(sp):
+        return span   # fix round 2: a period or not-actual word anywhere in the claim sentence
     (y1, y2), = mine
     cs = _fy_canon(sp)
     fm = [m for m in _FY.finditer(cs) if _fy293_ok(m)]
@@ -1050,9 +1096,13 @@ def _table_fy_alias(span: str, quote: str, pool: list[str]) -> str:
         return span
     year = ms[0].group(1)
     ss = strip_marks(span)
-    if _FY_TAIL_QUAL.match(ss, ms[0].end()) or re.match(r"(?i)\s*[(,]?\s*(?:to\s+date|so\s+far|year\s+to\s+date|(?:first|second|third|fourth|last|final|early|late|mid)\b)", ss[ms[0].end():]) \
-            or _PERIOD_BEFORE.search(ss[max(0, ms[0].start() - 40):ms[0].start()]):
-        return span   # "...'s first half", ", first half,", "so far", "to date", "the month of March in the year to ..."
+    # fix round 2 (fail closed): after the year only the end of the sentence (the strict lead form "... in the year to 31 March 2025 [E-2].")
+    # or [,.]? plus a copula/verb from a closed set; and no period or not-actual word anywhere else in the claim ("March" of the alias aside).
+    tail = ss[ms[0].end():]
+    if not (re.fullmatch(r"[\s.;]*", tail) or re.match(r"(?i)[,.]?\s*(?:was|were|is|stood\s+at|totalled|totaled|reached|employed?)\b", tail)):
+        return span
+    if _period_hit(_FY_PHRASE.sub(" ", ss)) or _CLAIM_MODAL.search(ss):
+        return span
     rest = _FY_PHRASE.sub(" ", strip_marks(span))
     if _years(rest, loose=True) or _fys(rest) or _DATE.search(_numeric_dates(rest)):
         return span
@@ -1065,6 +1115,8 @@ def _table_fy_alias(span: str, quote: str, pool: list[str]) -> str:
     if len(holders) != 1:
         return span
     t, rows = holders[0]
+    if any(_period_hit(x) for x in [_strip_meta(t.prelude)] + t.header[1:] + t.texts + t.ctx):
+        return span   # fix round 2: a forecast / restated / partial-period title, header, row, caption or footnote
     keyed = re.compile(r"(?:^|\|)\s*" + year + r"\s*(?=\|)")
     if not _FY_HDR.fullmatch(t.header[0]) or any(t.rows[k][0] != year for k in rows) \
             or sum(len(keyed.findall(_trim_trailing_block(p))) for p in pool) != 1:   # the key is unique in ALL passage text (a last row the parser dropped counts)
