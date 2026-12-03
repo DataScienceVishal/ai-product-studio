@@ -2796,13 +2796,26 @@ _FF_SHAPES = tuple(re.compile(x) for x in (
 _FF_SHAPES = tuple(re.compile(r"^" + x.pattern.replace("ACTOFFER", _FF_ACT_OFFER).replace("ACTROLE", _FF_ACT_ROLE).replace("ACT", _FF_ACT).replace("ADJS", _FF_ADJS).replace("NOUN", _FF_NOUN) + r"$") for x in _FF_SHAPES)
 
 
+# T-293h (S293V-01/15): fact-free first-person self-description: "We take pride in being thorough and professional, and we aim to be a
+# reliable partner." Closed adjective list, closed frames, optional ", and" join of two clauses. Nothing else may contain a comma.
+_FF_ADJL = "reliable dependable friendly responsive approachable professional thorough careful honest helpful open"
+_FF_ADJL_RE = r"(?:%s)(?: and (?:%s))?" % ("|".join(_FF_ADJL.split()), "|".join(_FF_ADJL.split()))
+_FF_SELF_CLAUSE = (r"(?:we take pride in being %s|we (?:want|aim|hope|strive) to be an? %s (?:partner|team))" % (_FF_ADJL_RE, _FF_ADJL_RE))
+_FF_SELF = re.compile(r"^%s(?:, and %s)?$" % (_FF_SELF_CLAUSE, _FF_SELF_CLAUSE))
+
+
+def _ff_self(plain: str) -> bool:
+    t = plain.casefold().replace("\u2019", "'").strip().rstrip(".!").strip()
+    return bool(_FF_SELF.match(re.sub(r"\s+", " ", t)))
+
+
 def _ff_shape(plain: str) -> bool:
     t = plain.casefold().replace("\u2019", "'").strip().rstrip(".!").strip()
     t = re.sub(r"\b(we|i)'d\b", r"we would", t)
     t = re.sub(r"\bi\b", "we", t)
     t = re.sub(r"\bcontract officer\b", "contractofficer", t)
     t = re.sub(r"\s+", " ", t)
-    return any(r.match(t) for r in _FF_SHAPES)
+    return any(r.match(t) for r in _FF_SHAPES) or _ff_self(plain)
 
 
 def _fact_free(sentence: str) -> bool:
@@ -2818,6 +2831,8 @@ def _fact_free(sentence: str) -> bool:
     for i, t in enumerate(toks):
         if not t[0].isalpha():
             if t in ".!":
+                continue
+            if t == "," and _ff_self(plain):   # T-293h: a comma only inside the closed self-description shape
                 continue
             return False
         if t != t.casefold() and not (i == 0 and t[0].isupper() and t[1:] == t[1:].casefold()) and t != "I":
@@ -2835,7 +2850,8 @@ _GAP_FRAME = re.compile(r"(The|Our|Your|This)\s+(.+?)\s+(?:is|are|will\s+be)\s+(
 
 
 _FRAME_SUBJ = frozenset("named nominated designated lead manager contact supervisor coordinator officer name number address reference date start "
-                        "this for the of contract site service our data protection safeguarding health safety quality account and".split())
+                        "this for the of contract site service our data protection safeguarding health safety quality account and "
+                        "deputy director owner representative person".split())
 
 
 def _gap_frame(sentence: str) -> bool:
