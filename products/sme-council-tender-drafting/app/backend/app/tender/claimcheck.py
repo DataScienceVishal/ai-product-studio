@@ -380,14 +380,38 @@ _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[#*\-])")
 
 
 # T-293g: in a whitespace-collapsed passage the list item or heading after a table glues onto the last row as one more cell
-# ("| 2026 | ... | 100 | - Accounts for all ..."), shifting every column by one. A trailing "- x", "* x", "+ x" or "## x" right after a '|', with no
-# further '|' in it, is cut off the row. Anything with another '|' after the marker, or a marker not followed by a word ("| - |"), is not split.
-_TRAIL_BLOCK = re.compile(r"(?<=\|)\s+(?=(?:[-*+]|#{1,6})\s+[^\W\d_][^|]*$)")
+# ("| 2026 | ... | 100 | - Accounts for all ..."), shifting every column by one. Decided at passage level (review C1): only the text after the
+# LAST '|' of the passage can be such a block, it must start "- x", "* x", "+ x" or "## x", and the last row counted with it must have MORE
+# cells than the header (a real last cell "- Closed in winter" of a full row, in any row, or of a final row with no closing pipe, stays intact).
+_TRAIL_BLOCK = re.compile(r"\s+(?=(?:[-*+]|#{1,6})\s+[^\W\d_])")
+_SEP_ROW = re.compile(r"^[\s|:\-]*-{3,}[\s|:\-]*$")
+
+
+def _cells(row: str) -> int:
+    return len([c for c in row.split("|") if c.strip()])
+
+
+def _trim_trailing_block(passage: str) -> str:
+    last = passage.rfind("|")
+    if last < 0:
+        return passage
+    tail = passage[last + 1:]
+    m = _TRAIL_BLOCK.match(tail)
+    if not m:
+        return passage
+    pieces = _ROW_SPLIT.split(passage[:last + 1])
+    seps = [i for i, pc in enumerate(pieces) if _SEP_ROW.match(pc) and "|" in pc]
+    if not seps or seps[-1] == 0 or not pieces[-1].strip():
+        return passage
+    header = pieces[seps[-1] - 1]
+    if _cells(pieces[-1] + tail) <= _cells(header):
+        return passage
+    return passage[:last + 1] + "\n" + tail.lstrip()
 
 
 def _units(passage: str) -> list[str]:
     """A passage cut into table rows (flattened tables split on '| |') and sentences: the scope a figure must sit in."""
-    return [u for row in _ROW_SPLIT.split(passage) for r2 in _TRAIL_BLOCK.split(row) for u in _SENT_SPLIT.split(r2) if u.strip()]
+    return [u for row in _ROW_SPLIT.split(_trim_trailing_block(passage)) for u in _SENT_SPLIT.split(row) if u.strip()]
 
 
 def quote_scope(quote: str, passages: list[str]) -> str:
@@ -966,11 +990,40 @@ _COVER_FILLER = re.compile(r"(?i)\b(?:(?:with|has|have|at)\s+)?(?:an?\s+|the\s+)
                            r"|\b(?:with|has|have)\s+(?:an?\s+)?limits?\s+of\b|\bper\s+(?:claim|occurrence|event)\b"
                            r"|\bfor\s+any\s+one\s+(?:occurrence|claim|event)\b|\bany\s+one\s+(?:occurrence|claim|event)\b")
 _COVER_WORD = re.compile(r"(?i)\b(liability|indemnity|cyber|motor|fleet)\s+(?:cover|coverage)\b")
+_MIN_RX = re.compile(r"(?<=\d)\s*mins?\b(\.?)")
+_MIN_NOUN = re.compile(r"\s*(?:max\b|maximum\b|(?:staff|crews?|orders?|fees?|spend|charges?|values?|baskets?|stock|terms?|contracts?|periods?|teams?|"
+                       r"headcount|purchases?|quantit(?:y|ies)|qty|volumes?|ages?|wages?|requirements?|covers?|numbers?|of|per)\b)", re.I)
+_MIN_LEAD = re.compile(r"(?:orders?|fees?|spend|charges?|values?|baskets?|purchases?|contracts?|terms?|quantit(?:y|ies)|volumes?|stock)\s+(?:of\s+|is\s+|are\s+)?\d[\d,.]*$", re.I)
+_MIN_MAX = re.compile(r"\b(?:max|maximum)\b", re.I)
+
+
+def _min_sub(m: re.Match) -> str:
+    """"22 min" is minutes, but not the minimum of "5 min staff", "5 min. staff", "5 min / 8 max", "\u00a35 min" (review C2)."""
+    s, end = m.string, m.end()
+    if re.search(r"[\u00a3$\u20ac]\s?[\d,.]*$", s[:m.start()]):
+        return m.group(0)
+    if m.group(1) and re.match(r"\s*[a-z]", s[end:]):   # "5 min. staff": an abbreviated minimum; "...in 22 min." ends a sentence
+        return m.group(0)
+    if _MIN_NOUN.match(s[end:]) or _MIN_LEAD.search(s[:m.start()]):
+        return m.group(0)
+    lo = 0   # the cell or sentence: a table row (a "| |" or a newline ends it), cut at a sentence end
+    for sm in re.finditer(r"\|\s*\||\n|[.!?]\s", s[:m.start()]):
+        lo = sm.end()
+    nxt_row = _ROW_SPLIT.search(s, end)
+    seg_end = nxt_row.start() if nxt_row else len(s)
+    nxt = re.search(r"[.!?]\s", s[end:seg_end])
+    if nxt:
+        seg_end = end + nxt.start()
+    if _MIN_MAX.search(s[max(lo, 0):seg_end]):
+        return m.group(0)
+    return " minutes"
+
+
 _UNIT_NORM = ((_COVER_FILLER, " "),
               (_COVER_WORD, r"\1 insurance"),
-              (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),
-              (re.compile(r"(?i)(?<=\d)\s*mins?\b\.?"), " minutes"),   # T-293g: "22 min" and "22 minutes" are one figure; digit-bound, both sides
-              (re.compile(r"(?i)(?<=\d)\s*hrs?\b\.?"), " hours"),   # T-246: "71 per cent" and "71%" are one figure here
+              (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
+              (_MIN_RX, _min_sub),   # T-293g: "22 min" and "22 minutes" are one figure; digit-bound, both sides, only where "min" is not minimum
+              (re.compile(r"(?<=\d)\s*hrs?\b\.?"), " hours"),   # T-293g: lower case only ("3 HR staff" is human resources)
               (re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
               (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
               (re.compile(r"(?i)\b(?:rose|up|increased?|grew|higher)\b"), " up "))

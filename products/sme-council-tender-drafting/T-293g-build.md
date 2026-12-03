@@ -24,3 +24,9 @@ INVENTED m-blk/b-exp: 0 in every set (grid 708, recorded 7236, rows:* sets, slic
 
 ## Not done
 Reviewer gate. No merge to main. FY alias (S293V-02 claim 1) is a separate slice.
+
+## Fixes after review (criticals 1-2)
+- C1: the trailing-block split is now decided per passage (`_trim_trailing_block`): only the text after the passage's last `|`, starting `- x`/`* x`/`+ x`/`## x`, and only when the last row counted with it has more cells than the header. Middle-row and final-row (no closing pipe) real cells stay intact. E-2 and E-26 positives still export.
+- C2: `hr`/`hrs` lower case only. `min` (`_min_sub`) is not minutes after a currency figure, after `orders of`/`fee`/`spend` etc., before `max`/a countable noun, before `. word` (abbreviation), or when the row/sentence also holds `max`.
+- Tests: t293g now 44 passed (14 added: Depot/HQ table all rows, 64 minutes both shapes, six review min/hr rows, norm unit checks).
+- Full suite on the merged tree: 8416 passed, 1 skipped, 16 xfailed, 0 failed, 0 errors (493 s).

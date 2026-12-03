@@ -101,3 +101,51 @@ def test_norm_digit_bound():
     assert "minutes" in cc._norm_words("22 min") and "minutes" in cc._norm_words("22mins")
     assert "hours" in cc._norm_words("3 hrs")
     assert "minutes" not in cc._norm_words("the min fee") and "hours" not in cc._norm_words("hr team")
+
+
+# ---- review fixes (T-293g review C1/C2)
+def depot(note, last="| HQ | 30 | 9 | open all year |"):
+    return f"| Site | Staff | Vans | Note | | --- | --- | --- | --- | | Depot | 14 | 6 | {note} | {last}"
+
+
+@pytest.mark.parametrize("note", ["- Closed in winter", "* Leased site", "+ Leased site", "## Leased site", "late 3"])
+def test_c1_middle_row_marker_cell_stays_intact(note):
+    q = f"| Depot | 14 | 6 | {note} |"
+    p = depot(note)
+    assert not blocks("The Depot has 14 staff", q, p, 7)
+    assert blocks("The Depot has 6 staff", q, p, 7)
+    assert blocks("The Depot has 14 vans", q, p, 7)
+    assert any(u.strip(" |") == f"Depot | 14 | 6 | {note}" for u in cc._units(p))
+
+
+def test_c1_minutes_wrong_column_both_shapes():
+    p = "| Site | Response | Call-outs | Note | | --- | --- | --- | --- | | Depot | 22 min | 64 | - Late in winter |"
+    assert blocks("Depot response of 64 minutes", "| Depot | 22 min | 64 | - Late in winter |", p, 8)
+    p2 = "| Site | Response | Call-outs | Note | | --- | --- | --- | --- | | Depot | 22 min | 64 | - Late 3"
+    assert blocks("Depot had 64 minutes response", "| Depot | 22 min | 64 |", p2, 8)
+    assert not blocks("Depot response of 22 minutes", "| Depot | 22 min | 64 |", p2, 8)
+
+
+def test_c1_final_row_without_closing_pipe_intact():
+    us = cc._units("| A | B | | --- | --- | | 1 | - note")
+    assert any(u.strip(" |") .startswith("1 | - note") for u in us)
+
+
+@pytest.mark.parametrize("claim,quote,src", [
+    ("Each shift needs 5 minutes of cover", "Each shift needs 5 min staff on site", "Each shift needs 5 min staff on site."),
+    ("Shifts need 5 minutes", "Shifts need 5 min. staff per site", "Shifts need 5 min. staff per site."),
+    ("Depot crews work 5 minutes", "| Depot | 5 min | 8 max |", "| Site | Crew | Max | | --- | --- | --- | | Depot | 5 min | 8 max |"),
+    ("Orders of 500 minutes", "Orders of 500 min apply", "Orders of 500 min apply."),
+    ("Our office has 3 hours cover", "Our office has 3 HR staff", "Our office has 3 HR staff."),
+    ("The Depot office takes 3 hours", "| Depot | 3 HR | 10 ops |", "| Site | Staff | Ops | | --- | --- | --- | | Depot | 3 HR | 10 ops |"),
+])
+def test_c2_min_hr_senses_block(claim, quote, src):
+    assert blocks(claim, quote, src, 9)
+
+
+def test_c2_norm_unit():
+    n = cc._norm_words
+    assert "minutes" not in n("5 min staff") and "minutes" not in n("5 min. staff") and "minutes" not in n("£5 min")
+    assert "minutes" not in n("| 5 min | 8 max |") and "minutes" not in n("min 5 min and max 8")
+    assert "hours" not in n("3 HR staff") and "hours" in n("3 hr")
+    assert "minutes" in n("took 22 min.") and "minutes" in n("22 min | 64")
