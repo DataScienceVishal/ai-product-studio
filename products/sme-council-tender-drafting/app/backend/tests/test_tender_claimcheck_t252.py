@@ -23,8 +23,9 @@ def run(draft, claims):
 def test_m3_draft_blocks_when_the_model_skips_the_commitment():
     out = run(f"{STAFF} {M3_SENTENCE}", [claim("Our staff are trained to BICSc standards [E-1].")])
     assert cc.blocking(out)
-    bad = [c for c in out if c.verdict == "unchecked"]
-    assert len(bad) == 1 and bad[0].span == M3_SENTENCE and bad[0].reason == "No claim covered this sentence."
+    # T-316: uncited, no figure/name/code: `unsupported` by rule (attestable), still blocking
+    bad = [c for c in out if c.verdict == "unsupported"]
+    assert len(bad) == 1 and bad[0].span == M3_SENTENCE and bad[0].reason == cc.UNCOVERED_FACT_FREE_REASON
 
 
 def test_m3_draft_blocks_on_the_model_verdict_when_it_does_cover_the_sentence():
@@ -131,9 +132,9 @@ def test_opinion_sentence_with_an_opinion_claim_passes():
     assert not cc.blocking(out)
 
 
-def test_uncovered_opinion_sentence_is_unchecked():
+def test_uncovered_opinion_sentence_is_unsupported():   # T-316: was unchecked
     out = run(f"{STAFF} Our team is proud of its record.", [claim("Our staff are trained to BICSc standards [E-1].")])
-    assert cc.blocking(out) and [c.span for c in out if c.verdict == "unchecked"] == ["Our team is proud of its record."]
+    assert cc.blocking(out) and [c.span for c in out if c.verdict == "unsupported"] == ["Our team is proud of its record."]
 
 
 def test_no_model_call_draft_with_plain_commitment_blocks():

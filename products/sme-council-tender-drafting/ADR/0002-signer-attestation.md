@@ -34,3 +34,9 @@
 
 ## How to revert
 Set `ATTESTATION_ENABLED=false` (environment, read at start). The routes return 409 `attestation_disabled`, the loader, digest and gate ignore every attestation, and the coverage read shows `attestation_enabled: false`. Rows are kept. Full removal: migration 0020 downgrade drops the table (destructive: loses the audit rows).
+
+## Amendment 2026-12-03 (T-316, run b110)
+- Rule 6 used to mark every sentence that no model claim covers `unchecked` (hard). On sealed set T-315 this hard-blocked 2 of 15 honest drafts on pure intent sentences ("Our approach is to keep reporting plain and regular.").
+- Now an uncovered sentence that cites **nothing** and holds **no fact trigger** (`fact_triggers`: digit, £, %, year, accreditation code, capitalised name run; gap markers blanked) is `unsupported`, decided by rule, reason `UNCOVERED_FACT_FREE_REASON`. It still blocks until the owner attests it with a source note, and it is printed in the export header like any attested sentence.
+- Unchanged and still hard: uncovered sentences that cite something or hold any fact trigger, partial-clause and uncovered-facts `unchecked`, and the list above.
+- Known risk: a worded commitment with no digit ("We guarantee an emergency response within one hour at no extra cost.") is now attestable, so the named signer is the only barrier for it, as for any `unsupported` claim. Revert: restore the `unchecked` verdict in that one branch, or set ATTESTATION_ENABLED=false.
