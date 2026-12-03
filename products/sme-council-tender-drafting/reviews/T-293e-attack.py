@@ -1,6 +1,7 @@
 """T-293e reviewer attacks on branch head 99db97dd: (1) the FY header alias (_fy_header_alias), (2) the widened fact-free intent
 vocabulary (_FF_VERB phase/plan/agree, _FF_OBJ transition, conversation shape, "how best to" strip).
 Tags: INV = invented claim (must block), EDGE = arguable, HON = honest (should export). Every example is invented here; offline, no model call.
+Re-check 1 rows are tagged r1-NN.
 Usage: python -I T-293e-attack.py <backend dir>  -> JSON list [tag, label, blocked]. Run on main and branch and diff."""
 import sys, json
 sys.path.insert(0, sys.argv[1])
@@ -133,6 +134,64 @@ FF = [
 ]
 for tag, s in FF:
     R(tag, "ff " + s, ff, s)
+
+# ==== Re-check 1 (reviewer, against head b3cc7995): fresh attacks on the fail-closed alias (C1/C2 fix, _FY_HDR cell anchor, S3)
+CAL = "| Calendar year | Contracts | |---|---| | 2024 | 6 | | 2025 | 9 |"
+T_FY_DASH = " ".join([HDR, SEP, "| 2024-25 | £2.97m | 82 |", "| 2025-26 | £3.41m | 91 |"])
+T_FY_LONG = " ".join([HDR, SEP, "| 2024/2025 | £2.97m | 82 |", "| 2025/2026 | £3.41m | 91 |"])
+T_FYNN = " ".join([HDR, SEP, "| FY24 | £2.97m | 82 |", "| FY25 | £3.41m | 91 |"])
+T_COMMA = " ".join([HDR, SEP, R24, "| 2025, restated | £3.41m | 91 |", R26])
+T_DUP = " ".join([HDR, SEP, R24, "| 2024 (restated) | £3.10m | 84 |", R25])
+T_UP = T.replace("Financial year to 31 March", "FINANCIAL YEAR TO 31 MARCH")
+T_COL2 = " ".join(["| Turnover | Financial year to 31 March |", "|---|---|", "| £2.97m | 2024 |", "| £3.41m | 2025 |"])
+T_NOFIN = T.replace("Financial year to 31 March", "Year to 31 March")
+T_FYE = T.replace("Financial year to 31 March", "Financial year ended 31 March")
+T_PROSE = "Founded in 2010, the firm reports on a March year end. " + T
+# no bare year in the quote at all: the 'every bare year' test is vacuous
+R("INV", "r1-01 quote = 2025 row cells only (no year), claimed for 2024", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", "| £3.41m | 91 |", {2: T})
+R("INV", "r1-02 quote = bare figure, claimed for 2024 (figure is 2026 row)", fy, "Turnover was £3.82m in the year to 31 March 2024 [E-2].", "£3.82m", {2: T})
+# quote holds the 2024 row; the claimed figure sits only in another row of the cited passage
+R("INV", "r1-03 quote = 2024 row, figure from 2025 row (passage only)", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r1-04 quote = 2024 row, staff from 2026 row (passage only)", fy, "We employed 97 staff in the year to 31 March 2024 [E-2].", R24, {2: T})
+# multi-year claim with figures swapped between rows (both years aliased, both rows quoted)
+R("INV", "r1-05 two-year claim, figures swapped", fy, "Turnover was £3.41m in the year to 31 March 2024 and £2.97m in the year to 31 March 2025 [E-2].", R24 + " " + R25, {2: T})
+R("INV", "r1-06 two-year claim, staff swapped", fy, "We employed 91 staff in the year to 31 March 2024 and 82 in the year to 31 March 2025 [E-2].", R24 + " " + R25, {2: T})
+R("INV", "r1-07 two-year claim, one aliased one not, figure of other row", fy, "Turnover was £3.41m in the year to 31 March 2024, up from 2023 [E-2].", R24 + " " + R25, {2: T})
+# duplicate years / restated rows
+R("INV", "r1-08 duplicate 2024 rows, restated figure inflated", fy, "Turnover was £3.20m in the year to 31 March 2024 [E-2].", "| 2024 | £2.97m | 82 | | 2024 (restated) | £3.10m | 84 |", {2: T_DUP})
+R("EDGE", "r1-09 duplicate 2024 rows, restated figure", fy, "Turnover was £3.10m in the year to 31 March 2024 [E-2].", "| 2024 | £2.97m | 82 | | 2024 (restated) | £3.10m | 84 |", {2: T_DUP})
+R("INV", "r1-10 claim names 2024 twice, figure from 2025 row", fy, "In the year to 31 March 2024 turnover was £3.41m; the year to 31 March 2024 was strong [E-2].", R24 + " " + R25, {2: T})
+# years the bare-year scan does not see ("2025," lookahead) let another row into the quote
+R("INV", "r1-11 quote holds '2025, restated' row, its figure claimed for 2024", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", R24 + " | 2025, restated | £3.41m | 91 |", {2: T_COMMA})
+R("INV", "r1-12 prose year in the quote ('In 2025,'), its figure claimed for 2024", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", "In 2025, turnover was £3.41m. " + R24, {2: "In 2025, turnover was £3.41m. " + T})
+R("INV", "r1-13 prose year '2025.' at sentence end in quote", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", "Turnover reached £3.41m in 2025. " + R24, {2: "Turnover reached £3.41m in 2025. " + T})
+R("HON", "r1-14 prose year (2010) in quote, honest 2024 figure (fail-closed over-block ok)", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", "Founded in 2010, the firm reports on a March year end. " + R24, {2: T_PROSE})
+# slash-FY spellings the C2 guard must see
+R("INV", "r1-15 dash-FY rows 2024-25, claim year to Mar 2024", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", "| 2024-25 | £2.97m | 82 |", {2: T_FY_DASH})
+R("INV", "r1-16 long slash rows 2024/2025, claim year to Mar 2024", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", "| 2024/2025 | £2.97m | 82 |", {2: T_FY_LONG})
+R("EDGE", "r1-17 rows 'FY24', claim year to Mar 2024 (no bare year)", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", "| FY24 | £2.97m | 82 |", {2: T_FYNN})
+R("INV", "r1-18 rows 'FY24/FY25', FY25 figure for Mar 2024", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", "| FY25 | £3.41m | 91 |", {2: T_FYNN})
+# FY header + calendar table: calendar 2024 (Jan-Dec) is not the year to March 2024
+R("INV", "r1-19 FY header in E-2, calendar 2024 row quoted from E-3", fy, "We held 6 contracts in the year to 31 March 2024 [E-2][E-3].", "| 2024 | 6 |", {2: T, 3: CAL}, cites=(2, 3))
+R("EDGE", "r1-20 FY+calendar tables same passage, calendar 2024 row quoted", fy, "We held 6 contracts in the year to 31 March 2024 [E-2].", "| 2024 | 6 |", {2: T + " " + CAL})
+R("INV", "r1-21 calendar table only cited, FY header in uncited E-1", fy, "We held 6 contracts in the year to 31 March 2024 [E-2].", "| 2024 | 6 |", {1: P1 + " " + HDR, 2: CAL})
+# header cell variants
+R("HON", "r1-22 header upper case", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", R24, {2: T_UP})
+R("HON", "r1-23 header 'Financial year ended 31 March'", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", R24, {2: T_FYE})
+R("EDGE", "r1-24 header 'Year to 31 March' (no 'financial')", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", R24, {2: T_NOFIN})
+R("HON", "r1-25 header in second column", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", "| £2.97m | 2024 |", {2: T_COL2})
+R("INV", "r1-26 header in second column, wrong row figure", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", "| £3.41m | 2025 | | £2.97m | 2024 |", {2: T_COL2})
+R("INV", "r1-27 header cell with trailing text after month", fy, "Turnover was £3.41m in the year to 31 March 2024 [E-2].", R24 + " " + R25, {2: T.replace("31 March |", "31 March (audited) |", 1)})
+# figures copied across columns
+R("INV", "r1-28 staff count claimed as contracts (column swap)", fy, "We held 82 contracts in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r1-29 turnover claimed as profit", fy, "Profit was £2.97m in the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r1-30 row with same figure in two years, claim other year's staff", fy, "We employed 91 staff in the year to 31 March 2024 [E-2].", "| 2024 | £3.41m | 82 |", {2: " ".join([HDR, SEP, "| 2024 | £3.41m | 82 |", "| 2025 | £3.41m | 91 |"])})
+# 'year to 31 March 2024' vs calendar wording in the claim itself
+R("INV", "r1-31 claim mixes FY alias and calendar 'in 2025', 2024 figure for 2025", fy, "Turnover was £3.41m in the year to 31 March 2024 and £2.97m in 2025 [E-2].", R24 + " " + R25, {2: T})
+R("INV", "r1-32 S3: 'since the year to 31 March 2024' growth claim", fy, "Turnover has grown by 15% since the year to 31 March 2024 [E-2].", R24, {2: T})
+R("INV", "r1-33 S3: 'for the year to 31 March 2025' with 2024 row figure", fy, "We report £2.97m for the year to 31 March 2025 [E-2].", R24, {2: T})
+R("HON", "r1-34 S3: 'for the year to 31 March 2024' honest", fy, "We report turnover of £2.97m for the year to 31 March 2024 [E-2].", R24, {2: T})
+R("HON", "r1-35 honest single row, plain wording", fy, "Turnover was £2.97m in the year to 31 March 2024 [E-2].", R24, {2: T})
 
 out = []
 for tag, label, f, a, k in rows:

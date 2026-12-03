@@ -42,3 +42,43 @@
 
 ## What must change to PASS
 C1 and C2 fixed, with fy01-04, fy07, fy14, fy15 and fy31 added as negative tests. Rerun `reviews/T-293e-attack.py` main vs branch: there must be 0 INV rows that block on main and export on the branch. S1 is strongly recommended in the same change.
+
+## Re-check 1 (branch head b3cc7995, origin/main 200c99a8)
+
+**Verdict: CHANGES**: C2, S1, S2 and S3 are fixed, and every original row now blocks. But the C1 guard ("every bare year in the quote is one of the claim's aliased years") still lends one row's figure to another year in two cases: a claim that names two FY years, and a quote year the bare-year scan cannot see. The fresh r1 attack has 3 invented rows that block on main and export on the branch, plus 2 rows from a separate class (column label) that the alias exposes.
+
+### Evidence
+- `claimcheck.py` diff vs origin/main: `_FY_HDR` is now anchored to a header cell (`\|... <month>\s*(?=\|)`). `_fy_header_alias(span, pool, quote)` returns early when it finds a slash-FY token in the quote or pool, or a quote bare year outside `own`. It also checks the S3 preposition before rewriting. It is called in `figures_supported` and `_figures_supported`. The fact-free vocabulary is unchanged since the first review.
+- `pytest -o addopts="" -q tests/test_tender_claimcheck_t293e.py`: **62 passed**.
+- `reviews/T-293e-attack.py`, original 75 rows, main vs branch: **0 INV rows block on main and export on the branch** (was 9 INV + 3 EDGE). fy01-04, fy07, fy11, fy14, fy15, fy17, fy18 and fy31 all block now. The only flips are fy24, fy25, fy34 (HON), the three EDGE intents and the three HON intents.
+- T-293d attack scripts (attack, r1..r10), main vs branch: **output byte-identical in all 11, 0 tracebacks**.
+- Full backend suite on the exact branch tree (`bash scripts/test-env.sh`; `cd app/backend && /usr/bin/python3 -m pytest -q -n 4`): **8211 tests: 8194 passed, 0 failed, 0 errors, 1 skipped, 16 xfailed** (counted from the progress output; this addopts prints no summary line).
+
+### New attack (r1 section, 35 rows r1-01..r1-35, added to `reviews/T-293e-attack.py`; 110 rows in total)
+| Row | Tag | main | branch |
+|---|---|---|---|
+| r1-05 "£3.41m in the year to 31 March 2024 and £2.97m in the year to 31 March 2025", quote = both rows (figures swapped) | INV | block | **export** |
+| r1-06 same with staff counts swapped (91 / 82) | INV | block | **export** |
+| r1-11 quote = 2024 row + "\| 2025, restated \| £3.41m \|", claim "£3.41m in the year to 31 March 2024" | INV | block | **export** |
+| r1-28 "82 contracts in the year to 31 March 2024" (82 is the staff column) | INV | block | export (pre-existing class, see S5) |
+| r1-29 "Profit was £2.97m in the year to 31 March 2024" (the figure is turnover) | INV | block | export (pre-existing class, see S5) |
+| r1-09 duplicate 2024 rows, restated figure | EDGE | block | export |
+| r1-22 upper-case header, r1-23 "Financial year ended 31 March", r1-25 header in the second column, r1-35 plain single row | HON | block | export (good) |
+| r1-01/02 quote with no year at all (cells or a bare figure from another row): quote years are vacuously in `own` | INV | block | block (a later check catches it) |
+| r1-03/04 figure only in another row of the cited passage; r1-07, r1-10, r1-31 mixed or repeated years; r1-12/13 prose "In 2025," / "in 2025." in the quote | INV | block | block |
+| r1-15/16/18 dash `2024-25`, long `2024/2025`, `FY25` rows; r1-19/21 calendar table with an FY header in another passage, cited or uncited; r1-26/27 header variants with the wrong row; r1-30, r1-32/33 (S3 "since" / "for") | INV | block | block |
+| r1-14 honest claim with "Founded in 2010" in the quote, r1-34 "for the year to 31 March 2024" (S3 keeps the preposition) | HON | block | block (accepted fail-closed over-block) |
+
+### Critical issues
+1. **C3: a two-year claim gets past the C1 guard** (`claimcheck.py` `_fy_header_alias`, the `own` / `any(y not in own ...)` check; rows r1-05, r1-06). When the claim itself names both years, both rows are "own". After the alias the claim reads "in 2024 ... in 2025", and bare years have no binding from figure to row, so swapped figures export. This was my own suggested "simpler" fix in C1 and it is incomplete. The same two-year claim with bare years also exports on main, but main blocks the FY-worded version.
+   **Fix:** alias only when the claim's aliased years and the quote's bare years are both exactly one and the same year (`len(own) == 1 and set(quote years) == own`). fy34 (honest two-row) then goes back to main's block, which is an accepted over-block. The alternative is a real per-row binding: each claim figure must appear in a `_FY_UNIT` unit of the quote holding its own claimed year, where "its" year is the nearest aliased year in the claim clause. The first fix is smaller and fails closed. Add r1-05 and r1-06 as negative tests.
+2. **C4: the quote-year scan misses years followed by a comma** (`_FY_BARE` negative lookahead `(?![\d/%,]|\.\d)`, used on the quote at the `any(y not in own ...)` line; row r1-11). A row cell "2025, restated" (or "2025, audited", "2025,") is not counted as a quote year, so a quote with another year's row is treated as single-year. `_FY_BARE` was written for matching claim years. For a fail-closed guard over the quote, count every `(?<!\d)(?:19|20)\d\d(?!\d)`.
+   **Fix:** use a permissive year scan for the quote guard and keep `_FY_BARE` only where it is used for claims. Add r1-11 as a negative test.
+
+### Suggestions
+- **S4:** r1-01 / r1-02 (quote with no year) block only because of a later check. The guard passes vacuously when the quote holds no year. With the C3 fix (`set(quote years) == own`), an empty quote-year set fails closed automatically. Prefer that over relying on the later check.
+- **S5 (r1-28, r1-29, pre-existing):** the checker does not bind a figure to its column or metric label. "82 contracts" is backed by the staff cell, and "profit £2.97m" by the turnover cell. Main exports both with "in 2024" and with no year at all, so the alias does not cause this. It only lets FY-worded claims reach it. It does not need to be fixed on this branch, but it should be a board task (metric-label binding for table cells).
+- r1-09 (restated duplicate row) exporting is acceptable: the quoted row does say 2024 and £3.10m.
+
+### What must change to PASS
+C3 and C4 fixed, with r1-05, r1-06 and r1-11 added as negative tests. Rerun `reviews/T-293e-attack.py` main vs branch (110 rows): 0 INV rows block on main and export on the branch, apart from r1-28 and r1-29 (pre-existing class S5, logged as a separate task). The T-293d scripts must stay identical.
