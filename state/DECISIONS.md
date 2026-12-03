@@ -973,3 +973,6 @@ Re-check 1 CHANGES: Critical 1 fixed; Critical 2 still open because `_MIN_NOUN` 
 
 ## 2026-12-03T07:00Z run f692: T-293g drops min/hr unit normalisation
 Re-check 2 CHANGES (C2-a time words not tied to the figure, 19 rows; C2-b `_SEP_ROW` redefined, header misread). Per the 06:40Z rule: unit normalisation is removed from T-293g; min/hr behave exactly as on main. Only the row-trim (Critical 1, fixed and held through two re-checks) is merged. All unit attack rows stay as must-block tests. E-26 "22 min" over-block accepted for now; filed as low follow-up T-306.
+
+## 2026-12-03T07:20Z run f692: T-293g not merged; one more try then drop
+Re-check 3 CHANGES (separator binding). Decided: one more fail-closed attempt (trim only with the row's own agreeing header and separator); if re-check 4 finds any new wrong-column export, drop slice 1 and accept the E-2 honest over-block, so the fresh sealed set and the freeze are not delayed further.
