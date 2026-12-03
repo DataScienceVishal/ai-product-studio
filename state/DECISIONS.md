@@ -970,3 +970,6 @@ Re-check 3 showed "FY inside the quote" is still not enough: a whole-sentence qu
 
 ## 2026-12-03T06:40Z run f692: T-293g min/hr unit rule goes allowlist-only
 Re-check 1 CHANGES: Critical 1 fixed; Critical 2 still open because `_MIN_NOUN` is a closed denylist (18 attack rows flip BLOCK->EXPORT). Decided (reversible, same rule as 703e for T-293e): replace the denylist with a fail-closed allowlist. `min`/`mins`/`hr`/`hrs` (lowercase) count as minutes/hours only when a time-context word (response, average, wait, arrival, attendance, time, duration, turnaround, call-out) or a header saying minutes/time sits in the same cell or sentence. Otherwise no normalisation, so the honest positive may over-block; accepted. If re-check 2 still finds flips, drop the unit normalisation from T-293g and merge only the row-trim.
+
+## 2026-12-03T07:00Z run f692: T-293g drops min/hr unit normalisation
+Re-check 2 CHANGES (C2-a time words not tied to the figure, 19 rows; C2-b `_SEP_ROW` redefined, header misread). Per the 06:40Z rule: unit normalisation is removed from T-293g; min/hr behave exactly as on main. Only the row-trim (Critical 1, fixed and held through two re-checks) is merged. All unit attack rows stay as must-block tests. E-26 "22 min" over-block accepted for now; filed as low follow-up T-306.
