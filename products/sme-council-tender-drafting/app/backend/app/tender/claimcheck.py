@@ -1037,11 +1037,11 @@ def _is_year(text: str, m: re.Match) -> bool:
         return True
     if not re.fullmatch(r"(?:19|20)\d\d", d):
         return False
-    return _year_ctx(text, m.start(2), m.start(2) + len(d), bool(_FY_TAIL.match(text, m.start(2) + len(d))))
+    return _year_ctx(text, m.start(2), m.start(2) + len(d), bool(_FY_YY_TAIL.match(text, m.start(2) + len(d))))
 
 
 _FY_HEAD = re.compile(r"(?:19|20)\d\d\s*/\s*$")
-_FY_TAIL = re.compile(r"\s*/\s*\d\d(?!\d)")
+_FY_YY_TAIL = re.compile(r"\s*/\s*\d\d(?!\d)")  # not _FY_TAIL: that name is taken further down (T-311)
 
 
 def _fy_head_before(text: str, start: int) -> bool:

@@ -119,3 +119,21 @@ def test_long_whitespace_and_letter_runs_stay_linear(monkeypatch):
     # walks are bounded by the previous year's digits, so long runs between years do not compound
     for text in ("in" + " " * 30_000 + "2025", ("a" * 50 + " 2025 ") * 600, ("in   \n  2025" * 3000)):
         assert _work(monkeypatch, text) <= 20 * len(text)
+
+
+def test_no_module_level_name_defined_twice():
+    """T-311 first try reused `_FY_TAIL`, a name already bound further down the module, so the later regex silently replaced it."""
+    import ast
+    import collections
+    from pathlib import Path
+
+    tree = ast.parse(Path(cc.__file__).read_text())
+    names = collections.Counter()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            names[node.name] += 1
+        elif isinstance(node, ast.Assign):
+            names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+    mine = ["_WS_CH", "_CUE_LETTER", "_NEXT_WORD", "_FY_HEAD", "_FY_YY_TAIL", "_skip_back", "_year_word_cue", "_year_bound_cue",
+            "_fy_head_before"]
+    assert {n: names[n] for n in mine} == dict.fromkeys(mine, 1)
