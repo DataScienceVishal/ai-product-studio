@@ -976,3 +976,7 @@ Re-check 2 CHANGES (C2-a time words not tied to the figure, 19 rows; C2-b `_SEP_
 
 ## 2026-12-03T07:20Z run f692: T-293g not merged; one more try then drop
 Re-check 3 CHANGES (separator binding). Decided: one more fail-closed attempt (trim only with the row's own agreeing header and separator); if re-check 4 finds any new wrong-column export, drop slice 1 and accept the E-2 honest over-block, so the fresh sealed set and the freeze are not delayed further.
+
+## 2026-12-03T07:42Z run 9bf2: T-293g drop the E-2 wide-header exception
+- Re-check 4 CHANGES: the E-2 exception (claimcheck.py:422-426) lets 360 wrong-column claims flip BLOCK->EXPORT in the 118,815-row grid; cell counts cannot tell those tables from E-2. The strict trim itself flips 0 of 35 re-check-3 rows and fixes 226.
+- Decision (reversible, reviewer's recommendation): remove the exception, keep the strict own-table trim; E-2 "average of 100 employees" becomes a strict xfail (honest over-block accepted, fail-closed), tracked as T-307. Re-check 5 then merge if PASS.
