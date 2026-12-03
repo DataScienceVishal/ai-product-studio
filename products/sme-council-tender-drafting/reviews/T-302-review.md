@@ -16,9 +16,9 @@ The diff adds `_SIGN`, `_claim_signed`, `_signed_cell` and a `_signed_cells_only
   - `-r8` (183): rows 166-169 flip.
   - `-r9` (66): rows 42, 53, 54, 59 and 60 flip.
   - All 9 flips are NOREF controls going from export to block (gains). **0 INV/EDGE rows go from block to export.** This matches the builder.
-- New probe `reviews/T-302-probe.py` (115 rows: 11 cell shapes x 9 claim shapes, plus `%`/`£` and 12 honest rows), main vs branch:
+- New probe `reviews/T-302-probe.py` (116 rows: 11 cell shapes x 9 claim shapes, 5 `%`/`£` rows and 12 honest rows), main vs branch:
   - **0 invented rows block on main and export on the branch.**
-  - 52 rows block on the branch and export on main. 48 of them are invented rows (gains). The other 4 are honest rows that now over-block (see S1).
+  - 34 rows block on the branch and export on main. 30 of them are invented rows (gains). The other 4 are honest rows that now over-block (see S1).
 
 ## Critical issue
 
