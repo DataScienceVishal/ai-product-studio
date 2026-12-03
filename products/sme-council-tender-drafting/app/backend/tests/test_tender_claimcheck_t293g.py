@@ -1,5 +1,6 @@
-"""T-293g: two generic false blocks fixed, still fail closed: (1) a list item or heading glued after the last table row by whitespace
-collapsing must not shift that row's columns; (2) "min/mins" and "hr/hrs" after a digit read as minutes/hours on both sides.
+"""T-293g: row-trim fixed, still fail closed: a list item or heading glued after the last table row by whitespace collapsing must not
+shift that row's columns. Unit handling (min/mins/hr/hrs) is main's: every unit attack row must block, and the unit positives are
+strict xfails tracked as T-306.
 Passages are the real library passages (eval/replay_data/library_passages.json), collapsed as live_passages does. Offline."""
 from __future__ import annotations
 
@@ -8,6 +9,8 @@ import sys
 from pathlib import Path
 
 import pytest
+
+T306 = pytest.mark.xfail(strict=True, reason="T-306")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.tender import claimcheck as cc  # noqa: E402
@@ -76,8 +79,8 @@ def test_wrong_column_blocks():
 
 
 # ---- unit abbreviations (S293V-06)
-@pytest.mark.parametrize("span", ["and had 64 call-outs, averaging 22 minutes", "64 call-outs, 22 minutes average",
-                                  "64 call-outs with a 22 min average"])
+@pytest.mark.parametrize("span", [pytest.param("and had 64 call-outs, averaging 22 minutes", marks=T306),
+                                  "64 call-outs, 22 minutes average", "64 call-outs with a 22 min average"])
 def test_min_abbreviation_exports(span):
     assert not blocks(span, CALL, E26, 26)
 
@@ -89,17 +92,28 @@ def test_min_abbreviation_negatives_block(span):
     assert blocks(span, CALL, E26, 26)
 
 
+_HRP = "| Task | Time | | --- | --- | | Induction | 3 hrs | Each visit takes 2 hr on site."
+
+
+@T306
+def test_hr_hrs_abbreviation_positive():
+    assert not blocks("Induction takes 3 hours", "| Induction | 3 hrs |", _HRP, 5)
+    assert not blocks("Each visit takes 2 hours on site", "Each visit takes 2 hr on site", _HRP, 5)
+
+
 def test_hr_hrs_abbreviation():
-    p = "| Task | Time | | --- | --- | | Induction | 3 hrs | Each visit takes 2 hr on site."
-    assert not blocks("Induction takes 3 hours", "| Induction | 3 hrs |", p, 5)
-    assert not blocks("Each visit takes 2 hours on site", "Each visit takes 2 hr on site", p, 5)
+    p = _HRP
     assert blocks("Induction takes 3 minutes", "| Induction | 3 hrs |", p, 5)
     assert blocks("Induction takes 4 hours", "| Induction | 3 hrs |", p, 5)
 
 
-def test_norm_digit_bound():
+@T306
+def test_norm_digit_bound_positive():
     assert "minutes" in cc._norm_words("average 22 min") and "minutes" in cc._norm_words("response 22mins")
     assert "hours" in cc._norm_words("duration 3 hrs")
+
+
+def test_norm_digit_bound():
     assert "minutes" not in cc._norm_words("22 min") and "hours" not in cc._norm_words("3 hrs")   # no time evidence: unchanged
     assert "minutes" not in cc._norm_words("the min fee") and "hours" not in cc._norm_words("hr team")
 
@@ -124,6 +138,11 @@ def test_c1_minutes_wrong_column_both_shapes():
     assert blocks("Depot response of 64 minutes", "| Depot | 22 min | 64 | - Late in winter |", p, 8)
     p2 = "| Site | Response | Call-outs | Note | | --- | --- | --- | --- | | Depot | 22 min | 64 | - Late 3"
     assert blocks("Depot had 64 minutes response", "| Depot | 22 min | 64 |", p2, 8)
+
+
+@T306
+def test_c1_minutes_positive():
+    p2 = "| Site | Response | Call-outs | Note | | --- | --- | --- | --- | | Depot | 22 min | 64 | - Late 3"
     assert not blocks("Depot response of 22 minutes", "| Depot | 22 min | 64 |", p2, 8)
 
 
@@ -148,12 +167,12 @@ def test_c2_norm_unit():
     n = cc._norm_words
     assert "minutes" not in n("5 min staff") and "minutes" not in n("5 min. staff") and "minutes" not in n("£5 min")
     assert "minutes" not in n("| 5 min | 8 max |") and "minutes" not in n("min 5 min and max 8")
-    assert "hours" not in n("3 HR staff") and "hours" not in n("3 hr staff") and "hours" in n("wait 3 hr")
-    assert "minutes" in n("arrived in 22 min.") and "minutes" not in n("22 min | 64") and "minutes" in n("| Response | | --- | | 22 min |")
+    assert "hours" not in n("3 HR staff") and "hours" not in n("3 hr staff")
+    assert "minutes" not in n("22 min | 64")
     assert "minutes" not in n("Min 22 min and Min. 3 hr drivers") and "minutes" not in n("average 5 MIN")
 
 
-# ---- re-check 1 critical 2: fail-closed allowlist. Each row must block (BLOCK on main; the allowlist keeps it BLOCK)
+# ---- re-check 1 critical 2: each row must block (BLOCK on main; unit handling stays main's)
 _NOUNS = ["operatives", "drivers", "guards", "cleaners", "employees", "people", "officers", "visits", "vehicles", "sites"]
 _C2_ROWS = ([("Each shift needs 5 minutes", f"Each shift needs 5 min {n} on site", f"Each shift needs 5 min {n} on site.") for n in _NOUNS]
             + [("Each shift needs 5 minutes", "Each shift needs 5 min. Operatives must be vetted", "Each shift needs 5 min. Operatives must be vetted."),
@@ -172,6 +191,57 @@ def test_c2_recheck1_attack_rows_block(claim, quote, src):
     assert blocks(claim, quote, src, 9)
 
 
+@T306
+def test_c2_norm_unit_positive():
+    n = cc._norm_words
+    assert "hours" in n("wait 3 hr") and "minutes" in n("arrived in 22 min.") and "minutes" in n("| Response | | --- | | 22 min |")
+
+
+@T306
 def test_c2_allowlist_time_evidence_exports():
     assert not blocks("Crews arrived in 22 minutes", "Crews arrived in 22 min", "Crews arrived in 22 min.", 9)
     assert not blocks("Response is 22 minutes", "| Depot | 22 min |", "| Site | Response | | --- | --- | | Depot | 22 min |", 9)
+
+
+# ---- re-check 2 (C2-a, C2-b) attack rows: "5 min" is a minimum of staff, never minutes; each must block (unit handling stays main's)
+def _tbl(hdr, row):
+    return f"| Site | {hdr} | | --- | --- | | Depot | {row} |"
+
+
+_RC2_ROWS = [(c, s, s) for c, s in [
+    ("Response team is 5 minutes", "64 call-outs, 5 min staff on call."),
+    ("Response team is 5 minutes", "Response team: 5 min staff."),
+    ("Response team needs 5 minutes", "Response team: 5 min staff."),
+    ("Attendance is 5 minutes", "Attendance: 5 min staff per shift."),
+    ("Wait staff of 5 minutes", "Wait staff: 5 min per shift."),
+    ("Full-time staff of 5 minutes", "Full-time staff 5 min per site."),
+    ("Timesheet staff 5 minutes", "Timesheets: 5 min staff."),
+    ("Response staff 5 minutes", "Responsible: 5 min staff."),
+    ("Arrival crew of 5 minutes", "Arrival crew of 5 min operatives."),
+    ("Turnaround needs 5 minutes", "Turnaround needs 5 min staff."),
+    ("Call-out teams of 5 minutes", "call-out teams of 5 min operatives."),
+    ("Response averages 22 minutes", "64 call-outs, 22 min average; 5 min staff."),
+    ("Staff on call is 5 minutes", "22 min average, 5 min staff on call."),
+    ("Crew of 5 minutes", "Response time is good; crew of 5 min"),
+    ("Crew of 5 minutes", "Response time is good - crew of 5 min"),
+    ("Crew of 5 minutes", "Response time is good.Crew of 5 min"),
+]] + [
+    ("Response is 5 minutes", "| Depot | 5 min staff |", _tbl("Response", "5 min staff")),
+    ("Depot response 5 minutes", "| Depot | 5 min staff |", _tbl("Response team", "5 min staff")),
+    ("Depot response 5 minutes", "| Depot | 5 min |",
+     "| Site | Staff | | --- | --- | | North | 4 min response | | South | 9 | | Depot | 5 min |"),
+    ("Depot staff response 5 minutes", "| Depot | 5 min |",
+     "| Site | Staff | | --- | --- | | North | 4 min response | | South | 9 | | Depot | 5 min |"),
+]
+
+
+@pytest.mark.parametrize("claim,quote,src", _RC2_ROWS)
+def test_c2_recheck2_attack_rows_block(claim, quote, src):
+    assert blocks(claim, quote, src, 9)
+
+
+def test_c1_third_row_ragged_table_trims_by_separator_width():
+    p = "| Site | Staff | Note | | --- | --- | --- | | A | 1 | x | | B | 2 | | | C | 3 | y | - Accounts filed"
+    us = cc._units(p)
+    assert any(u.strip(" |") == "C | 3 | y" for u in us)
+    assert any(u.startswith("- Accounts filed") for u in us)

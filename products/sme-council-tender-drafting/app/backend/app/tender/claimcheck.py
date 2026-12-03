@@ -384,7 +384,7 @@ _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[#*\-])")
 # LAST '|' of the passage can be such a block, it must start "- x", "* x", "+ x" or "## x", and the last row counted with it must have MORE
 # cells than the header (a real last cell "- Closed in winter" of a full row, in any row, or of a final row with no closing pipe, stays intact).
 _TRAIL_BLOCK = re.compile(r"\s+(?=(?:[-*+]|#{1,6})\s+[^\W\d_])")
-_SEP_ROW = re.compile(r"^[\s|:\-]*-{3,}[\s|:\-]*$")
+_TRIM_SEP = re.compile(r"[\s|:\-]*-{3,}[\s|:\-]*")
 
 
 def _cells(row: str) -> int:
@@ -400,11 +400,10 @@ def _trim_trailing_block(passage: str) -> str:
     if not m:
         return passage
     pieces = _ROW_SPLIT.split(passage[:last + 1])
-    seps = [i for i, pc in enumerate(pieces) if _SEP_ROW.match(pc) and "|" in pc]
+    seps = [i for i, pc in enumerate(pieces) if _TRIM_SEP.fullmatch(pc) and "|" in pc]
     if not seps or seps[-1] == 0 or not pieces[-1].strip():
         return passage
-    header = pieces[seps[-1] - 1]
-    if _cells(pieces[-1] + tail) <= _cells(header):
+    if _cells(pieces[-1] + tail) <= _cells(pieces[seps[-1]]):   # the separator row's width = the table's; the header piece may carry prose
         return passage
     return passage[:last + 1] + "\n" + tail.lstrip()
 
@@ -990,64 +989,9 @@ _COVER_FILLER = re.compile(r"(?i)\b(?:(?:with|has|have|at)\s+)?(?:an?\s+|the\s+)
                            r"|\b(?:with|has|have)\s+(?:an?\s+)?limits?\s+of\b|\bper\s+(?:claim|occurrence|event)\b"
                            r"|\bfor\s+any\s+one\s+(?:occurrence|claim|event)\b|\bany\s+one\s+(?:occurrence|claim|event)\b")
 _COVER_WORD = re.compile(r"(?i)\b(liability|indemnity|cyber|motor|fleet)\s+(?:cover|coverage)\b")
-_MIN_RX = re.compile(r"(?<=\d)\s*(mins?|hrs?)\b(\.?)")
-_TIME_CTX = re.compile(r"(?i)\b(?:respon\w*|averag\w*|avg|wait\w*|arriv\w*|attend\w*|time\w*|duration|turnaround|call-?outs?)\b")
-_TIME_HDR = re.compile(r"(?i)\b(?:minutes?|mins?|time|response)\b")
-_MIN_MAX = re.compile(r"\b(?:max|maximum)\b", re.I)
-_SEP_ROW = re.compile(r"[\s|:\-]*-[\s|:\-]*$")
-
-
-def _header_says_time(s: str, pos: int) -> bool:
-    """The column header of the cell at `pos` names minutes/time/response (table rows split as `_ROW_SPLIT` does)."""
-    rows = []
-    last = 0
-    for sm in _ROW_SPLIT.finditer(s):
-        rows.append((last, sm.start()))
-        last = sm.end()
-    rows.append((last, len(s)))
-    i = next((k for k, (lo, hi) in enumerate(rows) if lo <= pos <= hi), None)
-    if i is None:
-        return False
-    j = next((k for k in range(i - 1, 0, -1) if _SEP_ROW.match(s[rows[k][0]:rows[k][1]])), None)
-    if j is None:
-        return False
-    idx = s[rows[i][0]:pos].count("|") - (1 if s[rows[i][0]:rows[i][1]].lstrip().startswith("|") else 0)
-    hdr = s[rows[j - 1][0]:rows[j - 1][1]].strip().strip("|").split("|")
-    return 0 <= idx < len(hdr) and bool(_TIME_HDR.search(hdr[idx]))
-
-
-def _min_sub(m: re.Match) -> str:
-    """T-293g C2, fail-closed allowlist: lower-case digit-bound min/mins/hr/hrs is minutes/hours only on time evidence (a time word in
-    the same cell or sentence, or a time column header); otherwise unchanged, so "5 min guards" stays a minimum. Not after a currency
-    sign and not beside max/maximum."""
-    s, end = m.string, m.end()
-    unit = " minutes" if m.group(1).startswith("m") else " hours"
-    if re.search(r"[\u00a3$\u20ac]\s?[\d,.]*$", s[:m.start()]):
-        return m.group(0)
-    lo = 0   # the row/sentence: a "| |" or newline ends a row, a sentence end cuts it
-    for sm in re.finditer(r"\|\s*\||\n|[.!?]\s", s[:m.start()]):
-        lo = sm.end()
-    nxt_row = _ROW_SPLIT.search(s, end)
-    seg_end = nxt_row.start() if nxt_row else len(s)
-    nxt = re.search(r"[.!?]\s", s[end:seg_end])
-    if nxt:
-        seg_end = end + nxt.start()
-    if _MIN_MAX.search(s[lo:seg_end]):
-        return m.group(0)
-    if "|" in s[lo:seg_end]:   # a table row: the cell
-        clo = max(s.rfind("|", lo, m.start()) + 1, lo)
-        chi = s.find("|", end, seg_end)
-        cell = s[clo:chi if chi >= 0 else seg_end]
-        if _TIME_CTX.search(cell) or _header_says_time(s, m.start()):
-            return unit
-        return m.group(0)
-    return unit if _TIME_CTX.search(s[lo:seg_end]) else m.group(0)
-
-
 _UNIT_NORM = ((_COVER_FILLER, " "),
               (_COVER_WORD, r"\1 insurance"),
               (re.compile(r"(?i)(?<=\d)\s*(?:per\s?cent|percent)\b"), "%"),   # T-246: "71 per cent" and "71%" are one figure here
-              (_MIN_RX, _min_sub),   # T-293g: "22 min"/"3 hr" = minutes/hours only on time evidence (allowlist); else unchanged
               (re.compile(r"(?i)\b(?:per\s+annum|p\.?a\.?|annually|a\s+year|each\s+year|yearly)(?!\w)"), " year "),
               (re.compile(r"(?i)\b(?:fell|falls?|down|decreased?|reduced?|dropped|lower(?:ed)?|cut)\b"), " down "),
               (re.compile(r"(?i)\b(?:rose|up|increased?|grew|higher)\b"), " up "))

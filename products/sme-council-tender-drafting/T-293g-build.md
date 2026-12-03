@@ -36,3 +36,9 @@ Reviewer gate. No merge to main. FY alias (S293V-02 claim 1) is a separate slice
 - E-26 "64 call-outs, 22 min average" still exports (time word in the cell). Cost: bare "22 min" with no time word anywhere now over-blocks (e.g. `22 min\nacross all sites`).
 - Tests: t293g 64 passed (19 re-check-1 attack rows must-block, plus 2 allowlist positives; earlier 14 kept).
 - Full suite on the exact tree: 8436 passed, 1 skipped, 16 xfailed, 0 failed, 0 errors (469 s).
+
+## FINAL SCOPE (decision 07:00Z): row-trim only; unit normalisation dropped (supersedes the min/hr sections above)
+- Removed: `_MIN_RX`, `_TIME_CTX`, `_TIME_HDR`, `_MIN_MAX`, `_header_says_time`, `_min_sub`, the `_UNIT_NORM` min/hr entry, and the duplicate `_SEP_ROW` definitions. Unit handling is byte-for-byte main's. `git diff origin/main` on claimcheck.py touches only `_TRAIL_BLOCK`, `_TRIM_SEP`, `_cells`, `_trim_trailing_block` and `_units`.
+- `_SEP_ROW` is now defined once (main's). The row-trim uses its own `_TRIM_SEP` with `fullmatch`. The old trim pattern was silently shadowed by main's `_SEP_ROW` (review C2-b), so it had compared against the previous data row. It now compares the last row (plus the glued block) with the separator row's width, because the header piece can carry prose before the table (E-2 does).
+- Tests (t293g): all Critical 1 tests and E-2 "100 employees" positives kept; every re-check 1 and re-check 2 unit attack row is a must-block test; a third-row/ragged-table trim test added. Unit positives ("averaging 22 minutes" from "22 min", "22mins", "3 hrs", "wait 3 hr", time-evidence exports) are strict xfail, reason "T-306".
+- Tests: t293g 83 passed, 6 xfailed (T-306). Full suite on the exact tree: 8455 passed, 1 skipped, 22 xfailed, 0 failed, 0 errors (484 s).
