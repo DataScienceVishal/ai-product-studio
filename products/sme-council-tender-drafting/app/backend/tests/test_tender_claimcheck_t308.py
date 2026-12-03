@@ -111,14 +111,16 @@ GAP_HONEST = [
     "The individual's name is [NEEDS FIRM INPUT: name].",
 ]
 
+# Fix round 1: the open-ended deny test is replaced by a closed allowlist, so the three original honest S293W-01 sentences, S12 and S15 (and the
+# "For this tender we will offer [..]" gap) no longer export (recall dropped, safety kept). These are closed-vocabulary equivalents.
 HONEST_S01 = [
-    "We aim to be a dependable partner to the council's contract managers.",
-    "We would rather raise a problem early than leave it to be found later.",
-    "Our approach is to keep reporting plain and regular.",
+    "We aim to be easy to work with.",
+    "Our approach is to listen first and act quickly.",
+    "We hope residents notice the difference.",
 ]
-S12 = "We think a quick acknowledgement matters most to a busy client."
-S15 = "We would like our social value offer to be shaped with the council rather than imposed on it."
-S15_GAP = "For this tender we will offer [NEEDS FIRM INPUT: number of apprenticeship places the firm commits to]."
+S12 = "We think clear communication matters to residents."
+S15 = "We would like to agree reporting with the council."
+S15_GAP = "The referee for this contract is [NEEDS FIRM INPUT: name and role]."
 
 
 def _item(span, kind="factual", verdict="unsupported", ids=None):
@@ -182,7 +184,7 @@ def test_gap_with_fact_outside_marker_blocks(s):
 
 
 def test_contradicted_model_verdict_still_blocks():
-    s = "We would rather raise a problem early than leave it to be found later."
+    s = "We aim to be easy to work with."
     assert blocking(apply_rules(s, [_item(s, "opinion", "contradicted")], {}, set()))
 
 

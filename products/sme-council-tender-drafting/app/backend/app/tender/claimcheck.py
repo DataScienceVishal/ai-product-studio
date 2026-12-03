@@ -3011,111 +3011,134 @@ OPINION_CAP_FRACTION = 0.5
 OPINION_CAP_MIN = 3
 
 
-# ---- T-308 (variant B of the T-293w diagnosis): a CLOSED deny test for stance and intent sentences, added to the shape allowlists ----
-# A sentence passes only if it opens with a closed stance/intent lead-in ("We believe", "We aim to", "Our approach is") AND holds no
-# fact trigger by a closed deny list (numbers, time, absolutes, comparatives, possession, credential and capacity words, names).
-# A present-tense statement about the firm ("We store keys in a vault") has no stance head, so it cannot pass.
+# ---- T-308 fix round 1: a CLOSED ALLOWLIST for stance and intent sentences (the open-ended deny list was rejected: it leaks by construction) ----
+# A sentence passes only if (1) it is plain ASCII after NFKC, apostrophe mapping, zero-width removal and whitespace collapse, (2) it opens with one
+# closed stance/intent lead-in ("We aim to", "We believe", "Our approach is"), and (3) EVERY word after the lead-in is in _STK_VOCAB: a small list of
+# generic, fact-free words. No we/our/us/my/I after the lead-in, no past tense, no numbers, no names, no time or place nouns. Anything else is refused.
 def _stk_words(s: str) -> frozenset:
     return frozenset(s.split())
 
 
-_STK_NUM = _stk_words("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen "
-                      "twenty thirty forty fifty sixty seventy eighty ninety hundred hundreds thousand thousands million millions billion dozen dozens "
-                      "couple pair half double triple quarter quarters first second third fourth fifth sixth once twice another both several many few "
-                      "numerous multiple various majority minority some sometimes often usually typically normally generally regularly frequently "
-                      "percent pound pounds pence quid")
-_STK_TIME = _stk_words("year years month months week weeks day days hour hours minute minutes annual annually daily weekly monthly yearly quarterly "
-                       "fortnight fortnightly today yesterday tomorrow monday tuesday wednesday thursday friday saturday sunday weekend weekends overnight "
-                       "night nights morning mornings evening evenings holiday holidays christmas january february march april may june july august "
-                       "september october november december since ago previously recently currently already still longstanding established founded "
-                       "decade decades century immediately instantly emergency emergencies urgent same round clock long term")
-_STK_ABS = _stk_words("every each all any anyone anybody anything anywhere always never ever whenever wherever whatever guarantee guarantees guaranteed "
-                      "ensure ensures ensured promise promises promised commit commits committed commitment pledge pledged entire whole fully completely "
-                      "totally entirely wholly full complete no none nothing nobody not nor neither without cannot")
-_STK_CMP = _stk_words("more most less least fewer fewest better best worse worst greater greatest higher highest lower lowest faster fastest quicker "
-                      "quickest larger largest bigger biggest smaller smallest cheaper cheapest stronger strongest longer longest shorter shortest "
-                      "earlier earliest sooner soonest newer newest older oldest finest leading leader leaders top unique unrivalled unmatched "
-                      "unparalleled outstanding superior premier foremost only sole solely over under above below beyond exceed exceeds exceeding "
-                      "surpass beat beats outperform ahead against average median typical benchmark incumbent incumbents competitor competitors "
-                      "rival rivals others")
-_STK_POSS = _stk_words("have has had having been was were did hold holds held holding own owns owned possess possesses operate operates operated "
-                       "operating run runs ran running employ employs employed employer employers employee employees recruit recruits hire hires hired "
-                       "trained qualified qualify qualification qualifications vetted vet screened checked audited certified certify accredited "
-                       "accreditation insured insure insurance cover covers covered liability licensed licence license registered register "
-                       "registration member members membership approved approval award awards awarded won win wins winner winning shortlisted rated "
-                       "rating ranked ranking praised praise recommended recommend endorsed testimonial testimonials living wage wages salary salaries "
-                       "pay pays paid paying fee fees charge charges price prices priced cost costs budget turnover revenue profit worth fleet depot depots "
-                       "vehicle vehicles van vans premises office offices base based located local locally nationwide national regional independent "
-                       "family subcontract subcontractor subcontractors provide provides provided supply supplies supplied serve "
-                       "serves served manage manages managed deliver delivers delivered clean cleans cleaned patrol patrols guard guards protect "
-                       "protects maintain maintains maintained undertake undertook perform performs performed handle handles handled respond "
-                       "responds responded attend attends attended complete completes completed carry carries carried staffed uniformed bonded "
-                       "dbs cleared experience experienced track record records specialist specialists specialise specialises complaint complaints "
-                       "score scores kpi kpis apart other app apps software system systems camera cameras crew crews standby known recognised "
-                       "reputation reputed charity vault biodegradable products product equipment uniform uniforms rota "
-                       "backbone treated treat fairly relationship relationships support supports supporting build builds renew renewed renewal say says "
-                       "existing now joined who whom")   # last line: the four batch-2 stance leaks (T-308)
-_STK_DENY = _STK_NUM | _STK_TIME | _STK_ABS | _STK_CMP | _STK_POSS
-_STK_PHRASE = re.compile(r"(?i)\b(?:round the clock|out of hours|bank holiday|no extra|at no|above and beyond|number one|second to none|"
-                         r"track record|years of|as long as|on time|time and again|day and night|believe in)\b")
-_STK_START = _stk_words("we our i my the this that these those it its they their you your there for in at with when where if as by on to and but so "
-                        "doing being having taking")
-_STK_STANCE = re.compile(r"^(?:(?:we|i) (?:also |really |genuinely |truly |always )?(?:think|believe|feel|hope|expect|want|aim|intend|try|strive|prefer|like|care|"
-                         r"value|see|regard|would (?:like|love|rather|prefer))\b|our (?:approach|aim|goal|priority|philosophy|view|belief|intention|"
-                         r"ambition|principle|principles) (?:is|are)\b|that is how we\b|that is the standard we\b)")   # no affect leads ("proud to X" presupposes X)
-_STK_EPISTEMIC = re.compile(r"^(?:we|i) (?:also |really |genuinely |truly |always )?(?:think|believe|feel|see|regard|expect)\b")
-_STK_SELF = re.compile(r"\b(?:our|my|we|us|ourselves|myself)\b")   # a belief about "our staff" presupposes a fact about the firm
-_STK_GAP_FRAME = re.compile(r"(?i)(?:(?:the|this) [a-z' ]{2,60}? (?:is|are|will be)|for this (?:tender|contract|bid) we will offer) x")
-_STK_TOK = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?|\S")
+def _stk_norm(sentence: str) -> str | None:
+    """M1/L1/C2: normalise, then refuse (None) anything that is still not printable ASCII. Fullwidth and styled letters fold to ASCII by NFKC;
+    Cyrillic/Greek lookalikes, accents and symbols stay non-ASCII and are refused."""
+    s = unicodedata.normalize("NFKC", sentence)
+    s = s.replace("’", "'").replace("ʼ", "'").replace("‘", "'")
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Cf")   # zero-width, soft hyphen, direction marks
+    s = " ".join(s.split())                                           # every Unicode space (NBSP, thin space, newline) becomes one space
+    return s if s.isascii() and s.isprintable() else None
 
 
-def _stk_free(sentence: str, gap: bool = False) -> bool:
-    """T-308: True when the closed deny test finds no fact trigger in a stance/intent sentence (gap=True: the text outside the one
-    trailing gap marker, where only the lead-in noun phrase is required)."""
-    s = sentence
-    if gap:
-        if len(_GAP_MARKER.findall(s)) != 1 or not re.search(r"\[NEEDS FIRM INPUT:[^\]]*\]\s*[.!]?\s*$", s.strip()):
-            return False
-        s = _GAP_MARKER.sub(" x ", s)
-    if "[" in s or "]" in s or len(sentence) > 400:
+_STK_VOCAB = _stk_words(
+    # function words (no place or time prepositions: in on at by since until during; no negation; no comparatives)
+    "a an the this that these those to and or but so if when because before while how what why is are be do can will would should it its they them "
+    "their you your everyone for with about of from up out into through doing matter handover"
+    # adverbs of manner (no frequency or time-limit words)
+    " clearly openly honestly fairly carefully safely quickly properly smoothly easily well simply plainly early first together closely very really"
+    # generic adjectives
+    " clear plain simple easy safe friendly careful reliable dependable honest open fair good high helpful polite professional thorough responsive"
+    " approachable useful realistic small smooth happy comfortable confident right positive practical respectful transparent calm kind pleasant"
+    # generic nouns (no our/team/staff/client/contract/site/depot/vehicle/time nouns)
+    " communication reporting listening planning honesty openness transparency respect quality safety standards difference problems problem issues"
+    " concerns questions feedback needs things details job way ways people residents council officers public community updates information"
+    " progress learning help care trust work language mistakes"
+    # base-form service verbs and a few present-tense forms
+    " work listen help communicate deliver improve learn talk share explain understand respect treat act make find feel see think know get raise"
+    " solve fix prevent reduce notice agree plan ask tell hear grow use matters helps works makes means feels is"
+)
+_STK_LEAD = re.compile(r"^(?:(?:we|i) (?:(?:also|really|genuinely|truly) )?(?:think|believe|feel|hope|expect|want|aim|intend|try|strive|prefer|like|care|"
+                       r"value|see|regard|would (?:like|love|rather|prefer))|our (?:approach|aim|goal|priority|philosophy|view|belief|intention|"
+                       r"ambition|principle|principles) (?:is|are))\b")
+_STK_TOK = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?|\S")
+
+
+def _stk_vocab_ok(base: str) -> bool:
+    if base in _STK_VOCAB:
+        return True
+    if base.endswith("'s") and base[:-2] in {"council", "everyone", "resident", "officer", "public"}:
+        return True
+    return False
+
+
+def _stk_free(sentence: str) -> bool:
+    """True when the whole sentence is a closed stance/intent lead-in followed only by words of the closed vocabulary."""
+    s = _stk_norm(sentence)
+    if s is None or "[" in s or "]" in s or len(s) > 300:
         return False
     s = re.sub(_BULLET, "", s).strip()
-    s = re.sub(r"(?i)\bmatters? most\b", "matters", s)
-    s = re.sub(r"(?i)\b(?:value|our|the|their|your) offers?\b", "approach", s)
-    s = re.sub(r"(?i)\brather than\b", "rather", s)
     toks = _STK_TOK.findall(s)
+    for i, t in enumerate(toks):
+        if not t[0].isalpha() and not (t in ".!" and i == len(toks) - 1):
+            return False                              # digits, symbols, commas, quotes, and any full stop that is not the last token
     words = [t for t in toks if t[0].isalpha()]
-    if not words or any(not t[0].isalpha() and t not in ".!" for t in toks):
-        return False                                   # digits, currency, %, /, -, :, ;, ?, quotes, brackets
-    if words[0].casefold() not in _STK_START or words[0] not in (words[0].capitalize(), words[0].casefold()):
+    if len(words) < 3:
         return False
-    for i, w in enumerate(words):
-        if i and w != w.casefold() and w != "I":
-            return False                               # capitalised name or acronym
-        base = w.casefold().replace("’", "'")
-        if base.endswith("n't") or base in _STK_DENY or base.split("'")[0] in _STK_DENY:
-            return False
-    if _STK_PHRASE.search(s) or _has_absolute(s) or _HOLD_WORD.search(s) or _CRED_NOUN.search(s):
+    if any(i and w != w.casefold() for i, w in enumerate(words)) or words[0] != words[0].capitalize() and words[0] != words[0].casefold():
+        return False                                  # capitalised name or acronym after the first word; ALL CAPS
+    low = " ".join(words).casefold()
+    m = _STK_LEAD.match(low)
+    if not m:
         return False
-    if fact_tokens(s) != (set(), set()) or fact_triggers(s, 0, len(s)):
+    rest = low[m.end():].split()
+    if not rest or not all(_stk_vocab_ok(w) for w in rest):
         return False
-    low = s.casefold().replace("’", "'")
-    if gap:   # "The referee for this contract is x." / "For this tender we will offer x." (x = the marker): nothing else is asserted
-        plain = " ".join(s.split()).rstrip(".! ")
-        return bool(_STK_GAP_FRAME.fullmatch(plain)) and not re.search(r"(?i)\b(?:guarantee|ensure|free|within|always|never|every|our|us|my)\b", plain)
-    if _COMMIT_CLAUSE.search(s) or not _STK_STANCE.match(low):
+    if _COMMIT_CLAUSE.search(s) or _has_absolute(s) or _HOLD_WORD.search(s) or _CRED_NOUN.search(s):
         return False
-    return not (_STK_EPISTEMIC.match(low) and _STK_SELF.search(low[_STK_EPISTEMIC.match(low).end():]))
+    return fact_tokens(s) == (set(), set()) and not fact_triggers(s, 0, len(s))
+
+
+# Gap frames (C3): "The referee for this contract is [NEEDS FIRM INPUT: name]." The noun phrase before the marker is from a closed list; no relative
+# clause, no we/our/who/that; the marker holds a plain lowercase label only.
+_GAP_NOUN = ("referees?|contact|contact name|contact person|name|names|address|email address|telephone number|phone number|registration number|"
+             "company registration number|insurer|insurers|policy number|start date|end date|completion date|lead|manager|supervisor|coordinator|"
+             "officer|individual's name|representative|director|owner|deputy|data protection lead|data protection officer|safeguarding lead|health and safety lead|"
+             "health and safety manager|account manager|contract manager|project manager|mobilisation lead|website")
+_STK_GAP = re.compile(r"^(?:the|this) (?:(?:named|nominated|designated|main|lead) )?(?:%s)(?: for this (?:contract|tender|bid))? (?:is|are|will be) x$" % _GAP_NOUN)
+_GAP_LABEL = re.compile(r"\[NEEDS FIRM INPUT: ?([a-z][a-z ,/'-]{0,60})\]")
+_GAP_BAD = re.compile(r"\b(?:we|our|us|my|i|who|whom|whose|that|which|ourselves)\b")
+_GAP_BAD_OLD = re.compile(r"\b(?:we|us|my|i|who|whom|whose|that|which|ourselves)\b")   # the T-293b frame "Our deputy is [..]" keeps "our"
+
+
+def _gap_clean(s: str, allow_our: bool = False) -> str | None:
+    """Normalise; the sentence must hold exactly one marker, it must be a plain label, and the text outside it must carry no we/our/who/that.
+    Returns the sentence with the marker replaced by ` x `, or None."""
+    n = _stk_norm(s)
+    if n is None or len(n) > 400:
+        return None
+    n = re.sub(_BULLET, "", n).strip()
+    markers = _GAP_MARKER.findall(n)
+    if len(markers) != 1 or not _GAP_LABEL.fullmatch(markers[0]) or _GAP_BAD.search(markers[0][len("[NEEDS FIRM INPUT:"):].lower()):
+        return None
+    out = _GAP_MARKER.sub(" x ", n)
+    bad = _GAP_BAD_OLD if allow_our else _GAP_BAD
+    if "[" in out or "]" in out or bad.search(out.casefold()):
+        return None
+    return re.sub(r" ([.!])$", r"\1", " ".join(out.split()))
+
+
+def _gap_stk(sentence: str) -> bool:
+    """T-308 route for a gap sentence: closed noun-phrase frame. Counts toward the opinion cap and is shown to the signer."""
+    plain = _gap_clean(sentence)
+    if plain is None:
+        return False
+    plain = plain.rstrip(".! ")
+    return bool(_STK_GAP.fullmatch(plain.casefold())) and plain[1:] == plain[1:].casefold() and plain.split()[0] in ("The", "This", "the", "this")
+
+
+def _gap_shapes_ok(sentence: str) -> bool:
+    return _gap_clean(sentence, allow_our=True) is not None and _gap_frame_shapes(_stk_norm(sentence))
 
 
 def _fact_free(sentence: str) -> bool:
-    """Shape allowlist (T-293c) or the closed stance/intent deny test (T-308)."""
-    return _fact_free_shapes(sentence) or _stk_free(sentence)
+    """Shape allowlist (T-293c) or the closed stance/intent allowlist (T-308). Both see the NORMALISED sentence; non-ASCII is refused."""
+    n = _stk_norm(sentence)
+    return n is not None and (_fact_free_shapes(n) or _stk_free(n))
 
 
 def _gap_frame(sentence: str) -> bool:
-    """Shape frame (T-293b) or a gap sentence whose text outside the marker passes the same deny test (T-308)."""
-    return _gap_frame_shapes(sentence) or _stk_free(sentence, gap=True)
+    """Shape frame (T-293b) or the closed gap frame (T-308), marker content a plain label."""
+    return _gap_shapes_ok(sentence) or _gap_stk(sentence)
+
 
 
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
@@ -3126,13 +3149,14 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
     gap_rngs = [m.span() for m in _GAP_MARKER.finditer(draft)]
+    opinion_occ: dict[int, int] = {}
     opinion_cands: list[tuple[int, int, tuple[int, int] | None]] = []   # (index in out, occurrences in uncited sentences, sentence range or None for the T-293 route): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
         if not span or span not in draft:
             continue  # rule 1
         occ = _occurrences(draft, span)
-        if all(_gap_frame(draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _future_commit(
+        if all(_gap_shapes_ok(draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _future_commit(
                 draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) or _target_sentence(
                 draft[slice(*next(((x, y) for x, y in spans if x <= a < y), (a, b)))]) for a, b in occ) \
                 and not _cite.cited_ids(span) and span in draft and c.verdict != "contradicted":
@@ -3212,6 +3236,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(OPINION_CAP_MIN, int(n_sent * OPINION_CAP_FRACTION))
         by_span = {out[i].span: n for i, n, _ in opinion_cands}
+        opinion_occ = {i: n for i, n, _ in opinion_cands}   # T-308 C4: occurrences, per claim index
         n_exempt = sum(by_span.values())
         has_cited = any(c.verdict == "supported" for c in out)
         for i, _, rng in opinion_cands:
@@ -3248,11 +3273,11 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             # T-293b: two shapes are no gap: a pure future commitment with no fact, and a gap-marker frame (the model did not list
             # them, or listed only part). A pure opinion (allowlist, no figure/entity/credential/absolute) takes the same capped,
             # rule-decided `opinion` route as a listed one; see the pass after this loop.
-            if not ids and (_future_commit(sentence) or _gap_frame(sentence) or _target_sentence(sentence)):
+            if not ids and (_future_commit(sentence) or _gap_shapes_ok(sentence) or _target_sentence(sentence)):
                 continue
             if not ids:
                 ro = _rule_opinion_sentence(sentence)
-                ff = _fact_free(sentence) and not ro   # a pure OPINION_VOCAB sentence keeps the T-293b guard (needs a supported cited claim)
+                ff = (_fact_free(sentence) or _gap_stk(sentence)) and not ro   # T-308 C3: a closed-frame gap sentence is an opinion-route sentence (capped, signer-visible)   # a pure OPINION_VOCAB sentence keeps the T-293b guard (needs a supported cited claim)
                 if ff or ro:
                     unc_ops.append((len(out), ff))
             out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None,
@@ -3297,7 +3322,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # draft that holds a supported cited claim.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(OPINION_CAP_MIN, int(n_sent * OPINION_CAP_FRACTION))
-        n_now = sum(1 for c in out if c.verdict == "opinion")
+        n_now = sum(opinion_occ.get(i, 1) for i, c in enumerate(out) if c.verdict == "opinion")   # T-308 C4: every occurrence counts
         has_sup = any(c.verdict == "supported" for c in out)
         if n_now + len(unc_ops) <= limit:
             for i, ff in unc_ops:
