@@ -49,3 +49,9 @@ Reviewer gate. No merge to main. FY alias (S293V-02 claim 1) is a separate slice
 - Tests: all 31 re-check-3 rows (two-table `--`/`-` separators, 3-cell separator under 4-cell header in final-row/ragged/two-table shapes) plus colon/5-cell/one-row shapes x 5 markers x 2 claims are must-block. Two shapes with no separator for the last table (prose header + narrow sep, second table with no separator) export on main too; strict xfail "pre-existing".
 - Residual risk: prose-before-header + narrower separator + a data row whose empty cell merges into the row splitter could still trim (contrived).
 - Full backend suite: `pytest -o addopts="" -q tests/ -n 4`: 8546 passed, 1 skipped, 42 xfailed, 0 failed.
+
+## Re-check 4 fix
+- Removed the E-2 wide-header exception in `_trim_trailing_block` (claimcheck.py): a header piece wider than the separator now leaves the passage alone. Strict own-table trim kept.
+- E-2 "average of 100 employees" export tests, `test_units_split_trailing_bullet` are strict xfails (T-307: honest over-block accepted, fail-closed). `test_wrong_column_blocks` ("turnover band of 100") is a strict xfail: it only blocked thanks to the E-2 trim and exports on main too.
+- New must-block tests: `test_recheck4_prelude_narrow_sep_wrong_column_blocks` (prelude `Rev 2. ` / `## Sites `, 3-cell separators `---`, `-`, colons, ragged / empty-Note / two-ragged / full middle rows, 5 markers; "The Depot has 14 vans" blocks).
+- Full backend suite on the final tree: 8662 passed, 1 skipped, 46 xfailed, 0 failed.

@@ -420,10 +420,9 @@ def _trim_trailing_block(passage: str) -> str:
     width = _cells(pieces[s])
     hdr = _cells(pieces[s - 1])
     if hdr != width:
-        # prose with pipes in front of the header in the same piece (E-2: "**Version:** 2.1 | ... | Turnover | Band") makes it wider; read it
-        # only when it is the first piece of the passage and prose really precedes it (it does not start with '|') and a full data row proves the width. Else fail closed.
-        if not (hdr > width and s == 1 and not pieces[s - 1].lstrip().startswith("|") and s + 1 < len(pieces) - 1):
-            return passage
+        # re-check 4: no wide-header exception. A prelude plus a 4-cell header over a 3-cell separator cannot be told from prose plus a
+        # narrower header by counting cells, so fail closed (E-2 'average of 100 employees' stays an accepted over-block, T-307).
+        return passage
     if any(_cells(pc) != width for pc in pieces[s + 1:-1]):
         return passage
     if _cells(pieces[-1]) != width or _cells(pieces[-1] + tail) <= width:
