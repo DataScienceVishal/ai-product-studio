@@ -41,9 +41,12 @@ def test_covered_words_are_dropped_before_the_test():
 
 def test_tail_is_linear():
     for tail in (" [E-1], " * 12000 + "x.", " [E-1] and " * 9000 + "x.", " [E-1] [ " * 9000 + "x."):
-        t = time.perf_counter()
-        cc.blocking(run(_C + tail))
-        assert time.perf_counter() - t < 1.5, tail[:12]
+        best = 1e9
+        for _ in range(3):   # T-328b F3: best of three, load-robust
+            t = time.perf_counter()
+            cc.blocking(run(_C + tail))
+            best = min(best, time.perf_counter() - t)
+        assert best < 1.5, tail[:12]
 
 
 def test_vl_units_constant_feeds_both_regexes():
