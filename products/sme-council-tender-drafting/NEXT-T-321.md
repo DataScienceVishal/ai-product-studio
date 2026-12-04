@@ -35,3 +35,10 @@ Suite on this tree (venv py3.13, local Postgres): tests/test_tender_claimcheck*.
   - B2 (also on main) `negated_by_evidence` checks every repeat of a code ("ISO 9001 ") against every evidence hit: 30 KB span + six 1,700-char passages 105 s. Fix: dedupe targets on (kind, key), scan negation cues once per segment, or cap and block. TODO.
   - Medium (also on main): `_ELLIPSIS` leading `\s*` in quote_fragments (11.5 s on 29,000 spaces), quote_big_enough regex (~3.5 s on 30 KB of "£"/"-"). Lows L1 `_CELL_END`/`_CELL_SIGN_R` `\s*%?\s*` quadratic (fix `\s*(?:%\s*)?(?:\||$)`), L2 added_purpose_missing passive cue (reviewer's F1), L3 no CPU guard.
 - Next run: fix B2 (+ the passive cue if cheap), timing tests with app-sized passages, full suite on the exact tree, security re-check, then merge. Mediums/lows not fixed go to a follow-up task.
+
+## Round 4 (run 89f0, 2026-12-04T10:50Z)
+- B2 fixed at c3404eb4: `negated_by_evidence` dedupes targets on (kind, key) and computes `_NEG_CUE` matches once per segment
+  (`_negates` takes an optional precomputed cue list). 5 KB "ISO 9001 " span + six 1,700-char passages 22.6 s -> 0.004 s; 30 KB
+  0.012 s; "Cyber Essentials " 4.2 s -> 0.002 s. Random fuzz vs the old loop: 20,000 inputs (scratch) + 4,000 in the test, 0 diffs.
+  t321 test file 77 passed. Full suite on c3404eb4 running; security re-check 1 running.
+- Not done here (pre-existing on main, follow-up task): M1 `_ELLIPSIS`, M2 quote_big_enough, L1 `_CELL_END`, L2 passive cue, L3 CPU guard.
