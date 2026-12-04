@@ -240,3 +240,39 @@ This came in with round 3 from the condition I wrote in Re-check 1, and I missed
 - Rare verbs with a non-agent plural still pass: `goods deliver weekly`, `parcels deliver daily`, `sales collect weekly`, `sites inspect monthly`, `premises inspect weekly`. This is unnatural wording and the design accepted in Re-check 2.
 - `orders review monthly` in the middle of a list (`payroll, orders review monthly and insurance`) passes on main too. Pre-existing.
 - `vans service weekly` (from Re-check 2) is unchanged.
+
+## Re-check 4 (head `fe70125a`, round 5 diff vs `ea96463d`; rows compared with main `fb7818b1` and round-4 head `1c643458`)
+
+**Verdict: PASS.**
+
+### Evidence
+- Diff: `claimcheck.py` 2174-2176 adds `_FOR_NON_AGENT_PL`. In 2230-2234, `staff/team/crew/people` now counts as a subject only before `_FOR_BARE_VERB_RARE`, and the noun-verb agent arm skips anything in the stop-set. Still set lookups and `endswith` only, with no regex. Probe rows took 0.0-0.4 ms each.
+- `tests/test_tender_claimcheck_t331.py t330.py t326.py -n 4`: **189 passed, 2 xfailed** (9.3 s).
+- `eval/t326_measure.py`: supported 1288, newly flagged 8, `qa-honest 0 qa-unsupported 1 not-in-qa-sample 7`. Unchanged; qa-honest is still **0/168**.
+
+### C5 closed (main / 1c643458 / fe70125a)
+| Row (RUV unless marked E32) | main | r4 | r5 |
+|---|---|---|---|
+| for resale and team brief weekly. | flag | pass | **flag** |
+| payroll and team brief weekly. [E-32] | flag | pass | **flag** |
+| payroll and staff review annually. [E-32] | flag | pass | **flag** |
+| crew brief daily / team meet weekly / staff train weekly | flag | pass | **flag** |
+| payroll and people review quarterly / crew visit monthly / team report monthly [E-32] | flag | pass | **flag** |
+| payroll, team brief weekly and TUPE administration. [E-32] (mid-list) | pass | pass | **flag** |
+| for resale, repair and staff review annually. | pass | pass | **flag** |
+| for resale and Team Brief weekly. (title case) | flag | pass | **flag** |
+
+### Stop-set works
+These rows were all pass in r4 and all **flag** in r5: orders review / ledgers review / registers audit / transfers audit / rosters review / checklists review (E32); corridors / filters / containers / doors clean (RUV); meters audit; `for resale, orders review monthly, and repair.` and `payroll, insurance and ledgers audit annually` (mid-list, which main lets pass); `Orders Review monthly` (title case).
+
+### C1-C4 still closed
+- C4: sales review, accounts review (E32), systems audit (E32), claims review, and `payroll, sales review monthly and TUPE administration` all flag.
+- C1-C3: emergency fleet cover and repair, VIP cover and repair [E-1] as needed, site management, VIP checks, pension review annually, fleet audit monthly and van hire weekly all flag. `reuse and repair` and `right-to-work checks` pass.
+
+### Honest rows pass
+staff collect weekly, drivers collect weekly, supervisors audit monthly, cleaners review, inspectors visit, specialists report, officers patrol, operatives clean, teams train, crews return, managers meet, auditors audit, staff attend weekly, crew collect daily, `, and we audit quarterly`, `and they report monthly`, `crews collect weekly` (CL), `reuse schemes run weekly`, `, or we hire locally`, `, so staff attend`: all **pass**.
+
+### Follow-ups (not blocking)
+- The stop-set is a closed list, so other non-agent `-ers` plurals still pass where main flags: `trailers clean weekly`, `computers audit monthly`, `vouchers audit monthly`. This is a known limit of the heuristic. Extend the list when real drafts show such cases, or test the plural against a person-noun list.
+- Rare verbs with a non-agent plural (`goods deliver weekly`, `sites inspect monthly`) are unchanged since Re-check 3 and accepted by design.
+- `vans service weekly` is unchanged (Re-check 2).
