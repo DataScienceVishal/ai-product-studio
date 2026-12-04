@@ -287,9 +287,12 @@ def _rep(unit: str, size: int) -> str:
 def test_negated_by_evidence_30kb_span_six_full_passages_is_fast(unit, passage):
     """Before round 4 "ISO 9001 " x 30 KB against six 1,700-char passages took 105 s (5 KB: 22 s on this machine)."""
     evidence = "\n\n".join(_rep(passage, 1_700) for _ in range(6))
-    t0 = time.perf_counter()
-    cc.negated_by_evidence(_rep(unit, 30_000), evidence)
-    assert time.perf_counter() - t0 < 1.0, (unit, passage)
+    best = 1e9
+    for _ in range(3):   # T-328b F3: best of three, load-robust
+        t0 = time.perf_counter()
+        cc.negated_by_evidence(_rep(unit, 30_000), evidence)
+        best = min(best, time.perf_counter() - t0)
+    assert best < 1.0, (unit, passage)
 
 
 def test_negated_by_evidence_matches_old_on_random_inputs():

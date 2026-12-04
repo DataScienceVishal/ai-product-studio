@@ -74,11 +74,18 @@ def test_real_24_7_still_blocks(phrase):
     assert cc.blocking(run(f"Our staff are trained to BICSc standards {phrase} [E-1]."))
 
 
+def _timed(fn):
+    t = time.perf_counter()
+    fn()
+    return time.perf_counter() - t
+
+
 def test_new_lookaheads_stay_linear():
     for n in (2000, 20000):
         bad = "year " * n + "round-" * 3 + "24 - " * n
-        t = time.perf_counter()
-        cc._VL_STRONG.search(bad)
-        cc._COMMIT_CLAUSE.search(bad)
-        cc._HEAD_COMMIT.search(bad)
-        assert time.perf_counter() - t < 1.0, n
+        def go():
+            cc._VL_STRONG.search(bad)
+            cc._COMMIT_CLAUSE.search(bad)
+            cc._HEAD_COMMIT.search(bad)
+        best = min(_timed(go) for _ in range(3))   # T-328b F3: best of three, load-robust
+        assert best < 1.0, n

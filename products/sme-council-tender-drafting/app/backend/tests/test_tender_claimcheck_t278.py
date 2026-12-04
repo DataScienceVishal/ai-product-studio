@@ -13,6 +13,16 @@ import pytest
 from app.tender import claimcheck as cc
 from tests.test_tender_claimcheck_t271b import _CL, partial, run
 
+def _best_of(fn, n=3):
+    """T-328b F3: best of n runs, so a loaded CI host cannot fail a linear-time check on one slow scheduler slice."""
+    best, out = 1e9, None
+    for _ in range(n):
+        t = time.perf_counter()
+        out = fn()
+        best = min(best, time.perf_counter() - t)
+    return best, out
+
+
 _CLAIMED = "Our staff are trained to BICSc standards"
 
 
@@ -20,18 +30,15 @@ _CLAIMED = "Our staff are trained to BICSc standards"
 def test_post_cite_tail_is_linear(unit):
     n = 64000 // len(unit)
     draft = _CLAIMED + unit * n + "x."
-    t = time.perf_counter()
-    out = run(draft)
-    took = time.perf_counter() - t
+    took, out = _best_of(lambda: run(draft))
     assert took < 1.0, (unit, took)
     assert not cc.blocking(out)   # nothing but empty brackets: still honest
 
 
 def test_post_cite_tail_linear_with_a_commitment_at_the_end():
     draft = _CLAIMED + " [E-1] (" * 8000 + "service credits."
-    t = time.perf_counter()
-    out = run(draft)
-    assert time.perf_counter() - t < 1.0
+    took, out = _best_of(lambda: run(draft))
+    assert took < 1.0, took
     assert cc.blocking(out)
 
 

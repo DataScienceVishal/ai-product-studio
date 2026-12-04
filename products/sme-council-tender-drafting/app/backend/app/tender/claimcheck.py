@@ -1482,8 +1482,9 @@ _SIGNED_PRE = re.compile(rf"(?:^|[\s(]){_SIGN}$")
 _MINUS_PRE = re.compile(r"(?i)(?:^|[\s(])minus\s+$")
 _SIGNED_L = re.compile(rf"(?:^|\|)\s*{_SIGN}\s*$")
 _BARE_L = re.compile(r"(?:^|\|)\s*$")
-_CELL_END = re.compile(r"\s*%?\s*(?:\||$)")
-_CELL_SIGN_R = re.compile(rf"\s*%?\s*{_SIGN}\s*(?:\||$)")
+# T-328 L1: `\s*%?\s*` is the same language as `\s*(?:%\s*)?` but the two `\s*` backtracked against each other (quadratic on a space run)
+_CELL_END = re.compile(r"\s*(?:%\s*)?(?:\||$)")
+_CELL_SIGN_R = re.compile(rf"\s*(?:%\s*)?{_SIGN}\s*(?:\||$)")
 
 
 def _claim_signed(m: re.Match) -> bool:
@@ -1571,18 +1572,25 @@ def _conflicts(span: str, quote: str) -> bool:
     return False
 
 
+_WORDISH = re.compile(r"[\w£%'.,-]+")
+
+
 def quote_big_enough(span: str, quote: str) -> bool:
     """A quote must hold real evidence, not a token like "the". Rule: at least max(3, ceil(c / 2)) words, where c is the
     number of content words in the span (markers and common stop words not counted); a span shorter than that needs the
     quote to be at least as long as the span itself."""
-    sw = [w for w in re.findall(r"[\w£%'.,-]*\w", strip_marks(span))]
+    # T-328 M2: `[\w£%'.,-]*\w` (greedy, ends on a \w) is, per maximal run of those characters, the run minus its trailing
+    # non-\w characters (nothing when the run has no \w). The old form backtracked quadratically on a long run with no \w.
+    sw = [w for w in (r.rstrip("£%'.,-") for r in _WORDISH.findall(strip_marks(span))) if w]
     content = [w for w in sw if w.casefold() not in _STOP]
     need = min(max(3, -(-len(content) // 2)), len(sw))
     return len(re.findall(r"\w+", quote)) >= need
 
 
 _TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[^\W_]+(?:['.,][^\W_]+)*|[£%]")
-_ELLIPSIS = re.compile(r"\s*(?:\u2026|\.{2,}|\[\s*(?:\u2026|\.{2,})\s*\])\s*")
+# T-328 M1: no leading/trailing `\s*` (the leading one rescanned a space run from every position, 11.5 s on 29 K spaces); the
+# fragments keep their edge whitespace, which `match_tokens` ignores, so the tokens are the same.
+_ELLIPSIS = re.compile(r"\u2026|\.{2,}|\[\s*(?:\u2026|\.{2,})\s*\]")
 MIN_FRAGMENT_WORDS = 3   # an ellipsis-joined quote: shorter fragments are connective tissue and are not matched
 
 
@@ -1820,6 +1828,14 @@ def _claimed_targets(segs: list[str]) -> list[tuple[str, str, str]]:
 _CAP_NEXT = re.compile(r"\s+[A-Z]")
 
 
+def _code_index(seg: str) -> "dict[str, list[tuple[int, int]]]":
+    """T-328 M3: code key -> spans in `seg`, from one `_CODE.finditer` pass (what `_hits("code", key, seg)` computes per key)."""
+    idx: dict[str, list[tuple[int, int]]] = {}
+    for m in _CODE.finditer(seg):
+        idx.setdefault(re.sub(r"[\s-]+", "", m.group(0)).lower(), []).append(m.span())
+    return idx
+
+
 def _hits(kind: str, key: str, seg: str) -> list[tuple[int, int]]:
     if kind == "code":
         return [m.span() for m in _CODE.finditer(seg) if re.sub(r"[\s-]+", "", m.group(0)).lower() == key]
@@ -1859,8 +1875,9 @@ def negated_by_evidence(span: str, evidence: str) -> bool:
     keys = list(dict.fromkeys((kind, key) for kind, key, _ in targets))
     for seg in segs:
         cues = None
+        code_idx = _code_index(seg)          # T-328 M3: one pass per segment, not one per distinct code key
         for kind, key in keys:
-            hits = _hits(kind, key, seg)
+            hits = code_idx.get(key, []) if kind == "code" else _hits(kind, key, seg)
             if not hits:
                 continue
             if cues is None:
@@ -1947,6 +1964,32 @@ _PURPOSE_VERB = (r"comply\s+with|ensure|meet|satisfy|demonstrate|guarantee|preve
                  r"maintain\s+compliance\s+with")
 # (kind, regex). "clause": the cue and the words after it (to the end of the clause) must all be in the evidence; "cue": only
 # the cue's own words; "passive": "<subject> is/are reviewed": the subject must stand before a form of "review".
+_PASSIVE_TAIL = r"(?P<s>(?:[\w'-]+\s+){1,3}?)(?:are|is|get|gets|be|then)\s+(?:then\s+)?reviewed\b"
+_PASSIVE_RX = re.compile(r"(?i)\b" + _PASSIVE_TAIL)
+# T-328 L2: `_PASSIVE_RX.finditer` tried every start inside a long `[\w'-]` token and rescanned it each time (x'liability' chain, 2 s on
+# 30 KB). A start inside a token cannot succeed where the earliest valid start of that token fails (same words after it), so only
+# token starts are tried: after a non-token character, with any leading ' or - consumed up to the first \b. `_passive_matches` adds the
+# one start the old scan could use mid-token, the search position right after the previous match.
+_PASSIVE_FAST = re.compile(r"(?i)(?<![\w'-])['-]*(?P<g>\b" + _PASSIVE_TAIL + ")")
+_TOKEN_CH = re.compile(r"[\w'-]")
+
+
+def _passive_matches(text: str):
+    """(group 0, group `s`) of each `_PASSIVE_RX` match in `text`, in order; the same sequence as `_PASSIVE_RX.finditer`."""
+    pos = 0
+    while pos <= len(text):
+        m = _PASSIVE_RX.match(text, pos) if pos and _TOKEN_CH.match(text, pos - 1) else None
+        if m is not None:
+            g0, s, end = m.group(0), m.group("s"), m.end()
+        else:
+            f = _PASSIVE_FAST.search(text, pos)
+            if f is None:
+                return
+            g0, s, end = f.group("g"), f.group("s"), f.end()
+        yield g0, s
+        pos = max(end, pos + 1)
+
+
 _ADDED_CUES = (
     ("clause", re.compile(r"(?i)\bin\s+order\s+to\b(?P<c>[^.;:!?\n]{0,80})")),
     ("clause", re.compile(r"(?i)\bso\s+that\b(?P<c>[^.;:!?\n]{0,80})")),
@@ -1956,7 +1999,7 @@ _ADDED_CUES = (
     ("cue", re.compile(r"(?i)\b(?:key|main|principal|biggest|major)\s+risks?\b")),
     ("cue", re.compile(r"(?i)\b(?:if|whenever|should)\s+(?:a|an|the|any)\s+(?:\w+\s+){0,2}?(?P<subj>target|kpi|sla|standard|deadline|threshold)s?"
                        r"\s+(?:(?:is|are|was|were|has\s+been|have\s+been)\s+)?(?P<out>missed|not\s+met|breached|exceeded|failed|fails)\b")),
-    ("passive", re.compile(r"(?i)\b(?P<s>(?:[\w'-]+\s+){1,3}?)(?:are|is|get|gets|be|then)\s+(?:then\s+)?reviewed\b")),
+    ("passive", re.compile(r"(?i)\b" + _PASSIVE_TAIL)),
 )
 _SYNONYMS = {"rely": {"rely", "reliance", "reliant", "reliable", "depend", "dependable"},
              "feed": {"feed", "fed", "inform"},
@@ -2016,13 +2059,14 @@ def added_purpose_missing(span: str, evidence: str, level: int = 3) -> list[str]
     out = []
     for kind, rx, *extra in _ADDED_CUES + (_WIDE_CUES if level >= 2 else ()):
         rxkeys = extra[0] if extra else ()
-        for m in rx.finditer(text):
-            if kind == "passive":
-                subj = [s for s in _content_stems(m.group("s"))][-1:]
+        if kind == "passive":
+            for g0, s in _passive_matches(text):
+                subj = [x for x in _content_stems(s)][-1:]
                 pos = [i for i, t in enumerate(toks) if t == "review"]
                 if subj and not any(subj[0] in toks[max(0, i - REVIEW_WINDOW):i] for i in pos):
-                    out.append(m.group(0).strip())
-                continue
+                    out.append(g0.strip())
+            continue
+        for m in rx.finditer(text):
             if kind == "keyed":
                 if not _evidence_words(have, rxkeys):
                     out.append(m.group(0).strip())
