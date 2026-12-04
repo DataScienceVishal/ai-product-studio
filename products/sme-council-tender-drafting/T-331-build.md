@@ -38,3 +38,13 @@ Numbers (final tree, `cd app/backend && /usr/bin/python3 -m pytest -q -n 4 -o ad
 Code: `claimcheck.py` `_list_item`. The `_FOR_BARE_VERB` guard now drops a piece only when the word before the bare verb looks like a subject: a pronoun in `_FOR_PRON`, `staff/team/crew/people`, or a plural ending in `s` but not `ss`. A noun compound with a verb-shaped head (`pension review annually`, `payroll audit quarterly`, `fleet audit monthly`, `site visit weekly`, `van hire weekly`) is tested as a noun phrase again and flags, as on main.
 
 Tests (`tests/test_tender_claimcheck_t331.py`): 10 C3 leak rows from the re-check flag (verified to fail without the fix, 10 failed); `, or we hire locally`, `, and we collect weekly`, `crews collect weekly`, `reuse schemes run weekly` stay unflagged. File: 82 passed, 2 xfailed.
+
+## Round 4 (review C4)
+Code: `claimcheck.py`. `_FOR_BARE_VERB` is split. `_FOR_BARE_VERB_RARE` (collect deliver inspect attend refill restock send run): a plural -s subject (not -ss) is enough. `_FOR_BARE_VERB_NOUN` (audit review report visit hire clean train brief return pay patrol meet): the word before the verb must be a pronoun, staff/team/crew/people, or an agent plural (-ers, -ors, -ists, or crews/teams/officers/operatives). Everything else stays a noun phrase and is tested.
+
+Tests (`tests/test_tender_claimcheck_t331.py`): must-flag `sales review monthly`, `accounts review monthly`, `systems audit quarterly`, `contracts review monthly`, `claims review weekly`, `parts audit monthly` (after `for resale and`); honest `drivers collect weekly`, `cleaners review weekly`. Earlier clause rows (`crews collect weekly`, `reuse schemes run weekly`, `we hire locally`) still pass. t331+t330+t326 files: 180 passed, 2 xfailed.
+
+Numbers (`cd app/backend && /usr/bin/python3 -m pytest -q -n 4 -o addopts=""`, Postgres from scripts/test-env.sh, same code tree as the commit):
+- Full suite: **9424 passed, 2 skipped, 48 xfailed, 0 failed** (522 s).
+- `eval/t326_measure.py`: 1288 supported, 8 newly flagged, qa-honest **0 of 168**, qa-unsupported 1, not in sample 7; output byte-identical to main 083ba0c5 (run in a worktree of main).
+- `probe327.py` and `probe327_r1.py` (run from repo root with the backend path as argument): byte-identical to main (12/14 attacks caught, honest 1/6 flagged).

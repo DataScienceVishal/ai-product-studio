@@ -2165,8 +2165,12 @@ _FOR_PRON = frozenset("we they he she i it you there".split())
 _FOR_ADVERB = frozenset("daily weekly monthly annually quarterly yearly hourly nightly fortnightly regularly routinely promptly "
                         "quickly locally centrally".split())
 # a bare verb ending a 3-word piece with an adverb marks a clause ("crews collect weekly"), not a noun phrase ("emergency cover daily")
-_FOR_BARE_VERB = frozenset("collect run attend hire deliver inspect clean review audit visit meet report pay send return restock refill "
-                           "patrol train brief".split())
+# rarely a noun: a plural -s subject is enough ("drivers collect weekly")
+_FOR_BARE_VERB_RARE = frozenset("collect deliver inspect attend refill restock send run".split())
+# often a noun ("sales review monthly", "systems audit quarterly"): needs a pronoun, staff/team/crew/people or an agent plural
+_FOR_BARE_VERB_NOUN = frozenset("audit review report visit hire clean train brief return pay patrol meet".split())
+_FOR_BARE_VERB = _FOR_BARE_VERB_RARE | _FOR_BARE_VERB_NOUN
+_FOR_AGENT_PL = frozenset("crews teams officers operatives".split())
 # a leading article, possessive or quantifier is stripped from a list item and the rest is tested; subject pronouns still open a clause
 _FOR_STRIP = frozenset("the a an each every all any our your their its this that these those both".split())
 _FOR_DET = frozenset("the a an each every all any our your their its this that these those which whom who us you them it both".split())
@@ -2218,9 +2222,12 @@ def _list_item(raw: list[str]) -> list[str]:
         iw, raw = iw[:cut], raw[:cut]   # "repair as needed": the purpose noun before the subordinator is tested
     if len(iw) > 1 and iw[-1] in _FOR_ADVERB and raw[-1] == iw[-1]:
         iw = iw[:-1]   # "emergency cover daily", "reporting weekly": only the adverb goes
+        subj = iw[-2] if len(iw) > 1 else ""
         if (len(iw) > 1 and iw[-1] in _FOR_BARE_VERB
-                and (iw[-2] in _FOR_PRON or iw[-2] in ("staff", "team", "crew", "people")
-                     or (iw[-2].endswith("s") and not iw[-2].endswith("ss")))):
+                and (subj in _FOR_PRON or subj in ("staff", "team", "crew", "people")
+                     or (iw[-1] in _FOR_BARE_VERB_RARE and subj.endswith("s") and not subj.endswith("ss"))
+                     or (iw[-1] in _FOR_BARE_VERB_NOUN
+                         and (subj.endswith(("ers", "ors", "ists")) or subj in _FOR_AGENT_PL)))):
             return []   # "crews collect weekly": a short verb clause (subject + verb), the adverb was its tail; "pension review annually" stays a noun phrase
     if len(iw) > 1 and iw[-1] in _FOR_GENERIC and not acronym_it:   # `IT` is a stopword once lower-cased, so `IT support` keeps `support`
         # a generic activity noun adds no purpose, but only when a backed non-scope word remains before it:
