@@ -230,3 +230,52 @@ def test_t323_c3_citation_after_full_stop_stays_with_its_sentence():
         assert len(sents) == 2
         assert "[E-17]" in sents[0] and "twice daily" in sents[0]
         assert "[E-18]" in sents[1] and "[E-17]" not in sents[1]
+
+
+# ---------- T-324: draft:v5 (inactive) ----------
+def test_v5_registered_inactive_and_v2_sha_unchanged():
+    assert dr.DRAFT_SPEC is dr.DRAFT_SPEC_V2
+    assert dr.DRAFT_SPECS["v5"] is dr.DRAFT_SPEC_V5 and dr.DRAFT_SPEC_V5.prompt_version == "v5"
+    assert dr.draft_spec_sha256("v2") == V2_SHA
+    assert dr.draft_spec_sha256("v5") == hashlib.sha256(dr.DRAFT_V5_SYSTEM.encode()).hexdigest()
+    assert len({dr.draft_spec_sha256(v) for v in dr.DRAFT_SPECS}) == len(dr.DRAFT_SPECS)
+    assert R.current_freeze_problems() == []
+
+
+def test_v5_starts_with_v2_text_verbatim_and_adds_three_rules():
+    t = dr.DRAFT_V5_SYSTEM
+    head, tail = dr.DRAFT_V2_SYSTEM.split("Return JSON:")
+    assert t.startswith(head) and t.endswith("Return JSON:" + tail)
+    added = t[len(head):t.index("Return JSON:")]
+    assert added.count("\nA. ") == 1 and added.count("\nB. ") == 1 and added.count("\nC. ") == 1
+    assert "[NEEDS FIRM INPUT: ...] marker naming the gap" in added and "sub-part" in added and "never add" not in added.lower().replace("never add a purpose", "")
+
+
+def test_v5_has_no_self_check_block():
+    assert "Before you return the JSON" not in dr.DRAFT_V5_SYSTEM
+    assert "(a) Sub-parts" not in dr.DRAFT_V5_SYSTEM and "run this check" not in dr.DRAFT_V5_SYSTEM
+
+
+@pytest.mark.parametrize("word", ["washroom", "riddor", "cctv", "tupe", "carbon", "bs 7858", "vetting", "s01", "s05", "s09", "tr0", "tr1"])
+def test_v5_has_no_held_out_wording(word):
+    assert word not in dr.DRAFT_V5_SYSTEM.lower()
+
+
+def test_v5_example_phrases_are_not_in_demo_data_or_library():
+    import re
+    added = dr.DRAFT_V5_SYSTEM[len(dr.DRAFT_V2_SYSTEM.split("Return JSON:")[0]):dr.DRAFT_V5_SYSTEM.index("Return JSON:")]
+    quoted = re.findall(r'"([^"]+)"', added)       # v5 uses none; any quoted example must be absent from the evidence
+    corpus = "\n".join(f.read_text(encoding="utf-8", errors="ignore").lower() for f in (ROOT / "demo-data").rglob("*") if f.is_file())
+    corpus += (ROOT / "eval" / "replay_data" / "library_passages.json").read_text(encoding="utf-8").lower()
+    for q in quoted:
+        assert q.lower() not in corpus, q
+    for phrase in ("all", "every", "100%"):            # the rule's own scope words are generic; the invented examples would be quoted
+        assert phrase in added
+
+
+def test_tune_v4_accepts_v5(tmp_path, capsys):
+    p = _items_file(tmp_path)
+    assert T4.main(["run", "--items", str(p), "--tag", "t", "--spec", "v5"]) == 2         # parses, then refuses for the missing --live
+    assert "--live" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        T4.main(["run", "--live", "--items", str(p), "--tag", "t", "--spec", "v6"])

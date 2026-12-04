@@ -3,7 +3,7 @@ task cap) with ledger phase T9, group tuning_v4, results in eval/results/t323. N
 together with --items PATH; `preflight` and `report` never call anything.
 
     python -m eval.tune_v4 preflight --items PATH --k 3 [--specs 2]
-    python -m eval.tune_v4 run --live --items PATH --spec v2|v4 --tag TAG --k 3
+    python -m eval.tune_v4 run --live --items PATH --spec v2|v4|v5 --tag TAG --k 3
     python -m eval.tune_v4 report --items PATH TAG [TAG ...]
 
 --items is a JSON list in the format of eval/keys/dev_trap_set.json (id, question, word_limit, trap, why, must_not_claim) plus
@@ -241,7 +241,7 @@ def main(argv=None) -> int:
     r.add_argument("--live", action="store_true")
     r.add_argument("--items")
     r.add_argument("--tag", required=True)
-    r.add_argument("--spec", choices=("v2", "v4"), required=True)
+    r.add_argument("--spec", choices=("v2", "v4", "v5"), required=True)
     r.add_argument("--k", type=int, default=3, help="repeats of each item")
     p = sub.add_parser("preflight")
     p.add_argument("--items", required=True)
