@@ -24,3 +24,5 @@ cap fails closed, tokenise-once call count, `_tokens_to` exactness, chain timing
 Behaviour change to review: spans with more than 400 figures are now never supported by the count test (year figures count too).
 Remains: `added_purpose_missing` is still quadratic on the chain (1.3 s at 24 KB; regex cue scan, not touched); reviewer re-check;
 security gate; full suite on the merged tree (see below if recorded); merge to main.
+
+Suite on this tree (venv py3.13, local Postgres): tests/test_tender_claimcheck*.py 6882 passed, 46 xfailed, 0 failed (progress dots; pytest -q summary line was suppressed). Full backend suite not completed: it needs reportlab, hypothesis and fakeredis (installed into the scratch venv); ran about 4 percent in 100 s, so about 40 min. Still to run on the merged tree.
