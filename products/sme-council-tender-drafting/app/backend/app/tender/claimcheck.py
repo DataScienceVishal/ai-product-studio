@@ -2062,11 +2062,17 @@ def added_purpose_missing(span: str, evidence: str, level: int = 3) -> list[str]
     for kind, rx, *extra in _ADDED_CUES + (_WIDE_CUES if level >= 2 else ()):
         rxkeys = extra[0] if extra else ()
         if kind == "passive":
+            backed = None   # T-329: stems standing within REVIEW_WINDOW tokens before any "review"; built once per call, not per match
             for g0, s in _passive_matches(text):
                 subj = [x for x in _content_stems(s)][-1:]
-                pos = [i for i, t in enumerate(toks) if t == "review"]
-                if subj and not any(subj[0] in toks[max(0, i - REVIEW_WINDOW):i] for i in pos):
-                    out.append(g0.strip())
+                if subj:
+                    if backed is None:
+                        backed = set()
+                        for i, t in enumerate(toks):
+                            if t == "review":
+                                backed.update(toks[max(0, i - REVIEW_WINDOW):i])
+                    if subj[0] not in backed:
+                        out.append(g0.strip())
             continue
         for m in rx.finditer(text):
             if kind == "keyed":

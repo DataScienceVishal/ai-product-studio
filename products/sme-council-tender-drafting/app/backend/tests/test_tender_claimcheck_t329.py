@@ -240,3 +240,58 @@ def test_added_cues_passive_is_passive_rx():
 def test_passive_cue_still_flags_through_the_loop():
     assert cc.added_purpose_missing("The rota is then reviewed.", "Staff are screened.", 3) == ["The rota is then reviewed"]
     assert cc.added_purpose_missing("The rota is then reviewed.", "The rota was reviewed weekly.", 3) == []
+
+
+# ---------------------------------------------------------------- 4. passive subject lookup (same M4 shape: matches x evidence)
+def old_added_purpose_missing(span, evidence, level=3):
+    """`added_purpose_missing` before T-329 (passive loop rebuilt the "review" positions and rescanned windows per match)."""
+    text = cc._cite.strip_cites(cc.strip_marks(span)).replace("*", "").replace("_", " ")
+    toks = [cc._stem(w) for w in cc.match_tokens(evidence)]
+    have = set(toks)
+    out = []
+    for kind, rx, *extra in cc._ADDED_CUES + (cc._WIDE_CUES if level >= 2 else ()):
+        rxkeys = extra[0] if extra else ()
+        if kind == "passive":
+            for g0, s in cc._passive_matches(text):
+                subj = [x for x in cc._content_stems(s)][-1:]
+                pos = [i for i, t in enumerate(toks) if t == "review"]
+                if subj and not any(subj[0] in toks[max(0, i - cc.REVIEW_WINDOW):i] for i in pos):
+                    out.append(g0.strip())
+            continue
+        for m in rx.finditer(text):
+            if kind == "keyed":
+                if not cc._evidence_words(have, rxkeys):
+                    out.append(m.group(0).strip())
+                continue
+            missing = [s for s in cc._cue_stems(m, kind) if not cc._present(s, have)]
+            if missing:
+                out.append(m.group(0).strip())
+    if level >= 2:
+        out += old_absolute_missing(text, toks, evidence, level)
+    if level >= 3:
+        out += cc.partial_count_missing(text, evidence)
+    return out
+
+
+def test_equivalence_added_purpose_missing_with_passive_cues():
+    rng = random.Random(SEED + 3)
+    sp = ["is reviewed", "are then reviewed", "gets reviewed", "be reviewed", "The rota", "Audits", "x", "staff", "all", "each", "to ensure",
+          "in order to", "never", "reviewed", "then", "key risks", "a-b", "it's", "the", "of", "Complaints are reviewed monthly"]
+    evp = ["review", "reviewed", "rota", "audits", "staff", "x", "complaints", "monthly", "weekly", "the", "of", "all", "never", "Staff are screened."]
+    n = flagged = 0
+    for _ in range(3000):
+        span = _gen(rng, sp, 1, 14)
+        ev = _gen(rng, evp, 0, 70)
+        lvl = rng.choice((1, 2, 3))
+        o, nw = old_added_purpose_missing(span, ev, lvl), cc.added_purpose_missing(span, ev, lvl)
+        assert o == nw, (span, ev, lvl, o, nw)
+        n += 1
+        flagged += any("review" in x for x in o)
+    assert n == 3000 and flagged > 300
+    print(f"t329 equivalence passive: {n} cases, {flagged} with passive flags")
+
+
+def test_passive_many_subjects_review_rich_evidence_is_fast():
+    span = (" ".join(f"w{i} is reviewed" for i in range(3000)))[:30000]
+    for ev in (("review q " * 3300)[:30000], ("The cleaners were trained. " * 1200)[:30000]):
+        assert _best(lambda: cc.added_purpose_missing(span, ev, 3)) < 0.5
