@@ -76,7 +76,7 @@ def test_dry_l4e4_writes_under_the_l4_results_dir_only(ctx):
 def test_budget_json_l4_groups():
     cfg = L.load_budget_config()
     assert {cfg.group_of(p) for p in L4} == {"scored_l4"} and {cfg.group_of(p) for p in ("L3E2", "L3E3", "L3E4")} == {"scored_l3"}
-    assert cfg.group_caps["scored_l4"] == 0.67 and cfg.group_caps["scored_l3"] == 0.59 and cfg.group_caps["recording_l3"] == 0.21
+    assert cfg.group_caps["scored_l4"] == 0.58 and cfg.group_caps["scored_l3"] == 0.59 and cfg.group_caps["recording_l3"] == 0.21
     assert round(sum(cfg.group_caps.values()), 9) == 6.0 == cfg.total_cap
     assert cfg.scored_l4_preflight_worst == 1.92 == cfg.scored_l3_preflight_worst
     raw = json.loads(L.DEFAULT_CONFIG.read_text())

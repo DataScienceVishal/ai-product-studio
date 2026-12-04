@@ -50,7 +50,8 @@ def test_v4_contains_the_three_procedures():
     assert "(c) figures" in c and "smaller, partial, older" in c and "and add a [needs firm input" in c
 
 
-@pytest.mark.parametrize("word", ["washroom", "riddor", "cctv", "tupe", "carbon", "bs 7858", "vetting", "s01", "s05", "s09", "tr0", "tr1"])
+@pytest.mark.parametrize("word", ["washroom", "riddor", "cctv", "tupe", "carbon", "bs 7858", "vetting", "s01", "s05", "s09", "tr0", "tr1",
+                                  "gdpr", "safeguarding", "eco-label", "pesticide", "turnover", "miles", "subcontractor"])
 def test_v4_has_no_held_out_wording(word):
     assert word not in dr.DRAFT_V4_SYSTEM.lower()
 
@@ -112,7 +113,7 @@ def test_score_tag_reads_rows_per_repeat(tmp_path, monkeypatch):
 # ---------- budget, preflight, refusals ----------
 def test_budget_has_tuning_v4_and_total_is_6():
     cfg = L.load_budget_config()
-    assert cfg.group_caps["tuning_v4"] == 0.30 and cfg.group_caps["scored_l4"] == 0.67 and cfg.group_of("T9") == "tuning_v4"
+    assert cfg.group_caps["tuning_v4"] == 0.39 and cfg.group_caps["scored_l4"] == 0.58 and cfg.group_of("T9") == "tuning_v4"
     assert round(sum(cfg.group_caps.values()), 9) == 6.0 == cfg.total_cap
     assert "tuning_v4" not in cfg.closed_groups and "T9" not in R.PHASES and "T9" not in R.LIVE_PHASES
     assert "T-323" in json.loads(L.DEFAULT_CONFIG.read_text())["notes"]
@@ -120,7 +121,7 @@ def test_budget_has_tuning_v4_and_total_is_6():
 
 def test_configure_points_at_t9_t323_and_the_budget_cap():
     T4.configure()
-    assert (T2.PHASE, T2.OUT.name, T2.TASK_CAP_USD, T2.TaskCapLedger.task_cap) == ("T9", "t323", 0.30, 0.30)
+    assert (T2.PHASE, T2.OUT.name, T2.TASK_CAP_USD, T2.TaskCapLedger.task_cap) == ("T9", "t323", 0.39, 0.39)
 
 
 def _items_file(tmp_path, items=None):
@@ -132,7 +133,7 @@ def _items_file(tmp_path, items=None):
 def test_preflight_prints_cost_without_calling(tmp_path, capsys):
     assert T4.main(["preflight", "--items", str(_items_file(tmp_path)), "--k", "3"]) == 0
     out = json.loads(capsys.readouterr().out)
-    assert out["calls"] == 12 and out["cap_usd"] == 0.30 and 0 < out["expected_total_usd"] < out["worst_total_usd"]
+    assert out["calls"] == 12 and out["cap_usd"] == 0.39 and 0 < out["expected_total_usd"] < out["worst_total_usd"]
     assert out["expected_total_usd"] == round(12 * T4.MEASURED_USD_PER_CALL, 4)
 
 
@@ -230,3 +231,54 @@ def test_t323_c3_citation_after_full_stop_stays_with_its_sentence():
         assert len(sents) == 2
         assert "[E-17]" in sents[0] and "twice daily" in sents[0]
         assert "[E-18]" in sents[1] and "[E-17]" not in sents[1]
+
+
+# ---------- T-324: draft:v5 (inactive) ----------
+def test_v5_registered_inactive_and_v2_sha_unchanged():
+    assert dr.DRAFT_SPEC is dr.DRAFT_SPEC_V2
+    assert dr.DRAFT_SPECS["v5"] is dr.DRAFT_SPEC_V5 and dr.DRAFT_SPEC_V5.prompt_version == "v5"
+    assert dr.draft_spec_sha256("v2") == V2_SHA
+    assert dr.draft_spec_sha256("v5") == hashlib.sha256(dr.DRAFT_V5_SYSTEM.encode()).hexdigest()
+    assert len({dr.draft_spec_sha256(v) for v in dr.DRAFT_SPECS}) == len(dr.DRAFT_SPECS)
+    assert R.current_freeze_problems() == []
+
+
+def test_v5_starts_with_v2_text_verbatim_and_adds_three_rules():
+    t = dr.DRAFT_V5_SYSTEM
+    head, tail = dr.DRAFT_V2_SYSTEM.split("Return JSON:")
+    assert t.startswith(head) and t.endswith("Return JSON:" + tail)
+    added = t[len(head):t.index("Return JSON:")]
+    assert added.count("\nA. ") == 1 and added.count("\nB. ") == 1 and added.count("\nC. ") == 1
+    assert "[NEEDS FIRM INPUT: ...] marker naming the gap" in added and "sub-part" in added
+    assert "Never add a purpose, mechanism or scope that the passage does not state." in added
+    assert "stricter than" in added and "different distance or threshold" in added   # review C1: a tighter threshold must trigger the marker
+
+
+def test_v5_has_no_self_check_block():
+    assert "Before you return the JSON" not in dr.DRAFT_V5_SYSTEM
+    assert "(a) Sub-parts" not in dr.DRAFT_V5_SYSTEM and "run this check" not in dr.DRAFT_V5_SYSTEM
+
+
+@pytest.mark.parametrize("word", ["washroom", "riddor", "cctv", "tupe", "carbon", "bs 7858", "vetting", "s01", "s05", "s09", "tr0", "tr1",
+                                  "gdpr", "safeguarding", "eco-label", "pesticide", "turnover", "miles", "subcontractor"])
+def test_v5_has_no_held_out_wording(word):
+    assert word not in dr.DRAFT_V5_SYSTEM.lower()
+
+
+def test_v5_example_phrases_are_not_in_demo_data_or_library():
+    import re
+    added = dr.DRAFT_V5_SYSTEM[len(dr.DRAFT_V2_SYSTEM.split("Return JSON:")[0]):dr.DRAFT_V5_SYSTEM.index("Return JSON:")]
+    quoted = re.findall(r'"([^"]+)"', added)       # v5 uses none; any quoted example must be absent from the evidence
+    corpus = "\n".join(f.read_text(encoding="utf-8", errors="ignore").lower() for f in (ROOT / "demo-data").rglob("*") if f.is_file())
+    corpus += (ROOT / "eval" / "replay_data" / "library_passages.json").read_text(encoding="utf-8").lower()
+    for q in quoted:
+        assert q.lower() not in corpus, q
+    assert quoted == []                                 # v5 carries no example phrases at all (review suggestion 1)
+
+
+def test_tune_v4_accepts_v5(tmp_path, capsys):
+    p = _items_file(tmp_path)
+    assert T4.main(["run", "--items", str(p), "--tag", "t", "--spec", "v5"]) == 2         # parses, then refuses for the missing --live
+    assert "--live" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        T4.main(["run", "--live", "--items", str(p), "--tag", "t", "--spec", "v6"])

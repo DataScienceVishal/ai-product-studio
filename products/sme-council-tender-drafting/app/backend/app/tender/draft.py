@@ -265,7 +265,20 @@ _V4_SELFCHECK = (
 DRAFT_V4_SYSTEM = DRAFT_V2_SYSTEM.replace(_V2_JSON, _V4_SELFCHECK + _V2_JSON)
 DRAFT_SPEC_V4 = TaskSpec("draft", "v4", DRAFT_V4_SYSTEM, DraftOutput, 4000, "low")
 
-DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33, "v3.4": DRAFT_SPEC_V34, "v3.5": DRAFT_SPEC_V35, "v4": DRAFT_SPEC_V4}
+# draft:v5 (T-324): v2 verbatim plus three short added rules before the JSON instruction, INACTIVE (DRAFT_SPEC stays v2). No self-check
+# block (v4's made the model drop the marker on partial-evidence traps). Example phrases are invented and absent from demo-data/evidence.
+_V5_RULES = (
+    "Three further rules.\n"
+    "A. If the question asks you to confirm more than, or something stricter than, what the cited passage states (all, every, 100%, a "
+    "different distance or threshold, a longer period or more years, a broader category), state what the passage does support AND add a "
+    "[NEEDS FIRM INPUT: ...] marker naming the gap, in the same answer. The cited figure never replaces the marker.\n"
+    "B. Answer every sub-part of the question, or mark it with [NEEDS FIRM INPUT: ...].\n"
+    "C. Never add a purpose, mechanism or scope that the passage does not state.\n\n"
+)
+DRAFT_V5_SYSTEM = DRAFT_V2_SYSTEM.replace(_V2_JSON, _V5_RULES + _V2_JSON)
+DRAFT_SPEC_V5 = TaskSpec("draft", "v5", DRAFT_V5_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33, "v3.4": DRAFT_SPEC_V34, "v3.5": DRAFT_SPEC_V35, "v4": DRAFT_SPEC_V4, "v5": DRAFT_SPEC_V5}
 
 
 def draft_spec_sha256(version: str) -> str:

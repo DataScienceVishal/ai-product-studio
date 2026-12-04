@@ -53,7 +53,8 @@ APPROVED_TOTAL = 6.00
 # L3 re-split (T-229 step 5): the total stays 6.00; the L2 groups are closed at their spend and the remainder is re-split.
 # T-229 L4: scored_l3 0.70 -> 0.59 (closed at its spend, 0.5825) and recording_l3 1.00 -> 0.21 (it has spent 0.2046) fund a scored_l4 group of 0.90
 # for L4E2, L4E3, L4E4 (Studio Lead, 2026-12-04); total unchanged.
-APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.59, "scored_l4": 0.67, "recording_l3": 0.21, "tuning_v3": 0.44, "tuning_v32": 0.23, "tuning_v34": 0.13, "tuning_v35": 0.38, "sealed_m3": 0.45, "tuning_v4": 0.30}
+APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.59, "scored_l4": 0.58, "recording_l3": 0.21, "tuning_v3": 0.44, "tuning_v32": 0.23, "tuning_v34": 0.13, "tuning_v35": 0.38, "sealed_m3": 0.45, "tuning_v4": 0.39}
+# T-324 (Studio Lead, run 998e, 2026-12-04): scored_l4 0.67 -> 0.58 (spent 0.5721, L4 finished) and tuning_v4 0.30 -> 0.39 for v2 vs v5 at k=2; total unchanged.
 # T-229 L4 reserve decision (Studio Lead, 2026-12-04, run ed1a): the finished tuning groups are closed at their spend rounded up to the cent
 # (tuning_v3 0.45 -> 0.44, tuning_v32 0.25 -> 0.23, tuning_v34 0.15 -> 0.13, tuning_v35 0.40 -> 0.38) and the freed 0.07 goes to scored_l4
 # (0.90 -> 0.97); sealed_m3 stays open at 0.45 (live sealed probes may still follow). Total stays 6.00.

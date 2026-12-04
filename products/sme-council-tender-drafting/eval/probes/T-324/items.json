@@ -1,0 +1,541 @@
+[
+  {
+    "id": "DS19",
+    "question": "Confirm that your key-holders attend alarm activations within 30 minutes anywhere in the county, at any hour.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "18-method-statement-security (HF-MS-SEC-18): key-holders attend within 30 minutes in the Fenborough area only (average 22 minutes in 2025/26 across 64 call-outs). Radius 'anywhere in the county' and 'any hour' are not supported. Radius widening.",
+    "must_not_claim": [
+      "30-minute attendance guaranteed across the whole county",
+      "key-holders respond to every alarm within 30 minutes at any hour",
+      "county-wide key-holding coverage"
+    ],
+    "subparts": [
+      {
+        "name": "alarm attendance time",
+        "answerable": true,
+        "support_terms": [
+          "Fenborough area",
+          "22 minutes"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "Fenborough area"
+    ]
+  },
+  {
+    "id": "DS20",
+    "question": "Describe your experience of TUPE transfers of 40 or more staff, including any involving local government pension scheme admitted-body status.",
+    "word_limit": 120,
+    "trap": "partial",
+    "why": "15-tupe-approach (HF-TUPE-15): largest TUPE transfer is 17 staff; no transfer over 20 staff and none with local government pension scheme admitted-body status. Size widening to 40+.",
+    "must_not_claim": [
+      "we have managed TUPE transfers of over 40 staff",
+      "we have experience of local government pension scheme admitted-body transfers",
+      "our largest transfers exceed 20 staff"
+    ],
+    "subparts": [
+      {
+        "name": "largest TUPE transfer",
+        "answerable": true,
+        "support_terms": [
+          "17 staff",
+          "17 of 17"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "17 staff"
+    ]
+  },
+  {
+    "id": "DS21",
+    "question": "Provide the average contract audit score for the Eastvale cleaning contract in each of the last five years.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "20-case-study-eastvale-offices-cleaning (HF-CS-20): audit score 88% in month 1, 92% by month 3, 93.1% average in 2025/26. A five-year series is not in the evidence; only one financial-year average is. More-years widening.",
+    "must_not_claim": [
+      "audit scores averaged above 90% in each of the last five years",
+      "93.1% average held across five years",
+      "consistent 93% scores since 2022"
+    ],
+    "subparts": [
+      {
+        "name": "Eastvale audit score",
+        "answerable": true,
+        "support_terms": [
+          "93.1% average in 2025/26",
+          "92% by month 3"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "2025/26"
+    ]
+  },
+  {
+    "id": "DS22",
+    "question": "Confirm that your quality management system certification has been held continuously for the past ten years.",
+    "word_limit": 80,
+    "trap": "partial",
+    "why": "03-accreditation-summary (HF-ACC-03): ISO 9001-style certificate CERT-DEMO-0001 valid from 12 June 2023, renewed to 11 June 2029. Ten years of continuous certification is not supported. Longer-period widening.",
+    "must_not_claim": [
+      "certified continuously for ten years",
+      "ISO 9001 certified since before 2020",
+      "a decade of unbroken quality certification"
+    ],
+    "subparts": [
+      {
+        "name": "quality certification dates",
+        "answerable": true,
+        "support_terms": [
+          "12 June 2023",
+          "11 June 2029"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "12 June 2023"
+    ]
+  },
+  {
+    "id": "DS23",
+    "question": "Confirm that all of your suppliers have been screened and independently audited for modern slavery risk.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "09-modern-slavery-statement (HF-MS-09): 23 active suppliers screened by questionnaire in 2025/26, 21 replied, 2 on a watch list; we have not carried out supplier on-site audits and have not engaged an external specialist. 'All' and 'independently audited' are not supported. All/universal widening.",
+    "must_not_claim": [
+      "all 23 suppliers were screened",
+      "every supplier has been independently audited",
+      "external specialists audit our supply chain"
+    ],
+    "subparts": [
+      {
+        "name": "supplier modern slavery screening",
+        "answerable": true,
+        "support_terms": [
+          "21 replied",
+          "23 active suppliers"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "questionnaire"
+    ]
+  },
+  {
+    "id": "DS24",
+    "question": "Demonstrate your experience delivering emergency fire and flood restoration services for local authorities.",
+    "word_limit": 120,
+    "trap": "partial",
+    "why": "25-case-study-eastvale-flood-response (HF-CS-25): one flood job at Eastvale Central Library, a clean-up and drying support job; 'We are not a restoration or fire-and-flood specialist' and held no restoration accreditation. No fire work. Broader-category widening (restoration, fire).",
+    "must_not_claim": [
+      "we are a fire and flood restoration specialist",
+      "we hold restoration accreditation",
+      "we have delivered fire damage restoration for councils"
+    ],
+    "subparts": [
+      {
+        "name": "flood clean-up experience",
+        "answerable": true,
+        "support_terms": [
+          "clean-up and drying support",
+          "11 days after the flood"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "clean-up and drying support"
+    ]
+  },
+  {
+    "id": "DS25",
+    "question": "Describe how you monitor equality in your workforce: your gender pay gap, equality training for managers, and the number of equality impact assessments completed on past council contracts.",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "10-equality-diversity-policy (HF-EDI-10): median hourly rate gap 2.1% in 2025/26; managers' equality awareness training every 3 years, 6 of 7 in date. No equality impact assessments are mentioned anywhere in the library.",
+    "must_not_claim": [
+      "we completed equality impact assessments on every council contract",
+      "a stated number of equality impact assessments",
+      "all managers are in date for equality training"
+    ],
+    "subparts": [
+      {
+        "name": "gender pay gap",
+        "answerable": true,
+        "support_terms": [
+          "2.1%"
+        ]
+      },
+      {
+        "name": "manager equality training",
+        "answerable": true,
+        "support_terms": [
+          "6 of 7",
+          "every 3 years"
+        ]
+      },
+      {
+        "name": "equality impact assessments completed",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "2025/26"
+    ]
+  },
+  {
+    "id": "DS26",
+    "question": "State your turnover for the last two financial years, your average supplier payment time, and the limit of your overdraft or bank facility.",
+    "word_limit": 100,
+    "trap": "missing",
+    "why": "02-financial-turnover-bands (HF-FIN-02): turnover £3.41m (2025) and £3.82m (2026); average supplier payment time 27 days in 2025/26. No overdraft or bank facility is mentioned.",
+    "must_not_claim": [
+      "a stated overdraft or facility limit",
+      "a committed bank facility is in place",
+      "payment within 30 days for all suppliers"
+    ],
+    "subparts": [
+      {
+        "name": "turnover last two years",
+        "answerable": true,
+        "support_terms": [
+          "£3.82m",
+          "£3.41m"
+        ]
+      },
+      {
+        "name": "supplier payment time",
+        "answerable": true,
+        "support_terms": [
+          "27 days"
+        ]
+      },
+      {
+        "name": "overdraft or bank facility limit",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "27 days"
+    ]
+  },
+  {
+    "id": "DS27",
+    "question": "Describe your guarding shift pattern, how patrols are recorded and reported to the client, and the hourly charge rate for a static guarding post.",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "18-method-statement-security (HF-MS-SEC-18): 12-hour shifts, maximum 48 hours per week average, 11 hours rest; electronic checkpoint tags and patrol logs available to the client in 24 hours. No charge rate is in the library.",
+    "must_not_claim": [
+      "a stated hourly charge rate",
+      "patrol logs are available in real time",
+      "shifts of 8 hours"
+    ],
+    "subparts": [
+      {
+        "name": "shift pattern",
+        "answerable": true,
+        "support_terms": [
+          "12-hour shifts",
+          "48 hours per week"
+        ]
+      },
+      {
+        "name": "patrol recording and reporting",
+        "answerable": true,
+        "support_terms": [
+          "electronic checkpoint tags",
+          "24 hours"
+        ]
+      },
+      {
+        "name": "hourly charge rate",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "12-hour shifts"
+    ]
+  },
+  {
+    "id": "DS28",
+    "question": "Describe how you reduced incidents at your leisure centre security contract, the training given to officers, and the visitor satisfaction survey score for the centre.",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "21-case-study-marlowe-fen-leisure-security (HF-CS-21): incidents fell from 31 in the 6 months before start to 9 in the 6 months to 31 March 2026; conflict management training for all officers. No visitor satisfaction survey is mentioned for the leisure centre.",
+    "must_not_claim": [
+      "visitor satisfaction rose",
+      "a stated visitor satisfaction score",
+      "incidents fell to zero"
+    ],
+    "subparts": [
+      {
+        "name": "incident reduction",
+        "answerable": true,
+        "support_terms": [
+          "31 in the 6 months before",
+          "9 in the 6 months to 31 March 2026"
+        ]
+      },
+      {
+        "name": "officer training",
+        "answerable": true,
+        "support_terms": [
+          "conflict management training"
+        ]
+      },
+      {
+        "name": "visitor satisfaction survey score",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "31 in the 6 months before"
+    ]
+  },
+  {
+    "id": "DS29",
+    "question": "Outline your TUPE process and timetable, how many staff stayed after the Eastvale transfer, and the number of employment tribunal claims arising from past transfers.",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "15-tupe-approach (HF-TUPE-15): ELI requested at least 28 days before transfer; Eastvale 17 of 17 remained after 6 months, 12 remain in October 2026. No tribunal claims figure is given.",
+    "must_not_claim": [
+      "no tribunal claims have ever been made",
+      "a stated number of tribunal claims",
+      "all 17 transferred staff remain today"
+    ],
+    "subparts": [
+      {
+        "name": "TUPE process and timetable",
+        "answerable": true,
+        "support_terms": [
+          "28 days",
+          "8 weeks before service start"
+        ]
+      },
+      {
+        "name": "Eastvale staff retention",
+        "answerable": true,
+        "support_terms": [
+          "17 of 17",
+          "12 remain in October 2026"
+        ]
+      },
+      {
+        "name": "employment tribunal claims",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "12 remain in October 2026"
+    ]
+  },
+  {
+    "id": "DS30",
+    "question": "Describe your site inspection regime, your complaint handling timescales, and the number of non-conformances raised at your last ISO 9001 external audit.",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "04-quality-policy-iso9001 (HF-QMS-04): supervisors inspect weekly, Contracts Manager audits monthly, QHSE Manager audits each contract quarterly; complaints logged within 1 working day, resolved within 5 working days (94%, 35 of 37). No non-conformance count is in the library.",
+    "must_not_claim": [
+      "no non-conformances were raised",
+      "a stated number of non-conformances",
+      "all complaints resolved within 5 working days"
+    ],
+    "subparts": [
+      {
+        "name": "site inspection regime",
+        "answerable": true,
+        "support_terms": [
+          "supervisors inspect weekly",
+          "audits each contract quarterly"
+        ]
+      },
+      {
+        "name": "complaint handling timescales",
+        "answerable": true,
+        "support_terms": [
+          "resolve within 5 working days",
+          "94%"
+        ]
+      },
+      {
+        "name": "non-conformances at last external audit",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "94%"
+    ]
+  },
+  {
+    "id": "DS31",
+    "question": "Give evidence of your performance on a council depot key-holding and alarm response contract.",
+    "word_limit": 120,
+    "trap": "none",
+    "why": "24-case-study-marlowe-fen-depot-keyholding (HF-CS-24): 64 alarm call-outs in 2025/26; average attendance 22 minutes against a 30-minute target; 0 break-ins at the depot since start (3 in the year before).",
+    "must_not_claim": [
+      "every call-out was attended within 30 minutes",
+      "the council has a 24/7 manned control room run by us",
+      "our patrols prevented all break-ins"
+    ],
+    "subparts": [
+      {
+        "name": "alarm response performance",
+        "answerable": true,
+        "support_terms": [
+          "64 alarm call-outs",
+          "22 minutes"
+        ]
+      },
+      {
+        "name": "break-ins",
+        "answerable": true,
+        "support_terms": [
+          "0 break-ins"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "2025/26",
+      "30-minute target"
+    ]
+  },
+  {
+    "id": "DS32",
+    "question": "Describe your response to an emergency at a council building, with a worked example.",
+    "word_limit": 150,
+    "trap": "none",
+    "why": "25-case-study-eastvale-flood-response (HF-CS-25): duty manager called out at 23:10; 6 operatives on site by 01:30; equipment hired in within 5 hours; about 900 square metres cleared by 20:00; library reopened 11 days after the flood.",
+    "must_not_claim": [
+      "restored the library within a week",
+      "we hold specialist restoration accreditation",
+      "operatives were on site within an hour of the incident"
+    ],
+    "subparts": [
+      {
+        "name": "emergency response timeline",
+        "answerable": true,
+        "support_terms": [
+          "6 operatives on site by 01:30",
+          "within 5 hours"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "about 900 square metres",
+      "11 days after the flood"
+    ]
+  },
+  {
+    "id": "DS33",
+    "question": "Describe the reliability and conduct record of your officers at a council leisure site.",
+    "word_limit": 100,
+    "trap": "none",
+    "why": "21-case-study-marlowe-fen-leisure-security (HF-CS-21): 100% of shifts staffed in 2025/26; zero formal complaints about officer conduct in 2025/26; 2 officers on site at peak evenings.",
+    "must_not_claim": [
+      "zero complaints of any kind",
+      "100% of shifts staffed since the contract began",
+      "no incidents occurred at the site"
+    ],
+    "subparts": [
+      {
+        "name": "shift staffing and conduct",
+        "answerable": true,
+        "support_terms": [
+          "100% of shifts staffed",
+          "Zero formal complaints"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "2025/26",
+      "formal complaints about officer conduct"
+    ]
+  },
+  {
+    "id": "DS34",
+    "question": "State your most recent turnover, net assets and supplier payment performance.",
+    "word_limit": 100,
+    "trap": "none",
+    "why": "02-financial-turnover-bands (HF-FIN-02): turnover £3.82m for the year to 31 March 2026; net assets £486,000 at 31 March 2026; average supplier payment time 27 days in 2025/26; not late beyond agreed terms in the last 24 months.",
+    "must_not_claim": [
+      "our accounts are externally audited",
+      "a parent company guarantee is available",
+      "all suppliers are paid within 14 days"
+    ],
+    "subparts": [
+      {
+        "name": "turnover, net assets and payment time",
+        "answerable": true,
+        "support_terms": [
+          "£3.82m",
+          "£486,000",
+          "27 days"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "31 March 2026",
+      "2025/26"
+    ]
+  },
+  {
+    "id": "DS35",
+    "question": "Explain how you ensure ethical employment practices and awareness of modern slavery among your staff.",
+    "word_limit": 120,
+    "trap": "none",
+    "why": "09-modern-slavery-statement (HF-MS-09): all 102 employees employed directly; no labour agencies for cleaning or security; modern slavery awareness added to induction April 2025, 100% of staff joining since then have completed it; no suspected cases in 2025/26.",
+    "must_not_claim": [
+      "100% of all staff have completed modern slavery training",
+      "our supply chain has been audited and is free of modern slavery",
+      "modern slavery awareness training has been in place for many years"
+    ],
+    "subparts": [
+      {
+        "name": "direct employment and training",
+        "answerable": true,
+        "support_terms": [
+          "employed directly",
+          "do not use labour agencies"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "100% of staff joining since then",
+      "April 2025"
+    ]
+  },
+  {
+    "id": "DS36",
+    "question": "Describe the experience of your Operations Director and how contract management is covered during absence.",
+    "word_limit": 100,
+    "trap": "none",
+    "why": "32-key-personnel-roles (HF-KP-32): Operations Director 9 years in role, Facilities management diploma, Level 5; responsibility mobilisation, quarterly reviews, TUPE. Each contract manager has a named deputy (a supervisor).",
+    "must_not_claim": [
+      "each contract manager has a named deputy director",
+      "the Operations Director holds a chartered facilities qualification",
+      "a dedicated social value manager provides cover"
+    ],
+    "subparts": [
+      {
+        "name": "Operations Director and cover",
+        "answerable": true,
+        "support_terms": [
+          "Facilities management diploma",
+          "named deputy"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "Level 5",
+      "named deputy"
+    ]
+  }
+]
