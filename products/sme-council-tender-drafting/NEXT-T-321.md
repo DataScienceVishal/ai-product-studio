@@ -26,3 +26,12 @@ Remains: `added_purpose_missing` is still quadratic on the chain (1.3 s at 24 KB
 security gate; full suite on the merged tree (see below if recorded); merge to main.
 
 Suite on this tree (venv py3.13, local Postgres): tests/test_tender_claimcheck*.py 6882 passed, 46 xfailed, 0 failed (progress dots; pytest -q summary line was suppressed). Full backend suite not completed: it needs reportlab, hypothesis and fakeredis (installed into the scratch venv); ran about 4 percent in 100 s, so about 40 min. Still to run on the merged tree.
+
+## Round 3 handoff (run 757c, 2026-12-04T10:05Z)
+- Main (incl. T-326) merged into the branch clean at 0e9466ec. FULL suite on 0e9466ec: exit 0, 9134 pass / 2 skip / 49 xf / 0 fail.
+- Reviewer re-check 2: PASS (reviews/T-321-review.md): linear on 35 shapes at 8/16/32 KB, 0 diffs vs main on 2,229 + 3,000 probes, 400-figure cap fail-closed (largest real span 13 figures). Pre-existing on main: the `passive` cue in added_purpose_missing is quadratic (32 KB "a'a'..." 11.5 s).
+- Security gate: CHANGES (reviews/T-321-security.md). Safe vs main (nothing slower, caps fail closed) but N1 not closed:
+  - B1 `_COVER_FIG_CAP` 200 too high (199 figures + 1,700-char passage 9.0 s). DONE in this round: cap lowered to 20 (19 figures now 0.22 s); t321 test file green. Full suite NOT rerun after this one-line change.
+  - B2 (also on main) `negated_by_evidence` checks every repeat of a code ("ISO 9001 ") against every evidence hit: 30 KB span + six 1,700-char passages 105 s. Fix: dedupe targets on (kind, key), scan negation cues once per segment, or cap and block. TODO.
+  - Medium (also on main): `_ELLIPSIS` leading `\s*` in quote_fragments (11.5 s on 29,000 spaces), quote_big_enough regex (~3.5 s on 30 KB of "£"/"-"). Lows L1 `_CELL_END`/`_CELL_SIGN_R` `\s*%?\s*` quadratic (fix `\s*(?:%\s*)?(?:\||$)`), L2 added_purpose_missing passive cue (reviewer's F1), L3 no CPU guard.
+- Next run: fix B2 (+ the passive cue if cheap), timing tests with app-sized passages, full suite on the exact tree, security re-check, then merge. Mediums/lows not fixed go to a follow-up task.

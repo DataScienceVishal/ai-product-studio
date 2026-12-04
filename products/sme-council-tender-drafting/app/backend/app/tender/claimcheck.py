@@ -694,7 +694,7 @@ _COVER_WORD_TOK = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?")
 # T-321: the cover figure tests re-read the clause before each pound figure (`_bound_cover`), so a clause holding thousands of pound
 # figures is quadratic. A span with more pound figures than this cannot be verified: `_cover_conflict` blocks it and `_cover_bound`
 # keeps the claim's filler words (both fail closed). Real claims hold a handful.
-_COVER_FIG_CAP = 200
+_COVER_FIG_CAP = 20   # T-321 security B1: 199 figures with an app-sized passage took 9 s; 25 took 0.9 s
 _COVER_NOT_NAME = frozenset(_STOP | set(
     "hold holds held carry carries carried maintain maintains maintained have provide provides purchase purchased own owns include "
     "includes offer offers arrange arranged also limit limits limited per full adequate appropriate required relevant current "
