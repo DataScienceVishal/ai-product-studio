@@ -704,11 +704,32 @@ _COVER_NOT_NAME = frozenset(_STOP | set(
 _COVER_TOK = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\d+|\S")   # word (with one apostrophe part), digits, or one other character
 
 
+@functools.lru_cache(maxsize=4)
+def _all_tokens(text: str) -> tuple[list[re.Match], list[int]]:
+    toks = list(_COVER_TOK.finditer(text))
+    return toks, [t.end() for t in toks]
+
+
+def _tokens_to(text: str, end: int) -> list[re.Match]:
+    """T-321 round 2: `list(_COVER_TOK.finditer(text, 0, end))` from one tokenisation of the whole text per call chain (cached), so
+    many figures behind a long unspaced run do not each re-tokenise it. Tokens ending by `end` are the same; the one token that
+    `end` may cut is re-matched with `endpos`, which is what the original did."""
+    toks, ends = _all_tokens(text)
+    k = bisect.bisect_right(ends, end)
+    head = toks[:k]
+    last = head[-1].end() if head else 0
+    if last < end:
+        head.extend(_COVER_TOK.finditer(text, last, end))
+    return head
+
+
 def _last_tokens(text: str, end: int, need: int = 5) -> list[re.Match]:
     """T-321: the tokens of `text[:end]` under `_COVER_TOK`, but only enough of the tail to hold `need` of them (all of them when the
     prefix is shorter). Tokenising from a position that follows whitespace or a standalone punctuation character gives the same
     tokens as tokenising from 0: no token holds whitespace, and a character that is not a letter, digit or apostrophe is always a token
     by itself. An apostrophe may sit inside a word, so it never counts as such a position; if none is found near, tokenise from 0."""
+    if len(text) > 4096:
+        return _tokens_to(text, end)   # a long text: one cached tokenisation, then a bisect per call
     width = 64
     while True:
         lo = max(0, end - width)
@@ -719,7 +740,7 @@ def _last_tokens(text: str, end: int, need: int = 5) -> list[re.Match]:
             lo -= 1
         else:
             if lo > 0:
-                lo = 0
+                return _tokens_to(text, end)   # no sync point near: tokenise the text once and reuse it (an unspaced chain)
         toks = list(_COVER_TOK.finditer(text, lo, end))
         if lo == 0 or len(toks) >= need:
             return toks

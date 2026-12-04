@@ -255,3 +255,17 @@ def test_column_and_count_work_does_not_grow_with_figures(monkeypatch):
     cc._column_ctx.cache_clear()
     _backed("vans: 12, ", 3_000)
     assert calls[0] <= 10, calls[0]
+
+
+def test_last_tokens_unspaced_chain_is_linear_and_exact():
+    """Round 2: `x'liability'x'liability'...` has no sync point, so every `_last_tokens` call used to tokenise from 0."""
+    import random
+    rng = random.Random(7)
+    for _ in range(3000):
+        t = "".join(rng.choice(["x", "'", "’", "a", " ", "1", "£", "-"]) for _ in range(rng.randint(0, 30)))
+        e = rng.randint(0, len(t))
+        assert [m.span() for m in cc._tokens_to(t, e)] == [m.span() for m in cc._COVER_TOK.finditer(t, 0, e)], (t, e)
+    chain = "x'liability'" * 2000 + " cover of £5m"
+    t0 = time.perf_counter()
+    cc._cover_conflict(chain, "", "Public liability insurance of £5m")
+    assert time.perf_counter() - t0 < 2.0
