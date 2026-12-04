@@ -31,3 +31,5 @@ guarded about 6 to 7 ms under pytest, 22 to 25 ms warm under the real `uvicorn` 
 - S4 tried and dropped: adding `"__main__"` to the forkserver preload gave no gain under uvicorn (22 to 25 ms warm either way, same results, still fail-closed), because the preparation data makes each child re-run the main file regardless. Left as `[__name__]`.
 - S1 kept for parity: `apply_rules` itself returns `[]` for a gap-marker or punctuation-only draft, so the guard accepts a child's `[]` (comment in code). A child cannot be distinguished from the real function there; only our own child code can produce it.
 - S3 (note only): the limit starts after `start()` and `send()`; payloads are bounded (about 30 KB draft plus passages), 180 KB was seen not to block.
+
+Final suite on the review-fix tree (head below): 9154 passed, 2 skipped, 49 xfailed, 0 failed, exit 0, 14 min 23 s (includes all claimcheck files and the 13 t328 tests).
