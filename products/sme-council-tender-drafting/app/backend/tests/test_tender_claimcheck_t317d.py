@@ -32,6 +32,9 @@ def blocks(claim, quote, pid, passage):
 
 HONEST = [
     ("S315-01", S01, Q2, 2, E2),
+    ("P22 previous year wording", "Our turnover in the year to 31 March 2026 was £3.82m, up from £3.41m in the previous year [E-2].", Q2, 2, E2),
+    ("P3 2025 up from 2024", "Our turnover in 2025 was £3.41m, up from £2.97m the year before [E-2].", ROWS3, 2, E2),
+    ("S315-01 three-row quote", S01, ROWS3, 2, E2),
     ("S315-01 no metadata", S01, Q2, 2, E2N),
     ("S315-01 employees", "In the year to 31 March 2026 we employed 100 people [E-2].", Q2, 2, E2),
 ]
@@ -69,6 +72,18 @@ LEAKS = [
     ("sec F1 from 91 sites", "In 2026 we employed 100 people from 91 sites, more than the year before [E-2].", ROWS3, 2, E2),
     ("from the headcount column for turnover", "In 2026 turnover was £3.82m, up from 91 the year before [E-2].", ROWS3, 2, E2),
     ("from the turnover column for headcount", "In 2026 we employed 100 people, up from £3.41m the year before [E-2].", ROWS3, 2, E2),
+    ("review H6", "Our turnover in the half-year to 31 March 2026 was £3.82m, up from £3.41m the year before [E-2].", ROWS3, 2, E2),
+    ("review H7", "Our turnover in the six months to 31 March 2026 was £3.82m [E-2].", ROWS3, 2, E2),
+    ("review H18", "Our turnover in the quarter to 31 March 2026 was £3.82m [E-2].", ROWS3, 2, E2),
+    ("review H19", "Our turnover in the period to 31 March 2026 was £3.82m [E-2].", ROWS3, 2, E2),
+    ("review H20", "Our interim turnover to 31 March 2026 was £3.82m [E-2].", ROWS3, 2, E2),
+    ("review H21", "Our turnover in the month to 31 March 2026 was £3.82m [E-2].", ROWS3, 2, E2),
+    ("review H22", "Our turnover in the three years to 31 March 2026 was £3.82m [E-2].", ROWS3, 2, E2),
+    ("review H-half-of", "Our turnover in the first half of the year to 31 March 2026 was £3.82m [E-2].", ROWS3, 2, E2),
+    ("review P28 down from, bigger", "Our turnover in 2026 was £3.82m, down from £3.41m the year before [E-2].", ROWS3, 2, E2),
+    ("review P29 down from, dated", "Our turnover in the year to 31 March 2026 was £3.82m, down from £3.41m the year before [E-2].", ROWS3, 2, E2),
+    ("review P35 up from band edge", "Our turnover in the year to 31 March 2026 was £3.82m, up from £5m the year before [E-2].", ROWS3, 2, E2),
+    ("review P-bare-from", "Our turnover in the year to 31 March 2026 was £3.82m, from £3.41m the year before [E-2].", ROWS3, 2, E2),
     ("year with no row in quote", "Our turnover in the year to 31 March 2027 was £3.82m [E-2].", Q2, 2, E2),
     ("metadata date with matching quote year", "Turnover in the year to 14 October 2026 was £3.82m and £3.41m in 2025 [E-2].", Q2, 2, E2),
     ("numeric day 14/10/2026", "Our turnover in the year to 14/10/2026 was £3.82m [E-2].", Q2, 2, E2),

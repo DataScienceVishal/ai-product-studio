@@ -1057,6 +1057,10 @@ def _header_fy_ends(quote: str, pool: list[str]) -> set[tuple[str, str]]:
     return out
 
 
+_FY_LEAD = re.compile(r"(?i)(?:^|[\s,;(])(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|end)\s+(?:on\s+)?(?:the\s+)?$")
+_PART_YEAR = re.compile(r"(?i)\b(?:half|halves|quarter\w*|part|partial|interim|first|second|third|fourth|months?|weeks?|multi|years|two|three|four|five|six|nine|twelve|since|each|every|average|cumulative|trailing|rolling|current|prior|previous|last|next)\b|half-|quarter-")
+
+
 def _blank_verified_day(span: str, quote: str, pool: list[str]) -> str | None:
     """T-317d (S315-01): "turnover in the year to 31 March 2026 was £3.82m" quotes two table rows; the "31 March" is the table's
     "Financial year to 31 March" header, so its day digit is not in the quote and read as a stray figure. When the span holds exactly
@@ -1073,6 +1077,8 @@ def _blank_verified_day(span: str, quote: str, pool: list[str]) -> str | None:
     day, mon, yr = m.group(1), m.group(2)[:3].casefold(), m.group(3)
     if not yr or not day.isascii() or not re.fullmatch(r"\d{1,2}", day) or re.match(r"\d{1,2}(?:st|nd|rd|th)", m.group(0), re.I):
         return None
+    if not _FY_LEAD.search(t[:m.start()]) or _PART_YEAR.search(t[max(0, m.start() - 60):m.start()]):
+        return None   # review C1: only "(financial|fiscal) year to|ended|ending <date>", never a half-year, quarter, months, interim or multi-year period
     d = day.lstrip("0")
     if (d, mon) not in _header_fy_ends(quote, pool):
         return None
@@ -1112,7 +1118,7 @@ def _figs_in_year_rows(span: str, quote: str, yr: str) -> bool:
             prev.append(u)
     cur_t, both_t = " | ".join(cur), " | ".join(cur + prev)
     others = [f for f, fp in figs if not fp]
-    return all(figures_in(ft, cur_t) or (fp and figures_in(ft, both_t) and _same_column(ft, others, cur, prev)) for ft, fp in figs)
+    return all(figures_in(ft, cur_t) if not fp else (figures_in(ft, both_t) and _same_column(ft, others, cur, prev, fp)) for ft, fp in figs)
 
 
 def _single_year(span: str, passages: list[str], evidence: str) -> bool:
@@ -2857,26 +2863,45 @@ def _year_keys(text: str) -> set[str]:
 _PRIOR_AFTER = re.compile(r"(?i)\s*(?:(?:in|for|during)\s+)?(?:the\s+)?(?:year\s+before|(?:previous|prior|preceding|last)\s+year)\b")
 
 
-def _from_prior(s: str, m: re.Match) -> bool:
-    """T-317d: the figure of `m` is written "[up|down|rose|fell] from X the year before": "from" right before it and the year-before
-    phrase right after it, nothing between ("from 91 councils; the year before" and "from 91 sites, more than the year before" are not)."""
-    return re.search(r"(?i)\bfrom$", s[:m.start()].rstrip(" \u00a3$\u20ac")) is not None and _PRIOR_AFTER.match(s, re.compile(r"(?i)(?:bn|m|k|%)?").match(s, m.end()).end()) is not None   # the scale letter belongs to the figure
+_FROM_VERB = re.compile(r"(?i)\b(up|rose|risen|rising|increased|increase|grew|grown|climbed|down|fell|fallen|falling|decreased|decrease|dropped|declined)\s+from$")
+_UP_WORDS = frozenset("up rose risen rising increased increase grew grown climbed".split())
+_NUM_CELL = re.compile(r"(?i)[\u00a3$\u20ac]?\s*(\d[\d,]*(?:\.\d+)?)\s*(bn|m|k|%)?")
 
 
-def _cell_idx(ft: str, units: list[str]) -> set[int]:
-    out: set[int] = set()
-    for u in units:
-        for i, c in enumerate(c for c in u.split("|") if c.strip()):
-            if figures_in(ft, c):
-                out.add(i)
-    return out
+def _from_prior(s: str, m: re.Match) -> int:
+    """T-317d: +1 / -1 when the figure of `m` is written "up|rose|... from X the year before" / "down|fell|... from X the year before":
+    a direction verb right before "from", "from" right before X, the year-before phrase right after X, nothing between ("from 91
+    councils; the year before" and a bare "from X" are not). 0 otherwise."""
+    v = _FROM_VERB.search(s[:m.start()].rstrip(" \u00a3$\u20ac"))
+    if v is None or _PRIOR_AFTER.match(s, re.compile(r"(?i)(?:bn|m|k|%)?").match(s, m.end()).end()) is None:   # the scale letter belongs to the figure
+        return 0
+    return 1 if v.group(1).casefold() in _UP_WORDS else -1
 
 
-def _same_column(x: str, others: list[str], cur: list[str], prev: list[str]) -> bool:
-    """T-317d: X sits in a previous-year unit at the same column (cell index) as a compared figure of the claim-year unit (turnover
-    against turnover, not against the headcount column)."""
-    xi = _cell_idx(x, prev)
-    return bool(xi) and any(xi & _cell_idx(o, cur) for o in others)
+def _cell_val(c: str) -> float | None:
+    """The value of a table cell that is exactly one figure ("£3.41m", "91", "4.5%"); anything else (a band "£3m to £5m") is None."""
+    m = _NUM_CELL.fullmatch(c.strip())
+    if not m:
+        return None
+    return float(m.group(1).replace(",", "")) * {"bn": 1e9, "m": 1e6, "k": 1e3}.get((m.group(2) or "").casefold(), 1.0)
+
+
+def _cells(u: str) -> list[str]:
+    return [c for c in u.split("|") if c.strip()]
+
+
+def _same_column(x: str, others: list[str], cur: list[str], prev: list[str], direction: int) -> bool:
+    """T-317d: X sits, as a whole cell, in a previous-year unit at the same column (cell index) as a compared figure of the claim-year
+    unit (turnover against turnover, not against the headcount or band column), and the direction fits: "up from X" needs the
+    claim-year cell to be larger than X, "down from X" smaller."""
+    xs = [(i, _cell_val(c)) for u in prev for i, c in enumerate(_cells(u)) if _cell_val(c) is not None and figures_in(x, c)]
+    for o in others:
+        for u in cur:
+            for i, c in enumerate(_cells(u)):
+                ov = _cell_val(c)
+                if ov is not None and figures_in(o, c) and any(i == xi and (ov > xv if direction > 0 else ov < xv) for xi, xv in xs):
+                    return True
+    return False
 
 
 def _prev_year_key(k: str) -> str:
@@ -2922,7 +2947,7 @@ def _year_row_conflict(span: str, quote: str) -> bool:
         if from_prior and held:
             cur_u = [x[3] for x in units if x[0] & sk]
             prev_u = [x[3] for x in units if x[0] & sk_prior and not x[0] & sk]
-            if _same_column(ft, [f for f, fp in figs if not fp], cur_u, prev_u):
+            if _same_column(ft, [f for f, fp in figs if not fp], cur_u, prev_u, from_prior):
                 ok_keys = sk | sk_prior
         if held and all(k and not (k & ok_keys) for k in held):
             return True
