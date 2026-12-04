@@ -1094,8 +1094,7 @@ def _figs_in_year_rows(span: str, quote: str, yr: str) -> bool:
     year `yr`; a figure written "from £X" next to "the year before" may sit in a unit of the year before. A yearless unit (a "Forecast"
     row, a "25" row, a second table) backs nothing here: this is stricter than `_year_row_conflict`, which only refuses other years."""
     s = _strip_years(_ytoy(_fy_end_canon(span)))
-    prior = _PRIOR_YEAR.search(s) is not None
-    figs = [(_fig_text(s, m), prior and re.search(r"(?i)\bfrom$", s[:m.start()].rstrip(" \u00a3$\u20ac")) is not None) for m in _NUM.finditer(s)]
+    figs = [(_fig_text(s, m), _from_prior(s, m)) for m in _NUM.finditer(s)]
     if len(figs) > _COVER_FIG_CAP:
         return False
     py = str(int(yr) - 1)
@@ -1112,7 +1111,8 @@ def _figs_in_year_rows(span: str, quote: str, yr: str) -> bool:
         elif py in ys:
             prev.append(u)
     cur_t, both_t = " | ".join(cur), " | ".join(cur + prev)
-    return all(figures_in(ft, both_t if fp else cur_t) for ft, fp in figs)
+    others = [f for f, fp in figs if not fp]
+    return all(figures_in(ft, cur_t) or (fp and figures_in(ft, both_t) and _same_column(ft, others, cur, prev)) for ft, fp in figs)
 
 
 def _single_year(span: str, passages: list[str], evidence: str) -> bool:
@@ -2854,7 +2854,29 @@ def _year_keys(text: str) -> set[str]:
     return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))))}
 
 
-_PRIOR_YEAR = re.compile(r"(?i)\b(?:the\s+)?(?:year\s+before|(?:previous|prior|preceding|last)\s+year)\b")
+_PRIOR_AFTER = re.compile(r"(?i)\s*(?:(?:in|for|during)\s+)?(?:the\s+)?(?:year\s+before|(?:previous|prior|preceding|last)\s+year)\b")
+
+
+def _from_prior(s: str, m: re.Match) -> bool:
+    """T-317d: the figure of `m` is written "[up|down|rose|fell] from X the year before": "from" right before it and the year-before
+    phrase right after it, nothing between ("from 91 councils; the year before" and "from 91 sites, more than the year before" are not)."""
+    return re.search(r"(?i)\bfrom$", s[:m.start()].rstrip(" \u00a3$\u20ac")) is not None and _PRIOR_AFTER.match(s, re.compile(r"(?i)(?:bn|m|k|%)?").match(s, m.end()).end()) is not None   # the scale letter belongs to the figure
+
+
+def _cell_idx(ft: str, units: list[str]) -> set[int]:
+    out: set[int] = set()
+    for u in units:
+        for i, c in enumerate(c for c in u.split("|") if c.strip()):
+            if figures_in(ft, c):
+                out.add(i)
+    return out
+
+
+def _same_column(x: str, others: list[str], cur: list[str], prev: list[str]) -> bool:
+    """T-317d: X sits in a previous-year unit at the same column (cell index) as a compared figure of the claim-year unit (turnover
+    against turnover, not against the headcount column)."""
+    xi = _cell_idx(x, prev)
+    return bool(xi) and any(xi & _cell_idx(o, cur) for o in others)
 
 
 def _prev_year_key(k: str) -> str:
@@ -2874,9 +2896,8 @@ def _year_row_conflict(span: str, quote: str) -> bool:
     if not sk or len(_year_keys(quote)) < 2:
         return False
     s = _DATE.sub(" ", _strip_years(_ytoy(_fy_end_canon(strip_marks(span)))))   # a verified date's day digits are `_dates_ok`'s business
-    prior = _PRIOR_YEAR.search(s) is not None   # T-317d: "up from £3.41m the year before": that figure may sit in the previous year's row
-    sk_prior = {_prev_year_key(k) for k in sk}
-    figs = [(_fig_text(s, m), prior and re.search(r"(?i)\bfrom$", s[:m.start()].rstrip(" \u00a3$\u20ac")) is not None) for m in _NUM.finditer(s)]
+    sk_prior = {_prev_year_key(k) for k in sk}   # T-317d: "up from £3.41m the year before": that figure may sit in the previous year's row
+    figs = [(_fig_text(s, m), _from_prior(s, m)) for m in _NUM.finditer(s)]
     if not figs:
         return False
     parts = _YR_UNIT.split(_fy_end_canon(quote))   # [unit, separator, unit, ...]; a row cut at "| |" lost its leading pipe, which marks a cell-start year
@@ -2888,7 +2909,7 @@ def _year_row_conflict(span: str, quote: str) -> bool:
             continue   # no digit: no figure to find and no year to carry
         qn, qc = fact_tokens(_strip_years(_ytoy(u)))
         if qn or qc:
-            units.append((_year_keys(u), qn, qc))
+            units.append((_year_keys(u), qn, qc, u))
             for d in {t[1] for t in qn}:
                 index.setdefault(d, []).append(len(units) - 1)
     for ft, from_prior in figs[:_COVER_FIG_CAP]:
@@ -2897,7 +2918,12 @@ def _year_row_conflict(span: str, quote: str) -> bool:
         held = [units[n][0] for n in cand
                 if all(any(d == qd and (not p or p == qp) and (not pc or pc == qpc) for qp, qd, qpc in units[n][1]) for p, d, pc in sn)
                 and sc <= units[n][2]]
-        ok_keys = sk | sk_prior if from_prior else sk
+        ok_keys = sk
+        if from_prior and held:
+            cur_u = [x[3] for x in units if x[0] & sk]
+            prev_u = [x[3] for x in units if x[0] & sk_prior and not x[0] & sk]
+            if _same_column(ft, [f for f, fp in figs if not fp], cur_u, prev_u):
+                ok_keys = sk | sk_prior
         if held and all(k and not (k & ok_keys) for k in held):
             return True
     return False
