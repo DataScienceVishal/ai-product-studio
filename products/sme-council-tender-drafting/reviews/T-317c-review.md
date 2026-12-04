@@ -69,3 +69,12 @@ W12 and W13 (the model quotes only the single `| 2026 | £3.82m |` row, or just 
 - `tests/test_tender_claimcheck*.py` (47 files, including `test_tender_claimcheck_t317c.py`) on branch tree 8af944e3: **7099 passed, 46 xfailed, 0 failed** (219.6 s). The 46 xfails match the builder's full-suite count.
 - I did not rerun the full suite (time box). The builder reports 9321 passed, 2 skipped, 46 xfailed, 0 failed on 991ef2c8.
 - Attack grid outputs: main and branch, compared row by row (table above).
+
+## Re-check 1 (branch head 2e4bea9d): PASS
+
+- **B1 fixed.** Each unit is now `lstrip`ped before the year check. W23, W24 and W26 (`"; "`-separated bare-year rows) go from EXPORT on main to BLOCK on the branch.
+- **Flip table, main vs 2e4bea9d (same 47-case grid):** 15 wrong-year claims go from export to block (W01 W02 W03 W08 W09 W10 W15 W16 W19 W20 W22 W23 W24 W26 W27). No claim goes from block to export, and no honest claim (H01-H20) changes. The pre-existing over-blocks H05, H06, H10, H11 and H14 are unchanged. Compared with the first review run, only W23, W24 and W26 changed (EXPORT to BLOCK).
+- **Rewrite equivalence:** the inlined match uses the same test as `figures_in`: same digits, symbol and percent agree when the claim has them, codes are a subset. The digit index lists every unit that holds a figure with the chosen digits, and any unit that matches must hold them, so the candidate list is complete. Units with no digits are skipped. A figure cannot sit in such a unit, so skipping them can at most add a block.
+- **Timing:** the worst case from the first review (20 figures, 30 KB of `;` units) went from 0.77 s to 0.053 s for the whole rules pass. The six 30 KB probes now take at most 0.041 s in the helper. S3 is resolved.
+- **Tests:** `tests/test_tender_claimcheck*.py` on 2e4bea9d: **7104 passed, 46 xfailed, 0 failed** (197 s).
+- The known limits stay open as follow-ups (not blocking): W04, W05, W06, W17, W21, W25 (S1, S2 above).
