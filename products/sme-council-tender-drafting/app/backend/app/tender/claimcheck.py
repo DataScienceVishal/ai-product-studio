@@ -1964,6 +1964,8 @@ _PURPOSE_VERB = (r"comply\s+with|ensure|meet|satisfy|demonstrate|guarantee|preve
                  r"maintain\s+compliance\s+with")
 # (kind, regex). "clause": the cue and the words after it (to the end of the clause) must all be in the evidence; "cue": only
 # the cue's own words; "passive": "<subject> is/are reviewed": the subject must stand before a form of "review".
+# T-329: the first word must run to whitespace, so every start inside a token shares its continuation; the invariant breaks if the
+# first word can end mid-token (the `_passive_matches` token-start shortcut would then skip valid matches).
 _PASSIVE_TAIL = r"(?P<s>(?:[\w'-]+\s+){1,3}?)(?:are|is|get|gets|be|then)\s+(?:then\s+)?reviewed\b"
 _PASSIVE_RX = re.compile(r"(?i)\b" + _PASSIVE_TAIL)
 # T-328 L2: `_PASSIVE_RX.finditer` tried every start inside a long `[\w'-]` token and rescanned it each time (x'liability' chain, 2 s on
@@ -1999,7 +2001,7 @@ _ADDED_CUES = (
     ("cue", re.compile(r"(?i)\b(?:key|main|principal|biggest|major)\s+risks?\b")),
     ("cue", re.compile(r"(?i)\b(?:if|whenever|should)\s+(?:a|an|the|any)\s+(?:\w+\s+){0,2}?(?P<subj>target|kpi|sla|standard|deadline|threshold)s?"
                        r"\s+(?:(?:is|are|was|were|has\s+been|have\s+been)\s+)?(?P<out>missed|not\s+met|breached|exceeded|failed|fails)\b")),
-    ("passive", re.compile(r"(?i)\b" + _PASSIVE_TAIL)),
+    ("passive", _PASSIVE_RX),   # T-329: one source of truth; the loop runs `_passive_matches`, which is equivalent to this regex
 )
 _SYNONYMS = {"rely": {"rely", "reliance", "reliant", "reliable", "depend", "dependable"},
              "feed": {"feed", "fed", "inform"},
@@ -2406,16 +2408,56 @@ def partial_count_missing(text: str, evidence: str | None) -> list[str]:
     return out[:1]
 
 
+class _AbsCtx:
+    """T-329 (M4): per-call lookups for `absolute_missing`, so each absolute costs O(window), not O(evidence). The evidence tokens are
+    indexed once (stem -> positions) and each answer that depends only on (anchor) or on the whole call is memoised. Same answers as
+    `_near_positive` / `_near_negator` / `_row_backed`, which recomputed them for every absolute."""
+
+    def __init__(self, toks: list[str], claim_stems: set[str], evidence: str | None, level: int):
+        self.toks, self.claim_stems, self.evidence, self.level = toks, claim_stems, evidence, level
+        self.pos = {_stem(x) for x in _POS_EQUIV}
+        self.neg = {_stem(x) for x in _NEG_EQUIV}
+        self.tokset = set(toks)
+        self.index: dict[str, list[int]] = {}
+        for i, t in enumerate(toks):
+            self.index.setdefault(t, []).append(i)
+        self._near: dict[tuple[str, bool], bool] = {}
+        self._row: bool | None = None
+
+    def _anchored(self, anchor: str, words: set[str], k: int, key: bool) -> bool:
+        hit = self._near.get((anchor, key))
+        if hit is None:
+            toks = self.toks
+            hit = any(words & set(toks[max(0, i - k):i + k + 1]) for i in self.index.get(anchor, ()))
+            self._near[(anchor, key)] = hit
+        return hit
+
+    def near_positive(self, anchor: str | None) -> bool:
+        if anchor is None:
+            return bool(self.pos & self.tokset)
+        return self._anchored(anchor, self.pos, 10, True)
+
+    def near_negator(self, anchor: str) -> bool:
+        return self._anchored(anchor, self.neg, 8, False)
+
+    def row_backed(self) -> bool:
+        if self._row is None:
+            self._row = bool(self.evidence) and _row_backed(self.claim_stems, self.evidence, self.level)
+        return self._row
+
+
 def absolute_missing(text: str, toks: list[str], evidence: str | None = None, level: int = 3) -> list[str]:
     """T-241: an absolute in the claim (all, every, each, always, never, none, no one, no <noun> is ...) with no equivalent in the
     cited passages. Quoted phrases of the claim are ignored; "at all", "after all", "each January", "every 6 months" and "every six
     months" are not absolutes. Positive absolutes are backed by an equivalent (a word or a full count) within 10 words of the
     claim's noun, or in a table row or sentence of the evidence that shares a content word with the claim ("always": the word or
     an equivalent anywhere); negative absolutes need a negator within 8 words of the noun (or never / none anywhere). Linear:
-    each match reads a bounded window of the claim."""
+    each match reads a bounded window of the claim, and the evidence lookups are indexed and memoised per call (T-329)."""
     text = _QUOTED.sub(" ", text)
     toks = _complete_marks(toks, evidence)
     claim_stems = set(_content_stems(text)) - {_stem(x) for x in _POS_EQUIV | _NEG_EQUIV}
+    ctx = _AbsCtx(toks, claim_stems, evidence, level)
+    always_ok = zero_ok = None
     out = []
     for m in _ABS.finditer(text):
         w = re.sub(r"\s+", " ", m.group("w").casefold())
@@ -2434,22 +2476,26 @@ def absolute_missing(text: str, toks: list[str], evidence: str | None = None, le
             if not nxt or (nxt[0].casefold() in _ABS_TIME and w != "all"):
                 continue
             if nxt[0].casefold() in ("times", "time") and w == "all":
-                if not (_near_positive(toks, None) or "time" in toks or "tim" in toks):
+                if not (ctx.near_positive(None) or "time" in ctx.tokset or "tim" in ctx.tokset):
                     out.append(m.group(0).strip() + " times")
                 continue
             if nxt[0].casefold() in ("other", "that", "which", "in", "at", "these"):
                 continue
-            if not _near_positive(toks, _stem(nxt[0])) and not (evidence and _row_backed(claim_stems, evidence, level)):
+            if not ctx.near_positive(_stem(nxt[0])) and not (evidence and ctx.row_backed()):
                 out.append(f"{w} {nxt[0]}")
         elif w == "always":
-            if not (_near_positive(toks, None) and _evidence_words(set(toks), ("always", "every", "all", "throughout", "constant"))):
+            if always_ok is None:
+                always_ok = ctx.near_positive(None) and _evidence_words(ctx.tokset, ("always", "every", "all", "throughout", "constant"))
+            if not always_ok:
                 out.append(w)
         elif w in ("never", "none", "nobody", "no one"):
-            if not (_evidence_words(set(toks), ("never", "none", "nobody")) or _near_negator(toks, _stem("one"))):
+            if zero_ok is None:
+                zero_ok = _evidence_words(ctx.tokset, ("never", "none", "nobody")) or ctx.near_negator(_stem("one"))
+            if not zero_ok:
                 out.append(w)
         else:  # no <noun> is/are/left ...
             noun = _stem(w.split()[-1])
-            if not _near_negator(toks, noun):
+            if not ctx.near_negator(noun):
                 out.append(w)
     return out
 
