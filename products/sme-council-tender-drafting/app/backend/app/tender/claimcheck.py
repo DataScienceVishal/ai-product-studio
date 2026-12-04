@@ -2018,6 +2018,49 @@ def added_purpose_missing(span: str, evidence: str, level: int = 3) -> list[str]
     return out
 
 
+# ---- T-326: purpose phrases the T-239/T-241 cue lists miss (rule 3b, after added_purpose_missing; only ever downgrades). ----
+# (a) a clause-final `for <1-3 words>` whose first word is no determiner, when a stem of it is in no cited passage ("... for operational cover");
+# (b) `to review|record|track|oversee|check|assess|report ...` whose clause stems are not in the quote's own row or sentence (not the whole passage).
+_FOR_TAIL = re.compile(r"(?i)\bfor\s+(?!(?:the|a|an|each|every|all|any|our|your|their|its|this|that|these|those|example|instance|"
+                       r"which|whom|who|us|you|them|it|both|more|one|two|three|four|five|six|seven|eight|nine|ten|\d)\b)(?P<c>[a-z][\w-]*(?:\s+[a-z][\w-]*){0,2})\s*(?=[.;:!?,]|$|\[)")
+_TO_VERB = re.compile(r"(?i)\bto\s+(?:review|record|track|oversee|check|assess|report|log|audit|measure|inspect)\b(?P<c>[^.;:!?\n]{0,60})")
+# a `for` tail that is a duration, not a purpose: a time unit alone or after a quantifier; these words are also dropped before the stem test
+_FOR_QUANT = frozenset("many several few some nearly almost over around about approximately up more less least at eleven twelve "
+                       "fifteen twenty thirty forty fifty hundred decades years months weeks days hours".split())
+_FOR_TIME = frozenset("second seconds minute minutes hour hours day days week weeks fortnight month months quarter quarters year "
+                      "years decade decades shift shifts".split())
+# scope words ("for security contracts", "for guarding roles") are dropped before the stem test; the other words of the tail are still tested
+_FOR_SCOPE = frozenset("contract contracts role roles site sites service services client clients customer customers staff building "
+                       "buildings premises lot lots council councils school schools".split())
+# an offer to discuss ("happy to review", "willing to report") is not a claimed mechanism
+_OFFER_BEFORE = re.compile(r"(?i)\b(?:happy|pleased|willing|glad|welcome|delighted)\s*$")
+
+
+def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
+    """Purpose phrases of the span the cited passages do not back: (a) a clause-final `for <1-3 words>` with a stem in no cited
+    passage, (b) a `to <review-like verb> ...` clause with a stem outside `scope` (the quote's own row or sentence; the whole
+    evidence when no scope is found). Durations ("for twelve months", "for many years") and offers ("happy to review") are skipped;
+    scope and time words ("contracts", "shifts") are dropped from a tail before its other words are tested. Empty when every phrase is backed. Additive: it can only turn `supported` into `unsupported`."""
+    text = _cite.strip_cites(strip_marks(span)).replace("*", "").replace("_", " ").strip()
+    have = {_stem(w) for w in match_tokens(evidence)}
+    sc = {_stem(w) for w in match_tokens(scope)} if scope else have
+    out = []
+    for m in _FOR_TAIL.finditer(text):
+        words = m.group("c").lower().split()
+        if words[-1] in _FOR_TIME and (len(words) == 1 or words[0] in _FOR_QUANT):
+            continue   # a duration ("for twelve months", "for many years")
+        rest = " ".join(w for w in words if w not in _FOR_SCOPE and w not in _FOR_TIME and w not in _FOR_QUANT)
+        if any(not _present(x, have) for x in _content_stems(rest)):
+            out.append(m.group(0).strip())
+    for m in _TO_VERB.finditer(text):
+        if _OFFER_BEFORE.search(text, max(0, m.start() - 40), m.start()):
+            continue
+        clause = re.split(r"(?i),|\band\b", m.group("c"), maxsplit=1)[0]
+        if any(not _present(x, sc) for x in _content_stems(clause)):
+            out.append(m.group(0).strip())
+    return out
+
+
 # ---- T-241: wider cues, same rule as 3b (a cue flags only when its words are in no cited passage). ----
 # Tuned on the L2 qa sheet rows 1-50 only: "maintain", "support", "identify", "help" and similar weak verbs after "to" flagged claims the
 # qa accepted (a stock phrase such as "to support career progression"), so they are kept out of the "to <verb>" cue; they still count
@@ -3378,6 +3421,9 @@ OPINION_REASON = "Opinion with no checkable fact; not evidence-checked \u2014 th
 OPINION_CAP_FRACTION = 0.25
 
 
+PURPOSE_PHRASE_RULE = True   # T-326 rule 3b extension; set False to restore the pre-T-326 verdicts
+
+
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
     """`passages` holds the text of every cited passage that is available (retrieved and not removed)."""
     spans = sentence_spans(draft)
@@ -3445,6 +3491,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", f"A cited passage gives a partial count ({count}) for what the claim says is all or complete.", "rule"  # T-242
             elif added:
                 verdict, reason, by = "unsupported", "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state.", "rule"  # 3b (T-239)
+            elif PURPOSE_PHRASE_RULE and purpose_phrase_missing(span, evidence, quote_scope(quote, [passages[n] for n in cited])):
+                verdict, reason, by = "unsupported", "The claim says what something is for, and the cited passages do not say so.", "rule"  # 3b (T-326)
             elif not quote_big_enough(span, quote_cell_row(quote, [passages[n] for n in cited]) or quote):
                 verdict, reason, by = "unsupported", "The quoted evidence is too short to support the claim.", "rule"  # 3
         elif not cited and factual and verdict != "contradicted":
