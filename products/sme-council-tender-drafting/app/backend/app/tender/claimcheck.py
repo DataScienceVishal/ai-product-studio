@@ -244,6 +244,11 @@ def _skip_back(text: str, i: int, ch: re.Pattern) -> int:
     return i
 
 
+def _skip_back_ws(text: str, i: int) -> int:
+    """T-321: the start of the whitespace run that ends at `i`."""
+    return _skip_back(text, i, _WS_CH)
+
+
 def _year_word_cue(text: str, start: int) -> bool:
     """Same as `_YEAR_WORD_CUE.search(text[:start])`: a match is a word boundary, an all-letter cue word, an optional "." and ",", then trailing whitespace, so it starts at the
     first letter of the letter run before the punctuation; one extra character keeps `\b` exact."""
@@ -582,11 +587,21 @@ def _signed_cells_only(span: str, source: str) -> bool:
     ("| -30 |", "| \u2013 30 |", "| +30 |", "| 30- |"). The figure tests read digits and ignore the sign, so a signed cell backed the
     unsigned claim; fail closed. A figure that also occurs unsigned anywhere in the source, or that the claim signs itself
     ("Week -6", "minus 30"), is left to the other tests."""
+    by_key: dict[tuple, list[re.Match]] | None = None   # T-321: the source's plain figures by (digits, percent), built once, not per claim figure
+    verdict: dict[tuple, bool] = {}
     for m in _NUM.finditer(strip_marks(span)):
         if m.group(1) or _claim_signed(m):
             continue
-        same = [x for x in _NUM.finditer(source) if x.group(2) == m.group(2) and x.group(3) == m.group(3) and not x.group(1)]
-        if same and all(_signed_cell(source, x) for x in same):
+        if by_key is None:
+            by_key = {}
+            for x in _NUM.finditer(source):
+                if not x.group(1):
+                    by_key.setdefault((x.group(2), x.group(3)), []).append(x)
+        key = (m.group(2), m.group(3))
+        if key not in verdict:
+            same = by_key.get(key)
+            verdict[key] = bool(same) and all(_signed_cell(source, x) for x in same)
+        if verdict[key]:
             return True
     return False
 
@@ -675,10 +690,61 @@ _COVER_CUT = re.compile(r"[;|\n]|(?<!\bapprox)(?<!\bapx)(?<!\bca)(?<!\bc)(?<!\be
 
 
 _COVER_KW = re.compile(r"(?i)\b(?:insurance|cover(?:age)?|liability|indemnity)\b")
+_COVER_WORD_TOK = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?")
+# T-321: the cover figure tests re-read the clause before each pound figure (`_bound_cover`), so a clause holding thousands of pound
+# figures is quadratic. A span with more pound figures than this cannot be verified: `_cover_conflict` blocks it and `_cover_bound`
+# keeps the claim's filler words (both fail closed). Real claims hold a handful.
+_COVER_FIG_CAP = 20   # T-321 security B1: 199 figures with an app-sized passage took 9 s; 25 took 0.9 s
 _COVER_NOT_NAME = frozenset(_STOP | set(
     "hold holds held carry carries carried maintain maintains maintained have provide provides purchase purchased own owns include "
     "includes offer offers arrange arranged also limit limits limited per full adequate appropriate required relevant current "
     "valid separate additional overall aggregate single total each any one".split()))
+
+
+_COVER_TOK = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\d+|\S")   # word (with one apostrophe part), digits, or one other character
+
+
+@functools.lru_cache(maxsize=4)
+def _all_tokens(text: str) -> tuple[list[re.Match], list[int]]:
+    toks = list(_COVER_TOK.finditer(text))
+    return toks, [t.end() for t in toks]
+
+
+def _tokens_to(text: str, end: int) -> list[re.Match]:
+    """T-321 round 2: `list(_COVER_TOK.finditer(text, 0, end))` from one tokenisation of the whole text per call chain (cached), so
+    many figures behind a long unspaced run do not each re-tokenise it. Tokens ending by `end` are the same; the one token that
+    `end` may cut is re-matched with `endpos`, which is what the original did."""
+    toks, ends = _all_tokens(text)
+    k = bisect.bisect_right(ends, end)
+    head = toks[:k]
+    last = head[-1].end() if head else 0
+    if last < end:
+        head.extend(_COVER_TOK.finditer(text, last, end))
+    return head
+
+
+def _last_tokens(text: str, end: int, need: int = 5) -> list[re.Match]:
+    """T-321: the tokens of `text[:end]` under `_COVER_TOK`, but only enough of the tail to hold `need` of them (all of them when the
+    prefix is shorter). Tokenising from a position that follows whitespace or a standalone punctuation character gives the same
+    tokens as tokenising from 0: no token holds whitespace, and a character that is not a letter, digit or apostrophe is always a token
+    by itself. An apostrophe may sit inside a word, so it never counts as such a position; if none is found near, tokenise from 0."""
+    if len(text) > 4096:
+        return _tokens_to(text, end)   # a long text: one cached tokenisation, then a bisect per call
+    width = 64
+    while True:
+        lo = max(0, end - width)
+        while lo > 0 and lo > end - 16 * width:
+            c = text[lo - 1]
+            if c.isspace() or not (c.isalnum() or c in "'\u2019"):
+                break
+            lo -= 1
+        else:
+            if lo > 0:
+                return _tokens_to(text, end)   # no sync point near: tokenise the text once and reuse it (an unspaced chain)
+        toks = list(_COVER_TOK.finditer(text, lo, end))
+        if lo == 0 or len(toks) >= need:
+            return toks
+        width *= 4
 
 
 def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
@@ -691,15 +757,17 @@ def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
         a, b = m.span()
         names = {n for n, rx in _COVER_TYPES if re.fullmatch(rx, m.group(0), re.I)} or {m.lastgroup}
         out.append((a, b, frozenset(names)))
+    taken = bytearray(len(text) + 1)   # T-321: 1 at every position inside a term found so far (was `any(a <= x < b ...)` over `out`)
+    for a, b, _n in out:
+        taken[a:b] = b"\x01" * (b - a)
     for m in _COVER_KW.finditer(text):
-        if any(a <= m.start() < b for a, b, _ in out):
+        if taken[m.start()]:
             continue
         words = []
         pos = m.start()
-        for w in reversed(list(re.finditer(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\d+|\S", text[:m.start()]))):
+        for w in reversed(_last_tokens(text, m.start())):   # T-321: at most 4 tokens are read, so only the tail is tokenised
             t = w.group(0)
-            if len(words) >= 3 or not re.fullmatch(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?", t) or _COVER_KW.fullmatch(t) \
-                    or any(a <= w.start() < b for a, b, _ in out):
+            if len(words) >= 3 or not _COVER_WORD_TOK.fullmatch(t) or _COVER_KW.fullmatch(t) or taken[w.start()]:
                 break
             if t.casefold() in _COVER_NOT_NAME:
                 if words and t.casefold() in ("in", "of", "for"):
@@ -714,6 +782,7 @@ def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
         if words:
             name = " ".join(re.sub(r"['\u2019]s?$", "", x.casefold()) for x in reversed(words))
             out.append((pos, m.end(), frozenset({"g:" + name})))
+            taken[pos:m.end()] = b"\x01" * (m.end() - pos)
     return sorted(out)
 
 
@@ -826,6 +895,8 @@ def _cover_conflict(span: str, quote: str, scope: str) -> bool:
     liability ... 10m and public liability ... 5m"). A figure with no determinate cover on the source side is left to the other rules."""
     cs = _no_phrases(strip_marks(span))
     src = _no_phrases(strip_marks(quote)) + " \n " + _no_phrases(strip_marks(scope))
+    if sum(1 for m in _NUM.finditer(cs) if m.group(1)) > _COVER_FIG_CAP:
+        return True   # T-321: too many pound figures to verify one by one: fail closed
     for m in _NUM.finditer(cs):
         if not m.group(1):
             continue
@@ -990,6 +1061,9 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     return True
 
 
+_COUNT_FIG_CAP = 400   # T-321: figures per claim span that the count test (and its column test) will read; more -> not backed
+
+
 def _counts_ok(span: str, quote: str, passages: str, tables: str = "") -> bool:
     """The count test of `_counts_ok_in` against the quote first, then against the cited passages (a figure and its noun in
     another sentence of the passages backs the claim, as the name and figure rules of T-230 allow)."""
@@ -1004,6 +1078,9 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
     them ("FY24/25: 12 staff. FY25/26: 14 staff." does not back "14 staff in 2024-25"). Pound figures, percentages, years,
     financial years, whole table cells and claim figures with no noun are left alone."""
     s = _norm_words(_no_phrases(strip_marks(span)))
+    claim_nums = list(_NUM.finditer(s))
+    if len(claim_nums) > _COUNT_FIG_CAP:
+        return False   # T-321: fail closed; a span with this many figures cannot be checked figure by figure in bounded time
     src = _norm_words(_no_phrases(strip_marks(source)))
     codes = [m.span() for m in _CODE.finditer(s)]
     refs = [m.span() for m in _REF_CODE.finditer(s)]   # T-293d: digits of an identifier ("CERT-DEMO-0002") are not a count
@@ -1012,16 +1089,21 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
     cuts = [0] + [m.end() for m in re.finditer(r"[;|\n]|[.!?](?=\s|$)", src)] + [len(src)]
 
     def seg_fys(pos: int) -> set[str]:
-        a = max(c for c in cuts if c <= pos)
-        b = min((c for c in cuts if c > pos), default=len(src))
+        j = bisect.bisect_right(cuts, pos)   # T-321: `cuts` is sorted; was a scan of every cut per figure
+        a = cuts[j - 1]
+        b = cuts[j] if j < len(cuts) else len(src)
         return {_fy_key(m) for m in _FY_TOKEN.finditer(src, a, b) if _fy_ok(m)}
     cand = [(_fig_key(src, m2), _near_words(src, m2, label=True), m2.start(), _signed_cell(src, m2)) for m2 in _NUM.finditer(src)
             if not any(a <= m2.start() < b for a, b in fy)]
     drop = lambda ws: {w for w in ws if w not in _STOP_STEMS}  # noqa: E731
     skipped_ref = weak = False
     ref_texts = [s[a:b] for a, b in refs]
-    src_count_nouns = {w for m2 in _NUM.finditer(src) for w in _first_stem(src[m2.end():]) if w not in _STOP_STEMS}
-    for m in _NUM.finditer(s):
+    src_count_nouns = {w for m2 in _NUM.finditer(src) for w in _first_stem(src, m2.end()) if w not in _STOP_STEMS}
+    cand_by_key: dict = {}
+    verdicts: dict = {}
+    for k, (nl, nr, nc), pos0, sgn in cand:
+        cand_by_key.setdefault(k, []).append(((drop(nl), drop(nr), nc), pos0, sgn))   # T-321: stop words dropped once per source figure
+    for m in claim_nums:
         if not m.group(1) and _wrong_column(m, tables or src, quote):
             return False   # T-293d C1: a table figure of another column than the one the claim names
         if m.group(1) or m.group(3) or _is_year(s, m) or any(a <= m.start() < b for a, b in codes):
@@ -1031,7 +1113,7 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
             weak = weak or not _ref_row_fit(m, tables or src, ref_texts, strip_marks(span))
             continue
         ref = next(((a, b) for a, b in refs if a <= m.start() < b), None)
-        if len(re.sub(r"\D", "", m.group(0))) >= 3 and ref and not (_first_stem(s[ref[1]:]) & src_count_nouns):
+        if len(re.sub(r"\D", "", m.group(0))) >= 3 and ref and not (_first_stem(s, ref[1]) & src_count_nouns):
             skipped_ref = True
             continue   # S1: "REF-0042 vehicles" reads as a count when the source counts vehicles, so it is checked as one   # the identifier itself is still matched against the quote by figures_in
         _, cr, _c = _near_words(s, m)
@@ -1039,23 +1121,34 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
         if not cr:
             continue
         key = _fig_key(s, m)
-        same = [(sl, sr, slc, pos) for k, (sl, sr, slc), pos, sgn in cand if k == key and not (sgn and not _claim_signed(m))]
-        if not same:
+        csg = _claim_signed(m)
+        memo_key = (key, frozenset(cr), csg)   # T-321: the verdict for a figure depends on these only, so a repeated figure is judged once
+        if memo_key not in verdicts:
+            same = [(sl, sr, slc, pos) for (sl, sr, slc), pos, sgn in cand_by_key.get(key, ()) if not (sgn and not csg)]
+            if not same:
+                verdicts[memo_key] = None
+            else:
+                ok = [(cr & sr) or (not slc and cr & sl) for sl, sr, slc, pos in same
+                      if (not (sl or sr) or (cr & sr) or (not slc and cr & sl))
+                      and (not cfy or not seg_fys(pos) or cfy <= seg_fys(pos))]
+                verdicts[memo_key] = (bool(ok), any(ok))
+        v = verdicts[memo_key]
+        if v is None:
             continue   # the figure is not in the source as a count (handled elsewhere)
-        ok = [(cr & drop(sr)) or (not slc and cr & drop(sl)) for sl, sr, slc, pos in same
-              if (not (drop(sl) or drop(sr)) or (cr & drop(sr)) or (not slc and cr & drop(sl)))
-              and (not cfy or not seg_fys(pos) or cfy <= seg_fys(pos))]
-        if not ok:
+        if not v[0]:
             return False
-        weak = weak or not any(ok)   # backed only by the figure with no word beside it
+        weak = weak or not v[1]   # backed only by the figure with no word beside it
     # T-293d C1: the digits of a reference code are skipped only when every counted figure is backed by its own noun; with a figure
     # backed only as a bare cell or a wordless number ("Eastvale REF-0042 12 30" for "REF-0042 runs 30 vehicles"), fail closed
     return not (skipped_ref and weak)
 
 
-def _first_stem(text: str) -> set[str]:
-    """The stem of the first word of `text` when it starts with spaces then a word ("  vehicles and" -> {"vehicl"}), else empty."""
-    w = re.match(r"\s+([^\W\d_]+)", text)
+_STEM_AHEAD = re.compile(r"\s+([^\W\d_]+)")
+
+
+def _first_stem(text: str, pos: int = 0) -> set[str]:
+    """The stem of the first word of `text[pos:]` when it starts with spaces then a word ("  vehicles and" -> {"vehicl"}), else empty."""
+    w = _STEM_AHEAD.match(text, pos)
     return {_stem(w.group(1).casefold())} if w else set()
 
 
@@ -1072,18 +1165,6 @@ class _StopStems:
 _STOP_STEMS = _StopStems()
 
 
-def _is_year(text: str, m: re.Match) -> bool:
-    """A year in year context (see `_year_ctx`), or the 26 of 2025/26: distinctive enough that a neighbour word adds nothing."""
-    if m.group(1) or m.group(3):
-        return False
-    d = m.group(2).rstrip(",")
-    if _fy_head_before(text, m.start()) and re.fullmatch(r"\d\d", d):
-        return True
-    if not re.fullmatch(r"(?:19|20)\d\d", d):
-        return False
-    return _year_ctx(text, m.start(2), m.start(2) + len(d), bool(_FY_YY_TAIL.match(text, m.start(2) + len(d))))
-
-
 _FY_HEAD = re.compile(r"(?:19|20)\d\d\s*/\s*$")
 _FY_YY_TAIL = re.compile(r"\s*/\s*\d\d(?!\d)")  # not _FY_TAIL: that name is taken further down (T-311)
 
@@ -1094,6 +1175,18 @@ def _fy_head_before(text: str, start: int) -> bool:
     if i > 0 and text[i - 1] == "/":
         i = _skip_back(text, i - 1, _WS_CH)
     return bool(_FY_HEAD.search(text[max(0, i - 4):start]))
+
+
+def _is_year(text: str, m: re.Match) -> bool:
+    """A year in year context (see `_year_ctx`), or the 26 of 2025/26: distinctive enough that a neighbour word adds nothing."""
+    if m.group(1) or m.group(3):
+        return False
+    d = m.group(2).rstrip(",")
+    if _fy_head_before(text, m.start()) and re.fullmatch(r"\d\d", d):
+        return True
+    if not re.fullmatch(r"(?:19|20)\d\d", d):
+        return False
+    return _year_ctx(text, m.start(2), m.start(2) + len(d), bool(_FY_YY_TAIL.match(text, m.start(2) + len(d))))
 
 
 _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
@@ -1115,7 +1208,7 @@ def _cover_bound(span: str, quote: str, scope: str) -> bool:
     cs = _no_phrases(strip_marks(span))
     src = _no_phrases(strip_marks(quote)) + " \n " + _no_phrases(strip_marks(scope))
     figs = [m for m in _NUM.finditer(cs) if m.group(1)]
-    if not figs:
+    if not figs or len(figs) > _COVER_FIG_CAP:   # T-321: over the cap the filler words stay (fail closed)
         return False
     for m in figs:
         want = _bound_cover(cs, m)
@@ -1126,6 +1219,9 @@ def _cover_bound(span: str, quote: str, scope: str) -> bool:
     return True
 
 
+_YEAR_AHEAD = re.compile(r"\s*(?:19|20)\d\d")
+
+
 def _norm_words(text: str, filler: bool = True) -> str:
     for rx, rep in _UNIT_NORM:
         if rx in (_COVER_FILLER, _COVER_WORD) and not filler:   # T-294 R2: "cover" = "insurance" only when the cover binding is verified
@@ -1133,7 +1229,7 @@ def _norm_words(text: str, filler: bool = True) -> str:
         text = rx.sub(rep, text)
     # a cue word right before a year ("in 2026") stays, so `_is_year` still sees it; so does a function word right after one
     # ("In 2026 we ran 12 vans": "we" is a stop word that shows 2026 is a year, not a count; T-246 S8)
-    return _FUNC.sub(lambda m: m.group(0) if re.match(r"\s*(?:19|20)\d\d", text[m.end():])
+    return _FUNC.sub(lambda m: m.group(0) if _YEAR_AHEAD.match(text, m.end())
                      or re.search(r"(?<![\d,.])(?:19|20)\d\d\s*$", text[max(0, m.start() - 12):m.start()]) else " ", text)
 
 
@@ -1141,20 +1237,69 @@ def _fig_key(text: str, m: re.Match) -> tuple[str, str, str]:
     return next(iter(fact_tokens(_fig_text(text, m))[0]), ("", "", ""))
 
 
+_SEP_PUNCT = ".;:!?"
+_LETTER_CH = re.compile(r"[^\W\d_]")
+_LABEL_VAL = re.compile(r":\s*\u00a3?\d")
+_SEP_RX = re.compile(r"(\||[.;:!?](?:\s|$)|\d)")   # a neighbour-word separator: a cell edge, a sentence end or a figure's digit
+
+
+def _last_sep(text: str, start: int) -> tuple[int, bool] | None:
+    """T-321: where the last match of `_SEP_RX` in `text[:start]` ends, and whether it is a digit, found by walking back from
+    `start`. Matches never overlap (a match's second character is whitespace, which starts none), so the last start is the last
+    match of `re.split`. The walk covers only the gap since the previous separator, and a figure's digit is one."""
+    i = start - 1
+    while i >= 0:
+        c = text[i]
+        if c == "|":
+            return i + 1, False
+        if c.isdecimal():   # `\d` (checked against every code point in the T-321 test)
+            return i + 1, True
+        if c in _SEP_PUNCT:
+            if i + 1 == start:
+                return start, False   # `$`: the end of the prefix
+            if _WS_CH.match(text, i + 1):
+                return i + 2, False
+        i -= 1
+    return None
+
+
+def _ends_colon(text: str, start: int) -> bool:
+    r"""T-321: `re.search(r":\s*$", text[:start])`."""
+    i = _skip_back_ws(text, start)
+    return i > 0 and text[i - 1] == ":"
+
+
+def _label_colon_at(text: str, start: int) -> int | None:
+    r"""T-321: where the whitespace before the final colon starts when `re.search(r"[^\W\d_]\s*:\s*$", text[:start])` holds
+    (a letter, optional whitespace, a colon, optional whitespace, the end of the prefix), else None."""
+    i = _skip_back_ws(text, start)
+    if i == 0 or text[i - 1] != ":":
+        return None
+    k = _skip_back_ws(text, i - 1)
+    return k if k > 0 and _LETTER_CH.match(text, k - 1) else None
+
+
 def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tuple[set[str], set[str], bool]:
     """Stems of up to k words before and after the figure of `m`, not crossing another figure, a table cell or a sentence end; and
-    whether the words before it are cut by another figure (they then belong to that figure)."""
-    sep = r"(\||[.;:!?](?:\s|$)|\d)"
+    whether the words before it are cut by another figure (they then belong to that figure).
+    T-321: linear. It used to `re.split` the whole prefix (and `re.search` it with `$` anchors) for every figure; now it walks back
+    from the figure to the previous separator, and searches forward from the figure with a start position instead of slicing."""
     sc = _scale_at(m, text)   # "\u00a33.82m": the scale word is part of the figure, not a neighbour (T-246)
     end = sc.end() if sc else m.end()
-    after, *nxt = re.split(sep, text[end:], maxsplit=1)
-    if label and nxt and re.match(r":\s*£?\d", text[end + len(after):]) and re.search(r":\s*$", text[:m.start()]):
+    ms = _SEP_RX.search(text, end)
+    after = text[end:ms.start()] if ms else text[end:]
+    if label and ms and _LABEL_VAL.match(text, end + len(after)) and _ends_colon(text, m.start()):
         after = ""   # "vans: 12, depots: 3": the figure is a label's value, so the words after it are the next figure's label
-    parts = re.split(sep, text[:m.start()])
-    before, cut = parts[-1], len(parts) > 1 and parts[-2].isdigit()
-    if label and not before.strip() and re.search(r"[^\W\d_]\s*:\s*$", text[:m.start()]):
-        # "depots: 3": the word before the colon is the figure's own label (T-245)
-        before = re.split(r"[|;:,.!?\d]", re.sub(r"\s*:\s*$", "", text[:m.start()]))[-1]
+    ls = _last_sep(text, m.start())
+    before, cut = (text[:m.start()], False) if ls is None else (text[ls[0]:m.start()], ls[1])
+    if label and not before.strip():
+        kk = _label_colon_at(text, m.start())
+        if kk is not None:
+            # "depots: 3": the word before the colon is the figure's own label (T-245)
+            p = kk
+            while p > 0 and text[p - 1] not in "|;:,.!?" and not text[p - 1].isdecimal():
+                p -= 1
+            before = text[p:kk]
     w = lambda t: [_stem(x.casefold()) for x in re.findall(r"[^\W\d_]+", t)]  # noqa: E731
     return set(w(before)[-k:]), set(w(after)[:k]), cut
 
@@ -1171,6 +1316,28 @@ def _table_units(tables: str) -> list[str]:
     return _units(tables)
 
 
+_SLASH_DIGIT = re.compile(r"\s*/\s*\d")
+_DIGIT_SLASH = re.compile(r"\d\s*/\s*$")
+
+
+def _digit_slash_before(s: str, start: int) -> bool:
+    r"""T-321: `re.search(r"\d\s*/\s*$", s[:start])` through a window: the digit, whitespace, "/" and whitespace at the end."""
+    i = _skip_back_ws(s, start)
+    k = _skip_back_ws(s, i - 1) if i > 0 and s[i - 1] == "/" else i
+    return _DIGIT_SLASH.search(s, max(0, k - 1), start) is not None
+
+
+@functools.lru_cache(maxsize=8)
+def _column_ctx(tables: str, quote: str) -> tuple[list[str], list[int], list[list[str]]]:
+    """T-321: what `_column_fit` derives from the tables and the quote alone (table units, the rows that hold the quote, each
+    unit's non-empty cells). The old code redid this for every figure of the claim, so a long claim was quadratic."""
+    units = _table_units(tables)
+    frags = [f for f in quote_fragments(quote) if f] if quote else []
+    rows = [i for i, u in enumerate(units) if "|" in u and frags
+            and any(f in _text(match_tokens(u)) or _text(match_tokens(u)) in f for f in frags)]
+    return units, rows, [[c for c in u.split("|") if c.strip()] for u in units]
+
+
 def _wrong_column(m: re.Match, tables: str, quote: str = "") -> bool:
     return _column_fit(m, tables, quote) == "wrong"
 
@@ -1182,21 +1349,18 @@ def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
     beside the figure leaves the figure as before (a bare cell). When rows of the table hold the quote, only those rows are read
     (another row's Vehicles cell does not back this row's Staff figure)."""
     s = m.string
-    if _is_year(s, m) or re.match(r"\s*/\s*\d", s[m.end():]) or re.search(r"\d\s*/\s*$", s[:m.start()]):
+    if _is_year(s, m) or _SLASH_DIGIT.match(s, m.end()) or _digit_slash_before(s, m.start()):
         return None   # a year or one side of an n/m or FY token ("2025/26") is a label, not a column's figure
     cl, cr, _ = _near_words(s, m)
     cs = {w for w in cl | cr if w not in _STOP_STEMS}
     if not cs or "|" not in tables:
         return None
-    units = _table_units(tables)
-    frags = [f for f in quote_fragments(quote) if f] if quote else []
-    rows = [i for i, u in enumerate(units) if "|" in u and frags
-            and any(f in _text(match_tokens(u)) or _text(match_tokens(u)) in f for f in frags)]
+    units, rows, unit_cells = _column_ctx(tables, quote)   # T-321: tokenised once per (tables, quote), not once per figure
     wrong = False
     for i, u in enumerate(units):
         if u.count("|") < 1 or (rows and i not in rows):
             continue
-        cells = [c for c in u.split("|") if c.strip()]
+        cells = unit_cells[i]
         idx = [k for k, c in enumerate(cells) if _cell_hits(m, c)]
         if not idx:
             continue
@@ -1312,18 +1476,32 @@ def _ref_row_fit(m: re.Match, tables: str, codes: list[str], raw: str) -> bool:
 _SIGN = r"[-\u2212\u2013\u2014+]"
 
 
+_SIGNED_PRE = re.compile(rf"(?:^|[\s(]){_SIGN}$")
+_MINUS_PRE = re.compile(r"(?i)(?:^|[\s(])minus\s+$")
+_SIGNED_L = re.compile(rf"(?:^|\|)\s*{_SIGN}\s*$")
+_BARE_L = re.compile(r"(?:^|\|)\s*$")
+_CELL_END = re.compile(r"\s*%?\s*(?:\||$)")
+_CELL_SIGN_R = re.compile(rf"\s*%?\s*{_SIGN}\s*(?:\||$)")
+
+
 def _claim_signed(m: re.Match) -> bool:
     """T-302: the claim figure of `m` carries its own sign ("Week -6", "(-30)", "minus 30"). A symbol sign counts only when it touches the digits and follows the start, a
-    space or "(": "12-30", "12 - 30" and "Eastvale \u2014 30 staff" are unsigned; "minus 30" counts."""
-    pre = m.string[:m.start()]
-    return re.search(rf"(?:^|[\s(]){_SIGN}$", pre) is not None or re.search(r"(?:^|[\s(])minus\s+$", pre, re.I) is not None
+    space or "(": "12-30", "12 - 30" and "Eastvale \u2014 30 staff" are unsigned; "minus 30" counts.
+    T-321: the same as searching `m.string[:m.start()]`, through a window: a sign cue spans at most 3 characters at the end, and
+    "minus" takes a whitespace run plus 6 (`pos`/`endpos` keep `^` and `$` exact)."""
+    s, st = m.string, m.start()
+    return _SIGNED_PRE.search(s, max(0, st - 4), st) is not None \
+        or _MINUS_PRE.search(s, max(0, _skip_back_ws(s, st) - 6), st) is not None
 
 
 def _signed_cell(text: str, m: re.Match) -> bool:
-    """T-302: the figure of `m` is a whole table cell of `text` with a sign before or after it ("| -30 |", "| \u2013 30 |", "| 30- |", "| +30 |")."""
-    a, b = text[:m.start()], text[m.end():]
-    return re.search(rf"(?:^|\|)\s*{_SIGN}\s*$", a) is not None and re.match(r"\s*%?\s*(?:\||$)", b) is not None \
-        or re.search(r"(?:^|\|)\s*$", a) is not None and re.match(rf"\s*%?\s*{_SIGN}\s*(?:\||$)", b) is not None
+    """T-302: the figure of `m` is a whole table cell of `text` with a sign before or after it ("| -30 |", "| \u2013 30 |", "| 30- |", "| +30 |").
+    T-321: windows and start positions instead of slices of the whole prefix and suffix; the answer is the old one."""
+    st, en = m.start(), m.end()
+    i = _skip_back_ws(text, st)
+    lo = max(0, _skip_back_ws(text, i - 1 if i > 0 and text[i - 1] in "-+\u2212\u2013\u2014" else i) - 1)
+    return _SIGNED_L.search(text, lo, st) is not None and _CELL_END.match(text, en) is not None \
+        or _BARE_L.search(text, max(0, i - 1), st) is not None and _CELL_SIGN_R.match(text, en) is not None
 
 
 def _bare_cell(m: re.Match, scope: str) -> bool:
@@ -1587,6 +1765,20 @@ _SEG_SPLIT = re.compile(r"\n|\|\s*\||(?<=[.!?])\s+|\s[-\u2022]\s|##|;|\bbut\b|\b
 _NAMEISH = re.compile(r"\b[A-Z][A-Za-z]+(?:\s+(?:(?:in|of|for|and|the)\s+)?[A-Z][A-Za-z]+)+")
 _STYLE_BEFORE = re.compile(r"(?i)\bstyle\s+of\s+$")
 _STYLE_AFTER = re.compile(r"(?i)^\s*[- ]?style\b")
+_STYLE_AHEAD = re.compile(r"(?i)\s*[- ]?style\b")   # `_STYLE_AFTER` without `^`, for `match(text, pos)` (`^` would not match at `pos`)
+
+
+def _style_before_at(seg: str, pos: int) -> bool:
+    """T-321: `_STYLE_BEFORE.search(seg[:pos])` ("style of" and whitespace at the end) from a window: the whitespace run, "of", the whitespace run,
+    "style" and the character before it."""
+    i = _skip_back_ws(seg, pos)
+    j = _skip_back_ws(seg, i - 2) if i >= 2 else i
+    return _STYLE_BEFORE.search(seg, max(0, j - 6), pos) is not None
+
+
+def _style_after_at(seg: str, pos: int) -> bool:
+    """T-321: `_STYLE_AFTER.match(seg[pos:])` without the copy."""
+    return _STYLE_AHEAD.match(seg, pos) is not None
 
 
 def _segments(text: str) -> list[str]:
@@ -1603,19 +1795,19 @@ def _claimed_targets(segs: list[str]) -> list[tuple[str, str, str]]:
         if _ANY_NEG.search(seg):
             continue                         # an honest negative span ("We are not certified to ISO 14001")
         for m in _CODE.finditer(seg):
-            if _STYLE_BEFORE.search(seg[:m.start()]) or _STYLE_AFTER.match(seg[m.end():]):
+            if _style_before_at(seg, m.start()) or _style_after_at(seg, m.end()):
                 continue
             out.append(("code", re.sub(r"[\s-]+", "", m.group(0)).lower(), seg))
         if not _ASSERT_WORD.search(seg):
             continue
         for m in _NAMEISH.finditer(seg):
             words = m.group(0).split()
-            if m.start() == 0 or _starts_unit(seg[:m.start()]):
+            if m.start() == 0 or _starts_unit_at(seg, m.start()):
                 while words and words[0].casefold() in _COMMON_FIRST:
                     words.pop(0)
                 if len(words) == len(m.group(0).split()) and m.start() == 0:
                     continue                 # the subject of the segment ("Harrowmere Facilities Ltd holds ...")
-            if len(words) < 2 or _CODE.search(m.group(0)) or _STYLE_BEFORE.search(seg[:m.start()]) or _STYLE_AFTER.match(seg[m.end():]):
+            if len(words) < 2 or _CODE.search(m.group(0)) or _style_before_at(seg, m.start()) or _style_after_at(seg, m.end()):
                 continue
             if all(w.casefold() in GENERIC_CAPS or w.casefold().removesuffix("s") in GENERIC_CAPS for w in words):
                 continue
@@ -1623,18 +1815,22 @@ def _claimed_targets(segs: list[str]) -> list[tuple[str, str, str]]:
     return out
 
 
+_CAP_NEXT = re.compile(r"\s+[A-Z]")
+
+
 def _hits(kind: str, key: str, seg: str) -> list[tuple[int, int]]:
     if kind == "code":
         return [m.span() for m in _CODE.finditer(seg) if re.sub(r"[\s-]+", "", m.group(0)).lower() == key]
     rx = r"\b" + r"[\W_]+".join(re.escape(w) for w in key.split()) + r"\b"
     # a name that is only the front of a longer one ("Cyber Essentials" in "Cyber Essentials Plus") is a different thing
-    return [m.span() for m in re.finditer(rx, seg, re.I) if not re.match(r"\s+[A-Z]", seg[m.end():])]
+    return [m.span() for m in re.finditer(rx, seg, re.I) if not _CAP_NEXT.match(seg, m.end())]
 
 
-def _negates(seg: str, a: int, b: int) -> bool:
+def _negates(seg: str, a: int, b: int, cues: "list[re.Match] | None" = None) -> bool:
     """A negation cue in `seg` that is about the target at seg[a:b]: right after it joined by a colon (a list line "X, Y: not held"),
-    or near it with no comma and no positive word between (so "ISO 9001 certified, ISO 14001 not certified" does not negate 9001)."""
-    for m in _NEG_CUE.finditer(seg):
+    or near it with no comma and no positive word between (so "ISO 9001 certified, ISO 14001 not certified" does not negate 9001).
+    `cues` (T-321 B2): the `_NEG_CUE` matches of `seg`, computed once per segment by the caller; same result as scanning here."""
+    for m in (_NEG_CUE.finditer(seg) if cues is None else cues):
         between = seg[b:m.start()] if m.start() >= b else seg[m.end():a] if m.end() <= a else None
         if between is None:
             continue
@@ -1655,7 +1851,23 @@ def negated_by_evidence(span: str, evidence: str) -> bool:
     if not targets:
         return False
     segs = _segments(evidence)
-    return any(_negates(seg, a, b) for kind, key, _ in targets for seg in segs for a, b in _hits(kind, key, seg))
+    # T-321 B2: a span that repeats one code ("ISO 9001 " x 3,300) gave one target per repeat, each re-scanning every evidence hit
+    # and every negation cue (30 KB: 105 s). The answer is an any() over (target, segment, hit) and `_hits` reads only
+    # (kind, key), so deduplicating targets on (kind, key) and computing each segment's cues once gives the same boolean.
+    keys = list(dict.fromkeys((kind, key) for kind, key, _ in targets))
+    for seg in segs:
+        cues = None
+        for kind, key in keys:
+            hits = _hits(kind, key, seg)
+            if not hits:
+                continue
+            if cues is None:
+                cues = list(_NEG_CUE.finditer(seg))
+                if not cues:
+                    break                    # no negation cue in this segment: nothing here can negate any target
+            if any(_negates(seg, a, b, cues) for a, b in hits):
+                return True
+    return False
 
 
 # ---- T-287 (S27): a table cell that negates. A positive claim whose cited quote is a table row with a negating cell ("Not held",
@@ -2164,27 +2376,35 @@ def absolute_missing(text: str, toks: list[str], evidence: str | None = None, le
 
 def sentence_spans(text: str) -> list[tuple[int, int]]:
     """(start, end) of each sentence in `text`. A [NEEDS FIRM INPUT: ...] marker stays whole, and a citation that follows a
-    full stop stays with the sentence before it."""
+    full stop stays with the sentence before it.
+    T-321: linear. The "etc." test looks at the 4 characters before the stop (`_ETC_END` with `endpos`; `\\b` still sees the real
+    character before), not the whole prefix, and each segment keeps its running "[" minus "]" count instead of recounting it."""
     cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?])(?:\s+|(?=\[\s*E-))", text)
-                  if not (_ETC_END.search(text[:m.start()]) and _ETC_TITLE.match(text[m.end():]))] + [len(text) + 1]
-    segs: list[list[int]] = []
+                  if not (_ETC_END.search(text, max(0, m.start() - 4), m.start()) and _ETC_TITLE.match(text, m.end()))] + [len(text) + 1]
+    segs: list[list[int]] = []   # [start, end, count of "[" minus count of "]" in text[start:end]]
+    bal = lambda x, y: text.count("[", x, y) - text.count("]", x, y)  # noqa: E731
+
+    def extend(seg: list[int], new_end: int) -> None:
+        seg[2] = seg[2] + bal(seg[1], new_end) if seg[1] <= new_end else bal(seg[0], new_end)
+        seg[1] = new_end
+
     for a, b in zip(cuts, cuts[1:]):
         b = min(b, len(text))
         if a >= b:
             continue
         seg = text[a:b]
-        if segs and text[segs[-1][0]:segs[-1][1]].count("[") > text[segs[-1][0]:segs[-1][1]].count("]"):
-            segs[-1][1] = b  # inside a [NEEDS FIRM INPUT: ...] marker
+        if segs and segs[-1][2] > 0:
+            extend(segs[-1], b)  # inside a [NEEDS FIRM INPUT: ...] marker
             continue
         lead = _cite.LEAD.match(seg)
         if segs and lead:  # a citation that follows the full stop belongs to the sentence before it
-            segs[-1][1] = a + lead.end()
+            extend(segs[-1], a + lead.end())
             a += lead.end()
             if a >= b:
                 continue
-        segs.append([a, b])
+        segs.append([a, b, bal(a, b)])
     out = []
-    for a, b in segs:
+    for a, b, _bal in segs:
         while a < b and text[a].isspace():
             a += 1
         while b > a and text[b - 1].isspace():
