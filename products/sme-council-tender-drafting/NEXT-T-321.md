@@ -5,3 +5,22 @@ Good: exact equivalence with main (0 diffs in 5,566 end-to-end apply_rules probe
 To fix (review top issue): apply_rules is still quadratic when the quote really backs the span: 30 KB "vans: 12, " 30.4 s, "minus 30 " 32.4 s. _column_fit re-tokenises the quote and tables per figure; _counts_ok_in compares every claim figure with every source figure. Compute the tokenisation once per call, add a fail-closed cap on figures per span, and add timing tests with a span-length quote (the current 30 KB tests use a tiny quote). Also open: _last_tokens quadratic on an unspaced x'liability'x'liability' chain.
 Then: reviewer re-check + security gate, full suite on the exact merged tree, merge to main.
 Env tip: py3.12 venv with app/backend requirements (system python 3.11 lacks deps); local Postgres via `service postgresql start`, user studio/studio, db starter_dev.
+
+
+## Round 2 (2026-12-04, after merging origin/main, 59 commits)
+Done (app/backend/app/tender/claimcheck.py):
+- `_column_fit`: quote/table tokenisation moved to `_column_ctx(tables, quote)` (lru_cache), once per call instead of per figure.
+- `_counts_ok_in`: claim figures listed once; source figures indexed by key with stop words dropped once; verdict memoised per
+  (key, near words, signed); `seg_fys` uses bisect. New fail-closed cap `_COUNT_FIG_CAP = 400` claim figures per span (over it: not
+  backed, never supported).
+- `_last_tokens`: texts over 4,096 chars use `_tokens_to` (one cached tokenisation, bisect per call), exact; fixes the unspaced
+  `x'liability'` chain.
+Timings through `apply_rules` with quote = span, 30 KB: "vans: 12, " 30.4 s -> 0.11 s; "minus 30 " 32.4 s -> 0.11 s (both hit the cap, so
+unsupported). Just under the cap (399 figures, ~4 KB): 0.1 s. `x'liability'` chain, 44 KB `_cover_conflict`: 0.58 s -> 0.11 s.
+Equivalence vs main's claimcheck (scratch harness, not committed): 740 recorded drafts x 3 quote modes = 2,220 probes + 4,000 fuzzed
+tender-like cases (tables, signed cells, pound figures, FY tokens): 0 diffs on span, verdict, reason, decided_by, quote. Existing
+differential tests vs tests/t321_old_impl.py: pass. tests/test_tender_claimcheck_t321.py: 70 passed (11 new: span-length-quote timing,
+cap fails closed, tokenise-once call count, `_tokens_to` exactness, chain timing).
+Behaviour change to review: spans with more than 400 figures are now never supported by the count test (year figures count too).
+Remains: `added_purpose_missing` is still quadratic on the chain (1.3 s at 24 KB; regex cue scan, not touched); reviewer re-check;
+security gate; full suite on the merged tree (see below if recorded); merge to main.
