@@ -95,3 +95,9 @@ def test_30kb_near_cap_cells_is_fast_and_over_cap_blocks():
     t0 = time.perf_counter()
     assert cc._prior_cmp_conflict("Turnover £3.5m, up from £2.5m the year before.", big)   # over the cell cap: fail closed
     assert time.perf_counter() - t0 < 1.0
+
+
+def test_undated_from_comparison_gets_direction_check_only():
+    q = "We reduced missed collections from 4.1% to 1.2%"
+    assert not blocks("We reduced missed collections from 4.1% to 1.2% [E-2].", q, q)
+    assert cc._prior_cmp_conflict("We increased missed collections from 4.1% to 1.2%.", q)   # wrong direction still blocks

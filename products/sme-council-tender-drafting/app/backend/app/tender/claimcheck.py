@@ -2893,7 +2893,8 @@ _PRIOR_CUE = re.compile(r"(?i)^\W{0,3}(?:(?:in|from|during)\s+)?(?:the\s+|a\s+)?
 _FAR_CUE = re.compile(r"(?i)^\W{0,3}(?:(?:in|from)\s+)?(?:(?:the\s+)?(?:year|years)\s+before\s+last|(?:two|three|four|five|\d+)\s+years?\b|(?:the\s+)?year\s+before\s+that)")
 _CMP = re.compile(r"(?i)\b([a-z]+)\b(?P<mid>[^.;!?\d£]{0,25}?)\b(?P<conn>from|on|than|against|versus|compared\s+(?:with|to))\s+(?=£?\d)")
 _REL_YEAR = re.compile(r"(?i)\byears?\s+(?:before|prior\s+to|preceding|earlier\s+than|after)\s+(?:fy\s?)?(?:19|20)\d\d")
-_NEG = re.compile(r"(?i)\b(?:not|never|no|nor|hardly|barely|n't|without|isn't|wasn't|didn't|doesn't)\b")
+_YEAR_AFTER = re.compile(r"(?i)^\W{0,3}(?:in|during|for|of)?\s*(?:fy\s?)?(?:19|20)\d\d")
+_CMP_NEG = re.compile(r"(?i)\b(?:not|never|no|nor|hardly|barely|n't|without|isn't|wasn't|didn't|doesn't)\b")
 _SCALE_V = {"": 1, "k": 1e3, "m": 1e6, "million": 1e6, "bn": 1e9, "billion": 1e9}
 _VAL = re.compile(r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(million|billion|bn|m|k)?")
 
@@ -2963,7 +2964,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
         words = re.findall(r"[A-Za-z']+", lead)
         dw = [w.lower() for w in words if w.lower() in _UP or w.lower() in _DOWN]
         d = d or ("up" if dw and dw[-1] in _UP else "down" if dw and dw[-1] in _DOWN else None)
-        if d and _NEG.search(" ".join(words[-4:])):
+        if d and _CMP_NEG.search(" ".join(words[-4:])):
             return True
         # the current figure Y: the nearest figure before X outside any year token, else the one after "to"
         pre = _strip_years(sp[:nm.start()])
@@ -2984,7 +2985,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
         xv, cv = _val(ft), _val(cft)
         if d and xv is not None and cv is not None and ((d == "up" and not xv < cv) or (d == "down" and not xv > cv)):
             return True   # direction word disagrees with the two values (or the values are equal)
-        if (frm or _PRIOR_CUE.match(tail)) and not _adjacent_rows(ft, cft, qcells):   # "lower than X in 2026" is no prior-year claim: direction only
+        if (_PRIOR_CUE.match(tail) or (frm and _YEAR_AFTER.match(tail))) and not _adjacent_rows(ft, cft, qcells):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
             return True
     return False
 

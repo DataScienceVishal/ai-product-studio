@@ -1,0 +1,31 @@
+# T-333 build note (prior-year comparison leaks on main, tightening only)
+
+## Finding
+On main, `apply_rules` exported invented year-on-year comparisons because both figures sit somewhere in the cited quote. Measured on main with the T-317d grids: "up from £3m / £5m the year before" (band cell of the same row, P33/P34), "the year before 2026 was £3.82m, up from £3.41m" (P26), the same prior figure written twice, "up from £2.97m the year before" against a three-row table, "not up from", "down from" with the wrong direction, a blank cell shifting columns, and `down from £3.41m in 2025` (explicit year, wrong direction). Many other T-317d shapes (plain "up from X the year before" with `the year to 31 March`) were already blocked on main, so they are unchanged. `_row_cells` and `_from_prior` exist only on the killed T-317d branch, not on main; I wrote `_row_cell_texts` (keeps empty cells) for the new rule only. Nothing existing was changed, so no flip toward export is possible.
+
+## Change (app/backend/app/tender/claimcheck.py)
+- `_figures_supported` l.1003: `if _prior_cmp_conflict(span, quote): return False`, right after `_year_row_conflict`. Only ever adds a block.
+- New block after `_year_row_conflict` (l.~2885-3055): `_prior_cmp_conflict` (claim scan, l.2925), `_quote_cells` (quote parsed once, indexed by digits, reuses `_YR_UNIT`, `_year_keys`, `_strip_years`, `fact_tokens`, `_fy_end_canon`), `_adjacent_rows` (l.3030), `_row_cell_texts` (l.2915, empty cells kept), `_norm_odd` (NBSP and thin spaces, and a space before the scale letter, normalised for this rule only).
+- Rule: a comparison cue is "<word> from|on|than|against|versus|compared with X" or a figure followed by a prior-year phrase. It blocks when: the cue is negated (not/no/never within 4 words); the direction word (up/rose/increased/grew/higher/more vs down/fell/decreased/lower/less) disagrees with the values of X and the current figure Y, or they are equal; X is followed by "two years before", "the year before last"; the same prior figure is claimed twice; "year before 2026" style shifted labels; or, for "from" cues and prior-year phrases, X is not in a cell of the row for year k-1 in the same column as Y in the row for year k (a band cell of the current row, a blank-shifted column, a unit of several years or a yearless table row give no support). One sentence of at most one year holding both X and Y counts as the quote stating the pair. "lower than X in 2026" style (no prior-year phrase, not "from") gets the direction check only.
+- Cost: figures capped at `_COVER_FIG_CAP` (20 cues); the quote is split once; quote over `_CELL_CAP` (2000 digit cells) blocks (fail closed, only when a comparison cue exists).
+
+## Tests
+`app/backend/tests/test_tender_claimcheck_t333.py` (26): 16 leak shapes through `apply_rules` block, blank-cell column shift, `_row_cell_texts`, honest controls export (`£3.82m in 2026, up from £3.41m in 2025` etc.), non-comparison untouched, 30 KB timing (< 1 s; measured 0.03 s), near-cap and over-cap quote. On main 7 of the 26 fail (the real leaks); all pass here.
+
+## Suite
+SUITE_PLACEHOLDER
+
+## Differential (main origin/main cb32fd6d vs branch, outputs compared)
+- T-293e-attack, T-293d-attack and r1-r10, T-302-probe, T-309-probe: byte-identical (0 flips).
+- T-317c-attack: 1 flip, W17 (`£3.41m in 2026, up from £3.82m in 2025`, invented) export -> BLOCK. Rest identical (timing lines aside).
+- T-317d-attack (from branch T-317d, 103 rows): 3 flips, all INV export -> BLOCK (P26, P33, P34). 0 export-to-block, 0 block-to-export.
+- T-317d-security-probe: 7 INV flips main export -> block (prior_current_from_prev, prior_previous_year_2_97, rc_same_x_twice, rc_band_col_x, rc2_not_up_from, rc2_down_wrong_dir, rc2_blank_cell_shift); 0 invented rows flipped to export; worst branch cost 0.22 s.
+- Own honest grid (16 comparison claims, main exports 11): 0 export-to-block flips after the second commit. The first commit over-blocked "£3.41m in 2025, lower than £3.82m in 2026" and "down on"; fixed by checking direction only when the cue is not "from" and no prior-year phrase follows.
+- Not run: T-316/T-318/T-320-attack.py fail on both trees ("No module named app" / harness args), as in earlier notes.
+
+## Known limits
+- Honest "up from X the year before" with the year header only in the passage stays blocked as on main (T-317d's allowance is deliberately not added).
+- Honest comparisons blocked newly: those where the quote is a year-less table row or a multi-year sentence unit and the claim uses "from X" (cannot prove adjacency). Seen on the grid: `In 2026 turnover was £3.82m, up from £3.41m in 2025` with a three-row table already blocked on main, so no flip.
+- A claim with a comparison cue but no figure before it (`more than the year before`) is left to main's rules.
+- R21t/R22t/R23t (half-year words with plain year) and other non-comparison leaks are out of scope.
+- Direction vocabulary is small and English only; "up" read from the nearest word before the cue.
