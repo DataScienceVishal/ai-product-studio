@@ -46,3 +46,7 @@ Set `ATTESTATION_ENABLED=false` (environment, read at start). The routes return 
 - Rule 6's "No claim covered the facts" check now also reports a sentence whose facts only appear after the same normalisation (zero-width splits, markdown, non-ASCII digits). It only tightens.
 - Honest cost on the T-315 replay (`python -m eval.replay_t318`): honest hard blocks 0, BAR1 15/15, BAR2 median 0 (same as T-316).
 - Known risk that remains: the predicate is a deny-list. A worded fact in a sentence the model skipped that uses none of the listed words (a lower-case body or a number phrase not listed, e.g. a spelled-out year, a non-English word) is still attestable. The signer, the attestation warning and the export header remain the barrier. Revert: drop the `t318_hard` call in rule 6.
+
+## Amendment 2026-12-04 (T-328, L3 of the T-321 security review)
+- The rules pass has pre-existing regex slow paths (M1 to M3, L1, L2 in the review). `check_draft` now runs `apply_rules` through `apply_rules_guarded`: a child process from a forkserver context with a 10 s limit (`RULES_TIME_LIMIT_S`), killed and reaped on overrun. A timeout, child crash, non-zero exit or garbled result fails closed: every non-empty sentence comes back `unchecked`, so `blocking()` is true and the pack cannot pass the gate. Plain `apply_rules` is unchanged (eval harnesses).
+- Known risk that remains: the child still burns up to the limit of CPU per draft before it is killed, so a hostile draft costs up to 10 s of one core per check. The regex fixes (M1 to M3) are what remove the cost.
