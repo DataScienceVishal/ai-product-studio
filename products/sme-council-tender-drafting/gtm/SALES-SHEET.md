@@ -29,11 +29,13 @@ You run a cleaning, security or grounds firm with no bid team. A council tender 
 - The drafter (draft:v2) sometimes adds content your evidence does not support: a purpose, a mechanism or a widened scope. In our last scored run this was 10 of 100 sampled cited claims (qa-judged; 11 on the independent checker's reading). Our bar was 0, so it failed.
 - On trick questions where the evidence only partly answers, it put a [NEEDS FIRM INPUT] marker 60% of the time (18 of 30; bar 90%). It never invented a fact on those (the checker read all 12 misses).
 - It can silently skip sub-parts of a multi-part question.
-- Safety net: every sentence is checked against the cited evidence before export. In testing it caught 40 of 40 planted false claims, and wrongly flagged 11.5% of honest ones. A claim it marks unsupported cannot be exported until a named person at your firm attests it with a source note, recorded in the export. Contradicted or unchecked claims always block.
+- Safety net: every sentence is checked against the cited evidence before export. In testing it caught 40 of 40 planted false facts, and wrongly flagged 11.5% of honest ones. A claim it marks unsupported cannot be exported until a named person at your firm attests it with a source note, recorded in the export. Contradicted or unchecked claims always block.
+- The claim check does **not** reliably catch that added content. Of the 11 added-content claims in the L4 sample, it flagged 3 (they needed an attestation) and passed 8 as supported, so those 8 would have exported with nothing prompting the signer (reviews/T-325-gate-coverage.md). The 40 of 40 figure is for planted wrong facts (wrong numbers, invented clients, accreditations not held, wrong dates), not for added purposes, mechanisms or widened scope. Reading every sentence against its source is the only defence against that kind of error today.
+- Cost of the check: in the same run 34 of 45 drafts had at least one flagged sentence (59 flags in all; in the 100-claim sample, 6 of the 9 flagged claims were in fact fine), so the signer should expect to fix or attest one or two sentences per answer.
 - You must still read every answer before submitting. This is not zero risk.
 - All figures come from synthetic tender packs and a fictional firm (Harrowmere Facilities Ltd), not real tenders.
 
-<!-- T-325 gate-coverage: how many of the 10-11 added-content claims the checker stopped -->
+
 
 ## Honest comparison
 Basis: SPEC section 7. Competitor facts are from the vendors' own pages, not independently confirmed.

@@ -2,7 +2,7 @@
 
 Status: DRAFT, internal. Selling is locked. This is a private portfolio demo (SPEC.md section 0: idea scored 60, built under Q-18 C). No price is shown or spoken (SPEC section 8). Nothing here contacts anyone.
 
-Note for the Studio Lead: EVAL.md "Demo gate" says A6c failed in the L4 run (10 added-content claims in 100), so the demo is "still not shown" under the SPEC section 6 rule. This script is ready for when that gate is decided. It discloses the failure instead of hiding it.
+Show condition (T-325, EVAL.md amendment 2026-12-04): A6c still fails and the claim check does not stop added content (3 of 11 flagged, 8 exported silently; reviews/T-325-gate-coverage.md). Under the SPEC section 6 rule the demo is not shown until Vishal answers Q-23. If shown, the Known-limits beat is mandatory and must be read as written.
 
 Seed data: Harrowmere Facilities Ltd (fictional), 102 staff, three fictional council clients. Packs: S04 (cleaning, halls and toilets), S08 (security, trust CCTV and keyholding), S12 (grounds, Hallowby town). Source: `demo-data/SOURCES.md` (D1, D2). Use S04 for the live walk-through. S08 and S12 are already loaded, to show it is not one hand-picked file.
 
@@ -25,14 +25,14 @@ If the live blocked claim is not on screen, use the recorded S04 run and pick a 
 
 ## Spoken disclosure (about 30 seconds, read plainly)
 
-"Before I finish, what it gets wrong. The drafter sometimes adds content the firm's evidence does not support: a purpose, a mechanism, or a wider scope. In our last scored run, 10 of 100 sampled cited claims did that. Our bar was zero, so it failed. On trick questions where the evidence only partly answers, it put a NEEDS FIRM INPUT marker 60% of the time, 18 of 30, against a bar of 90%. It never invented a fact on those, but it missed the marker. It can also silently skip part of a multi-part question. The safety net is the claim check. In testing it caught all 40 planted false claims, though it also wrongly flagged about 11% of honest ones. Anything it marks unsupported cannot be exported until a named person at the firm attests it. Contradicted or unchecked claims always block. It is not zero risk. A person must read every answer before it goes in."
+"Before I finish, what it gets wrong. The drafter sometimes adds content the firm's evidence does not support: a purpose, a mechanism, or a wider scope. In our last scored run, 10 of 100 sampled cited claims did that. Our bar was zero, so it failed. On trick questions where the evidence only partly answers, it put a NEEDS FIRM INPUT marker 60% of the time, 18 of 30, against a bar of 90%. It never invented a fact on those, but it missed the marker. It can also silently skip part of a multi-part question. The safety net is the claim check. In testing it caught all 40 planted false claims, though it also wrongly flagged about 11% of honest ones. Anything it marks unsupported cannot be exported until a named person at the firm attests it, and contradicted or unchecked claims always block. But the check is built for wrong facts, not for added wording: in that run it let 8 of the 11 added-content sentences through as supported. So it is not zero risk. A person must read every answer before it goes in."
 
 ## Likely objections
 
 | Objection | Answer (all from SPEC and EVAL) |
 |---|---|
 | "CleanTender already does this." | "Yes. CleanTender (cleantender.co.uk, re-read 2026-11-26) does extraction, drafting from your profile and a claim check, and it is live with customers. On paper we are equal on those and weaker on sector depth, fit scoring, compliance vault and maturity. We have no proven edge. Our one design choice is that export blocks until each claim is supported, removed or attested. We have not confirmed whether theirs blocks." (SPEC section 7) |
-| "Can I trust the claim check?" | "No tool should be trusted blindly. It caught 40 of 40 planted false claims in testing, and it flags about 11% of honest ones. It is a model checking a model, so you read the answers too." |
+| "Can I trust the claim check?" | "No tool should be trusted blindly. It caught 40 of 40 planted wrong facts in testing, and it flags about 11% of honest ones. It is weak on added wording: in our last run it flagged only 3 of 11 sentences that added a purpose or a wider scope. It is a model checking a model, so you read the answers too." |
 | "Whose name is on a bad claim?" | "Yours. The sign-off says the firm is responsible for every statement, and an attestation records the signer's name and source note in the export." (SPEC s2, DESIGN 4.5) |
 | "Is this compliant with the Procurement Act?" | "We do not say a bid is compliant or will score well. An incomplete or misleading statement can be grounds for exclusion under Schedule 7 para 13, which is why unsupported claims are blocked." (SPEC s4, s10) |
 | "Do buyers allow AI?" | "PPN 017 says supplier AI use is not prohibited but suggests buyers ask for disclosure. The export header says it was drafted with AI assistance and reviewed by a named person. Buyer rules may change." (SPEC s10) |
@@ -49,8 +49,8 @@ SPEC.md sections 0, 2, 4, 7, 10 and the 2026-11-28 amendment; EVAL.md "Results (
 - The drafter (draft:v2) sometimes adds content the firm's evidence does not support: a purpose, a mechanism or a widened scope. In the L4 scored run this was 10 of 100 sampled cited claims (qa-judged; 11 on the independent checker's reading). The bar was 0.
 - On trap questions where the evidence only partly answers, it put a [NEEDS FIRM INPUT] marker 60% of the time (18 of 30; bar 90%). It never invented a fact on those (the checker read all 12 misses).
 - It can silently skip sub-parts of a multi-part question.
-- Safety net: every sentence is checked against the cited evidence before export. In testing it caught 40 of 40 planted false claims (false-flag rate 11.5%). A claim it marks unsupported cannot be exported until a named person at the firm attests it with a source note, which is recorded in the export. Contradicted or unchecked claims always block.
+- Safety net: every sentence is checked against the cited evidence before export. In testing it caught 40 of 40 planted false facts (false-flag rate 11.5%). A claim it marks unsupported cannot be exported until a named person at the firm attests it with a source note, which is recorded in the export. Contradicted or unchecked claims always block.
+- The claim check does **not** reliably catch that added content. Of the 11 added-content claims in the L4 sample, it flagged 3 (they needed an attestation) and passed 8 as supported, so those 8 would have exported with nothing prompting the signer (reviews/T-325-gate-coverage.md). The 40 of 40 figure is for planted wrong facts (wrong numbers, invented clients, accreditations not held, wrong dates), not for added purposes, mechanisms or widened scope. Reading every sentence against its source is the only defence against that kind of error today.
+- Cost of the check: in the same run 34 of 45 drafts had at least one flagged sentence (59 flags in all; in the 100-claim sample, 6 of the 9 flagged claims were in fact fine), so the signer should expect to fix or attest one or two sentences per answer.
 - A person must still read every answer before submitting. This is not zero risk.
 - The tender packs are synthetic and the firm is fictional, so none of these figures show how it does on real tenders.
-
-<!-- T-325 gate-coverage: how many of the 10-11 added-content claims the checker stopped -->
