@@ -89,3 +89,78 @@ the cause. These are per-figure loops over whole texts, not prefix scans:
 
 **CHANGES.** Exact equivalence: PASS. Cap fail-closed: PASS. Suite: green. Linear `apply_rules` on adversarial long spans: not met
 (30 KB `"vans: 12, "` takes 30 s and `"minus 30 "` 32 s on the branch). Fix C1 (a) to (c), then re-run this review's probes.
+
+## Re-check 2 (reviewer, 2026-12-04, branch head 0e9466ec, origin/main 57c0e9a6 incl. T-326 merged in)
+
+Method: read `git diff origin/main...HEAD` (claimcheck.py, tests); ran `tests/test_tender_claimcheck_t321.py` alone (exit 0, 70
+tests); independent scratch harnesses (not committed): timing through `apply_rules`, cProfile, and an end-to-end differential of
+the branch `apply_rules` against `git show origin/main:.../claimcheck.py` loaded as a separate module (so it includes T-326
+`purpose_phrase_missing`). Full suite not run here (running elsewhere, per the brief).
+
+### (1) Round-1 C1 fixed: linear scaling (seconds through `apply_rules`; 8 / 16 / 32 KB; ratio 32/8, linear = 4x)
+
+Quote = span (the deep count/column path), passage holds the span:
+
+| unit | 8 KB | 16 KB | 32 KB | x | verdict at 32 KB |
+|---|---|---|---|---|---|
+| `"vans: 12, "` (was 30.4 s at 30 KB) | 0.03 | 0.06 | 0.12 | 4.1 | unsupported (figure rule; cap) |
+| `"minus 30 "` (was 32.4 s) | 0.03 | 0.09 | 0.13 | 4.0 | unsupported |
+| `"| 12 | 30 | "` | 0.04 | 0.08 | 0.16 | 4.3 | unsupported |
+| `"style of ISO 9001 "` (was 7.3 s) | 0.04 | 0.07 | 0.13 | 3.5 | unsupported |
+| `"2025 "` / `"2025 / "` / `"- 30 "` | <=0.05 | <=0.07 | 0.11-0.16 | 3.3-5.8 | unsupported |
+| `"to review records "` (T-326 rule fires) | 0.04 | 0.12 | 0.21 | 4.8 | unsupported (T-326 reason) |
+| `"for operational cover. "` (T-326 `for` tail) | 0.01 | 0.01 | 0.02 | 3.6 | unsupported |
+| `"to review "`, `"so as to "`, `"aimed at "`, `"all "`, `"every staff "`, `"not "` | <=0.15 | <=0.40 | 0.26-0.59 | 3.0-5.7 | supported |
+| `"x'liability'"` (open item) | 0.26 | 0.91 | **3.53** | **13.8** | supported |
+
+The short-quote variant of all 35 units gives the same picture (all <= 0.41 s at 32 KB, ratios 2.5-6.9) except the same
+`x'liability'` row (3.38 s, 13.5x). C1 (a)-(c) are done: `_column_ctx` tokenises once (counting test passes), `_counts_ok_in`
+indexes by key and memoises, and the span-length-quote timing tests exist. T-326's `purpose_phrase_missing` is linear (bounded
+`{0,60}` tails, windowed `_OFFER_BEFORE`).
+
+**Open item, located (pre-existing on main, not a regression):** the 13.8x row is *not* `_last_tokens`; cProfile puts 3.65 of 4.04 s
+in `added_purpose_missing`, and per-regex timing pins it to the `"passive"` cue, claimcheck.py `_ADDED_CUES` (main line 1745):
+`\b(?P<s>(?:[\w'-]+\s+){1,3}?)(?:are|is|...)\s+(?:then\s+)?reviewed\b`. In an unspaced run with a word boundary every 1-2 chars
+(`a'a'a'...`, `a-a-...`), every start position scans `[\w'-]+` to the end of the run: O(n^2). Worse units than the chain:
+`"a'"` 0.80 / 3.02 / 11.53 s, `"x'"` 12.4 s, `"a-"` 11.4 s at 32 KB (14x per 4x). Same on main: `"a'"` 16 KB 3.78 s main vs
+3.75 s branch. This is the "added_purpose_missing ~1.3 s at 24 KB" item, but up to ~9x worse than the note says.
+
+### (2) Exact equivalence after the T-326 merge: PASS
+
+- Committed differential tests vs `tests/t321_old_impl.py`: pass (in the 70 above).
+- Independent end-to-end differential, branch vs origin/main `claimcheck` (with T-326): 743 recorded drafts from
+  `eval/results/**/*.drafts.jsonl` x 3 quote modes (sentence as quote, random passage window, passage head) = 2,229 probes, every
+  sentence a `supported` claim, plus 3,000 fuzzed tender-like cases (signed cells, pound figures, FY tokens, `for`/`to review`
+  phrases, `x'liability'`, tables): **0 diffs** on (span, verdict, reason, decided_by, quote), 0 exceptions. The probes reach the
+  deep rules: 8,417 supported, 4,007 figure-rule, 1,047 quote-too-short, 17 rule 3b (T-239) and 5 rule 3b (T-326) verdicts.
+
+### (3) The 400-figure cap: PASS (fails closed, far from honest drafts)
+
+- `_counts_ok_in` returns False over `_COUNT_FIG_CAP`; its only caller chain is `_counts_ok` -> `return _counts_ok(...)` in
+  `_figures_supported` (line 980), a positive gate, so over the cap the claim becomes `unsupported` with the figure reason, never
+  `supported`. All 30 KB capped rows above end `unsupported`. `test_count_figure_cap_fails_closed_never_supported` covers it.
+- Largest real spans: max figures per claim span over 3,301 recorded spans in `eval/results` (L3/L4 `E*.jsonl`, R*, T*) is **13**
+  (L4/E2.jsonl, 241 chars). Even a whole recorded draft (743 drafts) holds at most 48 figures. Headroom about 30x per span.
+
+### (4) Security: remaining CPU DoS path in `apply_rules`
+
+Only the passive-cue regex above. Through `apply_rules` a 32 KB `a'a'...` span costs about 11.5 s per claim and grows
+quadratically. Real exposure is bounded upstream: the draft comes from the drafter (4,000 output tokens) and claims from the
+checker (`CHECK_CAP` 6,000), so a span is at most about 12-16 KB (about 3-4 s), and it needs a prompt-injected document to make
+the model write such text. Every other shape probed (35 units x 2 quote modes) is under 0.6 s at 32 KB. No new path is introduced by
+this branch, and the branch is never slower than main.
+
+### Follow-ups (non-blocking; file as one medium task)
+
+- **F1 (medium, security, pre-existing).** Make the `"passive"` cue linear. Simplest fail-closed option: `added_purpose_missing`
+  only downgrades, so a span with an unspaced run over about 200 chars can report the cue as unbacked (flag it) without running the
+  regex. An exact alternative: run the cue only from token starts, using one tokenisation (the `_tokens_to` pattern), and only
+  up to the last `reviewed`. Add timing tests for `"a'"`, `"x'"` and `"a-"` at 8/32 KB through `apply_rules`. Correct
+  NEXT-T-321.md: the 1.3 s figure understates it (11.5 s at 32 KB).
+- **F2 (low).** Round-1 S1 still applies: over the cap the reason ("A figure, year or code ... is not in the cited passages") is
+  untrue. A dedicated reason would help.
+- **F3 (low).** Round-1 S3: the wall-clock asserts (`< 3.0 s`, `< 2.0 s`) can flake on a loaded CI host. Prefer work counters.
+- **F4 (low).** The pytest `-q` summary line is suppressed in this repo's config, so "N passed" has to come from the exit code or
+  `-rA`. Record exit codes in the build notes.
+
+Verdict: PASS
