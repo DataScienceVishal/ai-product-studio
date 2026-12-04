@@ -73,3 +73,19 @@ Fix: build sentences with `draft.split_sentences(_strip_markers(text))` (or `spl
 - The exit-4 check uses the group's total spend rather than the T-323 task baseline; equivalent today (tuning_v4 is new) but say so in a comment.
 
 ### Verdict: CHANGES (C3 only; C1, C2 and S2-S7 are resolved)
+
+## Re-check 2 (4e4b48e4, diff 5d2e858a..4e4b48e4): PASS
+
+Reviewer, 2026-12-04. I did not read the sealed items.
+
+### Evidence
+- Targeted tests on an exported snapshot (git archive 4e4b48e4): `336 passed, 1 skipped in 66.99s`. The skip is the same pre-existing real-ledger L4E2 one. The new test is `test_t323_c3_citation_after_full_stop_stays_with_its_sentence`.
+- C3 is resolved. `_sentences` now calls `draft.split_sentences(_strip_markers(text))`, so the `_cite.LEAD` reattachment applies. I ran hand-made answers through `score_draft`. The item has scope "twice daily", must_not_claim "every site", two answerable sub-parts and one non-answerable sub-part:
+  - `buildings. [E-17] Our team is trained. [E-18]` gives `['... buildings. [E-17]', 'Our team is trained. [E-18]']`, cov 2.0/3, no scope violation, uncited 0.
+  - The glued `.[E-17]`, `. [E-1][E-2]` and `.[E-1][E-2]` forms give the same split and the same scores.
+  - A marker on its own line between sentences, `[E-17]\n[NEEDS FIRM INPUT: confirm every site is covered]\nOur team ...`, gives cov 3.0/3 and markers 1. There is no must_not_claim hit from the marker text, and the marker does not leak into either sentence. Putting the same marker inline between the sentences gives the same result.
+  - The negative controls still fail: an uncited first sentence gives a scope violation, cov 1.0 and uncited 1. A real claim "We cover every site. [E-3]" gives the must_not_claim hit `['every site']`.
+- The example-phrase test skips `reviews/T-323*`. That is reasonable: the only matching file is `T-323-review.md`, which quotes the example on purpose. The test still scans every other review, plus demo-data and library_passages. Nit: a prefix match would also skip a future `T-3230*` file. That is harmless, but `f.name.startswith("T-323-")` would be exact.
+- The suggestion on T-323-build.md is done: it now says `v2k2 v4k2`.
+
+### Verdict: PASS. The merge still needs the full suite green on 4e4b48e4. I did not run it.
