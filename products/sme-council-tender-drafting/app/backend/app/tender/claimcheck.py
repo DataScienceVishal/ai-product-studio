@@ -591,6 +591,48 @@ def _signed_cells_only(span: str, source: str) -> bool:
     return False
 
 
+_NEG_WORD = r"(?P<neg>not|\w*n['\u2019]t|never|yet\s+to|failed\s+to|without)\b(?!\s+only\b)"
+_DONE_VERB = r"(?:complet\w*|train\w*|attend\w*|pass\w*|certif\w*|finish\w*)\b"
+_NEG_DONE = re.compile(
+    r"(?i)(?<![\w.,/-])(\d+)(?![\w.,/%-])(?P<pre>[^.;|\n]{0,60}?)(?<![\w'\u2019-])" + _NEG_WORD
+    + r"(?P<gap>(?:\s+\w+){0,2}?)\s+" + _DONE_VERB)
+_NONE_DONE = re.compile(
+    r"(?i)(?<![\w-])(?:none\s+of\s+(?:the\s+)?|no\s+)(\d+)(?![\w.,/%-])(?P<gap>(?:\s+\w+){0,4}?)\s+(?:have\s+|has\s+|had\s+|were\s+|are\s+)?"
+    + _DONE_VERB)
+_DONE_WORD = re.compile(r"(?i)\b(?:complet\w*|train\w*|attend\w*|pass\w*|certif\w*|finish\w*)\b")
+# T-320 review: words that turn the negation positive ("never failed to pass", "cannot work without training") and an earlier negation
+_FLIP_GAP = re.compile(r"(?i)\b(?:fail\w*|need\w*|miss\w*|without)\b")
+_EARLIER_NEG = re.compile(r"(?i)(?<![\w'\u2019-])(?:not|\w*n['\u2019]t|never|none|no|cannot|without)\b")
+_NM_CELL = re.compile(r"(?<![\w.,/-])(\d+)\s*(?:/|of|out\s+of)\s*(\d+)(?![\w.,/-])")
+
+
+def _negated_completion_vs_full(span: str, source: str) -> bool:
+    """T-320: a claim that N staff did NOT complete something (not, n't, never, no / none of, yet to, failed to, without), whose
+    figure N is backed in the cited text only by n/n cells (everyone completed), contradicts the evidence. BLOCK direction only:
+    it can never export a claim. A figure that also sits in a partial n/m cell (4/8, 13/16) is left to the other tests.
+    Not read as negated: "not only", a gap holding fail/need/miss/without (double negative), an earlier negation in the clause."""
+    text = strip_marks(span)
+    figs: set[str] = set()
+    for sent in re.split(r"(?<=[.!?;])\s+", text):
+        for m in _NEG_DONE.finditer(sent):
+            if _DONE_WORD.search(m.group("pre")):   # "16 completed it without attending" is no negated completion
+                continue
+            if _EARLIER_NEG.search(sent[:m.start("neg")]) or _FLIP_GAP.search(m.group("gap")):
+                continue
+            figs.add(m.group(1))
+        for m in _NONE_DONE.finditer(sent):
+            if not _FLIP_GAP.search(m.group("gap")):
+                figs.add(m.group(1))
+    if not figs:
+        return False
+    nm = _NM_CELL.findall(source)   # collected once (security L1)
+    for n in figs:
+        cells = [(a, b) for a, b in nm if n in (a, b)]
+        if cells and all(a == b for a, b in cells):
+            return True
+    return False
+
+
 def figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
     """`_figures_supported` plus the T-257 direction test: a figure the claim says rose where the source says it fell.
     The direction test only ever ADDS flags (it runs after `_figures_supported` passes and can only return False): it can never
@@ -599,6 +641,8 @@ def figures_supported(span: str, quote: str, evidence: str, passages: list[str] 
         return False
     if _signed_cells_only(span, " | ".join([quote, evidence, *(passages or [])])):
         return False   # T-302
+    if _negated_completion_vs_full(span, " | ".join([quote, *(passages if passages is not None else [evidence])])):
+        return False   # T-320
     pool = passages if passages is not None else [evidence]
     if (_COVER_RX.search(span) or _COVER_KW.search(span)) and _cover_conflict(span, quote, quote_scope(quote, pool) or evidence):
         return False
