@@ -222,11 +222,45 @@ def _year_ctx(text: str, start: int, end: int, fy: bool) -> bool:
     longer a sign of a year ("Since 2000 trained staff joined"); a start-of-cell year alone ("| 2026 |") is still a year."""
     if fy:
         return True
-    word, bound = _YEAR_WORD_CUE.search(text[:start]), _YEAR_BOUND_CUE.search(text[:start])
+    word, bound = _year_word_cue(text, start), _year_bound_cue(text, start)
     if not (word or bound):
         return False
-    nxt = re.match(r"\s*([^\W\d_]+)", text[end:])
+    nxt = _NEXT_WORD.match(text, end)
     return not nxt or (bool(word) and nxt.group(1).casefold() in _STOP)
+
+
+# T-311: the cues are `$`-anchored, so searching the whole prefix `text[:start]` costs O(start) per year and O(n^2) per span (a
+# 30 KB span took 11.8 s). Each helper walks back over only the characters a match can span (trailing whitespace, the cue's
+# punctuation, the cue word's letters) and runs the same regex on that short tail, so the result is identical to the old full-prefix
+# search. The walks stop at the previous year's digits, so the total work over a span is linear.
+_WS_CH = re.compile(r"\s")
+_CUE_LETTER = re.compile(r"(?i)[a-z]")
+_NEXT_WORD = re.compile(r"\s*([^\W\d_]+)")
+
+
+def _skip_back(text: str, i: int, ch: re.Pattern) -> int:
+    while i > 0 and ch.match(text, i - 1):
+        i -= 1
+    return i
+
+
+def _year_word_cue(text: str, start: int) -> bool:
+    """Same as `_YEAR_WORD_CUE.search(text[:start])`: a match is a word boundary, an all-letter cue word, an optional "." and ",", then trailing whitespace, so it starts at the
+    first letter of the letter run before the punctuation; one extra character keeps `\b` exact."""
+    i = _skip_back(text, start, _WS_CH)
+    if i > 0 and text[i - 1] == ",":
+        i -= 1
+    if i > 0 and text[i - 1] == ".":
+        i -= 1
+    i = _skip_back(text, i, _CUE_LETTER)
+    return bool(_YEAR_WORD_CUE.search(text[max(0, i - 1):start]))
+
+
+def _year_bound_cue(text: str, start: int) -> bool:
+    """Same as `_YEAR_BOUND_CUE.search(text[:start])`: the cue is the last non-space character plus the whitespace after it (`^` only
+    matches an empty prefix, and the tail keeps the whole prefix when it is all whitespace)."""
+    i = _skip_back(text, start, _WS_CH)
+    return bool(_YEAR_BOUND_CUE.search(text[max(0, i - 1):start]))
 
 
 def _years(text: str, loose: bool = False) -> list[re.Match]:
@@ -999,11 +1033,23 @@ def _is_year(text: str, m: re.Match) -> bool:
     if m.group(1) or m.group(3):
         return False
     d = m.group(2).rstrip(",")
-    if re.search(r"(?:19|20)\d\d\s*/\s*$", text[:m.start()]) and re.fullmatch(r"\d\d", d):
+    if _fy_head_before(text, m.start()) and re.fullmatch(r"\d\d", d):
         return True
     if not re.fullmatch(r"(?:19|20)\d\d", d):
         return False
-    return _year_ctx(text, m.start(2), m.start(2) + len(d), bool(re.match(r"\s*/\s*\d\d(?!\d)", text[m.start(2) + len(d):])))
+    return _year_ctx(text, m.start(2), m.start(2) + len(d), bool(_FY_YY_TAIL.match(text, m.start(2) + len(d))))
+
+
+_FY_HEAD = re.compile(r"(?:19|20)\d\d\s*/\s*$")
+_FY_YY_TAIL = re.compile(r"\s*/\s*\d\d(?!\d)")  # not _FY_TAIL: that name is taken further down (T-311)
+
+
+def _fy_head_before(text: str, start: int) -> bool:
+    """T-311: same as `_FY_HEAD.search(text[:start])` ("2025/" before "26") without scanning the whole prefix."""
+    i = _skip_back(text, start, _WS_CH)
+    if i > 0 and text[i - 1] == "/":
+        i = _skip_back(text, i - 1, _WS_CH)
+    return bool(_FY_HEAD.search(text[max(0, i - 4):start]))
 
 
 _FUNC = re.compile(r"(?i)\b(?:of|are|is|was|were|am|be|been|and|the|a|an|our|we|with|in|on|at|to|for|by|have|has|had|their|its|that|this|which|who)\b")
