@@ -26,6 +26,7 @@ from __future__ import annotations
 import bisect
 import functools
 import hashlib
+import itertools
 import logging
 import multiprocessing
 import re
@@ -980,6 +981,14 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
+    if _figures_rest(span, quote, evidence, pool, scope_of):
+        return True
+    blanked = _blank_verified_day(span, quote, pool)   # T-317d (S315-01): the day digit of a date the quote's own table verifies
+    return blanked is not None and _figures_rest(blanked, quote, evidence, pool, scope_of)
+
+
+def _figures_rest(span: str, quote: str, evidence: str, pool: list[str], scope_of) -> bool:
+    """The figure tests of `_figures_supported` after the rules and the date test (split out for the T-317d retry)."""
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
     if _conflicts(span, quote):
@@ -1017,6 +1026,59 @@ def _dates_ok(span: str, quote: str, scope, pool: list[str], evidence: str) -> b
         if not any(fd == d and fm == mo and (not y or fy == y or (not fy and years == {y})) for fd, fm, fy in found):
             return False
     return True
+
+
+_FY_HEADER_CELL = re.compile(r"(?i)\s*(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending|end)\s+(\d{1,2})\s+(" + _MONTH_WORD + r")\.?\s*")
+_MD_SEP = re.compile(r"\|\s*:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)*\s*\|")
+_SEP_CAP = 24         # T-317d: table separators read per passage (a crafted passage of many "|---|" stays linear)
+_HEADER_CELLS = 12    # header cells read before a separator
+
+
+def _header_fy_ends(quote: str, pool: list[str]) -> set[tuple[str, str]]:
+    """T-317d: (day, month) of the "Financial year to 31 March" header cell of a table that holds the whole quote. Only a header cell
+    of that exact shape counts (never `**Date:** 14 October 2026`, `Version:`, a document header), read from the cells right before a
+    table separator row, and only when every fragment of the quote sits in the rows after that separator."""
+    frags = quote_fragments(quote)
+    if not frags:
+        return set()
+    out: set[tuple[str, str]] = set()
+    for p in pool:
+        seps = list(itertools.islice(_MD_SEP.finditer(p), _SEP_CAP))
+        for i, sep in enumerate(seps):
+            cells = p[max(0, sep.start() - 400):sep.start()].split("|")[-_HEADER_CELLS:]
+            hits = [m for m in (_FY_HEADER_CELL.fullmatch(re.sub(r"[*_`]", "", c)) for c in cells) if m]
+            if not hits:
+                continue
+            body = _text(match_tokens(p[sep.end():seps[i + 1].start() if i + 1 < len(seps) else len(p)]))
+            if all(f in body for f in frags):
+                out |= {(m.group(1).lstrip("0"), m.group(2)[:3].casefold()) for m in hits}
+    return out
+
+
+def _blank_verified_day(span: str, quote: str, pool: list[str]) -> str | None:
+    """T-317d (S315-01): "turnover in the year to 31 March 2026 was £3.82m" quotes two table rows; the "31 March" is the table's
+    "Financial year to 31 March" header, so its day digit is not in the quote and read as a stray figure. When the span holds exactly
+    ONE textual date (ASCII digits, no ordinal), with a year, whose day and month are the FY-end header cell of the table that holds the
+    quote while the quote has a row of that year (2026, or 2025/26) (a date written in the quote itself is not blanked: its day is
+    already in the quote, and blanking it only changed "By 25 November 2024 ... 11 days" to export), the span
+    comes back with that day removed. Anything else gives None and the old verdict stands. The blank is by position, so a second "31"
+    in the claim ("31 sites") stays a figure. `_dates_ok` has already passed; `_year_row_conflict` ties the other figures to year rows."""
+    t = strip_marks(span)
+    ms = list(_DATE.finditer(t))
+    if len(ms) != 1 or len(list(_DATE.finditer(_numeric_dates(_fy_end_canon(t))))) != 1:
+        return None
+    m = ms[0]
+    day, mon, yr = m.group(1), m.group(2)[:3].casefold(), m.group(3)
+    if not yr or not day.isascii() or not re.fullmatch(r"\d{1,2}", day) or re.match(r"\d{1,2}(?:st|nd|rd|th)", m.group(0), re.I):
+        return None
+    d = day.lstrip("0")
+    if (d, mon) not in _header_fy_ends(quote, pool):
+        return None
+    keys = _year_keys(quote)
+    rows = {k for k in keys if "/" not in k} | {str(int(k[:4]) + 1) for k in keys if "/" in k}
+    if yr not in rows:
+        return None
+    return t[:m.start(1)] + t[m.end(1):]
 
 
 def _single_year(span: str, passages: list[str], evidence: str) -> bool:
