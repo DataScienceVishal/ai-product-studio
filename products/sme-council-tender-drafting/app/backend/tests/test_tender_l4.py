@@ -66,7 +66,7 @@ def test_dry_l4e4_writes_under_the_l4_results_dir_only(ctx):
 def test_budget_json_l4_groups():
     cfg = L.load_budget_config()
     assert {cfg.group_of(p) for p in L4} == {"scored_l4"} and {cfg.group_of(p) for p in ("L3E2", "L3E3", "L3E4")} == {"scored_l3"}
-    assert cfg.group_caps["scored_l4"] == 0.97 and cfg.group_caps["scored_l3"] == 0.59 and cfg.group_caps["recording_l3"] == 0.21
+    assert cfg.group_caps["scored_l4"] == 0.82 and cfg.group_caps["scored_l3"] == 0.59 and cfg.group_caps["recording_l3"] == 0.21
     assert round(sum(cfg.group_caps.values()), 9) == 6.0 == cfg.total_cap
     assert cfg.scored_l4_preflight_worst == 1.92 == cfg.scored_l3_preflight_worst
     raw = json.loads(L.DEFAULT_CONFIG.read_text())
@@ -109,7 +109,7 @@ def test_l4e2_preflight_passes_on_the_real_budget_and_ledger():
         pytest.skip("scored_l4 has live spend; the freeze-time reserve check no longer applies")
     assert cfg.scored_l4_expected == {"L4E2": 0.3756, "L4E3": 0.1252, "L4E4": 0.0818} and cfg.scored_l4_factor == 1.5
     assert 1.5 * sum(cfg.scored_l4_expected.values()) == pytest.approx(0.8739, abs=1e-4)
-    L.preflight_scored(ledger, "L4E2", _sc4())                    # needs 0.874 <= 0.97 free
+    L.preflight_scored(ledger, "L4E2", _sc4())                    # needs 0.874 free (T-323: group now 0.82, so this skips once any L4 spend exists)
     assert cfg.group_caps["scored_l4"] - ledger.spent("scored_l4") >= 0.874
     assert cfg.total_cap - ledger.spent() >= cfg.group_caps["scored_l4"]     # the whole group is also free in the Q-19 total
 
