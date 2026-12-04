@@ -968,6 +968,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     pool = passages if passages is not None else [evidence]
     if _fy_row_conflict(span, quote):
         return False   # T-299 M1: a figure of another FY row, claimed for this FY
+    if _year_row_conflict(span, quote):
+        return False   # T-317c: the same for bare years ("2025" row vs "2026" row) and "2024 to 2025"
     if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(r) for r in _ratios(" ".join(pool) + " " + evidence)):
         return False   # "1:1 supervision" against "1:4 ratio": the phrase must not hide an altered ratio
     cache: list[str] = []
@@ -2736,6 +2738,57 @@ def _fy_row_conflict(span: str, quote: str) -> bool:
     for m in _NUM.finditer(s):
         ft = _fig_text(s, m)
         if any(figures_in(ft, u) for u in other) and not any(figures_in(ft, u) for u in own):
+            return True
+    return False
+
+
+_YTOY = re.compile(r"(?<![\d.,\u00a3/])((?:19|20)\d\d)\s+to\s+((?:19|20)\d\d)(?![\d/%]|\.\d)")
+
+
+_YR_UNIT = re.compile(r"(\|\s*\||\n+|;|(?<=[.!?])\s+)")
+
+
+def _ytoy(s: str) -> str:
+    """"2024 to 2025" (GOV.UK style financial year) -> "2024/25"; only consecutive years, so "2020 to 2025" stays a range."""
+    return _YTOY.sub(lambda m: f"{m.group(1)}/{m.group(2)[-2:]}" if int(m.group(2)) == int(m.group(1)) + 1 else m.group(0), s)
+
+
+def _year_keys(text: str) -> set[str]:
+    """Distinct years of `text` as keys: a financial year as "2025/26", a bare year as "2025" (strict `_years` reading)."""
+    return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))))}
+
+
+def _year_row_conflict(span: str, quote: str) -> bool:
+    """T-317c (T-293 review M1, S315-01 note): the claim names a year or FY and the quote holds two or more distinct ones (as table rows or
+    sentences). A non-year claim figure that the quote holds only in units of OTHER years, never in a unit of a claim year or a yearless
+    unit, is a wrong-year figure. Units are `_FY_UNIT` rows and sentences; a unit with two years counts for both (known limit).
+    Only ever adds a flag; a quote with fewer than two years is left alone. Linear: one pass per unit, no nested quantifiers."""
+    sk = _year_keys(strip_marks(span))
+    if not sk or len(_year_keys(quote)) < 2:
+        return False
+    s = _DATE.sub(" ", _strip_years(_ytoy(_fy_end_canon(strip_marks(span)))))   # a verified date's day digits are `_dates_ok`'s business
+    figs = [_fig_text(s, m) for m in _NUM.finditer(s)]
+    if not figs:
+        return False
+    parts = _YR_UNIT.split(_fy_end_canon(quote))   # [unit, separator, unit, ...]; a row cut at "| |" lost its leading pipe, which marks a cell-start year
+    units: list[tuple[set[str], list, set]] = []   # per unit, computed ONCE: its year keys and its fact tokens (T-317c security B1: not once per claim figure)
+    index: dict[str, list[int]] = {}               # digits -> the units that hold a figure of those digits
+    for i in range(0, len(parts), 2):
+        u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i].lstrip()   # B1: ";" left a space that hid a unit-initial year
+        if not any(c.isdigit() for c in u):
+            continue   # no digit: no figure to find and no year to carry
+        qn, qc = fact_tokens(_strip_years(_ytoy(u)))
+        if qn or qc:
+            units.append((_year_keys(u), qn, qc))
+            for d in {t[1] for t in qn}:
+                index.setdefault(d, []).append(len(units) - 1)
+    for ft in figs[:_COVER_FIG_CAP]:
+        sn, sc = fact_tokens(ft)
+        cand = index.get(min(t[1] for t in sn), []) if sn else range(len(units))   # any one figure's digits narrow the candidates
+        held = [units[n][0] for n in cand
+                if all(any(d == qd and (not p or p == qp) and (not pc or pc == qpc) for qp, qd, qpc in units[n][1]) for p, d, pc in sn)
+                and sc <= units[n][2]]
+        if held and all(k and not (k & sk) for k in held):
             return True
     return False
 
