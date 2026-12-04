@@ -21,8 +21,31 @@ def test_7000_cell_rows_block_fast():
 
 
 def test_row_width_cap_boundary():
-    assert not cc.quote_row_too_wide("| a " * 60 + "|")
-    assert cc.quote_row_too_wide("| a " * 70 + "|")
+    # the cap counts non-empty cells, so outer pipes and tabs do not move it
+    assert not cc.quote_row_too_wide("| a " * 64 + "|")
+    assert cc.quote_row_too_wide("| a " * 65 + "|")
+    assert not cc.quote_row_too_wide(" | ".join(["a"] * 64))
+    assert cc.quote_row_too_wide(" | ".join(["a"] * 65))
+    assert not cc.quote_row_too_wide("\t".join(["a"] * 64))
+    assert cc.quote_row_too_wide("\t".join(["a"] * 65))
+
+
+def test_one_cell_quote_against_wide_passage_row_is_fast():
+    # security S-1: the quote is one long cell, the passage row has 7000 narrow cells plus that cell
+    cell = "Turnover in 2026 was " + "very " * 6000 + "high £3.82m"
+    passage = "| Year | Turnover | |---|---| " + "| a " * 7000 + "| " + cell + " |"
+    t = time.perf_counter()
+    assert cc.quote_cell_row(cell, [passage]) is None
+    assert time.perf_counter() - t < 1.0
+    blocked, secs = _check(cell, passage)
+    assert secs < 1.0, secs
+
+
+def test_passage_row_at_cap_still_read():
+    cells = ["Cyber Essentials Plus", "Held"] + ["x"] * 62
+    row = "| " + " | ".join(cells) + " |"
+    assert cc.quote_cell_row("Cyber Essentials Plus | Held", [row]) is not None
+    assert cc.quote_cell_row("Cyber Essentials Plus | Held", ["| " + " | ".join(cells + ["y"]) + " |"]) is None
 
 
 def test_honest_table_claim_still_supported():

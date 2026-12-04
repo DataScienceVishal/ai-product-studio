@@ -560,7 +560,12 @@ _QUOTE_ROW_CELL_CAP = 64   # T-334: a quote row with more cells than this is not
 def quote_row_too_wide(quote: str) -> bool:
     """T-334: True when any row of the quote has more than _QUOTE_ROW_CELL_CAP cells. Linear in the quote; apply_rules blocks the claim
     (fail closed) before any per-cell scan runs."""
-    return any(len(_CELL_SPLIT.split(row)) > _QUOTE_ROW_CELL_CAP for row in _ROW_SPLIT.split(quote))
+    return any(_row_cell_count(row) > _QUOTE_ROW_CELL_CAP for row in _ROW_SPLIT.split(quote))
+
+
+def _row_cell_count(row: str) -> int:
+    """T-334: non-empty cells of a row, counted the way quote_cell_row reads them (outer pipes add no cell)."""
+    return sum(1 for c in re.split(r"[|\t]", row) if c.strip())
 
 
 def quote_cell_row(quote: str, passages: list[str]) -> str | None:
@@ -574,7 +579,7 @@ def quote_cell_row(quote: str, passages: list[str]) -> str | None:
     for p in passages:
         for row in _ROW_SPLIT.split(p):
             cells = [c for c in re.split(r"[|\t]", row) if c.strip()]
-            if len(cells) < 2:
+            if len(cells) < 2 or len(cells) > _QUOTE_ROW_CELL_CAP:   # T-334: a row this wide is no real table row; the run loop below is quadratic in it
                 continue
             texts = [_text(match_tokens(c)) for c in cells]
             hit = False
@@ -3733,7 +3738,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             elif not quote or not quote_in_any(quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted evidence is not in the cited passages.", "rule"   # 2
             elif quote_row_too_wide(quote):
-                verdict, reason, by = "unsupported", "The quoted table row is too wide to check (more than 64 cells); quote the relevant cells only.", "rule"  # T-334
+                verdict, reason, by = "unsupported", "The quoted table row is too wide to check (more than 64 non-empty cells); quote the relevant cells only.", "rule"  # T-334
             elif negated_by_evidence(span, evidence := " ".join(passages[n] for n in cited)):
                 verdict, reason, by = "unsupported", "A cited passage says the organisation does not hold what the claim asserts.", "rule"  # 3
             elif negating_cell(span, quote, [passages[n] for n in cited]):
