@@ -1,10 +1,13 @@
-# NEXT: T-331 (run d0d2 hand-off, 2026-12-04T21:00Z)
+# NEXT: T-331 (run 6052 hand-off, 2026-12-04T22:10Z)
 
-Branch head after review: 6ba94630. Reviewer verdict: CHANGES (reviews/T-331-review.md).
-Build 15c30b60: suite 9373 pass / 0 fail; t326_measure identical to main (qa-honest 0/168); probes identical to main; timing fine.
+Branch head: 3970531f. History this run: round 2 (64255546) fixed C1/C2; re-check 1 found C3 (noun-verbs dropped as clauses); round 3 (c81e9e0f) applied the reviewer's subject-check condition, suite 9416 pass / 0 fail, t326_measure + probe327* byte-identical to main (qa-honest 0/168). Re-check 2: CHANGES, C4 only.
 
-Do next (one builder round, then reviewer re-check):
-1. C1 (blocking, regression): claimcheck.py ~2195. Pieces after and/or that start with a determiner or `it` are dropped by `_list_item`, so `for payroll and the pension scheme`, `for resale and our VIP clients`, `or any emergency call-outs`, `and IT support` now pass (main flags them). Strip the leading determiner and test the rest instead of returning []. Reviewer's scratch patch restored all determiner rows with no honest change. Handle `IT support` (capital IT is not the pronoun) separately.
-2. C2 (blocking, narrow): ~2202. A 3+ word piece ending in -ly is dropped whole (`emergency cover daily`, `fleet cover weekly`, `export to Italy` pass). Strip only the adverb; never treat a capitalised word as an adverb. Prefer a short adverb list over `_LY_NOUNS`.
-3. Add tests for every review probe row; rerun full suite, t326_measure, probe327*.
-Follow-ups for the board (non-blocking): list end misses `then`/`plus`/`as well as`/trailing `, X.`; 4+ word items fail the whole list; `contract management` vs "managing the contract" stem mismatch; xfail for `and kept dry`.
+C4 (blocking, claimcheck.py:2221-2224): any plural-looking word before a bare verb counts as a subject, so invented `sales review monthly`, `accounts review monthly`, `systems audit quarterly`, `contracts review monthly`, `claims review weekly`, `parts audit monthly` pass (main flags them).
+
+Do next (one builder round, then a narrow re-check, then merge):
+1. Take reviewer option 1 (decided, run 6052): split `_FOR_BARE_VERB` into
+   - rarely-nouns (collect, deliver, inspect, attend, refill, restock, send, run): plural -s subject is enough;
+   - noun-verbs (audit, review, report, visit, hire, clean, train, brief, return, pay, patrol, meet): require a pronoun, staff/team/crew/people, or an agent plural (-ers/-ors/-ists, crews/teams/officers/operatives).
+2. Add the C4 rows above to the must-flag test; add `drivers collect weekly`, `cleaners review weekly` to the honest test.
+3. Full suite, t326_measure, probe327* vs main 083ba0c5; append Round 4 to T-331-build.md.
+Follow-ups (non-blocking): `for resale and vans service weekly` passes (flagged on main; `service` not in list); plus the earlier list in this file's history and reviews/T-331-review.md.
