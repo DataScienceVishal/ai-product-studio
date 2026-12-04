@@ -2773,7 +2773,7 @@ def _year_row_conflict(span: str, quote: str) -> bool:
     parts = _YR_UNIT.split(_fy_end_canon(quote))   # [unit, separator, unit, ...]; a row cut at "| |" lost its leading pipe, which marks a cell-start year
     units = []
     for i in range(0, len(parts), 2):
-        u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i]
+        u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i].lstrip()   # B1: ";" left a space that hid a unit-initial year
         if u.strip(" |"):
             units.append((_year_keys(u), _strip_years(_ytoy(u))))
     for ft in figs[:_COVER_FIG_CAP]:

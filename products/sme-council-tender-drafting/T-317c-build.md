@@ -25,3 +25,9 @@ Full suite on exact tree 991ef2c8 (code head; this note is docs only), `python -
 - Header-only year (rows without a year, header names the years) is outside the rule (quote has < 2 years); older rules decide.
 - "2025 to 2026" (claim) against a `2025/26` quote still over-blocks, as on main (fail closed).
 - Day-blanking S315-01 / F1 header-date work stays for the later T-317 step.
+
+## Review round 1 (reviews/T-317c-review.md, B1)
+- B1 fixed: `_year_row_conflict` now `lstrip()`s each unit after a ";" split, so a unit-initial year ("2025 £3.41m; 2026 £3.82m", "2025: ...; 2026: ...", swapped order) is read. Attack rows W23, W24, W26 now block; tests added (`test_semicolon_units_*`).
+- Attack grid reviews/T-317c-attack.py main vs branch: 0 block-to-export flips, 0 honest export-to-block flips; remaining B rows that export: W04, W05, W06, W17, W21, W25 (limits).
+- W05/W25 (quote-side "2025 turnover:" / "Staff: 2025 91" noun-after-year): tried the loose year reading on quote units; it did not change the result, so reverted. Limit.
+- W04, W21, W06, W17: not attempted, per coordinator; limits.

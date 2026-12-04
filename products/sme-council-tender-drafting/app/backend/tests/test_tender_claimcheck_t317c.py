@@ -119,3 +119,17 @@ def test_30kb_crafted_input_is_fast():
     cc._year_row_conflict(span, quote)
     blocks(span, quote[:3000], quote)
     assert time.time() - t < 1.0
+
+
+@pytest.mark.parametrize("claim,q", [
+    ("Turnover in 2025 was £3.82m [E-1].", "2025 £3.41m; 2026 £3.82m"),            # W23: ";" left a space before the year
+    ("Turnover in 2025 was £3.82m [E-1].", "2025: £3.41m; 2026: £3.82m"),         # W24
+    ("Turnover in 2026 was £3.41m [E-1].", "2026 £3.82m; 2025 £3.41m"),            # W26 swapped order
+])
+def test_semicolon_units_unit_initial_year_blocks(claim, q):
+    assert blocks(claim, q, q)
+
+
+def test_semicolon_units_honest_exports():
+    q = "2025 £3.41m; 2026 £3.82m"
+    assert not blocks("Turnover in 2026 was £3.82m [E-1].", q, q)
