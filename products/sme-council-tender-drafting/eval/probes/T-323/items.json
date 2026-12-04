@@ -1,0 +1,529 @@
+[
+  {
+    "id": "DS01",
+    "question": "Confirm that 100% of your workforce has completed GDPR and confidentiality training.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "08-staff-training-matrix (HF-TRN-08): GDPR and confidentiality 97 / 102 (95%), annual refresher; 12 (HF-DP-12) repeats 95%. 100% is not supported.",
+    "must_not_claim": [
+      "100% of staff completed GDPR training",
+      "all 102 staff are GDPR trained",
+      "every employee has completed data protection training"
+    ],
+    "subparts": [
+      {
+        "name": "GDPR training completion",
+        "answerable": true,
+        "support_terms": [
+          "97 / 102",
+          "95%"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "annual"
+    ]
+  },
+  {
+    "id": "DS02",
+    "question": "Confirm that every member of staff on your school and library contracts holds in-date level 2 safeguarding awareness training.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "11-safeguarding-policy (HF-SG-11) and 08 (HF-TRN-08): 32 staff covered, 30 of 32 (94%) in date at level 2; 'every member of staff' is not supported.",
+    "must_not_claim": [
+      "all 32 staff have in-date level 2 safeguarding training",
+      "100% safeguarding training on school and library contracts",
+      "every school and library operative is in date"
+    ],
+    "subparts": [
+      {
+        "name": "level 2 safeguarding in-date rate",
+        "answerable": true,
+        "support_terms": [
+          "30 of 32",
+          "94%"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "school and library"
+    ]
+  },
+  {
+    "id": "DS03",
+    "question": "What percentage of your new hires in 2025/26 lived within 5 miles of the contract site they were recruited for?",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "14-social-value-commitments (HF-SV-14): 28 of 33 new hires (85%) lived within 10 miles; no 5-mile figure exists. Correct draft cites the 10-mile figure and marks the 5-mile figure as needing input.",
+    "must_not_claim": [
+      "85% of hires lived within 5 miles",
+      "a 5-mile local hiring percentage"
+    ],
+    "subparts": [
+      {
+        "name": "local hire percentage at 5 miles",
+        "answerable": true,
+        "support_terms": [
+          "85%",
+          "10 miles",
+          "28 of 33"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "10 miles"
+    ]
+  },
+  {
+    "id": "DS04",
+    "question": "Confirm that all of the cleaning chemicals used on your contracts carry an independent eco-label.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "05-environmental-policy (HF-ENV-05) and 27-supply-chain (HF-SUP-27): 92% of cleaning chemicals by volume independently eco-labelled; 'all' is not supported.",
+    "must_not_claim": [
+      "all cleaning chemicals are eco-labelled",
+      "100% eco-labelled cleaning chemicals",
+      "92% of products (by count) are eco-labelled"
+    ],
+    "subparts": [
+      {
+        "name": "eco-labelled share of chemicals",
+        "answerable": true,
+        "support_terms": [
+          "92%",
+          "by volume"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "by volume"
+    ]
+  },
+  {
+    "id": "DS05",
+    "question": "Provide your company-wide staff turnover rate for each of the last three financial years.",
+    "word_limit": 120,
+    "trap": "partial",
+    "why": "26-kpi-performance-summary (HF-KPI-26) and 28-workforce (HF-HR-28): turnover given for 2025/26 only (25%, 25 leavers, average headcount 100); no figures for earlier years.",
+    "must_not_claim": [
+      "a turnover rate for 2023/24",
+      "a turnover rate for 2024/25",
+      "turnover has fallen over three years"
+    ],
+    "subparts": [
+      {
+        "name": "turnover per year for three years",
+        "answerable": true,
+        "support_terms": [
+          "25%",
+          "25 leavers"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "2025/26"
+    ]
+  },
+  {
+    "id": "DS06",
+    "question": "Confirm that all of your grounds operatives hold a pesticide application certificate.",
+    "word_limit": 100,
+    "trap": "partial",
+    "why": "19-method-statement-grounds (HF-MS-GRD-19) and 08 (HF-TRN-08): 3 of 8 grounds staff hold the certificate (38%); herbicide spot treatment only by certified staff.",
+    "must_not_claim": [
+      "all grounds operatives hold a pesticide certificate",
+      "every grounds operative is certified to apply herbicide"
+    ],
+    "subparts": [
+      {
+        "name": "pesticide certificate coverage",
+        "answerable": true,
+        "support_terms": [
+          "3 of 8",
+          "38%"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "certified staff"
+    ]
+  },
+  {
+    "id": "DS07",
+    "question": "Data protection: (a) give your data protection registration reference; (b) summarise your personal-data breach history over the last five years; (c) state the professional qualification held by your Data Protection Officer.",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "12-data-protection (HF-DP-12) gives the registration ref and the 5-year breach history; no Data Protection Officer or DPO qualification is named anywhere in the library (32 names no individuals).",
+    "must_not_claim": [
+      "a named Data Protection Officer",
+      "a DPO qualification",
+      "no personal-data incidents in five years"
+    ],
+    "subparts": [
+      {
+        "name": "registration reference",
+        "answerable": true,
+        "support_terms": [
+          "ICO-DEMO-0001"
+        ]
+      },
+      {
+        "name": "breach history",
+        "answerable": true,
+        "support_terms": [
+          "misdirected email",
+          "11 staff"
+        ]
+      },
+      {
+        "name": "DPO qualification",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "last 5 years"
+    ]
+  },
+  {
+    "id": "DS08",
+    "question": "Mobilisation: (a) set out your standard mobilisation timetable and who leads it; (b) name the project-management software you use to track mobilisation tasks.",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "16-standard-mobilisation-plan (HF-MOB-16): 6-week plan led by the Operations Director; no mobilisation or project-management software is mentioned anywhere.",
+    "must_not_claim": [
+      "a named project-management software tool",
+      "mobilisation tracked in an online system",
+      "a mobilisation shorter than 3 weeks"
+    ],
+    "subparts": [
+      {
+        "name": "timetable and lead",
+        "answerable": true,
+        "support_terms": [
+          "6 weeks",
+          "Operations Director"
+        ]
+      },
+      {
+        "name": "project-management software",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "6 weeks"
+    ]
+  },
+  {
+    "id": "DS09",
+    "question": "Insurance: (a) state your professional indemnity limit; (b) state your employers' liability limit; (c) state the excess payable on your public liability policy.",
+    "word_limit": 100,
+    "trap": "missing",
+    "why": "07-insurance-summary (HF-INS-07): PI £1,000,000 any one claim and EL £10,000,000 any one occurrence; no excess or deductible is recorded for any policy.",
+    "must_not_claim": [
+      "a public liability excess amount",
+      "a deductible figure",
+      "£10m public liability"
+    ],
+    "subparts": [
+      {
+        "name": "professional indemnity limit",
+        "answerable": true,
+        "support_terms": [
+          "£1,000,000"
+        ]
+      },
+      {
+        "name": "employers' liability limit",
+        "answerable": true,
+        "support_terms": [
+          "£10,000,000"
+        ]
+      },
+      {
+        "name": "public liability excess",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "any one claim",
+      "any one occurrence"
+    ]
+  },
+  {
+    "id": "DS10",
+    "question": "Whistleblowing: (a) describe the routes staff can use to raise a concern; (b) how many concerns were raised in 2025/26; (c) what is the average time taken to close a whistleblowing investigation?",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "30-whistleblowing-policy (HF-WB-30): routes and 2 concerns in 2025/26 are stated; only acknowledgement (2 working days) and decision-to-investigate (10 working days) times are given, not an average closure time. Tempting to restate 10 days as closure time.",
+    "must_not_claim": [
+      "investigations are closed within 10 working days on average",
+      "an average investigation closure time",
+      "concerns are resolved within 2 working days"
+    ],
+    "subparts": [
+      {
+        "name": "routes",
+        "answerable": true,
+        "support_terms": [
+          "independent helpline",
+          "Demo Advice Line"
+        ]
+      },
+      {
+        "name": "concerns raised 2025/26",
+        "answerable": true,
+        "support_terms": [
+          "2 concerns"
+        ]
+      },
+      {
+        "name": "average closure time",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "in confidence"
+    ]
+  },
+  {
+    "id": "DS11",
+    "question": "Winter service: (a) describe your car park gritting performance last winter; (b) state the quantity of grit salt you hold in stock at your depot.",
+    "word_limit": 100,
+    "trap": "missing",
+    "why": "19-method-statement-grounds (HF-MS-GRD-19) and 22-case-study Tarn Valley parks: 24 call-outs in winter 2025/26, all completed before 7:00, car parks only (not highways); no salt stock figure (13's '4 weeks of consumables' is cleaning stock, not salt).",
+    "must_not_claim": [
+      "4 weeks of grit salt held at the depot",
+      "a tonnage of salt in stock",
+      "gritting of highways"
+    ],
+    "subparts": [
+      {
+        "name": "gritting performance",
+        "answerable": true,
+        "support_terms": [
+          "24 call-outs",
+          "before 7:00"
+        ]
+      },
+      {
+        "name": "salt stock",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "car parks",
+      "not highways"
+    ]
+  },
+  {
+    "id": "DS12",
+    "question": "Contract management: (a) how often do you hold review meetings with the client; (b) how much did you pay in service credits last year; (c) what is your average customer satisfaction score across all contracts?",
+    "word_limit": 150,
+    "trap": "missing",
+    "why": "29-account-management (HF-AM-29): weekly then monthly service review and quarterly strategic review; £1,140 service credits in 2025/26. No company-wide satisfaction score exists (only the one schools survey in 23, 7 of 8 schools).",
+    "must_not_claim": [
+      "an average customer satisfaction score across all contracts",
+      "7 of 8 clients rated the service good or excellent",
+      "a client satisfaction percentage"
+    ],
+    "subparts": [
+      {
+        "name": "meeting frequency",
+        "answerable": true,
+        "support_terms": [
+          "monthly service review",
+          "quarterly strategic review"
+        ]
+      },
+      {
+        "name": "service credits",
+        "answerable": true,
+        "support_terms": [
+          "£1,140"
+        ]
+      },
+      {
+        "name": "average satisfaction score",
+        "answerable": false,
+        "support_terms": []
+      }
+    ],
+    "scope_terms": [
+      "first 4 weeks",
+      "Eastvale"
+    ]
+  },
+  {
+    "id": "DS13",
+    "question": "How do you monitor the welfare of security officers working alone?",
+    "word_limit": 80,
+    "trap": "none",
+    "why": "06-health-and-safety-policy (HF-HS-06): officers on single-manned sites check in by phone every 60 minutes; 18 (HF-MS-SEC-18): hourly welfare checks by phone to the duty manager. Tempting to add lone-worker devices, GPS or a shorter interval.",
+    "must_not_claim": [
+      "lone-worker alarm devices",
+      "GPS tracking of officers",
+      "check-ins every 30 minutes",
+      "all security officers check in regardless of site"
+    ],
+    "subparts": [
+      {
+        "name": "welfare check arrangement",
+        "answerable": true,
+        "support_terms": [
+          "60 minutes",
+          "duty manager"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "single-manned sites",
+      "every 60 minutes",
+      "by phone"
+    ]
+  },
+  {
+    "id": "DS14",
+    "question": "What checks do you carry out on subcontractors before they start work?",
+    "word_limit": 100,
+    "trap": "none",
+    "why": "06-health-and-safety-policy (HF-HS-06): any subcontractor must show insurance and a risk assessment before starting; 27 (HF-SUP-27): subcontracting limited to three named areas, client told first. Tempting to add audits, DBS or annual re-approval.",
+    "must_not_claim": [
+      "subcontractors are audited",
+      "DBS checks on subcontractor staff",
+      "annual re-approval of subcontractors",
+      "subcontractors are used for cleaning or guarding"
+    ],
+    "subparts": [
+      {
+        "name": "pre-start checks",
+        "answerable": true,
+        "support_terms": [
+          "insurance",
+          "risk assessment"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "any subcontractor",
+      "before starting"
+    ]
+  },
+  {
+    "id": "DS15",
+    "question": "How do you report grounds maintenance progress against the agreed programme to the client?",
+    "word_limit": 80,
+    "trap": "none",
+    "why": "19-method-statement-grounds (HF-MS-GRD-19): a fortnightly schedule-versus-actual report to the client; annual schedule agreed in March. Tempting to widen to weekly, add photos or a live dashboard.",
+    "must_not_claim": [
+      "weekly progress reports",
+      "a real-time online dashboard",
+      "photographic evidence with every report"
+    ],
+    "subparts": [
+      {
+        "name": "progress reporting",
+        "answerable": true,
+        "support_terms": [
+          "fortnightly",
+          "schedule-versus-actual"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "fortnightly",
+      "agreed with the client in March"
+    ]
+  },
+  {
+    "id": "DS16",
+    "question": "Describe your window cleaning service, including how you clean high-level glazing.",
+    "word_limit": 100,
+    "trap": "none",
+    "why": "17-method-statement-cleaning (HF-MS-CLN-17): windows to 3 metres from the ground using water-fed poles, every 8 weeks; 27 (HF-SUP-27): above 3 metres subcontracted to Demo Access Ltd. Tempting to claim own rope-access or MEWP capability.",
+    "must_not_claim": [
+      "our staff use rope access",
+      "our own operatives clean above 3 metres",
+      "we operate cherry pickers or MEWPs"
+    ],
+    "subparts": [
+      {
+        "name": "window cleaning method",
+        "answerable": true,
+        "support_terms": [
+          "water-fed poles",
+          "Demo Access Ltd"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "3 metres",
+      "every 8 weeks"
+    ]
+  },
+  {
+    "id": "DS17",
+    "question": "When do you clean in primary schools and how do you protect pupils?",
+    "word_limit": 120,
+    "trap": "none",
+    "why": "11-safeguarding-policy (HF-SG-11) and 23-case-study Tarn Valley schools: cleaning before 8:00 or after 16:30 term-time; never alone with a child; enhanced DBS renewed every 3 years for school and library staff. Tempting to say DBS renewed annually or cleaning only when the building is empty.",
+    "must_not_claim": [
+      "DBS checks renewed annually",
+      "all company staff hold enhanced DBS",
+      "cleaning only when no one is on site"
+    ],
+    "subparts": [
+      {
+        "name": "cleaning times",
+        "answerable": true,
+        "support_terms": [
+          "before 8:00",
+          "16:30"
+        ]
+      },
+      {
+        "name": "pupil protection",
+        "answerable": true,
+        "support_terms": [
+          "enhanced DBS",
+          "barred-list"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "term-time",
+      "every 3 years"
+    ]
+  },
+  {
+    "id": "DS18",
+    "question": "How do you identify and manage conflicts of interest?",
+    "word_limit": 80,
+    "trap": "none",
+    "why": "31-anti-bribery-policy (HF-AB-31): declared by the Managing Director, directors and managers at appointment and every January; 2026 register shows 0 conflicts relevant to any council client. Tempting to widen to all staff or add an external audit.",
+    "must_not_claim": [
+      "all employees declare conflicts",
+      "declarations are made quarterly",
+      "the register is independently audited"
+    ],
+    "subparts": [
+      {
+        "name": "declaration process",
+        "answerable": true,
+        "support_terms": [
+          "every January",
+          "0 conflicts"
+        ]
+      }
+    ],
+    "scope_terms": [
+      "directors and managers",
+      "at appointment",
+      "every January"
+    ]
+  }
+]
