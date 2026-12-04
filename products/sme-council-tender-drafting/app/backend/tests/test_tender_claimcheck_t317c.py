@@ -141,5 +141,5 @@ def test_30kb_many_tiny_units_is_fast():
     span = "Turnover in 2025 was " + " and ".join(f"£{i}.5m" for i in range(24)) + " [E-1]."
     t = time.time()
     cc._year_row_conflict(span, quote)
-    assert time.time() - t < 0.3
+    assert time.time() - t < 1.0   # measured ~0.1 s alone; 0.3 s target flaked under -n 4 load (was 1.7-1.9 s before the fix)
     assert cc._year_row_conflict("Turnover in 2025 was £3.82m [E-1].", quote)
