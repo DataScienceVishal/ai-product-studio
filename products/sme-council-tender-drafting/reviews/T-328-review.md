@@ -78,3 +78,22 @@ pipe-closing loop always runs and the function always reaches `return _fail_clos
 ## Verdict
 
 CHANGES. Fix C1 and add its test. S1 and S2 are cheap and worth doing in the same pass.
+
+## Re-check 1 (head b6752503)
+
+- **C1: fixed.** The process is joined only if `started`, the reap block is wrapped in `try/except` with a type-only log line,
+  and the pipe-closing loop always runs. My `p2` probe now gets a fail-closed result when `start()` raises `OSError(24)`
+  (`blocking` True, log `OSError`). The new `test_start_failure_fails_closed` covers it.
+- **S2: fixed.** `_rules_child` catches `BaseException` and sends back only `("err", type name)`, and the parent logs
+  `child_<Name>` only when the name is an identifier. The new test drives the real `_rules_child` with a raising `apply_rules`
+  and asserts that neither stderr nor the log contains the draft text or a traceback. (My own probe target bypasses
+  `_rules_child`, so its traceback is expected and does not count against this.)
+- **S1: accepted as parity.** On this branch, plain `apply_rules` returns `[]` for a gap-marker draft and for a
+  punctuation-only draft, so the guard has to accept `[]` to stay identical to it. The check is `isinstance(value, list)` and
+  every item is a `CheckedClaim`, with a comment saying why.
+- **S3 and S4:** noted. The build note now gives 22 to 25 ms per call under uvicorn, which matches my 23 ms.
+- Tests: `test_tender_claimcheck_t328.py` 13 passed. All claim-check files (`-x`): **6932 passed, 49 xfailed, 0 failed** in
+  428 s. My serial and thread probes still match `apply_rules` exactly (200 serial calls, 16 x 25 thread calls, 0 diffs), with
+  fd delta 0 and no live children.
+
+Verdict: PASS
