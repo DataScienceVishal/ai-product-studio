@@ -1823,7 +1823,7 @@ def added_purpose_missing(span: str, evidence: str, level: int = 3) -> list[str]
     return out
 
 
-# ---- T-326 PROTOTYPE (not merged, not reviewed): purpose phrases the T-239/T-241 cue lists miss. ----
+# ---- T-326: purpose phrases the T-239/T-241 cue lists miss (rule 3b, after added_purpose_missing; only ever downgrades). ----
 # (a) a clause-final `for <1-3 words>` whose first word is no determiner, when a stem of it is in no cited passage ("... for operational cover");
 # (b) `to review|record|track|oversee|check|assess|report ...` whose clause stems are not in the quote's own row or sentence (not the whole passage).
 _FOR_TAIL = re.compile(r"(?i)\bfor\s+(?!(?:the|a|an|each|every|all|any|our|your|their|its|this|that|these|those|example|instance|"
@@ -1832,6 +1832,9 @@ _TO_VERB = re.compile(r"(?i)\bto\s+(?:review|record|track|oversee|check|assess|r
 
 
 def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
+    """Purpose phrases of the span the cited passages do not back: (a) a clause-final `for <1-3 words>` with a stem in no cited
+    passage, (b) a `to <review-like verb> ...` clause with a stem outside `scope` (the quote's own row or sentence; the whole
+    evidence when no scope is found). Empty when every phrase is backed. Additive: it can only turn `supported` into `unsupported`."""
     text = _cite.strip_cites(strip_marks(span)).replace("*", "").replace("_", " ").strip()
     have = {_stem(w) for w in match_tokens(evidence)}
     sc = {_stem(w) for w in match_tokens(scope)} if scope else have
@@ -3197,7 +3200,7 @@ OPINION_REASON = "Opinion with no checkable fact; not evidence-checked \u2014 th
 OPINION_CAP_FRACTION = 0.25
 
 
-PROTO_T326 = True   # T-326 prototype switch; offline measurement only
+PURPOSE_PHRASE_RULE = True   # T-326 rule 3b extension; set False to restore the pre-T-326 verdicts
 
 
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
@@ -3267,8 +3270,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", f"A cited passage gives a partial count ({count}) for what the claim says is all or complete.", "rule"  # T-242
             elif added:
                 verdict, reason, by = "unsupported", "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state.", "rule"  # 3b (T-239)
-            elif PROTO_T326 and purpose_phrase_missing(span, evidence, quote_scope(quote, [passages[n] for n in cited])):
-                verdict, reason, by = "unsupported", "The claim adds a purpose that the cited passages do not state.", "rule"  # 3b (T-326 prototype)
+            elif PURPOSE_PHRASE_RULE and purpose_phrase_missing(span, evidence, quote_scope(quote, [passages[n] for n in cited])):
+                verdict, reason, by = "unsupported", "The claim adds a purpose that the cited passages do not state.", "rule"  # 3b (T-326)
             elif not quote_big_enough(span, quote_cell_row(quote, [passages[n] for n in cited]) or quote):
                 verdict, reason, by = "unsupported", "The quoted evidence is too short to support the claim.", "rule"  # 3
         elif not cited and factual and verdict != "contradicted":

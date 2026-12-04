@@ -1,4 +1,4 @@
-"""T-326 PROTOTYPE tests (not merged): purpose phrases the cue lists miss. Cases are written from the failure class, not copied from the L4 rows."""
+"""T-326: purpose phrases the cue lists miss. Cases are written from the failure class, not copied from the L4 rows."""
 import pytest
 
 from app.tender import claimcheck as cc
@@ -51,5 +51,14 @@ def test_apply_rules_downgrades_added_purpose_and_off_switch_restores(monkeypatc
                         evidence_quote="Spare vans are kept at the depot.", reason="r")
     out = cc.apply_rules(draft, [item], {1: EV}, set())
     assert [c.verdict for c in out] == ["unsupported"]
-    monkeypatch.setattr(cc, "PROTO_T326", False)
+    monkeypatch.setattr(cc, "PURPOSE_PHRASE_RULE", False)
     assert [c.verdict for c in cc.apply_rules(draft, [item], {1: EV}, set())] == ["supported"]
+
+
+def test_long_adversarial_span_is_fast():
+    import time
+    span = "Vans are kept for " + "x " * 15000 + "."
+    t = time.process_time()
+    f(span)
+    f("to review " * 5000)
+    assert time.process_time() - t < 2.0
