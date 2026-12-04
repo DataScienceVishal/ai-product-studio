@@ -2103,13 +2103,13 @@ _FOR_CUT = frozenset("is are was were be been being will shall would can could m
 _OFFER_BEFORE = re.compile(r"(?i)\b(?:happy|pleased|willing|glad|welcome|delighted)\s*$")
 
 
-_WORDISH = re.compile(r"[^\W_]+(?:[-'.,][^\W_]+)*")
+_PPM_WORD = re.compile(r"[^\W_]+(?:[-'.,][^\W_]+)*")
 
 
 def _unbacked_stems(text: str, have: set[str]) -> bool:
     """True when a content word of `text` is not backed by `have`. A hyphenated compound ("short-notice") is split into its parts
     and counts as backed when any part is (a modifier like "short-notice" paraphrases "4 hours' notice"); single words need their stem."""
-    for w in _WORDISH.findall(text):
+    for w in _PPM_WORD.findall(text):
         parts = _content_stems(w.replace("-", " "))
         if "-" in w:
             if parts and not any(_present(x, have) for x in parts):
