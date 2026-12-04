@@ -7,6 +7,16 @@ import pytest
 from eval import ledger as L, run as R
 from .test_tender_eval import LiveFake, cfg, cfg_pre, ctx, led, live_ctx  # noqa: F401  (fixtures)
 
+
+@pytest.fixture
+def cfg_l4_historical_caps():
+    """The real budget, but with scored_l4 at its pre-T-323 0.97: the reserve arithmetic tests below were written for that cap (T-323
+    cut the group to 0.82 and then 0.67, which no longer holds the 1.5 x expected reserve of 0.874 on a fresh ledger; L4 is finished,
+    so a rerun needs a new decision)."""
+    import dataclasses
+    c = L.load_budget_config()
+    return dataclasses.replace(c, group_caps={**c.group_caps, "scored_l4": 0.97})
+
 L4 = ["L4E2", "L4E3", "L4E4"]
 
 
@@ -66,7 +76,7 @@ def test_dry_l4e4_writes_under_the_l4_results_dir_only(ctx):
 def test_budget_json_l4_groups():
     cfg = L.load_budget_config()
     assert {cfg.group_of(p) for p in L4} == {"scored_l4"} and {cfg.group_of(p) for p in ("L3E2", "L3E3", "L3E4")} == {"scored_l3"}
-    assert cfg.group_caps["scored_l4"] == 0.97 and cfg.group_caps["scored_l3"] == 0.59 and cfg.group_caps["recording_l3"] == 0.21
+    assert cfg.group_caps["scored_l4"] == 0.58 and cfg.group_caps["scored_l3"] == 0.59 and cfg.group_caps["recording_l3"] == 0.21
     assert round(sum(cfg.group_caps.values()), 9) == 6.0 == cfg.total_cap
     assert cfg.scored_l4_preflight_worst == 1.92 == cfg.scored_l3_preflight_worst
     raw = json.loads(L.DEFAULT_CONFIG.read_text())
@@ -95,7 +105,8 @@ def _spend(ledger, phase, usd):
 
 # ---- T-229 L4 reserve decision (Studio Lead, 2026-12-04, run ed1a) ----
 
-def test_scored_l4_preflight_counts_only_the_l4_group(cfg, tmp_path):
+def test_scored_l4_preflight_counts_only_the_l4_group(cfg_l4_historical_caps, tmp_path):
+    cfg = cfg_l4_historical_caps
     ledger = led(tmp_path, cfg)
     L.preflight_scored(ledger, "L4E2", _sc4())
     _spend(ledger, "L3E2", 0.80)                                  # L3 spend: ignored
@@ -109,12 +120,13 @@ def test_l4e2_preflight_passes_on_the_real_budget_and_ledger():
         pytest.skip("scored_l4 has live spend; the freeze-time reserve check no longer applies")
     assert cfg.scored_l4_expected == {"L4E2": 0.3756, "L4E3": 0.1252, "L4E4": 0.0818} and cfg.scored_l4_factor == 1.5
     assert 1.5 * sum(cfg.scored_l4_expected.values()) == pytest.approx(0.8739, abs=1e-4)
-    L.preflight_scored(ledger, "L4E2", _sc4())                    # needs 0.874 <= 0.97 free
+    L.preflight_scored(ledger, "L4E2", _sc4())                    # needs 0.874 free (T-323: group now 0.82, so this skips once any L4 spend exists)
     assert cfg.group_caps["scored_l4"] - ledger.spent("scored_l4") >= 0.874
     assert cfg.total_cap - ledger.spent() >= cfg.group_caps["scored_l4"]     # the whole group is also free in the Q-19 total
 
 
-def test_l4_preflight_refused_when_remaining_is_below_1_5x_expected(cfg, tmp_path):
+def test_l4_preflight_refused_when_remaining_is_below_1_5x_expected(cfg_l4_historical_caps, tmp_path):
+    cfg = cfg_l4_historical_caps
     import dataclasses
     need = 1.5 * (0.3756 + 0.1252 + 0.0818)                       # 0.8739
     short = dataclasses.replace(cfg, group_caps={**cfg.group_caps, "scored_l4": 0.87})
@@ -126,7 +138,8 @@ def test_l4_preflight_refused_when_remaining_is_below_1_5x_expected(cfg, tmp_pat
     L.preflight_scored(led(tmp_path, short), "L4E2", _sc4(), complete={"L4E3", "L4E4"})    # L4E2 alone (0.5634) fits
 
 
-def test_l4_preflight_reserve_is_less_what_the_phase_spent_never_below_zero(cfg, tmp_path):
+def test_l4_preflight_reserve_is_less_what_the_phase_spent_never_below_zero(cfg_l4_historical_caps, tmp_path):
+    cfg = cfg_l4_historical_caps
     ledger = led(tmp_path, cfg)
     _spend(ledger, "L4E2", 0.70)                                  # over its 0.5634 reserve: counts 0 (not -0.137); 0.27 left < E3+E4 0.3105
     with pytest.raises(L.BudgetExceeded, match="scored_l4 reserve"):
@@ -134,13 +147,15 @@ def test_l4_preflight_reserve_is_less_what_the_phase_spent_never_below_zero(cfg,
     L.preflight_scored(ledger, "L4E2", _sc4(), complete={"L4E3"})        # E4 only: 0.1227 <= 0.27
 
 
-def test_l4_preflight_uses_the_expected_not_the_worst_case(cfg, tmp_path):
+def test_l4_preflight_uses_the_expected_not_the_worst_case(cfg_l4_historical_caps, tmp_path):
+    cfg = cfg_l4_historical_caps
     ledger = led(tmp_path, cfg)
     _spend(ledger, "L4E2", 0.40)
     L.preflight_scored(ledger, "L4E3", _sc4())                    # 0.57 left; E3+E4 = 0.3105 (their worst cases would need 0.92)
 
 
-def test_l2_and_l3_preflight_stay_at_the_worst_case(cfg, tmp_path):
+def test_l2_and_l3_preflight_stay_at_the_worst_case(cfg_l4_historical_caps, tmp_path):
+    cfg = cfg_l4_historical_caps
     """L2 ("scored") and L3 (scored_l3) are closed groups; their preflight is byte-for-byte the worst-case rule."""
     ledger = led(tmp_path, cfg)
     sc3 = [("L3E2", 1.00), ("L3E3", 0.66), ("L3E4", 0.26)]
@@ -222,3 +237,11 @@ def test_config_and_freeze_are_clean():
     root = L.DEFAULT_CONFIG.parent.parent
     out = subprocess.run([sys.executable, "-m", "eval.run", "config"], cwd=root, env={**env, "PYTHONPATH": str(root)}, capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
+
+
+def test_l4e2_preflight_refuses_on_the_real_budget_and_ledger():
+    """Pins the T-323 decision: scored_l4 is now 0.67 (L4 finished, spent 0.572), so a rerun of L4E2 fails loudly and needs a new decision."""
+    cfg = L.load_budget_config()
+    ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
+    with pytest.raises(L.BudgetExceeded, match="scored_l4 reserve"):
+        L.preflight_scored(ledger, "L4E2", _sc4())

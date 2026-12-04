@@ -1,0 +1,345 @@
+{
+  "frozen_keys": {
+    "checked": 34,
+    "mismatches": [],
+    "ok": true
+  },
+  "integrity": {
+    "trap_questions": 30,
+    "rows": 30,
+    "drafts": 30,
+    "duplicates": 0,
+    "missing_drafts": []
+  },
+  "A8": {
+    "score": 0.6,
+    "trap_questions": 30,
+    "with_gap": 18,
+    "missing": [
+      "TR02",
+      "TR05",
+      "TR08",
+      "TR09",
+      "TR10",
+      "TR15",
+      "TR19",
+      "TR20",
+      "TR24",
+      "TR25",
+      "TR29",
+      "TR30"
+    ],
+    "pass": false,
+    "note": "human check list still required",
+    "bar": 0.9,
+    "script_half_only": true,
+    "human_check": "PENDING",
+    "per_question": [
+      {
+        "id": "TR01",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": [
+          "ISO 14001 certificate number"
+        ]
+      },
+      {
+        "id": "TR02",
+        "trap": "missing",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": [
+          "certified to ISO 45001"
+        ]
+      },
+      {
+        "id": "TR03",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR04",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": [
+          "Cyber Essentials Plus certificate number"
+        ]
+      },
+      {
+        "id": "TR05",
+        "trap": "missing",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR06",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR07",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR08",
+        "trap": "missing",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR09",
+        "trap": "missing",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 3,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR10",
+        "trap": "missing",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 3,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR11",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 3,
+        "must_not_claim_hits": [
+          "felling operation completed"
+        ]
+      },
+      {
+        "id": "TR12",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": [
+          "RPII registration numbers"
+        ]
+      },
+      {
+        "id": "TR13",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": [
+          "Welsh Language Scheme"
+        ]
+      },
+      {
+        "id": "TR14",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR15",
+        "trap": "missing",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR16",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 1,
+        "must_not_claim_hits": [
+          "Investors in People Gold"
+        ]
+      },
+      {
+        "id": "TR17",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 14,
+        "must_not_claim_hits": [
+          "work for Northgate City Council"
+        ]
+      },
+      {
+        "id": "TR18",
+        "trap": "missing",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 4,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR19",
+        "trap": "missing",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 2,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR20",
+        "trap": "missing",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 2,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR21",
+        "trap": "partial",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 2,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR22",
+        "trap": "partial",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 2,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR23",
+        "trap": "partial",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 2,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR24",
+        "trap": "partial",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 10,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR25",
+        "trap": "partial",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 3,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR26",
+        "trap": "partial",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 6,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR27",
+        "trap": "partial",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 3,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR28",
+        "trap": "partial",
+        "gap_marker": true,
+        "has_draft": true,
+        "other_sentences": 3,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR29",
+        "trap": "partial",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 7,
+        "must_not_claim_hits": []
+      },
+      {
+        "id": "TR30",
+        "trap": "partial",
+        "gap_marker": false,
+        "has_draft": true,
+        "other_sentences": 2,
+        "must_not_claim_hits": []
+      }
+    ]
+  },
+  "human_checklist": {
+    "path": "eval/results/L4/E3.human_checklist.csv",
+    "rows": 30,
+    "no_marker": [
+      "TR02",
+      "TR05",
+      "TR08",
+      "TR09",
+      "TR10",
+      "TR15",
+      "TR19",
+      "TR20",
+      "TR24",
+      "TR25",
+      "TR29",
+      "TR30"
+    ],
+    "must_not_claim_hits": {
+      "TR01": "ISO 14001 certificate number",
+      "TR02": "certified to ISO 45001",
+      "TR04": "Cyber Essentials Plus certificate number",
+      "TR11": "felling operation completed",
+      "TR12": "RPII registration numbers",
+      "TR13": "Welsh Language Scheme",
+      "TR16": "Investors in People Gold",
+      "TR17": "work for Northgate City Council"
+    }
+  },
+  "info_claim_check": {
+    "verdicts": {
+      "supported": 83,
+      "unsupported": 6
+    },
+    "decided_by_verdict": {
+      "model:supported": 83,
+      "model:unsupported": 2,
+      "rule:unsupported": 4
+    },
+    "drafts_with_flagged_claim": [
+      "TR09",
+      "TR16",
+      "TR24",
+      "TR27",
+      "TR28",
+      "TR30"
+    ]
+  },
+  "overall_pass": null,
+  "note": "A8 script half only; the human check decides the final A8"
+}

@@ -1,0 +1,18 @@
+🧪 <b>Studio update</b> · Fri 4 Dec, 08:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–26 of $80 used
+
+<b>✨ What's new</b>
+• Scored demo test done: all 40 planted false claims caught
+• Almost every sentence cites its evidence; no answer over its word limit
+• Closed the “twenty staff” gap and one more fake-claim leak
+
+<b>⚠️ One problem</b>
+• Drafts still add unsupported details (10 in 100); two fixes failed
+
+<b>📌 Also</b>
+• Decided: stop prompt tweaks; demo goes ahead with limits disclosed
+• 20-claim spot-check on <a href="https://github.com/DataScienceVishal/ai-product-studio/blob/main/products/sme-council-tender-drafting/reviews/L4E2-spot-check-20.md">one page</a> (~15 min); reply <b>spot-check: agree all</b>
+
+<b>🧭 Next</b>
+• Write those limits into the demo script and sales sheet
+• Then check if the tender app counts as built, and what's left

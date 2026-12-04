@@ -177,3 +177,17 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Recommended: A, because it keeps a human check on the result without eating your limited review time.
 - If no answer: A after 12 hours; your spot-check stays open until you do it.
 - Spot-check (L2 sheet): done 2026-12-01 by Vishal in chat, "spot-check: agree all": all 20 sampled qa verdicts confirmed (reviews/E2-spot-check-20.md). EVAL.md L2 rows and reviews/E2-sheet-qa.md relabelled "qa-judged, owner spot-checked". The L3 sheet (reviews/T-229-L3E2-sheet-qa.md) has its own 20-row list, still pending; folded into the next sealed-set test's sheet so Vishal checks once (T-295).
+
+## Q-22 (status: withdrawn by run 998e 2026-12-04T08:05Z: both prompt fixes (v4 T-323, v5 T-324) failed their pre-registered rule on blind sets, so there is no new prompt to re-score; nothing extra is spent. Re-ask only if a future drafter change passes a sealed test; queued by run b256 2026-12-04T06:40Z)
+- Decision: May the tender demo's evaluation cap go from $6.00 to $7.50 (+$1.50, gpt-5-mini only) so the fixed drafting prompt can be tested and re-scored?
+- Context: The L4 scored run (05:20Z today) showed the claim checker meets its bars but the drafting prompt does not (10 of 100 sentences add things the evidence doesn't say, bar 0; gap markers 18 of 30, bar 27). T-323 writes a new prompt and a fresh sealed test set offline. Of the approved $6.00, $5.50 is spent and $0.50 is left: enough for the small tuning run (~$0.20, group cap $0.30) but not for the full scored rerun after it (~$0.57 last time, reserve $0.87). Total model spend stays far inside the $80 credit.
+- Options: A) Raise the eval cap to $7.50: tuning now, scored L5 rerun after it (recommended) B) Raise to $7.00: same, with a thinner reserve, one resume only C) No raise: run only the tuning inside the $0.50 left; the demo gate stays at the L4 result
+- Recommended: A, because the drafter is the last thing between the demo and its bar, and $1.50 buys one clean scored rerun with a safe reserve.
+- If no answer: nothing extra is spent. The tuning run happens inside the $0.50 left; the L5 rerun waits for your yes.
+
+## Q-23 (status: open; queued by run 97a5 2026-12-04, T-325; reversible)
+- Decision: Should the studio call the private tender demo ready to show (with its limits read out), even though its "nothing unsupported in exports" bar (A6c) still fails?
+- Context: Two prompt fixes failed blind tests, so tuning stopped. The drafter adds unsupported wording (a purpose, a wider scope) in about 10 of 100 claims, and the claim check flagged only 3 of 11 such sentences (it catches planted wrong facts, 40 of 40). The demo script and sales sheet now say this plainly. It is also not on Azure yet (G3 needs that and your one-time Q-5 steps).
+- Options: A) Ready to show privately, limits read out as written; next work is a checker rule for added wording and the Azure deploy steps B) Keep it hidden until a checker change catches added wording on a fresh sealed set (needs about $0.50 more eval money later) C) Park the tender demo here and move the studio to scouting a stronger idea
+- Recommended: A, because it is a private portfolio demo, the limit is disclosed in writing, and more prompt tuning is inside the noise.
+- If no answer: A after 12 hours (reversible; showing it to anyone is still your call, and nothing is published or sent).

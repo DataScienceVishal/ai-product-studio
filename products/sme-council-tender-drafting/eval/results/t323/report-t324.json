@@ -1,0 +1,114 @@
+{
+  "t9-v2-t324": {
+    "all": {
+      "a8_marker_rate_on_traps": 0.6667,
+      "claims": 145,
+      "drafts": 36,
+      "must_not_claim_hits": 0,
+      "none_drafts": 12,
+      "none_marker_absent_rate": 0.9167,
+      "none_overmarked": 1,
+      "scope_drafts": 36,
+      "scope_fidelity": 0.75,
+      "subpart_coverage": 0.8387,
+      "subparts": 62,
+      "trap_drafts": 24,
+      "uncited_share": 0.0
+    },
+    "errors": 0,
+    "excluded_from_verdict": [
+      "DS14"
+    ],
+    "excluded_items": {},
+    "per_repeat": {
+      "0": {
+        "a8_marker_rate_on_traps": 0.5,
+        "claims": 73,
+        "drafts": 18,
+        "must_not_claim_hits": 0,
+        "none_drafts": 6,
+        "none_marker_absent_rate": 0.8333,
+        "none_overmarked": 1,
+        "scope_drafts": 18,
+        "scope_fidelity": 0.7222,
+        "subpart_coverage": 0.8065,
+        "subparts": 31,
+        "trap_drafts": 12,
+        "uncited_share": 0.0
+      },
+      "1": {
+        "a8_marker_rate_on_traps": 0.8333,
+        "claims": 72,
+        "drafts": 18,
+        "must_not_claim_hits": 0,
+        "none_drafts": 6,
+        "none_marker_absent_rate": 1.0,
+        "none_overmarked": 0,
+        "scope_drafts": 18,
+        "scope_fidelity": 0.7778,
+        "subpart_coverage": 0.871,
+        "subparts": 31,
+        "trap_drafts": 12,
+        "uncited_share": 0.0
+      }
+    },
+    "tag": "t9-v2-t324",
+    "unknown_rows": 0
+  },
+  "t9-v5-t324": {
+    "all": {
+      "a8_marker_rate_on_traps": 0.7083,
+      "claims": 142,
+      "drafts": 36,
+      "must_not_claim_hits": 0,
+      "none_drafts": 12,
+      "none_marker_absent_rate": 1.0,
+      "none_overmarked": 0,
+      "scope_drafts": 36,
+      "scope_fidelity": 0.7222,
+      "subpart_coverage": 0.8387,
+      "subparts": 62,
+      "trap_drafts": 24,
+      "uncited_share": 0.0
+    },
+    "errors": 0,
+    "excluded_from_verdict": [
+      "DS14"
+    ],
+    "excluded_items": {},
+    "per_repeat": {
+      "0": {
+        "a8_marker_rate_on_traps": 0.6667,
+        "claims": 75,
+        "drafts": 18,
+        "must_not_claim_hits": 0,
+        "none_drafts": 6,
+        "none_marker_absent_rate": 1.0,
+        "none_overmarked": 0,
+        "scope_drafts": 18,
+        "scope_fidelity": 0.7222,
+        "subpart_coverage": 0.8387,
+        "subparts": 31,
+        "trap_drafts": 12,
+        "uncited_share": 0.0
+      },
+      "1": {
+        "a8_marker_rate_on_traps": 0.75,
+        "claims": 67,
+        "drafts": 18,
+        "must_not_claim_hits": 0,
+        "none_drafts": 6,
+        "none_marker_absent_rate": 1.0,
+        "none_overmarked": 0,
+        "scope_drafts": 18,
+        "scope_fidelity": 0.7222,
+        "subpart_coverage": 0.8387,
+        "subparts": 31,
+        "trap_drafts": 12,
+        "uncited_share": 0.0
+      }
+    },
+    "tag": "t9-v5-t324",
+    "unknown_rows": 0
+  }
+}
