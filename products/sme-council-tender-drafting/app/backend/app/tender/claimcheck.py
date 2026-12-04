@@ -554,6 +554,15 @@ def _paren_backs(s: str, m: re.Match, quote: str, parens: list[str], span: str) 
     return False
 
 
+_QUOTE_ROW_CELL_CAP = 64   # T-334: a quote row with more cells than this is not a real table row; the per-cell scans are quadratic in it (2 x 7000 cells took 32-109 s)
+
+
+def quote_row_too_wide(quote: str) -> bool:
+    """T-334: True when any row of the quote has more than _QUOTE_ROW_CELL_CAP cells. Linear in the quote; apply_rules blocks the claim
+    (fail closed) before any per-cell scan runs."""
+    return any(len(_CELL_SPLIT.split(row)) > _QUOTE_ROW_CELL_CAP for row in _ROW_SPLIT.split(quote))
+
+
 def quote_cell_row(quote: str, passages: list[str]) -> str | None:
     """T-246/T-257: when the quote is one whole cell, or a run of adjacent whole cells ("Cyber Essentials Plus | Held"), of a table row that has a content word (the row's label, its first cell, or any cell
     of two or more words: "Cyber Essentials Plus"), that row; else None. The row is then the evidence for the length test (the
@@ -3723,6 +3732,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A cited passage is not available (removed or never retrieved).", "rule"  # 4
             elif not quote or not quote_in_any(quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted evidence is not in the cited passages.", "rule"   # 2
+            elif quote_row_too_wide(quote):
+                verdict, reason, by = "unsupported", "The quoted table row is too wide to check (more than 64 cells); quote the relevant cells only.", "rule"  # T-334
             elif negated_by_evidence(span, evidence := " ".join(passages[n] for n in cited)):
                 verdict, reason, by = "unsupported", "A cited passage says the organisation does not hold what the claim asserts.", "rule"  # 3
             elif negating_cell(span, quote, [passages[n] for n in cited]):

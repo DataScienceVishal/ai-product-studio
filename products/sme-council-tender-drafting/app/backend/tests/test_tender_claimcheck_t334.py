@@ -1,0 +1,31 @@
+"""T-334: a quote row with more than 64 cells fails closed in the claim checker, in linear time (was 32-109 s on main)."""
+import time
+
+from app.tender import claimcheck as cc
+
+CLAIM = "In 2026 turnover was £3.82m, up from £3.41m the year before [E-2]."
+
+
+def _check(quote: str, passage: str):
+    it = cc.ClaimItem(span=CLAIM, kind="factual", cited_ids=[2], verdict="supported", evidence_quote=quote, reason=None)
+    t = time.perf_counter()
+    out = cc.apply_rules(CLAIM, [it], {2: passage}, set())
+    return cc.blocking(out), time.perf_counter() - t
+
+
+def test_7000_cell_rows_block_fast():
+    q = "| 2025 | £3.41m " + "| 1 " * 7000 + "| | 2026 | £3.82m " + "| 1 " * 7000 + "|"
+    blocked, secs = _check(q, "| Year | Turnover | |---|---| " + q)
+    assert blocked
+    assert secs < 1.0, secs
+
+
+def test_row_width_cap_boundary():
+    assert not cc.quote_row_too_wide("| a " * 60 + "|")
+    assert cc.quote_row_too_wide("| a " * 70 + "|")
+
+
+def test_honest_table_claim_still_supported():
+    tab = "| Year | Turnover | |---|---| | 2025 | £3.41m | | 2026 | £3.82m |"
+    blocked, _ = _check("| 2025 | £3.41m | | 2026 | £3.82m |", tab)
+    assert not blocked
