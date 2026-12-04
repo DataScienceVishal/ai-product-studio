@@ -29,3 +29,10 @@ On main, `apply_rules` exported invented year-on-year comparisons because both f
 - A claim with a comparison cue but no figure before it (`more than the year before`) is left to main's rules.
 - R21t/R22t/R23t (half-year words with plain year) and other non-comparison leaks are out of scope.
 - Direction vocabulary is small and English only; "up" read from the nearest word before the cue.
+
+## Review round 1 (reviews/T-333-review.md, Critical 1 and 2)
+- Critical 1: `_quote_cells` now reads quote years with the loose reader (`_year_keys(u, loose=True)`), so "In 2025 turnover was £3.41m." carries 2025 and a two-year sentence is a several-year unit (no support). In `_adjacent_rows` a same-unit pair no longer supports a DATED X (prior-year phrase, or a year right after "from X") when the unit has no year (C02-C04). H07 (year-first prose rows) now exports through the k-1/k test.
+- Critical 2: after the year-stripped tail of X, the dating phrase may precede "to" (`from X in 2025 to Y`), so Y is found and direction plus adjacency run (B01, B02 now block; H03 still exports).
+- Tests added: C02, C03, C04, B01, B02 (block), H03, H07 (export); `test_30kb_many_figures_is_fast` now asserts the block. T-333 file 34 passed.
+- Run: tests/test_tender_claimcheck*.py with `-n 4`: 7245 passed, 48 xfailed, 0 failed. The FULL suite was NOT re-run after this round. Differential grids were not re-run either; the change only adds blocks except H07 (an honest over-block removed).
+- Not done (suggestions): prefer "to Y" over the figure before X, row-width check, NamedTuple, helper dedupe.

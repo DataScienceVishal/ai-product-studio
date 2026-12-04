@@ -2841,9 +2841,9 @@ def _ytoy(s: str) -> str:
     return _YTOY.sub(lambda m: f"{m.group(1)}/{m.group(2)[-2:]}" if int(m.group(2)) == int(m.group(1)) + 1 else m.group(0), s)
 
 
-def _year_keys(text: str) -> set[str]:
+def _year_keys(text: str, loose: bool = False) -> set[str]:
     """Distinct years of `text` as keys: a financial year as "2025/26", a bare year as "2025" (strict `_years` reading)."""
-    return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))))}
+    return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))), loose)}
 
 
 def _year_row_conflict(span: str, quote: str) -> bool:
@@ -2975,7 +2975,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
             cft = _fig_text(pre, ys[-1])
         else:
             after = _strip_years(sp[end:])
-            am = re.match(r"\s*to\s+(?=£?\d)", after)
+            am = re.match(r"\s*(?:(?:in|during|for)\s*)?(?:fy\s?)?\s*to\s+(?=£?\d)", after)   # "from X in 2025 to Y": the dating phrase may sit before "to"
             if am:
                 n2 = _NUM.match(after, am.end())
                 if n2:
@@ -2985,7 +2985,8 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
         xv, cv = _val(ft), _val(cft)
         if d and xv is not None and cv is not None and ((d == "up" and not xv < cv) or (d == "down" and not xv > cv)):
             return True   # direction word disagrees with the two values (or the values are equal)
-        if (_PRIOR_CUE.match(tail) or (frm and _YEAR_AFTER.match(tail))) and not _adjacent_rows(ft, cft, qcells):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
+        dated = bool(_PRIOR_CUE.match(tail) or (frm and _YEAR_AFTER.match(tail)))
+        if dated and not _adjacent_rows(ft, cft, qcells, True):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
             return True
     return False
 
@@ -3002,7 +3003,7 @@ def _quote_cells(quote: str) -> tuple[list[tuple[int | None, int, int, set, set]
         u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i].lstrip()
         if not any(c.isdigit() for c in u):
             continue
-        keys = _year_keys(u)
+        keys = _year_keys(u, loose=True)   # T-333 review: the quote side is read loosely ("In 2025 turnover ..."), as `_years` itself advises
         yr = (-1 if len(keys) > 1 else _prior_year_start(keys)) if keys else None
         row = _row_cell_texts(u) if "|" in u else [u]
         for col, c in enumerate(row):
@@ -3028,7 +3029,7 @@ def _holders(ft: str, cells, index) -> list:
             and sc <= cells[n][4]]
 
 
-def _adjacent_rows(xft: str, cft: str, qc) -> bool:
+def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False) -> bool:
     """X and Y sit in the quote as: one sentence of at most one year holding both (the quote states the pair itself), or X in the row of year
     k-1 and Y in the row of year k, in the same column. A table row holding both (a band cell in the current row), a unit of several years,
     or rows without a year give no support."""
@@ -3039,7 +3040,7 @@ def _adjacent_rows(xft: str, cft: str, qc) -> bool:
     for xy, xc, xw, _, _, xu in xs[:200]:
         for yy, yc, yw, _, _, yu in ys[:200]:
             if xu == yu:
-                if xy != -1 and xw == 1 and yw == 1:
+                if xy != -1 and xw == 1 and yw == 1 and not (dated and xy is None):   # T-333 review: a dated X needs the unit's own year (loose reading)
                     return True
             elif xy is not None and yy is not None and xy >= 0 and yy >= 0 and yy - xy == 1 and xc == yc:
                 return True

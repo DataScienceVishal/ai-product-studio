@@ -81,7 +81,7 @@ def test_30kb_many_figures_is_fast():
     claim = "Turnover was " + ", ".join(f"£{i}.5m, up from £{i + 1}.5m the year before" for i in range(400)) + " [E-2]."
     quote = " | ".join(f"| {2000 + i % 90} | £{i}.5m | £{i}m to £{i + 2}m |" for i in range(900))
     t0 = time.perf_counter()
-    blocks(claim[:30000], quote[:30000], quote[:30000])
+    assert blocks(claim[:30000], quote[:30000], quote[:30000])
     assert time.perf_counter() - t0 < 1.0
 
 
@@ -101,3 +101,22 @@ def test_undated_from_comparison_gets_direction_check_only():
     q = "We reduced missed collections from 4.1% to 1.2%"
     assert not blocks("We reduced missed collections from 4.1% to 1.2% [E-2].", q, q)
     assert cc._prior_cmp_conflict("We increased missed collections from 4.1% to 1.2%.", q)   # wrong direction still blocks
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover was £3.82m, up from £3.41m the previous year [E-2].", "Turnover was £3.82m in 2026, up from £3.41m in 2021."),      # C02
+    ("Turnover was £3.82m, up from £3.41m the previous year [E-2].", "Over five years turnover grew to £3.82m from £3.41m."),       # C03
+    ("In 2026 turnover was £3.82m, up from £3.41m the year before [E-2].", "2021 turnover was £3.41m and 2026 turnover was £3.82m."),  # C04
+    ("Turnover rose from £3.82m in 2025 to £3.41m in 2026 [E-2].", Q2),                                                           # B01
+    ("Turnover fell from £3.41m in 2025 to £3.82m in 2026 [E-2].", Q2),                                                           # B02
+])
+def test_review_round1_blocks(claim, quote):
+    assert blocks(claim, quote, quote)
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover rose from £3.41m in 2025 to £3.82m in 2026 [E-2].", Q2),                                                           # H03
+    ("In 2026 turnover was £3.82m, up from £3.41m in 2025 [E-2].", "In 2025 turnover was £3.41m. In 2026 turnover was £3.82m."),  # H07
+])
+def test_review_round1_exports(claim, quote):
+    assert not blocks(claim, quote, quote)
