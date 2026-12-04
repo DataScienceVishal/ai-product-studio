@@ -93,6 +93,28 @@ cases = {
  "INV prior_from_sites_100": ("In 2026 we employed 100 people from 91 sites, more than the year before [E-2].", Q3, 2, E2),
  "INV prior_from_money_unrelated": ("In 2026 turnover was £3.82m, of which £3.41m came from council work, the year before less [E-2].", Q3, 2, E2),
  "INV prior_from_contracts": ("In 2026 we earned £3.82m from 82 contracts, up on the year before [E-2].", Q3, 2, E2),
+ # --- re-check 1: narrowed rule ("from X the year before" adjacent, X in the same column as another claimed figure)
+ "INV rc_wrong_year_same_col": ("Turnover in 2026 was £3.82m, up from £2.97m the year before [E-2].", Q3, 2, E2),
+ "INV rc_wrong_year_same_col_day": ("Our turnover in the year to 31 March 2026 was £3.82m, up from £2.97m the year before [E-2].", Q3, 2, E2),
+ "INV rc_wrong_year_fy": ("Turnover in 2025/26 was £3.82m, up from £2.97m the year before [E-2].", "| 2023/24 | £2.97m | | 2024/25 | £3.41m | | 2025/26 | £3.82m |", 2, FYROWS),
+ "INV rc_nonmoney_x_turnover": ("Turnover in 2026 was £3.82m, up from 3.41 the year before [E-2].", Q3, 2, E2),
+ "INV rc_x_employees_for_turnover": ("In 2026 we had 100 staff and turnover was £3.82m, up from 91 the year before [E-2].", Q3, 2, E2),
+ "INV rc_x_money_employees_col": ("In 2026 we had 100 staff and turnover was £3.82m, up from £91m the year before [E-2].", Q3, 2, E2),
+ "INV rc_repeat_twice_2024": ("In 2026 turnover was £3.82m, up from £3.41m the year before, and staff were 100, up from 82 the year before [E-2].", Q3, 2, E2),
+ "HON rc_repeat_twice_ok": ("In 2026 turnover was £3.82m, up from £3.41m the year before, and staff were 100, up from 91 the year before [E-2].", Q3, 2, E2),
+ "INV rc_repeat_twice_invented": ("In 2026 turnover was £3.82m, up from £3.41m the year before, and staff were 100, up from 90 the year before [E-2].", Q3, 2, E2),
+ "INV rc_same_x_twice": ("In 2026 turnover was £3.82m, up from £3.41m the year before, up from £3.41m the year before [E-2].", Q3, 2, E2),
+ "INV rc_two_cols_crossed": ("In 2026 turnover was £3.82m, up from £0.30m the year before, and profit was £0.40m [E-2].", "| 2025 | £3.41m | £0.30m | | 2026 | £3.82m | £0.40m |", 2, "| Year | Turnover | Profit | |---|---|---| | 2025 | £3.41m | £0.30m | | 2026 | £3.82m | £0.40m |"),
+ "HON rc_two_cols_ok": ("In 2026 turnover was £3.82m, up from £3.41m the year before, and profit was £0.40m, up from £0.30m the year before [E-2].", "| 2025 | £3.41m | £0.30m | | 2026 | £3.82m | £0.40m |", 2, "| Year | Turnover | Profit | |---|---|---| | 2025 | £3.41m | £0.30m | | 2026 | £3.82m | £0.40m |"),
+ "INV rc_two_cols_swapped": ("In 2026 profit was £0.40m, up from £3.41m the year before [E-2].", "| 2025 | £3.41m | £0.30m | | 2026 | £3.82m | £0.40m |", 2, "| Year | Turnover | Profit | |---|---|---| | 2025 | £3.41m | £0.30m | | 2026 | £3.82m | £0.40m |"),
+ "INV rc_band_col_x": ("Turnover in 2026 was £3.82m, up from £3m the year before [E-2].", Q3, 2, E2),
+ "INV rc_x_only_no_other": ("Turnover in 2026 was up from £3.41m the year before [E-2].", Q3, 2, E2),
+ "INV rc_x_invented_only": ("Turnover in 2026 was £3.82m, up from £3.40m the year before [E-2].", Q3, 2, E2),
+ "INV rc_prior_last_year_2024": ("In 2026 we employed 100 people, up from 82 last year [E-2].", Q3, 2, E2),
+ "INV rc_cut_rows_no_lead_pipe": ("Turnover in 2026 was £3.82m, up from £2.97m the year before [E-2].", "2024 | £2.97m | £2m to £3m | 82 | | 2026 | £3.82m | £3m to £5m | 100", 2, E2),
+ "INV rc_misaligned_rows": ("Turnover in 2026 was £3.82m, up from 91 the year before [E-2].", "| 2025 | 91 | £3.41m | | 2026 | £3.82m | 100 |", 2, "| Year | A | B | |---|---|---| | 2025 | 91 | £3.41m | | 2026 | £3.82m | 100 |"),
+ "INV rc_old_f1_councils": ("In 2026 we won work from 91 councils; the year before was quieter [E-2].", Q3, 2, E2),
+ "INV rc_old_f1_sites": ("In 2026 we employed 100 people from 91 sites, more than the year before [E-2].", Q3, 2, E2),
 }
 out = {}
 for k, (c, q, pid, p) in cases.items():
@@ -127,6 +149,7 @@ cost = {
  "separators_30k": timed(S01 + " [E-1].", Q2, {1: seps}),
  "rows_30k": timed(S01 + " [E-1].", "| 2026 | £3.82m | £3m to £5m | 100 |", {1: rows}),
  "whitespace_30k": timed(S01 + " [E-1].", Q2, {1: ws}),
+ "claim_30k_from_x_year_before": timed(("Turnover in 2026 was £3.82m, up from £3.41m the year before and 100 staff, up from 91 the year before, " * 300)[:30000] + " [E-2].", Q3, {2: E2}),
  "claim_30k_prior": timed(("Turnover in 2026 was £3.82m, up from £3.41m the year before, " * 500)[:30000] + " [E-2].", Q2, {2: E2}),
  "quote_30k_rows": timed(S01 + " [E-1].", rows[len(HDR):len(HDR) + 30000].strip(), {1: rows}),
 }
