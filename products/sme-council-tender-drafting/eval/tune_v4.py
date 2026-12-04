@@ -112,8 +112,8 @@ def _strip_markers(text: str) -> str:
 def _sentences(text: str) -> list[str]:
     """Sentences of the marker-stripped text, split with the app's own SENT_BREAK (a decimal such as 99.5% does not split; a glued
     citation stays with its sentence)."""
-    from app.tender.draft import SENT_BREAK
-    return [s.strip() for s in re.split(SENT_BREAK, _strip_markers(text).strip()) if s.strip()]
+    from app.tender.draft import split_sentences   # T-323 re-check 1 C3: keeps a trailing ". [E-n]" with its own sentence
+    return [s.strip() for s in split_sentences(_strip_markers(text)) if s.strip()]
 
 
 def _has(text: str, term: str) -> bool:

@@ -166,7 +166,7 @@ def test_v4_example_phrases_are_not_in_demo_data_or_library():
     assert quoted, "the self-check should still carry its worked example"
     corpus = "\n".join(f.read_text(encoding="utf-8", errors="ignore").lower() for d in ("demo-data",) for f in (root / d).rglob("*") if f.is_file())
     corpus += (root / "eval" / "replay_data" / "library_passages.json").read_text(encoding="utf-8").lower()
-    corpus += "\n".join(f.read_text(encoding="utf-8", errors="ignore").lower() for f in (root / "reviews").rglob("*") if f.is_file())
+    corpus += "\n".join(f.read_text(encoding="utf-8", errors="ignore").lower() for f in (root / "reviews").rglob("*") if f.is_file() and not f.name.startswith("T-323"))   # T-323 reviews quote the example itself
     for q in quoted:
         assert q.lower() not in corpus, q
 
@@ -219,3 +219,14 @@ def test_run_refuses_exit_4_when_expected_cost_exceeds_the_free_cap(tmp_path, ca
 
 def test_planned_experiment_fits_the_cap():
     assert 72 * T4.MEASURED_USD_PER_CALL < T4.task_cap()
+
+
+def test_t323_c3_citation_after_full_stop_stays_with_its_sentence():
+    """Re-check 1 C3: v2 style '... buildings. [E-17] Next ... [E-18]' must keep [E-17] on the first sentence."""
+    from eval import tune_v4
+    for text in ("We wipe touch points twice daily in public buildings. [E-17] Our team is trained. [E-18]",
+                 "We wipe touch points twice daily in public buildings.[E-17] Our team is trained.[E-18]"):
+        sents = tune_v4._sentences(text)
+        assert len(sents) == 2
+        assert "[E-17]" in sents[0] and "twice daily" in sents[0]
+        assert "[E-18]" in sents[1] and "[E-17]" not in sents[1]

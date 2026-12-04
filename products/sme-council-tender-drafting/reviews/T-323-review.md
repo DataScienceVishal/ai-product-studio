@@ -46,3 +46,30 @@ S7. `score_tag` drops rows whose id is not in the items file without counting th
 - v4 = v2 rules 1-4 byte-for-byte, with the check inserted before the JSON line (asserted); no new numbered rules; inactive; SHAs distinct.
 - No spend path without `--live` and `--items`; per-call holds, group cap, task cap and closed groups are all inherited unchanged from the reviewed tune_v2/ledger code.
 - Budget arithmetic is exact, and no group is over its cap on the real ledger.
+
+## Re-check 1 (5d2e858a, diff 1a3faad9..5d2e858a): CHANGES
+
+Reviewer, 2026-12-04. Studio Lead decisions taken as given (tuning_v4 0.30, scored_l4 0.67, total 6.00; k=2 per prompt; DS14 out of the verdict). Sealed set read only through `tune_v4.load_items`.
+
+### Evidence
+- Targeted tests on an exported snapshot (git archive of the product and state/): `335 passed, 1 skipped in 52.63s` (skip = the pre-existing real-ledger L4E2 one).
+- C1 resolved. New example "any visiting surveyor"/"surveyors"/"one yard"/"our yards": 0 hits under demo-data, eval/keys, eval/replay_data, eval/results, reviews (grep -ril). `test_v4_example_phrases_are_not_in_demo_data_or_library` added. DS14 excluded via `EXCLUDE_FROM_VERDICT` and reported separately (test present).
+- C2 resolved. Preflight on the sealed file (loader): `items 18, k 2, specs 2, calls 72, expected_total 0.1944, cap 0.30, expected_within_cap true`. `run` now refuses with exit 4 before any call when items x k x 0.0027 exceeds the cap still free in tuning_v4 (test present). v2 k2 needs 0.097, then v4 k2 needs 0.097 of the ~0.20 left: both complete.
+- S2-S7 resolved: markers stripped for must_not_claim and scope (marker-only scope now counts as dropped; marker text no longer gives a hit), coverage = min(1, markers/non-answerable) (1 marker with 2 non-answerable sub-parts gives 2.0 of 3, 2 markers give 3.0), `unknown_rows` reported, HELD_OUT matches `tr07`, `S01_q1`, `S01:q1`, not `S010`/`S02`/`DS01`; S4 fixture renamed to `cfg_l4_historical_caps` and `test_l4e2_preflight_refuses_on_the_real_budget_and_ledger` added; S6 wording fixed.
+- S1 partly resolved: `[E-1, E-2]` and `99.5%` now score as covered.
+
+### Critical issue
+
+C3. Scorer misattributes citations placed after the full stop, which is how the current v2 drafter usually cites.
+`eval/tune_v4.py` `_sentences`: `re.split(SENT_BREAK, ...)` uses the raw regex, but SENT_BREAK deliberately splits *before* a cite that follows a stop; the reattachment is done in `draft.split_sentences` (the `_cite.LEAD` branch), which the scorer does not call. Its docstring ("a glued citation stays with its sentence") is wrong.
+Hand-made check:
+`score_draft({"scope_terms":["twice daily"],"subparts":[{"answerable":True,"support_terms":["touch points"]}],...}, "We wipe touch points twice daily in public buildings. [E-17] Our team is trained. [E-18]")`
+-> `subparts_covered 0, scope_dropped 1, scope_draft_violation True`, while A4 on the same text says `uncited 0`. `_sentences` gives `['We wipe ... buildings.', '[E-17] Our team is trained.', '[E-18]']`: every citation moves to the next sentence.
+How common: drafts with a citation after a stop, from non-sealed results: L4 58/75, t238 50/69, t233 55/75, L3 76/95. So most v2 drafts would score near 0 on sub-part coverage and fail scope regardless of content, and the v4-vs-v2 verdict would mostly measure citation placement. The sealed set is single-use, so this must be fixed before the live run.
+Fix: build sentences with `draft.split_sentences(_strip_markers(text))` (or `split_claims`, as A4 does), and add a test with the "sentence. [E-17] Next. [E-18]" and glued ".[E-17]" forms asserting coverage 1 and no scope violation.
+
+### Suggestions
+- T-323-build.md "How to run" still reports `v2k3 v4k3`; change to `v2k2 v4k2`.
+- The exit-4 check uses the group's total spend rather than the T-323 task baseline; equivalent today (tuning_v4 is new) but say so in a comment.
+
+### Verdict: CHANGES (C3 only; C1, C2 and S2-S7 are resolved)

@@ -10,7 +10,7 @@ How to run (items file is sealed and passed by path; format of eval/keys/dev_tra
     python -m eval.tune_v4 preflight --items PATH --k 2          # cost only, no call
     python -m eval.tune_v4 run --live --items PATH --spec v2 --tag v2k2 --k 2
     python -m eval.tune_v4 run --live --items PATH --spec v4 --tag v4k2 --k 2
-    python -m eval.tune_v4 report --items PATH v2k3 v4k3        # per prompt, per repeat, offline
+    python -m eval.tune_v4 report --items PATH v2k2 v4k2        # per prompt, per repeat, offline
 --k is repeats per item (passages fixed at 6). Drafting only, claim check off. `run` refuses (exit 2) without --live or --items, exit 3 on a bad file or a held-out id (TR*, S01/S05/S09). A live run also needs the usual env (R.missing_live_env) and the seeded local demo tenant.
 
 Scorer (deterministic): A8-like marker rate on partial/missing; marker-absent rate on "none" (+ overmarked count); sub-part coverage (answerable: a cited sentence holds a support_term; not answerable: a marker exists); scope fidelity (draft violates if any listed scope_term is absent); must_not_claim hits; uncited share.
