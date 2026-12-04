@@ -2082,21 +2082,41 @@ def added_purpose_missing(span: str, evidence: str, level: int = 3) -> list[str]
 
 
 # ---- T-326: purpose phrases the T-239/T-241 cue lists miss (rule 3b, after added_purpose_missing; only ever downgrades). ----
-# (a) a clause-final `for <1-3 words>` whose first word is no determiner, when a stem of it is in no cited passage ("... for operational cover");
+# (a) a clause-final `for <1-7 words>` (T-327: was 1-3; also `for the purpose(s) of <tail>`) whose first word is no determiner, when a stem of it is in no cited passage ("... for operational cover");
 # (b) `to review|record|track|oversee|check|assess|report ...` whose clause stems are not in the quote's own row or sentence (not the whole passage).
-_FOR_TAIL = re.compile(r"(?i)\bfor\s+(?!(?:the|a|an|each|every|all|any|our|your|their|its|this|that|these|those|example|instance|"
-                       r"which|whom|who|us|you|them|it|both|more|one|two|three|four|five|six|seven|eight|nine|ten|\d)\b)(?P<c>[a-z][\w-]*(?:\s+[a-z][\w-]*){0,2})\s*(?=[.;:!?,]|$|\[)")
-_TO_VERB = re.compile(r"(?i)\bto\s+(?:review|record|track|oversee|check|assess|report|log|audit|measure|inspect)\b(?P<c>[^.;:!?\n]{0,60})")
+_FOR_TAIL = re.compile(r"(?i)\bfor\s+(?:the\s+purposes?\s+of\s+)?(?!(?:the|a|an|each|every|all|any|our|your|their|its|this|that|these|those|example|instance|"
+                       r"which|whom|who|us|you|them|it|both|more|one|two|three|four|five|six|seven|eight|nine|ten|\d)\b)(?P<c>[a-z][\w-]*(?:\s+[a-z][\w-]*){0,6})\s*(?=[.;:!?,]|$|\[)")
+_TO_VERB = re.compile(r"(?i)\bto\s+(?:review|record|track|oversee|check|assess|report|log|audit|measure|inspect|monitor)\b(?P<c>[^.;:!?\n]{0,60})")
 # a `for` tail that is a duration, not a purpose: a time unit alone or after a quantifier; these words are also dropped before the stem test
 _FOR_QUANT = frozenset("many several few some nearly almost over around about approximately up more less least at eleven twelve "
-                       "fifteen twenty thirty forty fifty hundred decades years months weeks days hours".split())
+                       "fifteen twenty thirty forty fifty hundred".split())
 _FOR_TIME = frozenset("second seconds minute minutes hour hours day days week weeks fortnight month months quarter quarters year "
                       "years decade decades shift shifts".split())
 # scope words ("for security contracts", "for guarding roles") are dropped before the stem test; the other words of the tail are still tested
 _FOR_SCOPE = frozenset("contract contracts role roles site sites service services client clients customer customers staff building "
                        "buildings premises lot lots council councils school schools".split())
+# a tail longer than a noun phrase runs into the next clause ("for grounds crews are held every Monday", "for nesting before work
+# proceeds"): it is cut at the first verb or subordinator, and only the words before it are tested
+_FOR_CUT = frozenset("is are was were be been being will shall would can could may might must has have had do does did before after until "
+                     "when whenever while if because unless once where which who whose that than so as but then".split())
 # an offer to discuss ("happy to review", "willing to report") is not a claimed mechanism
 _OFFER_BEFORE = re.compile(r"(?i)\b(?:happy|pleased|willing|glad|welcome|delighted)\s*$")
+
+
+_WORDISH = re.compile(r"[^\W_]+(?:[-'.,][^\W_]+)*")
+
+
+def _unbacked_stems(text: str, have: set[str]) -> bool:
+    """True when a content word of `text` is not backed by `have`. A hyphenated compound ("short-notice") is split into its parts
+    and counts as backed when any part is (a modifier like "short-notice" paraphrases "4 hours' notice"); single words need their stem."""
+    for w in _WORDISH.findall(text):
+        parts = _content_stems(w.replace("-", " "))
+        if "-" in w:
+            if parts and not any(_present(x, have) for x in parts):
+                return True
+        elif any(not _present(x, have) for x in parts):
+            return True
+    return False
 
 
 def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
@@ -2110,16 +2130,22 @@ def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
     out = []
     for m in _FOR_TAIL.finditer(text):
         words = m.group("c").lower().split()
+        for i, w in enumerate(words):
+            if w in _FOR_CUT:
+                words = words[:i]
+                break
+        if not words:
+            continue
         if words[-1] in _FOR_TIME and (len(words) == 1 or words[0] in _FOR_QUANT):
             continue   # a duration ("for twelve months", "for many years")
         rest = " ".join(w for w in words if w not in _FOR_SCOPE and w not in _FOR_TIME and w not in _FOR_QUANT)
-        if any(not _present(x, have) for x in _content_stems(rest)):
+        if _unbacked_stems(rest, have):
             out.append(m.group(0).strip())
     for m in _TO_VERB.finditer(text):
         if _OFFER_BEFORE.search(text, max(0, m.start() - 40), m.start()):
             continue
-        clause = re.split(r"(?i),|\band\b", m.group("c"), maxsplit=1)[0]
-        if any(not _present(x, sc) for x in _content_stems(clause)):
+        # T-327: the whole clause (bounded by the 60-char window in _TO_VERB), not only the part before the first comma or "and"
+        if _unbacked_stems(m.group("c"), sc):
             out.append(m.group(0).strip())
     return out
 
