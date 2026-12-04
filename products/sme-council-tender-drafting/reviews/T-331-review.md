@@ -183,3 +183,60 @@ Add the five E-32/RUV leak rows above to the flag test, plus `drivers collect we
 
 ### Follow-ups (not blocking)
 - `vans service weekly` passes on the branch (main flagged it). It is unrealistic wording and goes through the generic/adverb path, not C4.
+
+## Re-check 3 (head `1c643458`, round 4 diff vs `bdf278b0`; rows compared with main `fb7818b1`, `083ba0c5` and merge-base `97d9a1e5`)
+
+**Verdict: CHANGES** (C4 as written is closed; the same false-negative class remains through the singular `staff/team/crew/people` arm, which is a branch regression against main. One-line fix below.)
+
+### Evidence
+- Diff since `bdf278b0`: `claimcheck.py` 2168-2173 (split into `_FOR_BARE_VERB_RARE` / `_FOR_BARE_VERB_NOUN`, `_FOR_AGENT_PL`) and 2225-2230 (subject test). No new regex: set lookups and `endswith` only. Probe timings 0.0-0.5 ms per row.
+- `tests/test_tender_claimcheck_t331.py t330.py t326.py -n 4`: **180 passed, 2 xfailed** (9.3 s).
+- `eval/t326_measure.py` (from product root, `PYTHONPATH=app/backend`): supported 1288, newly flagged 8, `qa-honest 0 qa-unsupported 1 not-in-qa-sample 7`. qa-honest still **0/168**.
+- Probe script ran the same rows against four extracted trees (main tip, `083ba0c5`, `bdf278b0`, head); main tip and `083ba0c5` agree on every row.
+
+### (1) C4 rows: closed
+| Row (RUV evidence unless marked E32) | main | bdf278b0 | head |
+|---|---|---|---|
+| for resale and sales review monthly. | flag | pass | **flag** |
+| payroll and sales review monthly. [E-32] | flag | pass | **flag** |
+| payroll and accounts review monthly. [E-32] | flag | pass | **flag** |
+| payroll and systems audit quarterly. [E-32] | flag | pass | **flag** |
+| for resale and contracts review monthly. / accounts audit quarterly. | flag | pass | **flag** |
+| for resale and works report / operations review / payments audit / facilities visit / materials return (adverb) | flag | pass | **flag** |
+| payroll and benefits review annually / expenses audit monthly / wages review monthly [E-32] | flag | pass | **flag** |
+| payroll, sales review monthly and TUPE administration. [E-32] (mid-list) | pass | pass | **flag** (better than main) |
+| payroll, insurance and records audit annually. [E-32] | pass | pass | **flag** (better than main) |
+| for resale, repair and assets audit quarterly. | pass | pass | **flag** (better than main) |
+| for resale, sales review monthly, and repair. (Oxford comma) | pass | pass | **flag** |
+| for resale and Sales Review monthly. (title case) | flag | pass | **flag** |
+| for resale and vehicles clean weekly. / premises clean daily. | flag | pass | **flag** |
+| payroll and timesheets audit / returns audit monthly. [E-32] | flag | pass | **flag** |
+
+### (2) C1-C3 not reopened
+`emergency fleet cover and repair` flag, `VIP cover and repair [E-1] as needed` flag, `site management` (E32) flag, `VIP checks` flag, `pension review annually` / `fleet audit monthly` / `van hire weekly` flag; `reuse and repair` and `right-to-work checks` pass. All as in Re-check 2.
+
+### (3) Honest agent-plural rows still pass
+drivers collect, cleaners review, supervisors audit, inspectors visit, specialists report, officers patrol nightly, operatives clean daily, teams train quarterly, crews return weekly, managers meet monthly, auditors audit annually, volunteers collect weekly, `, and we audit quarterly`, `and they report monthly`, `crews collect weekly` (CL), `reuse schemes run weekly`, `, or we hire locally` (CL): all **pass** on head (main flagged most as false positives).
+
+### C5 (blocking): singular collective nouns before a noun-verb are read as subjects
+`app/tender/claimcheck.py:2227` (`subj in ("staff", "team", "crew", "people")`) applies to `_FOR_BARE_VERB_NOUN` as well as the rare verbs. `team brief`, `staff review`, `crew brief`, `team meet(ing)` are everyday UK compound nouns, so invented items pass where main flagged them:
+
+| Row | main | head |
+|---|---|---|
+| for resale and team brief weekly. | flag | **pass (leak)** |
+| responsible for payroll and team brief weekly. [E-32] | flag | **pass (leak)** |
+| responsible for payroll and staff review annually. [E-32] | flag | **pass (leak)** |
+| for resale and crew brief daily. | flag | **pass (leak)** |
+| for resale and team meet weekly. | flag | **pass (leak)** |
+| responsible for payroll and people review quarterly. [E-32] | flag | **pass (leak)** |
+| for resale and staff train weekly. | flag | pass |
+
+This came in with round 3 from the condition I wrote in Re-check 1, and I missed it in Re-check 2. It is the same issue as C4 (a noun modifier read as a clause subject), just singular rather than plural.
+
+**Fix:** for `_FOR_BARE_VERB_NOUN`, accept only `_FOR_PRON` or an agent plural (`-ers/-ors/-ists`, `_FOR_AGENT_PL`). Keep `staff/team/crew/people` for `_FOR_BARE_VERB_RARE` only (`so staff attend`, `crew collect`). No current test uses staff/team/crew/people plus a noun-verb as an honest clause (grep of `tests/`), so the existing rows stay green. Add `team brief weekly`, `staff review annually` (E32) and `crew brief daily` to the must-flag test.
+
+### Follow-ups (not blocking)
+- The `-ers/-ors/-ists` agent test also matches non-agent plurals: `orders review monthly`, `ledgers review monthly`, `registers audit quarterly`, `transfers audit monthly`, `rosters review weekly`, `checklists review monthly` (E32), and `floors/corridors/filters/containers clean daily|weekly` (RUV) all pass on head, while main flags them. The wording is less natural than C4/C5 (and `suppliers audit annually` is truly ambiguous). A small stop-set (`orders ledgers registers transfers rosters checklists floors corridors filters containers papers letters numbers meters counters doors`) would close the likeliest cases.
+- Rare verbs with a non-agent plural still pass: `goods deliver weekly`, `parcels deliver daily`, `sales collect weekly`, `sites inspect monthly`, `premises inspect weekly`. This is unnatural wording and the design accepted in Re-check 2.
+- `orders review monthly` in the middle of a list (`payroll, orders review monthly and insurance`) passes on main too. Pre-existing.
+- `vans service weekly` (from Re-check 2) is unchanged.
