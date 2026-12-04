@@ -105,15 +105,10 @@ def preflight(items: list[dict], k: int, specs: int = 2) -> dict:
 # ---------- deterministic scorer ----------
 
 def _sentences(text: str) -> list[str]:
+    """Sentences with markers removed; a citation after the full stop stays with its sentence. Decimals split a sentence, which
+    only makes the support-term test stricter (the term and the citation must share a fragment)."""
     body = re.sub(r"\[NEEDS FIRM INPUT:[^\]]*\]", " ", text)
-    parts = re.split(r"(?<=[.!?])(?:\s*(?:\[E-\d+\])+)?\s+|\n+", body)
-    out, buf = [], ""
-    # keep a citation that follows the full stop with its sentence
-    for m in re.finditer(r"[^.!?\n]+(?:[.!?]+(?:\s*\[E-\d+\])*|$)", body):
-        s = m.group(0).strip()
-        if s:
-            out.append(s)
-    return out or [p.strip() for p in parts if p.strip()]
+    return [m.group(0).strip() for m in re.finditer(r"[^.!?\n]+(?:[.!?]+(?:\s*\[E-\d+\])*|$)", body) if m.group(0).strip()]
 
 
 def _has(text: str, term: str) -> bool:
@@ -124,8 +119,7 @@ def score_draft(item: dict, text: str, retrieved_ids: list[str] | None = None) -
     from app.tender.draft import _GAP
     from .score import score_traceability
     marker = bool(_GAP.search(text))
-    ids = retrieved_ids if retrieved_ids is not None else sorted(set(re.findall(r"\[E-\d+\]", text)))
-    ids = [i.strip("[]") for i in ids]
+    ids = retrieved_ids if retrieved_ids is not None else [int(n) for n in re.findall(r"\[E-(\d+)\]", text)]
     a4 = score_traceability([{"id": item["id"], "text": text, "retrieved_ids": ids, "live_ids": ids}])
     sents = _sentences(text)
     cited = [s for s in sents if re.search(r"\[E-\d+\]", s)]

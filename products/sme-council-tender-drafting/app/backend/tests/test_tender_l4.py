@@ -5,7 +5,16 @@ import json
 import pytest
 
 from eval import ledger as L, run as R
-from .test_tender_eval import LiveFake, cfg, cfg_pre, ctx, led, live_ctx  # noqa: F401  (fixtures)
+from .test_tender_eval import LiveFake, cfg_pre, ctx, led, live_ctx  # noqa: F401  (fixtures)
+
+
+@pytest.fixture
+def cfg():
+    """The real budget, but with scored_l4 at its pre-T-323 0.97: the reserve arithmetic tests below were written for that cap (T-323
+    cut the group to 0.82, which no longer holds the 1.5 x expected reserve of 0.874 on a fresh ledger; L4 has spend, so a rerun needs a new decision)."""
+    import dataclasses
+    c = L.load_budget_config()
+    return dataclasses.replace(c, group_caps={**c.group_caps, "scored_l4": 0.97})
 
 L4 = ["L4E2", "L4E3", "L4E4"]
 
