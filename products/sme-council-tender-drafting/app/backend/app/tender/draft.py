@@ -243,7 +243,29 @@ DRAFT_V35_SYSTEM = DRAFT_V2_SYSTEM.replace(
     _V2_TAIL, _V33_RULES[:_V33_RULES.index("5. The sub-parts")] + _V35_RULE5 + _V34_R6 + "7. Stay within the word limit if one is given.")
 DRAFT_SPEC_V35 = TaskSpec("draft", "v3.5", DRAFT_V35_SYSTEM, DraftOutput, 4000, "low")
 
-DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33, "v3.4": DRAFT_SPEC_V34, "v3.5": DRAFT_SPEC_V35}
+# draft:v4 (T-323 slice 1): a RESTRUCTURE of v2, INACTIVE (DRAFT_SPEC stays v2; v1-v3.5 texts and SHAs untouched). v2's rules 1-4 are kept
+# verbatim and nothing is appended to them as a new rule: a short mandatory self-check procedure is put at the end, just before the JSON
+# instruction, so the model works through sub-parts, scope words and figures as the last thing it does. Examples are generic and invented.
+_V2_JSON = "Return JSON: answer, gaps (the markers you wrote), used_ids (the E numbers you cited)."
+assert DRAFT_V2_SYSTEM.count(_V2_JSON) == 1
+_V4_SELFCHECK = (
+    "Before you return the JSON, run this check on your draft and fix the draft until every step holds.\n"
+    "(a) Sub-parts. List the named sub-parts of the question (each thing, figure, period, role or document it names; \"Describe "
+    "your X\" is one sub-part). Each sub-part must have at least one cited sentence (and, if the passages cover it only partly, exactly "
+    "one [NEEDS FIRM INPUT: ...] marker), or exactly one [NEEDS FIRM INPUT: ...] marker "
+    "if the passages do not cover it at all. A sub-part must never be silently dropped, and one sub-part never gets two markers.\n"
+    "(b) Wording. For each sentence, find the words in its cited passage that say it. Copy the scope words exactly as the passage "
+    "has them (who, what, where, how often, which period) and never narrow, widen or paraphrase a scope noun (a passage about "
+    "\"any visiting surveyor\" is not \"surveyors\", \"one yard\" is not \"our yards\"). Delete any purpose, reason, mechanism or "
+    "benefit that the passage does not state.\n"
+    "(c) Figures. For each figure the question asks for, compare it with the passage's figure. If the passage's figure is smaller, "
+    "partial, older or of a different scope or period than the question asks for, state the passage's figure with its citation AND "
+    "add a [NEEDS FIRM INPUT: ...] marker on its own line naming the gap; do not let the cited figure stand in for the one asked.\n\n"
+)
+DRAFT_V4_SYSTEM = DRAFT_V2_SYSTEM.replace(_V2_JSON, _V4_SELFCHECK + _V2_JSON)
+DRAFT_SPEC_V4 = TaskSpec("draft", "v4", DRAFT_V4_SYSTEM, DraftOutput, 4000, "low")
+
+DRAFT_SPECS = {"v1": DRAFT_SPEC_V1, "v2": DRAFT_SPEC_V2, "v3": DRAFT_SPEC_V3, "v3.1": DRAFT_SPEC_V31, "v3.2": DRAFT_SPEC_V32, "v3.3": DRAFT_SPEC_V33, "v3.4": DRAFT_SPEC_V34, "v3.5": DRAFT_SPEC_V35, "v4": DRAFT_SPEC_V4}
 
 
 def draft_spec_sha256(version: str) -> str:
