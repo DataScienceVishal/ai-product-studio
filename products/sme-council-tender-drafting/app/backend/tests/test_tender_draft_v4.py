@@ -112,7 +112,7 @@ def test_score_tag_reads_rows_per_repeat(tmp_path, monkeypatch):
 # ---------- budget, preflight, refusals ----------
 def test_budget_has_tuning_v4_and_total_is_6():
     cfg = L.load_budget_config()
-    assert cfg.group_caps["tuning_v4"] == 0.15 and cfg.group_caps["scored_l4"] == 0.82 and cfg.group_of("T9") == "tuning_v4"
+    assert cfg.group_caps["tuning_v4"] == 0.30 and cfg.group_caps["scored_l4"] == 0.67 and cfg.group_of("T9") == "tuning_v4"
     assert round(sum(cfg.group_caps.values()), 9) == 6.0 == cfg.total_cap
     assert "tuning_v4" not in cfg.closed_groups and "T9" not in R.PHASES and "T9" not in R.LIVE_PHASES
     assert "T-323" in json.loads(L.DEFAULT_CONFIG.read_text())["notes"]
@@ -120,7 +120,7 @@ def test_budget_has_tuning_v4_and_total_is_6():
 
 def test_configure_points_at_t9_t323_and_the_budget_cap():
     T4.configure()
-    assert (T2.PHASE, T2.OUT.name, T2.TASK_CAP_USD, T2.TaskCapLedger.task_cap) == ("T9", "t323", 0.15, 0.15)
+    assert (T2.PHASE, T2.OUT.name, T2.TASK_CAP_USD, T2.TaskCapLedger.task_cap) == ("T9", "t323", 0.30, 0.30)
 
 
 def _items_file(tmp_path, items=None):
@@ -132,7 +132,8 @@ def _items_file(tmp_path, items=None):
 def test_preflight_prints_cost_without_calling(tmp_path, capsys):
     assert T4.main(["preflight", "--items", str(_items_file(tmp_path)), "--k", "3"]) == 0
     out = json.loads(capsys.readouterr().out)
-    assert out["calls"] == 12 and out["cap_usd"] == 0.15 and 0 < out["expected_total_usd"] < out["worst_total_usd"]
+    assert out["calls"] == 12 and out["cap_usd"] == 0.30 and 0 < out["expected_total_usd"] < out["worst_total_usd"]
+    assert out["expected_total_usd"] == round(12 * T4.MEASURED_USD_PER_CALL, 4)
 
 
 def test_run_refuses_without_live(tmp_path, capsys):
@@ -143,7 +144,8 @@ def test_run_refuses_without_live(tmp_path, capsys):
 def test_run_refuses_without_items_or_with_a_bad_file(tmp_path, capsys):
     assert T4.main(["run", "--live", "--tag", "t", "--spec", "v4"]) == 2
     assert T4.main(["run", "--live", "--items", str(tmp_path / "nope.json"), "--tag", "t", "--spec", "v4"]) == 3
-    assert T4.main(["run", "--live", "--items", str(_items_file(tmp_path, [{**ITEM, "id": "TR07"}])), "--tag", "t", "--spec", "v4"]) == 3
+    for bad in ("TR07", "tr07", "S01:q1", "S01_q1", "s05_q2", "S09_x"):
+        assert T4.main(["run", "--live", "--items", str(_items_file(tmp_path, [{**ITEM, "id": bad}])), "--tag", "t", "--spec", "v4"]) == 3, bad
     assert not (T4.OUT / "t").exists()
 
 
@@ -153,3 +155,67 @@ def test_load_items_validation(tmp_path):
     with pytest.raises(ValueError):
         T4.load_items(_items_file(tmp_path, [{**ITEM, "subparts": [{"name": "a", "answerable": True, "support_terms": []}]}]))
     assert len(T4.load_items(_items_file(tmp_path))) == 2
+
+
+# ---------- re-work 1 (review C1, C2, S1-S7) ----------
+def test_v4_example_phrases_are_not_in_demo_data_or_library():
+    import re
+    root = ROOT
+    example = dr._V4_SELFCHECK.split("(a passage about", 1)[1].split(")", 1)[0]       # the worked scope example only
+    quoted = re.findall(r'"([^"]+)"', example)
+    assert quoted, "the self-check should still carry its worked example"
+    corpus = "\n".join(f.read_text(encoding="utf-8", errors="ignore").lower() for d in ("demo-data",) for f in (root / d).rglob("*") if f.is_file())
+    corpus += (root / "eval" / "replay_data" / "library_passages.json").read_text(encoding="utf-8").lower()
+    corpus += "\n".join(f.read_text(encoding="utf-8", errors="ignore").lower() for f in (root / "reviews").rglob("*") if f.is_file())
+    for q in quoted:
+        assert q.lower() not in corpus, q
+
+
+def test_ds14_is_excluded_from_the_verdict_and_reported_separately(tmp_path, monkeypatch):
+    assert T4.EXCLUDE_FROM_VERDICT == {"DS14"}
+    monkeypatch.setattr(T4, "OUT", tmp_path)
+    (tmp_path / "tg").mkdir()
+    rows = [{"item": f"draft:{i}:p0", "result": {"text": "Audit done [E-1]. [NEEDS FIRM INPUT: certificate] any subcontractor", "retrieved_ids": [1]}}
+            for i in ("X1", "DS14")]
+    (tmp_path / "tg" / "T9.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    r = T4.score_tag("tg", [ITEM, {**ITEM, "id": "DS14"}])
+    assert r["all"]["drafts"] == 1 and r["excluded_items"]["DS14"]["drafts"] == 1 and r["excluded_from_verdict"] == ["DS14"]
+    assert T4.score_tag("tg", [ITEM, {**ITEM, "id": "DS14"}], exclude=set())["all"]["drafts"] == 2
+
+
+def test_score_tag_counts_unknown_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(T4, "OUT", tmp_path)
+    (tmp_path / "tg").mkdir()
+    (tmp_path / "tg" / "T9.jsonl").write_text(json.dumps({"item": "draft:ZZ:p0", "result": {"text": "x"}}))
+    assert T4.score_tag("tg", [ITEM])["unknown_rows"] == 1
+
+
+def test_scorer_accepts_multi_id_citations_and_decimals():
+    s = T4.score_draft(ITEM, "We audit any subcontractor yearly [E-1, E-2].", [1, 2])
+    assert s["subparts_covered"] == 1 and s["uncited"] == 0 and not s["scope_draft_violation"]
+    s = T4.score_draft(ITEM, "Audit pass rate 99.5% for any subcontractor [E-1].", [1])
+    assert s["subparts_covered"] == 1 and not s["scope_draft_violation"]
+
+
+def test_scorer_ignores_marker_text_for_hits_and_scope():
+    s = T4.score_draft(ITEM, "We inspect sites [E-1]. [NEEDS FIRM INPUT: confirm whether every site is covered]", [1])
+    assert s["must_not_claim_hits"] == []
+    s = T4.score_draft(ITEM, "We inspect contractors [E-1]. [NEEDS FIRM INPUT: any subcontractor list]", [1])
+    assert s["scope_draft_violation"] and s["scope_dropped"] == 1
+
+
+def test_non_answerable_subparts_need_one_marker_each():
+    item = {**ITEM, "subparts": [{"name": "a", "answerable": False}, {"name": "b", "answerable": False}], "scope_terms": []}
+    assert T4.score_draft(item, "x [E-1]. [NEEDS FIRM INPUT: a]", [1])["subparts_covered"] == 1
+    assert T4.score_draft(item, "x [E-1]. [NEEDS FIRM INPUT: a] [NEEDS FIRM INPUT: b]", [1])["subparts_covered"] == 2
+    assert T4.score_draft(item, "x [E-1].", [1])["subparts_covered"] == 0
+
+
+def test_run_refuses_exit_4_when_expected_cost_exceeds_the_free_cap(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(T4, "MEASURED_USD_PER_CALL", 10.0)
+    assert T4.main(["run", "--live", "--items", str(_items_file(tmp_path)), "--tag", "t", "--spec", "v4", "--k", "2"]) == 4
+    assert "exceeds" in capsys.readouterr().err and not (T4.OUT / "t").exists()
+
+
+def test_planned_experiment_fits_the_cap():
+    assert 72 * T4.MEASURED_USD_PER_CALL < T4.task_cap()

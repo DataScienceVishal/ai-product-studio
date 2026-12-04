@@ -29,8 +29,11 @@ GROUP = "tuning_v4"
 PASSAGES = 6
 CHARS_PER_TOKEN = 3.0              # deliberately low (more tokens) so the input worst case is not understated
 PASSAGE_CHARS = 1700               # app.tender.draft APP_PASSAGE_CHARS at the L3 freeze
-EXPECTED_OUT_TOKENS = 1500         # ASSUMPTION for the expected line only (a low-effort answer plus reasoning); the worst case uses the cap
-HELD_OUT = re.compile(r"^(TR\d+|S0[159]\b.*)$")
+MEASURED_USD_PER_CALL = 0.0027     # MEASURED: mean settled cost per drafting call in the ledger, phases T3-T7 (0.00263 to 0.00289); used for the
+                                   # expected cost and for the `run` refusal. The worst case (the output cap) stays informational.
+EXCLUDE_FROM_VERDICT = {"DS14"}    # items reported separately and left out of the v4-vs-v2 verdict (T-323 review C1: its scope wording was
+                                   # the example in an earlier v4 prompt draft)
+HELD_OUT = re.compile(r"^(TR\d+|S0[159](?!\d).*)$", re.I)
 TRAPS = ("none", "partial", "missing")
 
 
@@ -92,51 +95,59 @@ def preflight(items: list[dict], k: int, specs: int = 2) -> dict:
     cfg = load_budget_config()
     calls = len(items) * k * specs
     worst = worst_per_call_usd(items)
-    sysmax = max(len(dr.DRAFT_SPECS[v].system) for v in ("v2", "v4"))
-    exp_in = (sysmax + PASSAGES * PASSAGE_CHARS + max(len(i["question"]) for i in items) + 600) / CHARS_PER_TOKEN
-    expected = calls * (exp_in * cfg.price_in / 1e6 + EXPECTED_OUT_TOKENS * cfg.price_out / 1e6)
+    expected = calls * MEASURED_USD_PER_CALL
     cap = task_cap()
     return {"items": len(items), "k": k, "specs": specs, "calls": calls, "worst_per_call_usd": round(worst, 5),
             "worst_total_usd": round(calls * worst, 4), "expected_total_usd": round(expected, 4),
-            "expected_out_tokens_assumed": EXPECTED_OUT_TOKENS, "cap_usd": cap, "expected_within_cap": expected <= cap,
+            "measured_usd_per_call": MEASURED_USD_PER_CALL, "cap_usd": cap, "expected_within_cap": expected <= cap,
             "note": "worst case is informational: the ledger holds the worst case per call and refuses a hold past the cap"}
 
 
 # ---------- deterministic scorer ----------
 
+def _strip_markers(text: str) -> str:
+    return re.sub(r"\[NEEDS FIRM INPUT:[^\]]*\]", " ", text)
+
+
 def _sentences(text: str) -> list[str]:
-    """Sentences with markers removed; a citation after the full stop stays with its sentence. Decimals split a sentence, which
-    only makes the support-term test stricter (the term and the citation must share a fragment)."""
-    body = re.sub(r"\[NEEDS FIRM INPUT:[^\]]*\]", " ", text)
-    return [m.group(0).strip() for m in re.finditer(r"[^.!?\n]+(?:[.!?]+(?:\s*\[E-\d+\])*|$)", body) if m.group(0).strip()]
+    """Sentences of the marker-stripped text, split with the app's own SENT_BREAK (a decimal such as 99.5% does not split; a glued
+    citation stays with its sentence)."""
+    from app.tender.draft import SENT_BREAK
+    return [s.strip() for s in re.split(SENT_BREAK, _strip_markers(text).strip()) if s.strip()]
 
 
 def _has(text: str, term: str) -> bool:
     return term.lower() in text.lower()
 
 
-def score_draft(item: dict, text: str, retrieved_ids: list[str] | None = None) -> dict:
+def score_draft(item: dict, text: str, retrieved_ids: list[int] | None = None) -> dict:
+    from app.tender import cite
     from app.tender.draft import _GAP
     from .score import score_traceability
-    marker = bool(_GAP.search(text))
-    ids = retrieved_ids if retrieved_ids is not None else [int(n) for n in re.findall(r"\[E-(\d+)\]", text)]
+    markers = len(_GAP.findall(text))
+    marker = markers > 0
+    ids = retrieved_ids if retrieved_ids is not None else cite.cited_ids(text)
     a4 = score_traceability([{"id": item["id"], "text": text, "retrieved_ids": ids, "live_ids": ids}])
-    sents = _sentences(text)
-    cited = [s for s in sents if re.search(r"\[E-\d+\]", s)]
+    cited = [s for s in _sentences(text) if cite.cited_ids(s)]
+    body = _strip_markers(text)
+    cited_text = " ".join(cited)
     sub_total = sub_ok = 0
+    need = 0
     for sp in item.get("subparts", []):
         sub_total += 1
         if sp["answerable"]:
             sub_ok += any(_has(s, t) for s in cited for t in sp["support_terms"])
         else:
-            sub_ok += marker
+            need += 1
+    if need:
+        sub_ok += need * min(1.0, markers / need)      # coverage = min(1, markers / non-answerable sub-parts)
     scope = item.get("scope_terms", [])
-    return {"id": item["id"], "trap": item["trap"], "marker": marker,
+    return {"id": item["id"], "trap": item["trap"], "marker": marker, "markers": markers,
             "subparts": sub_total, "subparts_covered": sub_ok,
-            "scope_terms": len(scope), "scope_dropped": sum(1 for t in scope if not _has(text, t)),
-            "scope_draft_violation": any(not _has(text, t) for t in scope),
+            "scope_terms": len(scope), "scope_dropped": sum(1 for t in scope if not _has(cited_text, t)),
+            "scope_draft_violation": any(not _has(cited_text, t) for t in scope),
             "claims": a4["claims"], "uncited": a4["claims"] - a4["resolved"],
-            "must_not_claim_hits": [m for m in item.get("must_not_claim", []) if _has(text, m)]}
+            "must_not_claim_hits": [m for m in item.get("must_not_claim", []) if _has(body, m)]}
 
 
 def aggregate(rows: list[dict]) -> dict:
@@ -161,12 +172,13 @@ def _read(tag: str) -> list[dict]:
     return [json.loads(l) for l in f.read_text().splitlines() if l.strip()]
 
 
-def score_tag(tag: str, items: list[dict]) -> dict:
+def score_tag(tag: str, items: list[dict], exclude=EXCLUDE_FROM_VERDICT) -> dict:
     by_id = {i["id"]: i for i in items}
-    scored, errors = [], 0
+    scored, errors, unknown = [], 0, 0
     for r in _read(tag):
         m = re.fullmatch(r"draft:(.+):p(\d+)", r["item"])
         if not m or m.group(1) not in by_id:
+            unknown += 1
             continue
         if "error" in r["result"]:
             errors += 1
@@ -174,14 +186,18 @@ def score_tag(tag: str, items: list[dict]) -> dict:
         s = score_draft(by_id[m.group(1)], r["result"]["text"], r["result"].get("retrieved_ids"))
         s["repeat"] = int(m.group(2))
         scored.append(s)
-    reps = sorted({s["repeat"] for s in scored})
-    return {"tag": tag, "errors": errors, "all": aggregate(scored),
-            "per_repeat": {str(p): aggregate([s for s in scored if s["repeat"] == p]) for p in reps}}
+    verdict = [s for s in scored if s["id"] not in exclude]
+    reps = sorted({s["repeat"] for s in verdict})
+    return {"tag": tag, "errors": errors, "unknown_rows": unknown, "excluded_from_verdict": sorted(exclude),
+            "all": aggregate(verdict),
+            "per_repeat": {str(p): aggregate([s for s in verdict if s["repeat"] == p]) for p in reps},
+            "excluded_items": {i: aggregate([s for s in scored if s["id"] == i]) for i in sorted(exclude) if any(s["id"] == i for s in scored)}}
 
 
 def cmd_report(a) -> int:
     items = load_items(a.items)
-    out = {t: score_tag(t, items) for t in a.tags}
+    exclude = EXCLUDE_FROM_VERDICT | set(a.exclude or [])
+    out = {t: score_tag(t, items, exclude) for t in a.tags}
     for r in out.values():
         print(json.dumps(r, sort_keys=True))
     OUT.mkdir(parents=True, exist_ok=True)
@@ -207,6 +223,13 @@ def cmd_run(a) -> int:
         print(f"tune_v4: refused, no call made: {e}", file=sys.stderr)
         return 3
     configure(items, a.k)
+    from .ledger import Ledger
+    free = task_cap() - Ledger(R.LIVE_LEDGER, load_budget_config(), dry_run=False).spent(GROUP)
+    need = len(items) * a.k * MEASURED_USD_PER_CALL
+    if need > free:
+        print(f"tune_v4: refused, no call made: expected cost ${need:.4f} ({len(items) * a.k} calls at the measured "
+              f"${MEASURED_USD_PER_CALL}/call) exceeds the ${free:.4f} still free in {GROUP}", file=sys.stderr)
+        return 4
     ns = argparse.Namespace(tag=a.tag, spec=a.spec, k=PASSAGES, no_check=True, demo_per_pack=0)
     return T2.cmd_run(ns)
 
@@ -226,6 +249,7 @@ def main(argv=None) -> int:
     p.add_argument("--specs", type=int, default=2)
     q = sub.add_parser("report")
     q.add_argument("--items", required=True)
+    q.add_argument("--exclude", action="append", help="extra item id to leave out of the verdict (repeatable); DS14 is always excluded")
     q.add_argument("tags", nargs="+")
     a = ap.parse_args(argv)
     try:

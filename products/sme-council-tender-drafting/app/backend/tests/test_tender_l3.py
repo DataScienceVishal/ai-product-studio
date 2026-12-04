@@ -126,7 +126,7 @@ def test_l3_worst_cases_fit_their_groups_from_the_real_ledger():
     for g, cap in cfg.group_caps.items():
         assert ledger.spent(g) <= cap + 1e-9, g                                   # no group is over its cap
     assert ledger.spent() <= cfg.total_cap + 1e-9                                 # L3R1/L3R2 and T4 have run; nothing worst-case is pending
-    assert cfg.group_caps["recording_l3"] == 0.21 and cfg.group_caps["scored_l4"] == 0.82 and cfg.group_caps["tuning_v3"] == 0.44 and cfg.group_caps["tuning_v32"] == 0.23
+    assert cfg.group_caps["recording_l3"] == 0.21 and cfg.group_caps["scored_l4"] == 0.67 and cfg.group_caps["tuning_v3"] == 0.44 and cfg.group_caps["tuning_v32"] == 0.23
     assert cfg.group_caps["scored_l3"] == 0.59 and cfg.group_of("T7") == "tuning_v35" and cfg.group_of("T6") == "tuning_v34" and cfg.group_of("T4") == "tuning_v3" and cfg.group_of("T5") == "tuning_v32"
     assert abs(sum(cfg.group_caps.values()) - cfg.total_cap) < 1e-9
 
