@@ -2092,7 +2092,7 @@ def added_purpose_missing(span: str, evidence: str, level: int = 3) -> list[str]
 # ---- T-326: purpose phrases the T-239/T-241 cue lists miss (rule 3b, after added_purpose_missing; only ever downgrades). ----
 # (a) a clause-final `for <1-7 words>` (T-327: was 1-3; also `for the purpose(s) of <tail>`) whose first word is no determiner, when a stem of it is in no cited passage ("... for operational cover");
 # (b) `to review|record|track|oversee|check|assess|report ...` whose clause stems are not in the quote's own row or sentence (not the whole passage).
-_FOR_TAIL = re.compile(r"(?i)\bfor\s+(?:the\s+purposes?\s+of\s+)?(?!(?:the|a|an|each|every|all|any|our|your|their|its|this|that|these|those|example|instance|"
+_FOR_TAIL = re.compile(r"(?i)\bfor\s+(?:the\s+purposes?\s+of\s+(?:(?:the|a|an|our|your|their|its|this|that|these|those|each|every|all|any)\s+)*)?(?!(?:the|a|an|each|every|all|any|our|your|their|its|this|that|these|those|example|instance|"
                        r"which|whom|who|us|you|them|it|both|more|one|two|three|four|five|six|seven|eight|nine|ten|\d)\b)(?P<c>[a-z][\w-]*(?:\s+[a-z][\w-]*){0,6})\s*(?=[.;:!?,]|$|\[)")
 _TO_VERB = re.compile(r"(?i)\bto\s+(?:review|record|track|oversee|check|assess|report|log|audit|measure|inspect|monitor)\b(?P<c>[^.;:!?\n]{0,60})")
 # a `for` tail that is a duration, not a purpose: a time unit alone or after a quantifier; these words are also dropped before the stem test
@@ -2115,21 +2115,35 @@ _PPM_WORD = re.compile(r"[^\W_]+(?:[-'.,][^\W_]+)*")
 
 
 _COMPOUND_MODIFIER_HEAD = frozenset("wide based led related specific level".split())
+# T-330: gradable or positional modifier parts of a compound that need no backing ("short-notice", "low-cost", "multi-site")
+_COMPOUND_FREE_MODIFIER = frozenset("short low high long full part fast quick round same next all multi cross pre post non self".split())
+# T-330: a leading subordinator after `for` is no purpose noun ("for if staff are absent", "for whenever ..."); the words after it are tested
+_FOR_SUBORD = frozenset("when whenever if where once after before until while unless".split())
+# T-330: `for X, Y and Z` / `for X, Y or Z`: the items after the first (each up to 2 words, so a short verb clause after "and" is mostly not mistaken for an item), to the end of the sentence
+_FOR_LIST = re.compile(r"(?i)(?P<r>(?:\s*,\s*[a-z][\w-]*(?:\s+[a-z][\w-]*){0,1})*\s*,?\s*\b(?:and|or)\s+[a-z][\w-]*(?:\s+[a-z][\w-]*){0,1})\s*(?=[.;:!?]|$|\[)")
+_FOR_LIST_SPLIT = re.compile(r"(?i)\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+")
+_FOR_DET = frozenset("the a an each every all any our your their its this that these those which whom who us you them it both".split())
 
 
 def _unbacked_stems(text: str, have: set[str]) -> bool:
-    """True when a content word of `text` is not backed by `have`. A hyphenated compound is backed only through its head (last
-    part): "short-notice" passes when "notice" is in `have`, "cost-saving" and "site-theft" flag even when "cost" or "site" is.
-    For a suffix like -wide, -based, -led, -related, -specific, -level the head is not the content word, so an earlier part must be backed."""
+    """True when a content word of `text` is not backed by `have`. A hyphenated compound needs every part backed, except a modifier
+    part (not the last) from `_COMPOUND_FREE_MODIFIER`: "short-notice" and "low-cost" pass when "notice" / "cost" is in `have`;
+    "emergency-cover", "VIP-cover", "cost-saving" and "site-theft" flag even when the head or the modifier is. For a suffix like -wide,
+    -based, -led, -related, -specific, -level the suffix is dropped and the parts before it are tested the same way, but an
+    all-unbacked set flags and one backed part is enough."""
     for w in _PPM_WORD.findall(text):
         if "-" in w:
             raw = w.lower().split("-")
-            if raw[-1] in _COMPOUND_MODIFIER_HEAD and len(raw) > 1:
+            if len(raw) > 1 and raw[-1] in _COMPOUND_MODIFIER_HEAD:
                 parts = _content_stems(" ".join(raw[:-1]))
                 if parts and not any(_present(x, have) for x in parts):
                     return True
-            elif any(not _present(x, have) for x in _content_stems(raw[-1])):
-                return True
+                continue
+            for i, part in enumerate(raw):
+                if i < len(raw) - 1 and part in _COMPOUND_FREE_MODIFIER:
+                    continue
+                if any(not _present(x, have) for x in _content_stems(part)):
+                    return True
         elif any(not _present(x, have) for x in _content_stems(w)):
             return True
     return False
@@ -2145,18 +2159,36 @@ def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
     sc = {_stem(w) for w in match_tokens(scope)} if scope else have
     out = []
     for m in _FOR_TAIL.finditer(text):
-        words = m.group("c").lower().split()
-        for i, w in enumerate(words):
-            if i >= 1 and w in _FOR_CUT:   # a leading subordinator ("for when emergencies arise") is part of the purpose, tested
-                words = words[:i]
+        items = [m.group("c").lower().split()]
+        lm = _FOR_LIST.match(text, m.end())
+        if lm:   # T-330: `for resale, reuse and repair`: every list item is tested, not only the first
+            for it in _FOR_LIST_SPLIT.split(lm.group("r").strip(" ,")):
+                iw = it.lower().split()
+                # an item that opens with a determiner or holds a verb/subordinator is a new clause, not a list item
+                if iw and iw[0] not in _FOR_DET and not any(w in _FOR_CUT for w in iw):
+                    items.append(iw)
+        bad = False
+        for words in items:
+            for i, w in enumerate(words):
+                if i >= 1 and w in _FOR_CUT:   # a leading subordinator ("for when emergencies arise") is part of the purpose, tested
+                    words = words[:i]
+                    break
+            if words and words[0] in _FOR_SUBORD:
+                words = words[1:]   # T-330: the conjunction itself is no purpose noun; what follows it is tested
+                for i, w in enumerate(words):
+                    if w in _FOR_CUT:
+                        words = words[:i]
+                        break
+            if not words:
+                continue
+            if words[-1] in _FOR_TIME and (len(words) == 1 or words[0] in _FOR_QUANT):
+                continue   # a duration ("for twelve months", "for many years")
+            rest = " ".join(w for w in words if w not in _FOR_SCOPE and w not in _FOR_TIME and w not in _FOR_QUANT)
+            if _unbacked_stems(rest, have):
+                bad = True
                 break
-        if not words:
-            continue
-        if words[-1] in _FOR_TIME and (len(words) == 1 or words[0] in _FOR_QUANT):
-            continue   # a duration ("for twelve months", "for many years")
-        rest = " ".join(w for w in words if w not in _FOR_SCOPE and w not in _FOR_TIME and w not in _FOR_QUANT)
-        if _unbacked_stems(rest, have):
-            out.append(m.group(0).strip())
+        if bad:
+            out.append((m.group(0) + (lm.group(0) if lm else "")).strip())
     for m in _TO_VERB.finditer(text):
         if _OFFER_BEFORE.search(text, max(0, m.start() - 40), m.start()):
             continue
@@ -2427,6 +2459,8 @@ class _AbsCtx:
         self.index: dict[str, list[int]] = {}
         for i, t in enumerate(toks):
             self.index.setdefault(t, []).append(i)
+        # NOTE (T-330): the memo key (anchor, key) is valid only because near_positive / near_negator use fixed windows (10 / 8).
+        # If near_negator ever takes a window size, that size MUST become part of this key, or answers leak across sizes.
         self._near: dict[tuple[str, bool], bool] = {}
         self._row: bool | None = None
 

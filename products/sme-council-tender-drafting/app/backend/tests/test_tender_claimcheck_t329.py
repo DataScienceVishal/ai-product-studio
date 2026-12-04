@@ -243,6 +243,8 @@ def test_passive_cue_still_flags_through_the_loop():
 
 
 # ---------------------------------------------------------------- 4. passive subject lookup (same M4 shape: matches x evidence)
+# NOTE (T-330): this frozen copy of the pre-T-329 implementation is a regression oracle only; it is replaceable. Once the
+# new implementation has enough direct tests of its own, delete it together with the equivalence test that uses it.
 def old_added_purpose_missing(span, evidence, level=3):
     """`added_purpose_missing` before T-329 (passive loop rebuilt the "review" positions and rescanned windows per match)."""
     text = cc._cite.strip_cites(cc.strip_marks(span)).replace("*", "").replace("_", " ")
