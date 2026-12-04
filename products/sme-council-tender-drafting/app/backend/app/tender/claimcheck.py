@@ -27,7 +27,9 @@ import bisect
 import functools
 import hashlib
 import logging
+import multiprocessing
 import re
+import time
 import unicodedata
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -3645,6 +3647,91 @@ def blocking(claims: list[CheckedClaim]) -> bool:
     return any(not (c.verdict == "supported" or (c.verdict == "opinion" and c.decided_by == "rule")) for c in claims)
 
 
+# ---------- T-328 (T-321 review L3): a per-draft wall-clock guard that fails closed ----------
+RULES_TIME_LIMIT_S = 10.0
+RULES_TIMEOUT_REASON = "The automatic check ran out of time, so this sentence was not checked."
+RULES_CRASH_REASON = "The automatic check failed, so this sentence was not checked."
+
+
+def _rules_child(conn) -> None:
+    """Child side: run the rules on what the parent sent and send the result back. Any error ends the child non-zero."""
+    try:
+        args = conn.recv()
+        conn.send(("ok", apply_rules(*args)))
+    finally:
+        conn.close()
+
+
+def _fail_closed(draft: str, reason: str) -> list[CheckedClaim]:
+    """One `unchecked` factual claim per non-empty sentence (like rule 6); never an empty or supported result."""
+    out: list[CheckedClaim] = []
+    try:
+        for a, b in sentence_spans(draft):
+            sentence = draft[a:b]
+            if strip_marks(sentence).strip():
+                out.append(CheckedClaim(sentence, "factual", sorted(_cite.cited_ids(sentence)), "unchecked", None, reason, "rule"))
+    except Exception:  # noqa: BLE001  the sentence splitter itself must not be able to open the gate
+        out = []
+    return out or [CheckedClaim(draft, "factual", [], "unchecked", None, reason, "rule")]
+
+
+_ctx = None
+
+
+def _rules_ctx():
+    global _ctx
+    if _ctx is None:
+        ctx = multiprocessing.get_context("forkserver")
+        ctx.set_forkserver_preload([__name__])   # the server imports this module once; each call is then a fork
+        _ctx = ctx
+    return _ctx
+
+
+def apply_rules_guarded(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int], *,
+                        time_limit_s: float = RULES_TIME_LIMIT_S, _target=None, tenant_id=None) -> list[CheckedClaim]:
+    """`apply_rules` in a killable child process (a single slow `re` call cannot be interrupted in-process). The result is the
+    same as `apply_rules` when the child finishes in `time_limit_s`; a timeout, crash, non-zero exit or garbled result returns
+    every non-empty sentence as `unchecked`, so `blocking()` is True. Logs sizes and timing only, never the text."""
+    t0 = time.monotonic()
+    ctx = _rules_ctx()
+    parent, child_end = ctx.Pipe(duplex=True)
+    proc = None
+    reason = RULES_CRASH_REASON
+    try:
+        proc = ctx.Process(target=_target or _rules_child, args=(child_end,), daemon=True)
+        proc.start()
+        child_end.close()
+        parent.send((draft, model_claims, passages, outside_ids))
+        if parent.poll(time_limit_s):
+            kind, value = parent.recv()
+            if (kind == "ok" and isinstance(value, list) and value
+                    and all(isinstance(c, CheckedClaim) for c in value)) or (kind == "ok" and value == []):
+                return value
+            what = "garbled"
+        else:
+            reason, what = RULES_TIMEOUT_REASON, "timeout"
+    except Exception as e:  # noqa: BLE001  EOF (child died), unpicklable, OSError on start: all fail closed
+        what = type(e).__name__
+    finally:
+        if proc is not None:
+            if proc.is_alive():
+                proc.terminate()
+                proc.join(1.0)
+                if proc.is_alive():
+                    proc.kill()
+            proc.join(5.0)
+            if proc.exitcode is None:
+                log.error("claim-check rules child could not be reaped")
+        for c in (parent, child_end):
+            try:
+                c.close()
+            except Exception:  # noqa: BLE001
+                pass
+    log.warning("claim-check rules guard failed closed: %s tenant=%s draft_chars=%d limit_s=%.1f elapsed_s=%.2f",
+                what, tenant_id, len(draft), time_limit_s, time.monotonic() - t0)
+    return _fail_closed(draft, reason)
+
+
 # ---------- the task, the stored result and the gate's inputs ----------
 from datetime import datetime, timezone  # noqa: E402
 
@@ -3695,10 +3782,10 @@ def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, pa
     available = {n: t for n, t in passages.items() if n in cited and n not in outside}
     needs_model = bool(cited) or any(fact_triggers(draft_text, a, b) for a, b in sentence_spans(draft_text))
     if not needs_model:
-        return apply_rules(draft_text, [], available, outside), 0, 0
+        return apply_rules_guarded(draft_text, [], available, outside, tenant_id=tenant_id), 0, 0
     res = run_task(CLAIMCHECK_SPEC, check_payload(draft_text, available), tenant_id, budget, provider=provider,
                    sessions=sessions, before_call=before_call, allow_double_cap=allow_double_cap, pack_id=pack_id)
-    return apply_rules(draft_text, list(res.output.claims), available, outside), res.input_tokens, res.output_tokens
+    return apply_rules_guarded(draft_text, list(res.output.claims), available, outside, tenant_id=tenant_id), res.input_tokens, res.output_tokens
 
 
 def to_check(db: Session, tenant_id, pack_id, target) -> list[Draft]:
