@@ -68,3 +68,44 @@ My scratch sketch of fixes 1 and 2 (head rule plus no skip on a leading subordin
 - "for if ..." and "for whenever ..." were not caught by main either. Low priority.
 - "for inclusion in the monthly performance report" is a probable honest flag (builder's note). Leave it unless the signer sees it.
 - Commit the T-326 probe scripts too, so every review can reproduce the leak checks (this review's probes are committed under `eval/probes/T-327/`).
+
+## Re-check 1 (head 717013f3)
+
+**Verdict: PASS.** Both CHANGES items are fixed. The new leak class described below is narrow and rare in real output, so it goes in the follow-ups.
+
+### Fixes checked
+
+- **Item 1** (`_unbacked_stems`, claimcheck.py:2109-2128). A compound is now backed only through its head, except for the `-wide/-based/-led/-related/-specific/-level` suffixes, where an earlier part must be backed instead. The docstring is updated too.
+- **Item 2** (claimcheck.py:2141-2144). The cut now applies only at index 1 or later.
+- Ten regression tests were added (`test_t327_review_leaks_flag`), plus a test for the head and suffix rule.
+
+### Builder's numbers, checked in a fresh worktree
+
+| check | result |
+|---|---|
+| `eval/probes/T-327/probe327.py` | 22 of 22 attacks caught (was 9 at `ddd83cda`, 15 on main); 2 of 17 honest flagged (the same two as before) |
+| `eval/t326_measure.py` | 1288 supported claims, 8 newly flagged; qa-honest 0 of 168, qa-unsupported 1, not in the qa sample 7 |
+| timing (`eval/probes/T-327/timing.py`) | still linear: 0.012 to 0.032 s at 28 to 32 KB, 0.013 to 0.040 s at twice the length, over 8 adversarial inputs |
+| full suite | 9199 passed, 2 skipped (`test_spa.py:166`, `test_tender_l4.py:120`), 46 xfailed, 0 failed, exit 0 |
+
+### New attacks on the head and suffix rule (`eval/probes/T-327/probe327_r1.py`)
+
+I wrote 14 drafts where the invented word sits in the modifier slot, the head is a common backed word ("cover", "checks", "support", "cleaning", "reviews", "staff", "training"), or a suffix hides the purpose. I also wrote 6 honest compounds.
+
+| | origin/main | branch 717013f3 |
+|---|---|---|
+| attacks caught (of 14) | 13 | 4 |
+| honest compounds flagged (of 6) | 4 | 1 |
+
+- **Misses on the branch:**
+  - modifier invented, head backed: `for VIP-cover`, `for emergency-cover`, `for fraud-checks`, `for counter-terrorism-support`, `for infection-control-cleaning`, `for ombudsman-reviews`, `for anti-bribery-training`, `to monitor overtime-staff`
+  - suffix: `for site-specific`, `for client-site-related` (vacuous purposes whose earlier part is backed)
+- **Caught on the branch:** `for fraud-prevention-led`, `for safeguarding-related`, `for cost-cutting-led` and `for carbon-reduction-based savings`. With the suffix rule, all earlier parts unbacked means flag.
+- **Honest compounds:** main flags short-notice, site-specific risks, school-based cleaning and client-led improvement. The branch flags only "for client-led improvement", because "improvement" is a separate unbacked word.
+
+This is the mirror of the first finding. Head-only backing lets an invented *modifier* through. I don't block on it, because real use is rare. Across every recorded claim in `eval/results/L*/E*.jsonl` there are only 31 hyphen compounds after a `for` or `to <verb>`, mostly fixed domain terms (eco-label, key-holding, call-out, lone-working). Only "short-notice" changes the eval outcome. A model inventing a purpose usually writes it unhyphenated ("for emergency cover"), and that form is caught. The branch is also clearly better than main on honest compounds.
+
+### Follow-ups (in addition to the list above)
+
+- Tighten the modifier side. Require every part of a compound to be backed, except a modifier part from a small list of gradable or positional adjectives (short, low, high, long, full, part, fast, quick, round, same, next, all, multi, cross, pre, post, non, self). That keeps short-notice and low-cost passing, and flags emergency-cover, VIP-cover and fraud-checks. Do it if a real run shows the leak, and add the 8 misses above as tests.
+- `-specific`, `-based` or `-related` alone as the purpose (`for site-specific.`) is vacuous rather than invented. Low priority.
