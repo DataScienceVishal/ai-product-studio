@@ -149,6 +149,14 @@ def test_round2_honest_rows_stay_unflagged(span, ev):
     ("for resale and contracts review monthly.", RUV),
     ("for resale and claims review weekly.", RUV),
     ("for resale and parts audit monthly.", RUV),
+    ("for resale and payroll and team brief weekly.", RUV),
+    ("for resale and staff review annually.", RUV),
+    ("for resale and crew brief daily.", RUV),
+    ("for resale and team meet weekly.", RUV),
+    ("for resale and orders review monthly.", RUV),
+    ("for resale and registers audit weekly.", RUV),
+    ("for resale and checklists review weekly.", RUV),
+    ("for resale and floors clean daily.", RUV),
 ])
 def test_round3_noun_compound_with_verb_shaped_head_and_adverb_flags(span, ev):
     assert f(span, ev)
@@ -161,6 +169,7 @@ def test_round3_noun_compound_with_verb_shaped_head_and_adverb_flags(span, ev):
     ("for resale and reuse schemes run weekly.", RUV),
     ("for resale and drivers collect weekly.", RUV),
     ("for resale and cleaners review weekly.", RUV),
+    ("for resale and staff collect weekly.", RUV),
 ])
 def test_round3_subject_plus_verb_clause_stays_unflagged(span, ev):
     assert not f(span, ev)

@@ -2171,6 +2171,9 @@ _FOR_BARE_VERB_RARE = frozenset("collect deliver inspect attend refill restock s
 _FOR_BARE_VERB_NOUN = frozenset("audit review report visit hire clean train brief return pay patrol meet".split())
 _FOR_BARE_VERB = _FOR_BARE_VERB_RARE | _FOR_BARE_VERB_NOUN
 _FOR_AGENT_PL = frozenset("crews teams officers operatives".split())
+# -ers/-ors/-ists plurals that are things, not people: not an agent subject ("orders review monthly" is a noun phrase)
+_FOR_NON_AGENT_PL = frozenset("orders ledgers registers transfers rosters checklists floors corridors filters containers papers letters "
+                              "numbers meters counters doors lists folders".split())
 # a leading article, possessive or quantifier is stripped from a list item and the rest is tested; subject pronouns still open a clause
 _FOR_STRIP = frozenset("the a an each every all any our your their its this that these those both".split())
 _FOR_DET = frozenset("the a an each every all any our your their its this that these those which whom who us you them it both".split())
@@ -2224,9 +2227,10 @@ def _list_item(raw: list[str]) -> list[str]:
         iw = iw[:-1]   # "emergency cover daily", "reporting weekly": only the adverb goes
         subj = iw[-2] if len(iw) > 1 else ""
         if (len(iw) > 1 and iw[-1] in _FOR_BARE_VERB
-                and (subj in _FOR_PRON or subj in ("staff", "team", "crew", "people")
-                     or (iw[-1] in _FOR_BARE_VERB_RARE and subj.endswith("s") and not subj.endswith("ss"))
-                     or (iw[-1] in _FOR_BARE_VERB_NOUN
+                and (subj in _FOR_PRON
+                     or (iw[-1] in _FOR_BARE_VERB_RARE
+                         and (subj in ("staff", "team", "crew", "people") or (subj.endswith("s") and not subj.endswith("ss"))))
+                     or (iw[-1] in _FOR_BARE_VERB_NOUN and subj not in _FOR_NON_AGENT_PL
                          and (subj.endswith(("ers", "ors", "ists")) or subj in _FOR_AGENT_PL)))):
             return []   # "crews collect weekly": a short verb clause (subject + verb), the adverb was its tail; "pension review annually" stays a noun phrase
     if len(iw) > 1 and iw[-1] in _FOR_GENERIC and not acronym_it:   # `IT` is a stopword once lower-cased, so `IT support` keeps `support`

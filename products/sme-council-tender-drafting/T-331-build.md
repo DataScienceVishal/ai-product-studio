@@ -48,3 +48,10 @@ Numbers (`cd app/backend && /usr/bin/python3 -m pytest -q -n 4 -o addopts=""`, P
 - Full suite: **9424 passed, 2 skipped, 48 xfailed, 0 failed** (522 s).
 - `eval/t326_measure.py`: 1288 supported, 8 newly flagged, qa-honest **0 of 168**, qa-unsupported 1, not in sample 7; output byte-identical to main 083ba0c5 (run in a worktree of main).
 - `probe327.py` and `probe327_r1.py` (run from repo root with the backend path as argument): byte-identical to main (12/14 attacks caught, honest 1/6 flagged).
+
+## Round 5 (review C5 and stop-set)
+Code: `claimcheck.py` `_list_item`. For noun-verbs (audit review report visit hire clean train brief return pay patrol meet) the subject must be a pronoun or an agent plural (-ers/-ors/-ists, crews/teams/officers/operatives); `staff/team/crew/people` now count only before the rarely-noun verbs. New `_FOR_NON_AGENT_PL` stop-set (orders ledgers registers transfers rosters checklists floors corridors filters containers papers letters numbers meters counters doors lists folders) is never an agent subject for noun-verbs. `goods deliver weekly` is untouched (rarely-noun group).
+
+Tests: must-flag `payroll and team brief weekly`, `staff review annually`, `crew brief daily`, `team meet weekly`, `orders review monthly`, `registers audit weekly`, `checklists review weekly`, `floors clean daily`; honest `staff collect weekly` added. t331+t330+t326 files: 189 passed, 2 xfailed.
+
+Numbers: full suite **9433 passed, 2 skipped, 48 xfailed, 0 failed** (562 s, same code tree as the commit). `t326_measure`: 1288 supported, 8 newly flagged, qa-honest 0/168, byte-identical to main 083ba0c5; `probe327.py` and `probe327_r1.py` byte-identical to main.
