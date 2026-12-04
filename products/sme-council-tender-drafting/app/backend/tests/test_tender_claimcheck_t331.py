@@ -132,6 +132,32 @@ def test_round2_honest_rows_stay_unflagged(span, ev):
     assert not f(span, ev)
 
 
+@pytest.mark.parametrize("span,ev", [
+    ("responsible for payroll and pension review annually. [E-32]", E32),
+    ("responsible for payroll and payroll audit quarterly. [E-32]", E32),
+    ("responsible for payroll and pension report monthly. [E-32]", E32),
+    ("for resale and fleet audit monthly.", RUV),
+    ("for resale and site visit weekly.", RUV),
+    ("for resale and van hire weekly.", RUV),
+    ("for resale and the vehicle hire weekly.", RUV),
+    ("for resale and VIP review quarterly.", RUV),
+    ("for resale and fleet clean weekly.", RUV),
+    ("for resale and emergency call-out run nightly.", RUV),
+])
+def test_round3_noun_compound_with_verb_shaped_head_and_adverb_flags(span, ev):
+    assert f(span, ev)
+
+
+@pytest.mark.parametrize("span,ev", [
+    ("Stock is held for resale, or we hire locally. [E-1]", CLAUSE_EV),
+    ("Stock is held for resale, and we collect weekly. [E-1]", CLAUSE_EV),
+    ("Stock is held for resale and crews collect weekly. [E-1]", CLAUSE_EV),
+    ("for resale and reuse schemes run weekly.", RUV),
+])
+def test_round3_subject_plus_verb_clause_stays_unflagged(span, ev):
+    assert not f(span, ev)
+
+
 def test_round2_adverb_only_from_list_and_never_capitalised():
     assert cc._list_item(["emergency", "cover", "daily"]) == ["emergency", "cover"]
     assert cc._list_item(["export", "to", "Italy"]) == ["export", "to", "italy"]

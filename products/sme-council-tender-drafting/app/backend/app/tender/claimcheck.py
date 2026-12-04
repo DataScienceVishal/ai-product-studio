@@ -2218,8 +2218,10 @@ def _list_item(raw: list[str]) -> list[str]:
         iw, raw = iw[:cut], raw[:cut]   # "repair as needed": the purpose noun before the subordinator is tested
     if len(iw) > 1 and iw[-1] in _FOR_ADVERB and raw[-1] == iw[-1]:
         iw = iw[:-1]   # "emergency cover daily", "reporting weekly": only the adverb goes
-        if len(iw) > 1 and iw[-1] in _FOR_BARE_VERB:
-            return []   # "crews collect weekly": a short verb clause, the adverb was its tail
+        if (len(iw) > 1 and iw[-1] in _FOR_BARE_VERB
+                and (iw[-2] in _FOR_PRON or iw[-2] in ("staff", "team", "crew", "people")
+                     or (iw[-2].endswith("s") and not iw[-2].endswith("ss")))):
+            return []   # "crews collect weekly": a short verb clause (subject + verb), the adverb was its tail; "pension review annually" stays a noun phrase
     if len(iw) > 1 and iw[-1] in _FOR_GENERIC and not acronym_it:   # `IT` is a stopword once lower-cased, so `IT support` keeps `support`
         # a generic activity noun adds no purpose, but only when a backed non-scope word remains before it:
         # "right-to-work checks" passes, "site management" / "staff support" keep the noun and are tested

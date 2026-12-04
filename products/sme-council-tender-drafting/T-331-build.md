@@ -33,3 +33,8 @@ Numbers (final tree, `cd app/backend && /usr/bin/python3 -m pytest -q -n 4 -o ad
 - Full suite: **9402 passed, 2 skipped, 48 xfailed, 0 failed** (521 s).
 - `eval/t326_measure.py` (run from the product dir): 1288 supported, 8 newly flagged, qa-honest **0 of 168**, qa-unsupported 1, not in sample 7; output byte-identical to main (083ba0c5).
 - `probe327_r1.py`: 12/14 attacks caught, honest 1/6 flagged; `probe327.py`: both byte-identical to main.
+
+## Round 3 (review C3)
+Code: `claimcheck.py` `_list_item`. The `_FOR_BARE_VERB` guard now drops a piece only when the word before the bare verb looks like a subject: a pronoun in `_FOR_PRON`, `staff/team/crew/people`, or a plural ending in `s` but not `ss`. A noun compound with a verb-shaped head (`pension review annually`, `payroll audit quarterly`, `fleet audit monthly`, `site visit weekly`, `van hire weekly`) is tested as a noun phrase again and flags, as on main.
+
+Tests (`tests/test_tender_claimcheck_t331.py`): 10 C3 leak rows from the re-check flag (verified to fail without the fix, 10 failed); `, or we hire locally`, `, and we collect weekly`, `crews collect weekly`, `reuse schemes run weekly` stay unflagged. File: 82 passed, 2 xfailed.
