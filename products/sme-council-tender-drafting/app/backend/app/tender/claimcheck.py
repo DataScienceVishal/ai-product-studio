@@ -1040,6 +1040,9 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
     return True
 
 
+_COUNT_FIG_CAP = 400   # T-321: figures per claim span that the count test (and its column test) will read; more -> not backed
+
+
 def _counts_ok(span: str, quote: str, passages: str, tables: str = "") -> bool:
     """The count test of `_counts_ok_in` against the quote first, then against the cited passages (a figure and its noun in
     another sentence of the passages backs the claim, as the name and figure rules of T-230 allow)."""
@@ -1054,6 +1057,9 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
     them ("FY24/25: 12 staff. FY25/26: 14 staff." does not back "14 staff in 2024-25"). Pound figures, percentages, years,
     financial years, whole table cells and claim figures with no noun are left alone."""
     s = _norm_words(_no_phrases(strip_marks(span)))
+    claim_nums = list(_NUM.finditer(s))
+    if len(claim_nums) > _COUNT_FIG_CAP:
+        return False   # T-321: fail closed; a span with this many figures cannot be checked figure by figure in bounded time
     src = _norm_words(_no_phrases(strip_marks(source)))
     codes = [m.span() for m in _CODE.finditer(s)]
     refs = [m.span() for m in _REF_CODE.finditer(s)]   # T-293d: digits of an identifier ("CERT-DEMO-0002") are not a count
@@ -1062,8 +1068,9 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
     cuts = [0] + [m.end() for m in re.finditer(r"[;|\n]|[.!?](?=\s|$)", src)] + [len(src)]
 
     def seg_fys(pos: int) -> set[str]:
-        a = max(c for c in cuts if c <= pos)
-        b = min((c for c in cuts if c > pos), default=len(src))
+        j = bisect.bisect_right(cuts, pos)   # T-321: `cuts` is sorted; was a scan of every cut per figure
+        a = cuts[j - 1]
+        b = cuts[j] if j < len(cuts) else len(src)
         return {_fy_key(m) for m in _FY_TOKEN.finditer(src, a, b) if _fy_ok(m)}
     cand = [(_fig_key(src, m2), _near_words(src, m2, label=True), m2.start(), _signed_cell(src, m2)) for m2 in _NUM.finditer(src)
             if not any(a <= m2.start() < b for a, b in fy)]
@@ -1071,7 +1078,11 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
     skipped_ref = weak = False
     ref_texts = [s[a:b] for a, b in refs]
     src_count_nouns = {w for m2 in _NUM.finditer(src) for w in _first_stem(src, m2.end()) if w not in _STOP_STEMS}
-    for m in _NUM.finditer(s):
+    cand_by_key: dict = {}
+    verdicts: dict = {}
+    for k, (nl, nr, nc), pos0, sgn in cand:
+        cand_by_key.setdefault(k, []).append(((drop(nl), drop(nr), nc), pos0, sgn))   # T-321: stop words dropped once per source figure
+    for m in claim_nums:
         if not m.group(1) and _wrong_column(m, tables or src, quote):
             return False   # T-293d C1: a table figure of another column than the one the claim names
         if m.group(1) or m.group(3) or _is_year(s, m) or any(a <= m.start() < b for a, b in codes):
@@ -1089,15 +1100,23 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
         if not cr:
             continue
         key = _fig_key(s, m)
-        same = [(sl, sr, slc, pos) for k, (sl, sr, slc), pos, sgn in cand if k == key and not (sgn and not _claim_signed(m))]
-        if not same:
+        csg = _claim_signed(m)
+        memo_key = (key, frozenset(cr), csg)   # T-321: the verdict for a figure depends on these only, so a repeated figure is judged once
+        if memo_key not in verdicts:
+            same = [(sl, sr, slc, pos) for (sl, sr, slc), pos, sgn in cand_by_key.get(key, ()) if not (sgn and not csg)]
+            if not same:
+                verdicts[memo_key] = None
+            else:
+                ok = [(cr & sr) or (not slc and cr & sl) for sl, sr, slc, pos in same
+                      if (not (sl or sr) or (cr & sr) or (not slc and cr & sl))
+                      and (not cfy or not seg_fys(pos) or cfy <= seg_fys(pos))]
+                verdicts[memo_key] = (bool(ok), any(ok))
+        v = verdicts[memo_key]
+        if v is None:
             continue   # the figure is not in the source as a count (handled elsewhere)
-        ok = [(cr & drop(sr)) or (not slc and cr & drop(sl)) for sl, sr, slc, pos in same
-              if (not (drop(sl) or drop(sr)) or (cr & drop(sr)) or (not slc and cr & drop(sl)))
-              and (not cfy or not seg_fys(pos) or cfy <= seg_fys(pos))]
-        if not ok:
+        if not v[0]:
             return False
-        weak = weak or not any(ok)   # backed only by the figure with no word beside it
+        weak = weak or not v[1]   # backed only by the figure with no word beside it
     # T-293d C1: the digits of a reference code are skipped only when every counted figure is backed by its own noun; with a figure
     # backed only as a bare cell or a wordless number ("Eastvale REF-0042 12 30" for "REF-0042 runs 30 vehicles"), fail closed
     return not (skipped_ref and weak)
@@ -1287,6 +1306,17 @@ def _digit_slash_before(s: str, start: int) -> bool:
     return _DIGIT_SLASH.search(s, max(0, k - 1), start) is not None
 
 
+@functools.lru_cache(maxsize=8)
+def _column_ctx(tables: str, quote: str) -> tuple[list[str], list[int], list[list[str]]]:
+    """T-321: what `_column_fit` derives from the tables and the quote alone (table units, the rows that hold the quote, each
+    unit's non-empty cells). The old code redid this for every figure of the claim, so a long claim was quadratic."""
+    units = _table_units(tables)
+    frags = [f for f in quote_fragments(quote) if f] if quote else []
+    rows = [i for i, u in enumerate(units) if "|" in u and frags
+            and any(f in _text(match_tokens(u)) or _text(match_tokens(u)) in f for f in frags)]
+    return units, rows, [[c for c in u.split("|") if c.strip()] for u in units]
+
+
 def _wrong_column(m: re.Match, tables: str, quote: str = "") -> bool:
     return _column_fit(m, tables, quote) == "wrong"
 
@@ -1304,15 +1334,12 @@ def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
     cs = {w for w in cl | cr if w not in _STOP_STEMS}
     if not cs or "|" not in tables:
         return None
-    units = _table_units(tables)
-    frags = [f for f in quote_fragments(quote) if f] if quote else []
-    rows = [i for i, u in enumerate(units) if "|" in u and frags
-            and any(f in _text(match_tokens(u)) or _text(match_tokens(u)) in f for f in frags)]
+    units, rows, unit_cells = _column_ctx(tables, quote)   # T-321: tokenised once per (tables, quote), not once per figure
     wrong = False
     for i, u in enumerate(units):
         if u.count("|") < 1 or (rows and i not in rows):
             continue
-        cells = [c for c in u.split("|") if c.strip()]
+        cells = unit_cells[i]
         idx = [k for k, c in enumerate(cells) if _cell_hits(m, c)]
         if not idx:
             continue

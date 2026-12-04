@@ -208,3 +208,50 @@ def test_fy_head_and_tail_are_defined_above_is_year():
     src = Path(cc.__file__).read_text()
     for name in ("_FY_HEAD = ", "_FY_YY_TAIL = ", "def _fy_head_before("):
         assert src.index(name) < src.index("def _is_year("), name
+
+
+# ---- (5) round 2: a quote that really backs the span (review top issue) -------------------------------------------------------
+def _backed(unit: str, size: int) -> tuple[float, list]:
+    """Span-length quote (quote = span, also in the passages), so the deep figure, count and column paths run."""
+    q = (unit * (size // len(unit) + 1))[:size]
+    span = q + " [E-1]."
+    claim = cc.ClaimItem(span=span, kind="factual", cited_ids=[1], verdict="supported", evidence_quote=q, reason=None)
+    t0 = time.perf_counter()
+    out = cc.apply_rules(span, [claim], {1: _PASSAGE + " " + q + " | Vehicles | Staff | | 12 | 30 |"}, set())
+    return time.perf_counter() - t0, out
+
+
+@pytest.mark.parametrize("unit", ["vans: 12, ", "minus 30 ", "| 12 | 30 | ", "2025 ", "up 5 ", "staff 3 "])
+def test_apply_rules_30kb_span_length_quote_is_fast(unit):
+    """Before round 2 "vans: 12, " took 30 s and "minus 30 " 32 s here (quote = span)."""
+    elapsed, out = _backed(unit, 30_000)
+    assert elapsed < 3.0, (unit, elapsed)
+    assert out[0].verdict != "supported"   # over the figure cap: fails closed
+
+
+@pytest.mark.parametrize("unit", ["vans: 12, ", "minus 30 "])
+def test_apply_rules_just_under_the_cap_is_fast_and_still_judged(unit):
+    size = len(unit) * (cc._COUNT_FIG_CAP - 1)
+    elapsed, out = _backed(unit, size)
+    assert elapsed < 2.0, (unit, elapsed)
+
+
+def test_count_figure_cap_fails_closed_never_supported():
+    over = "vans: 12, " * (cc._COUNT_FIG_CAP + 1)
+    assert cc._counts_ok_in(over, over, "", over) is False
+    assert cc._counts_ok_in("vans: 12, " * 5, "vans: 12, " * 5, "", "vans: 12, " * 5) is True
+
+
+def test_column_and_count_work_does_not_grow_with_figures(monkeypatch):
+    """Tokenising the quote and the tables happens once per call, not once per figure."""
+    calls = [0]
+    real = cc.quote_fragments
+
+    def counting(q):
+        calls[0] += 1
+        return real(q)
+
+    monkeypatch.setattr(cc, "quote_fragments", counting)
+    cc._column_ctx.cache_clear()
+    _backed("vans: 12, ", 3_000)
+    assert calls[0] <= 10, calls[0]
