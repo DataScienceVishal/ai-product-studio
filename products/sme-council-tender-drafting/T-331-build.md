@@ -1,0 +1,22 @@
+# T-331 build: T-330 review follow-ups for `purpose_phrase_missing`
+
+Branch `p/sme-council-tender-drafting/T-331`. Offline, no model calls. Code: `app/backend/app/tender/claimcheck.py`; tests: `app/backend/tests/test_tender_claimcheck_t331.py`.
+
+## What changed
+1. **List end (S1).** `_FOR_LIST` items may be up to 3 words (cap `{0,8}` kept, `last_end` skip kept). The list also ends at a comma before a subordinator, `as`, `which` etc. A cite before `as needed` leaves `repair as needed` as a 3-word item, which is now cut at `as` so the noun before it is tested.
+2. **Scope word + generic noun.** New helper `_list_item`: the generic noun (`checks`, `management`, `support` ...) is stripped only when a non-scope, non-time word remains before it. `site management`, `contract management`, `staff support` now flag; `right-to-work checks` passes.
+3. **Verb clause after `and`.** The `for` tail itself is now split at `and`/`or` and the later pieces go through the same item filter (before, `for resale and crews collect weekly` was one 5-word tail). An item is dropped as a clause when it opens with a determiner, subject pronoun (we they he she i it you there) or a cut word, or holds a finite verb (is are will can ...); a 3+ word item ending in an `-ly` adverb is dropped; a 2-word item loses only the adverb.
+
+## xfail (documented, strict)
+`for resale and staff attend.` and `for resale, and staff attend.` still flag when `attend` is unbacked. Noun + bare verb has the same shape as a noun phrase (`staff rotation`, `staff support`, which item 2 must flag); without POS tagging any rule exempting it lets invented items through. Two strict xfails in the t331 test file.
+
+## Numbers
+- Targeted tests: t331 + t330 + t326 files: 129 passed, 2 xfailed.
+- `eval/t326_measure.py`: branch 1288 supported, **8 newly flagged**, qa-honest **0 of 168**, qa-unsupported 1, not in sample 7. origin/main: identical (8 flagged, 0 honest).
+- `probe327_r1.py`: branch = main = 12/14 attacks caught, 1/6 honest flagged (client-led improvement). `probe327.py`: output byte-identical. `timing.py`: branch max 0.040 s on 28-63 KB (main 0.020 s).
+- Crafted 30 KB linear test (11 inputs incl. `for cover, `*n, `+ and z.`, `for cover, vans and z, `*n, comma+`as`, 3-word items, `[E-1] as needed`): each < 0.5 s (new test `test_t331_crafted_list_inputs_are_linear`).
+- Full backend suite on the final code tree (`/usr/bin/python3 -m pytest -q -n 4 -o addopts=""`, Postgres from scripts/test-env.sh): **9373 passed, 2 skipped, 48 xfailed, 0 failed** (1065 s).
+
+## Follow-ups
+- The tail-split on `and` means `for X and Y` is now tested per item with the item filter (clause items dropped); reviewer should probe `for resale and <noun phrase>` leaks.
+- `_LY_NOUNS` is a small exception list for nouns ending in -ly.
