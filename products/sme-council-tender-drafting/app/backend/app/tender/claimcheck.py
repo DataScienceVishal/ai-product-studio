@@ -2120,7 +2120,9 @@ _COMPOUND_FREE_MODIFIER = frozenset("short low high long full part fast quick ro
 # T-330: a leading subordinator after `for` is no purpose noun ("for if staff are absent", "for whenever ..."); the words after it are tested
 _FOR_SUBORD = frozenset("when whenever if where once after before until while unless".split())
 # T-330: `for X, Y and Z` / `for X, Y or Z`: the items after the first (each up to 2 words, so a short verb clause after "and" is mostly not mistaken for an item), to the end of the sentence
-_FOR_LIST = re.compile(r"(?i)(?P<r>(?:\s*,\s*[a-z][\w-]*(?:\s+[a-z][\w-]*){0,1})*\s*,?\s*\b(?:and|or)\s+[a-z][\w-]*(?:\s+[a-z][\w-]*){0,1})\s*(?=[.;:!?]|$|\[)")
+_FOR_LIST = re.compile(r"(?i)(?P<r>(?:\s*,\s*[a-z][\w-]*(?:\s+[a-z][\w-]*){0,1}){0,8}\s*,?\s*\b(?:and|or)\s+[a-z][\w-]*(?:\s+[a-z][\w-]*){0,1})\s*(?=[.;:!?]|$|\[)")
+# T-330 review C2: a generic activity noun ending a list item ("right-to-work checks") adds no purpose when the words before it are backed
+_FOR_GENERIC = frozenset("checks administration management support duties tasks work processing reporting".split())
 _FOR_LIST_SPLIT = re.compile(r"(?i)\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+")
 _FOR_DET = frozenset("the a an each every all any our your their its this that these those which whom who us you them it both".split())
 
@@ -2158,14 +2160,21 @@ def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
     have = {_stem(w) for w in match_tokens(evidence)}
     sc = {_stem(w) for w in match_tokens(scope)} if scope else have
     out = []
+    last_end = 0   # T-330 review C1: a tail inside a list already consumed is not rescanned (keeps the rule linear)
     for m in _FOR_TAIL.finditer(text):
+        if m.start() < last_end:
+            continue
         items = [m.group("c").lower().split()]
         lm = _FOR_LIST.match(text, m.end())
+        if lm:
+            last_end = lm.end()
         if lm:   # T-330: `for resale, reuse and repair`: every list item is tested, not only the first
             for it in _FOR_LIST_SPLIT.split(lm.group("r").strip(" ,")):
                 iw = it.lower().split()
                 # an item that opens with a determiner or holds a verb/subordinator is a new clause, not a list item
                 if iw and iw[0] not in _FOR_DET and not any(w in _FOR_CUT for w in iw):
+                    if len(iw) > 1 and iw[-1] in _FOR_GENERIC:
+                        iw = iw[:-1]
                     items.append(iw)
         bad = False
         for words in items:

@@ -26,3 +26,9 @@ t326 + t329 + t330 files: 134 passed.
 
 ## Full suite (final tree, `cd app/backend && /usr/bin/python3 -m pytest -q -n 4 -o addopts=""`, Postgres from scripts/test-env.sh)
 9277 passed, 2 skipped, 46 xfailed, 0 failed (367 s).
+
+## Review round 1 fixes (reviews/T-330-review.md, a0e7b213)
+- C1 (quadratic list matcher): a `for` tail that starts inside a list already consumed is skipped (`last_end`), and `_FOR_LIST` is bounded to 8 comma items. The reviewer's crafted 30 KB inputs (`"for cover, " * n`, with spaced comma, with closing `and z.`) are now under 0.5 s; test `test_review_c1_crafted_list_inputs_are_fast`.
+- C2 (false block): a list item ending in a generic activity noun (checks, administration, management, support, duties, tasks, work, processing, reporting) is tested without that noun, so "right-to-work checks" passes when "right-to-work" is backed; "VIP checks" and "pension advice" still flag. Tests added. `t326_measure.py`: 8 newly flagged, qa-honest 0 of 168 (back to main's numbers).
+- Documented follow-ups, not fixed: a comma after the list end, and list items of 3 words.
+- Full suite on final tree: 9279 passed, 2 skipped, 46 xfailed, 0 failed (388 s).

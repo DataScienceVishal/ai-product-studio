@@ -108,3 +108,22 @@ def test_adversarial_list_and_compound_input_is_linear():
         t = time.process_time()
         f(span)
         assert time.process_time() - t < 3
+
+
+# ---- review C1: list matcher must be linear on inputs that do not open with determiners
+def test_review_c1_crafted_list_inputs_are_fast():
+    import time
+    ev = "Spare vans are kept at the depot. Cover is arranged weekly."
+    n = 30000 // 11
+    for span in ("for cover, " * n, "for cover , " * n, "for cover, " * n + " and z.", "for cover, " * n + " and z"):
+        t = time.process_time()
+        cc.purpose_phrase_missing(span, ev, ev)
+        assert time.process_time() - t < 0.5
+
+
+# ---- review C2: generic head noun after a backed modifier in a list item
+def test_review_c2_generic_list_noun_after_backed_modifier_passes():
+    ev = "Responsibilities: Payroll, right-to-work, TUPE administration, insurance."
+    assert not f("The manager is responsible for payroll, right-to-work checks and TUPE administration. [E-1]", ev)
+    assert f("The manager is responsible for payroll, pension advice and TUPE administration. [E-1]", ev)
+    assert f("The manager is responsible for payroll, VIP checks and TUPE administration. [E-1]", ev)
