@@ -107,3 +107,75 @@ budget, which limits how often it can be repeated, but each run still costs a lo
 No secrets, network or model calls are touched by this diff.
 
 Verdict: CHANGES
+
+## Re-check 1 (run 89f0)
+
+Branch `p/sme-council-tender-drafting/T-321`. The code is as of c3404eb4. HEAD is now db90836b, which only adds to
+NEXT-T-321.md. Commands were run from `products/sme-council-tender-drafting` with `PYTHONPATH=app/backend` and the scratchpad venv
+python, under `timeout`. Times are `time.process_time()` CPU seconds on a 4-core host, with the background suite also running. The
+probe scripts are in the session scratchpad `sec/p1.py` to `sec/p5.py`. The old function is main's one-line `any()` loop, copied inline.
+
+**B1 (`_COVER_FIG_CAP` 200 -> 20): closed.** Same shape as before, run through `apply_rules` with an app-sized 1,700-char passage
+and every passage cited (`[E-1, ..., E-6]`):
+
+| £ figures | before | now | verdict |
+|---|---|---|---|
+| 19 / 20 (just under or at the cap) | ~9 s at 199 | 0.26 / 0.24 s | unsupported |
+| 21 / 50 / 199 (over the cap, fail closed) | 9.0 s at 199 | 0.002 / 0.004 / 0.013 s | unsupported, "A figure ... is not in the cited passages" |
+| 20 figures, each in a 1.4 KB filler clause (28 KB span) | n/a | 0.059 s | unsupported |
+
+Both call sites still fail closed, as in section 2: `_cover_conflict` returns True and `_cover_bound` keeps the filler words.
+
+**B2 / B2b (`negated_by_evidence` dedup and cues once per segment): closed.** Direct call, 30 KB span, six 1,700-char passages
+joined by "\n\n". At 5 KB the old function was timed alongside.
+
+| span unit / passage unit | old, 5 KB | new, 5 KB | new, 30 KB |
+|---|---|---|---|
+| "ISO 9001 " / same | 22.1 s | 0.004 s | 0.012 s |
+| "Cyber Essentials " / same | 4.4 s | 0.002 s | 0.011 s |
+| "Acme Holdings Ltd holds ISO 9001 " / same | 3.4 s | 0.004 s | 0.009 s |
+| "ISO 9001 " / "ISO 9001, not held, " | 25.6 s | 0.027 s | 0.046 s |
+| "We hold ISO 9001 " / "ISO 9001 certified, ISO 14001 not certified, " | 3.4 s | 0.006 s | 0.012 s |
+
+Through `apply_rules` with all six passages cited, every one of these shapes finishes in 0.02 to 0.27 s at 5 KB and 30 KB.
+
+**New shapes against the new loop.** All at 30 KB.
+
+| shape | new | old | result |
+|---|---|---|---|
+| N2: one key, many hits and many cues per segment ("ISO 9001 certified not held " x) | 0.008 s | 0.007 s | True = True |
+| N3: 60 distinct codes x 60 cues per segment | 0.009 s | 0.009 s | True = True |
+| N4: about 2,000 distinct two-word names, "status" | 0.05 s | 0.013 s | False = False |
+| N5: 450 short line segments, each with a hit and a cue | 0.01 s | 2.1 s | False = False |
+| N6: one hit, about 180 cues far away per segment | 0.008 s | 1.7 s | False = False |
+| **N1: 3,332 distinct codes** ("ISO10000 ISO10001 ..."), each passage packed with 186 of them, ending "certified not held." | **3.4 s** direct, **3.6 s** via `apply_rules` | 2.5 s (looser packing, same as new) | False = False |
+
+N1 is pre-existing and not a regression: the old and new times match. Deduplication cannot help when every key is different. The
+cost is keys x code matches in the evidence, because `_hits` re-runs `_CODE.finditer` plus `re.sub` over the segment for each key.
+It is the same class and size as M2, about 3.5 s, so I am adding it to the follow-up as **M3** rather than blocking. The exact fix
+is to index each segment once, from normalised code key to spans, with one `_CODE.finditer` pass, then look up each code key. Name
+keys keep their per-key regex.
+
+**Exactness: confirmed.**
+- `_hits` reads only `(kind, key)`, so deduplicating on `(kind, key)` cannot drop a (hit, segment) pair.
+- The cached cue list is the same list of `_NEG_CUE.finditer(seg)` matches that `_negates` would compute itself. Match objects are
+  immutable.
+- The `break` when a segment has no cues leaves only that segment. With no cues, `_negates` returns False for every hit, so the
+  break is exact.
+- The result is still an `any()` over the same triples. Only the order changes, which cannot change a boolean.
+- My own fuzz used seed 89 and 30,000 random span and evidence pairs. The vocabulary covered code spelling variants ("ISO9001",
+  "ISO-9001", "iso 9001", "ISO 27001:2022", "BS EN 1090", "PAS 91", "OHSAS 18001"), names, "Plus" suffixes, `|`, `||`, ` - `,
+  `*`, `_`, citations, "but"/"while", style phrases and negation forms. The new function matched the old one on all 30,000 (0
+  diffs), and 6,583 of them were True, so the negating branch was exercised.
+- The block decision still means "unsupported", so it fails closed, and no verdict changes.
+
+**Tests.** `pytest tests/test_tender_claimcheck_t321.py tests/test_tender_claimcheck.py tests/test_tender_claimcheck_t287.py`
+gave 170 passed and 3 xfailed in 40.5 s. That includes the new 30 KB timing test with six passages and the 4,000-case old-vs-new
+equivalence test.
+
+**N1: closed for merge.** B1 and B2 are fixed exactly, and the B1, B2 and B2b shapes now run in milliseconds. The remaining slow
+paths are all pre-existing on main: M1 (11.5 s), M2 (about 3.5 s), new M3 (distinct-code `_hits`, 3.6 s), L1, L2 and L3. They go to
+one follow-up task. L3 is a per-draft wall-clock guard that fails closed, and it would bound all of them together. I recommend
+giving that task priority over new claim-check features, because M1 is still above 10 s.
+
+Verdict: PASS
