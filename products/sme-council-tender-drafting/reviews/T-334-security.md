@@ -282,7 +282,7 @@ S-1 stays closed: every S-1 row costs 0.07 to 0.16 s in `quote_cell_row`, agains
 rows block and both controls export. The 546 KB totals carry the same follow-up as before (other rules on huge passages).
 
 ### (3) No new exports compared with main
-Across 99 rows run on both the branch and main (38 R1 rows, 18 S-2, 34 S-1, 5 loop probes, 3 narrow F-1 rows, plus the 1 honest table),
+Across 98 rows run on both the branch and main (38 R1 rows, 18 S-2, 34 S-1 including the honest table, 5 loop probes, 3 narrow F-1 rows),
 no row exports on the branch and blocks on main. The branch is stricter on 5 rows: the three 2 x 7000 quotes, the 66-cell prose quote that
 ends mid-cell, and the 70-cell `Held` prose control. All five fail closed with the "too wide" reason.
 
