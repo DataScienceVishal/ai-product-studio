@@ -2106,22 +2106,30 @@ _OFFER_BEFORE = re.compile(r"(?i)\b(?:happy|pleased|willing|glad|welcome|delight
 _PPM_WORD = re.compile(r"[^\W_]+(?:[-'.,][^\W_]+)*")
 
 
+_COMPOUND_MODIFIER_HEAD = frozenset("wide based led related specific level".split())
+
+
 def _unbacked_stems(text: str, have: set[str]) -> bool:
-    """True when a content word of `text` is not backed by `have`. A hyphenated compound ("short-notice") is split into its parts
-    and counts as backed when any part is (a modifier like "short-notice" paraphrases "4 hours' notice"); single words need their stem."""
+    """True when a content word of `text` is not backed by `have`. A hyphenated compound is backed only through its head (last
+    part): "short-notice" passes when "notice" is in `have`, "cost-saving" and "site-theft" flag even when "cost" or "site" is.
+    For a suffix like -wide, -based, -led, -related, -specific, -level the head is not the content word, so an earlier part must be backed."""
     for w in _PPM_WORD.findall(text):
-        parts = _content_stems(w.replace("-", " "))
         if "-" in w:
-            if parts and not any(_present(x, have) for x in parts):
+            raw = w.lower().split("-")
+            if raw[-1] in _COMPOUND_MODIFIER_HEAD and len(raw) > 1:
+                parts = _content_stems(" ".join(raw[:-1]))
+                if parts and not any(_present(x, have) for x in parts):
+                    return True
+            elif any(not _present(x, have) for x in _content_stems(raw[-1])):
                 return True
-        elif any(not _present(x, have) for x in parts):
+        elif any(not _present(x, have) for x in _content_stems(w)):
             return True
     return False
 
 
 def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
-    """Purpose phrases of the span the cited passages do not back: (a) a clause-final `for <1-3 words>` with a stem in no cited
-    passage, (b) a `to <review-like verb> ...` clause with a stem outside `scope` (the quote's own row or sentence; the whole
+    """Purpose phrases of the span the cited passages do not back: (a) a clause-final `for <1-7 words>` (or `for the purpose(s) of <tail>`; cut at the first verb or
+    subordinator after the first word) with a stem in no cited passage, (b) a `to <review-like verb> ...` clause with a stem outside `scope` (the quote's own row or sentence; the whole
     evidence when no scope is found). Durations ("for twelve months", "for many years") and offers ("happy to review") are skipped;
     scope and time words ("contracts", "shifts") are dropped from a tail before its other words are tested. Empty when every phrase is backed. Additive: it can only turn `supported` into `unsupported`."""
     text = _cite.strip_cites(strip_marks(span)).replace("*", "").replace("_", " ").strip()
@@ -2131,7 +2139,7 @@ def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
     for m in _FOR_TAIL.finditer(text):
         words = m.group("c").lower().split()
         for i, w in enumerate(words):
-            if w in _FOR_CUT:
+            if i >= 1 and w in _FOR_CUT:   # a leading subordinator ("for when emergencies arise") is part of the purpose, tested
                 words = words[:i]
                 break
         if not words:

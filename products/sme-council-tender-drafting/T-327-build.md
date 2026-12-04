@@ -37,3 +37,11 @@ An earlier full run found 2 failures I caused: my helper name `_WORDISH` shadowe
 - Compound rule "any part backed" is lenient; tighten if a real leak shows.
 - Repo copies of the T-326 probe scripts would make leak checks reproducible (commit probe.py and probe2.py under eval/probes).
 - Scope widening rows remain out of scope.
+
+## Review round 1 fixes (T-327-review.md CHANGES)
+- Hyphen rule: a compound is backed only through its head (last part). Suffixes -wide, -based, -led, -related, -specific, -level need an earlier part backed instead. "short-notice" still passes via "notice"; "cost-saving", "client-retention", "staff-wellbeing", "site-safeguarding", "to track site-theft" flag.
+- `_FOR_CUT` applies only at index >= 1, so a leading subordinator or noun-like word ("for when emergencies arise", "for after school clubs", "for where flooding occurs", "for once contracts start", "for can recycling") is tested. Docstring updated.
+- 11 new test cases (leak rows plus head/suffix pass rows).
+- `eval/probes/T-327/probe327.py`: all 22 attacks flagged; honest flags 2 of 17 ("outside the nesting season", "complaint trends and the root causes", both noted by the reviewer).
+- `eval/t326_measure.py`: 8 newly flagged of 1288, unchanged.
+- Full suite on the final tree: 9199 passed, 2 skipped, 46 xfailed, 0 failed.

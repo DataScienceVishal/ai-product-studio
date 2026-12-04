@@ -180,3 +180,29 @@ def test_t327_adversarial_30kb_is_linear():
     t_small = best(lambda: cc.purpose_phrase_missing(small, EV_H, EV_H))
     t_big = best(lambda: cc.purpose_phrase_missing(big, EV_H, EV_H))
     assert t_big < max(0.3, t_small * 40 * 5)
+
+
+@pytest.mark.parametrize("span", [   # T-327 review: modifier backed, head invented
+    "Spare vans are kept at the depot for cost-saving. [E-1]",
+    "Spare vans are kept at the depot for client-retention. [E-1]",
+    "Spare vans are kept at the depot for staff-wellbeing. [E-1]",
+    "Spare vans are kept at the depot for site-safeguarding. [E-1]",
+    "The fleet manager inspects vans weekly to track site-theft. [E-1]",
+    # a leading subordinator or noun-like cut word is still tested
+    "Spare vans are kept at the depot for when emergencies arise. [E-1]",
+    "Spare vans are kept at the depot for after school clubs. [E-1]",
+    "Spare vans are kept at the depot for where flooding occurs. [E-1]",
+    "Spare vans are kept at the depot for once contracts start. [E-1]",
+    "Spare vans are kept at the depot for can recycling. [E-1]",
+])
+def test_t327_review_leaks_flag(span):
+    ev = "Spare vans are kept at the depot. The fleet manager inspects vans weekly. Cost of vans; client and staff on site."
+    assert cc.purpose_phrase_missing(span, ev, ev)
+
+
+def test_t327_compound_head_and_modifier_suffix_pass():
+    ev = "Four relief officers are available at 4 hours' notice. Low cost vans. Council contracts."
+    assert not cc.purpose_phrase_missing("Officers are on call for short-notice. [E-1]", ev, "")
+    assert not cc.purpose_phrase_missing("Vans are kept for low-cost. [E-1]", ev, "")
+    assert not cc.purpose_phrase_missing("Vans are kept for council-wide. [E-1]", ev, "")
+    assert cc.purpose_phrase_missing("Vans are kept for borough-wide. [E-1]", ev, "")
