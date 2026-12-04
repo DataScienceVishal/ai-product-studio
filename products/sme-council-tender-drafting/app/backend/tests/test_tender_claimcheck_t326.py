@@ -67,7 +67,8 @@ def test_long_adversarial_span_is_fast():
 # T-326 review (reviews/T-326-review.md): durations, offers and other honest phrasing must pass.
 EV_H = ("The company was established in 2005. Contract term is 12 months with an option to extend. "
         "We provide commercial cleaning services to councils and schools. Items are available for collection within 5 working days. "
-        "Accreditations: Cyber Essentials Plus held since 2022. The account manager reviews complaints monthly.")
+        "Accreditations: Cyber Essentials Plus held since 2022. The account manager reviews complaints monthly. "
+        "Security: incident reports written within 2 hours. Guarding: hourly welfare checks to the duty manager.")
 
 
 @pytest.mark.parametrize("span", [
@@ -92,6 +93,17 @@ def test_honest_review_rows_pass(span):
     "The account manager reviews complaints to track root causes. [E-5]",
 ])
 def test_attack_review_rows_flag(span):
+    assert cc.purpose_phrase_missing(span, EV_H, "The account manager reviews complaints monthly.")
+
+
+@pytest.mark.parametrize("span", [   # review re-check 1 bypasses of the scope/time/opening skips
+    "Spare vans are kept at the depot for continuity of service. [E-1]",
+    "Spare vans are kept at the depot for faster service. [E-1]",
+    "Spare vans are kept at the depot for safer sites. [E-1]",
+    "Spare vans are kept at the depot for cover between shifts. [E-1]",
+    "For business continuity, spare vans are kept at the depot. [E-1]",
+])
+def test_scope_and_time_words_do_not_hide_a_purpose(span):
     assert cc.purpose_phrase_missing(span, EV_H, "The account manager reviews complaints monthly.")
 
 

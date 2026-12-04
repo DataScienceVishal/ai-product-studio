@@ -71,3 +71,55 @@ Required changes:
 - products/sme-council-tender-drafting/app/backend/tests/test_tender_claimcheck_t326.py:26 — add must-pass duration rows and the brief's honest rows (Cyber Essentials "for cleaning services", "available for collection", ", for example").
 
 Verdict: CHANGES
+
+## Re-check 1 (6c527936; fixes in 929702ec + 6c527936)
+
+The new commits add `_FOR_QUANT`, `_FOR_TIME`, `_FOR_SCOPE`, a skip for a sentence-opening "For X,", `_OFFER_BEFORE`, a clause stop at the first comma or "and", `_present` (synonyms), a new reason text, honest, attack and strict-xfail rows, and `eval/t326_measure.py`. NEXT-T-326.md has no "Part 3": the file is unchanged in these commits (`grep -c "Part 3"` gives 0).
+
+### Evidence
+- `pytest -q tests/test_tender_claimcheck_t326.py tests/test_tender_claimcheck_t239.py`: all pass, including 3 strict xfails.
+- `eval/t326_measure.py`: 1288 model-supported claims, **8 newly flagged**. Two are the in-sample targets ("for operational cover", "to review performance"). I checked the passages behind the other six:
+  - "for client inspection" (E-27) and "for immediate contact" (E-13) are real added purposes.
+  - "for cover" and "for sickness and leave" (E-28: the relief bank passage never says "cover") are defensible.
+  - "for cleaning tasks" (E-17) and "for short-notice cover" (E-13: "available at 4 hours' notice") are near-paraphrases, so likely honest false flags. The second comes from the hyphenated `short-notice` token.
+  - That gives roughly 2 to 4 honest flags in 1286, about 0.2 to 0.3%. This is acceptable.
+  - Caveat: the script counts claims the model said were supported, not qa-judged honest ones, and does not run the earlier rules first. So it gives an upper bound on new flags, not a measured honest false-flag rate.
+- Original probe.py: honest set **1/20** flagged, down from 5/20. The remaining one is "which is what we use for onboarding", which is a genuine addition. The attack set is unchanged at **8/13**. Timing is still linear: the largest case is 0.22 s, and 4x input costs about 4x.
+- New bypass probes (25 attacks, 7 honest; scratchpad `probe2.py`):
+  - **Attacks: 3/25 flagged.**
+  - **Honest: 2/7 flagged**: "for residents" and "for defects" (words in no passage; acceptable).
+  - Confirmed at `apply_rules` level: the claim stays `supported` with the rule ON.
+
+| Exclusion | Invented purpose that gets past it | Realistic in a tender? |
+|---|---|---|
+| `_FOR_SCOPE`, last word skips the whole tail (claimcheck.py:1856) | "kept at the depot for continuity of service.", "for faster service.", "for happier clients.", "for safer sites.", "for vulnerable customers.", "for peace of mind for clients." | **Yes.** "for continuity of service" is stock tender wording. The first version of this branch flagged it. |
+| Sentence-opening "For X," (claimcheck.py:1856, `not text[:m.start()].strip()`) | "For business continuity, spare vans are kept at the depot.", "For GDPR compliance, all staff are DBS checked.", "For safeguarding, ..." | **Yes.** It is the same purpose, moved to the front. |
+| `_FOR_TIME`, last word | "for emergency shifts.", "for cover between shifts.", "for peak months." | Medium ("relief bank for cover between shifts") |
+| `_FOR_QUANT`, first word | "for less waste." ("for about town tidiness" is contrived) | Low to medium |
+| `_OFFER_BEFORE` (:1842) | "is ready to audit root causes", "is keen to track root causes" | Low. "ready" reads as a capability claim, not an offer. |
+| Clause stop (:1863) | "to report complaints and root causes to the board", "to check complaints and drive improvement", "to track complaints, root causes and trends" | Low to medium: the first noun is backed, so the rest is unchecked. |
+
+"for client satisfaction years" also gets past `_FOR_TIME` but is not realistic. Plain "for staff" passes, which is correct. "for staff welfare" is flagged, which is correct. "for emergency staff" passes (scope skip), which is acceptable.
+
+### Required (Re-check 1)
+1. claimcheck.py:1856, `_FOR_SCOPE` and `_FOR_TIME`. Do not skip the whole tail when its last word is a scope noun or a time unit. Drop only that word from the stem check and test the remaining words: `stems of words[:-1]` must be `_present` in `have`.
+   - Honest rows still pass: "for security contracts" and "for school contracts" (when the passage names them), "for guarding roles", "for night shifts".
+   - These start flagging: "for continuity of service", "for faster service", "for happier clients", "for safer sites", "for cover between shifts".
+   - Keep the whole-tail skip only for a quantifier or number word followed by a time unit ("for many years", "for twelve months", "for nearly two decades").
+2. claimcheck.py:1856, sentence-opening "For X,". Apply the same rule instead of skipping. "For security contracts," passes because the scope noun is dropped and "security" is in the passage. "For business continuity," and "For GDPR compliance," flag.
+3. tests/test_tender_claimcheck_t326.py. Add must-block rows for "for continuity of service", "for faster service", "For business continuity, ..." and "for cover between shifts". Keep the existing honest rows ("For security contracts, ...", "for guarding roles", "for twelve months") as must-pass.
+
+### Follow-ups (not blocking)
+- `_FOR_QUANT` at :1833: apply "less", "more", "over", "up" and "at" only when a figure or time unit follows ("for less waste" gets through).
+- `_OFFER_BEFORE` at :1842: drop "ready", and consider "keen". Both introduce capability claims more often than offers.
+- Clause stop at :1863: check every comma- or "and"-separated part of the 60-character window against `scope ∪ have`, rather than ignoring every part after the first.
+- Split hyphenated tail tokens ("short-notice") before stemming, so they match "notice" in the passage. This removes one measured near-paraphrase flag.
+- The measure script should report qa-judged honest rows separately (L4 E2 qa sheet) and apply the earlier rules first. Then NEXT can state an honest false-flag rate, not just a count of new flags.
+- Add the "Part 3" section the coordinator referred to, which is missing from NEXT-T-326.md, and fix the stale `PROTO_T326` / "NOT ready to merge" wording.
+
+Required changes (Re-check 1):
+- products/sme-council-tender-drafting/app/backend/app/tender/claimcheck.py:1856 — the scope-noun and time-unit last word must drop only that word, not skip the tail ("for continuity of service", "for cover between shifts" pass today).
+- products/sme-council-tender-drafting/app/backend/app/tender/claimcheck.py:1856 — the sentence-opening "For X," skip lets "For business continuity, ..." through; check it with the same rule.
+- products/sme-council-tender-drafting/app/backend/tests/test_tender_claimcheck_t326.py:89-94 (`test_attack_review_rows_flag`) — add must-block rows for these bypasses.
+
+Verdict: CHANGES

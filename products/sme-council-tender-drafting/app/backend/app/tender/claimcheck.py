@@ -1829,33 +1829,33 @@ def added_purpose_missing(span: str, evidence: str, level: int = 3) -> list[str]
 _FOR_TAIL = re.compile(r"(?i)\bfor\s+(?!(?:the|a|an|each|every|all|any|our|your|their|its|this|that|these|those|example|instance|"
                        r"which|whom|who|us|you|them|it|both|more|one|two|three|four|five|six|seven|eight|nine|ten|\d)\b)(?P<c>[a-z][\w-]*(?:\s+[a-z][\w-]*){0,2})\s*(?=[.;:!?,]|$|\[)")
 _TO_VERB = re.compile(r"(?i)\bto\s+(?:review|record|track|oversee|check|assess|report|log|audit|measure|inspect)\b(?P<c>[^.;:!?\n]{0,60})")
-# a `for` tail that is a duration or amount, not a purpose: first word a quantifier, or last word a time unit
+# a `for` tail that is a duration, not a purpose: a time unit alone or after a quantifier; these words are also dropped before the stem test
 _FOR_QUANT = frozenset("many several few some nearly almost over around about approximately up more less least at eleven twelve "
                        "fifteen twenty thirty forty fifty hundred decades years months weeks days hours".split())
 _FOR_TIME = frozenset("second seconds minute minutes hour hours day days week weeks fortnight month months quarter quarters year "
                       "years decade decades shift shifts".split())
-# a `for` tail naming who or what the statement applies to ("for security contracts", "for guarding roles") is scope, not purpose;
-# so is a sentence-opening "For X, ..."
+# scope words ("for security contracts", "for guarding roles") are dropped before the stem test; the other words of the tail are still tested
 _FOR_SCOPE = frozenset("contract contracts role roles site sites service services client clients customer customers staff building "
                        "buildings premises lot lots council councils school schools".split())
 # an offer to discuss ("happy to review", "willing to report") is not a claimed mechanism
-_OFFER_BEFORE = re.compile(r"(?i)\b(?:happy|pleased|willing|glad|keen|welcome|delighted|ready)\s*$")
+_OFFER_BEFORE = re.compile(r"(?i)\b(?:happy|pleased|willing|glad|welcome|delighted)\s*$")
 
 
 def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
     """Purpose phrases of the span the cited passages do not back: (a) a clause-final `for <1-3 words>` with a stem in no cited
     passage, (b) a `to <review-like verb> ...` clause with a stem outside `scope` (the quote's own row or sentence; the whole
-    evidence when no scope is found). Durations ("for twelve months", "for many years"), scope tails ("for security contracts",
-    a sentence-opening "For X,") and offers ("happy to review") are not purposes and are skipped. Empty when every phrase is backed. Additive: it can only turn `supported` into `unsupported`."""
+    evidence when no scope is found). Durations ("for twelve months", "for many years") and offers ("happy to review") are skipped;
+    scope and time words ("contracts", "shifts") are dropped from a tail before its other words are tested. Empty when every phrase is backed. Additive: it can only turn `supported` into `unsupported`."""
     text = _cite.strip_cites(strip_marks(span)).replace("*", "").replace("_", " ").strip()
     have = {_stem(w) for w in match_tokens(evidence)}
     sc = {_stem(w) for w in match_tokens(scope)} if scope else have
     out = []
     for m in _FOR_TAIL.finditer(text):
         words = m.group("c").lower().split()
-        if words[0] in _FOR_QUANT or words[-1] in _FOR_TIME or words[-1] in _FOR_SCOPE or not text[:m.start()].strip():
-            continue
-        if any(not _present(x, have) for x in _content_stems(m.group("c"))):
+        if words[-1] in _FOR_TIME and (len(words) == 1 or words[0] in _FOR_QUANT):
+            continue   # a duration ("for twelve months", "for many years")
+        rest = " ".join(w for w in words if w not in _FOR_SCOPE and w not in _FOR_TIME and w not in _FOR_QUANT)
+        if any(not _present(x, have) for x in _content_stems(rest)):
             out.append(m.group(0).strip())
     for m in _TO_VERB.finditer(text):
         if _OFFER_BEFORE.search(text, max(0, m.start() - 40), m.start()):

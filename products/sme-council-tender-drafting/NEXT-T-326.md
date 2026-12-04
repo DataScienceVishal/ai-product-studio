@@ -43,8 +43,8 @@ Residual: row 26 and row 96 (scope widened to a word the passage contains elsewh
 ## Recommendation
 F1 (purpose-`for` plus `to <verb>` cue extension, with a quote-scope stem test) is the single most generic, additive, low-risk fix; it targets class C1 (2 of 8) and, with the quote-scope test, C2 for those cues. It cannot reach the five scope-noun rows (C3). No rule-based fix tested here reaches more than about half the 8 rows without flagging a large share of honest claims. The honest message is that rule 3b catches cue-bearing purposes only, and that scope widening needs the signer's read.
 
-## Part 2: prototype of F1 (branch only, NOT merged, NOT reviewed, not ready to merge)
-Code: `purpose_phrase_missing` and the `PROTO_T326` switch in `app/backend/app/tender/claimcheck.py` (wired as a new elif after rule 3b, only ever downgrades `supported`); tests `app/backend/tests/test_tender_claimcheck_t326.py` (must-block cases written from the class: `for <purpose>` with words in no passage, `to <verb>` clause words only elsewhere in the passage; must-pass: determiner/number after `for`, no purpose, words backed by the passage or the quote's own sentence, switch off restores).
+## Part 2: prototype of F1 (branch only, NOT merged, NOT reviewed, superseded by Part 3)
+Code: `purpose_phrase_missing` and the `PURPOSE_PHRASE_RULE` switch in `app/backend/app/tender/claimcheck.py` (wired as a new elif after rule 3b, only ever downgrades `supported`); tests `app/backend/tests/test_tender_claimcheck_t326.py` (must-block cases written from the class: `for <purpose>` with words in no passage, `to <verb>` clause words only elsewhere in the passage; must-pass: determiner/number after `for`, no purpose, words backed by the passage or the quote's own sentence, switch off restores).
 Cues: (a) clause-final `for <1-3 words>`, first word not a determiner or number, flagged when a stem of it is in no cited passage; (b) `to review|record|track|oversee|check|assess|report|log|audit|measure|inspect <clause>` flagged when a clause stem is not in the quote's own row or sentence (`quote_scope`).
 
 Offline measurement (recorded model claims and quotes, full library passages, rule applied to the claim and its cited passages alone; no model call):
@@ -57,3 +57,12 @@ Offline measurement (recorded model claims and quotes, full library passages, ru
 | (c) Existing tests | `cd app/backend && /usr/bin/python3 -m pytest tests -k claimcheck -q -n 4` (after `bash scripts/test-env.sh`), prototype ON, including the new t326 file: exit code 0, progress output showed no F or E, xfails present (at least 5 `x`, pre-existing markers). The exact pass count was not captured (I piped through `tail -8`, which dropped the summary line); rerun without `tail` to get it. Full suite not run. |
 
 Caveats on the 0 false flags: the honest sets hold few `for <NP>` and `to <verb>` phrases (that is why the rate is 0; it is also why it can say little about a real draft set). Sets are recorded, not fresh, and E4 has quotes written for the seeded check set. A real honest sample of purpose phrases is needed before any claim. The model's `evidence_quote` is not in the E4/E2 rows that the old rules downgraded (the quote was nulled), so those rows were excluded.
+
+
+## Part 3 (run 757c, 2026-12-04): F1 made merge-ready after two reviewer rounds
+- Switch renamed `PURPOSE_PHRASE_RULE`; docstring; reason "The claim says what something is for, and the cited passages do not say so."
+- Review CHANGES (reviews/T-326-review.md): durations over-flagged. Re-check 1 CHANGES: whole-tail scope/time skips and a sentence-opening skip let "for continuity of service", "For business continuity, ..." through.
+- Now: a duration tail (time unit alone or after a quantifier) is skipped; scope, time and quantifier words are dropped from a `for` tail and the other words still tested with `_present` (synonyms); "For X," is tested like any tail; offers ("happy/pleased/willing/glad/welcome/delighted to review") skipped; `to <verb>` clause stops at a comma or "and".
+- Probes: reviewer probe.py honest 2/20 flagged, attack 8/13; probe2.py bypass attacks 20/25 flagged, honest controls 2/7 ("for residents", "for defects", acceptable). Linear time.
+- Recorded honest cost, `eval/t326_measure.py` (all L3/L4 E* recorded model-`supported` claims with cited passages, this rule alone): 8 of 1,288 newly flagged; 2 qa-confirmed added purposes (in-sample L4 rows 13, 86), reviewer judged ~2 probably honest paraphrases and the rest real or defensible added purposes. Upper bound on new flags, not a false-flag rate. A flag means the signer attests, not a block.
+- Not reached (by design, needs model side or signer): scope widening rows 5, 26, 48, 49, 96, 97.
