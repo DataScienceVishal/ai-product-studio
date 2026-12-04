@@ -146,3 +146,40 @@ Add strict tests for `payroll and pension review annually`, `fleet audit monthly
 2. `for resale and these get repaired.` flags on both, because `get` is not in `_FOR_FINITE`. It is in the same family as the `staff attend` xfail.
 3. The subject heuristic in C3 misses singular subjects (`the crew collect weekly` after the determiner strip becomes `crew collect`, which the collective-noun list covers; `the depot run weekly` would not be covered). This is acceptable: it fails toward flagging, not toward leaking.
 4. Earlier follow-ups 2 to 6 from the first review still stand.
+
+## Re-check 2 (head `c81e9e0f`, compared with main `083ba0c5`)
+
+**Verdict: CHANGES** (one narrow regression from the subject condition I suggested in Re-check 1; everything else checks out).
+
+### Evidence
+- Diff since `692f9039`: `claimcheck.py` lines 2221-2224 match the Re-check 1 condition verbatim (`_FOR_PRON` or staff/team/crew/people or plural `-s` not `-ss`). Only other changes are tests and the build note.
+- `tests/test_tender_claimcheck_t331.py`: **82 passed, 2 xfailed** (12.3 s). The 10 C3 leak rows are in the new flag test and pass (flagged); the 4 honest clause rows (`or we hire locally`, `and we collect weekly`, `and crews collect weekly`, `reuse schemes run weekly`) stay unflagged.
+- `tests/test_tender_claimcheck*.py -n 4`: exit code 0, all dots apart from the known `x` xfails.
+- `eval/t326_measure.py`: `qa-honest 0 qa-unsupported 1 not-in-qa-sample 7`, honest(yes) 168. qa-honest is still **0/168**.
+
+### New invented rows (branch vs main `083ba0c5`, same evidence as the tests)
+| Row | main | branch |
+|---|---|---|
+| for resale and contracts review monthly. (RUV) | flag | **pass (leak)** |
+| for resale and accounts audit quarterly. (RUV) | flag | **pass (leak)** |
+| responsible for payroll and sales review monthly. [E-32] | flag | **pass (leak)** |
+| responsible for payroll and accounts review monthly. [E-32] | flag | **pass (leak)** |
+| responsible for payroll and systems audit quarterly. [E-32] | flag | **pass (leak)** |
+| for resale and claims review weekly. (RUV) | flag | **pass (leak)** |
+| for resale and parts audit monthly. (RUV) | flag | **pass (leak)** |
+| for resale and vans service weekly. (RUV) | flag | pass (`service` not a bare verb, so this is an existing path; follow-up) |
+| for resale and premises check / goods check weekly. (RUV) | flag | flag |
+| for resale and staff training weekly. (RUV) | flag | flag |
+| for resale and drivers collect weekly. (RUV) | flag (false positive) | pass (correct) |
+
+### C4 (new, blocking): plural-form noun modifiers are read as clause subjects
+`app/tender/claimcheck.py:2221-2224`. The `iw[-2].endswith("s")` arm treats any plural-looking word before a noun-verb as a subject. Compound nouns with plural-form modifiers are ordinary tender wording ("sales review", "systems audit", "accounts review", "claims review"), so an unsupported "payroll and sales review monthly" now passes where main flagged it. That is a realistic regression against main on the false-negative side, which is the side this checker exists to protect. My Re-check 1 condition was too broad; this one is on me.
+
+**Fix (pick one, keep all current tests green):**
+1. Split `_FOR_BARE_VERB` into verbs that are rarely nouns (`collect`, `deliver`, `inspect`, `attend`, `refill`, `restock`, `send`, `run`) and noun-verbs (`audit`, `review`, `report`, `visit`, `hire`, `clean`, `train`, `brief`, `return`, `pay`, `patrol`, `meet`). Accept a plural `-s` subject only for the first group. For noun-verbs, require `_FOR_PRON`, staff/team/crew/people, or an agent plural (`iw[-2].endswith(("ers", "ors", "ists"))` or `crews`/`teams`/`officers`/`operatives`). `reuse schemes run weekly` keeps passing because `run` is in the first group.
+2. Minimal option: a stop-set of plural-form modifiers that are never subjects here (`sales`, `accounts`, `systems`, `claims`, `parts`, `goods`, `services`, `operations`, `works`, `premises`, `contracts`, `assets`, `records`, `payments`, `materials`, `facilities`), checked before the `-s` arm.
+
+Add the five E-32/RUV leak rows above to the flag test, plus `drivers collect weekly` and `cleaners review weekly` to the honest test.
+
+### Follow-ups (not blocking)
+- `vans service weekly` passes on the branch (main flagged it). It is unrealistic wording and goes through the generic/adverb path, not C4.
