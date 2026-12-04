@@ -1826,10 +1826,11 @@ def _hits(kind: str, key: str, seg: str) -> list[tuple[int, int]]:
     return [m.span() for m in re.finditer(rx, seg, re.I) if not _CAP_NEXT.match(seg, m.end())]
 
 
-def _negates(seg: str, a: int, b: int) -> bool:
+def _negates(seg: str, a: int, b: int, cues: "list[re.Match] | None" = None) -> bool:
     """A negation cue in `seg` that is about the target at seg[a:b]: right after it joined by a colon (a list line "X, Y: not held"),
-    or near it with no comma and no positive word between (so "ISO 9001 certified, ISO 14001 not certified" does not negate 9001)."""
-    for m in _NEG_CUE.finditer(seg):
+    or near it with no comma and no positive word between (so "ISO 9001 certified, ISO 14001 not certified" does not negate 9001).
+    `cues` (T-321 B2): the `_NEG_CUE` matches of `seg`, computed once per segment by the caller; same result as scanning here."""
+    for m in (_NEG_CUE.finditer(seg) if cues is None else cues):
         between = seg[b:m.start()] if m.start() >= b else seg[m.end():a] if m.end() <= a else None
         if between is None:
             continue
@@ -1850,7 +1851,23 @@ def negated_by_evidence(span: str, evidence: str) -> bool:
     if not targets:
         return False
     segs = _segments(evidence)
-    return any(_negates(seg, a, b) for kind, key, _ in targets for seg in segs for a, b in _hits(kind, key, seg))
+    # T-321 B2: a span that repeats one code ("ISO 9001 " x 3,300) gave one target per repeat, each re-scanning every evidence hit
+    # and every negation cue (30 KB: 105 s). The answer is an any() over (target, segment, hit) and `_hits` reads only
+    # (kind, key), so deduplicating targets on (kind, key) and computing each segment's cues once gives the same boolean.
+    keys = list(dict.fromkeys((kind, key) for kind, key, _ in targets))
+    for seg in segs:
+        cues = None
+        for kind, key in keys:
+            hits = _hits(kind, key, seg)
+            if not hits:
+                continue
+            if cues is None:
+                cues = list(_NEG_CUE.finditer(seg))
+                if not cues:
+                    break                    # no negation cue in this segment: nothing here can negate any target
+            if any(_negates(seg, a, b, cues) for a, b in hits):
+                return True
+    return False
 
 
 # ---- T-287 (S27): a table cell that negates. A positive claim whose cited quote is a table row with a negating cell ("Not held",

@@ -269,3 +269,46 @@ def test_last_tokens_unspaced_chain_is_linear_and_exact():
     t0 = time.perf_counter()
     cc._cover_conflict(chain, "", "Public liability insurance of £5m")
     assert time.perf_counter() - t0 < 2.0
+
+
+# ---- T-321 round 4 (security B2): negated_by_evidence deduplicates targets and scans each segment's cues once.
+def _rep(unit: str, size: int) -> str:
+    return (unit * (size // len(unit) + 1))[:size]
+
+
+@pytest.mark.parametrize("unit,passage", [
+    ("ISO 9001 ", "ISO 9001 "),
+    ("Cyber Essentials ", "Cyber Essentials "),
+    ("Acme Holdings Ltd holds ISO 9001 ", "Acme Holdings Ltd holds ISO 9001 "),
+    ("ISO 9001 ", "ISO 9001, not held, "),
+    ("We hold ISO 9001 ", "ISO 9001 certified, ISO 14001 not certified, "),
+    ("We hold ISO 9001 ", "ISO 9001 certified not "),
+])
+def test_negated_by_evidence_30kb_span_six_full_passages_is_fast(unit, passage):
+    """Before round 4 "ISO 9001 " x 30 KB against six 1,700-char passages took 105 s (5 KB: 22 s on this machine)."""
+    evidence = "\n\n".join(_rep(passage, 1_700) for _ in range(6))
+    t0 = time.perf_counter()
+    cc.negated_by_evidence(_rep(unit, 30_000), evidence)
+    assert time.perf_counter() - t0 < 1.0, (unit, passage)
+
+
+def test_negated_by_evidence_matches_old_on_random_inputs():
+    """The dedup and the once-per-segment cue scan give the same boolean as the per-target loop (main before round 4)."""
+    def old_neg(span, evidence):
+        targets = cc._claimed_targets(cc._segments(span))
+        if not targets:
+            return False
+        segs = cc._segments(evidence)
+        return any(cc._negates(seg, a, b) for kind, key, _ in targets for seg in segs for a, b in cc._hits(kind, key, seg))
+    words = ["ISO 9001", "ISO 14001", "Cyber Essentials", "Cyber Essentials Plus", "SafeContractor", "not", "held", "certified", "We",
+             "hold", "are", "no", ",", ":", ";", ".", "|", "expired", "do not claim", "in the style of", "Acme Ltd", "accredited", "\n",
+             "and", "status", "CHAS", "Constructionline Gold"]
+    rnd = random.Random(3214)
+    trues = 0
+    for _ in range(4_000):
+        span = " ".join(rnd.choice(words) for _ in range(rnd.randint(1, 25)))
+        evidence = " ".join(rnd.choice(words) for _ in range(rnd.randint(1, 40)))
+        got = cc.negated_by_evidence(span, evidence)
+        assert got == old_neg(span, evidence), (span, evidence)
+        trues += got
+    assert trues > 100                       # the inputs reach the negating branch, not only the empty one
