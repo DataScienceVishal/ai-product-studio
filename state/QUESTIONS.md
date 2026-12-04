@@ -177,3 +177,10 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Recommended: A, because it keeps a human check on the result without eating your limited review time.
 - If no answer: A after 12 hours; your spot-check stays open until you do it.
 - Spot-check (L2 sheet): done 2026-12-01 by Vishal in chat, "spot-check: agree all": all 20 sampled qa verdicts confirmed (reviews/E2-spot-check-20.md). EVAL.md L2 rows and reviews/E2-sheet-qa.md relabelled "qa-judged, owner spot-checked". The L3 sheet (reviews/T-229-L3E2-sheet-qa.md) has its own 20-row list, still pending; folded into the next sealed-set test's sheet so Vishal checks once (T-295).
+
+## Q-22 (status: open; queued by run b256 2026-12-04T06:40Z; ask-first (model spend), no default: waits for an explicit yes)
+- Decision: May the tender demo's evaluation cap go from $6.00 to $7.50 (+$1.50, gpt-5-mini only) so the fixed drafting prompt can be tested and re-scored?
+- Context: The L4 scored run (05:20Z today) showed the claim checker meets its bars but the drafting prompt does not (10 of 100 sentences add things the evidence doesn't say, bar 0; gap markers 18 of 30, bar 27). T-323 writes a new prompt and a fresh sealed test set offline. Of the approved $6.00, $5.50 is spent and $0.50 is left: enough for the small tuning run (~$0.15) but not for the full scored rerun after it (~$0.57 last time, reserve $0.87). Total model spend stays far inside the $80 credit.
+- Options: A) Raise the eval cap to $7.50: tuning now, scored L5 rerun after it (recommended) B) Raise to $7.00: same, with a thinner reserve, one resume only C) No raise: run only the tuning inside the $0.50 left; the demo gate stays at the L4 result
+- Recommended: A, because the drafter is the last thing between the demo and its bar, and $1.50 buys one clean scored rerun with a safe reserve.
+- If no answer: nothing extra is spent. The tuning run happens inside the $0.50 left; the L5 rerun waits for your yes.
