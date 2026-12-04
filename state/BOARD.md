@@ -9,6 +9,8 @@ Status is one of todo, doing, review, blocked, done. Move done items older than 
 
 **Priority update (run 8b17, 2026-12-04T06:00Z; reversible):** T-229 L4 is done and the demo gate still fails on the drafter (A6c 10, A8 0.600). Pick T-323 first; T-321 (review running on its branch) next; then the low leftovers.
 
+**Check first (desk 0a2d, 2026-12-04T08:03Z):** at 08:02Z the T-324 branch (v5 inactive, live ledger rows $0.1685, tuning_v4 0.39 move) was not on main although T-324 is marked done. If `git branch -r --contains origin/p/sme-council-tender-drafting/T-324` still doesn't list origin/main, merge it (full suite on the merged tree) before T-325. See HURDLES.
+
 ## Tasks
 
 - [todo] T-325 | sme-council-tender-drafting | Demo gate close-out after T-323/T-324 (medium, offline, no spend): prompt tuning is stopped (v4 and v5 both failed blind sealed tests; v2 rep-to-rep marker-rate spread 0.33 exceeds any prompt gain). Write the dated EVAL.md amendment that the demo ships on draft:v2 with the L4 drafter limits disclosed (A6c 10 unsupported added-content sentences, A8 0.600 markers on partial traps) and show how the claim checker (L4 A6a 40/40) + named attestation stop those before export; add the disclosure to the demo script and sales sheet; note for future sealed sets: atomic support terms (reviews/T-324-live-check.md item 3). Then decide whether the product meets G3 and what remains for G4 | claimed-by: - | updated: 2026-12-04T08:05Z
