@@ -2891,7 +2891,7 @@ _UP = frozenset("up rose risen rising rise increase increased increasing grew gr
 _DOWN = frozenset("down fell fallen falling fall decrease decreased decreasing dropped drop declined decline reduced reduction lower less".split())
 _PRIOR_CUE = re.compile(r"(?i)^\W{0,3}(?:(?:in|from|during)\s+)?(?:the\s+|a\s+)?(?:year\s+before|previous\s+year|prior\s+year|preceding\s+year|last\s+year|year\s+earlier|earlier\s+year)")
 _FAR_CUE = re.compile(r"(?i)^\W{0,3}(?:(?:in|from)\s+)?(?:(?:the\s+)?(?:year|years)\s+before\s+last|(?:two|three|four|five|\d+)\s+years?\b|(?:the\s+)?year\s+before\s+that)")
-_CMP = re.compile(r"(?i)\b([a-z]+)\b(?P<mid>[^.;!?\d£]{0,25}?)\b(?:from|on|than|against|versus|compared\s+(?:with|to))\s+(?=£?\d)")
+_CMP = re.compile(r"(?i)\b([a-z]+)\b(?P<mid>[^.;!?\d£]{0,25}?)\b(?P<conn>from|on|than|against|versus|compared\s+(?:with|to))\s+(?=£?\d)")
 _REL_YEAR = re.compile(r"(?i)\byears?\s+(?:before|prior\s+to|preceding|earlier\s+than|after)\s+(?:fy\s?)?(?:19|20)\d\d")
 _NEG = re.compile(r"(?i)\b(?:not|never|no|nor|hardly|barely|n't|without|isn't|wasn't|didn't|doesn't)\b")
 _SCALE_V = {"": 1, "k": 1e3, "m": 1e6, "million": 1e6, "bn": 1e9, "billion": 1e9}
@@ -2926,21 +2926,21 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
     """True (block) when the claim's year-on-year comparison is not backed row-by-row. See the T-333 note above. Linear: one scan of the
     claim for comparison cues (each cue looks at the clause only), one split of the quote, figures capped at `_COVER_FIG_CAP`."""
     sp = _norm_odd(strip_marks(span))
-    cues: list[tuple[re.Match, str | None]] = []   # (the X figure match, direction 'up'/'down'/None)
+    cues: list[tuple[re.Match, str | None, bool]] = []   # (the X figure match, direction 'up'/'down'/None, X is a "from" figure)
     for m in _CMP.finditer(sp):
         w = m.group(1).lower()
         d = "up" if w in _UP else "down" if w in _DOWN else None
         # the word before "from" is the direction word, or the cue is a plain "from X <prior-year phrase>"
         nm = _NUM.match(sp, m.end())
         if nm:
-            cues.append((nm, d if (d or w in ("from", "on", "than")) else None))
+            cues.append((nm, d if (d or w in ("from", "on", "than")) else None, m.group("conn").lower() == "from"))
         if len(cues) > _COVER_FIG_CAP:
             break
     for nm in _NUM.finditer(sp):   # a prior-year phrase straight after a figure is a comparison cue even without "from"
         if len(cues) > _COVER_FIG_CAP:
             break
         if _PRIOR_CUE.match(sp[_scale_at(nm, sp).end() if _scale_at(nm, sp) else nm.end():]) and all(c[0].start() != nm.start() for c in cues):
-            cues.append((nm, None))
+            cues.append((nm, None, True))
     if not cues:
         return False
     if _REL_YEAR.search(sp):
@@ -2948,7 +2948,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
     cues = cues[:_COVER_FIG_CAP]
     qcells = _quote_cells(quote)   # once; every cue looks its figures up in it
     seen: set[str] = set()
-    for nm, d in cues:
+    for nm, d, frm in cues:
         ft = _fig_text(sp, nm)
         end = nm.start() + len(ft)
         tail = sp[end:end + 40]
@@ -2984,7 +2984,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
         xv, cv = _val(ft), _val(cft)
         if d and xv is not None and cv is not None and ((d == "up" and not xv < cv) or (d == "down" and not xv > cv)):
             return True   # direction word disagrees with the two values (or the values are equal)
-        if not _adjacent_rows(ft, cft, qcells):
+        if (frm or _PRIOR_CUE.match(tail)) and not _adjacent_rows(ft, cft, qcells):   # "lower than X in 2026" is no prior-year claim: direction only
             return True
     return False
 
