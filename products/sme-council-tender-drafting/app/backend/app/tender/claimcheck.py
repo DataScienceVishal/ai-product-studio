@@ -2886,7 +2886,7 @@ def _cell_val(c: str) -> float | None:
     return float(m.group(1).replace(",", "")) * {"bn": 1e9, "m": 1e6, "k": 1e3}.get((m.group(2) or "").casefold(), 1.0)
 
 
-def _cells(u: str) -> list[str]:
+def _row_cells(u: str) -> list[str]:
     return [c for c in u.split("|") if c.strip()]
 
 
@@ -2894,10 +2894,10 @@ def _same_column(x: str, others: list[str], cur: list[str], prev: list[str], dir
     """T-317d: X sits, as a whole cell, in a previous-year unit at the same column (cell index) as a compared figure of the claim-year
     unit (turnover against turnover, not against the headcount or band column), and the direction fits: "up from X" needs the
     claim-year cell to be larger than X, "down from X" smaller."""
-    xs = [(i, _cell_val(c)) for u in prev for i, c in enumerate(_cells(u)) if _cell_val(c) is not None and figures_in(x, c)]
+    xs = [(i, _cell_val(c)) for u in prev for i, c in enumerate(_row_cells(u)) if _cell_val(c) is not None and figures_in(x, c)]
     for o in others:
         for u in cur:
-            for i, c in enumerate(_cells(u)):
+            for i, c in enumerate(_row_cells(u)):
                 ov = _cell_val(c)
                 if ov is not None and figures_in(o, c) and any(i == xi and (ov > xv if direction > 0 else ov < xv) for xi, xv in xs):
                     return True
