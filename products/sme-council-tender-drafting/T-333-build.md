@@ -10,10 +10,10 @@ On main, `apply_rules` exported invented year-on-year comparisons because both f
 - Cost: figures capped at `_COVER_FIG_CAP` (20 cues); the quote is split once; quote over `_CELL_CAP` (2000 digit cells) blocks (fail closed, only when a comparison cue exists).
 
 ## Tests
-`app/backend/tests/test_tender_claimcheck_t333.py` (26): 16 leak shapes through `apply_rules` block, blank-cell column shift, `_row_cell_texts`, honest controls export (`£3.82m in 2026, up from £3.41m in 2025` etc.), non-comparison untouched, 30 KB timing (< 1 s; measured 0.03 s), near-cap and over-cap quote. On main 7 of the 26 fail (the real leaks); all pass here.
+`app/backend/tests/test_tender_claimcheck_t333.py` (27): 16 leak shapes through `apply_rules` block, blank-cell column shift, `_row_cell_texts`, honest controls export (`£3.82m in 2026, up from £3.41m in 2025` etc.), non-comparison untouched, 30 KB timing (< 1 s; measured 0.03 s), near-cap and over-cap quote. On main 7 of the 26 fail (the real leaks); all pass here.
 
 ## Suite
-SUITE_PLACEHOLDER
+`cd app/backend && python -m pytest -q -n 4 -o addopts=""` (py3.13, local Postgres 16) on the exact code tree 80c6b97f (commit c44727fd; the note commit after it is docs only): **9460 passed, 2 skipped, 48 xfailed, 0 failed** (414 s). xfail count is 48 against 46 in the T-317c note; main's own xfail count was not re-measured (no xfail test touches this rule; the other tests are unchanged). An earlier run on an intermediate tree failed `test_tender_claimcheck_t246.py::test_parenthesis_after_quote_backs_the_figure` ("reduced missed collections from 4.1% to 1.2%": undated "from" comparison needed a row); fixed by requiring the row check only when the claim dates X (prior-year phrase or a year right after X), test added.
 
 ## Differential (main origin/main cb32fd6d vs branch, outputs compared)
 - T-293e-attack, T-293d-attack and r1-r10, T-302-probe, T-309-probe: byte-identical (0 flips).
