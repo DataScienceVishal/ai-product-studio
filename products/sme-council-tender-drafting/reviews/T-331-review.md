@@ -81,3 +81,68 @@ Expect pass (honest):
 - `_list_item` collects the item rules in one documented helper; the scope-word guard on the generic-noun strip is the right shape (`site management` flags, `right-to-work checks` passes).
 - The finite-verb and subject-pronoun clause tests are sound; the xfails are honest and strict.
 - Honest cost unchanged: 0 of 168 qa-honest; probe327 outputs byte-identical to main.
+
+## Re-check 1 (head `64255546`, compared with main `083ba0c5`)
+
+### Verdict: CHANGES
+
+C1 and C2 are fixed, and the honest set is unchanged. But the new `_FOR_BARE_VERB` guard opens a leak that main does not have (C3 below). Many of the words in the list are also ordinary nouns (`audit review report visit hire run clean return pay meet brief patrol`). So an invented compound noun plus a frequency adverb gets dropped as a "clause": `for payroll and pension review annually`, `payroll audit quarterly`, `fleet audit monthly`, `site visit weekly`. These are realistic padding lines for a drafting model, and main flags every one. The fix is one condition and has been checked (numbers below).
+
+### Evidence
+
+Commands. The branch was run in `/home/user/wt-T331`. Main was run in a detached scratch worktree at `083ba0c5`. A third tree was a scratch copy of the branch with the fix suggested below applied. The probe script was a reviewer-made `probe.py` (62 rows) that calls `cc.purpose_phrase_missing(span, ev, ev)`, with RUV and E32 evidence as in the first review.
+
+| Check | Branch 64255546 | Main 083ba0c5 |
+|---|---|---|
+| `pytest tests/test_tender_claimcheck_t331.py` | 68 passed, 2 xfailed | n/a |
+| `pytest -n 4 tests/test_tender_claimcheck*.py` (subset, no DB) | **7180 passed, 48 xfailed, 0 failed** (235 s) | n/a |
+| `eval/t326_measure.py` | 1288 supported, 8 newly flagged, **qa-honest 0 of 168**, qa-unsupported 1, not in sample 7 | byte-identical (md5 9697...aa8c) |
+| `probe327.py` / `probe327_r1.py` (12/14 caught, honest 1/6) | byte-identical to main | |
+
+I did not rerun the full suite. The change is confined to `_list_item`, and the claimcheck subset is green.
+
+**Original C1/C2 rows: all fixed** (main flags, branch flags):
+`and the VIP lounge`, `and our VIP clients`, `or any emergency call-outs`, `and both/those/each VIP ...`, `payroll and the pension scheme`, `payroll and all pension advice`, `and IT support`, `and emergency cover daily`, `and fleet cover weekly`, `and export to Italy`. Also fixed (main passed it, branch flags): `payroll, the pension scheme and TUPE administration`.
+
+**Honest rows** (all pass on the branch): `and reuse`, `and the reuse schemes`, `and repair of vans`, `and our reuse schemes`, `and all repair`, `and it is checked`, `and that is checked`, `and all are checked`, `and each is logged`, `and both are logged`, `payroll and the insurance`, `payroll, the insurance and TUPE administration`. Improved versus main (main flags, branch passes): `reuse schemes run weekly`, `crews collect weekly`, `or we hire locally`, `reuse weekly`, `repair daily`, `it gets checked`, `payroll and right-to-work checks`.
+
+**New leak rows** (invented item: main flags, branch **passes**):
+
+| Span | main | branch |
+|---|---|---|
+| responsible for payroll and pension review annually (E32) | flag | **pass** |
+| responsible for payroll and payroll audit quarterly (E32) | flag | **pass** |
+| responsible for payroll and pension report monthly (E32) | flag | **pass** |
+| for resale and fleet audit monthly | flag | **pass** |
+| for resale and site visit weekly | flag | **pass** |
+| for resale and van hire weekly | flag | **pass** |
+| for resale and the vehicle hire weekly | flag | **pass** |
+| for resale and VIP review quarterly | flag | **pass** |
+| for resale and fleet clean weekly | flag | **pass** |
+| for resale and emergency call-out run nightly | flag | **pass** (could be read either way) |
+
+The same items without the adverb (`and van hire`, `and fleet audit`) still flag. So the hole is exactly "noun + verb-shaped noun + listed adverb".
+
+### Critical issues
+
+#### C3. `_FOR_BARE_VERB` drops invented noun compounds whose head noun can also be a verb (regression versus main)
+`app/backend/app/tender/claimcheck.py:2221` (list at `:2168`). After the adverb is stripped, any 2+ word piece ending in `audit/review/report/visit/hire/...` returns `[]`. In a verb clause, the word before the bare verb is a subject: a plural noun (`crews`, `schemes`), a collective noun (`staff`) or a pronoun (`we`). In a noun compound, the word before it is a singular modifier (`pension`, `fleet`, `site`, `payroll`).
+**Fix (checked in a scratch copy):** drop the piece only when the word before the verb looks like a subject:
+```python
+if len(iw) > 1 and iw[-1] in _FOR_BARE_VERB and (iw[-2] in _FOR_PRON or iw[-2] in ("staff", "team", "crew", "people")
+        or (iw[-2].endswith("s") and not iw[-2].endswith("ss"))):
+    return []
+```
+Results with this fix:
+- All 10 leak rows flag again. All the C1/C2 rows still flag. Every honest and improved row above still passes, including `reuse schemes run weekly`, `crews collect weekly`, `or we hire locally` and `and we collect weekly`. `staff train monthly` passes, which is correct because it is a clause.
+- `t326_measure.py`, `probe327.py` and `probe327_r1.py` give byte-identical output (qa-honest 0 of 168).
+- Claimcheck subset: 7179 passed. The one failure, `t262p2::test_e_active_spec_is_still_v2_and_freeze_is_clean`, comes from the scratch copy sitting outside git and is not a code failure.
+- The pronoun clause in the fix is required. Without it, `, or we hire locally` and `, and we collect weekly` regress (3 T-331 tests fail).
+
+Add strict tests for `payroll and pension review annually`, `fleet audit monthly`, `site visit weekly` (flag) and keep `crews collect weekly` / `reuse schemes run weekly` (pass).
+
+### Follow-ups (non-blocking: same on main or no worse)
+1. `for resale and IT.` passes on both main and branch. A bare `IT` is read as a pronoun or stopword.
+2. `for resale and these get repaired.` flags on both, because `get` is not in `_FOR_FINITE`. It is in the same family as the `staff attend` xfail.
+3. The subject heuristic in C3 misses singular subjects (`the crew collect weekly` after the determiner strip becomes `crew collect`, which the collective-noun list covers; `the depot run weekly` would not be covered). This is acceptable: it fails toward flagging, not toward leaking.
+4. Earlier follow-ups 2 to 6 from the first review still stand.
