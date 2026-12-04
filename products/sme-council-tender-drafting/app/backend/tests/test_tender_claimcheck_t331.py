@@ -91,6 +91,55 @@ def test_review_probe_table(span, ev, expect):
     assert bool(f(span, ev)) is expect
 
 
+# ---- round 2 (review C1/C2): a determiner after and/or is stripped, not a reason to drop the item; only listed adverbs go
+@pytest.mark.parametrize("span,ev", [
+    ("for resale and the VIP lounge.", RUV),
+    ("for resale and our VIP clients.", RUV),
+    ("for resale or any emergency call-outs.", RUV),
+    ("for resale and both VIP lounges.", RUV),
+    ("for resale and those VIP lounges.", RUV),
+    ("for resale and each VIP lounge.", RUV),
+    ("responsible for payroll and the pension scheme. [E-32]", E32),
+    ("responsible for payroll and all pension advice. [E-32]", E32),
+    ("responsible for payroll, the pension scheme and TUPE administration.", E32),
+    ("for resale and IT support.", RUV),
+    ("for resale and emergency cover daily.", RUV),
+    ("for resale and fleet cover weekly.", RUV),
+    ("for resale and export to Italy.", RUV),
+    ("for resale and VIP cover.", RUV),
+    ("for resale and emergency fleet cover.", RUV),
+    ("for resale and VIP use only.", RUV),
+])
+def test_round2_determiner_adverb_leaks_flag(span, ev):
+    assert f(span, ev)
+
+
+@pytest.mark.parametrize("span,ev", [
+    ("for resale and reuse.", RUV),
+    ("for resale and the reuse schemes.", RUV),
+    ("for resale and repair of vans.", RUV),
+    ("for resale and reuse schemes run weekly.", RUV),
+    ("for resale and we repair vans in house.", RUV),
+    ("for resale and staff are briefed.", RUV),
+    ("for resale and it is checked.", RUV),
+    ("for resale and it is sold.", RUV),
+    ("for resale and the stock is checked.", RUV),
+    ("for resale, reuse and repair, as needed.", RUV),
+    ("responsible for payroll, right-to-work checks and TUPE administration.", E32),
+    ("responsible for payroll and insurance.", E32),
+])
+def test_round2_honest_rows_stay_unflagged(span, ev):
+    assert not f(span, ev)
+
+
+def test_round2_adverb_only_from_list_and_never_capitalised():
+    assert cc._list_item(["emergency", "cover", "daily"]) == ["emergency", "cover"]
+    assert cc._list_item(["export", "to", "Italy"]) == ["export", "to", "italy"]
+    assert cc._list_item(["IT", "support"]) == ["it", "support"]   # acronym is not the pronoun; the noun is kept
+    assert cc._list_item(["it", "is", "sold"]) == []
+    assert cc._list_item(["the"]) == []
+
+
 # ---- linear time on crafted 30 KB inputs
 def _crafted():
     n = 30000

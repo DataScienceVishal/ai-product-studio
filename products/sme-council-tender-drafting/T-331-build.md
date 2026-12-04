@@ -20,3 +20,16 @@ Branch `p/sme-council-tender-drafting/T-331`. Offline, no model calls. Code: `ap
 ## Follow-ups
 - The tail-split on `and` means `for X and Y` is now tested per item with the item filter (clause items dropped); reviewer should probe `for resale and <noun phrase>` leaks.
 - `_LY_NOUNS` is a small exception list for nouns ending in -ly.
+
+## Round 2 (review C1/C2)
+Code: `claimcheck.py` `_list_item` now takes the original-case words.
+- **C1.** A leading article, possessive or quantifier (`_FOR_STRIP`: the a an each every all any our your their its this that these those both) is stripped and the rest of the piece is tested, instead of dropping it. Subject pronouns (`we they it ...`) and cut words still open a clause and are dropped. A capitalised `IT` followed by a word is the acronym, not the pronoun: it passes the clause test and keeps its noun (`IT` is a stopword once lower-cased, so `IT support` keeps `support` and is tested).
+- **C2.** `_LY_NOUNS` and the "3+ word -ly piece is dropped" rule are gone. A trailing adverb is stripped only if it is in `_FOR_ADVERB` (daily weekly monthly annually quarterly yearly hourly nightly fortnightly regularly routinely promptly quickly locally centrally) and is not capitalised (`export to Italy` is tested whole). One narrow guard keeps the honest verb clauses out: after the adverb is stripped, a piece of 2+ words ending in a bare verb from `_FOR_BARE_VERB` (collect run attend hire ...) is a clause and dropped (`crews collect weekly`, `reuse schemes run weekly`). `emergency cover daily` and `fleet cover weekly` now flag.
+- Known limit: a verb outside `_FOR_BARE_VERB` before an adverb (`staff sort weekly`) is tested as a noun phrase and flags if unbacked.
+
+Tests (`tests/test_tender_claimcheck_t331.py`): 16 leak rows from the review probe table (flag), 12 honest rows (stay unflagged), and a `_list_item` unit test (adverb list, capital Italy, IT acronym, pronoun clause). File: 68 passed, 2 xfailed.
+
+Numbers (final tree, `cd app/backend && /usr/bin/python3 -m pytest -q -n 4 -o addopts=""`, Postgres from scripts/test-env.sh):
+- Full suite: **9402 passed, 2 skipped, 48 xfailed, 0 failed** (521 s).
+- `eval/t326_measure.py` (run from the product dir): 1288 supported, 8 newly flagged, qa-honest **0 of 168**, qa-unsupported 1, not in sample 7; output byte-identical to main (083ba0c5).
+- `probe327_r1.py`: 12/14 attacks caught, honest 1/6 flagged; `probe327.py`: both byte-identical to main.
