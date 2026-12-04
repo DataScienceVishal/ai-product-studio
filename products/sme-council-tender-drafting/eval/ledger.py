@@ -23,7 +23,7 @@ import os
 import re
 import threading
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -51,7 +51,16 @@ APPROVED_TOTAL = 6.00
 # T-293: recording_l3 1.15 -> 1.10 and sealed_m3 0.30 -> 0.35 (Studio Lead, 2026-12-02); total unchanged.
 # T-293v: recording_l3 1.10 -> 1.00 and sealed_m3 0.35 -> 0.45 (Studio Lead, 2026-12-03); total unchanged.
 # L3 re-split (T-229 step 5): the total stays 6.00; the L2 groups are closed at their spend and the remainder is re-split.
-APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.70, "recording_l3": 1.00, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40, "sealed_m3": 0.45}
+# T-229 L4: scored_l3 0.70 -> 0.59 (closed at its spend, 0.5825) and recording_l3 1.00 -> 0.21 (it has spent 0.2046) fund a scored_l4 group of 0.90
+# for L4E2, L4E3, L4E4 (Studio Lead, 2026-12-04); total unchanged.
+APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.59, "scored_l4": 0.97, "recording_l3": 0.21, "tuning_v3": 0.44, "tuning_v32": 0.23, "tuning_v34": 0.13, "tuning_v35": 0.38, "sealed_m3": 0.45}
+# T-229 L4 reserve decision (Studio Lead, 2026-12-04, run ed1a): the finished tuning groups are closed at their spend rounded up to the cent
+# (tuning_v3 0.45 -> 0.44, tuning_v32 0.25 -> 0.23, tuning_v34 0.15 -> 0.13, tuning_v35 0.40 -> 0.38) and the freed 0.07 goes to scored_l4
+# (0.90 -> 0.97); sealed_m3 stays open at 0.45 (live sealed probes may still follow). Total stays 6.00.
+# A closed group refuses every live hold (Ledger.reserve), whatever its cap. This is the set that must be closed in budget.json.
+APPROVED_CLOSED = frozenset({"tuning", "scored", "recording", "scored_l3", "tuning_v3", "tuning_v32", "tuning_v34", "tuning_v35"})
+# scored_l4 preflight (decision above): the reserve is PREFLIGHT_FACTOR x the measured L3 spend of the same phase, not the worst case.
+SCORED_L4_PHASES = ("L4E2", "L4E3", "L4E4")
 
 
 # T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,
@@ -75,6 +84,10 @@ class BudgetConfig:
     scored_preflight_worst: float
     headroom: int
     scored_l3_preflight_worst: float = 0.0
+    scored_l4_preflight_worst: float = 0.0
+    closed_groups: frozenset = frozenset()
+    scored_l4_expected: dict = field(default_factory=dict)      # measured L3 spend per L4 phase (USD), read only by preflight_scored
+    scored_l4_factor: float = 1.5
 
     def group_of(self, phase: str) -> str:
         if phase not in self.phase_group:
@@ -122,8 +135,12 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
         raise BudgetConfigError("total_cap_usd must be finite and above 0")
     if abs(total - APPROVED_TOTAL) > 1e-9:
         raise BudgetConfigError(f"total_cap_usd must be {APPROVED_TOTAL} (Q-19 A)")
-    groups, phase_group = {}, {}
+    groups, phase_group, closed = {}, {}, set()
     for name, g in raw["groups"].items():
+        if "closed" in g and not isinstance(g["closed"], bool):
+            raise BudgetConfigError(f"group {name}: closed must be true or false")
+        if g.get("closed"):
+            closed.add(name)
         groups[name] = float(g["cap_usd"])
         if not math.isfinite(groups[name]) or groups[name] <= 0:
             raise BudgetConfigError(f"group {name} cap must be finite and above 0")
@@ -135,12 +152,25 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
         raise BudgetConfigError(f"group caps must be {APPROVED_GROUPS} (Q-19 A)")
     if abs(sum(groups.values()) - total) > 1e-9:
         raise BudgetConfigError("group caps add up to more than the total cap")
+    if closed != APPROVED_CLOSED:
+        raise BudgetConfigError(f"closed groups must be {sorted(APPROVED_CLOSED)}, not {sorted(closed)}")
+    expected = raw.get("scored_l4_preflight_expected_usd")
+    if not isinstance(expected, dict) or set(expected) != set(SCORED_L4_PHASES):
+        raise BudgetConfigError(f"scored_l4_preflight_expected_usd must give exactly {list(SCORED_L4_PHASES)}")
+    expected = {k: float(v) for k, v in expected.items()}
+    if any(not math.isfinite(v) or v <= 0 for v in expected.values()):
+        raise BudgetConfigError("scored_l4_preflight_expected_usd values must be finite and above 0")
+    factor = raw.get("scored_l4_preflight_factor")
+    if isinstance(factor, bool) or not isinstance(factor, (int, float)) or not math.isfinite(float(factor)) or float(factor) < 1.0:
+        raise BudgetConfigError("scored_l4_preflight_factor must be a finite number of at least 1")
     headroom = int(raw.get("reasoning_headroom", 0))
     if headroom != 0:
         raise BudgetConfigError("reasoning_headroom must be 0 in the harness (the worst case is the cap sent)")
     return BudgetConfig(qid, model, float(price["input"]), float(price["output"]), total, groups, phase_group,
                         float(raw["scored_preflight_worst_usd"]), headroom,
-                        float(raw.get("scored_l3_preflight_worst_usd", 0.0)))
+                        float(raw.get("scored_l3_preflight_worst_usd", 0.0)),
+                        float(raw.get("scored_l4_preflight_worst_usd", 0.0)),
+                        frozenset(closed), expected, float(factor))
 
 
 class Ledger:
@@ -202,6 +232,8 @@ class Ledger:
     def reserve(self, phase: str, task: str, label: str, worst: float) -> str:
         """Check the caps and durably append a hold row, both under one file lock. Returns the hold id."""
         group = self.cfg.group_of(phase)
+        if group in self.cfg.closed_groups:
+            raise BudgetExceeded(f"{phase}/{task}: group {group} is closed (finished at its spend); call refused")
         hold_id = uuid.uuid4().hex
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._lock:
@@ -304,10 +336,15 @@ def preflight_scored(ledger: Ledger, phase: str, scored_phases: list[tuple[str, 
     if any(cfg.group_of(n) != group for n in names):
         raise BudgetConfigError("scored_phases must all belong to the group of the phase")
     worst = dict(scored_phases)
+    if group == "scored_l4":
+        # Studio Lead 2026-12-04: the L4 reserve is factor x the measured L3 spend of each phase (the per-call holds still use worst cases).
+        if any(n not in cfg.scored_l4_expected for n in names):
+            raise BudgetConfigError("scored_l4_preflight_expected_usd has no figure for every L4 phase")
+        worst = {n: cfg.scored_l4_factor * cfg.scored_l4_expected[n] for n in names}
     needed = max(worst[phase] - ledger.spent(phase=phase), 0.0)
     for n in names[names.index(phase) + 1:]:
         if n not in complete:
             needed += max(worst[n] - ledger.spent(phase=n), 0.0)
     remaining = cfg.group_caps[group] - ledger.spent(group)
     if remaining + 1e-9 < needed:
-        raise BudgetExceeded(f"{group} reserve ${remaining:.2f} is below the worst case still to run from {phase}: ${needed:.2f}")
+        raise BudgetExceeded(f"{group} reserve ${remaining:.2f} is below the reserve still needed from {phase}: ${needed:.2f}")

@@ -25,7 +25,8 @@ def test_l3_phases_reuse_the_plans_and_worst_cases_of_the_l2_phases():
     assert "L3E1" not in R.PHASES                                   # E1 is not re-run
     assert round(sum(p.worst_usd for p in R.PHASES.values() if p.group == "scored_l3"), 2) == 1.92
     assert sum(p.worst_usd for p in R.PHASES.values() if p.group == "recording_l3") > 1.00 - 1e-9    # R1+R2 worst 1.60 > cap 1.00: R1 alone (1.20) fits
-    assert R.GATED_PHASES == set(L3) and R.CLOSED_PHASES == {"E1", "E2", "E3", "E4", "R1", "R2"}
+    assert R.GATED_PHASES == {"L4E2", "L4E3", "L4E4", "L3R1", "L3R2"}     # T-229 L4 freeze: L3E2-L3E4 are closed, L4E2-L4E4 gated
+    assert R.CLOSED_PHASES == {"E1", "E2", "E3", "E4", "R1", "R2", "L3E2", "L3E3", "L3E4"}
 
 
 def test_l3_groups_in_the_ledger_config(cfg):
@@ -49,18 +50,18 @@ def test_l3_drafts_file_is_under_the_l3_dir(ctx):
     assert R.results_file(ctx, "L3R1") == ctx.results_dir / "L3" / "R1.jsonl" and R.results_file(ctx, "T1") == ctx.results_dir / "T1.jsonl"
 
 
-def test_live_l3e4_spends_in_scored_l3_and_leaves_the_l2_files_alone(ctx, cfg, tmp_path, monkeypatch):
+def test_live_l3e4_spends_in_scored_l4_and_leaves_the_l2_files_alone(ctx, cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(R, "current_freeze_problems", lambda: [])
     live = live_ctx(ctx, cfg, tmp_path)
     live.provider = LiveFake()
     _fixture_drafts(live)
     (live.results_dir).mkdir(parents=True, exist_ok=True)
     (live.results_dir / "E4.jsonl").write_text("L2 RECORD\n")
-    r = R.run_phase("L3E4", live)
+    r = R.run_phase("L4E4", live)
     assert r["ran"] == 1 and r["stopped"] is None and live.provider.calls
     assert (live.results_dir / "E4.jsonl").read_text() == "L2 RECORD\n"
-    assert live.ledger.spent("scored_l3") > 0 and live.ledger.spent("scored") == 0 and live.ledger.spent("recording_l3") == 0
-    assert {x["phase"] for x in live.ledger.rows()} == {"L3E4"}
+    assert live.ledger.spent("scored_l4") > 0 and live.ledger.spent("scored") == 0 and live.ledger.spent("recording_l3") == 0
+    assert {x["phase"] for x in live.ledger.rows()} == {"L4E4"}
 
 
 def test_live_l3_with_ledger_rows_but_no_results_file_is_refused(ctx, cfg, tmp_path, monkeypatch):
@@ -68,9 +69,9 @@ def test_live_l3_with_ledger_rows_but_no_results_file_is_refused(ctx, cfg, tmp_p
     live = live_ctx(ctx, cfg, tmp_path)
     live.provider = LiveFake()
     _fixture_drafts(live)
-    live.ledger.append({"phase": "L3E4", "task": "x", "model": "gpt-5-mini", "input_tokens": 1, "output_tokens": 1})
+    live.ledger.append({"phase": "L4E4", "task": "x", "model": "gpt-5-mini", "input_tokens": 1, "output_tokens": 1})
     with pytest.raises(R.PhaseNotReady, match="results"):
-        R.run_phase("L3E4", live)
+        R.run_phase("L4E4", live)
     assert live.provider.calls == []
 
 
@@ -81,12 +82,13 @@ def test_l3_phase_is_not_blocked_by_the_closed_l2_scored_group(ctx, cfg, tmp_pat
     live.provider = LiveFake()
     _fixture_drafts(live)
     live.ledger.append({"phase": "E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 421_000})   # $0.842
-    assert R.run_phase("L3E4", live)["ran"] == 1
+    assert R.run_phase("L4E4", live)["ran"] == 1
 
 
-def test_scored_l3_preflight_counts_only_the_l3_group(cfg_pre, tmp_path):
+def test_scored_l3_preflight_counts_only_the_l3_group_at_worst_case(cfg_pre, tmp_path):
+    """The L3 preflight is the worst-case one (unchanged by the T-229 L4 reserve decision, which touches scored_l4 only)."""
     ledger = led(tmp_path, cfg_pre)
-    sc3 = [(n, p.worst_usd) for n, p in R.PHASES.items() if p.group == "scored_l3"]
+    sc3 = [("L3E2", 1.00), ("L3E3", 0.66), ("L3E4", 0.26)]
     L.preflight_scored(ledger, "L3E2", sc3)                         # $1.95 free >= $1.92
     ledger.append({"phase": "E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 421_000})   # L2 spend: ignored
     L.preflight_scored(ledger, "L3E2", sc3)
@@ -124,8 +126,8 @@ def test_l3_worst_cases_fit_their_groups_from_the_real_ledger():
     for g, cap in cfg.group_caps.items():
         assert ledger.spent(g) <= cap + 1e-9, g                                   # no group is over its cap
     assert ledger.spent() <= cfg.total_cap + 1e-9                                 # L3R1/L3R2 and T4 have run; nothing worst-case is pending
-    assert 0.20 <= cfg.group_caps["recording_l3"] == 1.00 and cfg.group_caps["tuning_v3"] == 0.45 and cfg.group_caps["tuning_v32"] == 0.25
-    assert cfg.group_caps["scored_l3"] == 0.70 and cfg.group_of("T7") == "tuning_v35" and cfg.group_of("T6") == "tuning_v34" and cfg.group_of("T4") == "tuning_v3" and cfg.group_of("T5") == "tuning_v32"
+    assert cfg.group_caps["recording_l3"] == 0.21 and cfg.group_caps["scored_l4"] == 0.97 and cfg.group_caps["tuning_v3"] == 0.44 and cfg.group_caps["tuning_v32"] == 0.23
+    assert cfg.group_caps["scored_l3"] == 0.59 and cfg.group_of("T7") == "tuning_v35" and cfg.group_of("T6") == "tuning_v34" and cfg.group_of("T4") == "tuning_v3" and cfg.group_of("T5") == "tuning_v32"
     assert abs(sum(cfg.group_caps.values()) - cfg.total_cap) < 1e-9
 
 

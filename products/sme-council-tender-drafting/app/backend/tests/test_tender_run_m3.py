@@ -218,7 +218,7 @@ def test_run_stops_mid_run_when_a_call_would_pass_the_cap(probes_file, tmp_path,
 
 def test_budget_json_totals_and_freeze_gate_unchanged():
     cfg = L.load_budget_config()
-    assert cfg.group_caps["sealed_m3"] == 0.45 and cfg.group_caps["recording_l3"] == 1.00 and cfg.group_of("T8") == "sealed_m3"
+    assert cfg.group_caps["sealed_m3"] == 0.45 and cfg.group_caps["recording_l3"] == 0.21 and cfg.group_of("T8") == "sealed_m3"
     assert round(sum(cfg.group_caps.values()), 9) == 6.0 == cfg.total_cap
     assert "T8" not in R.LIVE_PHASES and "T8" not in R.PHASES
     assert R.current_freeze_problems() == []
