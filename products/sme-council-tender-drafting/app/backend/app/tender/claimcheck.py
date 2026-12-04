@@ -690,10 +690,40 @@ _COVER_CUT = re.compile(r"[;|\n]|(?<!\bapprox)(?<!\bapx)(?<!\bca)(?<!\bc)(?<!\be
 
 
 _COVER_KW = re.compile(r"(?i)\b(?:insurance|cover(?:age)?|liability|indemnity)\b")
+_COVER_WORD_TOK = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?")
+# T-321: the cover figure tests re-read the clause before each pound figure (`_bound_cover`), so a clause holding thousands of pound
+# figures is quadratic. A span with more pound figures than this cannot be verified: `_cover_conflict` blocks it and `_cover_bound`
+# keeps the claim's filler words (both fail closed). Real claims hold a handful.
+_COVER_FIG_CAP = 200
 _COVER_NOT_NAME = frozenset(_STOP | set(
     "hold holds held carry carries carried maintain maintains maintained have provide provides purchase purchased own owns include "
     "includes offer offers arrange arranged also limit limits limited per full adequate appropriate required relevant current "
     "valid separate additional overall aggregate single total each any one".split()))
+
+
+_COVER_TOK = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\d+|\S")   # word (with one apostrophe part), digits, or one other character
+
+
+def _last_tokens(text: str, end: int, need: int = 5) -> list[re.Match]:
+    """T-321: the tokens of `text[:end]` under `_COVER_TOK`, but only enough of the tail to hold `need` of them (all of them when the
+    prefix is shorter). Tokenising from a position that follows whitespace or a standalone punctuation character gives the same
+    tokens as tokenising from 0: no token holds whitespace, and a character that is not a letter, digit or apostrophe is always a token
+    by itself. An apostrophe may sit inside a word, so it never counts as such a position; if none is found near, tokenise from 0."""
+    width = 64
+    while True:
+        lo = max(0, end - width)
+        while lo > 0 and lo > end - 16 * width:
+            c = text[lo - 1]
+            if c.isspace() or not (c.isalnum() or c in "'\u2019"):
+                break
+            lo -= 1
+        else:
+            if lo > 0:
+                lo = 0
+        toks = list(_COVER_TOK.finditer(text, lo, end))
+        if lo == 0 or len(toks) >= need:
+            return toks
+        width *= 4
 
 
 def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
@@ -706,15 +736,17 @@ def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
         a, b = m.span()
         names = {n for n, rx in _COVER_TYPES if re.fullmatch(rx, m.group(0), re.I)} or {m.lastgroup}
         out.append((a, b, frozenset(names)))
+    taken = bytearray(len(text) + 1)   # T-321: 1 at every position inside a term found so far (was `any(a <= x < b ...)` over `out`)
+    for a, b, _n in out:
+        taken[a:b] = b"\x01" * (b - a)
     for m in _COVER_KW.finditer(text):
-        if any(a <= m.start() < b for a, b, _ in out):
+        if taken[m.start()]:
             continue
         words = []
         pos = m.start()
-        for w in reversed(list(re.finditer(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\d+|\S", text[:m.start()]))):
+        for w in reversed(_last_tokens(text, m.start())):   # T-321: at most 4 tokens are read, so only the tail is tokenised
             t = w.group(0)
-            if len(words) >= 3 or not re.fullmatch(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?", t) or _COVER_KW.fullmatch(t) \
-                    or any(a <= w.start() < b for a, b, _ in out):
+            if len(words) >= 3 or not _COVER_WORD_TOK.fullmatch(t) or _COVER_KW.fullmatch(t) or taken[w.start()]:
                 break
             if t.casefold() in _COVER_NOT_NAME:
                 if words and t.casefold() in ("in", "of", "for"):
@@ -729,6 +761,7 @@ def _covers(text: str) -> list[tuple[int, int, frozenset[str]]]:
         if words:
             name = " ".join(re.sub(r"['\u2019]s?$", "", x.casefold()) for x in reversed(words))
             out.append((pos, m.end(), frozenset({"g:" + name})))
+            taken[pos:m.end()] = b"\x01" * (m.end() - pos)
     return sorted(out)
 
 
@@ -841,6 +874,8 @@ def _cover_conflict(span: str, quote: str, scope: str) -> bool:
     liability ... 10m and public liability ... 5m"). A figure with no determinate cover on the source side is left to the other rules."""
     cs = _no_phrases(strip_marks(span))
     src = _no_phrases(strip_marks(quote)) + " \n " + _no_phrases(strip_marks(scope))
+    if sum(1 for m in _NUM.finditer(cs) if m.group(1)) > _COVER_FIG_CAP:
+        return True   # T-321: too many pound figures to verify one by one: fail closed
     for m in _NUM.finditer(cs):
         if not m.group(1):
             continue
@@ -1133,7 +1168,7 @@ def _cover_bound(span: str, quote: str, scope: str) -> bool:
     cs = _no_phrases(strip_marks(span))
     src = _no_phrases(strip_marks(quote)) + " \n " + _no_phrases(strip_marks(scope))
     figs = [m for m in _NUM.finditer(cs) if m.group(1)]
-    if not figs:
+    if not figs or len(figs) > _COVER_FIG_CAP:   # T-321: over the cap the filler words stay (fail closed)
         return False
     for m in figs:
         want = _bound_cover(cs, m)
@@ -1682,6 +1717,20 @@ _SEG_SPLIT = re.compile(r"\n|\|\s*\||(?<=[.!?])\s+|\s[-\u2022]\s|##|;|\bbut\b|\b
 _NAMEISH = re.compile(r"\b[A-Z][A-Za-z]+(?:\s+(?:(?:in|of|for|and|the)\s+)?[A-Z][A-Za-z]+)+")
 _STYLE_BEFORE = re.compile(r"(?i)\bstyle\s+of\s+$")
 _STYLE_AFTER = re.compile(r"(?i)^\s*[- ]?style\b")
+_STYLE_AHEAD = re.compile(r"(?i)\s*[- ]?style\b")   # `_STYLE_AFTER` without `^`, for `match(text, pos)` (`^` would not match at `pos`)
+
+
+def _style_before_at(seg: str, pos: int) -> bool:
+    """T-321: `_STYLE_BEFORE.search(seg[:pos])` ("style of" and whitespace at the end) from a window: the whitespace run, "of", the whitespace run,
+    "style" and the character before it."""
+    i = _skip_back_ws(seg, pos)
+    j = _skip_back_ws(seg, i - 2) if i >= 2 else i
+    return _STYLE_BEFORE.search(seg, max(0, j - 6), pos) is not None
+
+
+def _style_after_at(seg: str, pos: int) -> bool:
+    """T-321: `_STYLE_AFTER.match(seg[pos:])` without the copy."""
+    return _STYLE_AHEAD.match(seg, pos) is not None
 
 
 def _segments(text: str) -> list[str]:
@@ -1698,19 +1747,19 @@ def _claimed_targets(segs: list[str]) -> list[tuple[str, str, str]]:
         if _ANY_NEG.search(seg):
             continue                         # an honest negative span ("We are not certified to ISO 14001")
         for m in _CODE.finditer(seg):
-            if _STYLE_BEFORE.search(seg[:m.start()]) or _STYLE_AFTER.match(seg[m.end():]):
+            if _style_before_at(seg, m.start()) or _style_after_at(seg, m.end()):
                 continue
             out.append(("code", re.sub(r"[\s-]+", "", m.group(0)).lower(), seg))
         if not _ASSERT_WORD.search(seg):
             continue
         for m in _NAMEISH.finditer(seg):
             words = m.group(0).split()
-            if m.start() == 0 or _starts_unit(seg[:m.start()]):
+            if m.start() == 0 or _starts_unit_at(seg, m.start()):
                 while words and words[0].casefold() in _COMMON_FIRST:
                     words.pop(0)
                 if len(words) == len(m.group(0).split()) and m.start() == 0:
                     continue                 # the subject of the segment ("Harrowmere Facilities Ltd holds ...")
-            if len(words) < 2 or _CODE.search(m.group(0)) or _STYLE_BEFORE.search(seg[:m.start()]) or _STYLE_AFTER.match(seg[m.end():]):
+            if len(words) < 2 or _CODE.search(m.group(0)) or _style_before_at(seg, m.start()) or _style_after_at(seg, m.end()):
                 continue
             if all(w.casefold() in GENERIC_CAPS or w.casefold().removesuffix("s") in GENERIC_CAPS for w in words):
                 continue
@@ -1718,12 +1767,15 @@ def _claimed_targets(segs: list[str]) -> list[tuple[str, str, str]]:
     return out
 
 
+_CAP_NEXT = re.compile(r"\s+[A-Z]")
+
+
 def _hits(kind: str, key: str, seg: str) -> list[tuple[int, int]]:
     if kind == "code":
         return [m.span() for m in _CODE.finditer(seg) if re.sub(r"[\s-]+", "", m.group(0)).lower() == key]
     rx = r"\b" + r"[\W_]+".join(re.escape(w) for w in key.split()) + r"\b"
     # a name that is only the front of a longer one ("Cyber Essentials" in "Cyber Essentials Plus") is a different thing
-    return [m.span() for m in re.finditer(rx, seg, re.I) if not re.match(r"\s+[A-Z]", seg[m.end():])]
+    return [m.span() for m in re.finditer(rx, seg, re.I) if not _CAP_NEXT.match(seg, m.end())]
 
 
 def _negates(seg: str, a: int, b: int) -> bool:
