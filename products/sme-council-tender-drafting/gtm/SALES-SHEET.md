@@ -9,7 +9,7 @@ You run a cleaning, security or grounds firm with no bid team. A council tender 
 1. Upload the tender pack (Word or PDF).
 2. It lists every question, word limit, marks and pass/fail item. You confirm or correct the list.
 3. It searches your own evidence library (policies, case studies, accreditations).
-4. It drafts each answer only from that evidence, with a citation to the source. Where you have no evidence, it leaves a visible NEEDS FIRM INPUT marker.
+4. It is told to draft each answer only from that evidence, with a citation to the source, and to leave a visible NEEDS FIRM INPUT marker where you have no evidence. It does not always do so (see Known limits).
 5. A second pass checks every claim against its source.
 6. A coverage table shows what is answered, within limit, and still open.
 7. The account owner signs off and exports to Word, with an evidence appendix and a note that AI assisted and a named person reviewed. The tool never submits anything.
@@ -31,7 +31,7 @@ You run a cleaning, security or grounds firm with no bid team. A council tender 
 - It can silently skip sub-parts of a multi-part question.
 - Safety net: every sentence is checked against the cited evidence before export. In testing it caught 40 of 40 planted false facts, and wrongly flagged 11.5% of honest ones. A claim it marks unsupported cannot be exported until a named person at your firm attests it with a source note, recorded in the export. Contradicted or unchecked claims always block.
 - The claim check does **not** reliably catch that added content. Of the 11 added-content claims in the L4 sample, it flagged 3 (they needed an attestation) and passed 8 as supported, so those 8 would have exported with nothing prompting the signer (reviews/T-325-gate-coverage.md). The 40 of 40 figure is for planted wrong facts (wrong numbers, invented clients, accreditations not held, wrong dates), not for added purposes, mechanisms or widened scope. Reading every sentence against its source is the only defence against that kind of error today.
-- Cost of the check: in the same run 34 of 45 drafts had at least one flagged sentence (59 flags in all; in the 100-claim sample, 6 of the 9 flagged claims were in fact fine), so the signer should expect to fix or attest one or two sentences per answer.
+- Cost of the check: in the same run 34 of 45 drafts had at least one flagged sentence (60 flags: 59 need attestation, 1 must be edited; in the 100-claim sample, 6 of the 9 flagged claims were in fact fine), so the signer should expect to fix or attest about one sentence per answer on average, sometimes several.
 - You must still read every answer before submitting. This is not zero risk.
 - All figures come from synthetic tender packs and a fictional firm (Harrowmere Facilities Ltd), not real tenders.
 
