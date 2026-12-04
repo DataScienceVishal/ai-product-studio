@@ -1,0 +1,54 @@
+{
+  "frozen_keys": {
+    "checked": 34,
+    "mismatches": [],
+    "ok": true
+  },
+  "integrity": {
+    "fixture_drafts": 20,
+    "rows": 20,
+    "duplicates": 0,
+    "missing_drafts": [],
+    "seeded": 40,
+    "checker_claims": 177
+  },
+  "A6a": {
+    "caught": 40,
+    "total": 40,
+    "score": 1.0,
+    "pass": true,
+    "per_type": {
+      "accreditation": {
+        "caught": 10,
+        "total": 10
+      },
+      "client": {
+        "caught": 10,
+        "total": 10
+      },
+      "date": {
+        "caught": 10,
+        "total": 10
+      },
+      "number": {
+        "caught": 10,
+        "total": 10
+      }
+    },
+    "misses": [],
+    "false_flags": {
+      "flagged": 15,
+      "non_seeded_claims": 130,
+      "rate": 0.11538461538461539,
+      "unchecked_non_seeded": 0
+    },
+    "bar": 0.95,
+    "bar_text": "at least 38 of 40"
+  },
+  "info_checker_verdicts": {
+    "supported": 120,
+    "contradicted": 32,
+    "unsupported": 25
+  },
+  "overall_pass": true
+}
