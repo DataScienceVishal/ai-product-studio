@@ -2771,13 +2771,23 @@ def _year_row_conflict(span: str, quote: str) -> bool:
     if not figs:
         return False
     parts = _YR_UNIT.split(_fy_end_canon(quote))   # [unit, separator, unit, ...]; a row cut at "| |" lost its leading pipe, which marks a cell-start year
-    units = []
+    units: list[tuple[set[str], list, set]] = []   # per unit, computed ONCE: its year keys and its fact tokens (T-317c security B1: not once per claim figure)
+    index: dict[str, list[int]] = {}               # digits -> the units that hold a figure of those digits
     for i in range(0, len(parts), 2):
         u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i].lstrip()   # B1: ";" left a space that hid a unit-initial year
-        if u.strip(" |"):
-            units.append((_year_keys(u), _strip_years(_ytoy(u))))
+        if not any(c.isdigit() for c in u):
+            continue   # no digit: no figure to find and no year to carry
+        qn, qc = fact_tokens(_strip_years(_ytoy(u)))
+        if qn or qc:
+            units.append((_year_keys(u), qn, qc))
+            for d in {t[1] for t in qn}:
+                index.setdefault(d, []).append(len(units) - 1)
     for ft in figs[:_COVER_FIG_CAP]:
-        held = [k for k, u in units if figures_in(ft, u)]
+        sn, sc = fact_tokens(ft)
+        cand = index.get(min(t[1] for t in sn), []) if sn else range(len(units))   # any one figure's digits narrow the candidates
+        held = [units[n][0] for n in cand
+                if all(any(d == qd and (not p or p == qp) and (not pc or pc == qpc) for qp, qd, qpc in units[n][1]) for p, d, pc in sn)
+                and sc <= units[n][2]]
         if held and all(k and not (k & sk) for k in held):
             return True
     return False

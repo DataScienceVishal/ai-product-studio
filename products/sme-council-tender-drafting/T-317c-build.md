@@ -31,3 +31,7 @@ Full suite on exact tree 991ef2c8 (code head; this note is docs only), `python -
 - Attack grid reviews/T-317c-attack.py main vs branch: 0 block-to-export flips, 0 honest export-to-block flips; remaining B rows that export: W04, W05, W06, W17, W21, W25 (limits).
 - W05/W25 (quote-side "2025 turnover:" / "Staff: 2025 91" noun-after-year): tried the loose year reading on quote units; it did not change the result, so reverted. Limit.
 - W04, W21, W06, W17: not attempted, per coordinator; limits.
+
+## Security round 1 (reviews/T-317c-security.md, B1 cost)
+- `_year_row_conflict` now splits the quote once, skips digitless units, computes each unit's year keys and `fact_tokens` once, and indexes units by figure digits; each claim figure looks up only candidate units (same match test as `figures_in`). Worst case (30 KB of ~15,000 one-character units, 24-figure claim): under 0.3 s (test `test_30kb_many_tiny_units_is_fast`); the probe's worst rule time is listed in the review reply. `_fy_row_conflict` (N3) not touched: follow-up.
+- Attack grid and security probe: output unchanged versus the B1-fixed version (0 block-to-export, 0 honest export-to-block versus main).

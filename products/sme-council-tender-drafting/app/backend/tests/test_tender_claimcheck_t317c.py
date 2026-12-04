@@ -133,3 +133,13 @@ def test_semicolon_units_unit_initial_year_blocks(claim, q):
 def test_semicolon_units_honest_exports():
     q = "2025 £3.41m; 2026 £3.82m"
     assert not blocks("Turnover in 2026 was £3.82m [E-1].", q, q)
+
+
+def test_30kb_many_tiny_units_is_fast():
+    # security B1: ~15,000 one-character units (newlines, ";", "| |") x a 24-figure claim must not rescan every unit per figure
+    quote = ("1\n2;3| |" * 3750)[:30000] + "\n2025 £3.41m; 2026 £3.82m"
+    span = "Turnover in 2025 was " + " and ".join(f"£{i}.5m" for i in range(24)) + " [E-1]."
+    t = time.time()
+    cc._year_row_conflict(span, quote)
+    assert time.time() - t < 0.3
+    assert cc._year_row_conflict("Turnover in 2025 was £3.82m [E-1].", quote)
