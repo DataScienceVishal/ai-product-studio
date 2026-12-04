@@ -62,3 +62,44 @@ def test_long_adversarial_span_is_fast():
     f(span)
     f("to review " * 5000)
     assert time.process_time() - t < 2.0
+
+
+# T-326 review (reviews/T-326-review.md): durations, offers and other honest phrasing must pass.
+EV_H = ("The company was established in 2005. Contract term is 12 months with an option to extend. "
+        "We provide commercial cleaning services to councils and schools. Items are available for collection within 5 working days. "
+        "Accreditations: Cyber Essentials Plus held since 2022. The account manager reviews complaints monthly.")
+
+
+@pytest.mark.parametrize("span", [
+    "The contract runs for twelve months. [E-4]",
+    "We have operated for many years. [E-4]",
+    "We have operated for nearly two decades. [E-4]",
+    "Night staff work for eight hours. [E-4]",
+    "We hold Cyber Essentials Plus for cleaning services. [E-1]",
+    "Items are available for collection. [E-2]",
+    "We provide cleaning services for councils and schools. [E-1]",
+    "We are happy to review this approach with the council. [E-5]",
+    "For security contracts, incident reports are written within 2 hours. [E-5]",
+    "Hourly welfare checks go to the duty manager for guarding roles. [E-5]",
+])
+def test_honest_review_rows_pass(span):
+    assert not cc.purpose_phrase_missing(span, EV_H, "")
+
+
+@pytest.mark.parametrize("span", [
+    "Items are available for emergency cover. [E-2]",
+    "We hold Cyber Essentials Plus for GDPR assurance. [E-1]",
+    "The account manager reviews complaints to track root causes. [E-5]",
+])
+def test_attack_review_rows_flag(span):
+    assert cc.purpose_phrase_missing(span, EV_H, "The account manager reviews complaints monthly.")
+
+
+@pytest.mark.xfail(strict=True, reason="known gaps of an additive rule: determiner after for, 4+ word tails, verbs outside the list")
+@pytest.mark.parametrize("span", [
+    "Items are collected for the purpose of recycling. [E-2]",
+    "Items are collected for recycling and resale to local charities. [E-2]",
+    "Supervisors check the rota to monitor attendance. [E-5]",
+])
+def test_known_gaps(span):
+    assert cc.purpose_phrase_missing(span, EV_H, "Supervisors check the rota daily.")
