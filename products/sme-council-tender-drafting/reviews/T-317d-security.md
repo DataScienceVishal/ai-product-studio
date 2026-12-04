@@ -87,3 +87,107 @@ Run in fresh worktrees, same venv, offline.
   "from X the year before" clauses took 0.22 s.
 - Secrets/I/O: PASS. The 9bc2d139 diff adds only regexes and pure helpers (`_from_prior`, `_cell_idx`, `_same_column`): no
   imports, and no file, network, logging or subprocess calls.
+
+## Re-check 2 (code head b2b0a963, main 5e0fb952)
+
+**Verdict: CHANGES** (2 blocking findings; most of the narrowed rule holds)
+
+Run offline in a scratch venv (py3.13, backend requirements and pytest); main and 9bc2d139 extracted with `git archive`.
+`python -I reviews/T-317d-security-probe.py <main>/app/backend <branch>/app/backend`. The probe now has 98 cases (27 new
+`rc2_*` rows) and 16 cost rows (7 new).
+
+### Probe results
+- Old rows (71): only the 3 honest flips (s315_01, prior_2025_3row, hdr_crlf_31mar). No old INV row flips.
+- New rows that block on the branch, as on main:
+  - fullwidth and Arabic-Indic day digits (`３０`, `٣٠`);
+  - NBSP and zero-width characters inside "year to" (14 October);
+  - zero-width inside "half"; NBSP in "six months";
+  - "Q4 of the year to";
+  - a metadata `**Period:** year to 14 October` cell and a `Reviewed: year ended 14 October` cell;
+  - "never down from";
+  - wrong direction for 2025 ("up from £3.82m");
+  - X from another column (grants), and X equal to a band-floor cell;
+  - "-" placeholder cells (columns line up);
+  - fullwidth X;
+  - "increased from £2.97m" (the 2024 figure) on the day path;
+  - "risen from 82" (the 2024 headcount).
+- Already exporting on main and on the branch (not caused by this branch):
+  - `rc2_not_up_from` ("not up from £3.41m the year before");
+  - `rc2_down_wrong_dir` ("£3.82m, down from £3.41m");
+  - `rc2_blank_cell_shift` (`_row_cells` drops empty cells, so a 2025 grant in column 2 lines up with 2026 turnover in column 1);
+  - `rc2_nbsp_x_scale`.
+
+  These go on the pre-existing follow-up list. When the direction and column checks are touched, the first two should block, and
+  `_row_cells` should keep empty cells, since dropping them misaligns columns.
+- Versus 9bc2d139: the b2b0a963 change closes `rc2_zw_half_year` and `rc2_nbsp_six_months`, which exported at 9bc2d139. The
+  5 flips below already exported at 9bc2d139 too. My re-check 1 rows did not cover them, so that PASS missed them.
+
+### R2-F1 (blocking): sub-period claims still pass the day blanking (5 invented flips vs main)
+`_PART_YEAR` is a denylist, and it only looks at the 60 characters before the date. These invented claims (quote Q2, passage E2;
+£3.82m is the full-year figure) block on main and **export** on the branch:
+
+| case | claim |
+|---|---|
+| rc2_december_of_year | Our turnover in December of the year to 31 March 2026 was £3.82m |
+| rc2_winter_of_year | Our turnover over the winter of the year to 31 March 2026 was £3.82m |
+| rc2_part_after_date | Our turnover in the year to 31 March 2026, first half only, was £3.82m |
+| rc2_part_word_beyond_60 | ...in the first half, which as our board pack and audited accounts both explain covers core trading, of the year to 31 March 2026 was £3.82m |
+| rc2_cyr_half_year | Our turnover in the h<Cyrillic a>lf year to 31 March 2026 was £3.82m (needs injection, low on its own) |
+
+The first three are plain-ASCII phrasings a drafting model can produce. Fix asked: switch to an allowlist.
+- Blank the day only when the date follows a clause start plus `(in|for|during|over|throughout)? (the|our)? (financial|fiscal)?
+  year (to|ended|ending)`. Example clause starts: start of span, `[.;:]`, or "turnover/revenue/staff ...".
+- Require only a short verb phrase between the date and the next figure: `,? (was|were|totalled|came to|stood at|of)`.
+- Return None if the span has any non-ASCII letter, or any month name or season word other than the date's own month.
+- Pin the 5 rows as must-block.
+
+### R2-F2 (blocking per the cost bar): `_from_prior` is quadratic in the span's figure count
+Both callers build `figs = [(_fig_text(s, m), _from_prior(s, m)) for m in _NUM.finditer(s)]` for every figure before the
+`_COVER_FIG_CAP` check. Each `_from_prior` copies the whole prefix (`s[:m.start()].rstrip(...)`) and runs `_FROM_VERB.search`
+over it (`$`-anchored, so it scans the whole prefix). That is O(figures x length). The 17-word alternation made it about 13x slower
+than the `\bfrom$` at 9bc2d139, which was already over the bar. Profile, 4000 figures: 3.97 of 4.2 s in 4000 `search` calls from
+`_from_prior`.
+
+Worst single `apply_rules` call (no guard):
+
+| input (30 KB span) | main s | 9bc2d139 s | b2b0a963 s |
+|---|---|---|---|
+| "In 2026 " + "1 " x 15000 | 0.16 | 2.97 | **38.4** |
+| "Our turnover in the year to 31 March 2026 was " + "1 " x 15000 (day path) | 0.19 | 5.94 | **81.8** |
+| "Turnover in 2026 " + "£3.82m " x 5000 | 0.12 | 0.92 | **6.8** |
+| repeated "up from £3.41m the year before" clauses (old cost row) | 0.06 | 0.29 | **1.60** |
+| repeated "...the year before, " (old cost row) | 0.05 | 0.27 | **1.27** |
+
+Production calls go through `apply_rules_guarded` (10 s, fails closed), so this does not let anything export. But one crafted
+sentence holds a rules worker for the full 10 s on every check (cost abuse), and a long honest table-dump sentence now times out.
+Fix asked: run `_FROM_VERB` on a bounded window (`s[max(0, m.start() - 40):m.start()]`; the longest verb plus " from £" is under
+30 chars), and check `_COVER_FIG_CAP` before computing `_from_prior`. Add a 30 KB many-figure cost test (< 1 s).
+
+Each new regex on its own is linear. Single call on a 30 KB crafted string:
+
+| regex | input | s |
+|---|---|---|
+| `_FY_LEAD` | "year to" + 30 KB of spaces | 0.0028 |
+| `_FY_LEAD` | repeated "year to the on" | 0.0012 |
+| `_PART_YEAR` | 30 KB | 0.0009 |
+| `_NUM_CELL` (fullmatch) | 30 KB of digits | 0.0034 |
+| `_NUM_CELL` (fullmatch) | spaces, then "1," runs | 0.0022 |
+| `_FROM_VERB` | "up" + 30 KB of spaces | 0.0004 |
+| `_PRIOR_AFTER` | 30 KB | 0.0039 |
+
+None of them backtracks catastrophically; the cost comes from calling one per figure over the whole prefix.
+
+### Pre-existing on main (follow-up, not this branch)
+`rc2_cells_30k_quote` costs about the same on main and the branch: main 32.1 s, 9bc2d139 27.7 s, branch 35.3 s. The input is a
+quote and passage of two rows with 7000 `| 1 ` cells each, and the guard fails it closed. Recommend a separate board task to cap
+cells per row in the quote path.
+
+### Other checks
+- Day blanking with unicode and metadata tricks: PASS (all rc2 homoglyph, NBSP, zero-width and metadata rows block).
+- Direction and whole-cell column check: PASS against main (no new export). Pre-existing items are listed above.
+- Secrets and I/O: PASS. The 9bc2d139..b2b0a963 diff adds regexes and pure helpers only (`_FROM_VERB`, `_NUM_CELL`, `_cell_val`,
+  `_row_cells`, `_FY_LEAD`, `_PART_YEAR`). It adds no imports, file, network, logging or subprocess calls, and no secret patterns.
+
+### Summary
+CHANGES. 5 invented rows flip to export vs main (R2-F1, sub-period wording; present since 9bc2d139), and the many-figure span
+runs 38 to 82 s vs main's 0.2 s (R2-F2). Neither is a live leak: the branch is not merged, and the guard makes R2-F2 fail closed.
