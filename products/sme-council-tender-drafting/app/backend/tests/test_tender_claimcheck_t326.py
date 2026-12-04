@@ -107,11 +107,102 @@ def test_scope_and_time_words_do_not_hide_a_purpose(span):
     assert cc.purpose_phrase_missing(span, EV_H, "The account manager reviews complaints monthly.")
 
 
-@pytest.mark.xfail(strict=True, reason="known gaps of an additive rule: determiner after for, 4+ word tails, verbs outside the list")
 @pytest.mark.parametrize("span", [
     "Items are collected for the purpose of recycling. [E-2]",
     "Items are collected for recycling and resale to local charities. [E-2]",
     "Supervisors check the rota to monitor attendance. [E-5]",
 ])
-def test_known_gaps(span):
+def test_former_known_gaps_now_flagged(span):   # T-327: purpose-of, 4+ word tails, `to monitor`
     assert cc.purpose_phrase_missing(span, EV_H, "Supervisors check the rota daily.")
+
+
+@pytest.mark.parametrize("span", [   # T-327 item 1: the whole `to <verb>` clause, not only the part before the first comma / "and"
+    "The account manager reviews complaints monthly to report complaints and root causes to the board. [E-5]",
+    "The account manager reviews complaints monthly to check complaints and drive improvement. [E-5]",
+    "The account manager reviews complaints monthly to track complaints, root causes and trends. [E-5]",
+    "Items are collected for peace of mind for clients. [E-2]",
+])
+def test_t327_whole_clause_and_long_tails_flag(span):
+    assert cc.purpose_phrase_missing(span, EV_H, "The account manager reviews complaints monthly.")
+
+
+@pytest.mark.parametrize("span", [
+    "The account manager reviews complaints to report complaints monthly. [E-5]",
+    "Supervisors check the rota daily to monitor the rota. [E-5]",
+    "Toolbox talks for grounds crews are held every Monday. [E-6]",
+    "Hedge work is checked for nesting before work proceeds. [E-6]",
+    "Items are available for collection within 5 working days. [E-2]",
+])
+def test_t327_backed_clauses_still_pass(span):
+    ev = ("The account manager reviews complaints monthly. Supervisors check the rota daily. Toolbox talks grounds crews every Monday. "
+          "Hedge work nesting season. Items are available for collection within 5 working days.")
+    assert not cc.purpose_phrase_missing(span, ev, ev)
+
+
+def test_t327_hyphenated_words_are_split_and_compounds_backed_by_a_part():
+    ev = "Four relief officers are available at 4 hours' notice. A short notice call-out rota exists."
+    assert not cc.purpose_phrase_missing("Relief officers are on a call-out rota for short-notice cover. [E-1]",
+                                         ev + " Cover is arranged.", "")
+    # a compound with no part in the passage is still flagged
+    assert cc.purpose_phrase_missing("Spare vans are kept for cost-saving. [E-1]", EV_H, "")
+    # hyphen-separated words count as their parts on the evidence side too
+    assert not cc.purpose_phrase_missing("Spare vans are kept at the depot for fast response. [E-1]",
+                                         "Spare vans: fast-response cover at the depot.", "")
+
+
+def test_t327_for_quant_has_no_time_words_duplicated_from_for_time():
+    assert not (cc._FOR_QUANT & cc._FOR_TIME)
+    for span in ("The contract runs for nearly two decades. [E-4]", "We have operated for over ten years. [E-4]",
+                 "We have worked here for several months. [E-4]"):
+        assert not cc.purpose_phrase_missing(span, EV_H, "")
+
+
+def test_t327_adversarial_30kb_is_linear():
+    import time
+    def best(fn, n=3):
+        b = 1e9
+        for _ in range(n):
+            t = time.perf_counter(); fn(); b = min(b, time.perf_counter() - t)
+        return b
+    cases = {
+        "for-chain": "for " * 7500,
+        "for-words": "for " + "word " * 6000,
+        "for-hyphen": "for " + "a-b-" * 7000 + "x",
+        "to-chain": "to review " * 3000,
+        "to-commas": "to track " + "a, " * 10000,
+        "mixed": ("We keep vans for emergency cover and to monitor " * 700),
+    }
+    for name, text in cases.items():
+        assert len(text) >= 25000, name
+        assert best(lambda: cc.purpose_phrase_missing(text, EV_H, EV_H)) < 1.0, name
+    small = "for word " * 100
+    big = small * 40
+    t_small = best(lambda: cc.purpose_phrase_missing(small, EV_H, EV_H))
+    t_big = best(lambda: cc.purpose_phrase_missing(big, EV_H, EV_H))
+    assert t_big < max(0.3, t_small * 40 * 5)
+
+
+@pytest.mark.parametrize("span", [   # T-327 review: modifier backed, head invented
+    "Spare vans are kept at the depot for cost-saving. [E-1]",
+    "Spare vans are kept at the depot for client-retention. [E-1]",
+    "Spare vans are kept at the depot for staff-wellbeing. [E-1]",
+    "Spare vans are kept at the depot for site-safeguarding. [E-1]",
+    "The fleet manager inspects vans weekly to track site-theft. [E-1]",
+    # a leading subordinator or noun-like cut word is still tested
+    "Spare vans are kept at the depot for when emergencies arise. [E-1]",
+    "Spare vans are kept at the depot for after school clubs. [E-1]",
+    "Spare vans are kept at the depot for where flooding occurs. [E-1]",
+    "Spare vans are kept at the depot for once contracts start. [E-1]",
+    "Spare vans are kept at the depot for can recycling. [E-1]",
+])
+def test_t327_review_leaks_flag(span):
+    ev = "Spare vans are kept at the depot. The fleet manager inspects vans weekly. Cost of vans; client and staff on site."
+    assert cc.purpose_phrase_missing(span, ev, ev)
+
+
+def test_t327_compound_head_and_modifier_suffix_pass():
+    ev = "Four relief officers are available at 4 hours' notice. Low cost vans. Council contracts."
+    assert not cc.purpose_phrase_missing("Officers are on call for short-notice. [E-1]", ev, "")
+    assert not cc.purpose_phrase_missing("Vans are kept for low-cost. [E-1]", ev, "")
+    assert not cc.purpose_phrase_missing("Vans are kept for council-wide. [E-1]", ev, "")
+    assert cc.purpose_phrase_missing("Vans are kept for borough-wide. [E-1]", ev, "")
