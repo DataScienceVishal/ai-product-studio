@@ -210,7 +210,7 @@ S-1 stays closed. Every S-1 row costs 0.03 to 0.11 s in `quote_cell_row` (main: 
 and come from the other rules. Main is as slow or slower on those, so this is a follow-up, not a finding.
 
 ### (3) No new exports compared with main
-Across all 58 probe rows (S-2 table, both S-1 claim sets, new loop probes), there is no case where the branch exports and main blocks. The
+Across all 57 probe rows run on both branch and main (18 S-2, 20 honest-claim and 14 T-334-claim S-1 rows, 5 loop probes), there is no case where the branch exports and main blocks. The
 only verdict changes go the safe way: the branch blocks the three 2 x 7000 quotes with "too wide to check" where main exports them after
 21 to 49 s (fail closed, the intended T-334 behaviour).
 
