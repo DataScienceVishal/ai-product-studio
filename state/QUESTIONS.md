@@ -185,7 +185,7 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Recommended: A, because the drafter is the last thing between the demo and its bar, and $1.50 buys one clean scored rerun with a safe reserve.
 - If no answer: nothing extra is spent. The tuning run happens inside the $0.50 left; the L5 rerun waits for your yes.
 
-## Q-23 (status: open; queued by run 97a5 2026-12-04, T-325; reversible)
+## Q-23 (status: sent 2026-12-04T15:00:58Z as 1; default A due 2026-12-05T03:05Z, the time the digest gave (12h after send); queued by run 97a5 2026-12-04, T-325; reversible)
 - Decision: Should the studio call the private tender demo ready to show (with its limits read out), even though its "nothing unsupported in exports" bar (A6c) still fails?
 - Context: Two prompt fixes failed blind tests, so tuning stopped. The drafter adds unsupported wording (a purpose, a wider scope) in about 10 of 100 claims, and the claim check flagged only 3 of 11 such sentences (it catches planted wrong facts, 40 of 40). The demo script and sales sheet now say this plainly. It is also not on Azure yet (G3 needs that and your one-time Q-5 steps).
 - Options: A) Ready to show privately, limits read out as written; next work is a checker rule for added wording and the Azure deploy steps B) Keep it hidden until a checker change catches added wording on a fresh sealed set (needs about $0.50 more eval money later) C) Park the tender demo here and move the studio to scouting a stronger idea

@@ -1,0 +1,23 @@
+🧪 <b>Studio update</b> · Fri 4 Dec, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–26 of $80 used
+
+<b>✨ What's new</b>
+• Demo script and one-page sales sheet done, limits stated plainly
+• Checker now catches invented purposes, e.g. “for operational cover”
+• Crafted drafts no longer stall the checker (worst 105 s → 0.1 s)
+
+<b>🙋 Need your call</b>
+<b>1. Show the tender demo privately, limits read out?</b>
+A Show privately ⭐ · B Wait for checker fix · C Park, find new idea
+<i>No reply → A at 03:05 Sat. Who sees it stays your call.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>⚠️ One problem</b>
+• Widened wording (“contractors” for “subcontractors”) still slips past the checker
+
+<b>📌 Also</b>
+• Still yours: <a href="https://github.com/DataScienceVishal/ai-product-studio/blob/main/products/sme-council-tender-drafting/reviews/L4E2-spot-check-20.md">20-claim spot-check</a> (~15 min); reply <b>spot-check: agree all</b>
+
+<b>🧭 Next</b>
+• Tidying the checker: one slow spot, small rule gaps (no cost)
