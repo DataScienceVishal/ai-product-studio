@@ -50,7 +50,7 @@ unspaced chain like `x'liability'x'liability'...` followed by a pound figure is 
 | "2025 / " chain | 10 KB | 0.97 s | 0.06 s |
 | "2025 / " chain | 30 KB | 8.0 s | 0.17 s |
 | "1. " / ". " repeated (sentence_spans) | 30 KB | 1.9 / 2.6 s (measured after the other fixes, before this one) | 0.10 / 0.09 s |
-| "cover of £5m for " | 15 KB | 4.3 s | under 0.1 s at 30 KB |
+| "cover of £5m for " (cover path, cap) | 15 KB | 4.3 s (after the other fixes, before `_covers` and the cap) | 0.09 s at 30 KB |
 
   (T-311's review measured 41 s and 15 s for the first two on a loaded host with a different passage.) The committed tests assert
   under 3 s at 30 KB for 10 adversarial units, linear growth (4x text within 9x time), and a bound on the `_last_sep` walk.
