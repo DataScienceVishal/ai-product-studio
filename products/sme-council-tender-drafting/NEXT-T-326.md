@@ -54,6 +54,6 @@ Offline measurement (recorded model claims and quotes, full library passages, ru
 | (b) False flags, L4 E2 rows the qa judged supported and the checker marked supported | 0 of 81 |
 | (b) False flags, L4 E4 recorded claims, supported by model and rules, not overlapping a seeded span | 0 of 120 |
 | F3 comparison (novel content stems vs the cited passages, light verbs and generic words removed, quote-scope test) | 33 of 81 and 32 of 120 honest claims have a novel stem: about 40% false-flag rate; F3 is not usable as a flag |
-| (c) Existing tests | see the line added below by the last commit; the `-k claimcheck` run was still in progress when this file was written |
+| (c) Existing tests | `cd app/backend && /usr/bin/python3 -m pytest tests -k claimcheck -q -n 4` (after `bash scripts/test-env.sh`), prototype ON, including the new t326 file: exit code 0, progress output showed no F or E, xfails present (at least 5 `x`, pre-existing markers). The exact pass count was not captured (I piped through `tail -8`, which dropped the summary line); rerun without `tail` to get it. Full suite not run. |
 
 Caveats on the 0 false flags: the honest sets hold few `for <NP>` and `to <verb>` phrases (that is why the rate is 0; it is also why it can say little about a real draft set). Sets are recorded, not fresh, and E4 has quotes written for the seeded check set. A real honest sample of purpose phrases is needed before any claim. The model's `evidence_quote` is not in the E4/E2 rows that the old rules downgraded (the quote was nulled), so those rows were excluded.
