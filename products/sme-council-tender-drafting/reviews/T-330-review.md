@@ -95,3 +95,54 @@ Add tests for the eval sentence (passes), "for payroll, pension advice and TUPE 
 - `eval/probes/T-327/timing.py`: branch at most 0.022 s on 28-57 KB.
 - `eval/t326_measure.py`: main 8 flagged, qa-honest 0; branch 9 flagged, qa-honest 1.
 - Full backend suite (worktree at `36e15395`, `/usr/bin/python3 -m pytest -q -n 4 -o addopts=""`, Postgres from `scripts/test-env.sh`): **9277 passed, 2 skipped, 46 xfailed, 0 failed in 395.79 s**. The suite is green, but it does not cover C1 or C2.
+
+## Re-check 1 (head 7f9bd267)
+
+**Verdict: PASS.** Both fixes hold, the suite is green, and honest cost is back to 0 of 168. One narrow leak from the C2 softening goes to the follow-ups. It is not a regression against main.
+
+Reviewed in a detached worktree at `7f9bd267`.
+
+### C1 fixed: the list matcher is linear
+
+Two changes:
+- The list is capped at `{0,8}` items.
+- `last_end` skips any `for` tail inside a list already consumed.
+
+The same crafted inputs as before, in `purpose_phrase_missing`:
+
+| input | before (36e15395) | now |
+|---|---|---|
+| `"for cover, " * n`, 30 KB | 3.6 s | 0.037 s |
+| `"for cover , " * n`, 30 KB | 3.3 s | 0.035 s |
+| `"for cover, " * n + " and z."`, 30 KB | 34.9 s | 0.037 s |
+| other inputs (`" or z."`, `"for cover, vans and z, "`, `"for cover vans, x or y. "`, repeated 2-word items), 30 KB | n/a | <= 0.042 s |
+
+`eval/probes/T-327/timing.py` gives at most 0.05 s on 28-64 KB. The new test `test_review_c1_crafted_list_inputs_are_fast` uses non-determiner inputs with a 0.5 s limit, so it does exercise the list path now.
+
+### C2 fixed
+
+"responsible for payroll, right-to-work checks and TUPE administration" passes against the E-32 row.
+
+`eval/t326_measure.py`: 1288 supported claims, 8 newly flagged. qa-honest 0 of 168 (was 1), qa-unsupported 1, not in the qa sample 7.
+
+`probe327_r1.py`: 12 of 14 attacks caught and 1 of 6 honest flagged, unchanged from the first review. The 8 T-327 misses are still caught, and their tests are in the green suite.
+
+### New-leak probes for the generic-noun softening (evidence = E-32 row)
+
+| list item | main | 36e15395 | 7f9bd267 |
+|---|---|---|---|
+| VIP checks / fraud checks / pension work / emergency-cover checks / pension advice | pass (leak) | flag | flag |
+| right-to-work checks | pass | flag | pass (correct) |
+| **site management / contract management / staff support** | pass (leak) | flag | **pass (leak)** |
+
+An invented modifier before a generic noun still flags. The softening opens one hole: a `_FOR_SCOPE` word (site, contract, staff, client ...) before a generic noun. The scope filter removes the modifier and the softening removes the noun, so nothing is left to test.
+
+This is not a regression against main, which passes all of these, and it needs a scope word plus a generic noun in the middle of a list. So it does not block.
+
+**Follow-up:** strip the generic noun only when a backed word that is not a scope word remains before it. Add "for payroll, site management and TUPE administration" as a test that expects a flag.
+
+### Full suite
+
+Worktree at `7f9bd267`, `/usr/bin/python3 -m pytest -q -n 4 -o addopts=""`: **9279 passed, 2 skipped, 46 xfailed, 0 failed in 368.99 s**.
+
+The S1-S5 suggestions from the first review still apply. The S1 list leaks (comma after the list, 3-word items) are unchanged.
