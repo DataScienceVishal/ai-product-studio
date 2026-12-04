@@ -269,9 +269,9 @@ DRAFT_SPEC_V4 = TaskSpec("draft", "v4", DRAFT_V4_SYSTEM, DraftOutput, 4000, "low
 # block (v4's made the model drop the marker on partial-evidence traps). Example phrases are invented and absent from demo-data/evidence.
 _V5_RULES = (
     "Three further rules.\n"
-    "A. If the question asks for wider scope than the cited passage supports (all, every, 100%, a larger distance, a longer period or more "
-    "years, a broader category), state what the passage does support AND add a [NEEDS FIRM INPUT: ...] marker naming the gap, in the same "
-    "answer. The cited narrower figure never replaces the marker.\n"
+    "A. If the question asks you to confirm more than, or something stricter than, what the cited passage states (all, every, 100%, a "
+    "different distance or threshold, a longer period or more years, a broader category), state what the passage does support AND add a "
+    "[NEEDS FIRM INPUT: ...] marker naming the gap, in the same answer. The cited figure never replaces the marker.\n"
     "B. Answer every sub-part of the question, or mark it with [NEEDS FIRM INPUT: ...].\n"
     "C. Never add a purpose, mechanism or scope that the passage does not state.\n\n"
 )
