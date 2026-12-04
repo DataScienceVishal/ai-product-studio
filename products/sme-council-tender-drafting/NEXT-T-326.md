@@ -42,3 +42,18 @@ Residual: row 26 and row 96 (scope widened to a word the passage contains elsewh
 
 ## Recommendation
 F1 (purpose-`for` plus `to <verb>` cue extension, with a quote-scope stem test) is the single most generic, additive, low-risk fix; it targets class C1 (2 of 8) and, with the quote-scope test, C2 for those cues. It cannot reach the five scope-noun rows (C3). No rule-based fix tested here reaches more than about half the 8 rows without flagging a large share of honest claims. The honest message is that rule 3b catches cue-bearing purposes only, and that scope widening needs the signer's read.
+
+## Part 2: prototype of F1 (branch only, NOT merged, NOT reviewed, not ready to merge)
+Code: `purpose_phrase_missing` and the `PROTO_T326` switch in `app/backend/app/tender/claimcheck.py` (wired as a new elif after rule 3b, only ever downgrades `supported`); tests `app/backend/tests/test_tender_claimcheck_t326.py` (must-block cases written from the class: `for <purpose>` with words in no passage, `to <verb>` clause words only elsewhere in the passage; must-pass: determiner/number after `for`, no purpose, words backed by the passage or the quote's own sentence, switch off restores).
+Cues: (a) clause-final `for <1-3 words>`, first word not a determiner or number, flagged when a stem of it is in no cited passage; (b) `to review|record|track|oversee|check|assess|report|log|audit|measure|inspect <clause>` flagged when a clause stem is not in the quote's own row or sentence (`quote_scope`).
+
+Offline measurement (recorded model claims and quotes, full library passages, rule applied to the claim and its cited passages alone; no model call):
+| Set | Result |
+|---|---|
+| (a) IN-SAMPLE, the 8 silent rows | 2 of 8 flagged (13 "for operational cover", 86 "to review performance"). Rows 5, 26, 48, 49, 96, 97 not reached (class C3/C4/C5, as diagnosed). In-sample: diagnosis, not a catch rate. |
+| (b) False flags, L4 E2 rows the qa judged supported and the checker marked supported | 0 of 81 |
+| (b) False flags, L4 E4 recorded claims, supported by model and rules, not overlapping a seeded span | 0 of 120 |
+| F3 comparison (novel content stems vs the cited passages, light verbs and generic words removed, quote-scope test) | 33 of 81 and 32 of 120 honest claims have a novel stem: about 40% false-flag rate; F3 is not usable as a flag |
+| (c) Existing tests | see the line added below by the last commit; the `-k claimcheck` run was still in progress when this file was written |
+
+Caveats on the 0 false flags: the honest sets hold few `for <NP>` and `to <verb>` phrases (that is why the rate is 0; it is also why it can say little about a real draft set). Sets are recorded, not fresh, and E4 has quotes written for the seeded check set. A real honest sample of purpose phrases is needed before any claim. The model's `evidence_quote` is not in the E4/E2 rows that the old rules downgraded (the quote was nulled), so those rows were excluded.
