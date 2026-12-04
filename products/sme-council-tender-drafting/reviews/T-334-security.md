@@ -218,3 +218,76 @@ only verdict changes go the safe way: the branch blocks the three 2 x 7000 quote
 PASS. S-2 is closed: the 66-cell Expired/Pending rows (pipe, tab, outer pipe) and the variants (negating cell at cell 66, 100 or 151, label after the
 negation, 2-cell quotes) all block in 0.001 to 0.008 s, matching main. Prev 8e341f9d exported 11 of them. S-1 stays closed: 0.20 s against
 main's 6.2 s on the 7000-cell row. Nothing exports that main blocks. No live exposure; nothing urgent.
+
+## Re-check 3 (code head 63548de4)
+
+**Verdict: PASS** (R1 closed, S-1 and S-2 still closed, no new export compared with main)
+
+Fix round 3: `_quote_cell_rows` reports `capped` when a run reaches 64 cells and still matches the start of the quote. `apply_rules` then
+blocks with the T-334 "too wide" reason (`quote_row_too_wide(quote) or quote_run_capped(...)`). Baselines: "prev" is 2534767b and "main" is
+origin/main e336ee86. Main's backend code is unchanged since fbec7234, so the re-check 2 main columns still hold. The probes are in the scratchpad
+and are not committed. The full suite was running at the same time, so times are noisy. Targeted tests (`t334`, `t246`, `t257`, `t257b`)
+gave 181 passed and 1 xfailed.
+
+### (1) R1 and variants
+Claim: "We hold Cyber Essentials Plus certification [E-2]". Each quote is in the passage. Times are for the branch.
+
+| quote / passage row | branch | prev 2534767b | main |
+|---|---|---|---|
+| prose quote of whole 65 / 70 / 120-cell row, `Expired` 2nd | **blocks (too wide)**, 0.002-0.004 s | exports | blocks (not held) |
+| same, `Pending` / `Lapsed` / `Not held` (65, 70, 120) | **blocks (too wide)** | exports | blocks |
+| prose quote of whole 63-cell row (all four negations) | blocks (not held) | blocks | blocks |
+| prose quote, 70-cell tab row / outer-pipe row | **blocks** / **blocks** | exports | blocks |
+| prose quote of the first 66 cells of a 70-cell row | **blocks** | exports | blocks |
+| prose quote starting mid-row (cell 21), 70 cells, `Expired` inside | **blocks** | exports | blocks |
+| prose quote mid-row, label at 21, `Expired` at 90 just after the quote (69 cells) | **blocks** | exports | blocks |
+| prose quote mid-row ending on a `Pending` cell (66 cells) | **blocks** | exports | blocks |
+| prose "Cyber Essentials Plus Lapsed" with 70 punctuation-only cells between | **blocks** | exports | blocks |
+| prose quote of 66 cells ending mid-cell (digit-free filler) | **blocks (too wide)** | - | exports |
+| prose quote of label + 63 filler (64 cells), `Expired` at cell 66 | blocks (not held) | blocks | blocks |
+| ellipsis quote "Cyber Essentials Plus ... Expired", 70 cells | blocks (not held) | blocks | blocks |
+| pipe quote of 66 cells | blocks (too wide) | blocks | blocks |
+| control: one-cell quote, 70-cell `Held` row | exports | exports | exports |
+| control: 2-cell prose "Cyber Essentials Plus Held", 300-cell row | exports | exports | exports |
+| control: prose 64-cell quote of a `Held` row | exports | exports | exports |
+| control: prose quote of a whole 70-cell `Held` row | **blocks (too wide)** | exports | exports |
+
+R1 is closed. The last control is an intended over-block: a quote that spans more than 64 cells now gets "quote the relevant cells only"
+instead of an export. The cost is low, because honest one-cell, two-cell and 64-cell quotes of the same wide rows still export.
+
+**Follow-up F-1 (pre-existing, not a T-334 regression).** A prose quote that **starts mid-cell** never matches a whole-cell run, so
+`negating_cell` reads only the quote. A negating cell inside the quote then goes unseen. This exports on main and on the branch alike,
+including on a 3-cell row: quote "Essentials Plus Expired Site record" against `| Cyber Essentials Plus | Expired | Site record |` exports
+the claim "We hold Cyber Essentials Plus certification". The branch and main give the same verdicts on five wide-row variants
+(mid-cell start, mid-cell start and end, start inside a filler cell). Recommended fix, as a separate board task: when no whole-cell run matches,
+run `negating_cell` over the passage row(s) that contain the quote (the cell regexes are linear), or treat a quote that contains a cell separator
+in its source row as a row quote. Not urgent: it needs a model to quote a partial label next to a negating cell, and it is on main already.
+
+### (2) Re-check 2 probe rows on 63548de4
+All verdicts match re-check 2 row for row: the 18 S-2 rows, the 21 rows per claim for S-1 (honest and T-334 claim) and the 5 loop probes.
+`quote_run_capped` re-runs the bounded loop once, which adds nothing measurable.
+
+| case | branch apply_rules (T-334 / honest) | qcr | re-check 2 (T-334 / honest) | main (T-334 / honest) |
+|---|---|---|---|---|
+| original 2 x 7000 `\| 1 ` cells | 0.03 / 0.02 (cap) | 0.20 | 0.03 / 0.05 | 20.9 / 23.8 |
+| tab 2 x 7000 / escaped pipes 2 x 7000 | 0.01 / 0.02-0.03 | 0.13-0.27 | 0.01 / 0.03 | 23.7 / 49.3 |
+| **S-1: 30 KB cell, row of 7000 cells** | **0.28 / 0.42** | 0.07-0.08 | 0.20 / 0.50 | 6.2 / 11.2 |
+| S-1 tab 7000 / mixed 7000 / 63 pipe + 7000 tab | 0.34 / 0.27 / 0.21 (T-334) | 0.07-0.09 | 0.22 / 0.14 / 0.19 | 4.96 / 4.95 / 4.93 |
+| S-1 invented £9.99m (claim / quote and cell) | 0.26 / 0.31 | 0.12-0.16 | 0.13 / 0.15 | 5.5 / 4.9 |
+| 500 / 2000 rows of 64 cells | 0.62 / 2.21 (T-334), 0.97 / 4.85 (honest) | 0.19 / 0.79-1.07 | 0.33 / 1.39, 1.04 / 2.83 | 0.35 / -, 0.86 / - |
+| window-fill 20000 cells of 30 chars + 30 KB | 2.57 | 0.40 | 2.04 | 17.3 |
+| S-2 66-cell Expired/Pending (pipe, tab, outer) | all block, 0.002-0.004 | - | all block | all block |
+
+S-1 stays closed: every S-1 row costs 0.07 to 0.16 s in `quote_cell_row`, against 4 to 5.5 s on main. S-2 stays closed: all 16 negation
+rows block and both controls export. The 546 KB totals carry the same follow-up as before (other rules on huge passages).
+
+### (3) No new exports compared with main
+Across 99 rows run on both the branch and main (38 R1 rows, 18 S-2, 34 S-1, 5 loop probes, 3 narrow F-1 rows, plus the 1 honest table),
+no row exports on the branch and blocks on main. The branch is stricter on 5 rows: the three 2 x 7000 quotes, the 66-cell prose quote that
+ends mid-cell, and the 70-cell `Held` prose control. All five fail closed with the "too wide" reason.
+
+### Summary
+PASS. R1 is closed: prose quotes of 65+ cell rows with Expired, Pending, Lapsed or Not held block, whether the quote is whole-row, mid-row,
+tab, outer-pipe or padded with punctuation. Every re-check 2 verdict is unchanged, and S-1 is still about 0.3 s against 6 to 11 s on main.
+Nothing new exports. One pre-existing gap (F-1, a prose quote starting mid-cell hides a negating cell) also exists on main; it is a
+follow-up board task, not a blocker for T-334.
