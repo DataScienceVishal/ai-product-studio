@@ -40,7 +40,7 @@ def cfg(tmp_path):
 def cfg_pre(cfg):
     """scored_l3 at its pre-run cap (1.95), for preflight tests written before the T-233 re-split (real cap now 1.50)."""
     import dataclasses
-    return dataclasses.replace(cfg, group_caps={**cfg.group_caps, "scored_l3": 1.95})
+    return dataclasses.replace(cfg, group_caps={**cfg.group_caps, "scored_l3": 1.95, "scored_l4": 1.95})
 
 
 def led(tmp_path, cfg, dry=False):
@@ -52,10 +52,10 @@ def led(tmp_path, cfg, dry=False):
 def test_committed_budget_matches_q19(cfg):
     assert (cfg.approved_by, cfg.model, cfg.total_cap, cfg.headroom) == ("Q-19", "gpt-5-mini", 6.0, 0)
     # L3 re-split (T-229 step 5): L2 groups closed at their spend, the remainder re-split; the sum is the Q-19 total
-    assert cfg.group_caps == {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.70, "recording_l3": 1.00, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40, "sealed_m3": 0.45}
+    assert cfg.group_caps == {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.59, "scored_l4": 0.90, "recording_l3": 0.21, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40, "sealed_m3": 0.45}
     assert round(sum(cfg.group_caps.values()), 9) == 6.0
-    assert [cfg.group_of(p) for p in ("T1", "E3", "R2", "L3E3", "L3R2")] == ["tuning", "scored", "recording", "scored_l3", "recording_l3"]
-    assert cfg.scored_preflight_worst == 2.54 and cfg.scored_l3_preflight_worst == 1.92
+    assert [cfg.group_of(p) for p in ("T1", "E3", "R2", "L3E3", "L4E3", "L3R2")] == ["tuning", "scored", "recording", "scored_l3", "scored_l4", "recording_l3"]
+    assert cfg.scored_preflight_worst == 2.54 and cfg.scored_l3_preflight_worst == 1.92 and cfg.scored_l4_preflight_worst == 1.92
 
 
 def test_committed_budget_loads_against_the_real_questions_file():
@@ -166,26 +166,26 @@ def test_other_model_stops_the_run_but_is_still_recorded(cfg, tmp_path):
     b.settle(b.hold(8000), 10, 10, "gpt-5-mini-2025-08-07")    # a dated gpt-5-mini name is fine
 
 
-SCORED = [(n, p.worst_usd) for n, p in R.PHASES.items() if p.group == "scored_l3"]    # L3 freeze: the live scored group
+SCORED = [(n, p.worst_usd) for n, p in R.PHASES.items() if p.group == "scored_l4"]    # L3 freeze: the live scored group
 
 
 def test_scored_preflight_before_the_first_l3_scored_phase(cfg_pre, tmp_path):
     ledger = led(tmp_path, cfg_pre)
-    L.preflight_scored(ledger, "L3E2", SCORED)                     # $1.95 free >= $1.92
-    ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 40_000})   # $0.08
-    L.preflight_scored(ledger, "L3E2", SCORED)                     # resuming E1: its own spend is credited ($1.84 needed, $1.87 left)
-    L.preflight_scored(led(tmp_path / "dry", cfg_pre, dry=True), "L3E2", SCORED)    # a dry run spends nothing
+    L.preflight_scored(ledger, "L4E2", SCORED)                     # $1.95 free >= $1.92
+    ledger.append({"phase": "L4E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 40_000})   # $0.08
+    L.preflight_scored(ledger, "L4E2", SCORED)                     # resuming E1: its own spend is credited ($1.84 needed, $1.87 left)
+    L.preflight_scored(led(tmp_path / "dry", cfg_pre, dry=True), "L4E2", SCORED)    # a dry run spends nothing
 
 
 def test_live_ledger_l3e2_spends_then_the_later_preflights_pass(cfg_pre, tmp_path):
     """M1: after E1 has spent $0.25 the old preflight demanded $2.54 free and refused E2 to E4 and an E1 resume."""
     ledger = led(tmp_path, cfg_pre)
-    ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 125_000})   # $0.25
-    for phase in ("L3E2", "L3E3", "L3E4"):
+    ledger.append({"phase": "L4E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 125_000})   # $0.25
+    for phase in ("L4E2", "L4E3", "L4E4"):
         L.preflight_scored(ledger, phase, SCORED)
-    ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 800_000})   # $1.60 more: $1.85 spent of $1.95
-    with pytest.raises(L.BudgetExceeded, match="L3E3"):            # $0.10 left, L3E3+L3E4 worst case is $0.92
-        L.preflight_scored(ledger, "L3E3", SCORED)
+    ledger.append({"phase": "L4E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 800_000})   # $1.60 more: $1.85 spent of $1.95
+    with pytest.raises(L.BudgetExceeded, match="L4E3"):            # $0.10 left, L4E3+L4E4 worst case is $0.92
+        L.preflight_scored(ledger, "L4E3", SCORED)
 
 
 def test_hold_is_durable_and_counts_at_worst_until_settled(cfg, tmp_path):
@@ -828,7 +828,7 @@ def test_run_refuses_a_non_local_database():
     assert not R.local_database("postgresql+psycopg://u:p@db.example.azure.com:5432/x")
 
 
-@pytest.mark.parametrize("phase", ["L3E2", "L3E3", "L3E4", "L3R1", "L3R2", "config", "retrieval"])
+@pytest.mark.parametrize("phase", ["L4E2", "L4E3", "L4E4", "L3R1", "L3R2", "config", "retrieval"])
 def test_live_is_refused_outside_the_tuning_phases(phase, capsys, monkeypatch):
     for k in R.LIVE_ENV:
         monkeypatch.setenv(k, "x")                       # even fully configured, nothing but T1-T3 may go live
@@ -868,7 +868,7 @@ def test_live_provider_is_the_apps_client_with_zero_headroom_and_hides_the_key()
     assert "sekrit" not in (PRODUCT / "eval" / "run.py").read_text()
 
 
-@pytest.mark.parametrize("phase", ["L3E2", "L3E3", "L3E4", "L3R1", "L3R2"])
+@pytest.mark.parametrize("phase", ["L4E2", "L4E3", "L4E4", "L3R1", "L3R2"])
 def test_run_phase_refuses_an_l3_phase_with_a_real_provider_until_the_gate_is_clear(ctx, phase, monkeypatch):
     class Real(ScriptedFakeAI):
         name = "azure"
@@ -879,7 +879,7 @@ def test_run_phase_refuses_an_l3_phase_with_a_real_provider_until_the_gate_is_cl
     assert real.provider.calls == []
 
 
-@pytest.mark.parametrize("phase,l3", [("E1", "an L3 phase"), ("E2", "L3E2"), ("E3", "L3E3"), ("E4", "L3E4"), ("R1", "L3R1"), ("R2", "L3R2")])
+@pytest.mark.parametrize("phase,l3", [("E1", "an L4 phase"), ("E2", "L4E2"), ("E3", "L4E3"), ("E4", "L4E4"), ("L3E2", "L4E2"), ("L3E3", "L4E3"), ("L3E4", "L4E4"), ("R1", "L3R1"), ("R2", "L3R2")])
 def test_run_phase_refuses_a_closed_l2_phase_live_even_with_a_clear_gate(ctx, phase, l3, monkeypatch):
     class Real(ScriptedFakeAI):
         name = "azure"
@@ -890,7 +890,7 @@ def test_run_phase_refuses_a_closed_l2_phase_live_even_with_a_clear_gate(ctx, ph
     assert l3 in str(e.value) and real.provider.calls == []
 
 
-@pytest.mark.parametrize("phase", ["E1", "E2", "E3", "E4", "R1", "R2"])
+@pytest.mark.parametrize("phase", ["E1", "E2", "E3", "E4", "R1", "R2", "L3E2", "L3E3", "L3E4"])
 def test_main_refuses_live_closed_l2_phases(phase, monkeypatch, capsys):
     for k in R.LIVE_ENV:
         monkeypatch.setenv(k, "x")
@@ -1333,7 +1333,7 @@ def test_other_app_errors_stay_fatal(ctx, monkeypatch):
         R.run_phase("T1", ctx)
 
 
-@pytest.mark.parametrize("phase", ["L3E2", "L3E3", "L3E4", "L3R1", "L3R2"])
+@pytest.mark.parametrize("phase", ["L4E2", "L4E3", "L4E4", "L3R1", "L3R2"])
 def test_a_non_tuning_phase_is_refused_when_not_dry_even_with_the_fake(ctx, cfg, tmp_path, phase):
     live_ctx(ctx, cfg, tmp_path)                             # ledger live, ctx.dry False, provider still the fake
     with pytest.raises(R.PhaseNotReady, match="configuration freeze"):
@@ -1827,7 +1827,7 @@ def test_main_refuses_live_e1_against_an_unfrozen_eval_md_with_the_real_gate(tmp
     monkeypatch.setattr(R, "current_freeze_problems", _REAL_GATE)
     for k in R.LIVE_ENV:
         monkeypatch.setenv(k, "x")
-    assert R.main(["L3E2", "--live"]) == 3 and "TBD" in capsys.readouterr().err
+    assert R.main(["L4E2", "--live"]) == 3 and "TBD" in capsys.readouterr().err
 
 
 def test_a_filled_eval_md_passes_the_freeze_gate():
@@ -1868,7 +1868,7 @@ def test_the_freeze_gate_reads_the_code_not_a_stale_default():
     assert any("CHUNK_PAGES" in p for p in R.freeze_problems(_filled_eval_md(), other))
 
 
-@pytest.mark.parametrize("phase", ["L3E2", "L3E3", "L3E4", "L3R1", "L3R2"])
+@pytest.mark.parametrize("phase", ["L4E2", "L4E3", "L4E4", "L3R1", "L3R2"])
 def test_live_gated_phases_list_the_problems_when_the_freeze_is_missing(phase, capsys, monkeypatch, tmp_path):
     f = tmp_path / "EVAL.md"
     f.write_text(_unfrozen_eval_md(), encoding="utf-8")
@@ -1885,7 +1885,7 @@ def test_live_gated_phase_proceeds_past_the_gate_when_the_freeze_is_in_place(cap
     for k in R.LIVE_ENV:
         monkeypatch.delenv(k, raising=False)                # no env: the next check (exit 6) proves the gate was passed
     monkeypatch.setattr(R, "current_freeze_problems", lambda: [])
-    assert R.main(["L3E2", "--live"]) == 6
+    assert R.main(["L4E2", "--live"]) == 6
     assert "AZURE_OPENAI" in capsys.readouterr().err
 
 
@@ -1894,10 +1894,10 @@ def test_run_phase_defence_consults_the_same_gate(ctx, cfg, tmp_path, monkeypatc
     monkeypatch.setattr(R, "current_freeze_problems", lambda: [])
     monkeypatch.setattr(R, "build_plan", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("past the gate")))
     with pytest.raises(RuntimeError, match="past the gate"):
-        R.run_phase("L3E2", ctx)
+        R.run_phase("L4E2", ctx)
     monkeypatch.setattr(R, "current_freeze_problems", lambda: ["row 'x' still says TBD"])
     with pytest.raises(R.PhaseNotReady, match="still says TBD"):
-        R.run_phase("L3E2", ctx)
+        R.run_phase("L4E2", ctx)
 
 
 # ---------- T-219: export-recorded and R2 timing ----------

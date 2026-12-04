@@ -51,7 +51,9 @@ APPROVED_TOTAL = 6.00
 # T-293: recording_l3 1.15 -> 1.10 and sealed_m3 0.30 -> 0.35 (Studio Lead, 2026-12-02); total unchanged.
 # T-293v: recording_l3 1.10 -> 1.00 and sealed_m3 0.35 -> 0.45 (Studio Lead, 2026-12-03); total unchanged.
 # L3 re-split (T-229 step 5): the total stays 6.00; the L2 groups are closed at their spend and the remainder is re-split.
-APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.70, "recording_l3": 1.00, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40, "sealed_m3": 0.45}
+# T-229 L4: scored_l3 0.70 -> 0.59 (closed at its spend, 0.5825) and recording_l3 1.00 -> 0.21 (it has spent 0.2046) fund a scored_l4 group of 0.90
+# for L4E2, L4E3, L4E4 (Studio Lead, 2026-12-04); total unchanged.
+APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.59, "scored_l4": 0.90, "recording_l3": 0.21, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40, "sealed_m3": 0.45}
 
 
 # T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,
@@ -75,6 +77,7 @@ class BudgetConfig:
     scored_preflight_worst: float
     headroom: int
     scored_l3_preflight_worst: float = 0.0
+    scored_l4_preflight_worst: float = 0.0
 
     def group_of(self, phase: str) -> str:
         if phase not in self.phase_group:
@@ -140,7 +143,8 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
         raise BudgetConfigError("reasoning_headroom must be 0 in the harness (the worst case is the cap sent)")
     return BudgetConfig(qid, model, float(price["input"]), float(price["output"]), total, groups, phase_group,
                         float(raw["scored_preflight_worst_usd"]), headroom,
-                        float(raw.get("scored_l3_preflight_worst_usd", 0.0)))
+                        float(raw.get("scored_l3_preflight_worst_usd", 0.0)),
+                        float(raw.get("scored_l4_preflight_worst_usd", 0.0)))
 
 
 class Ledger:
