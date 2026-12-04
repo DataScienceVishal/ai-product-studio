@@ -28,3 +28,8 @@ A cited quote with two table rows of 7000 cells each took 32 s (109 s under cPro
 ## Fix round 2 (run 6a72, after security re-check 1 S-2)
 - Wide passage rows are read again; the inner run loop in `quote_cell_row` spans at most `_QUOTE_ROW_CELL_CAP` cells from each start, so the loop is O(cells x 64), not quadratic. A wide credential row's 'Expired'/'Pending' cell still negates the claim.
 - Tests: `test_wide_row_negating_cell_blocks` (Expired/Pending x 64/66/300 extra cells x pipe/outer-pipe/tab must block), `test_wide_passage_row_still_read`.
+
+## Fix round 3 (run 6a72, after reviewer re-check 1 R1-R3)
+- R1: `_quote_cell_rows` returns `(rows, capped)`; `capped` is set when a run reaches 64 cells while it still matches the start of the quote. `apply_rules` blocks with the T-334 "too wide" reason when `quote_row_too_wide(quote) or quote_run_capped(quote, cited passages)`. The row is not returned, so the length test is not loosened. `quote_cell_row` keeps its behaviour.
+- Tests: `test_prose_quote_of_wide_row_blocks` (a prose quote of a 65/72/122-cell Expired row must block), `test_honest_wide_row_cell_quote_not_capped`; R2 restored `test_honest_table_claim_still_supported`; R3 removed the unused `blocked`. 8 pass.
+- R4 (a 65+ cell row in an attack grid): follow-up.

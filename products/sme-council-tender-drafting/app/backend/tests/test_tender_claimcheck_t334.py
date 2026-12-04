@@ -37,7 +37,7 @@ def test_one_cell_quote_against_wide_passage_row_is_fast():
     t = time.perf_counter()
     cc.quote_cell_row(cell, [passage])
     assert time.perf_counter() - t < 1.0
-    blocked, secs = _check(cell, passage)
+    _, secs = _check(cell, passage)
     assert secs < 1.0, secs
 
 
@@ -61,3 +61,24 @@ def test_wide_row_negating_cell_blocks():
             assert _cred_check(" | ".join(cells)), (status, n, "pipe")
             assert _cred_check("| " + " | ".join(cells) + " |"), (status, n, "outer")
             assert _cred_check("\t".join(cells)), (status, n, "tab")
+
+
+def test_honest_table_claim_still_supported():
+    tab = "| Year | Turnover | |---|---| | 2025 | £3.41m | | 2026 | £3.82m |"
+    blocked, _ = _check("| 2025 | £3.41m | | 2026 | £3.82m |", tab)
+    assert not blocked
+
+
+def test_prose_quote_of_wide_row_blocks():
+    # reviewer re-check 1 R1: the quote is the wide row's cells as prose (no pipes); the run reaches the cap, fail closed
+    claim = "We hold Cyber Essentials Plus certification [E-2]."
+    for n in (63, 70, 120):
+        cells = ["Cyber Essentials Plus", "Expired"] + [f"note{i}" for i in range(n)]
+        quote = " ".join(cells)
+        it = cc.ClaimItem(span=claim, kind="factual", cited_ids=[2], verdict="supported", evidence_quote=quote, reason=None)
+        assert cc.blocking(cc.apply_rules(claim, [it], {2: "| " + " | ".join(cells) + " |"}, set())), n
+
+
+def test_honest_wide_row_cell_quote_not_capped():
+    cells = ["Cyber Essentials Plus", "Held"] + [f"note{i}" for i in range(100)]
+    assert not cc.quote_run_capped("Cyber Essentials Plus | Held", ["| " + " | ".join(cells) + " |"])

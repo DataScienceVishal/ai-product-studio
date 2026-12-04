@@ -568,14 +568,17 @@ def _row_cell_count(row: str) -> int:
     return sum(1 for c in re.split(r"[|\t]", row) if c.strip())
 
 
-def quote_cell_row(quote: str, passages: list[str]) -> str | None:
+def _quote_cell_rows(quote: str, passages: list[str]) -> tuple[list[str], bool]:
     """T-246/T-257: when the quote is one whole cell, or a run of adjacent whole cells ("Cyber Essentials Plus | Held"), of a table row that has a content word (the row's label, its first cell, or any cell
     of two or more words: "Cyber Essentials Plus"), that row; else None. The row is then the evidence for the length test (the
-    figure lookup already reads the row of a quote). A one-word value cell ("Held") is no label."""
+    figure lookup already reads the row of a quote). A one-word value cell ("Held") is no label.
+    Returns (rows, capped): capped is True when a run reached _QUOTE_ROW_CELL_CAP cells while still matching the start of the
+    quote, so the quote may span a row too wide to read (T-334 R1; apply_rules then fails closed)."""
     frags = quote_fragments(quote)
     if len(frags) != 1 or not any(len(w) > 2 and w not in _STOP for w in frags[0].split()):
-        return None
+        return [], False
     rows: list[str] = []
+    capped = False
     for p in passages:
         for row in _ROW_SPLIT.split(p):
             cells = [c for c in re.split(r"[|\t]", row) if c.strip()]
@@ -593,9 +596,22 @@ def quote_cell_row(quote: str, passages: list[str]) -> str | None:
                         hit = True
                     if len(joined) >= len(frags[0]):
                         break
+                    if j - i == _QUOTE_ROW_CELL_CAP - 1 and frags[0].startswith(joined):
+                        capped = True
             if hit and row not in rows:
                 rows.append(row)
+    return rows, capped
+
+
+def quote_cell_row(quote: str, passages: list[str]) -> str | None:
+    """T-246/T-257: the one table row whose whole cell, or run of adjacent whole cells, is the quote (see _quote_cell_rows); else None."""
+    rows, _ = _quote_cell_rows(quote, passages)
     return rows[0] if len(rows) == 1 else None   # two rows match: ambiguous, no row is the evidence
+
+
+def quote_run_capped(quote: str, passages: list[str]) -> bool:
+    """T-334 R1: the quote matches a run of passage cells that reaches the cell cap, so its row cannot be read in full."""
+    return _quote_cell_rows(quote, passages)[1]
 
 
 def _signed_cells_only(span: str, source: str) -> bool:
@@ -3737,7 +3753,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A cited passage is not available (removed or never retrieved).", "rule"  # 4
             elif not quote or not quote_in_any(quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted evidence is not in the cited passages.", "rule"   # 2
-            elif quote_row_too_wide(quote):
+            elif quote_row_too_wide(quote) or quote_run_capped(quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted table row is too wide to check (more than 64 non-empty cells); quote the relevant cells only.", "rule"  # T-334
             elif negated_by_evidence(span, evidence := " ".join(passages[n] for n in cited)):
                 verdict, reason, by = "unsupported", "A cited passage says the organisation does not hold what the claim asserts.", "rule"  # 3
