@@ -164,3 +164,24 @@ this branch, and the branch is never slower than main.
   `-rA`. Record exit codes in the build notes.
 
 Verdict: PASS
+
+## Re-check 3 (run 89f0)
+
+Scope: `git diff b98ed191 HEAD -- app` (claimcheck.py +27/-5, test_tender_claimcheck_t321.py +43). HEAD 858b24f4; the code matches c3404eb4.
+
+**B1, `_COVER_FIG_CAP` 200 -> 20 (claimcheck.py:697).** Both call sites fail closed when over the cap: `_cover_conflict` (line 898) returns True, so `figures_supported` returns False and the claim is flagged; `_cover_bound` (line 1211) returns False, so the filler words stay. The cap counts only the claim span (`cs`), never the source. Realistic load: I counted `£` figures (`_NUM` group 1) on every line of the product's .py/.json/.md files. The densest real text is a whole library passage (`eval/replay_data/library_passages.json` "2", the financial standing table) with 14. The next densest are 9 (the insurance passage) and 7 (the SPEC price anchors and a turnover table row). Claims are short sentences (claimcheck prompt line 67), so even a claim copying the densest passage word for word stays under 20. Over the cap the only effect is a false flag, never a false pass. `test_pound_figure_cap_fails_closed` now tests exactly 20 (judged as before, False) against 21 (blocked, True), which is a good boundary test.
+
+**B2, `negated_by_evidence` (claimcheck.py:1846-1870).** I checked that the new code gives exactly the old result:
+- Dedup on (kind, key): `_hits(kind, key, seg)` reads only kind and key (line 1823-1826), so targets that repeat the same (kind, key) give the same hits. The old `any()` over them adds nothing.
+- Loop order: the old code was any() over (target, seg, hit) and the new one is any() over (seg, key, hit). any() of a pure predicate does not depend on order, and `_negates` has no side effects.
+- `break` when a segment has no cues: `_negates` only returns True from inside its loop over cues and ends with `return False`. With an empty cue list it is False for every (a, b) and every target in that segment. The cue list depends only on `seg`, not on the key, so leaving the key loop for that segment is exact. `cues` is computed lazily on the first hit, which is also exact because segments with no hits never call `_negates`.
+- Other callers: `grep _negates( app` finds only line 1868. The new `cues` parameter defaults to None, and None keeps the old `_NEG_CUE.finditer(seg)` scan, so any future caller gets the old behaviour. The equivalence test's `old_neg` calls `_negates` without `cues`, so the default path is exercised too.
+- Typing nit (no change needed): passing `cues` as a list means it can be iterated again. A generator here would have been a bug, and the caller correctly uses `list(...)`.
+
+**Tests.** `test_negated_by_evidence_matches_old_on_random_inputs` runs 4,000 seeded random span/evidence pairs drawn from codes, cues, separators and positive words. It compares against a verbatim copy of the pre-round-4 expression and asserts more than 100 True results, so the negating branch is actually reached and not only the empty one. That tests behaviour, not implementation. The 6-way 30 KB timing test covers the no-cue `break` path ("ISO 9001 " evidence), early True ("not held"), the positive-word guard and the comma guard.
+
+**Run:** `pytest tests/test_tender_claimcheck_t321.py -rA` gives **77 passed in 12.46 s** (all 6 new timing cases and the equivalence test PASSED). I used the caller's full-suite figure for c3404eb4 (9141 pass / 2 skip / 49 xfail / 0 fail) and did not re-run it. Security re-check 1 PASS (30,000-input fuzz, 0 diffs) agrees with this.
+
+No critical issues. The F3 note from earlier still applies: the new timing test uses a wall-clock bound of `< 1.0 s`, which could flake on a slow CI host, although today it runs in milliseconds (0.004 s at 5 KB per the build). This is low priority and does not block.
+
+Verdict: PASS
