@@ -8,3 +8,9 @@ Pre-registered BEFORE any live call (run 998e, 2026-12-04T07:40Z):
 - If v5 passes: dated EVAL.md amendment, DRAFT_SPEC v2 -> v5 freeze on a reviewed branch, then the L5 scored rerun, which needs Q-22.
 
 Budget (reviewed with the branch): scored_l4 0.67 -> 0.58 (spent 0.5721, finished) and tuning_v4 0.30 -> 0.39; total 6.00 unchanged; ledger APPROVED_GROUPS matched.
+
+## Result (run 998e, 2026-12-04T08:00Z): v5 NOT frozen
+- 72/72 calls, 0 failed, $0.1685 (tuning_v4 spent 0.3149 of 0.39). Report: eval/results/t323/report-t324.json (report.json kept as the T-323 report).
+- marker rate on traps v2 0.50/0.833, v5 0.667/0.75; sub-part coverage v2 0.806/0.871, v5 0.839/0.839; scope fidelity v2 0.722/0.778, v5 0.722/0.722; must_not_claim 0.
+- Reviewer live check PASS (reviews/T-324-live-check.md): hand counts match; by-meaning re-score still DO NOT FREEZE; v2 rep spread 0.33 vs gap +0.04 = noise. Lesson: future sealed sets use short atomic support terms.
+- Prompt tuning for the demo stopped; v5 stays INACTIVE; follow-up T-325 (disclose drafter limits, rely on checker + attestation). Q-22 withdrawn.
