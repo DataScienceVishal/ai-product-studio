@@ -123,3 +123,37 @@ Required changes (Re-check 1):
 - products/sme-council-tender-drafting/app/backend/tests/test_tender_claimcheck_t326.py:89-94 (`test_attack_review_rows_flag`) — add must-block rows for these bypasses.
 
 Verdict: CHANGES
+
+## Re-check 2 (2725315c)
+
+What changed in claimcheck.py `purpose_phrase_missing`:
+- A tail is now skipped only when it is a pure duration: a time unit alone, or a quantifier followed by a time unit.
+- Scope, time and quantifier words are removed from the tail, and the remaining words are still stem-tested.
+- The sentence-opening "For X," is no longer skipped.
+- "ready" and "keen" are removed from `_OFFER_BEFORE`.
+- New must-block test `test_scope_and_time_words_do_not_hide_a_purpose`.
+- NEXT-T-326.md now has a Part 3.
+
+### Evidence
+- `pytest -q tests/test_tender_claimcheck_t326.py tests/test_tender_claimcheck_t239.py`: all pass, including the 3 strict xfails.
+- `eval/t326_measure.py`: 1288 model-supported claims and **8 newly flagged**. These are the same 8 rows as Re-check 1, so loosening the skips added no new flags on recorded claims.
+- probe.py (original):
+  - Honest: **2/20** flagged. Both are the accepted cases: "trained to report incidents" (C2, by design) and "for onboarding" (a real addition).
+  - Attacks: **8/13**, unchanged. The misses are the xfail-listed known gaps.
+- probe2.py (Re-check 1 bypasses): attacks **20/25** flagged and honest controls **2/7**, the same counts the coordinator got. All five former `apply_rules` bypasses now come back `unsupported`: "continuity of service", "For business continuity,", "ready to audit", "for less waste" and the and-stop row. The 5 remaining misses:
+  - "for peace of mind for clients": the tail is 4 or more words, a known gap that v1 also missed.
+  - "for staff": correct to pass.
+  - Three clause-stop rows ("to report complaints and root causes to the board", "to check complaints and drive improvement", "to track complaints, root causes and trends"). In each, the first noun is backed by the quote scope and the added part sits after the comma or "and". This is low risk and listed as a follow-up.
+- Honest sentence-opening and scope probes (10 rows): 9 pass. These cover "For security contracts,", "For cleaning contracts,", "For councils and schools,", "For night shifts,", "For Lot 2,", "For more information,", "for security clients", "for many councils" and "for several years". The one flag is "for local councils", because "local" is in no passage. That is mild and defensible.
+- Timing is still linear. The largest case is 0.27 s, and 4x input costs about 4x.
+
+### Follow-ups (not blocking)
+- Clause stop (claimcheck.py, `_TO_VERB` loop): test every comma- or "and"-separated part against `scope ∪ have`, not just the first part.
+- Tails of 4 or more words ("for peace of mind for clients", "for recycling and resale to local charities") and verbs outside the list ("to monitor") remain known gaps. They are pinned as strict xfails, and that is the right place for them.
+- Split hyphenated tail tokens ("short-notice") before stemming. This removes one near-paraphrase flag in the measurement.
+- `_FOR_QUANT` still lists time units ("decades years months weeks days hours") that also appear in `_FOR_TIME`. The duplication is harmless but should be tidied.
+- The measure script should report qa-judged honest rows separately and apply the earlier rules first, so NEXT can state an honest false-flag rate and not only a count of new flags.
+
+No required changes. Every realistic invented-purpose bypass found in Re-check 1 is now flagged, there are no new honest flags on the 1288 recorded claims, the off switch is unchanged, and there is no quadratic path.
+
+Verdict: PASS
