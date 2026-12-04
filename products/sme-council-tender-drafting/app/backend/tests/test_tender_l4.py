@@ -79,7 +79,7 @@ def test_closed_groups_are_closed_at_their_spend_on_the_real_ledger():
     ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
     for g, cap in cfg.group_caps.items():
         assert ledger.spent(g) <= cap + 1e-9, g
-    assert ledger.spent("scored_l4") == 0                       # no L4 call has been made at the freeze
+    assert ledger.spent("scored_l4") <= cfg.group_caps["scored_l4"] + 1e-9   # review M1: holds after live L4 spend too
     assert cfg.group_caps["scored_l3"] - ledger.spent("scored_l3") < 0.01
     assert cfg.group_caps["recording_l3"] - ledger.spent("recording_l3") < 0.01
     assert ledger.spent() <= cfg.total_cap
@@ -105,6 +105,8 @@ def test_scored_l4_preflight_counts_only_the_l4_group(cfg, tmp_path):
 def test_l4e2_preflight_passes_on_the_real_budget_and_ledger():
     cfg = L.load_budget_config()
     ledger = L.Ledger(L.DEFAULT_LEDGER, cfg)
+    if ledger.spent("scored_l4") > 0:                             # review M1: a freeze-time snapshot; live L4 spend changes it
+        pytest.skip("scored_l4 has live spend; the freeze-time reserve check no longer applies")
     assert cfg.scored_l4_expected == {"L4E2": 0.3756, "L4E3": 0.1252, "L4E4": 0.0818} and cfg.scored_l4_factor == 1.5
     assert 1.5 * sum(cfg.scored_l4_expected.values()) == pytest.approx(0.8739, abs=1e-4)
     L.preflight_scored(ledger, "L4E2", _sc4())                    # needs 0.874 <= 0.97 free

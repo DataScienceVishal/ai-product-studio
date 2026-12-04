@@ -347,4 +347,4 @@ def preflight_scored(ledger: Ledger, phase: str, scored_phases: list[tuple[str, 
             needed += max(worst[n] - ledger.spent(phase=n), 0.0)
     remaining = cfg.group_caps[group] - ledger.spent(group)
     if remaining + 1e-9 < needed:
-        raise BudgetExceeded(f"{group} reserve ${remaining:.2f} is below the worst case still to run from {phase}: ${needed:.2f}")
+        raise BudgetExceeded(f"{group} reserve ${remaining:.2f} is below the reserve still needed from {phase}: ${needed:.2f}")
