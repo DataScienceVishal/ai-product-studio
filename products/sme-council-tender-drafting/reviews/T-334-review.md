@@ -63,3 +63,74 @@ Linear fix inside `quote_cell_row`: skip a row whose whole joined text is shorte
 
 - Probe used for S1 and the boundary: scratchpad `probe.py`. Its inputs are described above and can be rebuilt from this description.
 - Attack outputs: identical JSON or text on both trees, except T-317c timings.
+
+## Re-check 1 (app head 2534767b, fix rounds 1 and 2)
+
+Reviewer: reviewer agent. Diffs read: `git diff d8a8508d 8e341f9d` (round 1) and `git diff 8e341f9d 2534767b` (round 2), app only. Main = origin/main c64a2282 (extracted with `git archive`). Commits after 2534767b (51fdc9e3, 7a11c02f) touch only reviews/T-334-security.md.
+
+### Verdict: CHANGES
+
+S2 is resolved, and the grids are clean. But round 2 adds a new fail-open: an invented credential claim that blocks on main now exports on the branch (R1 below). This branch was meant to only add blocks, so it cannot merge with this flip.
+
+### What was checked
+
+- **S2: resolved.** `_row_cell_count` counts non-empty cells, the same way `quote_cell_row` reads them. The message now says "more than 64 non-empty cells". The boundary is pinned at 64/65 for outer-pipe, inner-pipe and tab rows.
+- **Round 1 (8e341f9d): fail-open, confirmed independently.** Skipping passage rows over 64 cells let "We hold Cyber Essentials Plus [E-1]." with quote "Cyber Essentials Plus" export against a 65+ cell row that has an Expired, Lapsed or Pending cell. On main every case blocks. My probe: 0 of 16 export at 64 cells, 14 of 16 export at 65 and 72 cells. Security S-2 found the same thing. Round 2 fixes this case, and my probe gives the same result on the branch as on main (8 exports each, all honest "No" rows).
+- **Round 2 timing.** The bounded run loop makes `quote_cell_row` O(cells x 64). Measured in `apply_rules`, branch vs main:
+  - P0: a one-cell 30 KB quote against a 7000-cell row took 0.49 s vs 12.8 s.
+  - P1: prose against a 6000-cell row took 0.26 s vs 4.6 s.
+  - P2: 400 narrow rows against a 6000-cell row took 0.25 s vs 7.3 s.
+  - Same verdicts on both trees. S1 from the original review is resolved.
+
+### Differential (head 2534767b vs origin/main)
+
+| Grid | Rows | Verdict differences |
+|---|---|---|
+| reviews/T-293e-attack.py | 187 | 0 |
+| reviews/T-293d-attack.py + r1..r10 | 894 | 0 |
+| reviews/T-317c-attack.py | 27 W rows | 0. The only differing lines are the T timing rows, and every T row is BLOCK on both trees. |
+
+- Invented flips to export: **0**.
+- Honest flips to block: **0**.
+- I also ran the same grids on 8e341f9d: 0 differences there as well. The grids have no row over 64 cells, which is why they missed S-2 and R1.
+
+### Tests
+
+- `-k claimcheck` on 2534767b: **7125 passed, 46 xfailed, 2208 deselected, 0 failed** (830 s).
+- `tests/test_tender_claimcheck_t334.py`: 5 passed.
+- I did not run the full suite. The coordinator is running it.
+
+### Critical issues
+
+**R1. A prose quote that spans more than 64 cells of a wide row now exports past a negating cell** (claimcheck.py:588, `for j in range(i, min(len(cells), i + _QUOTE_ROW_CELL_CAP))`).
+
+How it fails:
+1. The passage row is `| Cyber Essentials Plus | Expired | note0 | ... | noteN |`.
+2. The quote is the same cells joined with spaces and no pipes. `quote_in_any` accepts it.
+3. `quote_row_too_wide` sees one cell and does not fire.
+4. The run loop stops at 64 cells, so `quote_cell_row` returns None.
+5. `negating_cell` (line 1939) then reads only the quote, which is a single cell. It finds no negation and the claim exports.
+
+Measured with the claim "We hold Cyber Essentials Plus certification [E-1].":
+
+| Row width | Branch | Main |
+|---|---|---|
+| 62 | BLOCK | BLOCK |
+| 65 | EXPORT | BLOCK |
+| 72 | EXPORT | BLOCK |
+| 122 | EXPORT | BLOCK |
+
+The same quote with pipes is blocked by the T-334 rule.
+
+- **Likelihood:** low. The model would have to quote 65+ cells of one row as prose.
+- **Why it still blocks the merge:** it is an invented block-to-export flip, and the cap's design rule (T-334-build.md, first review) is that it can only add blocks.
+
+**Fix (fail closed):** in `quote_cell_row`, if a run reaches the cap while `frags[0]` still starts with `joined` (the run was still matching), return a "too wide" signal. Then have `apply_rules` block with the T-334 reason; a sentinel return or a separate `quote_run_too_wide(quote, passages)` check before rule 3 would both work. Do not return the row instead: using the row as evidence loosens the length test (rule at line 3757). Add the 65/72-cell prose-quote Expired case as a must-block test, plus a 64-cell prose quote that should still block through `negating_cell`.
+
+### Suggestions
+
+- **R2.** Round 2 deleted `test_honest_table_claim_still_supported`, the only honest-export guard in the T-334 file. Restore it (it was not superseded).
+- **R3.** In `test_one_cell_quote_against_wide_passage_row_is_fast`, `blocked` is unused. Assert what the verdict should be, or drop the variable.
+- **R4.** Add one wide-row (65+ cells) case to an attack grid so the differential covers the regime these fixes touch.
+
+Evidence: probe scripts `neg.py` and `edge.py` in the reviewer scratchpad. Their inputs are fully described above.
