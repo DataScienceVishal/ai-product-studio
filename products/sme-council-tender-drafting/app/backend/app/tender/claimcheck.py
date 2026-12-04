@@ -3654,12 +3654,22 @@ RULES_CRASH_REASON = "The automatic check failed, so this sentence was not check
 
 
 def _rules_child(conn) -> None:
-    """Child side: run the rules on what the parent sent and send the result back. Any error ends the child non-zero."""
+    """Child side: run the rules on what the parent sent and send the result back. On any error only the exception TYPE name
+    goes back (no message, no traceback: either can hold draft text), and nothing reaches stderr."""
     try:
-        args = conn.recv()
-        conn.send(("ok", apply_rules(*args)))
+        try:
+            args = conn.recv()
+            conn.send(("ok", apply_rules(*args)))
+        except BaseException as e:  # noqa: BLE001
+            try:
+                conn.send(("err", type(e).__name__))
+            except BaseException:  # noqa: BLE001
+                pass
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except BaseException:  # noqa: BLE001
+            pass
 
 
 def _fail_closed(draft: str, reason: str) -> list[CheckedClaim]:
@@ -3696,32 +3706,38 @@ def apply_rules_guarded(draft: str, model_claims: list[ClaimItem], passages: dic
     ctx = _rules_ctx()
     parent, child_end = ctx.Pipe(duplex=True)
     proc = None
+    started = False
     reason = RULES_CRASH_REASON
+    what = "unknown"
     try:
         proc = ctx.Process(target=_target or _rules_child, args=(child_end,), daemon=True)
         proc.start()
+        started = True
         child_end.close()
         parent.send((draft, model_claims, passages, outside_ids))
         if parent.poll(time_limit_s):
             kind, value = parent.recv()
-            if (kind == "ok" and isinstance(value, list) and value
-                    and all(isinstance(c, CheckedClaim) for c in value)) or (kind == "ok" and value == []):
+            # an empty list is what apply_rules itself returns for a gap-marker or punctuation-only draft (parity with main, T-328 S1)
+            if kind == "ok" and isinstance(value, list) and all(isinstance(c, CheckedClaim) for c in value):
                 return value
-            what = "garbled"
+            what = f"child_{value}" if kind == "err" and isinstance(value, str) and value.isidentifier() else "garbled"
         else:
             reason, what = RULES_TIMEOUT_REASON, "timeout"
     except Exception as e:  # noqa: BLE001  EOF (child died), unpicklable, OSError on start: all fail closed
         what = type(e).__name__
     finally:
-        if proc is not None:
-            if proc.is_alive():
-                proc.terminate()
-                proc.join(1.0)
+        try:
+            if started and proc is not None:   # only a started process may be joined (C1)
                 if proc.is_alive():
-                    proc.kill()
-            proc.join(5.0)
-            if proc.exitcode is None:
-                log.error("claim-check rules child could not be reaped")
+                    proc.terminate()
+                    proc.join(1.0)
+                    if proc.is_alive():
+                        proc.kill()
+                proc.join(5.0)
+                if proc.exitcode is None:
+                    log.error("claim-check rules child could not be reaped")
+        except Exception as e:  # noqa: BLE001
+            log.error("claim-check rules child reap failed: %s", type(e).__name__)
         for c in (parent, child_end):
             try:
                 c.close()

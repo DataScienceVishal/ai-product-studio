@@ -90,3 +90,28 @@ def test_check_draft_uses_the_guard(monkeypatch):
     out, i, o = cc.check_draft("We care about quality.", [], tid, None, {}, provider=None, sessions=None)
     assert seen == [tid] and (i, o) == (0, 0)
     assert _same(out, cc.apply_rules("We care about quality.", [], {}, set()))
+
+
+def _raiser(conn):
+    """The real child entry point, with apply_rules failing and its message holding draft text."""
+    def boom(*a):
+        raise ValueError("SECRETDRAFT text in a message")
+    cc.apply_rules = boom   # child process only
+    cc._rules_child(conn)
+
+
+def test_start_failure_fails_closed(monkeypatch):
+    ctx = cc._rules_ctx()
+    monkeypatch.setattr(ctx.Process, "start", lambda self: (_ for _ in ()).throw(OSError(24, "too many open files")))
+    out = cc.apply_rules_guarded("We hold ISO 9001. We deliver.", [], {}, set())
+    assert len(out) == 2 and cc.blocking(out)
+
+
+def test_child_exception_sends_type_only_and_nothing_to_stderr(capfd, caplog):
+    import logging
+    with caplog.at_level(logging.WARNING):
+        out = cc.apply_rules_guarded("We hold ISO 9001.", [], {}, set(), _target=_raiser)
+    assert cc.blocking(out)
+    err = capfd.readouterr().err
+    assert "SECRETDRAFT" not in err and "Traceback" not in err
+    assert "child_ValueError" in caplog.text and "SECRETDRAFT" not in caplog.text
