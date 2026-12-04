@@ -135,3 +135,86 @@ Fix asked (product code, for the builder). Bound the run instead of skipping the
 CHANGES. S-1 is closed: 17.2 s down to 0.12 s, and every variant runs in 0.01 to 0.02 s in `quote_cell_row`. But the fix makes a
 negated credential ("Expired", "Pending") in a passage row of more than 64 cells stop blocking, so a false claim that b3c706b3 and main
 block now exports. There is no live exposure because the branch is not merged.
+
+## Re-check 2 (code head 2534767b)
+
+**Verdict: PASS** (S-2 closed, S-1 still closed, no new export compared with main)
+
+Fix round 2 reads wide passage rows again and bounds the inner run loop in `quote_cell_row` to `_QUOTE_ROW_CELL_CAP` (64) cells from
+each start. I ran the probes as one `apply_rules` call per case plus one direct `quote_cell_row` call (`qcr`), from the scratchpad (not committed).
+Baselines: "prev" is 8e341f9d and "main" is origin/main fbec7234, both taken with `git archive`. The full suite was running with `-n 4` in the same
+worktree at the same time, so absolute times are noisy (roughly 2x). Targeted tests: `test_tender_claimcheck_t334.py`, `t246`, `t257` and `t257b`
+gave 178 passed and 1 xfailed in 57 s.
+
+### (1) S-2: negated credential in a wide passage row
+Claim: "We hold Cyber Essentials Plus certification [E-2]". Quote: "Cyber Essentials Plus" unless the row says otherwise.
+
+| passage row (cells) | branch 2534767b | prev 8e341f9d | main |
+|---|---|---|---|
+| label, `Expired`, 64 filler (66, inner pipes) | **blocks** (row says not held), 0.002 s | exports | blocks |
+| same, tab-separated | **blocks** | exports | blocks |
+| same, outer pipes | **blocks** | exports | blocks |
+| label, `Pending`, 64 filler (pipe / tab) | **blocks** / **blocks** | exports / exports | blocks / blocks |
+| label, `Not held` / `Lapsed`, 64 filler | **blocks** / **blocks** | exports / exports | blocks / blocks |
+| label at cell 1, `Expired` at cell 100 (121 cells) | **blocks** | exports | blocks |
+| label at cell 1, `Expired` at cell 66 (just outside a 64-cell window) | **blocks** | exports | blocks |
+| `Expired` at cell 1, label at cell 100 | **blocks** | exports | blocks |
+| label then `Expired` at cells 50-51 / 150-151 (200 cells) | **blocks** / **blocks**, 0.007 s | exports | blocks |
+| 2-cell quote "Cyber Essentials Plus \| Expired", 66 cells | **blocks** | blocks | blocks |
+| 2-cell quote "Cyber Essentials Plus \| Status", `Expired` 3rd cell (70) | **blocks** | exports | blocks |
+| 2-cell quote "Cyber Essentials Plus \| Pending" at cell 100 (151) | **blocks** | blocks | blocks |
+| 2-cell tab quote, 66 tab cells | **blocks** | blocks | blocks |
+| control: `Held` / `Valid until 2027`, 66 cells | exports / exports | exports | exports / exports |
+
+S-2 is closed. `negating_cell` reads the whole matched row again, so a negating cell anywhere in the row blocks, including far outside the
+64-cell run window. The bound applies only to the length of the quote run, not to the row that is returned. The controls still export, so
+there is no over-blocking of honest wide rows.
+
+### (2) S-1 timing (re-check 1 rows)
+Times in seconds. "T-334 claim" is "In 2026 turnover was £3.82m, up from £3.41m the year before" (blocks on the figure test because the
+passage lacks £3.41m). "Honest" is "In 2026 turnover was £3.82m", so the whole rule chain runs.
+
+| case | quote / passage | branch apply_rules (T-334 / honest) | branch qcr | main apply_rules (T-334 / honest) | main qcr | blocks branch / main (T-334 claim) |
+|---|---|---|---|---|---|---|
+| original 2 x 7000 `\| 1 ` cells | 56 K / 56 K | 0.03 / 0.05 | 0.19 | 20.9 / 23.8 | 11.3 | yes (cap) / no |
+| tab cells, 2 x 7000 | 28 K / 28 K | 0.01 / 0.01 | 0.13 | 23.7 / 22.5 | 9.8 | yes (cap) / no |
+| escaped pipes, 2 x 7000 | 70 K / 70 K | 0.03 / 0.04 | 0.22 | 49.3 / 45.8 | 30.5 | yes (cap) / no |
+| 60 rows of 63 cells | 15 K / 15 K | 0.06 / 0.23 | 0.02 | 0.07 / 0.20 | 0.03 | yes / yes |
+| **S-1: one 30 KB cell, row of 7000 `\| a ` cells** | 30 K / 58 K | **0.20 / 0.50** | 0.11 | 6.2 / 11.2 | 5.3 | yes / yes |
+| S-1, 2000 cells | 30 K / 38 K | 0.09 / 0.23 | 0.03 | 0.43 / 0.85 | 0.42 | yes / yes |
+| S-1, tab cells, 2000 / 7000 | 30 K / 34-44 K | 0.16 / 0.22 | 0.04 / 0.08 | 0.47 / 4.96 | 0.38 / 5.3 | yes / yes |
+| S-1, invented £9.99m claim | 30 K / 58 K | 0.13 | 0.07 | 5.5 | 5.0 | yes / yes |
+| S-1, £9.99m in quote and passage cell | 30 K / 58 K | 0.15 | 0.08 | 4.9 | 5.2 | yes / yes |
+| mixed tab/pipe cells, 7000 | 30 K / 54 K | 0.14 / 0.37 | 0.09 | 4.95 / 9.9 | 4.5 | yes / yes |
+| 63 pipe cells then 7000 tab cells | 30 K / 44 K | 0.19 / 0.27 | 0.10 | 4.9 / 11.5 | 4.9 | yes / yes |
+| wide row at cap (64 cells) + 30 KB cell | 30 K / 30 K | 0.06 / 0.13 | 0.01 | 0.07 / 0.18 | 0.01 | yes / yes |
+| 64 cells of about 520 chars, whole-row quote | 33 K / 33 K | - / 0.21 | 0.02 | 0.06 / 0.19 | 0.02 | yes / yes |
+| 100 rows of 64 cells + 30 KB cell | 30 K / 55 K | - / 0.40 | 0.05 | 0.12 / 0.26 | 0.05 | yes / yes |
+| 500 rows of 64 cells | 30 K / 159 K | 0.33 / 1.04 | 0.18 | 0.35 / 0.86 | 0.17 | yes / yes |
+| 2000 rows of 64 cells | 30 K / 546 K | 1.39 / 2.83 | 1.00 | - | - | yes / - |
+| quote of 2 x 7000 empty tab cells | 42 K / 42 K | 0.09 | 0.01 | 0.11 | 0.01 | yes / yes |
+| honest table claim | small | 0.00 | 0.00 | 0.00 | 0.00 | no / no |
+
+New probes aimed at the bounded loop (honest claim, so every rule runs; all export on both branch and main):
+
+| case | quote / passage | branch apply_rules | branch qcr | main apply_rules | main qcr |
+|---|---|---|---|---|---|
+| 1000 cells of 470 chars (fills the 64-cell window to the quote length) + 30 KB cell | 30 K / 502 K | 1.15 | 0.12 | 1.62 | 0.16 |
+| 4000 cells of 470 chars + 30 KB cell | 30 K / 1.9 MB | 4.23 | 0.35 | 4.49 | 0.38 |
+| 1000 cells of 200 chars + 30 KB cell | 30 K / 232 K | 0.57 | 0.05 | 0.69 | 0.09 |
+| 20000 cells of 30 chars + 30 KB cell | 30 K / 670 K | 2.04 | 0.48 | **17.3** | 7.7 |
+| 2-cell quote at cell 5001 of 10002 | small / 40 K | 0.21 | 0.04 | 0.15 | 0.03 |
+
+S-1 stays closed. Every S-1 row costs 0.03 to 0.11 s in `quote_cell_row` (main: 4 to 5.5 s), and the bounded loop is linear in passage size
+(about 0.2 to 0.7 ms per KB in `quote_cell_row`). The multi-second totals appear only on passages of 0.5 to 2 MB, far above any real chunk,
+and come from the other rules. Main is as slow or slower on those, so this is a follow-up, not a finding.
+
+### (3) No new exports compared with main
+Across all 58 probe rows (S-2 table, both S-1 claim sets, new loop probes), there is no case where the branch exports and main blocks. The
+only verdict changes go the safe way: the branch blocks the three 2 x 7000 quotes with "too wide to check" where main exports them after
+21 to 49 s (fail closed, the intended T-334 behaviour).
+
+### Summary
+PASS. S-2 is closed: the 66-cell Expired/Pending rows (pipe, tab, outer pipe) and the variants (negating cell at cell 66, 100 or 151, label after the
+negation, 2-cell quotes) all block in 0.001 to 0.008 s, matching main. Prev 8e341f9d exported 11 of them. S-1 stays closed: 0.20 s against
+main's 6.2 s on the 7000-cell row. Nothing exports that main blocks. No live exposure; nothing urgent.
