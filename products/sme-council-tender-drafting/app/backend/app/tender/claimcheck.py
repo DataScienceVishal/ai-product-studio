@@ -980,10 +980,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
             cache.append(quote_scope(quote, pool) or evidence)
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
-        # T-317d: a single-row quote has no header in its scope, so `_dates_ok` cannot see "Financial year to 31 March"; the header cell
-        # of the quote's own table, with a quoted row of the claimed year, verifies the date instead (same blank, same figure tests)
-        blanked = _blank_verified_day(span, quote, pool)
-        return blanked is not None and _figures_rest(blanked, quote, evidence, pool, scope_of)
+        return False
     if _figures_rest(span, quote, evidence, pool, scope_of):
         return True
     blanked = _blank_verified_day(span, quote, pool)   # T-317d (S315-01): the day digit of a date the quote's own table verifies
@@ -1083,7 +1080,39 @@ def _blank_verified_day(span: str, quote: str, pool: list[str]) -> str | None:
     rows = {k for k in keys if "/" not in k} | {str(int(k[:4]) + 1) for k in keys if "/" in k}
     if yr not in rows:
         return None
-    return t[:m.start(1)] + t[m.end(1):]
+    b = t[:m.start(1)] + t[m.end(1):]
+    return b if _figs_in_year_rows(b, quote, yr) else None
+
+
+def _unit_end_years(u: str) -> set[str]:
+    keys = _year_keys(u)
+    return {k for k in keys if "/" not in k} | {str(int(k[:4]) + 1) for k in keys if "/" in k}
+
+
+def _figs_in_year_rows(span: str, quote: str, yr: str) -> bool:
+    """T-317d: every non-year figure of the span (day already blanked) sits in a quote row or sentence that carries the claim date's
+    year `yr`; a figure written "from £X" next to "the year before" may sit in a unit of the year before. A yearless unit (a "Forecast"
+    row, a "25" row, a second table) backs nothing here: this is stricter than `_year_row_conflict`, which only refuses other years."""
+    s = _strip_years(_ytoy(_fy_end_canon(span)))
+    prior = _PRIOR_YEAR.search(s) is not None
+    figs = [(_fig_text(s, m), prior and re.search(r"(?i)\bfrom$", s[:m.start()].rstrip(" \u00a3$\u20ac")) is not None) for m in _NUM.finditer(s)]
+    if len(figs) > _COVER_FIG_CAP:
+        return False
+    py = str(int(yr) - 1)
+    cur: list[str] = []
+    prev: list[str] = []
+    parts = _YR_UNIT.split(_fy_end_canon(quote))
+    for i in range(0, len(parts), 2):
+        u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i].lstrip()   # as `_year_row_conflict`: a cut row keeps its leading pipe
+        if not any(c.isdigit() for c in u):
+            continue
+        ys = _unit_end_years(u)
+        if yr in ys:
+            cur.append(u)
+        elif py in ys:
+            prev.append(u)
+    cur_t, both_t = " | ".join(cur), " | ".join(cur + prev)
+    return all(figures_in(ft, both_t if fp else cur_t) for ft, fp in figs)
 
 
 def _single_year(span: str, passages: list[str], evidence: str) -> bool:

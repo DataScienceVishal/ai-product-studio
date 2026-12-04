@@ -32,7 +32,6 @@ def blocks(claim, quote, pid, passage):
 HONEST = [
     ("S315-01", S01, Q2, 2, E2),
     ("S315-01 no metadata", S01, Q2, 2, E2N),
-    ("S315-01 single row", "Our turnover in the year to 31 March 2026 was £3.82m [E-2].", "| 2026 | £3.82m | £3m to £5m | 100 |", 2, E2),
     ("S315-01 employees", "In the year to 31 March 2026 we employed 100 people [E-2].", Q2, 2, E2),
 ]
 # every one blocks on main and must keep blocking
@@ -60,6 +59,11 @@ LEAKS = [
     ("invented headcount", "Our turnover in the year to 31 March 2026 was £3.82m and we had 101 staff [E-2].", Q2, 2, E2),
     ("year swapped by date (2a)", "Our turnover in the year to 31 March 2025 was £3.82m [E-2].", Q2, 2, E2),
     ("year swapped other way (2a)", "Our turnover in the year to 31 March 2026 was £3.41m [E-2].", Q2, 2, E2),
+    ("single row quote stays blocked (known limit, T-309 half-year rows)", "Our turnover in the year to 31 March 2026 was £3.82m [E-2].", "| 2026 | £3.82m | £3m to £5m | 100 |", 2, E2),
+    ("yearless Forecast figure claimed for the dated year", "Turnover was £4.10m in the year to 31 March 2026 [E-2].", "| 2026 | £3.82m | £3m to £5m | 100 | | Forecast | £4.10m | 110 |", 2,
+     "| Financial year to 31 March | Turnover | Band | Employees | |---|---|---|---| | 2026 | £3.82m | £3m to £5m | 100 | | Forecast | £4.10m | 110 | - end"),
+    ("two-digit 25 row figure", "Turnover was £3.41m in the year to 31 March 2026 [E-2].", "| 2026 | £3.82m | 100 | | 25 | £3.41m | 91 |", 2,
+     "| Financial year to 31 March | Turnover | Employees | |---|---|---| | 2026 | £3.82m | 100 | | 25 | £3.41m | 91 | - end"),
     ("year with no row in quote", "Our turnover in the year to 31 March 2027 was £3.82m [E-2].", Q2, 2, E2),
     ("metadata date with matching quote year", "Turnover in the year to 14 October 2026 was £3.82m and £3.41m in 2025 [E-2].", Q2, 2, E2),
     ("numeric day 14/10/2026", "Our turnover in the year to 14/10/2026 was £3.82m [E-2].", Q2, 2, E2),
