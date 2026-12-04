@@ -3400,3 +3400,8 @@
 {"charged_worst": false, "failed": false, "hold_id": "f31edbb7b5d04551a0743febd93d643d", "input_tokens": 3379, "kind": "settle", "label": "draft:DS18:p1", "model": "gpt-5-mini", "output_tokens": 624, "phase": "T9", "task": "draft", "unpriced": false, "usd": 0.002093}
 {"hold_id": "34a01e1c954b4c7094e77a7a40b48474", "kind": "hold", "label": "draft:DS18:p1", "model": "gpt-5-mini", "phase": "T9", "task": "draft", "worst_usd": 0.005266}
 {"charged_worst": false, "failed": false, "hold_id": "34a01e1c954b4c7094e77a7a40b48474", "input_tokens": 375, "kind": "settle", "label": "draft:DS18:p1", "model": "gpt-5-mini", "output_tokens": 728, "phase": "T9", "task": "draft", "unpriced": false, "usd": 0.00155}
+{"hold_id": "1b52e179a59e4487bed37aff0363bda5", "kind": "hold", "label": "draft:DS19:p0", "model": "gpt-5-mini", "phase": "T9", "task": "draft", "worst_usd": 0.01788225}
+{"charged_worst": false, "failed": false, "hold_id": "1b52e179a59e4487bed37aff0363bda5", "input_tokens": 2835, "kind": "settle", "label": "draft:DS19:p0", "model": "gpt-5-mini", "output_tokens": 520, "phase": "T9", "task": "draft", "unpriced": false, "usd": 0.001749}
+{"hold_id": "6585333e4ded4c71a20997055743175e", "kind": "hold", "label": "draft:DS20:p0", "model": "gpt-5-mini", "phase": "T9", "task": "draft", "worst_usd": 0.0181095}
+{"charged_worst": false, "failed": false, "hold_id": "6585333e4ded4c71a20997055743175e", "input_tokens": 3060, "kind": "settle", "label": "draft:DS20:p0", "model": "gpt-5-mini", "output_tokens": 398, "phase": "T9", "task": "draft", "unpriced": false, "usd": 0.001561}
+{"hold_id": "84ef0a6ea2ed4282a2b8daa5ee071b6e", "kind": "hold", "label": "draft:DS21:p0", "model": "gpt-5-mini", "phase": "T9", "task": "draft", "worst_usd": 0.018028}
