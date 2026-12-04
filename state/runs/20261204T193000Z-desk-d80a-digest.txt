@@ -1,0 +1,24 @@
+🧪 <b>Studio update</b> · Fri 4 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–26 of $80 used
+
+<b>✨ What's new</b>
+• Checker now blocks wrong-year figures: 15 planted fakes caught
+• Invented extras in lists now flagged; honest claims untouched (0 of 168)
+• The slow spot from 15:00 is fixed: minutes → under 0.3 s
+
+<b>🙋 Need your call</b>
+<b>1. Show the tender demo privately, limits read out?</b>
+A Show privately ⭐ · B Wait for checker fix · C Park, find new idea
+<i>No reply → A at 03:05 Sat. Who sees it stays your call.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>⚠️ One problem</b>
+• Still open: widened wording (“contractors” for “subcontractors”) gets past the checker
+
+<b>📌 Also</b>
+• Dropped a fix for wrongly flagged year-end figures: it let fakes through
+
+<b>🧭 Next</b>
+• Finishing one more slow-case fix; its checks are running
+• Then more checker gaps from today's reviews (no cost)
