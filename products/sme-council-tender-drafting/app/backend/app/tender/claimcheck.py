@@ -2152,10 +2152,16 @@ _COMPOUND_FREE_MODIFIER = frozenset("short low high long full part fast quick ro
 # T-330: a leading subordinator after `for` is no purpose noun ("for if staff are absent", "for whenever ..."); the words after it are tested
 _FOR_SUBORD = frozenset("when whenever if where once after before until while unless".split())
 # T-330: `for X, Y and Z` / `for X, Y or Z`: the items after the first (each up to 2 words, so a short verb clause after "and" is mostly not mistaken for an item), to the end of the sentence
-_FOR_LIST = re.compile(r"(?i)(?P<r>(?:\s*,\s*[a-z][\w-]*(?:\s+[a-z][\w-]*){0,1}){0,8}\s*,?\s*\b(?:and|or)\s+[a-z][\w-]*(?:\s+[a-z][\w-]*){0,1})\s*(?=[.;:!?]|$|\[)")
+# T-331: items of up to 3 words; the list ends at sentence punctuation, `[`, end of text, or a comma before a subordinator / `as` / `which` ("..., reuse and repair, as set out in our policy")
+_FOR_LIST = re.compile(r"(?i)(?P<r>(?:\s*,\s*[a-z][\w-]*(?:\s+[a-z][\w-]*){0,2}){0,8}\s*,?\s*\b(?:and|or)\s+[a-z][\w-]*(?:\s+[a-z][\w-]*){0,2})\s*"
+                       r"(?=[.;:!?]|$|\[|,\s*(?:as|which|who|whose|so|but|while|whilst|because|since|where|when|whenever|if|unless|although|though|once|that|such|including|e\.g|i\.e)\b)")
 # T-330 review C2: a generic activity noun ending a list item ("right-to-work checks") adds no purpose when the words before it are backed
 _FOR_GENERIC = frozenset("checks administration management support duties tasks work processing reporting".split())
 _FOR_LIST_SPLIT = re.compile(r"(?i)\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+")
+# T-331: a finite verb after the first word of a list item marks a clause ("and staff are trained"); a subject pronoun opens one ("or we hire locally")
+_FOR_FINITE = frozenset("is are was were be been being will shall would can could may might must has have had do does did".split())
+_FOR_PRON = frozenset("we they he she i it you there".split())
+_LY_NOUNS = frozenset("supply family assembly rally anomaly reply monopoly ally bully jelly belly folly".split())
 _FOR_DET = frozenset("the a an each every all any our your their its this that these those which whom who us you them it both".split())
 
 
@@ -2183,6 +2189,28 @@ def _unbacked_stems(text: str, have: set[str]) -> bool:
     return False
 
 
+def _list_item(iw: list[str]) -> list[str]:
+    """T-330/T-331: the words of a list item that are tested, or [] when the item is a clause rather than a noun phrase."""
+    # an item that opens with a determiner or subject pronoun is a new clause, not a list item
+    if not iw or iw[0] in _FOR_DET or iw[0] in _FOR_PRON or iw[0] in _FOR_CUT:
+        return []
+    cut = next((j for j, w in enumerate(iw) if w in _FOR_CUT), None)
+    if cut is not None:
+        if iw[cut] in _FOR_FINITE:
+            return []   # "staff are trained": a clause
+        iw = iw[:cut]   # "repair as needed": the purpose noun before the subordinator is tested
+    if len(iw) > 1 and iw[-1].endswith("ly") and len(iw[-1]) > 4 and iw[-1] not in _LY_NOUNS:
+        if len(iw) >= 3:
+            return []   # "crews collect weekly": a short verb clause with a trailing adverb
+        iw = iw[:-1]   # "reporting weekly": only the adverb goes
+    if len(iw) > 1 and iw[-1] in _FOR_GENERIC:
+        # a generic activity noun adds no purpose, but only when a backed non-scope word remains before it:
+        # "right-to-work checks" passes, "site management" / "staff support" keep the noun and are tested
+        if any(w not in _FOR_SCOPE and w not in _FOR_TIME and w not in _FOR_QUANT for w in iw[:-1]):
+            iw = iw[:-1]
+    return iw
+
+
 def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
     """Purpose phrases of the span the cited passages do not back: (a) a clause-final `for <1-7 words>` (or `for the purpose(s) of <tail>`; cut at the first verb or
     subordinator after the first word) with a stem in no cited passage, (b) a `to <review-like verb> ...` clause with a stem outside `scope` (the quote's own row or sentence; the whole
@@ -2196,18 +2224,16 @@ def purpose_phrase_missing(span: str, evidence: str, scope: str) -> list[str]:
     for m in _FOR_TAIL.finditer(text):
         if m.start() < last_end:
             continue
-        items = [m.group("c").lower().split()]
+        first, *more = _FOR_LIST_SPLIT.split(m.group("c"))
+        items = [first.lower().split()]
         lm = _FOR_LIST.match(text, m.end())
-        if lm:
-            last_end = lm.end()
         if lm:   # T-330: `for resale, reuse and repair`: every list item is tested, not only the first
-            for it in _FOR_LIST_SPLIT.split(lm.group("r").strip(" ,")):
-                iw = it.lower().split()
-                # an item that opens with a determiner or holds a verb/subordinator is a new clause, not a list item
-                if iw and iw[0] not in _FOR_DET and not any(w in _FOR_CUT for w in iw):
-                    if len(iw) > 1 and iw[-1] in _FOR_GENERIC:
-                        iw = iw[:-1]
-                    items.append(iw)
+            last_end = lm.end()
+            more += _FOR_LIST_SPLIT.split(lm.group("r").strip(" ,"))
+        for it in more:   # T-331: items after an `and`/`or` inside the tail itself ("for resale and crews collect weekly") get the same item filter
+            iw = _list_item(it.lower().split())
+            if iw:
+                items.append(iw)
         bad = False
         for words in items:
             for i, w in enumerate(words):
