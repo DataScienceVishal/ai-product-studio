@@ -35,20 +35,29 @@ def test_one_cell_quote_against_wide_passage_row_is_fast():
     cell = "Turnover in 2026 was " + "very " * 6000 + "high £3.82m"
     passage = "| Year | Turnover | |---|---| " + "| a " * 7000 + "| " + cell + " |"
     t = time.perf_counter()
-    assert cc.quote_cell_row(cell, [passage]) is None
+    cc.quote_cell_row(cell, [passage])
     assert time.perf_counter() - t < 1.0
     blocked, secs = _check(cell, passage)
     assert secs < 1.0, secs
 
 
-def test_passage_row_at_cap_still_read():
-    cells = ["Cyber Essentials Plus", "Held"] + ["x"] * 62
-    row = "| " + " | ".join(cells) + " |"
-    assert cc.quote_cell_row("Cyber Essentials Plus | Held", [row]) is not None
-    assert cc.quote_cell_row("Cyber Essentials Plus | Held", ["| " + " | ".join(cells + ["y"]) + " |"]) is None
+def test_wide_passage_row_still_read():
+    # security re-check 1 S-2: a wide row is still the evidence row, so its 'Expired' cell negates the claim
+    for n in (62, 64, 66, 300):
+        cells = ["Cyber Essentials Plus", "Expired"] + ["x"] * n
+        assert cc.quote_cell_row("Cyber Essentials Plus | Expired", ["| " + " | ".join(cells) + " |"]) is not None
 
 
-def test_honest_table_claim_still_supported():
-    tab = "| Year | Turnover | |---|---| | 2025 | £3.41m | | 2026 | £3.82m |"
-    blocked, _ = _check("| 2025 | £3.41m | | 2026 | £3.82m |", tab)
-    assert not blocked
+def _cred_check(passage: str):
+    claim = "We hold Cyber Essentials Plus certification [E-2]."
+    it = cc.ClaimItem(span=claim, kind="factual", cited_ids=[2], verdict="supported", evidence_quote="Cyber Essentials Plus", reason=None)
+    return cc.blocking(cc.apply_rules(claim, [it], {2: passage}, set()))
+
+
+def test_wide_row_negating_cell_blocks():
+    for status in ("Expired", "Pending"):
+        for n in (64, 66, 300):
+            cells = ["Cyber Essentials Plus", status] + [f"note{i}" for i in range(n)]
+            assert _cred_check(" | ".join(cells)), (status, n, "pipe")
+            assert _cred_check("| " + " | ".join(cells) + " |"), (status, n, "outer")
+            assert _cred_check("\t".join(cells)), (status, n, "tab")

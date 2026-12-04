@@ -20,7 +20,11 @@ A cited quote with two table rows of 7000 cells each took 32 s (109 s under cPro
 - The quadratic loop inside `quote_cell_row` itself is unchanged (it is only reachable with a quote of at most 64 cells per row now, or via other callers with passage rows).
 
 ## Fix round 1 (run 6a72, after security S-1 and reviewer S2)
-- `quote_cell_row` skips passage rows with more than `_QUOTE_ROW_CELL_CAP` (64) non-empty cells, so a one-cell 30 KB quote against a 7000-cell passage row no longer runs the quadratic run loop (17.2 s -> under 1 s in `apply_rules`; test `test_one_cell_quote_against_wide_passage_row_is_fast`).
+- (superseded by fix round 2) `quote_cell_row` skipped passage rows over the cap; security re-check 1 S-2 showed that lets an Expired credential claim export, so round 2 bounds the run loop instead.
 - `quote_row_too_wide` now counts non-empty cells (`_row_cell_count`), the same way `quote_cell_row` reads them, so "more than 64 non-empty cells" in the block message is literally true for outer-pipe, inner-pipe and tab rows. Boundary pinned at 64/65 for all three styles.
 - `test_passage_row_at_cap_still_read`: a 64-cell passage row is still read; 65 is skipped.
 - Behaviour change: a wide passage row (>64 cells) is no longer the evidence row for a cell quote; the quote itself is then the evidence (stricter, never looser for the length test).
+
+## Fix round 2 (run 6a72, after security re-check 1 S-2)
+- Wide passage rows are read again; the inner run loop in `quote_cell_row` spans at most `_QUOTE_ROW_CELL_CAP` cells from each start, so the loop is O(cells x 64), not quadratic. A wide credential row's 'Expired'/'Pending' cell still negates the claim.
+- Tests: `test_wide_row_negating_cell_blocks` (Expired/Pending x 64/66/300 extra cells x pipe/outer-pipe/tab must block), `test_wide_passage_row_still_read`.

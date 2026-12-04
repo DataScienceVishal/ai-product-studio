@@ -579,13 +579,13 @@ def quote_cell_row(quote: str, passages: list[str]) -> str | None:
     for p in passages:
         for row in _ROW_SPLIT.split(p):
             cells = [c for c in re.split(r"[|\t]", row) if c.strip()]
-            if len(cells) < 2 or len(cells) > _QUOTE_ROW_CELL_CAP:   # T-334: a row this wide is no real table row; the run loop below is quadratic in it
+            if len(cells) < 2:
                 continue
             texts = [_text(match_tokens(c)) for c in cells]
             hit = False
             for i in range(len(cells)):   # one cell, or a run of adjacent cells (a row label and the next cell), T-257
                 joined = ""
-                for j in range(i, len(cells)):
+                for j in range(i, min(len(cells), i + _QUOTE_ROW_CELL_CAP)):   # T-334: a run spans at most the cap, so wide rows stay linear and are still read
                     joined = f"{joined} {texts[j]}".strip()
                     # the run must carry a label: it starts the row, or one of its cells is a content label of two or more
                     # words on its own (the one-word-value-cell rule, applied per cell: "Held | Yes" is no label, review C2)
