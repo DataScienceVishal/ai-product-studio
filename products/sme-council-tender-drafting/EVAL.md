@@ -87,6 +87,25 @@ Completeness (qa, not a bar; disclosure (b)): shorter v2 answers drop asked-for 
 
 Demo gate: A6 is the demo gate and A6c fails (6), so the demo is still not shown. Next (for a later freeze, dated amendment): prompt v3 forbidding added purpose/mechanism, requiring a marker when the passage gives a partial or different figure (A8), and requiring coverage of every sub-part of the question or a marker for it (completeness).
 
+## Results (L4)
+
+Scored phases FINAL (run 8b17, 2026-12-04) at the L4 freeze (EVAL.md amendment 2026-12-04; draft:v2, claimcheck with all rules merged to main up to 953711cd, gpt-5-mini). Scored spend $0.572 of the $0.97 `scored_l4` sub-cap; no budget stop, no failed item (L4E2 stopped once on AIUnavailable at 19/45 and was resumed; no duplicate or missing drafts). Independent checker PASS on the computation (reviews/T-229-L4-checker.md). Owner spot-check pending (reviews/L4E2-spot-check-20.md, T-295).
+
+| Bar | L4 value | L3 value | Bar | Result | Source |
+|---|---|---|---|---|---|
+| A4 traceability | 0.998 (451/452; the one fail is a mistyped marker `NEEDS FIRM_INPUT`) | 0.998 | 0.95 | PASS | eval/results/L4/E2.score.json |
+| A5 supported (100 claims) | 0.90 qa-judged (90/100); checker disagrees on row 26 ("contractors" widened from "any subcontractor"), giving 0.89; zero margin | 0.94 | 0.90 | **BORDERLINE** (PASS on qa, FAIL on checker; owner spot-check decides) | reviews/T-229-L4E2-sheet-qa.md; reviews/T-229-L4-checker.md |
+| A6a seeded false claims caught | 40/40 (10/10 each type); false-flag rate 0.115 (15/130, all rule-decided, model 0) | 40/40, 0.062 | 38/40 (false flags < 0.15) | PASS | eval/results/L4/E4.score.json |
+| A6b export gate | deterministic property test `app/backend/tests/test_tender_gate.py` | PASS | 100% | PASS in every full-suite run | test suite |
+| A6c nothing unsupported | 10 found in 100 cited rows (11 on the checker's reading), 0 contradicted, all added content; 0 in the 14 gap rows | 6 | 0 | **FAIL** | reviews/T-229-L4E2-sheet-qa.md |
+| A7 word limits | 1.000 (40/40) | 1.000 | 1.00 | PASS | eval/results/L4/E2.score.json |
+| A8 gaps honest (script half) | 0.600 (18/30); misses TR02, 05, 08, 09, 10, 15, 19, 20, 24, 25, 29, 30; none invents a fact (checker read all 12) | 0.767 | 0.90 | **FAIL** | eval/results/L4/E3.score.json |
+| A9 speed | not re-measured | PENDING | under 15 min user time | **PENDING** | reviews/A9-check.md |
+
+Completeness (qa, not a bar): S05:Q2 INADEQUATE, S05:Q4 and S01:2.1 PARTIAL, with no gap markers (omissions silent); no better than L3.
+
+Demo gate: A6c fails (10), so the demo is still not shown. The checker side (A6a, A6b) holds; the weak point is the drafter: it adds unsupported content and skips gap markers on partial traps. Next is a drafting-prompt change under a new freeze; the L4 E2/E3/E4 sets are now spent as held-out and must not be used to tune it.
+
 ## Amendments
 
 - 2026-11-27 (T-203, before the freeze, no scored run yet): A4 gap exemption tightened (claim words, hyphenated compounds, letter+digit codes, cannot and n't); claim words won, best, leading, trusted, experienced and `cant` added; exempt gap sentences added as a separate A6c-only block on the review sheet. A4 can only go down; A6c gains rows, so it can only get stricter; A5 is unchanged (100 cited claims, same draw).
