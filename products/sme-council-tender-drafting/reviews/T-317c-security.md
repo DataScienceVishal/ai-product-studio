@@ -61,3 +61,24 @@ Every flip is main=export -> branch=block; no case flipped the other way. Honest
   tests). Follow-up, not a regression.
 - N2. `FY25` / `FY 2025` single-year spellings and "calendar year 2025" are not read as a claim year. Follow-up.
 - N3. `_fy_row_conflict` (main) has the same per-figure `figures_in` loop over units with no `_COVER_FIG_CAP`; fix both together.
+
+## Re-check 1 (head 2e4bea9d): PASS
+
+The rewrite tokenises each unit once, skips units with no digits, and narrows the candidate units by a digit index. Units with no tokens
+or no digits could never hold a claim figure (every claim figure is a `_NUM` match), so skipping them does not change any result. The
+probe was rerun on main and on the branch, with new shapes in its "re-check 1" section. Branch tests: 47 passed.
+
+| Shape (30 KB, quote = passage) | rule (branch) | one-claim route branch | main |
+|---|---|---|---|
+| 15,000 one-digit `\n` units (B1) | 0.16 s (was 1.67 to 1.87) | 0.24 s | 0.10 s |
+| 15,000 one-digit `;` units | 0.12 s (was 1.71 to 1.91) | 0.23 s | 0.08 s |
+| 10,000 `| |` cells | 0.11 s | 0.14 s | 0.07 s |
+| 15,000 units all holding "5", claim with 20 x "5 vans" (worst case for the index) | 0.31 s | 0.41 s | 0.09 s |
+| 3,000 `;` units sharing "5 / 5% / £5" | 0.08 s | 0.54 s | 0.42 s |
+| 3,000 units with 200 distinct years | 0.12 s | 0.13 s | 0.07 s |
+| first-section grid of 32 shapes, worst | 0.06 s | 0.04 s | 0.03 s |
+
+- Fuzz: 0 raises in 3,000 cases.
+- The Unicode and spelling bypass grid is identical to the first review: all seven main-to-branch flips still block, nothing flipped
+  toward export, and the honest claims still export.
+- B1 is closed. N1 to N3 remain follow-ups (not regressions).

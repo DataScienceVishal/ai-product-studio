@@ -128,3 +128,16 @@ for k, q in {"nl_1ch": "2025\n2026\n" + "\n".join(str(i % 10) for i in range(150
     r1, t1 = timed(cc._year_row_conflict, WSPAN, q) if HAS else ("n/a", 0.0)
     r2, t2 = timed(lambda: cc.apply_rules(WSPAN, [item(WSPAN, q)], {1: q}, set()))
     print(f"{k:10s} rule={t1:6.3f} ({r1}) route_one_claim={t2:6.3f}")
+
+print("\n== re-check 1 shapes (against the indexed rewrite) ==")
+SAME = "In 2025 we had " + ", ".join(["5 vans"] * 20) + " and 5% [E-1]."
+for k, q in {"shared_digit_units": "2025\n2026\n" + "\n".join("5" for _ in range(15000)),
+             "shared_digit_wide": "2025; 2026; " + ";".join(f"5 {i} 5% £5" for i in range(3000)),
+             "distinct_years_units": "\n".join(f"{1900 + i % 200} 5 {i}" for i in range(3000)),
+             "years_only_units": "\n".join(f"{1900 + i % 200}" for i in range(6000)),
+             "semi_space_years": "; ".join(f"{2000 + i % 50} £{i}.5m" for i in range(2500))}.items():
+    q = q[:N]
+    for sn_, sp in (("same5", SAME), ("w24", WSPAN)):
+        r1, t1 = timed(cc._year_row_conflict, sp, q) if HAS else ("n/a", 0.0)
+        r2, t2 = timed(lambda: cc.apply_rules(sp, [item(sp, q)], {1: q}, set()))
+        print(f"{k:22s} {sn_:6s} rule={t1:6.3f} ({r1}) route_one_claim={t2:6.3f}")
