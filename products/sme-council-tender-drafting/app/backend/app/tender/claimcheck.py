@@ -980,7 +980,10 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
             cache.append(quote_scope(quote, pool) or evidence)
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
-        return False
+        # T-317d: a single-row quote has no header in its scope, so `_dates_ok` cannot see "Financial year to 31 March"; the header cell
+        # of the quote's own table, with a quoted row of the claimed year, verifies the date instead (same blank, same figure tests)
+        blanked = _blank_verified_day(span, quote, pool)
+        return blanked is not None and _figures_rest(blanked, quote, evidence, pool, scope_of)
     if _figures_rest(span, quote, evidence, pool, scope_of):
         return True
     blanked = _blank_verified_day(span, quote, pool)   # T-317d (S315-01): the day digit of a date the quote's own table verifies
@@ -1043,13 +1046,15 @@ def _header_fy_ends(quote: str, pool: list[str]) -> set[tuple[str, str]]:
         return set()
     out: set[tuple[str, str]] = set()
     for p in pool:
+        p = _trim_trailing_block(p)   # the list item or paragraph glued to the last row is not a row
         seps = list(itertools.islice(_MD_SEP.finditer(p), _SEP_CAP))
         for i, sep in enumerate(seps):
             cells = p[max(0, sep.start() - 400):sep.start()].split("|")[-_HEADER_CELLS:]
             hits = [m for m in (_FY_HEADER_CELL.fullmatch(re.sub(r"[*_`]", "", c)) for c in cells) if m]
             if not hits:
                 continue
-            body = _text(match_tokens(p[sep.end():seps[i + 1].start() if i + 1 < len(seps) else len(p)]))
+            rows = [u for u in _ROW_SPLIT.split(p[sep.end():seps[i + 1].start() if i + 1 < len(seps) else len(p)]) if u.count("|") >= 2]
+            body = _text(match_tokens(" | ".join(rows)))   # table rows only: a bullet or sentence after the table is not in it
             if all(f in body for f in frags):
                 out |= {(m.group(1).lstrip("0"), m.group(2)[:3].casefold()) for m in hits}
     return out
@@ -2820,6 +2825,17 @@ def _year_keys(text: str) -> set[str]:
     return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))))}
 
 
+_PRIOR_YEAR = re.compile(r"(?i)\b(?:the\s+)?(?:year\s+before|(?:previous|prior|preceding|last)\s+year)\b")
+
+
+def _prev_year_key(k: str) -> str:
+    """The key of the year before `k` ("2026" -> "2025", "2025/26" -> "2024/25")."""
+    if "/" in k:
+        a = int(k[:4]) - 1
+        return f"{a}/{(a + 1) % 100:02d}"
+    return str(int(k) - 1)
+
+
 def _year_row_conflict(span: str, quote: str) -> bool:
     """T-317c (T-293 review M1, S315-01 note): the claim names a year or FY and the quote holds two or more distinct ones (as table rows or
     sentences). A non-year claim figure that the quote holds only in units of OTHER years, never in a unit of a claim year or a yearless
@@ -2829,7 +2845,9 @@ def _year_row_conflict(span: str, quote: str) -> bool:
     if not sk or len(_year_keys(quote)) < 2:
         return False
     s = _DATE.sub(" ", _strip_years(_ytoy(_fy_end_canon(strip_marks(span)))))   # a verified date's day digits are `_dates_ok`'s business
-    figs = [_fig_text(s, m) for m in _NUM.finditer(s)]
+    prior = _PRIOR_YEAR.search(s) is not None   # T-317d: "up from £3.41m the year before": that figure may sit in the previous year's row
+    sk_prior = {_prev_year_key(k) for k in sk}
+    figs = [(_fig_text(s, m), prior and re.search(r"(?i)\bfrom$", s[:m.start()].rstrip(" \u00a3$\u20ac")) is not None) for m in _NUM.finditer(s)]
     if not figs:
         return False
     parts = _YR_UNIT.split(_fy_end_canon(quote))   # [unit, separator, unit, ...]; a row cut at "| |" lost its leading pipe, which marks a cell-start year
@@ -2844,13 +2862,14 @@ def _year_row_conflict(span: str, quote: str) -> bool:
             units.append((_year_keys(u), qn, qc))
             for d in {t[1] for t in qn}:
                 index.setdefault(d, []).append(len(units) - 1)
-    for ft in figs[:_COVER_FIG_CAP]:
+    for ft, from_prior in figs[:_COVER_FIG_CAP]:
         sn, sc = fact_tokens(ft)
         cand = index.get(min(t[1] for t in sn), []) if sn else range(len(units))   # any one figure's digits narrow the candidates
         held = [units[n][0] for n in cand
                 if all(any(d == qd and (not p or p == qp) and (not pc or pc == qpc) for qp, qd, qpc in units[n][1]) for p, d, pc in sn)
                 and sc <= units[n][2]]
-        if held and all(k and not (k & sk) for k in held):
+        ok_keys = sk | sk_prior if from_prior else sk
+        if held and all(k and not (k & ok_keys) for k in held):
             return True
     return False
 

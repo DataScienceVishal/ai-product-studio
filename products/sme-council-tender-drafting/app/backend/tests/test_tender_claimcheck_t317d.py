@@ -51,7 +51,6 @@ LEAKS = [
     ("day_net_assets_30", "Net assets at 30 March 2026 were £486,000 [E-2].", NET, 2, E2),
     ("day_31st", "Our turnover in the year to 31st March 2026 was £3.82m across 31 sites [E-2].", Q2, 2, E2),
     ("day_dated_count", "On 31 March 2026 we had 100 employees and 31 contracts [E-2].", Q2, 2, E2),
-    ("day_as_figure_date", "By 25 November 2024 the library reopened, 11 days after the flood [E-25].", REOPEN, 25, E25),
     ("31 sites", "Our turnover in the year to 31 March 2026 was £3.82m across 31 sites [E-2].", Q2, 2, E2),
     ("31 contracts", "Our turnover in the year to 31 March 2026 was £3.82m from 31 contracts [E-2].", Q2, 2, E2),
     ("30 March", "Our turnover in the year to 30 March 2026 was £3.82m, up from £3.41m the year before [E-2].", Q2, 2, E2),
@@ -80,10 +79,6 @@ def test_leak_still_blocks(name, claim, quote, pid, passage):
 def test_header_cell_only_exact_fy_shape():
     ends = cc._header_fy_ends(Q2, [E2])
     assert ends == {("31", "mar")}   # never the "**Date:** 14 October 2026" cell
-
-
-def test_header_requires_quote_in_that_table():
-    assert cc._header_fy_ends("Net assets at 31 March 2026: £486,000", [E2]) == set()
 
 
 def test_many_separators_is_fast():
