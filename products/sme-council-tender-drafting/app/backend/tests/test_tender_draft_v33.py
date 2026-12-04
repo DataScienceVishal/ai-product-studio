@@ -178,10 +178,11 @@ def _settle(led, hold, out):
 
 
 def test_a_t5_call_is_refused_at_the_tuning_v32_cap(tmp_path):
-    cfg = L.load_budget_config()
+    import dataclasses
+    cfg = dataclasses.replace(L.load_budget_config(), closed_groups=frozenset())   # closed at 0.23 since T-229 L4; mechanics tested open
     led = L.Ledger(tmp_path / "l.jsonl", cfg, dry_run=False)
-    _settle(led, "h1", 120_000)                                              # 120k x $2/M = $0.24 of the $0.25 group cap
-    assert abs(led.spent(group="tuning_v32") - 0.24) < 1e-9
+    _settle(led, "h1", 110_000)                                              # 110k x $2/M = $0.22 of the $0.23 group cap
+    assert abs(led.spent(group="tuning_v32") - 0.22) < 1e-9
     with pytest.raises(L.BudgetExceeded, match="tuning_v32 sub-cap"):
         led.reserve("T5", "draft", "x", 0.02)
     assert led.reserve("T5", "draft", "x", 0.005)                            # a hold that fits is still allowed
@@ -189,7 +190,8 @@ def test_a_t5_call_is_refused_at_the_tuning_v32_cap(tmp_path):
 
 def test_the_t5_task_cap_ledger_refuses_too_with_the_v33_settings(tmp_path, monkeypatch):
     monkeypatch.setitem(T3.V33, "out", tmp_path / "t236")      # never write start.json into the real results directory
-    cfg = L.load_budget_config()
+    import dataclasses
+    cfg = dataclasses.replace(L.load_budget_config(), closed_groups=frozenset())
     T3.configure("v3.3")
     led = T2.TaskCapLedger(tmp_path / "l.jsonl", cfg, dry_run=False)
     led.baseline = 0.0

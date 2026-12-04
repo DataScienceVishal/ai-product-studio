@@ -85,17 +85,18 @@ def test_l3_phase_is_not_blocked_by_the_closed_l2_scored_group(ctx, cfg, tmp_pat
     assert R.run_phase("L4E4", live)["ran"] == 1
 
 
-def test_scored_l4_preflight_counts_only_the_l3_group(cfg_pre, tmp_path):
+def test_scored_l3_preflight_counts_only_the_l3_group_at_worst_case(cfg_pre, tmp_path):
+    """The L3 preflight is the worst-case one (unchanged by the T-229 L4 reserve decision, which touches scored_l4 only)."""
     ledger = led(tmp_path, cfg_pre)
-    sc3 = [(n, p.worst_usd) for n, p in R.PHASES.items() if p.group == "scored_l4"]
-    L.preflight_scored(ledger, "L4E2", sc3)                         # $1.95 free >= $1.92
+    sc3 = [("L3E2", 1.00), ("L3E3", 0.66), ("L3E4", 0.26)]
+    L.preflight_scored(ledger, "L3E2", sc3)                         # $1.95 free >= $1.92
     ledger.append({"phase": "E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 421_000})   # L2 spend: ignored
-    L.preflight_scored(ledger, "L4E2", sc3)
-    ledger.append({"phase": "L4E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 400_000})  # $0.80
-    L.preflight_scored(ledger, "L4E3", sc3)                         # 1.15 left, E3+E4 worst 0.92
-    ledger.append({"phase": "L4E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 200_000})  # $1.20 total
-    with pytest.raises(L.BudgetExceeded, match="scored_l4"):        # 0.75 left, E3+E4 worst 0.92
-        L.preflight_scored(ledger, "L4E3", sc3)
+    L.preflight_scored(ledger, "L3E2", sc3)
+    ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 400_000})  # $0.80
+    L.preflight_scored(ledger, "L3E3", sc3)                         # 1.15 left, E3+E4 worst 0.92
+    ledger.append({"phase": "L3E2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 200_000})  # $1.20 total
+    with pytest.raises(L.BudgetExceeded, match="scored_l3"):        # 0.75 left, E3+E4 worst 0.92
+        L.preflight_scored(ledger, "L3E3", sc3)
 
 
 def test_preflight_refuses_a_mixed_group_phase_list(cfg, tmp_path):
@@ -125,7 +126,7 @@ def test_l3_worst_cases_fit_their_groups_from_the_real_ledger():
     for g, cap in cfg.group_caps.items():
         assert ledger.spent(g) <= cap + 1e-9, g                                   # no group is over its cap
     assert ledger.spent() <= cfg.total_cap + 1e-9                                 # L3R1/L3R2 and T4 have run; nothing worst-case is pending
-    assert cfg.group_caps["recording_l3"] == 0.21 and cfg.group_caps["scored_l4"] == 0.90 and cfg.group_caps["tuning_v3"] == 0.45 and cfg.group_caps["tuning_v32"] == 0.25
+    assert cfg.group_caps["recording_l3"] == 0.21 and cfg.group_caps["scored_l4"] == 0.97 and cfg.group_caps["tuning_v3"] == 0.44 and cfg.group_caps["tuning_v32"] == 0.23
     assert cfg.group_caps["scored_l3"] == 0.59 and cfg.group_of("T7") == "tuning_v35" and cfg.group_of("T6") == "tuning_v34" and cfg.group_of("T4") == "tuning_v3" and cfg.group_of("T5") == "tuning_v32"
     assert abs(sum(cfg.group_caps.values()) - cfg.total_cap) < 1e-9
 

@@ -52,7 +52,8 @@ def test_check_passage_counts_accepts_k_and_rejects_other():
 
 def test_task_cap_ledger_refuses_hold_over_the_cap(tmp_path):
     from eval.ledger import load_budget_config
-    led = T.TaskCapLedger(tmp_path / "l.jsonl", load_budget_config(), dry_run=False)
+    import dataclasses
+    led = T.TaskCapLedger(tmp_path / "l.jsonl", dataclasses.replace(load_budget_config(), closed_groups=frozenset()), dry_run=False)
     led.baseline = led.spent()
     led.task_cap = 0.01
     with pytest.raises(BudgetExceeded, match="task cap"):

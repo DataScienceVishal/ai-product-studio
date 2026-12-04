@@ -33,7 +33,9 @@ QUESTIONS = """## Q-19 (status: answered A 2026-11-27T19:37:41Z via "1A"; was se
 def cfg(tmp_path):
     q = tmp_path / "QUESTIONS.md"
     q.write_text(QUESTIONS)
-    return L.load_budget_config(L.DEFAULT_CONFIG, q)
+    import dataclasses
+    # closed_groups emptied: these tests exercise hold/settle mechanics on the finished L2/L3 phases (closing is tested in test_tender_l4)
+    return dataclasses.replace(L.load_budget_config(L.DEFAULT_CONFIG, q), closed_groups=frozenset())
 
 
 @pytest.fixture
@@ -52,7 +54,7 @@ def led(tmp_path, cfg, dry=False):
 def test_committed_budget_matches_q19(cfg):
     assert (cfg.approved_by, cfg.model, cfg.total_cap, cfg.headroom) == ("Q-19", "gpt-5-mini", 6.0, 0)
     # L3 re-split (T-229 step 5): L2 groups closed at their spend, the remainder re-split; the sum is the Q-19 total
-    assert cfg.group_caps == {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.59, "scored_l4": 0.90, "recording_l3": 0.21, "tuning_v3": 0.45, "tuning_v32": 0.25, "tuning_v34": 0.15, "tuning_v35": 0.40, "sealed_m3": 0.45}
+    assert cfg.group_caps == {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3": 0.59, "scored_l4": 0.97, "recording_l3": 0.21, "tuning_v3": 0.44, "tuning_v32": 0.23, "tuning_v34": 0.13, "tuning_v35": 0.38, "sealed_m3": 0.45}
     assert round(sum(cfg.group_caps.values()), 9) == 6.0
     assert [cfg.group_of(p) for p in ("T1", "E3", "R2", "L3E3", "L4E3", "L3R2")] == ["tuning", "scored", "recording", "scored_l3", "scored_l4", "recording_l3"]
     assert cfg.scored_preflight_worst == 2.54 and cfg.scored_l3_preflight_worst == 1.92 and cfg.scored_l4_preflight_worst == 1.92
