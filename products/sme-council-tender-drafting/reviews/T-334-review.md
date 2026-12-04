@@ -134,3 +134,68 @@ The same quote with pipes is blocked by the T-334 rule.
 - **R4.** Add one wide-row (65+ cells) case to an attack grid so the differential covers the regime these fixes touch.
 
 Evidence: probe scripts `neg.py` and `edge.py` in the reviewer scratchpad. Their inputs are fully described above.
+
+## Re-check 2 (app head 63548de4, fix round 3)
+
+Reviewer: reviewer agent. Diff read: `git diff 2534767b 63548de4 -- app`. Main = origin/main e336ee86. Its app tree is identical to c64a2282, which I extracted with `git archive`. Commits after 63548de4 (50ecc69b, 9556b844) touch only reviews/T-334-security.md.
+
+### Verdict: PASS
+
+R1 is fixed and fails closed. R2 and R3 are done. Every invented-claim variant I tried blocks on the branch. The grid differential has 0 flips. `-k claimcheck` is green.
+
+### R1: fixed
+
+How the fix works:
+- `_quote_cell_rows` returns `(rows, capped)`. `capped` is set when a run reaches its 64th cell while `frags[0]` still starts with the joined text.
+- `apply_rules` blocks with the T-334 reason when `quote_row_too_wide(quote) or quote_run_capped(quote, cited)`.
+- `quote_cell_row` returns the same values as before, so the length test (line 3757) is not loosened.
+- The cap check comes after the `len(joined) >= len(frags[0])` break. A quote that exactly fills 64 cells is therefore still a hit and is not capped. The probe confirms this: honest 64-cell rows export.
+- `startswith` on token text can over-match where one cell is a prefix of another, for example "note1" and "note10". That only adds blocks.
+
+Probe results, with the claim "We hold Cyber Essentials Plus certification [E-1]." and a row of Cyber Essentials Plus | Expired | noteN... at 63, 64, 65, 72 and 122 non-empty cells. Variants:
+- prose quote against an outer-pipe row
+- prose quote against a tab row
+- prose quote against an inner-pipe row
+- a quote with pipes in some places and spaces in others
+- the row placed after a header row
+- the Expired cell placed last, with the quote starting at a multi-word label in the middle of the row
+
+| Width | Branch (head 63548de4) | Main |
+|---|---|---|
+| 63 and 64 | all 6 variants BLOCK, negating-cell reason | same |
+| 65, 72 and 122 | all 6 variants BLOCK, T-334 "too wide" reason | all BLOCK, negating-cell reason |
+
+**Invented flips: 0.** The R1 cases that exported at 2534767b are now blocked.
+
+### Honest wide-row quotes
+
+| Case | Branch | Main |
+|---|---|---|
+| Quote of 2 cells ("Cyber Essentials Plus \| Held") from a 65/72/122-cell Held row | EXPORT | EXPORT |
+| Short honest prose from a tab-separated passage | EXPORT | EXPORT |
+| Prose quote of a whole 65+ cell Held row | BLOCK | EXPORT |
+| A 64+ word honest prose quote of a tab-separated-word passage | BLOCK | EXPORT |
+
+The two cases that newly block are the intended over-block for 64+ cells. The reason tells the writer to quote fewer cells, so this is fail-closed and the claim can be fixed. A 3000-word tab-separated quote now blocks in 0.05 s; on main it took 1.8 s and exported.
+
+### Differential (head 63548de4 vs main)
+
+| Grid | Rows | Verdict differences |
+|---|---|---|
+| reviews/T-293e-attack.py | 187 | 0 |
+| reviews/T-293d-attack.py + r1..r10 | 894 | 0 |
+| reviews/T-317c-attack.py | 27 W rows | 0. W rows identical; the 6 T timing rows are BLOCK on both trees. |
+
+Invented flips to export: **0**. Honest flips to block: **0**.
+
+### Tests
+
+- `-k claimcheck` on 63548de4: **7128 passed, 46 xfailed, 2208 deselected, 0 failed** (831 s). That is 3 more than re-check 1, from the restored and new T-334 tests.
+- I did not run the full suite. The coordinator is running it, and the merge still needs it green.
+- The new tests are meaningful. `test_prose_quote_of_wide_row_blocks` fails at 2534767b. `test_honest_wide_row_cell_quote_not_capped` guards the over-block side. `test_honest_table_claim_still_supported` is back.
+
+### Suggestions (follow-up, not blocking)
+
+- **R4 (still open).** Add a 65+ cell row, both invented and honest, to an attack grid so future differentials cover this regime.
+- **R5.** `apply_rules` now scans the cited rows three times per claim (`quote_run_capped`, then `quote_cell_row` in `negating_cell`, then again for the length test). Each scan is O(cells x 64), so this is fine. Caching `_quote_cell_rows` per claim would make it one scan.
+- **R6.** The `_quote_cell_rows` docstring still says "that row; else None". Update it to describe the `(rows, capped)` return.
