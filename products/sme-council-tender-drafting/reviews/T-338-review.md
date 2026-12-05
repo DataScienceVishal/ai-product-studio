@@ -82,3 +82,35 @@ The probe script and rows are in the session scratchpad (`probe/p.py`, `probe/ro
 | H-fyT/H-fy24T/H-hy | honest | FY tables | EXPORT | EXPORT |
 | R1 | honest 2024-2025 → 2025-2026 | same-label table | EXPORT | **BLOCK** (C2) |
 | R2 | honest 2024/2025 → 2025/2026 | same-label table | EXPORT | EXPORT |
+
+## Re-check 1 (round 1: code 41103167, head eabb71b6)
+
+**Verdict: PASS.**
+
+- **Tests.** `pytest tests/test_tender_claimcheck_t338.py tests/test_tender_claimcheck_t333.py`: 295 passed, 2 xfailed (the strict S1 xfails), 21.7 s. I did not rerun the full suite. The builder reports 9748 pass / 0 fail on 41103167.
+- **Probe rows.** I reran all my round-0 probe rows (rows1-5, about 75 rows) on main and on the branch. **0 rows go from BLOCK on main to EXPORT on the branch.**
+- **C1 fixed.** These wrong-direction rows now block:
+  - `rose from £3.82m in FY24/25 to £3.41m in FY25/26`, against a table (A6) and against prose (W4)
+  - `FY-2024` (A3, C3)
+  - the years-swapped `FY25/26 … down from … FY24/25` (C6d)
+
+  The honest FY24/25, FY 24 and FY24 rows against tables still export (H6, W3, H2, H3).
+
+  Rows that still export, all pre-existing and outside T-338: `fiscal 2024` (A7), `the 2024/25 financial year` (A8), `(FY2024) to` (A9), `in FY2024, to` (A10), `to reach` / `to around £X` (A32-A34). The calendar twins of A9, A10 and A34 also export on main. Suggested follow-up: when Y is not found right after "to", fall back to the first figure after a "to" in the same clause, used only for the direction check.
+- **C2 fixed.** Honest `2024-2025` and `2024–2025` against same-label tables export again, as on main (R1, W5). The wrong-direction `2024-2025` row (W2) still blocks.
+- **The 136 honest rows that newly block.** I reproduced them by running the builder's `grid.py` on both trees myself: 3,440 rows, 0 errors, 0 rows going from BLOCK to EXPORT, 0 invented rows exporting. I checked every one of the 136 against the same claim template and quote in the canonical styles on main (`2024`, `2024/25`, `FY2024/25`).
+  - **90 rows (FY styles).** Each has a canonical equivalent that already blocks on main. There are two groups:
+    - one-sentence pairs (the S1 class: the `2024` and `2024/25` twins block on main)
+    - "from X in FY24/25 to Y" with no current year (all three canonical forms block on main)
+  - **46 rows (the "2024 - 2025" and "2024 to 2025" label styles).** These are the only groups whose main equivalents export. In both styles the claim's own label reads as a two-year span, so blocking it is intended fail-closed behaviour, not the C2 class. The tight hyphen forms, the real financial-year spelling, export as on main.
+
+  **None of the 136 is a new over-block of a form that main reads correctly.**
+- **Can the two-digit FY rewrite turn a non-year into a year and unblock something?**
+  - **Unblocking: no, by construction.** The fy2 reading runs only after the main reading has returned False, and its result is ORed in, so it can only add blocks.
+  - **Spot checks of the rewrite:**
+    - `£24-25k`, `FY24%`, `FY24.5%`, `FY50`, and `FY24/26` (not consecutive years) are left unchanged
+    - `FY24 staff` → `FY2024 staff` (can only add a block)
+    - `FY 24 - 25` and `FY2024-2025` → `FY2024/25`
+  - **Probe rows N10-N18.** `FY24 staff`, `£24-25k` bands, `FY24/7 support`, `FY24 plan` and FY98/99 rows all give the same result on main and on the branch.
+  - **Residual, low priority.** FY98/99 and non-consecutive `FY24/26` labels are not read as years, so wrong-direction rows using them export on both trees.
+- **Still open:** S1 (now recorded as strict xfails), S2, and the "to Y" fallback above. None of them blocks this merge.
