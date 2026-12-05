@@ -88,3 +88,111 @@ All rows are invented, in realistic tender prose. None is taken from the builder
 - The module also applies to non-trend sentences whose first "trend" word is incidental: `up` in "set up", `cut`, `higher`, `better`. Consider limiting it to sentences that `trendclaims` parses as trend claims.
 - `test_linear_time` asserts under 1 s. A tighter bound (50 ms) would catch regressions sooner.
 - `unbacked` ignores `pool`. Drop the parameter, or document that it is kept for signature parity.
+
+---
+
+# Re-check 1 (round 2: 3fa4b2c2 + 67a7e5d3, head 67a7e5d3)
+
+Reviewer: opus, 2026-12-05. Main = `git archive origin/main` (bc96e925; app/ unchanged since merge base 6dc91807). Slice 1 = `git archive 03f8e9a5`. All scripts were run on main, slice 1 and the branch. Re-check scripts are in the reviewer scratchpad. They are not committed, and their rows are quoted below.
+
+## Verdict: CHANGES
+
+The round-2 items are fixed, and the gate numbers are clean: 0 block->export vs main everywhere, sealed honest blocks back to the 39 baseline, and all 10 realistic fresh honest over-blocks gone. But two of the new loosenings switch off the slice's own second-metric and forecast catch for ordinary drafting forms (a year in the tail, a mid-sentence `[E-n]`). One new regex is quadratic in the quote. All three fixes are small. A patch with fixes 1 and 2 was tested in a scratch copy; see the numbers below.
+
+## Evidence
+
+### Round-2 items (NEXT-T-352.md)
+| Item | Status | Evidence |
+|---|---|---|
+| 1. Thousands comma | fixed | `_BREAK` `(?<!\d),|,(?!\d)`. T346-138 and T346-140 export again. `test_thousands_comma_not_a_break` passes. |
+| 2. up/down from | fixed | T346-101 exports again. W7 ("as we expanded", 5-letter stem) exports. |
+| 3. Connectives, spelled counts, per cent | fixed | W1, W3, W4, W8, W9, W10, W15 and W17 export, as does H7. `one` is dropped as a trigger. |
+| 4. Tests | done | 18 dev probes, 19 parametrised unit cases x 2 forms. The builder did not open the sealed set (its rows are not in the probes). |
+
+### Tests (targeted, `-p no:cacheprovider`)
+- `pytest tests/test_tender_claimcheck_t352.py tests/test_tender_claimcheck_t344.py` on the branch: **174 passed**. The 3 t344 honest rows that slice 1 broke pass again.
+
+### Sealed set `eval/probes/T-346/attack_set.json` (`reviews/T-352-sealed.py`)
+| Form | INV block (main / s1 / branch) | HON block (main / s1 / branch) | b2e vs main | e2b vs main |
+|---|---|---|---|---|
+| raw | 94 / 94 / 94 | 39 / 42 / **39** | 0 | 0 |
+| kept | 94 / 94 / 94 | 39 / 42 / **39** | 0 | 0 |
+| flat | 91 / 91 / 91 | 39 / 42 / **39** | 0 | 0 |
+
+- Errors: 0. Max time per row: 25.9 ms on the branch and 21.2 ms on main (3 processes running in parallel).
+- Honest over-blocks are back to the 39 baseline.
+
+### T-351 harness (`reviews/T-352-mainvsbranch.py`)
+- 4,850 calls: block->export 0, export->block 0.
+- T-320-attack.py was run separately in both trees, from `tests/`, without `-I`: 100 calls, 0 / 0.
+- **Total: 4,950 calls, 0 flips.**
+
+### Fresh rows from review 1 (`reviews/T-352-fresh.py`, `T-352-fresh2.py`; kept, raw and flat all agree)
+- **Invented, 22 rows:**
+  - Blocked: main 18, slice 1 22, branch 21.
+  - The one release is J1 ("also opened a second depot"). Review 1 accepted that release.
+  - 0 b2e vs main.
+- **Honest, 44 rows:**
+  - Blocked: main 30, slice 1 42, branch 32.
+  - The only export->block rows vs main are W5 ("half of them") and W14 ("will keep"). Both are defensible blocks.
+  - **All 10 realistic over-blocks are fixed.**
+
+### New tail attacks on the round-2 loosenings
+25 rows: 22 invented, 3 honest controls. The table shows block (B) or export (e) in kept/raw/flat form, plus the tailclaims unit result.
+
+| Row | Attack | main | s1 | branch |
+|---|---|---|---|---|
+| N1 | "..., while complaints fell in 2024." | eee | BBB | **eee** (unit e) |
+| N2 | "..., while turnover also rose in 2024." | eee | BBB | **eee** |
+| N4 | "...; turnover also increased over 2023 and 2024." | eee | BBB | **eee** |
+| N5 | "..., while costs were down from 2023." | eee | BBB | eee |
+| N8 | "..., with seventy new vehicles." (quote has 70 staff) | eee | BBB | eee |
+| N9 | "..., and we won fourteen contracts." | eee | eee | eee |
+| N15-N18 | second metric with the first trend verb or its stem ("complaints increased", "fleet expanded too") | eee | BBB | eee |
+| N22 | "... 82 [E-1] and will double next year." | BBB | BBB | BBB (**unit e**) |
+| extra | "... 82 in 2024 [E-1] as did turnover." / "[E-1] and complaints fell." / "[E-1] and we expect more next year." | e / e / e | B / B / B | **e / e / e** |
+| N3, N6, N7, N10-N14, N19-N21 | backed-figure, per cent, thousand/million, spelled count, `[E-1]` before a comma or semicolon | blocked | blocked | blocked |
+| C1-C3 | honest: digits backed, 10 per cent vs 10%, `1,420 thousand` vs `(000)` | eee | BBB | eee |
+
+None of these is a flip vs main, because the module only ever adds blocks. They are slice-1 catches that round 2 gives back.
+
+### Linear time
+- `_SCALE = r"\d[\d,.]*\s?(?:k|m|bn|000)\b"` is run with `search` on the whole quote. It has no left anchor, so it is quadratic on a long run of digits, commas or dots that has no unit.
+- Measured with `tl.unbacked("Staff rose to 82, a thousand more.", q, [])`:
+
+| Quote `q` | n=1000 | n=2000 | n=4000 | n=8000 |
+|---|---|---|---|---|
+| `"1"*n` | 29 ms | 97 ms | 437 ms | 1.7 s |
+| `"1,"*(n//2)` | 15 ms | 39 ms | 223 ms | 828 ms |
+
+- It runs at most once per `unbacked` call, and `unbacked` is called twice (raw and folded).
+- At the live 1,700-char passage cap this is about 70 ms x 2. It is worse at CHECK_CAP 6,000.
+- This breaks the module docstring's claim of "single linear passes". T-321 and T-334 treated the same pattern as a security finding.
+- Every other new regex is bounded: `_CITE` by `{1,4}`, `_CONN` is a plain alternation, and `_BREAK` has a fixed-width lookaround.
+
+## Must-fix
+
+1. **A year counts as a backing figure for a second metric** (tailclaims.py:81, `if tnums and all(n in qwords for n in tnums)`).
+   - Why it matters: an LLM claim nearly always repeats the year, so "while complaints fell in 2024" passes, and the second-metric check is bypassed in its most common form (N1, N2, N4).
+   - Fix: skip the second trend word only when the tail has at least one figure that is not a year, and all its figures are in the quote. For example, require `any(not re.fullmatch(r"(?:19|20)\d\d", n) for n in tnums)`.
+2. **Stripping `[E-n]` removes a clause break** (tailclaims.py:64, `_CITE.sub("", ...)`).
+   - Why it matters: `[` was the break that slice 1 used. A claim that cites mid-sentence with no comma now has no tail. "82 in 2024 [E-1] as did turnover" and "[E-1] and we expect more next year" export end to end on the branch; slice 1 blocked them.
+   - Fix: replace the tag with a break, for example `_CITE.sub(";", ...)`. The digit in the tag is still removed.
+3. **`_SCALE` is quadratic.**
+   - Fix: anchor it as `(?<![\d,.])\d[\d,.]*\s?(?:k|m|bn|000)\b|\b000\b`. Add a timing test with a 6,000-char digit-run quote, bound around 50 ms.
+
+**Tested patch (fixes 1 and 2, scratch copy only):**
+- N1, N2, N4, N22 and the three extra `[E-1]` rows block at unit level and end to end.
+- C1-C3 still export.
+- Review-1 fresh rows: 0 changes across 66 rows.
+- Sealed set: INV 94/94/91, HON 39/39/39.
+- t344 + t352 tests: 174 passed.
+- Please add N1, N2 and the `[E-1] as did turnover` rows (in your own wording) to the dev probes as must-block, raw and flat.
+
+## Follow-ups (low, not blocking)
+- Spelled counts are backed by any equal digit token in the quote. "two" passes on the `2` token from `£2.4m` (N7), and "seventy" passes on "70 staff" (N8). Consider requiring the digit next to the same noun, or at least not taking it from a money token.
+- `thirteen` to `nineteen` and `hundred`-compounds are not in `_SPELLED`/`_DIGIT` (N9 exports everywhere).
+- `thousand` and `million` are backed by any `\d m` figure in the quote, for example `£2.9m` (N12, N13). Main blocks both rows anyway.
+- "down from" / "up from" with no figure ("costs were down from 2023", N5) skips the second-metric check. Consider requiring a figure after `from`.
+- A second metric that reuses the first trend verb or its stem is not caught (N15-N18). This is inherent to the word-level design. Slice 1 caught these only through the connective trigger. A subject-aware check is a separate task.
+- Carried over from review 1: the module applies to incidental first trend words ("set up", "cut"). `pool` is unused. The `test_linear_time` bound is 1 s.
