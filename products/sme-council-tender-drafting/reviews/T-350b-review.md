@@ -260,3 +260,63 @@ These are structural fixes, so another round of word-list patches is not needed.
 3. **Tests:** add R1, R2, R3 and a T346-107-shaped twin (with different figures) as exporting tests. Then re-run the harness.
 
 The follow-up list is unchanged from re-check 1.
+
+---
+
+# Re-check 3 (round 4, head 185981d0)
+
+Reviewer: opus, 2026-12-05. I compared with a clean worktree of origin/main at d747b1f7 (backend identical to df4fa616). Round 4 diff: `git diff 55c3c72e..185981d0` (planclaims.py +7/-4, 6 honest and 6 invented tests). New fresh rows are in `reviews/T-350b-fresh3.py` (G* honest, J* invented).
+
+## Verdict: CHANGES
+R1, R2, R3 and T346-107 are fixed, and the branch is still block-only (0 block->export everywhere). But the new corner-cell exception adds a **new honest over-block family**: a corner cell that names a *money* line ("Staff costs (£'000)", "Vehicle costs (£k)") now scopes a non-£ row of the same table. 5 fresh honest rows export on main and block on the branch (raw and kept).
+
+## Numbers
+**Targeted tests** (t350b + t350): rc 0, 354 passed, 7 skipped, 0 failed.
+
+**T-351 harness** (main vs branch, kept and flat, 21 scripts): 4,950 calls, **block->export 0, export->block 0**. Note: T-320-attack.py must be run with cwd = the backend dir and without `-I`.
+
+**Sealed T-346 set:**
+
+| Form | INV blocked, main / branch | HON blocked, main / branch | block->export | errors |
+|---|---|---|---|---|
+| raw | 90 / **94** | 39 / 39 | 0 | 0 |
+| kept | 90 / **94** | 39 / 39 | 0 | 0 |
+| flat | 90 / 91 | 39 / 39 | 0 | 0 |
+
+- 030, 033, 052 and 068 block in raw and kept form. In flat form only 052 blocks (the others are one-line tables, already on the follow-up list).
+- **T346-107 exports again** in all three forms. No honest sealed row is newly blocked.
+
+**Earlier fresh rows** (`T-350b-fresh.py`, 19 INV, 33 HON): INV blocked main / branch: kept 7 / 11, raw 7 / 11, flat 7 / 8. HON blocked: 5 / 5 in every form (H8, N8, N9, N10, R6, all of which also block on main). **R1, R2 and R3 export in all forms.** 0 block->export.
+
+**New fresh rows** (`T-350b-fresh3.py`, raw / kept / flat):
+- **Honest rows that match main:** G3, G3b, G4, G5, G6, G7, G9, G10, G11 and G12 export. That includes "95%, our target", "(target 85%)", "{target 40}", "Visits" next to a "Cost (£000)" row, and "Fleet (£000 unless otherwise stated)". G1, G2b and G13 block on both main and branch.
+- **Invented rows:**
+  - J12 ("Target for 2025/26: 92%") is newly blocked. That is correct.
+  - J5, J7, J10 and J13 block on both (corner "Visits (000)", "Tonnes (000)", "Energy MWh (000)", £ "unless stated").
+  - J1 to J4 export on both: plan words after the figure ("85% ... is the target", "(forecast)", "90% (target)" in a cell, "are planned"). J8 (caption-only "Tonnes in thousands"), J6, J9 and J11 also export on both. In J6, J9 and J11, "unless stated" sits in the unit-bearing header, so the marker is dropped. None of these is a regression; all go to follow-ups.
+- **New honest over-blocks (main exports, branch blocks in raw and kept; flat exports):**
+
+| # | Claim / evidence | Cause |
+|---|---|---|
+| G2 | "We employ 46 staff." / corner `Staff costs (£'000)`, row `Headcount (FTE) \| 46` | `corner` test: "staf" is in "staff costs", and `_THOUS` matches the £ marker |
+| G2c | "We employ 46 staff." / corner `Staffing (£'000)`, row `Staff (FTE) \| 46` | same |
+| G2d | "We collected 3,100 tonnes in 2024/25." / corner `Tonnage costs (£000)`, row `Tonnes collected \| 3,100` | same ("tonn") |
+| G2e | "We run 30 vehicles." / corner `Vehicle costs (£k)`, row `Fleet size \| 30` | same ("vehi") |
+| G2f | duplicate of G2 (ad hoc run, not in the script) | same |
+
+Round 3 always included `hdr[0]`, so these shapes were latent before. They are still new versus main, and the corner exception is what keeps them alive.
+
+**Corner exception soundness:** it cannot be exploited to export: it only adds evidence for a block. But it is too broad. A 4-letter prefix match plus *any* thousands marker, including a currency one, lets a money corner scope a count row.
+
+**ReDoS / complexity:** `_UNLESS` is linear (0.004 s on 100k-space input). The corner test is a substring check. A 300-row x 61-column adversarial table runs `unbacked` in 0.045 s. No concern.
+
+## Must fix
+1. **Class 4, non-£ unit words: ignore currency thousands markers.** In `_in_thousands`, `if word:` branch, test `_THOUS` on `own` with currency markers removed: `(£...)`, `£'000` / `£000` / `£k`, `$k`, `£ thousands`, `thousands of pounds`, `k£`. A £ scale says nothing about a headcount, tonnage or fleet count.
+   - I checked this on a scratch copy (not committed). G2 to G2f export, and there is **no change** on the sealed set (raw, kept, flat), `T-350b-fresh.py` or the other `fresh3` rows. 068, J5, J7 and J13 still block.
+2. **Tests:** add G2, G2c, G2d and G2e as exporting tests (raw and flat).
+
+## Follow-ups (not this slice)
+- Plan words after the figure that really are plan-as-delivered (J1 to J4). Main exports these too. A safe pattern needs a copula or label frame ("X is the target", "X (forecast)" as the sole value in its clause).
+- An "unless stated" marker in the unit-bearing header itself ("Visits ('000 unless stated)", J6, J9, J11) is dropped, so the row is unscoped. Scope it when the row label gives no unit of its own.
+- Caption-only non-£ scale ("Tonnes in thousands.", J8).
+- Previous list unchanged: one-line tables, present-tense plans, prose-only FY, restatement wording.
