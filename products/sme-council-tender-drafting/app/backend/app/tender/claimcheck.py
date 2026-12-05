@@ -1012,6 +1012,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     pool = passages if passages is not None else [evidence]
     if _fy_row_conflict(span, quote):
         return False   # T-299 M1: a figure of another FY row, claimed for this FY
+    if _year_cell_conflict(span, quote):
+        return False   # T-304 B: the figure sits only in rows whose year cell is not exactly the claim's year
     if _year_row_conflict(span, quote):
         return False   # T-317c: the same for bare years ("2025" row vs "2026" row) and "2024 to 2025"
     if _prior_cmp_conflict(span, quote):
@@ -1026,6 +1028,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
+    if _trend_unbacked(span, quote, scope_of):
+        return False   # T-304: a trend word on a figure needs two figures of two periods (or the quote's own wording)
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
     if _conflicts(span, quote):
@@ -2860,6 +2864,47 @@ def _year_keys(text: str, loose: bool = False) -> set[str]:
     return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))), loose)}
 
 
+def _year_cell_conflict(span: str, quote: str) -> bool:
+    """T-304 B (tightening only): a claim with exactly one bare year, a quote that has a table row whose year cell is exactly that year, and a claim
+    figure that the quote holds ONLY in other table rows whose cells do not hold exactly that year ("Forecast", "Prior year", "2024 budget",
+    "2024 (H1)", "25", a second yearless table): the figure is not the year's. A claim whose quote has no exact-year row is left to the other rules."""
+    sk = _year_keys(strip_marks(span))
+    if len(sk) != 1 or "/" in next(iter(sk)) or "|" not in quote:
+        return False
+    y = next(iter(sk))
+    exact = re.compile(r"(?i)^(?:fy\s?)?" + y + r"$|^(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending)\b[^|]*\b" + y + r"$")
+    s = _DATE.sub(" ", _strip_years(_ytoy(_fy_end_canon(strip_marks(span)))))
+    figs = [_fig_text(s, m) for m in _NUM.finditer(s)][:_COVER_FIG_CAP]
+    if not figs:
+        return False
+    units: list[tuple[bool, list, set]] = []
+    any_exact = False
+    labelled = False
+    for i, part in enumerate(_YR_UNIT.split(_fy_end_canon(quote))):
+        if i % 2:
+            continue
+        u = part.strip()
+        if not any(c.isdigit() for c in u):
+            continue
+        cells = _row_cell_texts(u) if "|" in u else []
+        has = any(exact.match(c) for c in cells)
+        qn, qc = fact_tokens(_strip_years(_ytoy(u)))
+        if qn or qc:   # a header row ("| Metric | 2023 | 2024 |") holds no figure and proves nothing
+            any_exact = any_exact or has
+            labelled = labelled or (not has and any(re.match(r"(?i)(?:fy\s?)?" + y + r"\b", c) for c in cells))   # "2024 (H1)", "2024 budget"
+        if (qn or qc) and len(units) < _CELL_CAP:
+            units.append((has, qn, qc) if cells else (True, qn, qc))   # prose units are not judged here
+    if not (any_exact or labelled):
+        return False
+    for ft in figs:
+        sn, sc = fact_tokens(ft)
+        held = [h for h, qn, qc in units
+                if all(any(d == qd and (not p or p == qp) and (not pc or pc == qpc) for qp, qd, qpc in qn) for p, d, pc in sn) and sc <= qc]
+        if held and not any(held):
+            return True
+    return False
+
+
 def _year_row_conflict(span: str, quote: str) -> bool:
     """T-317c (T-293 review M1, S315-01 note): the claim names a year or FY and the quote holds two or more distinct ones (as table rows or
     sentences). A non-year claim figure that the quote holds only in units of OTHER years, never in a unit of a claim year or a yearless
@@ -3078,6 +3123,146 @@ def _prior_cmp_conflict1(span: str, quote: str, fy2: bool) -> bool:
         ck = {k for k in _year_keys(sp, loose=True) if k not in xk}
         cyear = _prior_year_start(ck) if ck else None   # the claim's own (current) year, when it names exactly one
         if dated and not _adjacent_rows(ft, cft, qcells, True, xyear, cyear, len(xk) > 1):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
+            return True
+    return False
+
+
+# T-304 (tightening only): a trend verb bound to a figure ("rose to £2.97m", "doubled to 82", "fell by 12%", "up to £3m in 2024") says more than the
+# figure: it needs a second figure of the same metric from another period that shows the direction (and the ratio for doubled/halved/...), or the
+# quote itself saying the same direction of the same figure. Otherwise block. Only ever returns True (= block); never an export path.
+_T_UP = frozenset("rose risen rises grew grown grows climbed climbs jumped surged soared increased increases rising growing climbing increasing".split())
+_T_DOWN = frozenset("fell fallen falls dropped drops declined declines decreased decreases reduced reduces falling dropping declining decreasing reducing".split())
+_T_RATIO = {"doubled": ("up", 2.0), "tripled": ("up", 3.0), "trebled": ("up", 3.0), "quadrupled": ("up", 4.0), "halved": ("down", 2.0)}
+_T_WORD = re.compile(r"(?i)\b(?:" + "|".join(sorted(_T_UP | _T_DOWN | set(_T_RATIO), key=len, reverse=True)) + r"|(?:went|gone|go|goes|going|moved|came|come)\s+(?:up|down)|up|down)\b")
+# a determiner or preposition straight before the word: a noun or adjective use ("an increased focus", "with reduced capacity of 40 seats")
+_T_NOUN_LEAD = re.compile(r"(?i)\b(?:a|an|the|this|that|these|those|any|no|our|its|their|with|for|on|at|under|via|using|further|annual|yearly)\s+(?:[a-z-]+\s+)?$")
+_T_PHRASAL = re.compile(r"(?i)\b(?:made|make|makes|making|set|setting|taken|take|takes|taking|topped|top|built|build|back|backed|picked|pick|summed|sum|added|add|adds|rounded|paid|broken|shut|written|boiled|worked|signed|speed|speeded|catch|caught|keep|kept|look|looked|turned|bring|brought|lay|laid)\s+$")
+_T_STOP = re.compile(r"[;|\n]|[.!?](?=\s|$)")
+_T_UPTO_LEAD = re.compile(r"(?i)\b(?:turnover|revenue|sales|profit|income|spend|headcount|staff|employees|numbers|total|figures?)\s+(?:(?:was|were|is|are|went|came|moved)\s+)?$")
+_T_WINDOW = 70
+_T_CAP = 12
+
+
+def _t_class(ft: str) -> str:
+    return "%" if "%" in ft else "£" if "£" in ft else "n"
+
+
+def _trend_bound(text: str) -> list[tuple[str, float, int, str, int]]:
+    """(direction, ratio, figure start in `text`, figure text, word start) of each trend word bound to the first figure after it in its clause. A "from X" figure,
+    a year, and noun uses are skipped; linear (each word looks at a 70-character window)."""
+    out = []
+    for m in _T_WORD.finditer(text):
+        if len(out) >= _T_CAP:
+            break
+        w = re.sub(r"\s+", " ", m.group(0).casefold())
+        bare = w in ("up", "down")
+        lead = text[max(0, m.start() - 40):m.start()]
+        if _T_NOUN_LEAD.search(lead) and not bare:
+            continue
+        if bare and _T_PHRASAL.search(lead):
+            continue
+        if w in _T_RATIO:
+            d, k = _T_RATIO[w]
+        elif w in _T_UP or w.endswith("up"):
+            d, k = "up", 0.0
+        else:
+            d, k = "down", 0.0
+        win = text[m.end():m.end() + _T_WINDOW]
+        cut = _T_STOP.search(win)
+        win = win[:cut.start()] if cut else win
+        for nm in _NUM.finditer(win):
+            if _YEAR.fullmatch(nm.group(0)) and not nm.group(1):
+                continue   # a year, not the figure
+            between = win[:nm.start()]
+            if re.search(r"(?i)\bfrom\b", between):
+                break   # "rose from X to Y": the prior-year rules own it
+            if bare and not re.fullmatch(r"(?i)\s*(?:by|to|at)?\s*(?:(?:around|about|over|nearly|almost|just)\s+)?", between):
+                break   # bare "up"/"down" only straight before the figure
+            if w == "up" and re.match(r"(?i)\s*to\b", between) and not (
+                    _T_UPTO_LEAD.search(text[max(0, m.start() - 30):m.start()])
+                    or re.search(r"(?:19|20)\d\d|prior|previous|last year|before", win[nm.end():nm.end() + 50])):
+                break   # "up to £5m cover" is a cap, not a trend
+            out.append((d, k, m.end() + nm.start(), _fig_text(win, nm), m.start()))
+            break
+    return out
+
+
+def _t_rowfigs(units: dict, cell) -> list[str]:
+    """Figure texts of one quote cell: the cell of its column for a table row, every figure of the unit for a prose unit."""
+    _, col, width, _, _, u = cell
+    t = units.get(u, "")
+    if width > 1:
+        row = _row_cell_texts(t)
+        c = _strip_years(row[col]) if col < len(row) else ""
+        return [_fig_text(c, m) for m in _NUM.finditer(c)][:1]
+    st = _strip_years(t)
+    return [_fig_text(st, m) for m in _NUM.finditer(st)][:_COVER_FIG_CAP]
+
+
+def _t_pair_backs(d: str, k: float, yft: str, qc) -> bool:
+    if qc is None:
+        return False
+    cells, index, units, strict = qc
+    yv, ycls = _val(yft), _t_class(yft)
+    if yv is None or yv == 0:
+        return False
+    for ycell in _holders(yft, cells, index)[:50]:
+        yy, ycol, yw, _, _, yu = ycell
+        for xcell in cells[:400]:
+            xy, xcol, xw, _, _, xu = xcell
+            same = xu == yu
+            if same:
+                if not (yw == 1 and xw == 1):
+                    continue
+            elif not (xy is not None and yy is not None and xy >= 0 and yy >= 0 and xy < yy and xcol == ycol and xw == yw):
+                continue
+            st = _strip_years(units.get(yu, "")) if same else ""
+            for xft in _t_rowfigs(units, xcell):
+                if xft == yft or _t_class(xft) != ycls:
+                    continue
+                xv = _val(xft)
+                if xv is None or xv <= 0:
+                    continue
+                if same:   # one prose unit holding both: X must be dated as an earlier figure ("from", "than", a year or prior-year phrase after it)
+                    i = st.find(xft)
+                    pre, post = st[max(0, i - 30):i].casefold(), st[i + len(xft):i + len(xft) + 30]
+                    ya = _YEAR_AFTER.match(post)
+                    if re.search(r"\b(?:from|than|against|versus|previously|compared\s+(?:with|to)|up\s+on|down\s+on)\s*$", pre) or _PRIOR_CUE.match(post):
+                        pass
+                    elif ya:   # "£2.97m in 2024 and £2.41m in 2023": X's year must be earlier than Y's
+                        xk = _year_keys(ya.group(0), loose=True)
+                        j = st.find(yft)
+                        yk = _year_keys(st[j + len(yft):j + len(yft) + 30], loose=True) if j >= 0 else set()
+                        a, b = _prior_year_start(xk), _prior_year_start(yk)
+                        if a is None or b is None or not a < b:
+                            continue
+                    else:
+                        continue
+                if k:
+                    r = (yv / xv) if d == "up" else (xv / yv)
+                    if abs(r - k) <= 0.12 * k:
+                        return True
+                elif (d == "up" and xv < yv) or (d == "down" and xv > yv):
+                    return True
+    return False
+
+
+def _trend_unbacked(span: str, quote: str, scope) -> bool:
+    """True (block) when the claim has a trend word bound to a figure and neither two figures of the quote scope nor the quote's own wording back it."""
+    fs = _fold_text(_norm_odd(strip_marks(span)))
+    cl = _trend_bound(fs)
+    if not cl:
+        return False
+    src = _fold_text(_norm_odd(strip_marks(quote + " \n " + scope())))
+    sb = _trend_bound(src)
+    qc = _quote_cells(src)
+    for d, k, nm, yft, _ in cl:
+        # the quote itself says the same thing of the same figure ("rose to £2.97m", "doubled to 82")
+        if any(sd == d and (not k or sk == k) and figures_in(yft, sft) for sd, sk, _m, sft, _s in sb):
+            continue
+        if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
+            return True   # a size of change ("by 12%") needs the quote to state it with a direction
+        if not _t_pair_backs(d, k, yft, qc):
             return True
     return False
 

@@ -95,11 +95,15 @@ def test_opposite_direction_flags(span, src):
     ("Missed bins rose to 1.2% last year", "Missed bins rose to 1.2% last year"),
     ("Missed bins increased to 1.2%", "Missed bins went up to 1.2%"),
     ("Missed bins were 1.2% last year", "Missed bins fell to 1.2% last year"),     # one side has no direction: unchanged
-    ("Missed bins fell to 1.2% last year", "Missed bins were 1.2% last year"),
     ("Missed bins fell from 4.1% to 1.2%", "Missed bins down to 1.2% from 4.1%"),
 ])
 def test_same_or_one_sided_direction_passes(span, src):
     assert ok(span, src)
+
+
+def test_t304_trend_word_on_a_direction_free_single_figure_is_flagged():
+    """T-304: the claim's "fell to" / "rose to" is a trend the single-figure source never states (before T-304 this passed as "one-sided")."""
+    assert not ok("Missed bins fell to 1.2% last year", "Missed bins were 1.2% last year")
 
 
 def test_direction_through_apply_rules():
