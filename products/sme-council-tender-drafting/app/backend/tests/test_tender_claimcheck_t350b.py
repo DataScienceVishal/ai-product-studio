@@ -138,3 +138,33 @@ def test_adversarial_timing():
     t = time.time()
     pc.unbacked("We achieved £5 in 2023/24, was £7.", big, [big])
     assert time.time() - t < 2
+
+
+# ---- round 2 (review): commitment words, outcome-over-plan, (000) marker, non-pound units, FY comparison claims
+@pytest.mark.parametrize("claim,passage", [
+    ("We have scheduled 40 inspections for 2025/26.", "We aim to complete 40 inspections in 2025/26."),
+    ("The council allocated £2.3m to the programme.", "| Line | 2024/25 Budget |\n|---|---|\n| Programme | £2.3m |"),
+    ("The contract specified 95% on-time delivery.", "Target: 95% on-time delivery."),
+    ("Our approved programme of 12 schemes is fully funded.", "The 2025/26 capital plan includes 12 schemes."),
+    ("We achieved 95% on-time delivery in 2024/25.", "In 2024/25 performance exceeded the target at 95%."),
+    ("Agency spend was £540k in 2024/25.", "Agency spend finished under budget at £540k in 2024/25."),
+    ("Eastvale runs 30 hired vehicles.", "| Fleet | Planned |\n|---|---|\n| Hired vehicles | 30 |"),
+])
+def test_r2_honest_commitment_and_outcome_export(claim, passage):
+    assert not _u(claim, passage)
+
+
+@pytest.mark.parametrize("claim,passage", [
+    ("We collected 18 tonnes of waste in 2024.", "| Year | Tonnes ('000) |\n|---|---|\n| 2024 | 18 |"),
+    ("Our annual income is £2,140.", "| Line | 2024/25 |\n|---|---|\n| Income (£000's) | 2,140 |"),
+    ("We handled 150 cases in 2023/24, up from 120 in 2022/23.", "| Measure | 2022/23 | 2023/24 | 2024/25 |\n|---|---|---|---|\n| Cases | 120 | 130 | 150 |"),
+    ("We had 40 visits in 2024.", "| Visits (000) | 2024 |\n|---|---|\n| Visits | 40 |"),
+])
+def test_r2_invented_blocks(claim, passage):
+    assert _u(claim, passage)
+
+
+def test_r2_fy_comparison_honest_exports():
+    t = "| Measure | 2022/23 | 2023/24 | 2024/25 |\n|---|---|---|---|\n| Cases | 120 | 130 | 150 |"
+    assert not _u("We handled 150 cases in 2024/25, up from 120 in 2022/23.", t)
+    assert not _u("Tonnes collected were 18 thousand tonnes in 2024.", "| Year | Tonnes ('000) |\n|---|---|\n| 2024 | 18 |")

@@ -23,9 +23,11 @@ _PLAN = re.compile(r"(?i)\b(?:plan(?:s|ned|ning)?|target(?:s|ed|ing)?|aim(?:s|ed
 _ACTUAL = re.compile(r"(?i)\b(?:actual|actuals|achieved|delivered|outturn|out-turn|outcomes?|results?|reached|completed|recorded|performance|was|were|stood|came\s+in|reported|handled|"
                      r"met|hit|saved|resolved)\b")
 _CLAIM_PLAN = re.compile(r"(?i)\b(?:plan(?:s|ned|ning)?|target(?:s|ed|ing)?|aim(?:s|ed|ing)?|forecast(?:s|ed|ing)?|budget(?:s|ed|ing)?|projected|goals?|expect\w*|anticipat\w*|"
-                         r"will|shall|would|should|could|intend\w*|commit\w*|promis\w*|guarantee\w*|expected|hope\w*|ambition\w*|objective\w*|going\s+to|on\s+track|by\s+(?:fy\s?)?(?:19|20)\d\d)\b")
-_CLAIM_PAST = re.compile(r"(?i)\b(?:achiev\w*|deliver\w*|reach\w*|complet\w*|met|hit|saved?|resolv\w*|handl\w*|was|were|stood|had|did|ran|came|cut|rose|fell|grew|recorded|"
-                         r"secur\w*|answer\w*|process\w*|recycl\w*ed|collect\w*|attend\w*|inspect\w*|trained|employed|reduced|increased|improved|\w+ed)\b")
+                         r"will|shall|would|should|could|intend\w*|commit\w*|promis\w*|guarantee\w*|expected|hope\w*|ambition\w*|objective\w*|going\s+to|on\s+track|"
+                         r"allocat\w*|schedul\w*|approv\w*|fund\w*|specif\w*|contract\w*|earmark\w*|ring-?fenc\w*|publish\w*|pledg\w*|set\s+aside|by\s+(?:fy\s?)?(?:19|20)\d\d)\b")
+_CLAIM_PAST = re.compile(r"(?i)\b(?:achiev\w*|deliver\w*|reach(?:ed|es)?|complet\w*|met|hit|saved?|resolv\w*|handl\w*|was|were|stood|had|did|ran|came|cut|rose|fell|grew|recorded|"
+                         r"secured|answered|processed|recycled|collected|attended|inspected|trained|employed|reduced|increased|improved|exceeded|cleared|recruited|installed|"
+                         r"responded|issued|paid|spent|won|opened|closed|served|supplied|cleaned|repaired|built|made|took|gave|received|raised|generated|diverted|avoided)\b")
 _NOT_PAST_ED = frozenset("planned targeted aimed expected projected budgeted forecast anticipated intended committed proposed".split())
 _SKIPFIG_UNIT = re.compile(r"(?i)^\s*(?:days?|hours?|weeks?|months?|years?|working)\b")
 
@@ -82,6 +84,9 @@ def _same(a: tuple[Decimal, str], b: tuple[Decimal, str]) -> bool:
 
 
 # ---- class 1: plan as delivered ---------------------------------------------------------------------------------------------------------------
+_OUTCOME = re.compile(r"(?i)\b(?:exceed\w*|beat|beaten|outperform\w*|above|below|under|over|ahead|in\s+line\s+with|met|reached|hit|within|surpass\w*|missed|short\s+of)\b")
+
+
 def _kind_before_after(s: str, a: int, b: int) -> str:
     """'plan' / 'actual' / '' for a figure at s[a:b]: the nearest plan or actual word before it in its clause, else after it."""
     dl = re.compile(r"[.;,]|\b(?:but|while|whilst|whereas|against|compared|versus|vs)\b|\bwith\b", re.I)
@@ -92,7 +97,10 @@ def _kind_before_after(s: str, a: int, b: int) -> str:
     pre = pre[last:]
     kinds = [(m.start(), "plan") for m in _PLAN.finditer(pre)] + [(m.start(), "actual") for m in _ACTUAL.finditer(pre)]
     if kinds:
-        return max(kinds)[1]
+        pos, k = max(kinds)
+        if k == "plan" and _OUTCOME.search(pre[:pos]):
+            return "actual"   # "exceeded the target at 95%", "under budget at £540k": the figure is the outcome
+        return k
     post = s[b:b + 60]
     m = dl.search(post)
     if m:
@@ -156,12 +164,23 @@ def _fy_keys(s: str) -> set[str]:
 
 def _wrong_fy_column(span: str, ev: list[str]) -> bool:
     ck = _fy_keys(span)
-    if len(ck) != 1 or _CMP.search(span) or len(set(tc._YEAR.findall(_FYK.sub(" ", span)))) > 0:
+    if not ck or len(set(tc._YEAR.findall(_FYK.sub(" ", span)))) > 0:
         return False
-    y = next(iter(ck))
-    figs = _claim_figs(_FYK.sub(" ", span))
-    if not figs:
-        return False
+    if len(ck) == 1 and not _CMP.search(span):
+        pairs = [(next(iter(ck)), f) for f in _claim_figs(_FYK.sub(" ", span))]
+    else:   # several years or a comparison: only a figure directly followed by "in/for/(FY" is bound
+        pairs = []
+        for f in _claim_figs(span):
+            m = re.match(r"\s?(?:[A-Za-z]+\s){0,3}?(?:in|for|during)?\s?\(?(?:FY\s?)?" + _FYK.pattern, span[f[3]:f[3] + 48])
+            if m and _fy_keys(m.group(0)):
+                pairs.append((next(iter(_fy_keys(m.group(0)))), f))
+    for y, f in pairs:
+        if _wrong_one(y, [f], ev):
+            return True
+    return False
+
+
+def _wrong_one(y: str, figs: list, ev: list[str]) -> bool:
     for p in ev:
         for hdr, rows, _cap in _tables(p):
             keys = [_fy_keys(h) for h in hdr]
@@ -236,11 +255,11 @@ def _restated_superseded(span: str, ev: list[str]) -> bool:
 
 
 # ---- class 4: '000 unit dropped ---------------------------------------------------------------------------------------------------------------
-_THOUS = re.compile(r"(?i)(?:[£$]\s?[‘’']?\s?000s?\b|[‘’']000s?\b|\b000s\b|\bin\s+(?:£\s?)?thousands?\b|\b(?:£|gbp)\s?thousands?\b|\(\s*[£$]?\s?k\s*\)|[£$]\s?k\b|\bthousands\s+of\s+pounds\b|\bk\s*£)")
+_THOUS = re.compile(r"(?i)(?:\(\s*[\u2018\u2019']?000s?\s*\)|[£$]\s?[‘’']?\s?000s?\b|[‘’']000s?\b|\b000s\b|\bin\s+(?:£\s?)?thousands?\b|\b(?:£|gbp)\s?thousands?\b|\(\s*[£$]?\s?k\s*\)|[£$]\s?k\b|\bthousands\s+of\s+pounds\b|\bk\s*£)")
 _MULT_AFTER = re.compile(r"(?i)^\s?(?:k\b|m\b|bn\b|thousand|million|billion|,\d{3})")
 
 
-def _in_thousands(ev: list[str], fig: tuple[Decimal, str]) -> bool | None:
+def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bool | None:
     """True: every occurrence of the figure sits in a thousands-stated table / line; False: some occurrence does not; None: figure absent."""
     seen: list[bool] = []
     for p in ev:
@@ -249,6 +268,8 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str]) -> bool | None:
             scoped = bool(_THOUS.search(" ".join(hdr)) or _THOUS.search(cap))
             for row in rows:
                 rscoped = scoped or bool(_THOUS.search(row[0] if row else ""))
+                if word and rscoped and word not in (" ".join(hdr) + " " + cap + " " + (row[0] if row else "")).casefold():
+                    rscoped = False
                 for cell in row:
                     tbl_lines.add(cell)
                     for v, u, _a, _b in tc._figs(cell):
@@ -260,7 +281,7 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str]) -> bool | None:
                 continue
             for v, u, a, b in tc._figs(ln):
                 if _same((v, u), fig):
-                    seen.append(bool(_THOUS.search(ln)) or (i > 0 and bool(_THOUS.search(lines[i - 1])) and not lines[i - 1].strip().startswith("|") and False))
+                    seen.append((bool(_THOUS.search(ln)) and (not word or word in ln.casefold())) or (i > 0 and bool(_THOUS.search(lines[i - 1])) and not lines[i - 1].strip().startswith("|") and False))
     if not seen:
         return None
     return all(seen)
@@ -274,11 +295,15 @@ def _thousands_dropped(span: str, ev: list[str]) -> bool:
         raw = span[a:b]
         if re.search(r"(?i)(?:k|m|bn|%)$", raw) or _MULT_AFTER.match(tail) or u == "%":
             continue
+        word = ""
         if not (u == "£" or re.match(r"(?i)\s?(?:pounds|gbp)\b", tail)):
-            continue
+            wm = re.match(r"\s?([A-Za-z]{4,})", span[b:b + 24])
+            if u != "n" or not wm or wm.group(1).casefold() in ("years", "days", "weeks", "months", "hours", "times", "pounds", "per"):
+                continue
+            word = wm.group(1).casefold()[:4]
         if re.match(r"(?i)\s?(?:per|a|each|/)\b", tail):
             continue   # per-head amounts are not in the table's unit
-        if _in_thousands(ev, (v, u)) is True:
+        if _in_thousands(ev, (v, u), word) is True:
             return True
     return False
 

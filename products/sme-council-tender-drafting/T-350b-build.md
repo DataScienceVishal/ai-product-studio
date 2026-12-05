@@ -32,3 +32,12 @@ Full suite: see the line at the end of this note.
 - Honest unit conversions ("£412,000" from a '000 cell) stay blocked, as on main.
 
 Full suite (`python -m pytest -n 4 -rA`, Postgres 16 local) on the final code: 11003 PASSED lines, 0 FAILED, 0 ERROR, 50 XFAIL, 6 SKIPPED lines (no summary line was printed under -q -rA; counted from the -rA lines).
+
+## Round 2 (reviewer CHANGES)
+Files: `planclaims.py`, tests (`test_r2_*`). I did not open `eval/probes/T-346/`. Still block-only.
+- Class 1: `\w+ed` catch-all removed; `_CLAIM_PAST` is a closed list of delivery/outcome verbs. Commitment words (allocated, scheduled, approved, funded, specified, contracted, earmarked, ring-fenced, published, pledged, set aside) added to the plan side of the claim, so such claims are never checked. "Eastvale runs 30 hired vehicles" no longer blocks.
+- Class 1 classifier: a plan word preceded in its clause by an outcome comparator (exceeded, beat, above, below, under, over, ahead, in line with, met, reached, hit, within...) reads as actual ("exceeded the target at 95%", "under budget at £540k").
+- Class 4: `(000)` / `('000)` marker added; a non-pound claim figure (tonnes, visits...) blocks when its unit word (first 4 letters) is in the thousands-scoped header / row label / line and every occurrence is thousands-scoped, with no k/thousand multiplier.
+- Class 2: comparison claims and claims with several FYs bind a figure to the FY directly after it ("120 in 2022/23", "(2023/24)"); block if it sits only in another FY's column. Unbound figures are ignored.
+Results: reviewer's fresh rows (`reviews/T-350b-fresh.py`, kept): honest newly blocked vs main 0 (H3, H4, H5, H11, H13, H14 now export; H8 blocks on main too); invented still exporting 8 of 19 (A2, A3, A4, A7, B2, B3, C1, C2; main 12); D2 and B4 now block. t350 + t350b + t346 + t304: see line below. T-351 harness main vs branch, 4,950 calls: block->export 0, export->block 0.
+Left (NEXT-T-350b.md): flattened one-line tables (A4, B3), present-tense plan claims (A2, A3, A7), prose FY (B2), "first published / initially / amended" (C1, C2).
