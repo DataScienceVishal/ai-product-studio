@@ -1172,3 +1172,5 @@ Reviewer PASS and security PASS on T-312b head da2ef3ae, full backend suite on t
 - 2026-12-05T10:24Z run ce00: picked T-347 round 2 (plan already written in NEXT-T-347.md, closes known invented trend claims) over T-346 (too large for one run) and T-341 (waits on Q-24, involves spend). Builder on the branch, reviewer re-check before merge. Reversible.
 
 - 2026-12-05T11:10Z run ce00, T-347: reviewer re-check 1 PASS; merged to main 864efcd9 after full suite green on the merged tree. Leftovers (qualifier after metric, timing flake) in one low task. Reversible.
+
+- 2026-12-05T12:08Z run 7a1e, T-303: picked per the 07:59Z priority note (T-304 then T-303). Round 1 reviewer CHANGES: synonyms fed the old header compare (5 invented rows block->export), a cubic pound-cell regex, and 6 honest role/asset over-blocks. Round 2 restricts the new block to known metric families that differ, keeps main's literal compare, and makes the cell scan linear. Re-check 1 PASS, merged 66087c53. Accepted the rare g08 over-block as the safe side (T-349). Reversible.
