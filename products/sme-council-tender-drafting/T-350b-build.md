@@ -48,3 +48,10 @@ Files: `planclaims.py`, tests (`test_r3_*`). I did not open `eval/probes/T-346/`
 - Class 4: non-pound figures need the marker and the unit word (any length, incl. kWh, tCO2e) in that cell's own column header, label-column header or row label; a caption ("£'000 unless stated") applies to money rows only. A flattened one-line table gives no verdict for non-pound units.
 - Tests: all 10 reviewer rows N1-N10 (kept and flat), kWh / tCO2e blocks, caption scope. N8, N9, N10 block on main already (fresh script, main worktree) so they are skipped there (3 skips); N1-N7 export kept and flat.
 Results: t350 + t350b + t346 + t304: 965 passed, 30 skipped, 0 failed. T-351 harness (main vs branch, 4,950 calls): block->export 0, export->block 0. Fresh rows vs main: honest newly blocked 0 in kept/raw (flat N6 fixed); invented still exporting 8 (kept).
+
+## Round 4 (re-check 2)
+Files: `planclaims.py`, tests (`test_r4_*`). I did not open `eval/probes/T-346/`. Still block-only (the changes only remove plan/'000 evidence).
+- Class 1: `_kind_before_after` no longer reads a plan word after the figure; from the post-figure text only "actual" can be read. Plan stays plan through pre-figure frames ("Target 2025/26: X", "aim to ... X"). Fixes R1 ("on our 92% target") and R2 ("[target: 98%]").
+- Class 4 non-pound units: `own` is built from the cell's column header and the row label; any part containing "unless (otherwise) stated" is dropped. The corner header cell counts only when it names the unit word itself ("Visits (000)"), so existing invented rows keep blocking. Fixes R3 and the T346-107 shape.
+- Tests: R1, R2, R3, twins and a T346-107-shaped row (different figures) export raw and flat; six invented twins still block.
+Results: t350b + t350 + t346 + t304 + t351: 1139 passed, 30 skipped, 0 failed. Dev probes: invented 30/30 blocked, honest 18/25 exported (unchanged; the 7 blocks are main-blocked unit conversions). Reviewer fresh script: invented blocked kept 11/19, raw 11, flat 8 (unchanged); honest blocked only H8, N8, N9, N10, R6 (all block on main); R1-R3 export.

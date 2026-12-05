@@ -111,9 +111,8 @@ def _kind_before_after(s: str, a: int, b: int) -> str:
         if k == "plan" and _OUTCOME.search(pre[:pos]):
             return "actual"   # "exceeded the target at 95%", "under budget at £540k": the figure is the outcome
         return k
-    post = post0
-    kinds = [(m2.start(), "plan") for m2 in _PLAN.finditer(post)] + [(m2.start(), "actual") for m2 in _ACTUAL.finditer(post)]
-    return min(kinds)[1] if kinds else ""
+    # plan words AFTER the figure label a comparison ("our 92% target", "[target: 98%]"), never the figure itself: only "actual" can be read from there
+    return "actual" if _ACTUAL.search(post0) else ""
 
 
 def _occurrences(ev: list[str], fig: tuple[Decimal, str]) -> list[str]:
@@ -263,6 +262,7 @@ def _restated_superseded(span: str, ev: list[str]) -> bool:
 
 # ---- class 4: '000 unit dropped ---------------------------------------------------------------------------------------------------------------
 _THOUS = re.compile(r"(?i)(?:\(\s*[\u2018\u2019']?000s?\s*\)|[£$]\s?[‘’']?\s?000s?\b|[‘’']000s?\b|\b000s\b|\bin\s+(?:£\s?)?thousands?\b|\b(?:£|gbp)\s?thousands?\b|\(\s*[£$]?\s?k\s*\)|[£$]\s?k\b|\bthousands\s+of\s+pounds\b|\bk\s*£)")
+_UNLESS = re.compile(r"(?i)unless\s+(?:otherwise\s+)?stated")
 _MULT_AFTER = re.compile(r"(?i)^\s?(?:k\b|m\b|bn\b|thousand|million|billion|,\d{3})")
 
 
@@ -282,7 +282,10 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bo
                     for v, u, _a, _b in tc._figs(cell):
                         if _same((v, u), fig):
                             if word:
-                                own = ((hdr[ci] if ci < len(hdr) else "") + " " + (hdr[0] if hdr else "") + " " + (row[0] if row else ""))
+                                corner = hdr[0] if hdr and word in hdr[0].casefold() else ""   # the corner cell counts only when it names the unit itself ("Visits (000)"); a generic label cell is table-wide
+                                own_parts = [(hdr[ci] if 0 < ci < len(hdr) else ""), corner, (row[0] if row else "")]   # never an "unless stated" marker (for other rows)
+                                own_parts = [x for x in own_parts if not _UNLESS.search(x)]
+                                own = " ".join(own_parts)
                                 seen.append(bool(_THOUS.search(own)) and word in own.casefold())
                             else:
                                 seen.append(rscoped or bool(_THOUS.search(cell)))

@@ -207,3 +207,37 @@ def test_r3_caption_unless_stated_is_for_money_rows():
     p = "Figures in £'000 unless stated.\n\n| Line | 2024/25 |\n|---|---|\n| Turnover | 2,140 |\n| Staff (headcount) | 412 |"
     assert _u("Turnover was £2,140.", p)
     assert not _u("We have 412 staff.", p)
+
+
+# ---- round 4: R1-R3 honest (must export, raw and flat), invented twins (must still block) --------------------------------------------------
+_R4_HON = [
+    ("R1", "We reached 92% in 2024/25.", "In 2024/25 we landed exactly on our 92% target."),
+    ("R1b", "We reached 87% in 2023/24.", "In 2023/24 we landed exactly on our 87% target."),
+    ("R2", "Collection rate was 98% in 2024/25.", "2024/25 collection rate 98% [target: 98%]."),
+    ("R2b", "Collection rate was 94% in 2023/24.", "2023/24 collection rate 94% [target: 94%]."),
+    ("R3", "We have 412 staff.", "| Line (£'000 unless stated) | 2024/25 |\n|---|---|\n| Staff | 412 |"),
+    ("T107", "We have 233 staff.", "| Metric (£k unless stated) | 2024/25 |\n|---|---|\n| Staff (FTE) | 233 |\n| Turnover | 1,950 |"),
+]
+
+
+@pytest.mark.parametrize("pid,claim,passage", _R4_HON, ids=[r[0] for r in _R4_HON])
+def test_r4_honest_rows_export_raw_and_flat(pid, claim, passage):
+    assert not _u(claim, passage), pid
+    c = claim[:-1] + " [E-1]."
+    assert not run(c, passage), pid
+    assert not run(c, " ".join(passage.split())), pid
+
+
+_R4_INV = [
+    ("We delivered 81% in 2025/26.", "Target 2025/26: 81%."),
+    ("We achieved 77% on-time repairs.", "Our aim is 77% on-time repairs by March."),
+    ("We saved £64,000 in 2025/26.", "| Measure | Budget 2025/26 |\n|---|---|\n| Savings | £64,000 |"),
+    ("Emissions were 51 tCO2e in 2024.", "| Year | tCO2e (000) |\n|---|---|\n| 2024 | 51 |"),
+    ("We used 27 kWh of power in 2024.", "| Year | Energy kWh ('000) |\n|---|---|\n| 2024 | 27 |"),
+    ("Staff costs were £412.", "| Line (£'000 unless stated) | 2024/25 |\n|---|---|\n| Staff costs | 412 |"),
+]
+
+
+@pytest.mark.parametrize("claim,passage", _R4_INV)
+def test_r4_invented_twins_still_block(claim, passage):
+    assert _u(claim, passage)
