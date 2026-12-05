@@ -64,3 +64,27 @@ The control `Headcount fell from 45 in fiscal 2024 to 38 [E-2].` exports on both
 | tighten only (nothing that blocks on main exports here) | PASS (structural; 0 flips across my probe and the builder's 2,720-row grid; claimcheck suite green) |
 | no over-block of honest plain-text claims | **FAIL** (H1-H6, through the `_TO_FIG` fallback) |
 | performance-safe | PASS (linear; worst probe 0.34 s at 20k repetitions) |
+
+## Re-check 1 (round 1: code e47038f4, head 67e884e3)
+
+**Verdict: PASS.** C1 is fixed. The bar (tighten only, no honest plain-text over-block, linear time) is met.
+
+What changed:
+- `_TO_FIG` is now `match`-anchored. Before "to" it allows only dating leftovers: whitespace, `(),`, a year token, and the words in/during/for/the/fiscal/financial/year/fy/restated.
+- The figure is now read with `_NUM.match` + `_fig_text`, so scale words need a word boundary.
+- A new fold-expansion guard makes `_prior_cmp_conflict` return True when folding makes the claim longer than `2*len+16`.
+
+None of the regex alternatives can match the same text (whitespace/punctuation vs digits vs whole words), so the engine cannot backtrack catastrophically.
+
+Evidence (separate detached worktrees of main e9adc798 and of origin 67e884e3):
+- `pytest -q -o addopts="" -n 4 tests/ -k claimcheck`: **7592 passed, 50 xfailed, 0 failed**. This includes the 63 tests in `test_tender_claimcheck_t344.py`, of which 9 are new: H1-H6, two variants, a control, and the guard test.
+- New probe of 19 rows, run on main and on the branch:
+  - The six C1 honest rows, plus "enough to invest £0.6m", plus a cross-sentence "Costs fell to £0.6m": all now pcc False. Each one is the same on main and the branch (export/export, or block/block where another rule blocks on main too).
+  - Honest plain rows newly blocked: **0**. The honest rows that block on both main and the branch ("in the year to March 2024 to", "2024/25 financial year to", "2024–25 to", "to 1,500 m²") block because of other rules, not this change. They are not regressions.
+  - Block-on-main to export-on-branch flips: **0**.
+  - Attacks newly blocked: fiscal swap, (FY2024) swap, "to reach", and bold + fiscal. These went from export to BLOCK, with pcc True.
+  - Attacks still blocked by other rules on both: "FY ending", "financial year ended March 2024 to", "thanks to 12 new contracts, to".
+- Timing: five hostile shapes together (a flood of dating words before "to", a "(FY2024) to" flood, a cue flood, a "㎡" fold-expansion flood, and an "in in in" flood). At n=2,000: 0.15 s on the branch (0.08 s on main). At n=20,000: 2.31 s on the branch (1.68 s on main). Scaling is near-linear and in step with main. There is no regex blowup. The new guard returns True straight away for the expansion flood.
+- Guard against honest text: a claim with "1,200m²" and "½" does not trigger it (pcc False). Characters that more than double the text under NFKC do not occur in honest claim text, so failing closed is acceptable.
+
+Still open (not blockers, and the same on main): the S1 fold gaps (Armenian/small-capital letters, Mn marks, Hangul filler, HTML emphasis, markdown links), item B, and the S3 swapped-years leak with no "in".
