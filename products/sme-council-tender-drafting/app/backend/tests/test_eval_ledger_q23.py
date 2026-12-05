@@ -129,8 +129,10 @@ def test_unknown_approval_has_no_ledger(tmp_path):
 
 
 def test_copy_of_ledger_in_another_dir_is_refused_without_test_flag(tmp_path, monkeypatch):
-    """T-343 L1: right file name, wrong directory = a fresh budget; refused unless the test-only env is set."""
-    monkeypatch.delenv(L.TEST_ANYWHERE_ENV, raising=False)
+    """T-343 L1: right file name, wrong directory = a fresh budget; refused unless the test-only switch is on (T-356: a module
+    attribute; the old env var no longer opens it)."""
+    monkeypatch.setattr(L, "_TEST_ALLOW_ANYWHERE", False)
+    monkeypatch.setenv("STUDIO_LEDGER_TEST_ANYWHERE", "1")       # the T-343 env escape is gone: setting it must change nothing
     c23, c19 = cfg23(tmp_path), L.load_budget_config()
     for path, cfg in ((tmp_path / "ledger_q23.jsonl", c23), (tmp_path / "ledger.jsonl", c19),
                       (T.LEDGER.parent / ".." / "eval" / "x" / "ledger_q23.jsonl", c23)):
@@ -141,7 +143,7 @@ def test_copy_of_ledger_in_another_dir_is_refused_without_test_flag(tmp_path, mo
     assert L.Ledger(link, c23).path == link
     assert L.Ledger(T.LEDGER.parent / ".." / T.LEDGER.parent.name / "ledger_q23.jsonl", c23)
     assert L.Ledger(tmp_path / "elsewhere.jsonl", c23, dry_run=True).dry_run
-    monkeypatch.setenv(L.TEST_ANYWHERE_ENV, "1")
+    monkeypatch.setattr(L, "_TEST_ALLOW_ANYWHERE", True)
     assert L.Ledger(tmp_path / "d" / "ledger_q23.jsonl", c23)
 
 
@@ -151,7 +153,7 @@ def test_preflight_refuses_a_closed_group(tmp_path, capsys, monkeypatch):
     assert closed.cfg.closed_groups and T.remaining(closed) == 0.0
     assert T.remaining(led23(tmp_path)) == 0.5          # open group: unchanged
     est = {"expected_usd": 0.01, "worst_usd": 0.02, "calls": 1}
-    with pytest.raises(L.BudgetExceeded):
+    with pytest.raises(L.BudgetExceeded, match="group sealed_t340 is closed"):
         T.check_preflight(closed, est)
     monkeypatch.setattr(T, "open_ledger", lambda: closed)
     monkeypatch.setattr(T, "load_items", lambda *_: [])

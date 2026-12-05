@@ -29,7 +29,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "budget.json"
 DEFAULT_LEDGER = HERE / "ledger.jsonl"
-TEST_ANYWHERE_ENV = "STUDIO_LEDGER_TEST_ANYWHERE"   # test-only: "1" lets a live Ledger live outside eval/ (name is still enforced)
+# T-356 (review T-343 S1): test-only switch that lets a live Ledger live outside eval/ (the name is still enforced). A module
+# attribute, not an environment variable, so a shell export or a subprocess cannot carry it into a live CLI; tests turn it on
+# with monkeypatch.setattr(ledger, "_TEST_ALLOW_ANYWHERE", True).
+_TEST_ALLOW_ANYWHERE = False
 DRY_MODEL = "fake"
 
 
@@ -213,8 +216,8 @@ class Ledger:
             if self.path.name != want:
                 raise BudgetConfigError(f"a {cfg.approved_by} ledger must be a file named {want!r}, not {self.path.name!r}: refused")
             # T-343 (review T-342 L1): the name alone let a copy in another directory start a fresh budget. A live ledger must be the
-            # committed file itself (resolved, so symlinks and ".." cannot dodge it). Tests set TEST_ANYWHERE_ENV to use temp dirs.
-            if os.environ.get(TEST_ANYWHERE_ENV) != "1" and self.path.resolve() != (HERE / want).resolve():
+            # committed file itself (resolved, so symlinks and ".." cannot dodge it). Tests set _TEST_ALLOW_ANYWHERE to use temp dirs.
+            if _TEST_ALLOW_ANYWHERE is not True and self.path.resolve() != (HERE / want).resolve():
                 raise BudgetConfigError(f"a {cfg.approved_by} ledger must be the committed file {str(HERE / want)!r}, "
                                         f"not {str(self.path)!r}: refused")
         self._lock = threading.Lock()

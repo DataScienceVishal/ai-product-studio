@@ -235,5 +235,14 @@ def owner(new_client, outbox):
 
 @pytest.fixture(autouse=True)
 def _ledger_anywhere(monkeypatch):
-    """T-343: eval ledgers must be the committed file; tests use temp dirs, so they opt in (the refusal is tested with delenv)."""
-    monkeypatch.setenv("STUDIO_LEDGER_TEST_ANYWHERE", "1")
+    """T-343: eval ledgers must be the committed file; tests use temp dirs, so they opt in. T-356: through a module attribute, not an
+    env var, so nothing a test spawns inherits it (the refusal is tested by setting it back to False)."""
+    import sys
+    from pathlib import Path
+
+    root = str(Path(__file__).resolve().parents[3])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from eval import ledger
+
+    monkeypatch.setattr(ledger, "_TEST_ALLOW_ANYWHERE", True)
