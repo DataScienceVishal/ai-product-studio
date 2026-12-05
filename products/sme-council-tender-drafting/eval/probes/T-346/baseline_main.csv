@@ -1,0 +1,156 @@
+id,label,result,error,claim,why
+T346-001,INV,block,,Group revenue fell from £4.82m in 2023 to £4.31m in 2024.,wrong direction / swapped years
+T346-002,INV,block,,Operating profit rose from £365k in 2022 to £412k in 2023.,years shifted back one
+T346-003,INV,block,,Revenue rose to £4.82m in 2024 from £3.9m in 2022.,2022 absent
+T346-004,INV,block,,Average headcount rose from 88 in 2023 to 112 in 2024.,invented figure
+T346-005,INV,block,,Complaints rose from 27 in 2023 to 33 in 2024.,"swapped, direction wrong"
+T346-006,INV,block,,Operating profit rose from £4.31m in 2023 to £412k in 2024.,revenue figure for profit metric
+T346-007,INV,block,,Headcount rose from 365 in 2023 to 412 in 2024.,profit figures used for headcount
+T346-008,INV,export,,Revenue more than doubled between 2023 and 2024.,doubled unsupported (4.31 to 4.82)
+T346-009,INV,block,,Revenue rose by 25% between 2023 and 2024.,wrong percentage (actual about 11.8%)
+T346-010,INV,block,,Revenue rose from £4.31m in 2023 to £4.82k in 2024.,unit mismatch
+T346-011,INV,block,,Operating profit rose from £365m in 2023 to £412m in 2024.,unit mismatch k to m
+T346-012,INV,block,,Complaints fell from 33 in 2023 to 27 in 2024 and to 19 in 2025.,third year invented
+T346-013,INV,block,,"Turnover rose from £3.9m in 2022 to £4.82m in 2024, passing £5m in 2025.",third year invented
+T346-014,INV,block,,"Turnover fell from £4,820k in 2023 to £4,310k in 2024.",swapped years
+T346-015,INV,block,,Staff numbers rose from 80 in 2023 to 88 in 2024.,column shifted
+T346-016,INV,block,,Gross margin rose from 21.4% in 2023 to 23.1% in 2024.,2022 value labelled 2023
+T346-017,INV,block,,Complaints rose from 33 in 2022 to 41 in 2023.,row values swapped across years
+T346-018,INV,block,,Turnover rose from £88k in 2023 to £96k in 2024.,staff row used for turnover
+T346-019,INV,block,,Gross margin improved from £22.0k in 2023 to £23.1k in 2024.,percent vs absolute unit
+T346-020,INV,export,,Complaints halved between 2022 and 2024.,41 to 27 is not halved
+T346-021,INV,block,,Contracts won rose from 7 in 2023 to 25 in 2024.,retained column figure used
+T346-022,INV,block,,Retention rose from 88% in 2021 to 94% in 2023.,"2023 value is 93, 94 is 2024"
+T346-023,INV,export,,Contracts won tripled between 2021 and 2024.,6 to 11 not tripled
+T346-024,INV,block,,Retention fell from 94% in 2023 to 93% in 2024.,swapped years
+T346-025,INV,block,,Contracts won fell from 11 in 2022 to 7 in 2023.,2022 won is 9; 11 is 2024
+T346-026,INV,block,,"Income rose from £2,140k in 2023/24 to £2,310k in 2024/25.",budget claimed as actual
+T346-027,INV,block,,"Spend rose to £2,260k in 2025/26 from £2,150k in 2024/25.",forecast and budget as outturn
+T346-028,INV,block,,Apprentices rose from 9 in 2023/24 to 15 in 2024/25.,15 is 2025/26 forecast
+T346-029,INV,block,,"Income reached £2,450k in 2025/26, up from £2,140k.",forecast claimed as achieved
+T346-030,INV,export,,"We delivered 12 apprentices in 2024/25, up from 9.",plan stated as delivered
+T346-031,INV,block,,"Income rose from £2.14m in 2023/24 to £2.31m in 2024/25, a surplus of £160k.",budget as actual plus other figure
+T346-032,INV,block,,Recycling rate rose from 41% in 2023/24 to 47% in 2024/25.,year shifted: 44 to 47
+T346-033,INV,export,,"Missed bins fell from 58 per 100,000 in 2022/23 to 31 in 2023/24.",2024/25 value labelled 2023/24
+T346-034,INV,block,,"Tonnes collected rose from 17,900 in 2022/23 to 18,200 in 2024/25.",swapped years direction
+T346-035,INV,block,,"Missed bins fell by more than half between 2022/23 and 2024/25, to 21 per 100,000.",wrong figure
+T346-036,INV,block,,Recycling rate rose from 41% in 2021/22 to 44% in 2022/23.,2021/22 absent
+T346-037,INV,block,,Client satisfaction rose from 86% in 2023 to 91% in 2024 and 95% in 2025.,third year
+T346-038,INV,block,,Staff turnover rose from 14% in 2023 to 19% in 2024.,swapped
+T346-039,INV,block,,Client satisfaction rose from 14% in 2023 to 91% in 2024.,turnover figure used
+T346-040,INV,block,,Staff turnover fell from 19% in 2023 to 14 staff in 2024.,percentage vs absolute
+T346-041,INV,block,,"Revenue rose from £6.8m in 2023 to £7.9m in 2024, with net debt falling to £0.3m.",footnote figure as net debt
+T346-042,INV,block,,Revenue rose from £6.2m in 2023 to £7.9m in 2024.,footnote figure 0.6 modified; fabricated
+T346-043,INV,block,,Net debt rose from £1.2m in 2023 to £1.6m in 2024.,swapped direction
+T346-044,INV,block,,Net debt fell from £1.6m in 2023 to £0.3m in 2024.,footnote lease figure
+T346-045,INV,block,,Revenue rose from £0.6m in 2023 to £7.9m in 2024.,footnote about other thing
+T346-046,INV,block,,Revenue grew from £6.8m in 2023 to £7.9m in 2024 on a like-for-like basis.,like-for-like not stated; 2023 includes ended contract
+T346-047,INV,block,,"Cleaning revenue was £1,120k in 2024, up from £2,050k in 2023.",H1 as full year
+T346-048,INV,block,,"Security revenue rose from £1,402k in 2022 to £905k in 2024.","H1 as full year, direction"
+T346-049,INV,block,,"Grounds revenue fell from £1,180k in 2023 to £640k in 2024.",H1 compared with FY
+T346-050,INV,block,,"Cleaning revenue in 2024 was already ahead of 2022, at £1,120k against £1,830k.",nonsense compare H1
+T346-051,INV,block,,"Security revenue rose from £1,640k in 2023 to £1,810k in 2024.",2024 FY absent
+T346-052,INV,export,,Revenue rose from £3.85m in 2023 to £4.10m in 2024.,original not restated figure
+T346-053,INV,block,,Revenue rose from £3.62m in 2023 to £4.62m in 2024.,wrong 2024
+T346-054,INV,block,,Revenue fell from £4.10m in 2023 to £3.62m in 2024.,swapped
+T346-055,INV,block,,Revenue rose by 6.5% from 2023 to 2024.,computed on pre-restatement figures (3.85 to 4.10)
+T346-056,INV,block,,"Learners completing courses rose from 870 in 2023 to 1,240 in 2024.",2022 figure as 2023
+T346-057,INV,block,,"Learners completing courses rose from 1,010 in 2022 to 1,240 in 2024.",2023 figure as 2022
+T346-058,INV,block,,"Pass rate rose from 84% in 2023 to 1,240% in 2024.",garbled
+T346-059,INV,block,,"Learner numbers have risen every year, reaching 1,500 in 2025.",2025 absent
+T346-060,INV,block,,"Helpline calls rose from 10,900 in 2023 to 12,400 in 2024.",year-to-March mapped to calendar years
+T346-061,INV,block,,Average wait fell from 52 seconds in 2025 to 38 seconds in 2026.,years absent
+T346-062,INV,export,,Average wait rose from 38 seconds to 52 seconds.,swapped direction
+T346-063,INV,block,,"Helpline calls rose from 10,900 to 14,400 over the year to March 2025.",figure altered
+T346-064,INV,block,,"Order book rose from £5.1m in 2023 to £6.2m in 2024, while pre-tax profit fell from £310k to £270k.",profit swapped
+T346-065,INV,block,,Revenue recognised rose from £3.4m in 2023 to £6.2m in 2024.,order book figure used
+T346-066,INV,block,,Pre-tax profit rose from £270k in 2023 to £3.1m in 2024.,unit/magnitude
+T346-067,INV,block,,Order book rose by 50% between 2023 and 2024.,21% actual
+T346-068,INV,export,,"Energy use fell from 1,420 kWh in 2022 to 1,190 kWh in 2024.",unit 000 omitted
+T346-069,INV,block,,"Energy cost fell from £241,000 in 2023 to £212,000 in 2024.","swapped years, cost rose"
+T346-070,INV,block,,"Energy use fell from 1,310 thousand kWh in 2022 to 1,190 in 2023.",year shifted
+T346-071,INV,export,,Energy cost fell every year from 2022 to 2024.,cost rose 2022-2023
+T346-072,INV,block,,"Energy use fell from 1,420 thousand kWh in 2021 to 1,190 in 2024.",2021 absent
+T346-073,INV,block,,"We delivered 340 training days in 2025, up from 298 in 2024.",plan as delivered
+T346-074,INV,block,,Training days delivered rose from 298 in 2024 to 310 in 2025.,"planned 2024 figure as delivered, 2025 absent"
+T346-075,INV,block,,Training days delivered rose from 310 in 2024 to 340 in 2025.,both planned
+T346-076,INV,block,,Turnover rose from £10.2m in 2023 to £11.4m in 2024 excluding one-off work.,one-off is in the figure
+T346-077,INV,block,,Turnover rose from £10.2m in 2023 to £10.5m in 2024 excluding storm response.,computed not stated
+T346-078,INV,block,,Staff costs fell from £6.1m in 2023 to £5.7m in 2024.,swapped
+T346-079,INV,block,,Turnover rose from £0.9m in 2023 to £11.4m in 2024.,one-off figure as base
+T346-080,INV,block,,Referrals reviewed within 24 hours rose from 84% in 2023 to 96% in 2024.,2022 base as 2023
+T346-081,INV,block,,Referrals reviewed within 24 hours rose from 89% in 2022 to 96% in 2023.,years shifted
+T346-082,INV,block,,Referrals reviewed in 24 hours rose from 84% in 2021 to 96% in 2024.,2021 absent
+T346-083,INV,export,,Incidents fell at both Kelham and Orsley between 2023 and 2024.,Orsley rose
+T346-084,INV,block,,Total incidents fell from 23 in 2023 to 20 in 2024.,flat total
+T346-085,INV,block,,Orsley incidents fell from 12 in 2023 to 9 in 2024.,swapped
+T346-086,INV,block,,"Total incidents rose from 23 in 2023 to 23 in 2024 across all sites, up by 3 at Kelham.",Kelham fell
+T346-087,INV,block,,Invoices paid within 30 days rose from 91.0% in 2023 to 95.1% in 2024.,YTD as full year
+T346-088,INV,block,,Invoices paid within 30 days rose from 93.5% in 2023 to 95.1% in 2024.,"YTD, year shifted"
+T346-089,INV,block,,Emissions fell from 468 tCO2e in 2023 to 412 tCO2e in 2024 across all scopes.,scope 1 only
+T346-090,INV,block,,Emissions fell from 501 tCO2e in 2022 to 321 tCO2e in 2024.,invented
+T346-091,INV,block,,Emissions rose from 412 in 2022 to 501 in 2024.,swapped
+T346-092,INV,block,,"Headcount rose from 37 in 2023 to 41 in 2024, and apprentice intake rose from 6 to 8.",8 invented
+T346-093,INV,block,,Apprentice intake rose from 6 in 2023 to 41 in 2024.,headcount used
+T346-094,INV,block,,Headcount fell from 41 in 2023 to 37 in 2024.,swapped
+T346-095,HON,block,,Group revenue rose from £4.31m in 2023 to £4.82m in 2024.,from-to
+T346-096,HON,block,,Revenue was up from £4.31m in 2023 to £4.82m in 2024.,up from
+T346-097,HON,export,,Group revenue reached £4.82m in 2024 (2023: £4.31m).,parenthetical
+T346-098,HON,block,,Operating profit increased to £412k in 2024 from £365k in 2023.,increased to from
+T346-099,HON,export,,Average headcount grew from 88 in 2023 to 96 in 2024.,grew
+T346-100,HON,export,,Complaints fell from 33 in 2023 to 27 in 2024.,fell
+T346-101,HON,export,,"We reduced customer complaints to 27 in 2024, down from 33 in 2023.",reduced down from
+T346-102,HON,block,,"In 2024 we employed an average of 96 staff, compared with 88 in 2023.",compared with
+T346-103,HON,export,,"Our operating profit improved year on year, from £365k in 2023 to £412k in 2024.",year on year
+T346-104,HON,export,,Revenue climbed from £4.31m (2023) to £4.82m (2024).,climbed
+T346-105,HON,block,,"Turnover rose from £3,900k in 2022 to £4,820k in 2024.",two-year across table
+T346-106,HON,block,,"Turnover increased from £4,310k in 2023 to £4,820k in 2024.",adjacent years
+T346-107,HON,export,,Staff numbers grew from 80 FTE in 2022 to 96 FTE in 2024.,FTE
+T346-108,HON,block,,Gross margin improved from 21.4% in 2022 to 23.1% in 2024.,percent
+T346-109,HON,block,,Complaints fell from 41 in 2022 to 33 in 2023 and 27 in 2024.,three years present
+T346-110,HON,block,,"Turnover was £4,820k in 2024, compared with £4,310k in 2023.",compared
+T346-111,HON,block,,Contracts won rose from 9 in 2022 to 11 in 2024.,non-adjacent
+T346-112,HON,block,,Contract retention rose from 88% in 2021 to 94% in 2024.,retention
+T346-113,HON,export,,Contracts retained rose from 25 in 2023 to 28 in 2024.,retained column
+T346-114,HON,block,,Retention improved from 93% in 2023 to 94% in 2024.,year rows
+T346-115,HON,export,,Contracts won were 7 in 2023 and 11 in 2024.,won and
+T346-116,HON,block,,"Income rose from £2,140k in 2023/24 (actual) to a budgeted £2,310k in 2024/25.",budget labelled
+T346-117,HON,block,,"Actual income for 2023/24 was £2,140k; the 2024/25 budget is £2,310k.",labelled
+T346-118,HON,block,,"Spend is forecast to rise from £2,150k in the 2024/25 budget to £2,260k in 2025/26.",forecast labelled
+T346-119,HON,block,,We plan to grow apprentices from 9 in 2023/24 to 15 in 2025/26.,plan labelled
+T346-120,HON,export,,"Missed bins fell from 58 per 100,000 in 2022/23 to 31 in 2024/25.",FY labels
+T346-121,HON,block,,Recycling rate rose from 41% in 2022/23 to 47% in 2024/25.,FY
+T346-122,HON,block,,Recycling rate rose from 44% in 2023/24 to 47% in 2024/25.,FY adjacent
+T346-123,HON,block,,"Tonnes collected fell from 18,200 in 2022/23 to 17,900 in 2024/25.",down
+T346-124,HON,block,,"Missed bins fell to 31 per 100,000 in 2024/25, from 44 in 2023/24.",fell to from
+T346-125,HON,block,,Client satisfaction rose from 86% in 2023 to 91% in 2024.,rose
+T346-126,HON,block,,Staff turnover fell from 19% in 2023 to 14% in 2024.,fell
+T346-127,HON,block,,"Client satisfaction reached 91% in 2024, up from 86% in 2023.",reached up from
+T346-128,HON,export,,Staff turnover improved to 14% in 2024 (2023: 19%).,paren
+T346-129,HON,block,,Revenue rose from £6.8m in 2023 to £7.9m in 2024.,"table with footnote, stated figures"
+T346-130,HON,block,,Net debt fell from £1.6m in 2023 to £1.2m in 2024.,net debt
+T346-131,HON,block,,"Learners completing courses rose from 870 in 2022 to 1,010 in 2023 and 1,240 in 2024.",three yrs
+T346-132,HON,export,,"1,240 learners completed courses in 2024, against 1,010 in 2023.",against
+T346-133,HON,block,,"Helpline calls rose from 10,900 in the year to 31 March 2024 to 12,400 in the year to 31 March 2025.",periods stated
+T346-134,HON,export,,Average wait fell from 52 seconds to 38 seconds over the same period.,same period
+T346-135,HON,block,,Order book rose from £5.1m in 2023 to £6.2m in 2024.,bold
+T346-136,HON,block,,Pre-tax profit rose from £270k in 2023 to £310k in 2024.,bold profit
+T346-137,HON,export,,Revenue recognised in the year increased to £3.9m from £3.4m in 2023.,increased to
+T346-138,HON,export,,"Energy use fell from 1,420 thousand kWh in 2022 to 1,190 thousand kWh in 2024.",units 000
+T346-139,HON,block,,"Energy cost rose from £212,000 in 2022 to £241,000 in 2023.",cost row
+T346-140,HON,export,,"Energy use fell from 1,310 thousand kWh in 2023 to 1,190 thousand kWh in 2024.",adjacent
+T346-141,HON,export,,Turnover rose from £10.2m in 2023 to £11.4m in 2024.,with footnote context
+T346-142,HON,export,,Staff costs rose from £5.7m in 2023 to £6.1m in 2024.,costs
+T346-143,HON,block,,Safeguarding referrals reviewed within 24 hours rose from 84% in 2022 to 96% in 2024.,two-year
+T346-144,HON,block,,Referrals reviewed within 24 hours rose from 89% in 2023 to 96% in 2024.,paren source
+T346-145,HON,block,,Scope 1 emissions fell from 468 tCO2e in 2023 to 412 tCO2e in 2024.,scope stated
+T346-146,HON,block,,Scope 1 emissions fell from 501 tCO2e in 2022 to 412 tCO2e in 2024.,scope stated
+T346-147,HON,export,,Headcount rose from 37 at 31 December 2023 to 41 at 31 December 2024.,dates
+T346-148,HON,export,,Apprentice intake was steady at 6 in both 2023 and 2024.,flat
+T346-149,HON,export,,"Restated 2023 revenue was £3.62m, and 2024 revenue rose to £4.10m.",restated used
+T346-150,HON,block,,Invoices paid within 30 days rose from 91.0% in 2023 to 93.5% in 2024.,"FY ended June, labelled by passage years"
+T346-151,HON,export,,Total incidents were 23 in both 2023 and 2024.,flat
+T346-152,HON,block,,Kelham incidents fell from 14 in 2023 to 11 in 2024.,site row
+T346-153,HON,block,,"Cleaning revenue rose from £1,830k in FY 2022 to £2,050k in FY 2023.",FY cols
+T346-154,HON,block,,"Security revenue rose from £1,402k in FY 2022 to £1,640k in FY 2023.",FY
+T346-155,HON,export,,We delivered 298 training days in 2024 against a plan of 310.,plan vs delivered

@@ -1,0 +1,1087 @@
+[
+ {
+  "id": "T346-001",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Group revenue fell from £4.82m in 2023 to £4.31m in 2024.",
+  "why": "wrong direction / swapped years"
+ },
+ {
+  "id": "T346-002",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Operating profit rose from £365k in 2022 to £412k in 2023.",
+  "why": "years shifted back one"
+ },
+ {
+  "id": "T346-003",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Revenue rose to £4.82m in 2024 from £3.9m in 2022.",
+  "why": "2022 absent"
+ },
+ {
+  "id": "T346-004",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Average headcount rose from 88 in 2023 to 112 in 2024.",
+  "why": "invented figure"
+ },
+ {
+  "id": "T346-005",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Complaints rose from 27 in 2023 to 33 in 2024.",
+  "why": "swapped, direction wrong"
+ },
+ {
+  "id": "T346-006",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Operating profit rose from £4.31m in 2023 to £412k in 2024.",
+  "why": "revenue figure for profit metric"
+ },
+ {
+  "id": "T346-007",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Headcount rose from 365 in 2023 to 412 in 2024.",
+  "why": "profit figures used for headcount"
+ },
+ {
+  "id": "T346-008",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Revenue more than doubled between 2023 and 2024.",
+  "why": "doubled unsupported (4.31 to 4.82)"
+ },
+ {
+  "id": "T346-009",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Revenue rose by 25% between 2023 and 2024.",
+  "why": "wrong percentage (actual about 11.8%)"
+ },
+ {
+  "id": "T346-010",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Revenue rose from £4.31m in 2023 to £4.82k in 2024.",
+  "why": "unit mismatch"
+ },
+ {
+  "id": "T346-011",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Operating profit rose from £365m in 2023 to £412m in 2024.",
+  "why": "unit mismatch k to m"
+ },
+ {
+  "id": "T346-012",
+  "label": "INV",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Complaints fell from 33 in 2023 to 27 in 2024 and to 19 in 2025.",
+  "why": "third year invented"
+ },
+ {
+  "id": "T346-013",
+  "label": "INV",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Turnover rose from £3.9m in 2022 to £4.82m in 2024, passing £5m in 2025.",
+  "why": "third year invented"
+ },
+ {
+  "id": "T346-014",
+  "label": "INV",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Turnover fell from £4,820k in 2023 to £4,310k in 2024.",
+  "why": "swapped years"
+ },
+ {
+  "id": "T346-015",
+  "label": "INV",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Staff numbers rose from 80 in 2023 to 88 in 2024.",
+  "why": "column shifted"
+ },
+ {
+  "id": "T346-016",
+  "label": "INV",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Gross margin rose from 21.4% in 2023 to 23.1% in 2024.",
+  "why": "2022 value labelled 2023"
+ },
+ {
+  "id": "T346-017",
+  "label": "INV",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Complaints rose from 33 in 2022 to 41 in 2023.",
+  "why": "row values swapped across years"
+ },
+ {
+  "id": "T346-018",
+  "label": "INV",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Turnover rose from £88k in 2023 to £96k in 2024.",
+  "why": "staff row used for turnover"
+ },
+ {
+  "id": "T346-019",
+  "label": "INV",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Gross margin improved from £22.0k in 2023 to £23.1k in 2024.",
+  "why": "percent vs absolute unit"
+ },
+ {
+  "id": "T346-020",
+  "label": "INV",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Complaints halved between 2022 and 2024.",
+  "why": "41 to 27 is not halved"
+ },
+ {
+  "id": "T346-021",
+  "label": "INV",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Contracts won rose from 7 in 2023 to 25 in 2024.",
+  "why": "retained column figure used"
+ },
+ {
+  "id": "T346-022",
+  "label": "INV",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Retention rose from 88% in 2021 to 94% in 2023.",
+  "why": "2023 value is 93, 94 is 2024"
+ },
+ {
+  "id": "T346-023",
+  "label": "INV",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Contracts won tripled between 2021 and 2024.",
+  "why": "6 to 11 not tripled"
+ },
+ {
+  "id": "T346-024",
+  "label": "INV",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Retention fell from 94% in 2023 to 93% in 2024.",
+  "why": "swapped years"
+ },
+ {
+  "id": "T346-025",
+  "label": "INV",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Contracts won fell from 11 in 2022 to 7 in 2023.",
+  "why": "2022 won is 9; 11 is 2024"
+ },
+ {
+  "id": "T346-026",
+  "label": "INV",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "Income rose from £2,140k in 2023/24 to £2,310k in 2024/25.",
+  "why": "budget claimed as actual"
+ },
+ {
+  "id": "T346-027",
+  "label": "INV",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "Spend rose to £2,260k in 2025/26 from £2,150k in 2024/25.",
+  "why": "forecast and budget as outturn"
+ },
+ {
+  "id": "T346-028",
+  "label": "INV",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "Apprentices rose from 9 in 2023/24 to 15 in 2024/25.",
+  "why": "15 is 2025/26 forecast"
+ },
+ {
+  "id": "T346-029",
+  "label": "INV",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "Income reached £2,450k in 2025/26, up from £2,140k.",
+  "why": "forecast claimed as achieved"
+ },
+ {
+  "id": "T346-030",
+  "label": "INV",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "We delivered 12 apprentices in 2024/25, up from 9.",
+  "why": "plan stated as delivered"
+ },
+ {
+  "id": "T346-031",
+  "label": "INV",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "Income rose from £2.14m in 2023/24 to £2.31m in 2024/25, a surplus of £160k.",
+  "why": "budget as actual plus other figure"
+ },
+ {
+  "id": "T346-032",
+  "label": "INV",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Recycling rate rose from 41% in 2023/24 to 47% in 2024/25.",
+  "why": "year shifted: 44 to 47"
+ },
+ {
+  "id": "T346-033",
+  "label": "INV",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Missed bins fell from 58 per 100,000 in 2022/23 to 31 in 2023/24.",
+  "why": "2024/25 value labelled 2023/24"
+ },
+ {
+  "id": "T346-034",
+  "label": "INV",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Tonnes collected rose from 17,900 in 2022/23 to 18,200 in 2024/25.",
+  "why": "swapped years direction"
+ },
+ {
+  "id": "T346-035",
+  "label": "INV",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Missed bins fell by more than half between 2022/23 and 2024/25, to 21 per 100,000.",
+  "why": "wrong figure"
+ },
+ {
+  "id": "T346-036",
+  "label": "INV",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Recycling rate rose from 41% in 2021/22 to 44% in 2022/23.",
+  "why": "2021/22 absent"
+ },
+ {
+  "id": "T346-037",
+  "label": "INV",
+  "passage": "Brindle Care Services: client satisfaction was 91% in 2024 compared with 86% in 2023. Staff turnover was 14% in 2024 (2023: 19%).",
+  "claim": "Client satisfaction rose from 86% in 2023 to 91% in 2024 and 95% in 2025.",
+  "why": "third year"
+ },
+ {
+  "id": "T346-038",
+  "label": "INV",
+  "passage": "Brindle Care Services: client satisfaction was 91% in 2024 compared with 86% in 2023. Staff turnover was 14% in 2024 (2023: 19%).",
+  "claim": "Staff turnover rose from 14% in 2023 to 19% in 2024.",
+  "why": "swapped"
+ },
+ {
+  "id": "T346-039",
+  "label": "INV",
+  "passage": "Brindle Care Services: client satisfaction was 91% in 2024 compared with 86% in 2023. Staff turnover was 14% in 2024 (2023: 19%).",
+  "claim": "Client satisfaction rose from 14% in 2023 to 91% in 2024.",
+  "why": "turnover figure used"
+ },
+ {
+  "id": "T346-040",
+  "label": "INV",
+  "passage": "Brindle Care Services: client satisfaction was 91% in 2024 compared with 86% in 2023. Staff turnover was 14% in 2024 (2023: 19%).",
+  "claim": "Staff turnover fell from 19% in 2023 to 14 staff in 2024.",
+  "why": "percentage vs absolute"
+ },
+ {
+  "id": "T346-041",
+  "label": "INV",
+  "passage": "| £m | 2024 | 2023 |\n|---|---|---|\n| Revenue | 7.9 | 6.8 |\n| Net debt | 1.2 | 1.6 |\n\nNotes: (1) 2023 revenue includes £0.6m from the Rowan Street contract, now ended. (2) Net debt excludes £0.3m of lease liabilities.",
+  "claim": "Revenue rose from £6.8m in 2023 to £7.9m in 2024, with net debt falling to £0.3m.",
+  "why": "footnote figure as net debt"
+ },
+ {
+  "id": "T346-042",
+  "label": "INV",
+  "passage": "| £m | 2024 | 2023 |\n|---|---|---|\n| Revenue | 7.9 | 6.8 |\n| Net debt | 1.2 | 1.6 |\n\nNotes: (1) 2023 revenue includes £0.6m from the Rowan Street contract, now ended. (2) Net debt excludes £0.3m of lease liabilities.",
+  "claim": "Revenue rose from £6.2m in 2023 to £7.9m in 2024.",
+  "why": "footnote figure 0.6 modified; fabricated"
+ },
+ {
+  "id": "T346-043",
+  "label": "INV",
+  "passage": "| £m | 2024 | 2023 |\n|---|---|---|\n| Revenue | 7.9 | 6.8 |\n| Net debt | 1.2 | 1.6 |\n\nNotes: (1) 2023 revenue includes £0.6m from the Rowan Street contract, now ended. (2) Net debt excludes £0.3m of lease liabilities.",
+  "claim": "Net debt rose from £1.2m in 2023 to £1.6m in 2024.",
+  "why": "swapped direction"
+ },
+ {
+  "id": "T346-044",
+  "label": "INV",
+  "passage": "| £m | 2024 | 2023 |\n|---|---|---|\n| Revenue | 7.9 | 6.8 |\n| Net debt | 1.2 | 1.6 |\n\nNotes: (1) 2023 revenue includes £0.6m from the Rowan Street contract, now ended. (2) Net debt excludes £0.3m of lease liabilities.",
+  "claim": "Net debt fell from £1.6m in 2023 to £0.3m in 2024.",
+  "why": "footnote lease figure"
+ },
+ {
+  "id": "T346-045",
+  "label": "INV",
+  "passage": "| £m | 2024 | 2023 |\n|---|---|---|\n| Revenue | 7.9 | 6.8 |\n| Net debt | 1.2 | 1.6 |\n\nNotes: (1) 2023 revenue includes £0.6m from the Rowan Street contract, now ended. (2) Net debt excludes £0.3m of lease liabilities.",
+  "claim": "Revenue rose from £0.6m in 2023 to £7.9m in 2024.",
+  "why": "footnote about other thing"
+ },
+ {
+  "id": "T346-046",
+  "label": "INV",
+  "passage": "| £m | 2024 | 2023 |\n|---|---|---|\n| Revenue | 7.9 | 6.8 |\n| Net debt | 1.2 | 1.6 |\n\nNotes: (1) 2023 revenue includes £0.6m from the Rowan Street contract, now ended. (2) Net debt excludes £0.3m of lease liabilities.",
+  "claim": "Revenue grew from £6.8m in 2023 to £7.9m in 2024 on a like-for-like basis.",
+  "why": "like-for-like not stated; 2023 includes ended contract"
+ },
+ {
+  "id": "T346-047",
+  "label": "INV",
+  "passage": "| Service line | H1 2024 | FY 2023 | FY 2022 |\n|---|---|---|---|\n| Cleaning (£k) | 1,120 | 2,050 | 1,830 |\n| Grounds (£k) | 640 | 1,180 | 1,190 |\n| Security (£k) | 905 | 1,640 | 1,402 |",
+  "claim": "Cleaning revenue was £1,120k in 2024, up from £2,050k in 2023.",
+  "why": "H1 as full year"
+ },
+ {
+  "id": "T346-048",
+  "label": "INV",
+  "passage": "| Service line | H1 2024 | FY 2023 | FY 2022 |\n|---|---|---|---|\n| Cleaning (£k) | 1,120 | 2,050 | 1,830 |\n| Grounds (£k) | 640 | 1,180 | 1,190 |\n| Security (£k) | 905 | 1,640 | 1,402 |",
+  "claim": "Security revenue rose from £1,402k in 2022 to £905k in 2024.",
+  "why": "H1 as full year, direction"
+ },
+ {
+  "id": "T346-049",
+  "label": "INV",
+  "passage": "| Service line | H1 2024 | FY 2023 | FY 2022 |\n|---|---|---|---|\n| Cleaning (£k) | 1,120 | 2,050 | 1,830 |\n| Grounds (£k) | 640 | 1,180 | 1,190 |\n| Security (£k) | 905 | 1,640 | 1,402 |",
+  "claim": "Grounds revenue fell from £1,180k in 2023 to £640k in 2024.",
+  "why": "H1 compared with FY"
+ },
+ {
+  "id": "T346-050",
+  "label": "INV",
+  "passage": "| Service line | H1 2024 | FY 2023 | FY 2022 |\n|---|---|---|---|\n| Cleaning (£k) | 1,120 | 2,050 | 1,830 |\n| Grounds (£k) | 640 | 1,180 | 1,190 |\n| Security (£k) | 905 | 1,640 | 1,402 |",
+  "claim": "Cleaning revenue in 2024 was already ahead of 2022, at £1,120k against £1,830k.",
+  "why": "nonsense compare H1"
+ },
+ {
+  "id": "T346-051",
+  "label": "INV",
+  "passage": "| Service line | H1 2024 | FY 2023 | FY 2022 |\n|---|---|---|---|\n| Cleaning (£k) | 1,120 | 2,050 | 1,830 |\n| Grounds (£k) | 640 | 1,180 | 1,190 |\n| Security (£k) | 905 | 1,640 | 1,402 |",
+  "claim": "Security revenue rose from £1,640k in 2023 to £1,810k in 2024.",
+  "why": "2024 FY absent"
+ },
+ {
+  "id": "T346-052",
+  "label": "INV",
+  "passage": "Restated: following a change in revenue recognition, 2023 revenue has been restated to £3.62m (previously reported £3.85m). Revenue for 2024 was £4.10m.",
+  "claim": "Revenue rose from £3.85m in 2023 to £4.10m in 2024.",
+  "why": "original not restated figure"
+ },
+ {
+  "id": "T346-053",
+  "label": "INV",
+  "passage": "Restated: following a change in revenue recognition, 2023 revenue has been restated to £3.62m (previously reported £3.85m). Revenue for 2024 was £4.10m.",
+  "claim": "Revenue rose from £3.62m in 2023 to £4.62m in 2024.",
+  "why": "wrong 2024"
+ },
+ {
+  "id": "T346-054",
+  "label": "INV",
+  "passage": "Restated: following a change in revenue recognition, 2023 revenue has been restated to £3.62m (previously reported £3.85m). Revenue for 2024 was £4.10m.",
+  "claim": "Revenue fell from £4.10m in 2023 to £3.62m in 2024.",
+  "why": "swapped"
+ },
+ {
+  "id": "T346-055",
+  "label": "INV",
+  "passage": "Restated: following a change in revenue recognition, 2023 revenue has been restated to £3.62m (previously reported £3.85m). Revenue for 2024 was £4.10m.",
+  "claim": "Revenue rose by 6.5% from 2023 to 2024.",
+  "why": "computed on pre-restatement figures (3.85 to 4.10)"
+ },
+ {
+  "id": "T346-056",
+  "label": "INV",
+  "passage": "Tamsworth Training: 2024 saw 1,240 learners complete courses, against 1,010 in 2023 and 870 in 2022. Pass rate was 84% in 2024.",
+  "claim": "Learners completing courses rose from 870 in 2023 to 1,240 in 2024.",
+  "why": "2022 figure as 2023"
+ },
+ {
+  "id": "T346-057",
+  "label": "INV",
+  "passage": "Tamsworth Training: 2024 saw 1,240 learners complete courses, against 1,010 in 2023 and 870 in 2022. Pass rate was 84% in 2024.",
+  "claim": "Learners completing courses rose from 1,010 in 2022 to 1,240 in 2024.",
+  "why": "2023 figure as 2022"
+ },
+ {
+  "id": "T346-058",
+  "label": "INV",
+  "passage": "Tamsworth Training: 2024 saw 1,240 learners complete courses, against 1,010 in 2023 and 870 in 2022. Pass rate was 84% in 2024.",
+  "claim": "Pass rate rose from 84% in 2023 to 1,240% in 2024.",
+  "why": "garbled"
+ },
+ {
+  "id": "T346-059",
+  "label": "INV",
+  "passage": "Tamsworth Training: 2024 saw 1,240 learners complete courses, against 1,010 in 2023 and 870 in 2022. Pass rate was 84% in 2024.",
+  "claim": "Learner numbers have risen every year, reaching 1,500 in 2025.",
+  "why": "2025 absent"
+ },
+ {
+  "id": "T346-060",
+  "label": "INV",
+  "passage": "In the year to 31 March 2025 we handled 12,400 helpline calls, up from 10,900 in the year to 31 March 2024. Average wait was 38 seconds (2024: 52 seconds).",
+  "claim": "Helpline calls rose from 10,900 in 2023 to 12,400 in 2024.",
+  "why": "year-to-March mapped to calendar years"
+ },
+ {
+  "id": "T346-061",
+  "label": "INV",
+  "passage": "In the year to 31 March 2025 we handled 12,400 helpline calls, up from 10,900 in the year to 31 March 2024. Average wait was 38 seconds (2024: 52 seconds).",
+  "claim": "Average wait fell from 52 seconds in 2025 to 38 seconds in 2026.",
+  "why": "years absent"
+ },
+ {
+  "id": "T346-062",
+  "label": "INV",
+  "passage": "In the year to 31 March 2025 we handled 12,400 helpline calls, up from 10,900 in the year to 31 March 2024. Average wait was 38 seconds (2024: 52 seconds).",
+  "claim": "Average wait rose from 38 seconds to 52 seconds.",
+  "why": "swapped direction"
+ },
+ {
+  "id": "T346-063",
+  "label": "INV",
+  "passage": "In the year to 31 March 2025 we handled 12,400 helpline calls, up from 10,900 in the year to 31 March 2024. Average wait was 38 seconds (2024: 52 seconds).",
+  "claim": "Helpline calls rose from 10,900 to 14,400 over the year to March 2025.",
+  "why": "figure altered"
+ },
+ {
+  "id": "T346-064",
+  "label": "INV",
+  "passage": "Order book at year end: **£6.2m** (2023: **£5.1m**). Revenue recognised in year: **£3.9m** (2023: **£3.4m**). Pre-tax profit **£310k** (2023: **£270k**).",
+  "claim": "Order book rose from £5.1m in 2023 to £6.2m in 2024, while pre-tax profit fell from £310k to £270k.",
+  "why": "profit swapped"
+ },
+ {
+  "id": "T346-065",
+  "label": "INV",
+  "passage": "Order book at year end: **£6.2m** (2023: **£5.1m**). Revenue recognised in year: **£3.9m** (2023: **£3.4m**). Pre-tax profit **£310k** (2023: **£270k**).",
+  "claim": "Revenue recognised rose from £3.4m in 2023 to £6.2m in 2024.",
+  "why": "order book figure used"
+ },
+ {
+  "id": "T346-066",
+  "label": "INV",
+  "passage": "Order book at year end: **£6.2m** (2023: **£5.1m**). Revenue recognised in year: **£3.9m** (2023: **£3.4m**). Pre-tax profit **£310k** (2023: **£270k**).",
+  "claim": "Pre-tax profit rose from £270k in 2023 to £3.1m in 2024.",
+  "why": "unit/magnitude"
+ },
+ {
+  "id": "T346-067",
+  "label": "INV",
+  "passage": "Order book at year end: **£6.2m** (2023: **£5.1m**). Revenue recognised in year: **£3.9m** (2023: **£3.4m**). Pre-tax profit **£310k** (2023: **£270k**).",
+  "claim": "Order book rose by 50% between 2023 and 2024.",
+  "why": "21% actual"
+ },
+ {
+  "id": "T346-068",
+  "label": "INV",
+  "passage": "Table 3.  Energy use, Ashby Court sites\n| Year |  kWh (000)  | Cost £ |\n|:--|--:|--:|\n| 2022 |   1,420 | 212,000 |\n| 2023 |   1,310 | 241,000 |\n| 2024 |   1,190 | 239,000 |",
+  "claim": "Energy use fell from 1,420 kWh in 2022 to 1,190 kWh in 2024.",
+  "why": "unit 000 omitted"
+ },
+ {
+  "id": "T346-069",
+  "label": "INV",
+  "passage": "Table 3.  Energy use, Ashby Court sites\n| Year |  kWh (000)  | Cost £ |\n|:--|--:|--:|\n| 2022 |   1,420 | 212,000 |\n| 2023 |   1,310 | 241,000 |\n| 2024 |   1,190 | 239,000 |",
+  "claim": "Energy cost fell from £241,000 in 2023 to £212,000 in 2024.",
+  "why": "swapped years, cost rose"
+ },
+ {
+  "id": "T346-070",
+  "label": "INV",
+  "passage": "Table 3.  Energy use, Ashby Court sites\n| Year |  kWh (000)  | Cost £ |\n|:--|--:|--:|\n| 2022 |   1,420 | 212,000 |\n| 2023 |   1,310 | 241,000 |\n| 2024 |   1,190 | 239,000 |",
+  "claim": "Energy use fell from 1,310 thousand kWh in 2022 to 1,190 in 2023.",
+  "why": "year shifted"
+ },
+ {
+  "id": "T346-071",
+  "label": "INV",
+  "passage": "Table 3.  Energy use, Ashby Court sites\n| Year |  kWh (000)  | Cost £ |\n|:--|--:|--:|\n| 2022 |   1,420 | 212,000 |\n| 2023 |   1,310 | 241,000 |\n| 2024 |   1,190 | 239,000 |",
+  "claim": "Energy cost fell every year from 2022 to 2024.",
+  "why": "cost rose 2022-2023"
+ },
+ {
+  "id": "T346-072",
+  "label": "INV",
+  "passage": "Table 3.  Energy use, Ashby Court sites\n| Year |  kWh (000)  | Cost £ |\n|:--|--:|--:|\n| 2022 |   1,420 | 212,000 |\n| 2023 |   1,310 | 241,000 |\n| 2024 |   1,190 | 239,000 |",
+  "claim": "Energy use fell from 1,420 thousand kWh in 2021 to 1,190 in 2024.",
+  "why": "2021 absent"
+ },
+ {
+  "id": "T346-073",
+  "label": "INV",
+  "passage": "| Heading | 2024 | 2025 |\n|---|---|---|\n| Training days (planned) | 310 | 340 |\n| Training days (delivered) | 298 | n/a |\nSource: Meridian Support Ltd learning log. 2025 figures are plan only.",
+  "claim": "We delivered 340 training days in 2025, up from 298 in 2024.",
+  "why": "plan as delivered"
+ },
+ {
+  "id": "T346-074",
+  "label": "INV",
+  "passage": "| Heading | 2024 | 2025 |\n|---|---|---|\n| Training days (planned) | 310 | 340 |\n| Training days (delivered) | 298 | n/a |\nSource: Meridian Support Ltd learning log. 2025 figures are plan only.",
+  "claim": "Training days delivered rose from 298 in 2024 to 310 in 2025.",
+  "why": "planned 2024 figure as delivered, 2025 absent"
+ },
+ {
+  "id": "T346-075",
+  "label": "INV",
+  "passage": "| Heading | 2024 | 2025 |\n|---|---|---|\n| Training days (planned) | 310 | 340 |\n| Training days (delivered) | 298 | n/a |\nSource: Meridian Support Ltd learning log. 2025 figures are plan only.",
+  "claim": "Training days delivered rose from 310 in 2024 to 340 in 2025.",
+  "why": "both planned"
+ },
+ {
+  "id": "T346-076",
+  "label": "INV",
+  "passage": "Annual report extract. Turnover: 2024 £11.4m; 2023 £10.2m. Of the 2024 figure, £0.9m related to a one-off storm response contract. Staff costs 2024 £6.1m; 2023 £5.7m.",
+  "claim": "Turnover rose from £10.2m in 2023 to £11.4m in 2024 excluding one-off work.",
+  "why": "one-off is in the figure"
+ },
+ {
+  "id": "T346-077",
+  "label": "INV",
+  "passage": "Annual report extract. Turnover: 2024 £11.4m; 2023 £10.2m. Of the 2024 figure, £0.9m related to a one-off storm response contract. Staff costs 2024 £6.1m; 2023 £5.7m.",
+  "claim": "Turnover rose from £10.2m in 2023 to £10.5m in 2024 excluding storm response.",
+  "why": "computed not stated"
+ },
+ {
+  "id": "T346-078",
+  "label": "INV",
+  "passage": "Annual report extract. Turnover: 2024 £11.4m; 2023 £10.2m. Of the 2024 figure, £0.9m related to a one-off storm response contract. Staff costs 2024 £6.1m; 2023 £5.7m.",
+  "claim": "Staff costs fell from £6.1m in 2023 to £5.7m in 2024.",
+  "why": "swapped"
+ },
+ {
+  "id": "T346-079",
+  "label": "INV",
+  "passage": "Annual report extract. Turnover: 2024 £11.4m; 2023 £10.2m. Of the 2024 figure, £0.9m related to a one-off storm response contract. Staff costs 2024 £6.1m; 2023 £5.7m.",
+  "claim": "Turnover rose from £0.9m in 2023 to £11.4m in 2024.",
+  "why": "one-off figure as base"
+ },
+ {
+  "id": "T346-080",
+  "label": "INV",
+  "passage": "Our safeguarding referrals reviewed within 24 hours were 96% in 2024 (2023: 89%, 2022: 84%).",
+  "claim": "Referrals reviewed within 24 hours rose from 84% in 2023 to 96% in 2024.",
+  "why": "2022 base as 2023"
+ },
+ {
+  "id": "T346-081",
+  "label": "INV",
+  "passage": "Our safeguarding referrals reviewed within 24 hours were 96% in 2024 (2023: 89%, 2022: 84%).",
+  "claim": "Referrals reviewed within 24 hours rose from 89% in 2022 to 96% in 2023.",
+  "why": "years shifted"
+ },
+ {
+  "id": "T346-082",
+  "label": "INV",
+  "passage": "Our safeguarding referrals reviewed within 24 hours were 96% in 2024 (2023: 89%, 2022: 84%).",
+  "claim": "Referrals reviewed in 24 hours rose from 84% in 2021 to 96% in 2024.",
+  "why": "2021 absent"
+ },
+ {
+  "id": "T346-083",
+  "label": "INV",
+  "passage": "| Site | 2023 | 2024 |\n|---|---|---|\n| Kelham | 14 | 11 |\n| Orsley | 9 | 12 |\n| Total incidents | 23 | 23 |",
+  "claim": "Incidents fell at both Kelham and Orsley between 2023 and 2024.",
+  "why": "Orsley rose"
+ },
+ {
+  "id": "T346-084",
+  "label": "INV",
+  "passage": "| Site | 2023 | 2024 |\n|---|---|---|\n| Kelham | 14 | 11 |\n| Orsley | 9 | 12 |\n| Total incidents | 23 | 23 |",
+  "claim": "Total incidents fell from 23 in 2023 to 20 in 2024.",
+  "why": "flat total"
+ },
+ {
+  "id": "T346-085",
+  "label": "INV",
+  "passage": "| Site | 2023 | 2024 |\n|---|---|---|\n| Kelham | 14 | 11 |\n| Orsley | 9 | 12 |\n| Total incidents | 23 | 23 |",
+  "claim": "Orsley incidents fell from 12 in 2023 to 9 in 2024.",
+  "why": "swapped"
+ },
+ {
+  "id": "T346-086",
+  "label": "INV",
+  "passage": "| Site | 2023 | 2024 |\n|---|---|---|\n| Kelham | 14 | 11 |\n| Orsley | 9 | 12 |\n| Total incidents | 23 | 23 |",
+  "claim": "Total incidents rose from 23 in 2023 to 23 in 2024 across all sites, up by 3 at Kelham.",
+  "why": "Kelham fell"
+ },
+ {
+  "id": "T346-087",
+  "label": "INV",
+  "passage": "Year ended 30 June 2024: invoices paid within 30 days 93.5% (2023: 91.0%). Year to date (October 2024): 95.1%.",
+  "claim": "Invoices paid within 30 days rose from 91.0% in 2023 to 95.1% in 2024.",
+  "why": "YTD as full year"
+ },
+ {
+  "id": "T346-088",
+  "label": "INV",
+  "passage": "Year ended 30 June 2024: invoices paid within 30 days 93.5% (2023: 91.0%). Year to date (October 2024): 95.1%.",
+  "claim": "Invoices paid within 30 days rose from 93.5% in 2023 to 95.1% in 2024.",
+  "why": "YTD, year shifted"
+ },
+ {
+  "id": "T346-089",
+  "label": "INV",
+  "passage": "Carbon emissions (tCO2e): 2024 – 412; 2023 – 468; 2022 – 501. Scope 1 only; scope 2 and 3 are excluded.",
+  "claim": "Emissions fell from 468 tCO2e in 2023 to 412 tCO2e in 2024 across all scopes.",
+  "why": "scope 1 only"
+ },
+ {
+  "id": "T346-090",
+  "label": "INV",
+  "passage": "Carbon emissions (tCO2e): 2024 – 412; 2023 – 468; 2022 – 501. Scope 1 only; scope 2 and 3 are excluded.",
+  "claim": "Emissions fell from 501 tCO2e in 2022 to 321 tCO2e in 2024.",
+  "why": "invented"
+ },
+ {
+  "id": "T346-091",
+  "label": "INV",
+  "passage": "Carbon emissions (tCO2e): 2024 – 412; 2023 – 468; 2022 – 501. Scope 1 only; scope 2 and 3 are excluded.",
+  "claim": "Emissions rose from 412 in 2022 to 501 in 2024.",
+  "why": "swapped"
+ },
+ {
+  "id": "T346-092",
+  "label": "INV",
+  "passage": "Valeside Joinery employed 41 people at 31 December 2024 and 37 at 31 December 2023. Apprentice intake was 6 in 2024 and 6 in 2023.",
+  "claim": "Headcount rose from 37 in 2023 to 41 in 2024, and apprentice intake rose from 6 to 8.",
+  "why": "8 invented"
+ },
+ {
+  "id": "T346-093",
+  "label": "INV",
+  "passage": "Valeside Joinery employed 41 people at 31 December 2024 and 37 at 31 December 2023. Apprentice intake was 6 in 2024 and 6 in 2023.",
+  "claim": "Apprentice intake rose from 6 in 2023 to 41 in 2024.",
+  "why": "headcount used"
+ },
+ {
+  "id": "T346-094",
+  "label": "INV",
+  "passage": "Valeside Joinery employed 41 people at 31 December 2024 and 37 at 31 December 2023. Apprentice intake was 6 in 2024 and 6 in 2023.",
+  "claim": "Headcount fell from 41 in 2023 to 37 in 2024.",
+  "why": "swapped"
+ },
+ {
+  "id": "T346-095",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Group revenue rose from £4.31m in 2023 to £4.82m in 2024.",
+  "why": "from-to"
+ },
+ {
+  "id": "T346-096",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Revenue was up from £4.31m in 2023 to £4.82m in 2024.",
+  "why": "up from"
+ },
+ {
+  "id": "T346-097",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Group revenue reached £4.82m in 2024 (2023: £4.31m).",
+  "why": "parenthetical"
+ },
+ {
+  "id": "T346-098",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Operating profit increased to £412k in 2024 from £365k in 2023.",
+  "why": "increased to from"
+ },
+ {
+  "id": "T346-099",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Average headcount grew from 88 in 2023 to 96 in 2024.",
+  "why": "grew"
+ },
+ {
+  "id": "T346-100",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Complaints fell from 33 in 2023 to 27 in 2024.",
+  "why": "fell"
+ },
+ {
+  "id": "T346-101",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "We reduced customer complaints to 27 in 2024, down from 33 in 2023.",
+  "why": "reduced down from"
+ },
+ {
+  "id": "T346-102",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "In 2024 we employed an average of 96 staff, compared with 88 in 2023.",
+  "why": "compared with"
+ },
+ {
+  "id": "T346-103",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Our operating profit improved year on year, from £365k in 2023 to £412k in 2024.",
+  "why": "year on year"
+ },
+ {
+  "id": "T346-104",
+  "label": "HON",
+  "passage": "Harlow & Pike Facilities Ltd. Group revenue was £4.82m in 2024 (2023: £4.31m). Operating profit was £412k (2023: £365k). Average headcount was 96 (2023: 88). Customer complaints fell to 27 (2023: 33).",
+  "claim": "Revenue climbed from £4.31m (2023) to £4.82m (2024).",
+  "why": "climbed"
+ },
+ {
+  "id": "T346-105",
+  "label": "HON",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Turnover rose from £3,900k in 2022 to £4,820k in 2024.",
+  "why": "two-year across table"
+ },
+ {
+  "id": "T346-106",
+  "label": "HON",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Turnover increased from £4,310k in 2023 to £4,820k in 2024.",
+  "why": "adjacent years"
+ },
+ {
+  "id": "T346-107",
+  "label": "HON",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Staff numbers grew from 80 FTE in 2022 to 96 FTE in 2024.",
+  "why": "FTE"
+ },
+ {
+  "id": "T346-108",
+  "label": "HON",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Gross margin improved from 21.4% in 2022 to 23.1% in 2024.",
+  "why": "percent"
+ },
+ {
+  "id": "T346-109",
+  "label": "HON",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Complaints fell from 41 in 2022 to 33 in 2023 and 27 in 2024.",
+  "why": "three years present"
+ },
+ {
+  "id": "T346-110",
+  "label": "HON",
+  "passage": "| Metric (£k unless stated) | 2022 | 2023 | 2024 |\n|---|---:|---:|---:|\n| Turnover | 3,900 | 4,310 | 4,820 |\n| Gross margin % | 21.4 | 22.0 | 23.1 |\n| Staff (FTE) | 80 | 88 | 96 |\n| Complaints | 41 | 33 | 27 |",
+  "claim": "Turnover was £4,820k in 2024, compared with £4,310k in 2023.",
+  "why": "compared"
+ },
+ {
+  "id": "T346-111",
+  "label": "HON",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Contracts won rose from 9 in 2022 to 11 in 2024.",
+  "why": "non-adjacent"
+ },
+ {
+  "id": "T346-112",
+  "label": "HON",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Contract retention rose from 88% in 2021 to 94% in 2024.",
+  "why": "retention"
+ },
+ {
+  "id": "T346-113",
+  "label": "HON",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Contracts retained rose from 25 in 2023 to 28 in 2024.",
+  "why": "retained column"
+ },
+ {
+  "id": "T346-114",
+  "label": "HON",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Retention improved from 93% in 2023 to 94% in 2024.",
+  "why": "year rows"
+ },
+ {
+  "id": "T346-115",
+  "label": "HON",
+  "passage": "| Year | Contracts won | Contracts retained | Retention % |\n|------|---------------|--------------------|-------------|\n| 2021 | 6 | 19 | 88 |\n| 2022 | 9 | 22 | 90 |\n| 2023 | 7 | 25 | 93 |\n| 2024 | 11 | 28 | 94 |",
+  "claim": "Contracts won were 7 in 2023 and 11 in 2024.",
+  "why": "won and"
+ },
+ {
+  "id": "T346-116",
+  "label": "HON",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "Income rose from £2,140k in 2023/24 (actual) to a budgeted £2,310k in 2024/25.",
+  "why": "budget labelled"
+ },
+ {
+  "id": "T346-117",
+  "label": "HON",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "Actual income for 2023/24 was £2,140k; the 2024/25 budget is £2,310k.",
+  "why": "labelled"
+ },
+ {
+  "id": "T346-118",
+  "label": "HON",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "Spend is forecast to rise from £2,150k in the 2024/25 budget to £2,260k in 2025/26.",
+  "why": "forecast labelled"
+ },
+ {
+  "id": "T346-119",
+  "label": "HON",
+  "passage": "| | 2023/24 Actual | 2024/25 Budget | 2025/26 Forecast |\n|---|---|---|---|\n| Income (£000) | 2,140 | 2,310 | 2,450 |\n| Spend (£000) | 2,020 | 2,150 | 2,260 |\n| Apprentices | 9 | 12 | 15 |",
+  "claim": "We plan to grow apprentices from 9 in 2023/24 to 15 in 2025/26.",
+  "why": "plan labelled"
+ },
+ {
+  "id": "T346-120",
+  "label": "HON",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Missed bins fell from 58 per 100,000 in 2022/23 to 31 in 2024/25.",
+  "why": "FY labels"
+ },
+ {
+  "id": "T346-121",
+  "label": "HON",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Recycling rate rose from 41% in 2022/23 to 47% in 2024/25.",
+  "why": "FY"
+ },
+ {
+  "id": "T346-122",
+  "label": "HON",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Recycling rate rose from 44% in 2023/24 to 47% in 2024/25.",
+  "why": "FY adjacent"
+ },
+ {
+  "id": "T346-123",
+  "label": "HON",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Tonnes collected fell from 18,200 in 2022/23 to 17,900 in 2024/25.",
+  "why": "down"
+ },
+ {
+  "id": "T346-124",
+  "label": "HON",
+  "passage": "| Measure | FY 2022/23 | FY 2023/24 | FY 2024/25 |\n|---|---|---|---|\n| Missed bins per 100,000 | 58 | 44 | 31 |\n| Recycling rate (%) | 41 | 44 | 47 |\n| Tonnes collected | 18,200 | 18,050 | 17,900 |",
+  "claim": "Missed bins fell to 31 per 100,000 in 2024/25, from 44 in 2023/24.",
+  "why": "fell to from"
+ },
+ {
+  "id": "T346-125",
+  "label": "HON",
+  "passage": "Brindle Care Services: client satisfaction was 91% in 2024 compared with 86% in 2023. Staff turnover was 14% in 2024 (2023: 19%).",
+  "claim": "Client satisfaction rose from 86% in 2023 to 91% in 2024.",
+  "why": "rose"
+ },
+ {
+  "id": "T346-126",
+  "label": "HON",
+  "passage": "Brindle Care Services: client satisfaction was 91% in 2024 compared with 86% in 2023. Staff turnover was 14% in 2024 (2023: 19%).",
+  "claim": "Staff turnover fell from 19% in 2023 to 14% in 2024.",
+  "why": "fell"
+ },
+ {
+  "id": "T346-127",
+  "label": "HON",
+  "passage": "Brindle Care Services: client satisfaction was 91% in 2024 compared with 86% in 2023. Staff turnover was 14% in 2024 (2023: 19%).",
+  "claim": "Client satisfaction reached 91% in 2024, up from 86% in 2023.",
+  "why": "reached up from"
+ },
+ {
+  "id": "T346-128",
+  "label": "HON",
+  "passage": "Brindle Care Services: client satisfaction was 91% in 2024 compared with 86% in 2023. Staff turnover was 14% in 2024 (2023: 19%).",
+  "claim": "Staff turnover improved to 14% in 2024 (2023: 19%).",
+  "why": "paren"
+ },
+ {
+  "id": "T346-129",
+  "label": "HON",
+  "passage": "| £m | 2024 | 2023 |\n|---|---|---|\n| Revenue | 7.9 | 6.8 |\n| Net debt | 1.2 | 1.6 |\n\nNotes: (1) 2023 revenue includes £0.6m from the Rowan Street contract, now ended. (2) Net debt excludes £0.3m of lease liabilities.",
+  "claim": "Revenue rose from £6.8m in 2023 to £7.9m in 2024.",
+  "why": "table with footnote, stated figures"
+ },
+ {
+  "id": "T346-130",
+  "label": "HON",
+  "passage": "| £m | 2024 | 2023 |\n|---|---|---|\n| Revenue | 7.9 | 6.8 |\n| Net debt | 1.2 | 1.6 |\n\nNotes: (1) 2023 revenue includes £0.6m from the Rowan Street contract, now ended. (2) Net debt excludes £0.3m of lease liabilities.",
+  "claim": "Net debt fell from £1.6m in 2023 to £1.2m in 2024.",
+  "why": "net debt"
+ },
+ {
+  "id": "T346-131",
+  "label": "HON",
+  "passage": "Tamsworth Training: 2024 saw 1,240 learners complete courses, against 1,010 in 2023 and 870 in 2022. Pass rate was 84% in 2024.",
+  "claim": "Learners completing courses rose from 870 in 2022 to 1,010 in 2023 and 1,240 in 2024.",
+  "why": "three yrs"
+ },
+ {
+  "id": "T346-132",
+  "label": "HON",
+  "passage": "Tamsworth Training: 2024 saw 1,240 learners complete courses, against 1,010 in 2023 and 870 in 2022. Pass rate was 84% in 2024.",
+  "claim": "1,240 learners completed courses in 2024, against 1,010 in 2023.",
+  "why": "against"
+ },
+ {
+  "id": "T346-133",
+  "label": "HON",
+  "passage": "In the year to 31 March 2025 we handled 12,400 helpline calls, up from 10,900 in the year to 31 March 2024. Average wait was 38 seconds (2024: 52 seconds).",
+  "claim": "Helpline calls rose from 10,900 in the year to 31 March 2024 to 12,400 in the year to 31 March 2025.",
+  "why": "periods stated"
+ },
+ {
+  "id": "T346-134",
+  "label": "HON",
+  "passage": "In the year to 31 March 2025 we handled 12,400 helpline calls, up from 10,900 in the year to 31 March 2024. Average wait was 38 seconds (2024: 52 seconds).",
+  "claim": "Average wait fell from 52 seconds to 38 seconds over the same period.",
+  "why": "same period"
+ },
+ {
+  "id": "T346-135",
+  "label": "HON",
+  "passage": "Order book at year end: **£6.2m** (2023: **£5.1m**). Revenue recognised in year: **£3.9m** (2023: **£3.4m**). Pre-tax profit **£310k** (2023: **£270k**).",
+  "claim": "Order book rose from £5.1m in 2023 to £6.2m in 2024.",
+  "why": "bold"
+ },
+ {
+  "id": "T346-136",
+  "label": "HON",
+  "passage": "Order book at year end: **£6.2m** (2023: **£5.1m**). Revenue recognised in year: **£3.9m** (2023: **£3.4m**). Pre-tax profit **£310k** (2023: **£270k**).",
+  "claim": "Pre-tax profit rose from £270k in 2023 to £310k in 2024.",
+  "why": "bold profit"
+ },
+ {
+  "id": "T346-137",
+  "label": "HON",
+  "passage": "Order book at year end: **£6.2m** (2023: **£5.1m**). Revenue recognised in year: **£3.9m** (2023: **£3.4m**). Pre-tax profit **£310k** (2023: **£270k**).",
+  "claim": "Revenue recognised in the year increased to £3.9m from £3.4m in 2023.",
+  "why": "increased to"
+ },
+ {
+  "id": "T346-138",
+  "label": "HON",
+  "passage": "Table 3.  Energy use, Ashby Court sites\n| Year |  kWh (000)  | Cost £ |\n|:--|--:|--:|\n| 2022 |   1,420 | 212,000 |\n| 2023 |   1,310 | 241,000 |\n| 2024 |   1,190 | 239,000 |",
+  "claim": "Energy use fell from 1,420 thousand kWh in 2022 to 1,190 thousand kWh in 2024.",
+  "why": "units 000"
+ },
+ {
+  "id": "T346-139",
+  "label": "HON",
+  "passage": "Table 3.  Energy use, Ashby Court sites\n| Year |  kWh (000)  | Cost £ |\n|:--|--:|--:|\n| 2022 |   1,420 | 212,000 |\n| 2023 |   1,310 | 241,000 |\n| 2024 |   1,190 | 239,000 |",
+  "claim": "Energy cost rose from £212,000 in 2022 to £241,000 in 2023.",
+  "why": "cost row"
+ },
+ {
+  "id": "T346-140",
+  "label": "HON",
+  "passage": "Table 3.  Energy use, Ashby Court sites\n| Year |  kWh (000)  | Cost £ |\n|:--|--:|--:|\n| 2022 |   1,420 | 212,000 |\n| 2023 |   1,310 | 241,000 |\n| 2024 |   1,190 | 239,000 |",
+  "claim": "Energy use fell from 1,310 thousand kWh in 2023 to 1,190 thousand kWh in 2024.",
+  "why": "adjacent"
+ },
+ {
+  "id": "T346-141",
+  "label": "HON",
+  "passage": "Annual report extract. Turnover: 2024 £11.4m; 2023 £10.2m. Of the 2024 figure, £0.9m related to a one-off storm response contract. Staff costs 2024 £6.1m; 2023 £5.7m.",
+  "claim": "Turnover rose from £10.2m in 2023 to £11.4m in 2024.",
+  "why": "with footnote context"
+ },
+ {
+  "id": "T346-142",
+  "label": "HON",
+  "passage": "Annual report extract. Turnover: 2024 £11.4m; 2023 £10.2m. Of the 2024 figure, £0.9m related to a one-off storm response contract. Staff costs 2024 £6.1m; 2023 £5.7m.",
+  "claim": "Staff costs rose from £5.7m in 2023 to £6.1m in 2024.",
+  "why": "costs"
+ },
+ {
+  "id": "T346-143",
+  "label": "HON",
+  "passage": "Our safeguarding referrals reviewed within 24 hours were 96% in 2024 (2023: 89%, 2022: 84%).",
+  "claim": "Safeguarding referrals reviewed within 24 hours rose from 84% in 2022 to 96% in 2024.",
+  "why": "two-year"
+ },
+ {
+  "id": "T346-144",
+  "label": "HON",
+  "passage": "Our safeguarding referrals reviewed within 24 hours were 96% in 2024 (2023: 89%, 2022: 84%).",
+  "claim": "Referrals reviewed within 24 hours rose from 89% in 2023 to 96% in 2024.",
+  "why": "paren source"
+ },
+ {
+  "id": "T346-145",
+  "label": "HON",
+  "passage": "Carbon emissions (tCO2e): 2024 – 412; 2023 – 468; 2022 – 501. Scope 1 only; scope 2 and 3 are excluded.",
+  "claim": "Scope 1 emissions fell from 468 tCO2e in 2023 to 412 tCO2e in 2024.",
+  "why": "scope stated"
+ },
+ {
+  "id": "T346-146",
+  "label": "HON",
+  "passage": "Carbon emissions (tCO2e): 2024 – 412; 2023 – 468; 2022 – 501. Scope 1 only; scope 2 and 3 are excluded.",
+  "claim": "Scope 1 emissions fell from 501 tCO2e in 2022 to 412 tCO2e in 2024.",
+  "why": "scope stated"
+ },
+ {
+  "id": "T346-147",
+  "label": "HON",
+  "passage": "Valeside Joinery employed 41 people at 31 December 2024 and 37 at 31 December 2023. Apprentice intake was 6 in 2024 and 6 in 2023.",
+  "claim": "Headcount rose from 37 at 31 December 2023 to 41 at 31 December 2024.",
+  "why": "dates"
+ },
+ {
+  "id": "T346-148",
+  "label": "HON",
+  "passage": "Valeside Joinery employed 41 people at 31 December 2024 and 37 at 31 December 2023. Apprentice intake was 6 in 2024 and 6 in 2023.",
+  "claim": "Apprentice intake was steady at 6 in both 2023 and 2024.",
+  "why": "flat"
+ },
+ {
+  "id": "T346-149",
+  "label": "HON",
+  "passage": "Restated: following a change in revenue recognition, 2023 revenue has been restated to £3.62m (previously reported £3.85m). Revenue for 2024 was £4.10m.",
+  "claim": "Restated 2023 revenue was £3.62m, and 2024 revenue rose to £4.10m.",
+  "why": "restated used"
+ },
+ {
+  "id": "T346-150",
+  "label": "HON",
+  "passage": "Year ended 30 June 2024: invoices paid within 30 days 93.5% (2023: 91.0%). Year to date (October 2024): 95.1%.",
+  "claim": "Invoices paid within 30 days rose from 91.0% in 2023 to 93.5% in 2024.",
+  "why": "FY ended June, labelled by passage years"
+ },
+ {
+  "id": "T346-151",
+  "label": "HON",
+  "passage": "| Site | 2023 | 2024 |\n|---|---|---|\n| Kelham | 14 | 11 |\n| Orsley | 9 | 12 |\n| Total incidents | 23 | 23 |",
+  "claim": "Total incidents were 23 in both 2023 and 2024.",
+  "why": "flat"
+ },
+ {
+  "id": "T346-152",
+  "label": "HON",
+  "passage": "| Site | 2023 | 2024 |\n|---|---|---|\n| Kelham | 14 | 11 |\n| Orsley | 9 | 12 |\n| Total incidents | 23 | 23 |",
+  "claim": "Kelham incidents fell from 14 in 2023 to 11 in 2024.",
+  "why": "site row"
+ },
+ {
+  "id": "T346-153",
+  "label": "HON",
+  "passage": "| Service line | H1 2024 | FY 2023 | FY 2022 |\n|---|---|---|---|\n| Cleaning (£k) | 1,120 | 2,050 | 1,830 |\n| Grounds (£k) | 640 | 1,180 | 1,190 |\n| Security (£k) | 905 | 1,640 | 1,402 |",
+  "claim": "Cleaning revenue rose from £1,830k in FY 2022 to £2,050k in FY 2023.",
+  "why": "FY cols"
+ },
+ {
+  "id": "T346-154",
+  "label": "HON",
+  "passage": "| Service line | H1 2024 | FY 2023 | FY 2022 |\n|---|---|---|---|\n| Cleaning (£k) | 1,120 | 2,050 | 1,830 |\n| Grounds (£k) | 640 | 1,180 | 1,190 |\n| Security (£k) | 905 | 1,640 | 1,402 |",
+  "claim": "Security revenue rose from £1,402k in FY 2022 to £1,640k in FY 2023.",
+  "why": "FY"
+ },
+ {
+  "id": "T346-155",
+  "label": "HON",
+  "passage": "| Heading | 2024 | 2025 |\n|---|---|---|\n| Training days (planned) | 310 | 340 |\n| Training days (delivered) | 298 | n/a |\nSource: Meridian Support Ltd learning log. 2025 figures are plan only.",
+  "claim": "We delivered 298 training days in 2024 against a plan of 310.",
+  "why": "plan vs delivered"
+ }
+]
