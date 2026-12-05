@@ -95,3 +95,12 @@ Scope: the revised DESIGN-T-346.md (354 lines) and its section 11, checked again
 **Other checks.** No other new block-to-export path found. The pool and cache changes only add reasons to return False. The integration line still sits after the `by N%` early return. With `None` or an empty pool it returns False. `live_passages` is untouched. Slice A, with P8 moved to B and the sealed-set gate run by the reviewer, is a fair size for a single run.
 
 **Verdict: CHANGES.** N1 and N2 are one-line design edits, plus three test rows. After that the design is PASS without another full re-check: the slice-A code review will confirm both are in the code and covered by tests.
+
+## Re-check 2 (design commit 812495d3): PASS
+
+I checked only the N1/N2 edits (`git diff 722e1236 812495d3 -- DESIGN-T-346.md`).
+- **N1 closed.** M1 now reads: "No digit-bearing token (`FIG`, `YEAR` or `FY_YEAR`) may appear anywhere in `raw` outside the prefix and the trend clause". Two blocking tests are listed: "Staff rose to 82, by FY2027." and "Staff rose to 82 in FY2024, FY2026 target." The tokenizer gives None on any other digit run and on any `OTHER` token, so these three token types are the only ones that can carry a digit. The rule is complete.
+- **N2 closed.** P0's length check now runs on the passage "exactly as received, before `_norm_odd` or any other normalisation", and the cut test includes a `£x m` gap.
+- The non-blocking notes appear only as a section 11 row. The rows it points to (P4 "flattened", M5 X>0/Y>0, P0 guard scope) were not edited, and it says P3 where the flattened rule is in P4. Not blocking. The slice-A builder should take them from section 11, and the slice-A code review will check that they are in the code.
+
+**Verdict: PASS.** The design is cleared for slice A.
