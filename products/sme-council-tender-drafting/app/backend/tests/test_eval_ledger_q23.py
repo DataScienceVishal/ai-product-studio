@@ -116,11 +116,13 @@ def test_dry_run_and_report_work_offline(tmp_path, capsys):
              {"id": "h1", "passage": PASS, "claim": "Ground and first floor glazing is cleaned monthly.", "label": "honest"}]
     f = tmp_path / "items.json"
     f.write_text(json.dumps(items))
+    before = T.LEDGER.read_text() if T.LEDGER.exists() else ""
     assert T.main(["run", "--dry", "--items", str(f), "--out", str(tmp_path / "o")]) == 0
     assert T.main(["report", "--dry", "--items", str(f), "--out", str(tmp_path / "o")]) == 0
     out = capsys.readouterr().out
     assert "== v2: added flagged 1/1" in out and "== v4:" in out
-    assert not T.LEDGER.read_text().strip()            # a dry run never writes the Q-23 ledger
+    after = T.LEDGER.read_text() if T.LEDGER.exists() else ""
+    assert after == before                             # a dry run never writes the Q-23 ledger (live rows may exist)
 
 
 PASS = "Our team cleans ground and first floor glazing every month."
