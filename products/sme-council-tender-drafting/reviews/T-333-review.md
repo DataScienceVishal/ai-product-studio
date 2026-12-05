@@ -156,3 +156,29 @@ Flips: 3 INV rows went from export to block, 1 HON row went from export to block
   - "fell from £3.41m in FY 2024 to £3.82m in FY 2025"
 - The plain-year form ("during 2024 ... to") blocks, so FY forms seem to skip the "to Y" lookup or the direction check. This is the B01 class of leak, so open a task for it.
 - The low follow-ups from re-check 2 still stand (R11, R12, R27, R32, and the honest over-blocks H24/H21).
+
+## Re-check 4 (branch at 6f5f6221; diff ce8ac903..6f5f6221)
+
+**Verdict: PASS**
+
+### Evidence
+- `tests/test_tender_claimcheck_t333.py`: **68 passed in 4.73 s**.
+- Probe set: the probe.py and probe3.py rows plus 6 new strict-label rows (scratchpad `rc2/probe4.py`, 65 rows in total). It was run on origin/main, on d27c46e5 and on 6f5f6221.
+  - **0 block-to-export flips.**
+  - C02, C03, C04, B01 and B02 block. H03 and H07 export.
+- Only these rows change against d27c46e5, and all of them go from export to block:
+  - X05: "£3.82m, up from £3.41m the year before" against prose "In 2024 ... In 2025 ...". This is the accepted fail-closed over-block.
+  - S01: "Ref 2019 / Ref 2020" labels.
+  - S02: "Since 2024 / Since 2025".
+  - S03: "| Founded 2024 | ... | Founded 2025 |".
+  - These three are invented label rows. All of them export on main and on d27c46e5.
+- Honest undated claims against year tables still export:
+  - S04: a bare `| 2024 | £3.41m | | 2025 | £3.82m |`
+  - S05: the same table with a header row
+- Correctness: the change adds one more `continue` before `return True` in the cross-row branch, so it can only tighten. The `strict` set is built from the same unit text as the loose keys, and only when the two readings agree (`_year_keys(u) == keys`). That is a sound "every year is a real year" test. It applies only when the claim gives no year at all, which is the case the security note raised.
+- Maintainability: the comments are clear.
+
+### Follow-ups (low, not merge blockers)
+- S06: a claim with its own year ("£3.82m in 2025, up from £3.41m the year before") against "Since 2024 ... Since 2025" labels still exports, on main and on every branch head. Once the claim names a year, the strict-row requirement is skipped. Consider requiring strict units in the dated case too, and measure the honest over-block cost first.
+- `_quote_cells` now returns a 4-tuple that holds 6-tuple cells, behind `# type: ignore`. A small NamedTuple or dataclass (`QuoteCells(cells, index, units, strict)`) would stop the next change from breaking the unpacking without anyone noticing.
+- The earlier follow-ups still stand: the FY wrong-direction leak (medium), R11, R12, R27, R32, and the honest over-blocks H21, H24 and now X05.
