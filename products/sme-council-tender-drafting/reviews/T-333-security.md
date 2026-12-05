@@ -157,3 +157,54 @@ There were 0 exceptions on any of the three trees. The round 3 diff adds no I/O,
 **Verdict: CHANGES.** Item §2 only: a strict year should be required for cross-row support of an undated claim. §1 is fixed and §4 is resolved.
 
 Evidence (scratch): `/tmp/claude-0/-home-user-ai-product-studio/fa6be794-cfec-5faa-a9e5-cf462bc9d9d6/scratchpad/t333rc/` contains `old`, `new` and `r3` trees, `full_{old,new,r3}.json` and `t_r3.txt`.
+
+---
+
+# Re-check 3 (security, head 6f5f6221, against 7f139392, d27c46e5 and main): PASS
+
+Method: I re-ran the same scratch scripts on four trees: 7f139392, d27c46e5, 6f5f6221 and origin/main.
+- The 15,360-case grid.
+- Full `apply_rules` + `blocking` on the 1,900 cases where any branch version differs. Main has no `_prior_cmp_conflict`, so it was compared through the full route only.
+- The 80 targeted dating cases.
+- The 12 + 6 crafted 45–50k cost inputs.
+
+## 1. Label-year leaks: fixed
+
+The undated `the year before` / `the previous year` / `last year` claims, in plain, bold, Cyrillic `uр` and ZW `fr​om` variants, now block again against all three label-year quotes: `Founded 2024 … Since 2025`, `Ref 2019 … Ref 2020` and `Call 2025 3410 … Call 2026 3820`. That is 12 of 12 cases for each quote.
+
+## 2. Block to export
+
+- **Against d27c46e5: 0.** The targeted dating cases give the same result on d27c46e5 and 6f5f6221.
+- **Against 7f139392: 119 cases, and all 119 also export on main.**
+  - **108 are honest exports.** The claim names its year and that year matches a genuine quote row, for example `Our turnover in 2026 was £3.82m, up from £3.41m in 2025` / `the year before` against `In 2025 … £3.41m. In 2026 … £3.82m`. The quote shapes were prose, newline, Cyrillic, NBSP, bold and backtick. These cases are the reason the loose reading was added, and round 3 cross-checks them against `xyear`/`cyear`.
+  - **11 are a residual note, not a blocker.** These are dated claims whose stated years happen to equal non-year labels (`Call 2025 … Call 2026` with `in 2025` / `in 2026`). An exploit needs a source that labels with consecutive year-like numbers and a claim that states exactly those numbers as years. Main exports these cases too, so this is no regression against what ships today. Candidate for T-337.
+
+## 3. Export to block, d27c46e5 to 6f5f6221: 108 cases, all fail closed
+
+All 108 flips are undated `Turnover was £3.82m, up from £3.41m <the year before | the previous year | last year>` claims, 12 per quote shape. Every one blocked on 7f139392 and exports on main.
+
+| Quote shape | Cases | Kind |
+|---|---|---|
+| `prose_founded`, `prose_ref`, `ph_q` | 36 | Label-year leaks, now correctly blocked |
+| `prose2`, `nl`, `cyr_q`, `nbsp_q`, `bold_q`, `tick_q` | 72 | Honest undated prose claims |
+
+The honest cases fail because the strict reading finds no year in "In 2025 turnover was …". They now block as they did on 7f139392. This is a usability note for T-337, not a security issue: the claim fails closed.
+
+## 4. Cost: PASS
+
+- 49k whitespace runs: 0.106–0.137 s, against 0.11 s on 7f139392.
+- Worst of the other 12 crafted inputs: 0.177 s.
+- The bar is under 1 s.
+
+## 5. Exceptions and tests: PASS
+
+- 0 exceptions on any of the four trees.
+- `tests/test_tender_claimcheck_t333.py` + `t246`: all pass, 1 xfailed.
+- The round 4 diff is 7+/2- lines in `claimcheck.py`, with no I/O.
+
+**Verdict: PASS.** Notes for T-337, not blockers:
+- the 11 coincidental label-year dated cases;
+- the 72 honest undated prose claims that now block;
+- the pre-existing `rose from X in 2025 and 2024 to Y` "to" form from Re-check 2 §3.
+
+Evidence (scratch): `/tmp/claude-0/-home-user-ai-product-studio/fa6be794-cfec-5faa-a9e5-cf462bc9d9d6/scratchpad/t333rc/`: `full_{old,r3,r4,main}.json`, `eb_r4.json`, `t_r4.txt`.
