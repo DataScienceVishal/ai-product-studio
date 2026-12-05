@@ -209,3 +209,34 @@ def test_r1_honest_two_figure_pairs_export(claim, quote):
 ])
 def test_r1_wrong_direction_ratio_or_metric_blocks(claim, quote):
     assert blocks(claim, quote)
+
+
+# --- T-304 round 2: forecast/undated-Y/table-label leaks the r1 backings opened (reviewer re-check 1 rows) ---------------------------------------
+TH2 = "| Metric | 2023 | 2024 |"
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m is budgeted."),                       # f01
+    ("Revenue rose to £2.97m [E-2].", "Costs were £2.41m in 2023 and £2.97m in grant income was received."),         # m02
+    ("Turnover rose to £2.97m [E-2].", "Profit was £2.41m in 2023 and £2.97m was turnover in 2024."),                # m06
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.41m (2023), £2.97m (2026 forecast)."),                           # f04
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.41m in 2023 and £2.97m in 2026 (projected)."),                   # f05
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m for 2026 as a target."),              # f06
+    ("Profit rose to £2.97m [E-2].", f"{TH2} | Turnover | £2.41m | £2.97m | | Profit | £0.40m | £0.30m |"),          # t08
+    ("Vehicles fell to 32 in 2024 [E-2].", f"{TH2} | Turnover | £2.41m | £2.97m | | Depot | North | South | | Vehicles | 40 | 32 |"),   # t10
+    ("Missed bins fell to 80 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n\n| Ward | Jan | Feb |\n|---|---|---|\n| Missed bins | 120 | 80 |"),  # t11
+    ("Turnover rose to £3.41m [E-2].", f"{TH2} | Turnover | £2.41m | £2.97m | £3.41m |"),                          # t12
+])
+def test_r2_leaks_block(claim, quote):
+    assert blocks(claim, quote)
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
+    ("Missed bins fell to 80 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Missed bins | 120 | 80 |"),
+    ("Staff rose to 82 [E-2].", "| | FY2023 | FY2024 | | Staff | 70 | 82 |"),
+    ("Staff numbers rose to 82 in 2024 [E-2].", YT),
+])
+def test_r2_honest_still_export(claim, quote):
+    assert not blocks(claim, quote)

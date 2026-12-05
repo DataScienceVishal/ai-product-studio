@@ -3253,6 +3253,8 @@ _T_YR_AFTER = re.compile(r"(?i)^\s*(?:\(\s*|,\s*)?(?:(?:in|during|for|of)\s+)?(?
 _T_YR_AFTER_P = re.compile(r"(?i)^\s*(?:\(\s*(?:in\s+)?|(?:in|during|for|of)\s+)(?:fy\s?)?(" + _T_YR + r")(?![\d:%])")
 _T_CONN = re.compile(r"(?i)(?:\band\b|\bthen\b|\bwhile\b|\bversus\b|\bvs\b|\bcompared\b|\bwith\b|\bto\b|\bfrom\b|\bagainst\b|\bin\b|\bduring\b|\bfor\b|\bof\b|\bfy\b|[\s,;:()&/|\u2013-])+")
 _T_YEARTOK = re.compile(r"(?i)(?:fy\s?)?(?<!\d)" + _T_YR + r"(?!\d)")
+_T_YR_COMPARE = re.compile(r"\s*\(\s*(?:19|20)\d\d\s*:")
+_T_FORECAST = re.compile(r"(?i)\b(?:forecasts?|forecasted|projected|projections?|targets?|targeted|budget(?:ed|s)?|plan(?:s|ned)?|estimat(?:e|es|ed)|expected|outlook|aims?|goals?|ambitions?|pipeline)\b")
 _T_HDR = re.compile(r"(?i)\s*\**\s*(?:fy\s?)?(" + _T_YR + r")\s*\**\s*")
 
 
@@ -3272,6 +3274,11 @@ def _t_dated_figs(text: str) -> list[tuple[int, int, str, int | None]]:
         else:
             ma = _T_YR_AFTER_P.match(text[end:end + 30])
             yr = int(ma.group(1)) if ma else None
+        prev_end = out[-1][1] if out else 0
+        nxt = next((m for m in _NUM.finditer(text, end) if not (re.fullmatch(_T_YR, m.group(0).rstrip(",")) and not m.group(1) and not m.group(3))), None)
+        after = text[end:min(nxt.start() if nxt else len(text), end + 40)]
+        if _T_FORECAST.search(after) or _T_FORECAST.search(text[max(prev_end, nm.start() - 25):nm.start()]):
+            yr = -1   # a forecast/target/budget figure: never one of the pair
         out.append((nm.start(), end, ft, yr))
         if len(out) > _T_CAP * 40:
             break
@@ -3285,10 +3292,12 @@ def _t_dated_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
         if _t_class(jft) != ycls or not figures_in(yft, jft):
             continue
         for i, (is_, ie, ift, iy) in enumerate(figs):
-            if i == j or iy is None or _t_class(ift) != ycls or ift == jft:
+            if i == j or iy is None or iy == -1 or jy == -1 or _t_class(ift) != ycls or ift == jft:
                 continue
             if jy is not None and not iy < jy:
                 continue
+            if jy is None and not (_T_YR_COMPARE.match(text[je:je + 12]) or re.match(r"\s*(?:$|[.,;)])", text[je:je + 4])):
+                continue   # an undated Y only in "Y (2023: X)" or when nothing but punctuation follows it
             lo, hi = (ie, js) if i < j else (je, is_)
             # only connector words between the two (a third metric noun in between: not one list of a metric)
             mid = _T_YEARTOK.sub(" ", text[lo:hi])
@@ -3309,11 +3318,13 @@ def _t_dated_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
 _T_ROWSPLIT = re.compile(r"\n+|(?<=[^|\s])\s*\|\s*\|")
 
 
-def _t_table_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
+def _t_table_pair_ok(d: str, k: float, yft: str, text: str, claim: str = "") -> bool:
     """Year-column table: a data row whose cells under header years a < b show X (year a) and Y (year b)."""
     yv, ycls = _val(yft), _t_class(yft)
     hdr: dict[int, int] = {}
     hlen = 0
+    seen_data = False
+    ctoks = {w[:5] for w in re.findall(r"[a-z0-9]{3,}", claim.casefold())}
     for line in _T_ROWSPLIT.split(text):
         if "|" not in line:
             hdr = {}
@@ -3323,9 +3334,20 @@ def _t_table_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
         if len(yrs) >= 2 and sum(1 for cell in row if any(ch.isdigit() for ch in cell)) == len(yrs):
             hdr, hlen = yrs, len(row)
             continue
-        if not hdr or re.fullmatch(r"[\s|:\-]*", line):
+        if re.fullmatch(r"[\s|:\-]*", line):
+            if seen_data:
+                hdr, seen_data = {}, False   # a separator after data rows opens a new table
             continue
-        sh = len(row) - hlen if 0 < len(row) - hlen <= 1 else 0   # an empty first header cell lost when rows were flattened
+        if not any(ch.isdigit() for ch in line):
+            hdr, seen_data = {}, False   # a header row without years (a new table) drops the earlier year header
+            continue
+        if not hdr:
+            continue
+        seen_data = True
+        label = {w[:5] for w in re.findall(r"[a-z0-9]{3,}", row[0].casefold())} if row else set()
+        if not (label & ctoks):
+            continue   # the row's label must share a word with the claim
+        sh = 1 if (len(row) - hlen == 1 and min(hdr) == 0) else 0   # an empty first header cell lost when rows were flattened (not a trailing extra cell)
         vals = {}
         for c in hdr:
             if c + sh < len(row):
@@ -3365,7 +3387,7 @@ def _trend_unbacked(span: str, quote: str, scope) -> bool:
             continue
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
-        if not (_t_pair_backs(d, k, yft, qc) or _t_dated_pair_ok(d, k, yft, src) or _t_table_pair_ok(d, k, yft, src)):
+        if not (_t_pair_backs(d, k, yft, qc) or _t_dated_pair_ok(d, k, yft, src) or _t_table_pair_ok(d, k, yft, src, fs)):
             return True
     return False
 
