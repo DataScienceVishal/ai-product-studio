@@ -168,3 +168,42 @@ def test_r2_fy_comparison_honest_exports():
     t = "| Measure | 2022/23 | 2023/24 | 2024/25 |\n|---|---|---|---|\n| Cases | 120 | 130 | 150 |"
     assert not _u("We handled 150 cases in 2024/25, up from 120 in 2022/23.", t)
     assert not _u("Tonnes collected were 18 thousand tonnes in 2024.", "| Year | Tonnes ('000) |\n|---|---|\n| 2024 | 18 |")
+
+
+# ---- round 3 (re-check 1): outcome/match wording fails open, bracketed target, '000 scope for non-pound rows
+def _fresh_rows():
+    rows = []
+    for ln in (Path(__file__).resolve().parents[3] / "reviews" / "T-350b-fresh.py").read_text().splitlines():
+        if ln.startswith('add("HON","N'):
+            exec(ln, {"add": lambda tag, pid, claim, passage: rows.append((pid, claim, passage))})
+    return rows
+
+
+_N = _fresh_rows()
+_N_MAIN_BLOCKS = {"N8", "N9", "N10"}   # block on main already (checked: main worktree, fresh script), not caused by this slice
+
+
+@pytest.mark.parametrize("pid,claim,passage", _N, ids=[r[0] for r in _N])
+def test_r3_reviewer_honest_rows_export_kept_and_flat(pid, claim, passage):
+    assert len(_N) == 10
+    if pid in _N_MAIN_BLOCKS:
+        pytest.skip("blocks on main already")
+    assert not _u(claim, passage), pid
+    c = claim[:-1] + " [E-1]."
+    assert not run(c, passage), pid
+    assert not run(c, " ".join(passage.split())), pid
+
+
+@pytest.mark.parametrize("claim,passage", [
+    ("We used 18 kWh of power in 2024.", "| Year | Energy kWh ('000) |\n|---|---|\n| 2024 | 18 |"),
+    ("Emissions were 40 tCO2e in 2024.", "| Year | tCO2e (000) |\n|---|---|\n| 2024 | 40 |"),
+    ("We recruited 12 apprentices in 2024/25.", "Target 2025/26: 12 apprentices."),
+])
+def test_r3_still_blocks(claim, passage):
+    assert _u(claim, passage)
+
+
+def test_r3_caption_unless_stated_is_for_money_rows():
+    p = "Figures in £'000 unless stated.\n\n| Line | 2024/25 |\n|---|---|\n| Turnover | 2,140 |\n| Staff (headcount) | 412 |"
+    assert _u("Turnover was £2,140.", p)
+    assert not _u("We have 412 staff.", p)

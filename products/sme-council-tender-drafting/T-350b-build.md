@@ -41,3 +41,10 @@ Files: `planclaims.py`, tests (`test_r2_*`). I did not open `eval/probes/T-346/`
 - Class 2: comparison claims and claims with several FYs bind a figure to the FY directly after it ("120 in 2022/23", "(2023/24)"); block if it sits only in another FY's column. Unbound figures are ignored.
 Results: reviewer's fresh rows (`reviews/T-350b-fresh.py`, kept): honest newly blocked vs main 0 (H3, H4, H5, H11, H13, H14 now export; H8 blocks on main too); invented still exporting 8 of 19 (A2, A3, A4, A7, B2, B3, C1, C2; main 12); D2 and B4 now block. t350 + t350b + t346 + t304: see line below. T-351 harness main vs branch, 4,950 calls: block->export 0, export->block 0.
 Left (NEXT-T-350b.md): flattened one-line tables (A4, B3), present-tense plan claims (A2, A3, A7), prose FY (B2), "first published / initially / amended" (C1, C2).
+
+## Round 3 (re-check 1)
+Files: `planclaims.py`, tests (`test_r3_*`). I did not open `eval/probes/T-346/`. Still block-only.
+- Class 1 fails open: outcome or match wording in the figure's clause (matched, equalled, exceeded, beat, came in, on target/plan/budget, as planned, in full, in line with, achieved, hit, met, reached, delivered, actual) returns no plan verdict. A plan word inside a bracket after the figure ("98% (target 98%)") is ignored for that figure; only the bracketed 98 is plan.
+- Class 4: non-pound figures need the marker and the unit word (any length, incl. kWh, tCO2e) in that cell's own column header, label-column header or row label; a caption ("£'000 unless stated") applies to money rows only. A flattened one-line table gives no verdict for non-pound units.
+- Tests: all 10 reviewer rows N1-N10 (kept and flat), kWh / tCO2e blocks, caption scope. N8, N9, N10 block on main already (fresh script, main worktree) so they are skipped there (3 skips); N1-N7 export kept and flat.
+Results: t350 + t350b + t346 + t304: 965 passed, 30 skipped, 0 failed. T-351 harness (main vs branch, 4,950 calls): block->export 0, export->block 0. Fresh rows vs main: honest newly blocked 0 in kept/raw (flat N6 fixed); invented still exporting 8 (kept).

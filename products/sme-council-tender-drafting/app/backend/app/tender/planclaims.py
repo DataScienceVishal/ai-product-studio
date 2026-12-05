@@ -87,6 +87,9 @@ def _same(a: tuple[Decimal, str], b: tuple[Decimal, str]) -> bool:
 _OUTCOME = re.compile(r"(?i)\b(?:exceed\w*|beat|beaten|outperform\w*|above|below|under|over|ahead|in\s+line\s+with|met|reached|hit|within|surpass\w*|missed|short\s+of)\b")
 
 
+_OUT_ANY = re.compile(r"(?i)\b(?:match\w*|equal\w*|exceed\w*|beat|came\s+in|on\s+(?:target|plan|budget|track)|as\s+planned|in\s+full|in\s+line\s+with|achiev\w*|hit|met|reached|delivered|outturn|actual)\b")
+
+
 def _kind_before_after(s: str, a: int, b: int) -> str:
     """'plan' / 'actual' / '' for a figure at s[a:b]: the nearest plan or actual word before it in its clause, else after it."""
     dl = re.compile(r"[.;,]|\b(?:but|while|whilst|whereas|against|compared|versus|vs)\b|\bwith\b", re.I)
@@ -95,16 +98,20 @@ def _kind_before_after(s: str, a: int, b: int) -> str:
     for m in dl.finditer(pre):
         last = m.end()
     pre = pre[last:]
+    post0 = s[b:b + 60]
+    m0 = dl.search(post0)
+    if m0:
+        post0 = post0[:m0.start()]
+    post0 = re.sub(r"\([^)]*\)?", " ", post0)   # "98% (target 98%)": a plan word in a bracket after the figure labels the bracketed value
+    if _OUT_ANY.search(pre) or _OUT_ANY.search(post0):
+        return ""   # outcome or match wording in the figure's clause ("matched our target of", "equalled the target", "on target at"): no plan verdict
     kinds = [(m.start(), "plan") for m in _PLAN.finditer(pre)] + [(m.start(), "actual") for m in _ACTUAL.finditer(pre)]
     if kinds:
         pos, k = max(kinds)
         if k == "plan" and _OUTCOME.search(pre[:pos]):
             return "actual"   # "exceeded the target at 95%", "under budget at £540k": the figure is the outcome
         return k
-    post = s[b:b + 60]
-    m = dl.search(post)
-    if m:
-        post = post[:m.start()]
+    post = post0
     kinds = [(m2.start(), "plan") for m2 in _PLAN.finditer(post)] + [(m2.start(), "actual") for m2 in _ACTUAL.finditer(post)]
     return min(kinds)[1] if kinds else ""
 
@@ -268,23 +275,33 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bo
             scoped = bool(_THOUS.search(" ".join(hdr)) or _THOUS.search(cap))
             for row in rows:
                 rscoped = scoped or bool(_THOUS.search(row[0] if row else ""))
-                if word and rscoped and word not in (" ".join(hdr) + " " + cap + " " + (row[0] if row else "")).casefold():
+                if word:   # non-pound unit: the marker and the unit word must sit in that cell's own column header or row label (a caption "unless stated" is for money rows)
                     rscoped = False
-                for cell in row:
+                for ci, cell in enumerate(row):
                     tbl_lines.add(cell)
                     for v, u, _a, _b in tc._figs(cell):
                         if _same((v, u), fig):
-                            seen.append(rscoped or bool(_THOUS.search(cell)))
+                            if word:
+                                own = ((hdr[ci] if ci < len(hdr) else "") + " " + (hdr[0] if hdr else "") + " " + (row[0] if row else ""))
+                                seen.append(bool(_THOUS.search(own)) and word in own.casefold())
+                            else:
+                                seen.append(rscoped or bool(_THOUS.search(cell)))
         lines = p[:CAP * 2].split("\n")
         for i, ln in enumerate(lines):
             if ln.strip().startswith("|"):
                 continue
             for v, u, a, b in tc._figs(ln):
                 if _same((v, u), fig):
+                    if word and "|" in ln:
+                        seen.append(False)   # a flattened one-line table cannot say which cell the marker belongs to: no verdict
+                        continue
                     seen.append((bool(_THOUS.search(ln)) and (not word or word in ln.casefold())) or (i > 0 and bool(_THOUS.search(lines[i - 1])) and not lines[i - 1].strip().startswith("|") and False))
     if not seen:
         return None
     return all(seen)
+
+
+_UNIT_STOP = frozenset("years days weeks months hours times pounds per in of at on to and for the with by as is are was were we our an it its or but from than that this which".split())
 
 
 def _thousands_dropped(span: str, ev: list[str]) -> bool:
@@ -297,8 +314,8 @@ def _thousands_dropped(span: str, ev: list[str]) -> bool:
             continue
         word = ""
         if not (u == "£" or re.match(r"(?i)\s?(?:pounds|gbp)\b", tail)):
-            wm = re.match(r"\s?([A-Za-z]{4,})", span[b:b + 24])
-            if u != "n" or not wm or wm.group(1).casefold() in ("years", "days", "weeks", "months", "hours", "times", "pounds", "per"):
+            wm = re.match(r"\s?([A-Za-z][A-Za-z0-9]+)", span[b:b + 24])
+            if u != "n" or not wm or wm.group(1).casefold() in _UNIT_STOP:
                 continue
             word = wm.group(1).casefold()[:4]
         if re.match(r"(?i)\s?(?:per|a|each|/)\b", tail):
