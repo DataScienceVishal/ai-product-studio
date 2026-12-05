@@ -7,6 +7,8 @@ Status is one of todo, doing, review, blocked, done. Move done items older than 
 
 **Priority (desk a42d, 2026-12-01T15:04Z; updated run a0fc 18:15Z: T-262 done, T-293 first; reversible, see DECISIONS):** until the tender demo gate has a fresh scored run, pick T-293 (was T-262 parts 2-3) and the freeze and scored rerun they lead to (T-229; inside the approved Q-19 $6 eval cap, about $1.47 left) before the low leftovers T-283, T-288 and T-289. Low findings from reviewing a low follow-up go into T-289, not a new task; one that lets an invented claim through on a realistic draft may still be raised to medium and taken.
 
+**Priority update (run be89, 2026-12-05T07:00Z; reversible):** T-304 still first: round 3 per NEXT-T-304.md (allow-lists, not deny-lists); if re-check 3 fails, ship the C2/C3 table and "(YYYY: X)" parts only. Then T-303.
+
 **Priority update (run 0c5c, 2026-12-05T06:00Z; reversible):** T-304 built (0 leaks, 946 invented newly blocked) but reviewer CHANGES for honest over-blocks; finish T-304 round 1 first (NEXT-T-304.md on its branch), then T-303.
 
 **Priority update (run 6bfe, 2026-12-05T03:02Z):** T-340 v4 failed (5/30 honest flags) but showed v2 already catches added wording in single claims; the gap is full drafts. T-340 merged (5fb9d95c). T-341 waits on Q-24; meanwhile take the medium checker items (T-338 first item, T-304, T-303).
