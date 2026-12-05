@@ -68,6 +68,7 @@ def unbacked(span: str, quote: str, pool: list[str]) -> bool:
     qwords = set(re.findall(r"[a-z0-9]+", tc._toks(quote)))
     qstems = {_stem(w) for w in qwords if w.isalpha()}
     for t in tails:
+        tnums = [n for n in re.findall(r"[a-z0-9]+", t.casefold()) if n[0].isdigit()]
         for m in _TRIG.finditer(t):
             if not set(re.findall(r"[a-z0-9]+", m.group(0).casefold())) <= qwords and not _backed(m.group(0), qwords, quote):
                 return True
@@ -77,6 +78,8 @@ def unbacked(span: str, quote: str, pool: list[str]) -> bool:
             if wl in _TREND and wl not in qwords and _stem(wl) not in qstems:
                 if wl in ("up", "down") and re.match(r"\s+from\b", t[w.end():], re.I):
                     continue
+                if tnums and all(n in qwords for n in tnums):
+                    continue  # the second metric's figures are all in the quote (checked by the figure rules)
                 return True
         if _CONN.search(t) and any(n[0].isdigit() and n not in qwords for n in re.findall(r"[a-z0-9]+", t.casefold())):
             return True

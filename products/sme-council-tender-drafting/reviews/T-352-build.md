@@ -7,3 +7,4 @@
 - Citation tags such as `[E-1]` are stripped before scanning (they otherwise looked like an unbacked number).
 - Tests: `eval/probes/T-352-dev/probes.py` gained 18 rows (11 honest, raw+flat; 7 invented must-block); `tests/test_tender_claimcheck_t352.py` gained a parametrised unit test (16 cases, raw+flat) and a comma test. Sealed set not opened.
 - Not fixed on purpose: W5 ("half of them", derived) and W14/W6 (unbacked "will keep") still block; both are defensible blocks. The reviewer's "up from"/thousands-comma honest rows are also blocked by main's own rules end to end, so they are asserted at tail-module level only.
+- Also (found by tests/test_tender_claimcheck_t344.py, which slice 1 had broken: 3 honest rows failed on 422f73c0): a second trend word in a tail passes when the tail has numbers and all of them are in the quote. "while costs were cut" with no figure, or with a figure not in the quote, still blocks.

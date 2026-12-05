@@ -61,7 +61,10 @@ def test_linear_time():
     ("Energy use fell from 1,420 thousand kWh in 2023 to 1,310 thousand kWh in 2024.", "Energy use 1,420 (000) kWh in 2023 and 1,310 (000) kWh in 2024.", False),
     ("Energy use fell to 1,310 thousand kWh in 2024, from 1,420 thousand kWh in 2023.", "Energy use: 1,420 (000) kWh in 2023, 1,310 (000) kWh in 2024.", False),
     ("Energy use fell in 2024, to 1,310 million kWh.", "Energy use 1,310 m kWh in 2024.", False),
+    ("Turnover rose in 2024, while costs were cut to 1.2m.", "Turnover rose in 2024. Costs were 1.5m in 2024 and 1.2m in 2025.", False),
     # invented tails stay blocked
+    ("Turnover rose in 2024, while costs were cut.", "Turnover rose in 2024.", True),
+    ("Turnover rose in 2024, while costs were cut to 0.2m.", "Turnover rose in 2024.", True),
     ("Staff rose to 82 in 2024, up from 70 and will double next year.", "Staff 70 in 2023, 82 in 2024.", True),
     ("Energy use fell to 1,310 in 2024, a tenfold fall.", "Energy use 1,420 in 2023 and 1,310 in 2024.", True),
     ("Energy use fell from 1,420 in 2023 to 1,310 in 2024, forecast to halve.", "Energy use 1,420 in 2023 and 1,310 in 2024.", True),
