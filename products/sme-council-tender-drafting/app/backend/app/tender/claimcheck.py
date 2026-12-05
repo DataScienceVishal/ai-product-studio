@@ -2891,7 +2891,7 @@ def _year_cell_conflict(span: str, quote: str) -> bool:
         qn, qc = fact_tokens(_strip_years(_ytoy(u)))
         if qn or qc:   # a header row ("| Metric | 2023 | 2024 |") holds no figure and proves nothing
             any_exact = any_exact or has
-            labelled = labelled or (not has and any(y in _year_keys(c, loose=True) for c in cells))   # "2024 (H1)", "2024 budget"
+            labelled = labelled or (not has and any(re.match(r"(?i)(?:fy\s?)?" + y + r"\b", c) for c in cells))   # "2024 (H1)", "2024 budget"
         if (qn or qc) and len(units) < _CELL_CAP:
             units.append((has, qn, qc) if cells else (True, qn, qc))   # prose units are not judged here
     if not (any_exact or labelled):
@@ -3136,7 +3136,7 @@ _T_RATIO = {"doubled": ("up", 2.0), "tripled": ("up", 3.0), "trebled": ("up", 3.
 _T_WORD = re.compile(r"(?i)\b(?:" + "|".join(sorted(_T_UP | _T_DOWN | set(_T_RATIO), key=len, reverse=True)) + r"|(?:went|gone|go|goes|going|moved|came|come)\s+(?:up|down)|up|down)\b")
 # a determiner or preposition straight before the word: a noun or adjective use ("an increased focus", "with reduced capacity of 40 seats")
 _T_NOUN_LEAD = re.compile(r"(?i)\b(?:a|an|the|this|that|these|those|any|no|our|its|their|with|for|on|at|under|via|using|further|annual|yearly)\s+(?:[a-z-]+\s+)?$")
-_T_PHRASAL = re.compile(r"(?i)\b(?:made|make|makes|making|set|setting|taken|take|takes|taking|topped|top|built|build|back|backed|picked|pick|summed|sum|added|add|adds|rounded|paid|broken|shut|written|boiled|worked|stood|stand|signed|sign|speed|speeded|catch|caught|keep|kept|look|looked|sit|open|opened|close|closed|call|called|roll|rolled|step|stepped|start|started|use|used|clean|cleaned|follow|followed|pass|passed|hand|handed|hold|held|mark|marked|turn|turned|bring|brought|bed|bedded|lay|laid|run|ran|ring|rang|round|show|showed|shown|wind|wound|tied|tie)\s+$")
+_T_PHRASAL = re.compile(r"(?i)\b(?:made|make|makes|making|set|setting|taken|take|takes|taking|topped|top|built|build|back|backed|picked|pick|summed|sum|added|add|adds|rounded|paid|broken|shut|written|boiled|worked|signed|speed|speeded|catch|caught|keep|kept|look|looked|turned|bring|brought|lay|laid)\s+$")
 _T_STOP = re.compile(r"[;|\n]|[.!?](?=\s|$)")
 _T_UPTO_LEAD = re.compile(r"(?i)\b(?:turnover|revenue|sales|profit|income|spend|headcount|staff|employees|numbers|total|figures?)\s+(?:(?:was|were|is|are|went|came|moved)\s+)?$")
 _T_WINDOW = 70
@@ -3178,7 +3178,7 @@ def _trend_bound(text: str) -> list[tuple[str, float, int, str, int]]:
                 break   # "rose from X to Y": the prior-year rules own it
             if bare and not re.fullmatch(r"(?i)\s*(?:by|to|at)?\s*(?:(?:around|about|over|nearly|almost|just)\s+)?", between):
                 break   # bare "up"/"down" only straight before the figure
-            if w.endswith("up") and re.match(r"(?i)\s*to\b", between) and not (
+            if w == "up" and re.match(r"(?i)\s*to\b", between) and not (
                     _T_UPTO_LEAD.search(text[max(0, m.start() - 30):m.start()])
                     or re.search(r"(?:19|20)\d\d|prior|previous|last year|before", win[nm.end():nm.end() + 50])):
                 break   # "up to £5m cover" is a cap, not a trend
