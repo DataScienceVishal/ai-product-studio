@@ -2986,7 +2986,12 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
         if d and xv is not None and cv is not None and ((d == "up" and not xv < cv) or (d == "down" and not xv > cv)):
             return True   # direction word disagrees with the two values (or the values are equal)
         dated = bool(_PRIOR_CUE.match(tail) or (frm and _YEAR_AFTER.match(tail)))
-        if dated and not _adjacent_rows(ft, cft, qcells, True):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
+        xm = _YEAR_AFTER.match(tail) if frm else None
+        xk = _year_keys(xm.group(0), loose=True) if xm else set()
+        xyear = _prior_year_start(xk) if xk else None   # the year the claim itself gives X ("up from £3.41m in 2025")
+        ck = {k for k in _year_keys(sp, loose=True) if k not in xk}
+        cyear = _prior_year_start(ck) if ck else None   # the claim's own (current) year, when it names exactly one
+        if dated and not _adjacent_rows(ft, cft, qcells, True, xyear, cyear):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
             return True
     return False
 
@@ -2999,12 +3004,14 @@ def _quote_cells(quote: str) -> tuple[list[tuple[int | None, int, int, set, set]
     parts = _YR_UNIT.split(_norm_odd(_fy_end_canon(quote)))
     cells: list[tuple[int | None, int, int, set, set]] = []
     index: dict[str, list[int]] = {}
+    units: dict[int, str] = {}
     for i in range(0, len(parts), 2):
         u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i].lstrip()
         if not any(c.isdigit() for c in u):
             continue
         keys = _year_keys(u, loose=True)   # T-333 review: the quote side is read loosely ("In 2025 turnover ..."), as `_years` itself advises
         yr = (-1 if len(keys) > 1 else _prior_year_start(keys)) if keys else None
+        units[i] = u
         row = _row_cell_texts(u) if "|" in u else [u]
         for col, c in enumerate(row):
             cs = _strip_years(c)
@@ -3018,7 +3025,7 @@ def _quote_cells(quote: str) -> tuple[list[tuple[int | None, int, int, set, set]
                 index.setdefault(d, []).append(len(cells) - 1)
             if len(cells) > _CELL_CAP:
                 return None
-    return cells, index   # type: ignore[return-value]
+    return cells, index, units   # type: ignore[return-value]
 
 
 def _holders(ft: str, cells, index) -> list:
@@ -3029,18 +3036,28 @@ def _holders(ft: str, cells, index) -> list:
             and sc <= cells[n][4]]
 
 
-def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False) -> bool:
+def _unit_year_dates(u: str, ft: str) -> bool:
+    """True when a year in the unit comes straight after the figure `ft` ("up from £3.41m in 2021"): the year dates that figure."""
+    return any(_YEAR_AFTER.match(u[m.end():m.end() + 24]) for m in re.finditer(re.escape(ft), u))
+
+
+def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False, xyear: int | None = None, cyear: int | None = None) -> bool:
     """X and Y sit in the quote as: one sentence of at most one year holding both (the quote states the pair itself), or X in the row of year
     k-1 and Y in the row of year k, in the same column. A table row holding both (a band cell in the current row), a unit of several years,
     or rows without a year give no support."""
     if qc is None:
         return False
-    cells, index = qc
+    cells, index, units = qc
     xs, ys = _holders(xft, cells, index), _holders(cft, cells, index)
     for xy, xc, xw, _, _, xu in xs[:200]:
         for yy, yc, yw, _, _, yu in ys[:200]:
             if xu == yu:
                 if xy != -1 and xw == 1 and yw == 1 and not (dated and xy is None):   # T-333 review: a dated X needs the unit's own year (loose reading)
+                    # T-333 round 2: a one-year unit whose only year dates X is the earlier figure's year: it must be the year the claim gives X,
+                    # or one before the claim's own year; a claim with no year cannot be checked against it
+                    if dated and xy is not None and _unit_year_dates(units.get(xu, ""), xft) and not (
+                            xy == xyear if xyear is not None else (cyear is not None and xy == cyear - 1)):
+                        continue
                     return True
             elif xy is not None and yy is not None and xy >= 0 and yy >= 0 and yy - xy == 1 and xc == yc:
                 return True

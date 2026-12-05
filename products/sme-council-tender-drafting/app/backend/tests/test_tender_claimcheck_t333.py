@@ -104,7 +104,7 @@ def test_undated_from_comparison_gets_direction_check_only():
 
 
 @pytest.mark.parametrize("claim,quote", [
-    ("Turnover was £3.82m, up from £3.41m the previous year [E-2].", "Turnover was £3.82m in 2026, up from £3.41m in 2021."),      # C02
+    ("Turnover was £3.82m, up from £3.41m the previous year [E-2].", "Turnover was £3.82m, up from £3.41m in 2021."),      # C02 (round 2: one-year unit dating X)
     ("Turnover was £3.82m, up from £3.41m the previous year [E-2].", "Over five years turnover grew to £3.82m from £3.41m."),       # C03
     ("In 2026 turnover was £3.82m, up from £3.41m the year before [E-2].", "2021 turnover was £3.41m and 2026 turnover was £3.82m."),  # C04
     ("Turnover rose from £3.82m in 2025 to £3.41m in 2026 [E-2].", Q2),                                                           # B01
@@ -119,4 +119,22 @@ def test_review_round1_blocks(claim, quote):
     ("In 2026 turnover was £3.82m, up from £3.41m in 2025 [E-2].", "In 2025 turnover was £3.41m. In 2026 turnover was £3.82m."),  # H07
 ])
 def test_review_round1_exports(claim, quote):
+    assert not blocks(claim, quote, quote)
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover was £3.82m, up from £3.41m the previous year [E-2].", "Turnover was £3.82m, up from £3.41m in 2025."),   # no claim year: cannot verify
+    ("Turnover was £3.82m in 2026, up from £3.41m the previous year [E-2].", "Turnover was £3.82m, up from £3.41m in 2021."),
+    ("Turnover was £3.82m in 2022, up from £3.41m the previous year [E-2].", "Turnover was £3.82m in 2022, up from £3.41m in 2020."),
+    ("Turnover was £3.82m, up from £3.41m in 2025 [E-2].", "Turnover was £3.82m, up from £3.41m in 2021."),
+])
+def test_round2_one_year_unit_dating_x_blocks(claim, quote):
+    assert blocks(claim, quote, quote)
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover was £3.82m, up from £3.41m in 2025 [E-2].", "Turnover was £3.82m, up from £3.41m in 2025."),
+    ("Turnover was £3.82m, up from £3.41m the previous year [E-2].", "Turnover was £3.82m in 2026, up from £3.41m."),
+])
+def test_round2_honest_neighbours_export(claim, quote):
     assert not blocks(claim, quote, quote)
