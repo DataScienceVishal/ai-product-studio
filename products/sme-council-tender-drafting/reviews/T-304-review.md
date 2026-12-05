@@ -85,3 +85,20 @@ Fix C1, C2 and C3, with the honest rows above as tests and their wrong-direction
 
 ### What must change to PASS
 Fix R1-C1 to R1-C3. Add the 10 flipped rows (m02, m06, f01, f04, f05, f06, t08, t10, t11, t12) as blocking tests. Keep the 6 recovered HON rows exporting. Re-run `reviews/T-304-r1-attack.py` on c4a88acc and the branch: 0 INV rows may go from block to export. Keep the suite green.
+
+## Re-check 2 (code a66aa5d5, head 5c10d114): CHANGES
+
+**What I ran.** I added 20 fresh rows (tagged r2-NN) to `reviews/T-304-r1-attack.py`, for 59 rows in total, and ran it on c4a88acc and on the branch.
+- **The 10 row-level flips from re-check 1 are closed.** All 27 original INV rows block, except m04 and f03, which also export on prev. All 6 recovered HON rows still export.
+- **The fresh variants break through: 11 of 16 new INV rows go from block (c4a88acc) to export (branch).** Each fix closes the literal example, not the shape behind it:
+  - **R1-C1, forecast words.** `_T_FORECAST` (claimcheck.py, next to `_T_YR_COMPARE`) is a fixed word list. It misses "est." (r2-01, `\bestimat` does not match "est"), "anticipated" (r2-02) and "proposed" (r2-03). It also misses a forecast word in a *table row label*: in r2-15, "| Turnover (budget) | £2.41m | £3.41m |" backs "Turnover rose to £3.41m", and in r2-14 a "Turnover forecast" row under 2023 | 2027 does the same. **Fix:** widen the list (est., anticipated, proposed, provisional, indicative, intended, scheduled, prospective) and apply it to the table row label and header cells as well. Also consider skipping year columns later than the current year.
+  - **R1-C2, undated Y.** A comma counts as "nothing but punctuation follows". r2-06 "£2.97m, which we hope to reach" and r2-07 "£2.97m, in grant income" export. **Fix:** accept an undated Y only when it is followed by end of text, `.`, `;` or `)`, or by a comma followed by a dated figure, or in the "Y (YYYY: X)" shape.
+  - **R1-C3, tables.**
+    - Label matching works on any shared 5-character prefix of a word with 3 or more letters. A generic word is enough: r2-10 "Total turnover" is backed by the "Total costs" row, and r2-11 "number of staff" by the "Number of vehicles" row. **Fix:** drop stopwords and generic words (total, number, of, the, council, annual, average) before comparing.
+    - The header reset only fires on rows with no digits at all. A second table headed "| Ward | Q1 | Q2 |" (r2-12) or "| Depot | Unit 1 | Unit 2 |" (r2-13, multi-line) still inherits the first table's year header. **Fix:** reset `hdr` on any non-year header row whose non-label cells contain no figure that is a money, percentage or count value. Short tokens such as Q1 or Unit 1 should count as labels.
+- **Honest misses (no regression):** r2-17 "We employed 70 staff in 2023 and 82 in 2024" blocks on both prev and the branch, because a noun between the figure and "in 2023" leaves the figure undated.
+- **Known leftover (unchanged, follow-up):** r2-20 "Turnover 2023: £2.41m; 2024 budget: £2.97m." exports on both prev and the branch.
+
+**Tests.** I ran the claimcheck tests on 5c10d114 (code is a66aa5d5): `pytest -q -n 4 -o addopts="" tests/ -k claimcheck` gives **7746 passed, 50 xfailed**. I did not re-run the full suite, because the code is identical to a66aa5d5 (the builder reports 9969 pass).
+
+**To pass.** Close the four shapes above, add r2-01..03, r2-06, r2-07 and r2-10..15 as blocking tests, then re-run this script against c4a88acc. Required: 0 INV rows that go from block to export, and the HON rows (except r2-17) still export.
