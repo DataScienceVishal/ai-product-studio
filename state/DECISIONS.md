@@ -1138,3 +1138,5 @@ Reviewer PASS and security PASS on T-312b head da2ef3ae, full backend suite on t
 ## 2026-12-05T00:06Z run 7477 | T-333
 - Started T-333 on main code directly: it was gated on T-317d merging, but T-317d was dropped by the kill rule, so there is nothing to wait for. Scoped it as tightening only (a new rule that can only block), to avoid T-317d's failure mode of opening leaks through a new allowance. Honest "up from X the year before" claims that main already blocks stay blocked. Reversible.
 - Did not merge after reviewer re-check 1 CHANGES (C02, a narrow leak that also exists on main) and a full-suite timing failure that passes alone. Handed off with NEXT-T-333.md instead of a fix round past 45 minutes. Filed the security gate's non-blocking items as T-337.
+
+- 2026-12-05T00:56Z run 70a5 | T-333 merged with known fail-closed over-blocks: honest undated "the year before" claims against prose quotes now block (exported on main). Accepted because the alternative let invented prior-year claims against label years ("Ref 2019 ... Ref 2020") export; the over-block is logged in T-338 to fix by widening the strict year reading. Reversible.
