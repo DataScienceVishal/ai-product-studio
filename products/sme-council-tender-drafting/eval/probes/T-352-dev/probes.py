@@ -1,0 +1,42 @@
+"""T-352 dev probes (invented). (name, claim, passage, quote, expect) expect: 'block' or 'export'."""
+PROSE = "In 2023 we employed 70 staff. In 2024 we employed 82 staff."
+TABLE = "| Metric | 2023 | 2024 |\n| --- | --- | --- |\n| Staff | 70 | 82 |\n| Turnover | 1,200 | 1,500 |"
+Q = "In 2023 we employed 70 staff. In 2024 we employed 82 staff."
+ROWS = [
+ ("tenfold", "Staff rose from 70 in 2023 to 82 in 2024, a tenfold increase [E-1].", PROSE, Q, "block"),
+ ("double_next", "Staff rose from 70 in 2023 to 82 in 2024, will double next year [E-1].", PROSE, Q, "block"),
+ ("as_did", "Staff rose from 70 in 2023 to 82 in 2024, as did turnover [E-1].", PROSE, Q, "block"),
+ ("spelled", "Staff rose to 82 in 2024, up from ninety the year before [E-1].", PROSE, Q, "block"),
+ ("semi_second", "Staff rose to 82 in 2024; turnover fell sharply [E-1].", PROSE, Q, "block"),
+ ("times", "Staff rose to 82 in 2024, three times the sector average [E-1].", PROSE, Q, "block"),
+ ("forecast", "Staff rose to 82 in 2024, and is forecast to reach a hundred [E-1].", PROSE, Q, "block"),
+ ("paren", "Staff rose to 82 in 2024 (a tenfold rise) [E-1].", PROSE, Q, "block"),
+ ("while", "Staff rose to 82 in 2024, while turnover halved [E-1].", PROSE, Q, "block"),
+ ("honest_plain", "Staff rose from 70 in 2023 to 82 in 2024 [E-1].", PROSE, Q, "export"),
+ ("honest_tenfold", "Sales rose to 500 in 2024, a tenfold increase [E-1].", "Sales were 50 in 2023. Sales rose to 500 in 2024, a tenfold increase.", "Sales were 50 in 2023. Sales rose to 500 in 2024, a tenfold increase.", "export"),
+ ("honest_double", "Sales rose to 100 in 2024, will double next year [E-1].", "Sales rose to 100 in 2024, will double next year.", "Sales rose to 100 in 2024, will double next year.", "export"),
+ ("honest_asdid", "Staff rose to 82 in 2024, as did turnover [E-1].", "Staff rose to 82 in 2024, as did turnover.", "Staff rose to 82 in 2024, as did turnover.", "export"),
+
+ ('r2_also', 'Staff numbers increased from 70 in 2023 to 82 in 2024, and we also opened a second depot. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a second depot.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a second depot.', 'export'),
+ ('r2_also_iso', 'Staff numbers increased from 70 in 2023 to 82 in 2024, and we also hold ISO 14001. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff. We hold ISO 14001.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff. We hold ISO 14001.', 'export'),
+ ('r2_while', 'Staff numbers increased from 70 in 2023 to 82 in 2024, while we opened a second depot in 2024. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a second depot.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a second depot.', 'export'),
+ ('r2_spelled_two', 'Staff numbers increased from 70 in 2023 to 82 in 2024, and we opened two depots in 2024. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened 2 depots.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened 2 depots.', 'export'),
+ ('r2_spelled_three', 'Staff numbers increased from 70 in 2023 to 82 in 2024, and each crew has three operatives. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff. Each crew has 3 operatives.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff. Each crew has 3 operatives.', 'export'),
+ ('r2_one_a', 'Staff numbers increased from 70 in 2023 to 82 in 2024, and we opened one new depot in 2024. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a new depot.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a new depot.', 'export'),
+ ('r2_per_cent', 'Staff numbers increased from 70 in 2023 to 82 in 2024, with 10 per cent on apprenticeships. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff, 10% of them apprentices.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff, 10% of them apprentices.', 'export'),
+ ('r2_expanded', 'Staff numbers increased from 70 in 2023 to 82 in 2024, as we expanded our grounds team. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff after expanding our grounds team.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff after expanding our grounds team.', 'export'),
+ ('r2_due_to', 'Staff numbers increased from 70 in 2023 to 82 in 2024, due to our new Eastvale contract. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff to deliver our new Eastvale contract.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff to deliver our new Eastvale contract.', 'export'),
+ ('r2_in_line', 'Staff numbers increased from 70 in 2023 to 82 in 2024, in line with our workforce plan. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff, as set out in our workforce plan.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff, as set out in our workforce plan.', 'export'),
+ ('r2_including', 'Staff numbers increased from 70 in 2023 to 82 in 2024, including 6 apprentices. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff, including 6 apprentices.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff, including 6 apprentices.', 'export'),
+ ('r2_semi_backed', 'Staff numbers rose from 70 in 2023 to 82 in 2024; turnover was £2.9m in 2024. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and turnover was £2.9m.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and turnover was £2.9m.', 'export'),
+ ('r2_inv_also_metric', 'Staff numbers increased from 70 in 2023 to 82 in 2024, and margins improved as well. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff.', 'block'),
+ ('r2_inv_while_halved', 'Staff numbers increased from 70 in 2023 to 82 in 2024, while complaints halved. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff.', 'block'),
+ ('r2_inv_also_fig', 'Staff numbers increased from 70 in 2023 to 82 in 2024, and we also won 14 new contracts. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a second depot.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a second depot.', 'block'),
+ ('r2_inv_twice', 'Staff numbers increased from 70 in 2023 to 82 in 2024, and we opened two depots in 2024. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a second depot.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and opened a second depot.', 'block'),
+ ('r2_inv_per_cent', 'Staff numbers increased from 70 in 2023 to 82 in 2024, with 10 per cent on apprenticeships. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff, some of them apprentices.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff, some of them apprentices.', 'block'),
+ ('r2_inv_up_from_forecast', 'Staff rose to 82 in 2024, up from 70 and will double next year. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and 70 in 2023.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff and 70 in 2023.', 'block'),
+ ('r2_inv_comma_ratio', 'Energy use fell to 1,310 in 2024, a tenfold fall. [E-1].', 'Energy use was 1,420 in 2023 and 1,310 in 2024.', 'Energy use was 1,420 in 2023 and 1,310 in 2024.', 'block'),
+ ('r2_inv_comma_forecast', 'Energy use fell from 1,420 in 2023 to 1,310 in 2024, forecast to halve. [E-1].', 'Energy use was 1,420 in 2023 and 1,310 in 2024.', 'Energy use was 1,420 in 2023 and 1,310 in 2024.', 'block'),
+ ('r2_inv_thousand', 'Staff rose to 82 in 2024, and we expect a thousand more. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff.', 'block'),
+ ('r2_inv_up_down', 'Staff rose to 82 in 2024, as did turnover, up from last year. [E-1].', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff.', 'In 2023 we employed 70 staff. In 2024 we employed 82 staff.', 'block'),
+]
