@@ -113,3 +113,46 @@ so tests can pin it. Add a test for a past "by 2024".
 
 ## Security
 No new input surfaces, no I/O and no secrets. The change only runs regexes over text that is already folded.
+
+## Re-check 1 (round 2, head d8722946)
+
+Reviewer: `reviewer`. I re-ran everything in my own worktrees (the branch at d8722946 and origin/main at 16c0a8ce). I did not rely on the build note's numbers.
+
+### Verdict: PASS
+
+All three CHANGES items are fixed, and the suggested plan-route fix (item 4) is also in. The change only tightens: 0 rows go from block to export on any attack set. Every honest council row exports, every fresh invented variant blocks, and the full suite is green on the exact head.
+
+### Evidence
+
+| Check | Command | Result |
+|---|---|---|
+| T-304-r1 attack set | `python3 -I reviews/T-304-r1-attack.py <backend>` on main and branch, JSON diffed | 145 rows. main 140 blocked, branch 144. Block->export: **0**. Export->block: m04, f03, r3x-24, r2-20 (unchanged from round 1). |
+| T-293e attack set | same, `reviews/T-293e-attack.py` | 187 rows. main 173, branch 173. **0 flips** either way. |
+| Round-1 variants | `reviews/T-347-variants.py` | 35 rows. main 5 blocked, branch 27. Block->export 0. **All 25 attack rows block** (the 4 one-shared-word leaks and the 2 plan leaks are closed). Two honest rows block, and both already block on main. |
+| Honest council rows and by-year (item 1, item 3) | `reviews/T-347-honest-perf.py`; `reviews/T-347-r1-fresh.py` (new) | All export on the branch: "Planning applications decided rose from 950 in 2023 to 1,200 in 2024.", the colon forms of Planning applications, Scheduled collections, Project pipeline value and Targets met, "Budget savings rose from £250k…", "Turnover: £2.41m in 2023; £2.97m by 2024." (with "by 2024" or "in 2024" in the claim), and "… (by 2024 year end)". One honest row blocks ("Housing repairs completed were 610 in 2023 and 820 in 2024."). It also blocks on main: it is the existing "X and Y" shape, the same as p01. |
+| Fresh invented variants (12, new) | `reviews/T-347-r1-fresh.py` | **12 of 12 block on the branch** (5 of 12 on main). See the list below. |
+| Clock | `_now_year` patched to 2025, 2026 and 2030 | The by-2024 and past-pair results are the same for every year. "by <year>" now means `y >= _now_year()`, so the result is deterministic for past years. |
+| Linear time | `perf2.py` (scratch): 2,000 vs 8,000 filler words, sentences, "by" repeats, and a long claim | Time grows by about 4x when input grows 4x (for example sentences 0.126 s -> 0.509 s; main 0.119 s -> 0.473 s). `honest-perf` cases are all at or below 0.18 s. The new regexes (`[A-Za-z]+`, `[a-z]+`, `[.!?;]\s|\n`) are single-class or alternation patterns with no nested quantifiers. |
+| Full suite on d8722946 | `python3 -m pytest -n 4 -rA -p no:cacheprovider` (Postgres 16, local) | **10111 passed, 30 skipped, 50 xfailed, 0 failed, 0 errors** (552 s). The `ERROR` lines in the log are captured `app.ai` managed-identity log records, not test errors. |
+
+**Fresh invented variants (all block on the branch):**
+- Wrong metric with a qualifier:
+  - "Complaints received 480 (2023) / Complaints resolved 640 (2024)"
+  - "Bins missed / Bins emptied"
+  - "Online visitors / Visitors"
+  - "Gross income / Net income"
+  - "Agency staff: 41 (2023). Staff: 64 (2024)."
+- Plan read as a past trend:
+  - "…and may reach 55% in 2026"
+  - "our strategy is to grow to 900 in 2028"
+  - "is due to hit £3.4m in 2027"
+- Future year:
+  - "Sites: 15 in 2023, 22 in 2029."
+  - "Jobs created: 90 (2024), 140 (2030)."
+  - "Turnover rose from £2.41m in 2023 to £4m in 2028." (through the quote's own trend route)
+  - "Recycling rises from 45% in 2023 to 60% by 2027."
+
+### Residuals (not blocking, follow-up)
+- **Trailing qualifier.** "Repairs completed late were 610 in 2023. Repairs completed were 820 in 2024." still exports. The adjacency rule only checks the word *before* the metric. Main exports it too, so this is not a regression. Follow-up: treat a non-filler word right *after* the matched metric words (before the verb or figure) as a qualifier too. (The builder's concern about a leading two-word qualifier, "Total missed collections", does block.)
+- **Existing honest false blocks.** "X was A in 2023 and B in 2024" (p01, "Housing repairs completed … and 820 in 2024") still blocks. This is the same on main and was out of scope here.
+- **No-op list comprehension.** `mw = [w for w in _t_words(...)]` is still a no-op comprehension (cosmetic).
