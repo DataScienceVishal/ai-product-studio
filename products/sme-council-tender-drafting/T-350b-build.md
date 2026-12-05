@@ -30,3 +30,5 @@ Full suite: see the line at the end of this note.
 - Class 2 needs `FY` style headers (`2023/24`); it deliberately skips comparison claims, so "rose to 82 in 2023/24, up from 70" is not checked here.
 - Class 3 needs the restatement wording to be in the cited passage. Class 4 only reads thousands (not £m headers) and a claimed value that equals a '000 cell in a table with different-unit rows elsewhere is blocked.
 - Honest unit conversions ("£412,000" from a '000 cell) stay blocked, as on main.
+
+Full suite (`python -m pytest -n 4 -rA`, Postgres 16 local) on the final code: 11003 PASSED lines, 0 FAILED, 0 ERROR, 50 XFAIL, 6 SKIPPED lines (no summary line was printed under -q -rA; counted from the -rA lines).
