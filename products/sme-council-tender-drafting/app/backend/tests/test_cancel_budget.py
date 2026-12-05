@@ -66,19 +66,39 @@ def test_worst_case_cancel_measured_with_a_fake_clock(monkeypatch):
     assert calls == ["DELETE", "DELETE", "GET"] and sum(spent) <= CANCEL_WORST_CASE_SECONDS
 
 
+IDLE_MS = 1000  # wide enough that a loaded host (pytest -n 8) does not hit it between two statements outside the cancel
+
+
 class _SlowDown:
+    """A provider that hangs until Postgres has really ended the idle transaction (the row lock is free again), not
+    for a fixed time: the cancel is then slower than the idle timeout on any host, however loaded. T-354: a fixed
+    0.6 s sleep against a 0.3 s timeout let a stall of the test process itself (10 sweeps in one test) kill the
+    transaction outside the cancel and flip the result."""
     name = "stripe"
 
-    def __init__(self, seconds):
-        self.seconds = seconds
+    def __init__(self, database, row_id, idle_seconds):
+        self.database, self.row_id, self.idle_seconds = database, row_id, idle_seconds
+        self.waited = []
+
+    def _lock_is_free(self):
+        with self.database.sessions() as db:
+            free = db.scalar(select(PendingCancel.id).where(PendingCancel.id == self.row_id)
+                             .with_for_update(skip_locked=True)) is not None
+            db.rollback()
+            return free
 
     def cancel_subscription(self, ref):
-        time.sleep(self.seconds)
+        start = time.monotonic()
+        while not self._lock_is_free():  # still locked: Postgres has not ended the transaction yet
+            if time.monotonic() - start > 30:
+                raise AssertionError("Postgres never ended the idle transaction")
+            time.sleep(0.05)
+        self.waited.append(time.monotonic() - start)
         raise TimeoutError("provider hung")
 
 
 def test_a_cancel_slower_than_the_idle_timeout_still_counts_each_attempt_and_escalates(owner, database, caplog):
-    """The reviewer's probe: the idle timeout (0.3 s here, 15 s in production) kills the locked transaction during the
+    """The reviewer's probe: the idle timeout (1 s here, 15 s in production) kills the locked transaction during the
     call. Each sweep must still increment attempts and last_attempt_at, and the CRITICAL line fires at ESCALATE_AT."""
     client, _ = owner
     tenant = uuid.UUID(_tenant_id(client))
@@ -87,9 +107,10 @@ def test_a_cancel_slower_than_the_idle_timeout_still_counts_each_attempt_and_esc
         db.add(row_id)
         db.commit()
         row_id = row_id.id
-    small = Database(database.engine.url.render_as_string(hide_password=False), idle_in_transaction_timeout_ms=300)
+    small = Database(database.engine.url.render_as_string(hide_password=False), idle_in_transaction_timeout_ms=IDLE_MS)
     try:
-        clients, seen, base = {"stripe": _SlowDown(0.6)}, [], datetime.now(timezone.utc)
+        slow = _SlowDown(database, row_id, IDLE_MS / 1000)
+        clients, seen, base = {"stripe": slow}, [], datetime.now(timezone.utc)
         with caplog.at_level(logging.WARNING, logger="app.billing"):
             for i in range(ESCALATE_AT):
                 with small.sessions() as db:
@@ -100,6 +121,10 @@ def test_a_cancel_slower_than_the_idle_timeout_still_counts_each_attempt_and_esc
                     seen.append((row.attempts, row.last_attempt_at))
                     if i == 0:
                         assert row.last_error and "TimeoutError" in row.last_error
+        # the premise: every attempt's locked transaction really was ended by Postgres during the cancel, so the
+        # count was recorded through the fresh-transaction path
+        killed = [r for r in caplog.records if "could not record a failed cancel in the locked transaction" in r.getMessage()]
+        assert len(killed) == ESCALATE_AT, (len(killed), slow.waited)
         assert [a for a, _t in seen] == list(range(1, ESCALATE_AT + 1))
         assert len({t for _a, t in seen}) == ESCALATE_AT and all(t is not None for _a, t in seen)
         critical = [r for r in caplog.records if r.levelno == logging.CRITICAL]
