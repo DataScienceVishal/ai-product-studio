@@ -32,13 +32,13 @@ _MUL_PATTERNS = [   # (regex, direction, ratio)
     (r"\b(?:six[\s-]?fold|by\s+a\s+factor\s+of\s+six)\b", "up", 6), (r"\b(?:seven[\s-]?fold|by\s+a\s+factor\s+of\s+seven)\b", "up", 7),
     (r"\b(?:eight[\s-]?fold|by\s+a\s+factor\s+of\s+eight)\b", "up", 8), (r"\b(?:nine[\s-]?fold|by\s+a\s+factor\s+of\s+nine)\b", "up", 9),
     (r"\b(?:ten[\s-]?fold|by\s+a\s+factor\s+of\s+ten|ten\s+times\s+(?:as|the))\b", "up", 10),
-    (r"\bhalv(?:ed|ing)\b", "down", 2), (r"\bhalf\s+(?:as|the)\b", "down", 2), (r"\b(?:in|by)\s+(?:a\s+)?half\b", "down", 2),
+    (r"\bhalv(?:ed|ing)\b", "down", 2), (r"\bhalf\s+(?:as|the)\b", "down", 2), (r"\b(?:in|by)\s+(?:a\s+)?half\b(?![\s-]+(?:an?[\s-]+)?(?:hour|day|term|minute|week|year)s?\b)", "down", 2),
 ]
 _MUL = [(re.compile(p, re.I), d, k) for p, d, k in _MUL_PATTERNS]
 _NUMFACTOR = re.compile(r"(?i)\bby\s+a\s+factor\s+of\s+(\d+(?:\.\d+)?)\b")
 _NUMTIMES = re.compile(r"(?i)\b(\d+(?:\.\d+)?)\s*(?:times|x)\s+(?:as|the|more|higher|larger|greater)\b")
-_UP = frozenset("rise grow climb jump surge soar increase rose risen rises grew grown grows climbed climbs jumped surged soared increased increases rising growing climbing increasing higher greater up".split())
-_DOWN = frozenset("fall drop decline decrease reduce shrink fell fallen falls dropped drops declined declines decreased decreases reduced reduces falling dropping declining decreasing reducing lower fewer shrank down cut".split())
+_UP = frozenset("rise grow climb jump surge soar increase rose risen rises grew grown grows climbed climbs jumped surged soared increased increases rising growing climbing increasing higher greater up expand expands expanded expanding widen widens widened widening lengthen lengthens lengthened lengthening leapt leaped rocketed enlarged enlarge".split())
+_DOWN = frozenset("fall drop decline decrease reduce shrink fell fallen falls dropped drops declined declines decreased decreases reduced reduces falling dropping declining decreasing reducing lower fewer shrank shrinking shrinks shrunk dip dips dipped dipping slip slips slipped slipping ease eases eased easing shorten shortens shortened shortening narrow narrows narrowed narrowing sank sunk slump slumped plunge plunged tumble tumbled slid down cut".split())
 _NEUTRAL = frozenset("improve improved improving improves improvement better".split())   # direction depends on the metric: any ONE uniform direction
 _SERIES = re.compile(r"(?i)\b(?:every|each)\s+(?:single\s+)?(?:financial\s+|calendar\s+)?(?:year|quarter|month|term|period|week)\b|\byear[\s-]+(?:on|after|over)[\s-]+year\b|\byear[\s-]+by[\s-]+year\b|\bannually\b|\buninterrupted(?:ly)?\b|\bunbroken\b|\b(?:steadily|consistently|continuously|successive(?:ly)?|consecutive(?:ly)?|without\s+exception)\b")
 _MEMBER = r"(?:site|depot|branch|location|office|school|centre|center|region|team|contract|ward|property|store|venue|service)s?"
@@ -88,8 +88,15 @@ def _figs(text: str) -> list[tuple[Decimal, str, int, int]]:
     return out
 
 
-def _ratio_ok(small: Decimal, big: Decimal, k: Decimal) -> bool:
-    return small > 0 and abs(big / small - k) <= TOL * k
+def _ratio_ok(small: Decimal, big: Decimal, k: Decimal, at_least: bool = False) -> bool:
+    """big/small within TOL of k; "more than doubled" (at_least) needs ratio >= k itself, not k - 2%."""
+    if small <= 0:
+        return False
+    r = big / small
+    return abs(r - k) <= TOL * k and (r >= k or not at_least)
+
+
+_ATLEAST = re.compile(r"(?i)\b(?:more\s+than|over|at\s+least|upwards?\s+of|exceeded)\s+(?:(?:re)?(?:doubl|tripl|trebl|quadrupl|quintupl)(?:ed|ing)|halv(?:ed|ing)|twice|double|half|(?:[a-z]+[\s-]?fold)|(?:[a-z]+|\d+(?:\.\d+)?)\s+times)\b")
 
 
 # ---- passage structure -----------------------------------------------------------------------------------------------------------------------
@@ -193,13 +200,13 @@ def _prose_units(text: str) -> list[str]:
 def _dated_prose(sent: str) -> list[tuple[Decimal, str, int]]:
     """`FIG in YEAR` / `FIG (YEAR)` / `YEAR: FIG` pairs of one sentence (value, unit, year)."""
     out = []
-    for m in re.finditer(r"(" + _FIG + r")\s*(?:\(\s*|\s+(?:in|for)\s+(?:FY\s?)?)((?:19|20)\d\d)\b(?!\s*:)", sent):   # "70 (2023: 64)": 2023 dates the 64, not the 70
-        v = _val(m.group(1))
-        if v and not _is_year_tok(m.group(1)):
+    for m in re.finditer(r"(" + _FIGU + r")\s*(?:\(\s*|\s+(?:in|for)\s+(?:FY\s?)?)((?:19|20)\d\d)\b(?!\s*:)", sent):   # "70 (2023: 64)": 2023 dates the 64, not the 70
+        v = _figu_val(m.group(1))
+        if v and not _is_year_tok(m.group(1).split()[0]):
             out.append((v[0], v[1], int(m.group(2))))
-    for m in re.finditer(r"\b((?:19|20)\d\d)\s*:\s*(" + _FIG + r")", sent):
-        v = _val(m.group(2))
-        if v and not _is_year_tok(m.group(2)):
+    for m in re.finditer(r"\b((?:19|20)\d\d)\s*:\s*(" + _FIGU + r")", sent):
+        v = _figu_val(m.group(2))
+        if v and not _is_year_tok(m.group(2).split()[0]):
             out.append((v[0], v[1], int(m.group(1))))
     return out[:40]
 
@@ -242,6 +249,8 @@ def multipliers(span: str) -> list[tuple[str, Decimal]]:
 
 def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
     qt = _toks(quote)
+    yrs = sorted({int(y) for y in _YEAR.findall(span)})
+    atl = bool(_ATLEAST.search(span))
     spanfigs = {(v, u) for v, u, _, _ in _figs(span)}
     # pairs: (small-side figure, large-side figure, period of each or None) from one table row or one prose sentence
     for p in ev:
@@ -254,19 +263,19 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
                 if not set(_toks(_label + " " + " ".join(raw)).split()) <= set(qt.split()):
                     continue   # the row must be in the quote
                 pts = [(vals[i], t.years[i]) for i in range(len(vals)) if vals[i] is not None]
-                if _pair_ok(pts, [_val(x)[1] if _val(x) else "n" for x in raw if _FIGRE.fullmatch(x)], d, k, spanfigs, raw):
+                if _pair_ok(pts, [_val(x)[1] if _val(x) else "n" for x in raw if _FIGRE.fullmatch(x)], d, k, spanfigs, raw, yrs, atl):
                     return True
         for s in _prose_units(p):
             fg = _figs(s)
             dp = _dated_prose(s)
             pts = [(v, y) for v, u, y in dp] if len(dp) >= 2 else [(v, None) for v, u, _, _ in fg]
             units = [u for _, u, _ in dp] if len(dp) >= 2 else [u for _, u, _, _ in fg]
-            if _pair_ok(pts, units, d, k, spanfigs, None):
+            if _pair_ok(pts, units, d, k, spanfigs, None, yrs, atl):
                 return True
     return False
 
 
-def _pair_ok(pts, units, d, k, spanfigs, raw) -> bool:
+def _pair_ok(pts, units, d, k, spanfigs, raw, yrs=(), atl=False) -> bool:
     if len(pts) > 40:
         return False
     for i, (a, ya) in enumerate(pts):
@@ -276,11 +285,15 @@ def _pair_ok(pts, units, d, k, spanfigs, raw) -> bool:
             if units and (len(units) == len(pts)) and units[i] != units[j]:
                 continue
             # a is the earlier figure by the claim: doubled/tripled -> b = k*a ; halved -> b = a/k
-            r_ok = _ratio_ok(a, b, k) if d == "up" else _ratio_ok(b, a, k)
+            r_ok = _ratio_ok(a, b, k, atl) if d == "up" else _ratio_ok(b, a, k, atl)
             if not r_ok:
                 continue
             if ya is not None and yb is not None and ya >= yb:
                 continue   # dated: the earlier figure comes first
+            if ya is not None and yb is not None and yrs:
+                # the pair must be the years the claim names: two years -> (lo, hi); one year Y -> (Y-1, Y)
+                if (ya, yb) != ((yrs[0], yrs[-1]) if len(yrs) >= 2 else (yrs[0] - 1, yrs[0])):
+                    continue
             if spanfigs:
                 if not any(v in (a, b) for v, _ in spanfigs):
                     continue
@@ -410,7 +423,7 @@ def _fromto(text: str) -> list[tuple[str, Decimal, Decimal, str, str]]:
     return out[:8]
 
 
-_BRACKET = re.compile(r"(" + _FIGU + r")\s*\(\s*((?:19|20)\d\d)\s*:\s*(" + _FIGU + r")\s*\)", re.I)
+_BRACKET = re.compile(r"(" + _FIGU + r")(?:\s+(?:in|for)\s+(?:FY\s?)?((?:19|20)\d\d))?\s*\(\s*((?:19|20)\d\d)\s*:\s*(" + _FIGU + r")\s*\)", re.I)
 
 
 def _dated_order(p: str, x: Decimal, y: Decimal) -> str | None:
@@ -430,14 +443,20 @@ def _dated_order(p: str, x: Decimal, y: Decimal) -> str | None:
         yi = [yr for v, _, yr in dp if v == y]
         if len(xi) == 1 and len(yi) == 1:
             return move(xi[0], yi[0])
-        # UK prior-year bracket: "FIG (2023: FIG2)" with exactly one bracket in the sentence: FIG is the year after the bracketed one
-        br = list(_BRACKET.finditer(s))
-        if len(br) == 1:
-            cur, yr, prior = _figu_val(br[0].group(1)), int(br[0].group(2)), _figu_val(br[0].group(3))
+        # UK prior-year bracket: every "FIG (2023: FIG2)" of the sentence is its own current/prior pair; FIG is the year after the bracketed
+        # one (or the year it names: "FIG in 2024 (2023: FIG2)"). Give up when a value is dated twice with different years.
+        dd: dict[Decimal, int] = {}
+        clash = False
+        for b in _BRACKET.finditer(s):
+            if _is_year_tok(b.group(1).split()[0]):
+                continue
+            cur, yr, prior = _figu_val(b.group(1)), int(b.group(3)), _figu_val(b.group(4))
             if cur and prior and cur[1] == prior[1]:
-                dd = {cur[0]: yr + 1, prior[0]: yr}
-                if len(dd) == 2 and x in dd and y in dd:
-                    return move(dd[x], dd[y])
+                for val, yv in ((cur[0], int(b.group(2)) if b.group(2) else yr + 1), (prior[0], yr)):
+                    if dd.setdefault(val, yv) != yv:
+                        clash = True
+        if not clash and len(dd) >= 2 and x in dd and y in dd:
+            return move(dd[x], dd[y])
     return None
 
 

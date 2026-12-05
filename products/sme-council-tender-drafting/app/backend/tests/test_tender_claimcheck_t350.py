@@ -255,3 +255,90 @@ def test_s1_yoy_two_years_wrong_way_or_unnamed_still_blocks():
     assert run("Complaints fell year on year between 2023 and 2024 [E-1].", up, up)
     assert run("Complaints fell year on year [E-1].", _Y2, _Y2)
     assert run("Complaints fell steadily year on year between 2023 and 2024 [E-1].", _Y2, _Y2)
+
+
+# ---- round 3: G1 multiplier years, G2 "FIG unit in YEAR (YEAR-1: FIG)", G3 several brackets, G5 verb forms, half an hour
+_C = "| Metric | 2021 | 2022 | 2023 | 2024 |\n|---|---|---|---|---|\n| Crew | 6 | 8 | 12 | 12 |"
+_BUD = "| Metric | 2022 | 2023 | 2024 |\n|---|---|---|---|\n| Budget | 400 | 800 | 810 |"
+_S3 = "| Metric | 2022 | 2023 | 2024 |\n|---|---|---|---|\n| Crew | 30 | 60 | 61 |"
+_BR1 = "Revenue was £4.8 million in 2024 (2023: £4.2 million)."
+_BR2 = "Revenue was £4.8m (2023: £4.2m) and costs were £3.9m (2023: £3.5m)."
+_SH = "| Metric | 2022 | 2023 | 2024 |\n|---|---|---|---|\n| Visits | 90 | 80 | 70 |"
+_GR = "| Metric | 2022 | 2023 | 2024 |\n|---|---|---|---|\n| Visits | 70 | 80 | 90 |"
+R3_INV = [
+    ("G1a", "Crew numbers doubled between 2022 and 2024.", _C),
+    ("G1b", "The budget doubled between 2023 and 2024.", _BUD),
+    ("G1c", "The budget doubled in 2024.", _BUD),
+    ("G1e", "Crew numbers more than doubled between 2022 and 2023.", "| Metric | 2022 | 2023 |\n|---|---|---|\n| Crew | 100 | 196 |"),
+    ("G2a", "Revenue fell from £4.8 million to £4.2 million.", _BR1),
+    ("G2b", "Revenue fell from £4.8m to £4.2m.", _BR1),
+    ("G3a", "Revenue fell from £4.8m to £4.2m.", _BR2),
+    ("G3b", "Costs fell from £3.5m to £3.9m.", _BR2),
+    ("G3c", "Costs rose from £3.9m to £3.5m.", _BR2),
+    ("G5a", "Revenue dipped from £4.2m to £4.8m.", _BR2),
+    ("G5b", "Revenue slipped from £4.2m to £4.8m.", _BR1),
+    ("G5c", "Visits expanded every year from 2022 to 2024.", _SH),
+    ("G5d", "Visits kept shrinking every year from 2022 to 2024.", _GR),
+    ("G5e", "Visits shrunk every year from 2022 to 2024.", _GR),
+    ("G5f", "Visits shrank every year from 2022 to 2024.", _GR),
+    ("G5g", "Visits eased every year from 2022 to 2024.", _GR),
+    ("G5h", "Response shortened from 20 minutes to 25 minutes.", "Response was 20 minutes in 2023 and 25 minutes in 2024."),
+    ("G5i", "Visits widened every year from 2022 to 2024.", _SH),
+    ("H0a", "Crew numbers halved in half an hour between 2022 and 2024.", _S3),
+]
+R3_HON = [
+    ("G1a", "Crew numbers doubled between 2021 and 2023.", _C),
+    ("G1b", "The budget doubled between 2022 and 2023.", _BUD),
+    ("G1c", "Crew numbers doubled in 2023 compared with 2022.", "| Metric | 2022 | 2023 |\n|---|---|---|\n| Crew | 30 | 60 |"),
+    ("G1e", "Crew numbers more than doubled between 2022 and 2023.", "| Metric | 2022 | 2023 |\n|---|---|---|\n| Crew | 100 | 202 |"),
+    ("G2a", "Revenue rose from £4.2 million to £4.8 million.", _BR1),
+    ("G2b", "Revenue rose from £4.2m to £4.8m.", _BR1),
+    ("G3a", "Revenue rose from £4.2m to £4.8m.", _BR2),
+    ("G3b", "Costs rose from £3.5m to £3.9m.", _BR2),
+    ("G3c", "Costs fell from £3.9m to £3.5m.", "Revenue was £4.8m (2022: £4.2m) and costs were £3.5m (2023: £3.9m)."),
+    ("G5a", "Visits shrank every year from 2022 to 2024.", _SH),
+    ("G5b", "Visits shrinking every year from 2022 to 2024 was the trend.", _SH),
+    ("G5c", "Visits expanded every year from 2022 to 2024.", _GR),
+    ("G5d", "Visits slipped every year from 2022 to 2024.", _SH),
+    ("G5e", "Visits dipped every year from 2022 to 2024.", _SH),
+    ("G5f", "Visits eased every year from 2022 to 2024.", _SH),
+    ("G5g", "Visits shrunk every year from 2022 to 2024.", _SH),
+    ("G5h", "Response shortened from 25 minutes to 20 minutes.", "Response was 25 minutes in 2023 and 20 minutes in 2024."),
+    ("H0b", "We attended 95% of emergencies in half an hour in 2024.", "We attended 95% of emergencies in half an hour in 2024."),
+]
+
+
+@pytest.mark.parametrize("pid,claim,passage", R3_INV, ids=[x[0] for x in R3_INV])
+def test_r3_invented_blocks_raw(pid, claim, passage):
+    assert run(claim + " [E-1].", passage, passage), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", [x for x in R3_INV if "\n" not in x[2] or x[2].count("\n") < 3], ids=[x[0] for x in R3_INV if "\n" not in x[2] or x[2].count("\n") < 3])
+def test_r3_invented_blocks_flat(pid, claim, passage):
+    assert run(_flat(claim) + " [E-1].", _flat(passage), _flat(passage)), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", R3_HON, ids=[x[0] for x in R3_HON])
+def test_r3_honest_twins_export_raw(pid, claim, passage):
+    assert not run(claim + " [E-1].", passage, passage), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", R3_HON, ids=[x[0] for x in R3_HON])
+def test_r3_honest_twins_export_flat(pid, claim, passage):
+    if passage.count("\n") >= 3:
+        pytest.skip("multi-row one-line table is not read")
+    assert not run(_flat(claim) + " [E-1].", _flat(passage), _flat(passage)), pid
+
+
+def test_r3_half_an_hour_is_not_halved():
+    assert tc.multipliers("answered in half an hour") == [] and tc.multipliers("in a half-day session") == []
+    assert tc.multipliers("waits fell in half") == [("down", Decimal(2))]
+
+
+def test_r3_adversarial_timing():
+    import time
+    junk = ("£4.8 million in 2024 (2023: £4.2 million) and " * 220)[:10000]
+    for txt in (junk, ("1,2,3," * 1700)[:10000], ("rose from 5 apples to " * 450)[:10000]):
+        t0 = time.perf_counter()
+        tc.unbacked("Revenue fell from £4.8m to £4.2m and doubled every year", txt, [txt])
+        assert time.perf_counter() - t0 < 1.5
