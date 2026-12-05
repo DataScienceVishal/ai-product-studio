@@ -99,9 +99,59 @@ def _cells(line: str) -> list[str]:
     return [c.strip() for c in s.split("|")]
 
 
+def _row_vals(cells: list[str]) -> list[Decimal | None]:
+    out = []
+    for x in cells:
+        v = _val(x) if _FIGRE.fullmatch(x) and not _is_year_tok(x) else None
+        out.append(v[0] if v else None)
+    return out
+
+
+def _flat_table(text: str) -> list[Table]:
+    """A one-line table (rows joined by `| |`, as the production rules see it): `corner | YEAR ... | label | FIG ...` with exactly ONE body row, or the
+    transposed `Year | Name | | YEAR | FIG | | YEAR | FIG ...`. Anything else is not read."""
+    t = text.strip()
+    if not (t.startswith("|") and t.endswith("|")):
+        return []
+    cells = [c.strip() for c in t[1:-1].split("|")]
+    cells = [c for c in cells if not re.fullmatch(r":?-{2,}:?", c)]
+    if len(cells) > 400:
+        return []
+    corner = cells[0]
+    i = 1
+    ys = []
+    while i < len(cells) and _is_year_tok(cells[i]):
+        ys.append(int(cells[i]))
+        i += 1
+    if len(ys) >= 2 and len(set(ys)) == len(ys) and (ys == sorted(ys) or ys == sorted(ys, reverse=True)):
+        rest = cells[i:]
+        while rest and rest[0] == "":
+            rest = rest[1:]
+        if len(rest) == len(ys) + 1 and rest[0] and "" not in rest:
+            return [Table(corner.casefold(), ys, [(rest[0], _row_vals(rest[1:]), rest[1:])])]
+        return []
+    # transposed: header `Year | Name`, then `YEAR | FIG` rows split by empty cells
+    if corner and len(cells) >= 2 and cells[1] and not _is_year_tok(cells[1]) and (len(cells) < 3 or cells[2] == ""):
+        name, rows, j = cells[1], [], 2
+        while j < len(cells):
+            while j < len(cells) and cells[j] == "":
+                j += 1
+            if j + 1 < len(cells) and _is_year_tok(cells[j]) and cells[j + 1] != "" and (j + 2 >= len(cells) or cells[j + 2] == ""):
+                rows.append((int(cells[j]), cells[j + 1]))
+                j += 2
+            else:
+                return []
+        yrs = [y for y, _ in rows]
+        if len(yrs) >= 2 and len(set(yrs)) == len(yrs) and (yrs == sorted(yrs) or yrs == sorted(yrs, reverse=True)):
+            return [Table(corner.casefold(), yrs, [(name, _row_vals([x for _, x in rows]), [x for _, x in rows])])]
+    return []
+
+
 def tables_of(text: str) -> list[Table]:
-    """Year-column tables of a line-keeping passage. A table = consecutive pipe lines whose first row is `corner | YEAR | YEAR ...` (all years
-    distinct, strictly monotone); a body row is `label | FIG ...` of the header's width. A row that does not fit is skipped (never read)."""
+    """Year-column tables of a passage. Line-keeping text: consecutive pipe lines whose first row is `corner | YEAR | YEAR ...` (years distinct,
+    strictly monotone); a body row is `label | FIG ...` of the header's width, any other row is skipped. A one-line text: `_flat_table`."""
+    if "\n" not in text.strip():
+        return _flat_table(text)
     out: list[Table] = []
     block: list[list[str]] = []
     for line in text[:CAP * 2].split("\n") + [""]:
@@ -119,11 +169,7 @@ def tables_of(text: str) -> list[Table]:
                         continue
                     if len(r) != len(h) or not r[0]:
                         continue
-                    vals = []
-                    for x in r[1:]:
-                        v = _val(x) if _FIGRE.fullmatch(x) and not _is_year_tok(x) else None
-                        vals.append(v[0] if v else None)
-                    rows.append((r[0], vals, r[1:]))
+                    rows.append((r[0], _row_vals(r[1:]), r[1:]))
                 out.append(Table(h[0].casefold(), ys, rows))
             block = []
     return out
@@ -194,7 +240,7 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
                 return True
         for t in tables_of(p):
             for _label, vals, raw in t.rows:
-                if _toks(_label + " " + " ".join(raw)) not in qt:
+                if not set(_toks(_label + " " + " ".join(raw)).split()) <= set(qt.split()):
                     continue   # the row must be in the quote
                 pts = [(vals[i], t.years[i]) for i in range(len(vals)) if vals[i] is not None]
                 if _pair_ok(pts, [_val(x)[1] if _val(x) else "n" for x in raw if _FIGRE.fullmatch(x)], d, k, spanfigs, raw):
@@ -388,7 +434,8 @@ def unbacked(span: str, quote: str, pool: list[str]) -> bool:
             return True
     # class 2: a series word
     d = _direction(span)
-    if _SERIES.search(span):
+    ws = set(re.findall(r"[a-z]+", span.casefold()))
+    if _SERIES.search(span) and (d is not None or ws & (_UP | _DOWN | _NEUTRAL)):   # "cleaned every month" says nothing about a trend
         if d is None or not ev:
             return True
         if _series_values(span, ev, d) is not True:

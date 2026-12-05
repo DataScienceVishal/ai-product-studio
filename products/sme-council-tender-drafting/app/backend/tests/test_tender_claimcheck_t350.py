@@ -115,9 +115,11 @@ def test_series_equal_step_and_missing_cell_block():
     assert tc.unbacked("Complaints fell each year [E-1].", p2, [p2])
 
 
-def test_series_word_with_no_direction_blocks():
+def test_series_word_with_conflicting_directions_blocks_and_without_any_is_ignored():
     p = "| Metric | 2022 | 2023 | 2024 |\n|---|---|---|---|\n| Complaints | 30 | 25 | 20 |"
-    assert tc.unbacked("Complaints were steady every year [E-1].", p, [p])
+    assert tc.unbacked("Complaints fell then rose every year [E-1].", p, [p])
+    s = "Glazing is cleaned every month."
+    assert not tc.unbacked(s, s, [s])
 
 
 # ---- collective
