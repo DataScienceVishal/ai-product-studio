@@ -105,3 +105,55 @@ The diff adds no I/O, logging, network or environment reads.
 **Verdict: CHANGES.** Fix §1 (the cross-row year check) before merge. §2 is recommended but not blocking.
 
 Evidence scripts (scratch): `/tmp/claude-0/-home-user-ai-product-studio/fa6be794-cfec-5faa-a9e5-cf462bc9d9d6/scratchpad/t333rc/` contains `grid.py`, `full.py`, `t.py`, `cost.py` and `sp2.py`.
+
+---
+
+# Re-check 2 (security, head d27c46e5, against 7f139392 and eb5b407b): CHANGES (one narrow item)
+
+Method: the same scratch scripts from Re-check 1, run on all three trees. That is the 15,360-case `_prior_cmp_conflict` grid, then full `apply_rules` + `blocking` on the 1,900 cases where any version differs, 80 targeted dating cases, and 12 + 6 crafted 45–50k cost inputs.
+
+## 1. Re-check 1 blocker (wrongly dated X): fixed
+
+These now block again against the prose and newline quotes (`In 2024 … £3.41m. In 2025 … £3.82m.`):
+- `up from £3.41m in 2025`
+- `during 2025`
+- `in 2025 and 2024`
+- `in 2024 to 2025`
+
+Going from eb5b407b to d27c46e5 adds 9 blocks and no new exports. Every remaining t.py export is either honest (`in 2024`, `in FY2025` = 2024/25) or the pre-existing "to" forms below.
+
+## 2. The question to decide: undated "the year before" against label-year quotes is a regression (blocker)
+
+Full route, the same 12 cases per quote (`the year before` / `the previous year` / `last year`, each in plain, bold, Cyrillic `uр` and ZW `fr​om` variants):
+
+| Quote | 7f139392 | eb5b407b | d27c46e5 |
+|---|---|---|---|
+| `Founded 2024, turnover £3.41m. Since 2025, turnover £3.82m.` | block | export | **export** |
+| `Ref 2019: turnover £3.41m. Ref 2020: turnover £3.82m.` | block | export | **export** |
+| `Call 2025 3410 about £3.41m. Call 2026 3820 about £3.82m.` | block | export | **export** |
+
+These blocked on the PASSed commit, so this is a regression from round 1's loose quote reading, not a T-337 item. Cause: strict `_year_keys` gives `set()` for `Founded 2024, …`, `Ref 2019: …` and `Call 2025 …`, while loose gives `{2024}`, `{2019}` and `{2025}`. Round 3's `xyear`/`cyear` check cannot help, because an undated claim gives neither. "Founded 2024 … Since 2025" is arguably a fair reading. "Ref 2019/2020" and "Call 2025/2026" are not: the claim's "the year before" would be backed by reference numbers.
+
+The same mechanism is what lets honest undated claims through against `In 2025 turnover was £3.41m. In 2026 …` (strict gives `set()` there too). Those also blocked on 7f139392, so blocking them again is fail-closed and no worse than the PASS.
+
+Suggested narrow fix: keep the strict keys per unit next to the loose ones in `_quote_cells`. For the cross-row branch, when the claim gives no year (`xyear is None and cyear is None`), require both rows to have a strict year. Dated claims keep the loose reading, since round 3 now cross-checks those. Add `Ref 2019 … Ref 2020` + `up from £3.41m the year before` as a block test.
+
+## 3. Other remaining exports: pre-existing (T-337, not blockers)
+
+These forms export on 7f139392, eb5b407b and d27c46e5 alike:
+- `rose from £3.41m in 2025 and 2024 to £3.82m`
+- `rose from £3.41m in 2024 to 2025 to £3.82m`
+
+The "to" regex does not span `and`, so Y is never found and the cue is skipped.
+
+## 4. Cost: PASS
+
+The fixed "to" regex is linear again. Through `apply_rules`, 49k-space runs take 0.105–0.122 s, against 0.11 s on 7f139392 and 1.87 s on eb5b407b. The other 12 crafted inputs take at most 0.159 s.
+
+## 5. Exceptions, secrets and I/O: PASS
+
+There were 0 exceptions on any of the three trees. The round 3 diff adds no I/O, logging or environment reads.
+
+**Verdict: CHANGES.** Item §2 only: a strict year should be required for cross-row support of an undated claim. §1 is fixed and §4 is resolved.
+
+Evidence (scratch): `/tmp/claude-0/-home-user-ai-product-studio/fa6be794-cfec-5faa-a9e5-cf462bc9d9d6/scratchpad/t333rc/` contains `old`, `new` and `r3` trees, `full_{old,new,r3}.json` and `t_r3.txt`.
