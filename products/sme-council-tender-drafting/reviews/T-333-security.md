@@ -51,3 +51,57 @@ The new rule can be sidestepped where main also exports. The model's normal mark
 - Grid script: `/tmp/claude-0/-home-user-ai-product-studio/e7a56e83-af1b-536b-80c2-4d93e4c8ca49/scratchpad/t333/diff.py`. Its outputs are `m.json` and `b.json` in the same folder.
 - Cost script: `/tmp/claude-0/-home-user-ai-product-studio/e7a56e83-af1b-536b-80c2-4d93e4c8ca49/scratchpad/t333/cost.py`.
 - T-317d probe, pointed at a copy of the T-317d tests: `/tmp/claude-0/-home-user-ai-product-studio/e7a56e83-af1b-536b-80c2-4d93e4c8ca49/scratchpad/probe317d_run.py`.
+
+---
+
+# Re-check 1 (security, head eb5b407b, against the PASS on 7f139392): CHANGES
+
+Scope: `git diff 7f139392 eb5b407b -- app/backend/app`. Only `tender/claimcheck.py` changed. The changes are: the quote side is now read loosely (`_year_keys(..., loose=True)` in `_quote_cells`), the dated `from X in 2025 to Y` form, and the round 2 one-year unit rule (`_unit_year_dates`, plus `xyear`/`cyear` passed to `_adjacent_rows`).
+
+Method: I loaded both trees side by side and diffed `_prior_cmp_conflict`, then re-ran every flipped case through full `apply_rules` + `blocking`. The grid was 15,360 cases: 20 quote shapes × 12 claim heads × 4 X figures × 16 X-dating tails. The quote shapes were tables, prose, newline rows, "Ref 2019"/"Founded 2024" labels, ZW/Cyrillic/NBSP/bold/backtick quotes and phone-like digits. The heads included bold, Cyrillic `р`, ZW in `from`, a 2025/26 current year, two current years and the dated "to" form. The tails included `in 2021`, `in 2024/25`, `in 2024 to 2025`, `in 2025 and 2024`, `in FY2025`, `in 20​25`, `in 2О25`, NBSP, bold and backticks.
+
+## 1. Invented prior-year claims that newly export: FAIL (blocker)
+
+The loose quote reading now gives prose and newline rows a year. The cross-row branch of `_adjacent_rows`, however, never compares the row years with the year the claim itself gives X (`xyear`) or with the claim's own year (`cyear`). The round 2 check only guards the same-unit branch. A claim that dates the prior figure to the wrong year therefore exports whenever the quote's rows are adjacent.
+
+Quote `In 2024 turnover was £3.41m. In 2025 turnover was £3.82m.` (the newline form `2024 turnover £3.41m\n2025 turnover £3.82m` behaves the same). Each of these is block on 7f139392 and **export** on eb5b407b:
+
+- `Turnover was £3.82m, up from £3.41m in 2025 [E-2].` (X was 2024)
+- `... up from £3.41m during 2025` / `in FY2025` (same)
+- `... up from £3.41m in 2025 and 2024` (two years for one figure)
+- `... up from £3.41m in 2024 to 2025` (a range for one figure)
+
+Label years such as `Founded 2024, turnover £3.41m. Since 2025, turnover £3.82m.` and `Ref 2019: ... Ref 2020: ...` now count as rows too. The same wrong-year claims export, and so do undated "the year before" claims.
+
+Table quotes (`| 2024 | £3.41m | | 2025 | £3.82m |`) still block, because `_year_row_conflict` catches them first. So the leak is specific to prose and newline quotes, which is the shape the loose reading was added for.
+
+Pre-existing, not a regression: `Turnover rose from £3.41m in 2025 to £3.82m` exports against the same prose quote on both commits. The round 1 dated "to" form now finds Y, but it reaches the same unchecked cross-row branch.
+
+Suggested fix (the builder decides): in the cross-row branch, when `dated`, require `xy == xyear` if the claim dates X, and `yy == cyear` if the claim names its own year. Give no support when X's dating phrase holds more than one year (`len(xk) > 1`, which covers the "2025 and 2024" and "2024 to 2025" forms). Add the examples above as block tests.
+
+Not newly exporting (the grid found 0): Cyrillic and ZW year digits (`2О25`, `20​25`) in the claim, and quote-side ZW/Cyrillic/NBSP/bold/backtick variants. Those variants flip only on true-year claims (X really is 2025 against a 2025/2026 quote), so they are honest exports. The Cyrillic `uр` and ZW `fr​om` cue misses are the known T-337 items.
+
+## 2. Algorithmic cost: PASS with a non-blocking note
+
+There is a new quadratic in the round 1 regex `\s*(?:(?:in|during|for)\s*)?(?:fy\s?)?\s*to\s+`. Two `\s*` runs split around optional groups, so a long whitespace run after X that does not end in `to` backtracks O(n²). Measured through full `apply_rules` on `Turnover was up from £3.41m` + N spaces + `and £3.82m [E-2].`:
+
+| N | 7f139392 | eb5b407b |
+|---|---|---|
+| 20k | 0.05 s | 0.35 s |
+| 49k | 0.11 s | **1.87 s** |
+
+Tabs and newlines give the same result. The draft edit cap is 30,000 chars (`routes/tender.py:455`), so the estimate is about 0.7 s. That is under the 1 s bar, and `apply_rules_guarded` fails closed at 10 s, so this is not a bypass. Suggested one-line fix: `\s*(?:(?:in|during|for)\s+)?(?:fy\s?)?to\s+` (a single leading `\s*`), or cap the slice taken from `after`.
+
+The other 12 crafted 45 to 50k inputs gave a new-code worst of 0.155 s (`apply_rules`), against 0.193 s on 7f139392. They were 1,800-cell rows with X/Y pairs, one-unit prose with 1,500 repeats, `in ` × 16k, 9,000 years in a claim, 2,000 year sentences, ZW/NBSP-joined quotes, and 1,500 `from X in 2025 to Y` cues. `_unit_year_dates` is called at most once per same-unit pair inside the existing 200×200 cap, and it was not measurable.
+
+## 3. Exceptions: PASS
+
+There were 0 exceptions in the 15,360-case grid, the 233 full-route re-runs, the 80 targeted cases or the cost inputs. `_quote_cells` now returns a 3-tuple, and its only caller (`_adjacent_rows`) unpacks it. A `None` (cell cap) still returns False and blocks.
+
+## 4. Secrets and I/O: PASS
+
+The diff adds no I/O, logging, network or environment reads.
+
+**Verdict: CHANGES.** Fix §1 (the cross-row year check) before merge. §2 is recommended but not blocking.
+
+Evidence scripts (scratch): `/tmp/claude-0/-home-user-ai-product-studio/fa6be794-cfec-5faa-a9e5-cf462bc9d9d6/scratchpad/t333rc/` contains `grid.py`, `full.py`, `t.py`, `cost.py` and `sp2.py`.
