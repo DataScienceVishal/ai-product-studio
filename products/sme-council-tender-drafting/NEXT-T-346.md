@@ -21,3 +21,6 @@ Sealed set: 0 flips either form (but 0 blind HON recovered, so recall evidence i
    Add the reviewer's 9 fresh tail rows (review item list: "up from ninety the year before", "a tenfold increase", "a rise of a quarter", "almost three times the previous level", "will double next year", "as did turnover", "; turnover fell sharply", +2) as blocking tests, raw and flat. Keep "Staff rose to 82 in 2024." and "In 2024, staff rose to 82." exporting.
 2. Then: t346 + t304 files, FULL suite on the exact head, reviewer re-check 1 (sealed set again raw+flat), rebase on main, full suite on the merged tree, merge.
 Also fix T-346-build.md: 7 rows left LOST_R4, not 6.
+
+## Status 2026-12-05 (builder, round 2): item 1 DONE on this branch
+Tail check added, 9 reviewer rows + export guards as tests, LOST_R4 count corrected to 7 in T-346-build.md ("Round 2 build"). Public attack scripts 0 INV/EDGE block->export raw and flat (6 HON recovered). Full suite 10520 passed, 0 failed. Remaining: reviewer re-check (sealed set raw+flat), rebase on main, full suite on merged tree, merge.

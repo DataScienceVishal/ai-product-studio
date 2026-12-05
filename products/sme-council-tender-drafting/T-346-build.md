@@ -19,7 +19,7 @@ Branch `p/sme-council-tender-drafting/T-346`, built to `DESIGN-T-346.md` (review
 - `claimcheck.py`: `from . import trendparse`; `_t346_prep` (`_norm_odd`, None when `_fold_text` changes it); `_trend_unbacked(span, quote, scope, pool=None)` with a per-call `tcache`; the single call site
   `if not _t_pair_backs(...) and not trendparse.backs(strip_marks(span), pool, quote, d, k, yft, nm, wst, _now_year(), tcache, _t346_prep): return True`; `_figures_supported` passes its `pool`.
   The `by N%` early return, the quote's-own-wording `continue` and everything else is unchanged. `pool=None` changes nothing.
-- Tests: new `tests/test_tender_claimcheck_t346.py` (339 tests). Edit to `tests/test_tender_claimcheck_t304.py`: six rows left `LOST_R4` because slice A recovers them (reviewer: confirm row by row):
+- Tests: new `tests/test_tender_claimcheck_t346.py` (339 tests). Edit to `tests/test_tender_claimcheck_t304.py`: seven rows left `LOST_R4` because slice A recovers them (round 2 correction: 7, not 6) (reviewer: confirm row by row):
   t13 multi-line (Missed bins), t14 FY flat (Staff), YT_DOWN "Turnover fell" multi-line, "Turnover rose" with Staff-first multi-line, the same with Turnover-first multi-line, "Vehicles fell" and "Vehicle" singular (multi-line).
   The multi-line two-row forms only export when rows are on real lines; the flattened two-row forms still block (tested).
 
@@ -56,3 +56,12 @@ The T-304 file alone: 258 passed, 23 skipped; the new T-346 file: 339 passed.
 
 ## Left for the reviewer / next steps
 Sealed set `eval/probes/T-346/` raw and flattened vs main (reviewer runs it); reviewer code review; merge only after PASS. Slices B and C are untouched; T-351 (newlines in `live_passages`) is the route to multi-row tables in production.
+
+## Round 2 build (reviewer CHANGES item 1: word-only tails)
+- Fix: `trendparse._parse_claim` now rejects anything after the trend clause except one final STOP token (`rest = t[e:]; if rest and not (len(rest) == 1 and rest[0].kind == "STOP"): return None`).
+- Tests (`tests/test_tender_claimcheck_t346.py`): the reviewer's 9 tail rows block, raw and flat (18 cases); "Staff rose to 82 in 2024.", "In 2024, staff rose to 82." (and the cited forms) still export, raw and flat (8 cases). T-346 file now 365 tests; with the T-304 file: 623 passed, 23 skipped.
+- Correction: 7 rows (not 6) left `LOST_R4` in the round 1 edit (the Vehicles/Vehicle pair counts as two).
+- Attack scripts, branch vs main, raw and flat (driver wraps `apply_rules` to flatten passages and quote with `" ".join(q.split())`): INV/EDGE block->export 0 in every script and form; export->block 0.
+  T-304-r1 145 rows, T-293e 187, T-347-variants 35, T-347-r1-fresh 22, T-303 68. HON recovered: 6 (t01, t13, t14, r3h-02, r3h-03, r3h-04), same raw and flat, none lost to the tail rule.
+- Full suite at the code head (`python -m pytest -n 8 -rA`, Postgres 16 local): **10520 passed, 25 skipped, 50 xfailed, 0 failed, 0 error** (597 s). Up 26 from round 1 (10494) = the 26 new cases.
+- Not run by the builder: the sealed set `eval/probes/T-346/`.
