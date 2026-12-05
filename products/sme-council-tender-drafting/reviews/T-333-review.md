@@ -121,3 +121,38 @@ Flips: 3 INV rows went from export to block, 1 HON row went from export to block
    - H21/H26: a claim dated 2026 with "previous year" against "up from £3.41m in 2025".
    - H23: an explicit "in 2025" claim with a 2026 current year.
    - These fail closed, so they are safe, but they will annoy honest users. Track them as one follow-up.
+
+## Re-check 3 (branch at d27c46e5; diff 1ad31dfd..d27c46e5)
+
+**Verdict: PASS**
+
+### Evidence
+- `tests/test_tender_claimcheck_t333.py`: **59 passed in 5.27 s**.
+- The re-check 2 probe plus 13 new cross-row rows (scratchpad `rc2/probe3.py`, 59 rows in total) were run on origin/main, on eb5b407b and on d27c46e5.
+  - **0 block-to-export flips** against either baseline.
+  - d27c46e5 matches eb5b407b on every row.
+  - C02, C03, C04, B01 and B02 block. H03 and H07 export.
+- Honest cross-row rows still export:
+  - X01: "£3.82m in 2025, up from £3.41m in 2024" against "In 2024 turnover was £3.41m. In 2025 turnover was £3.82m."
+  - X02: the same quote with "In 2025 ... the previous year".
+  - X04: "rose from £3.41m in 2024 to £3.82m in 2025" against a year table.
+  - X05: the claim gives no year.
+  - X13: a non-breaking space before the year.
+- Invented cross-row rows block:
+  - X06: the claim's year 2026 against rows for 2024 and 2025.
+  - X07: X dated 2023 against a 2024 row.
+  - X08: "in 2023 and 2024".
+  - X09: "in 2022-2024".
+  - X10: years 2026 and 2027 against a table of 2023-2025.
+  - X11: FY2023.
+  - X12: a gap of two years.
+  - All of these also block on main and eb5b407b, so the new `xyear`/`cyear`/`xmulti` guard is defence in depth that my rows do not isolate. The builder's new tests cover it directly.
+- The guard only adds a `continue` before `return True` in the cross-row branch, so it can only tighten. It holds no product strings.
+- The "to" regex now has `\s+` after the preposition and no `\s*` both before and after the optional `fy`. That removes the overlapping-whitespace backtracking. Behaviour on B01, B02 and H03 is unchanged.
+
+### Follow-up (medium, pre-existing: exports on main, eb5b407b and d27c46e5; not a regression)
+- The FY form of the wrong-direction shape still exports:
+  - "Turnover rose from £3.82m in FY2024 to £3.41m in FY2025" against `| FY2024 | £3.41m | | FY2025 | £3.82m |`
+  - "fell from £3.41m in FY 2024 to £3.82m in FY 2025"
+- The plain-year form ("during 2024 ... to") blocks, so FY forms seem to skip the "to Y" lookup or the direction check. This is the B01 class of leak, so open a task for it.
+- The low follow-ups from re-check 2 still stand (R11, R12, R27, R32, and the honest over-blocks H24/H21).
