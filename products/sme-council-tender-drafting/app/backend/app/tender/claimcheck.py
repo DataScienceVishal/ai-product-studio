@@ -38,7 +38,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from . import cite as _cite
-from . import trendclaims, trendparse
+from . import planclaims, trendclaims, trendparse
 from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _ETC_END, _ETC_TITLE, _GAP  # noqa: F401
 from .llm import TaskSpec
 from .extract import norm
@@ -1041,6 +1041,9 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     # T-350: multiplier words, "every year" / "both sites", and a swapped from-to direction must be shown by the passage. Block-only (never exports);
     # read once as written and once folded (NFKC, no format characters, look-alike letters as Latin), so a zero-width or look-alike letter cannot hide a word.
     if trendclaims.unbacked(span, quote, _tpool) or trendclaims.unbacked(_fold_text(span), quote, _tpool):
+        return False
+    # T-350b: a plan stated as delivered, a figure of another FY column, a restated-away figure, a '000 figure without its unit. Block-only.
+    if planclaims.unbacked(span, quote, _tpool) or planclaims.unbacked(_fold_text(span), quote, _tpool):
         return False
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))

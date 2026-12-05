@@ -1,0 +1,346 @@
+"""T-350 slice 2: four block-only checks on a claim's figures against the cited passage.
+
+  1. plan stated as delivered: the claim uses achieved / delivered / "was" wording and every place the claim's figure appears in the evidence is a
+     plan, target, budget, forecast or aim (a "Target" column, "Target 2025/26: 95%", "we aim to ...").
+  2. wrong FY column: the evidence is a table with financial-year columns, the claim names exactly one year and its figure sits only in columns of another year.
+  3. pre-restatement figure: the evidence says a figure was restated / originally reported / previously X, and the claim uses that superseded figure as a
+     current fact (the figure is nowhere in the evidence except as the superseded one).
+  4. thousands unit dropped: the figure sits in a table / sentence stated in £'000 / £000s / "in thousands" and the claim's pound figure carries no multiplier.
+
+`unbacked(span, quote, pool)` only returns True (= block): no export path is added. Anything it cannot read means False (main's behaviour).
+Pure functions, no I/O, scans capped.
+"""
+from __future__ import annotations
+
+import re
+from decimal import Decimal
+
+from . import trendclaims as tc
+
+CAP = 6000
+_PLAN = re.compile(r"(?i)\b(?:plan(?:s|ned|ning)?|target(?:s|ed|ing)?|aim(?:s|ed|ing)?|forecast(?:s|ed|ing)?|budget(?:s|ed|ing)?|projected|projections?|goals?|"
+                   r"expected|expects?|anticipated|ambitions?|objectives?|intend\w*|will|outlook)\b")
+_ACTUAL = re.compile(r"(?i)\b(?:actual|actuals|achieved|delivered|outturn|out-turn|outcomes?|results?|reached|completed|recorded|performance|was|were|stood|came\s+in|reported|handled|"
+                     r"met|hit|saved|resolved)\b")
+_CLAIM_PLAN = re.compile(r"(?i)\b(?:plan(?:s|ned|ning)?|target(?:s|ed|ing)?|aim(?:s|ed|ing)?|forecast(?:s|ed|ing)?|budget(?:s|ed|ing)?|projected|goals?|expect\w*|anticipat\w*|"
+                         r"will|shall|would|should|could|intend\w*|commit\w*|promis\w*|guarantee\w*|expected|hope\w*|ambition\w*|objective\w*|going\s+to|on\s+track|"
+                         r"allocat\w*|schedul\w*|approv\w*|fund\w*|specif\w*|contract\w*|earmark\w*|ring-?fenc\w*|publish\w*|pledg\w*|set\s+aside|by\s+(?:fy\s?)?(?:19|20)\d\d)\b")
+_CLAIM_PAST = re.compile(r"(?i)\b(?:achiev\w*|deliver\w*|reach(?:ed|es)?|complet\w*|met|hit|saved?|resolv\w*|handl\w*|was|were|stood|had|did|ran|came|cut|rose|fell|grew|recorded|"
+                         r"secured|answered|processed|recycled|collected|attended|inspected|trained|employed|reduced|increased|improved|exceeded|cleared|recruited|installed|"
+                         r"responded|issued|paid|spent|won|opened|closed|served|supplied|cleaned|repaired|built|made|took|gave|received|raised|generated|diverted|avoided)\b")
+_NOT_PAST_ED = frozenset("planned targeted aimed expected projected budgeted forecast anticipated intended committed proposed".split())
+_SKIPFIG_UNIT = re.compile(r"(?i)^\s*(?:days?|hours?|weeks?|months?|years?|working)\b")
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _is_sep(line: str) -> bool:
+    return bool(re.fullmatch(r"[\s|:\-]+", line)) and "-" in line
+
+
+def _tables(text: str) -> list[tuple[list[str], list[list[str]], str]]:
+    """(header cells, body rows, caption line before the table) of each pipe table in line-keeping text."""
+    lines = text[:CAP * 2].split("\n")
+    out, i = [], 0
+    while i < len(lines):
+        if lines[i].strip().startswith("|"):
+            j = i
+            blk = []
+            while j < len(lines) and lines[j].strip().startswith("|"):
+                if not _is_sep(lines[j].strip()):
+                    blk.append(_cells(lines[j]))
+                j += 1
+            k = i - 1
+            while k >= 0 and not lines[k].strip():
+                k -= 1
+            cap = lines[k] if k >= 0 and not lines[k].strip().startswith("|") else ""
+            if len(blk) >= 2:
+                out.append((blk[0], blk[1:], cap))
+            i = j
+        else:
+            i += 1
+    return out[:40]
+
+
+def _prose_lines(text: str) -> list[str]:
+    return [ln for ln in text[:CAP * 2].split("\n") if ln.strip() and not ln.strip().startswith("|")][:300]
+
+
+def _claim_figs(span: str) -> list[tuple[Decimal, str, int, int]]:
+    out = []
+    for v, u, a, b in tc._figs(span):
+        if _SKIPFIG_UNIT.match(span[b:b + 12]) and u == "n":
+            continue   # "in 5 days" is a duration, not the claimed measure
+        if re.match(r"\s*(?:/|-|to)\s*\d", span[b:b + 6]):
+            continue
+        out.append((v, u, a, b))
+    return out
+
+
+def _same(a: tuple[Decimal, str], b: tuple[Decimal, str]) -> bool:
+    return a[0] == b[0] and (a[1] == b[1] or "n" in (a[1], b[1]))
+
+
+# ---- class 1: plan as delivered ---------------------------------------------------------------------------------------------------------------
+_OUTCOME = re.compile(r"(?i)\b(?:exceed\w*|beat|beaten|outperform\w*|above|below|under|over|ahead|in\s+line\s+with|met|reached|hit|within|surpass\w*|missed|short\s+of)\b")
+
+
+_OUT_ANY = re.compile(r"(?i)\b(?:match\w*|equal\w*|exceed\w*|beat|came\s+in|on\s+(?:target|plan|budget|track)|as\s+planned|in\s+full|in\s+line\s+with|achiev\w*|hit|met|reached|delivered|outturn|actual)\b")
+
+
+def _kind_before_after(s: str, a: int, b: int) -> str:
+    """'plan' / 'actual' / '' for a figure at s[a:b]: the nearest plan or actual word before it in its clause, else after it."""
+    dl = re.compile(r"[.;,]|\b(?:but|while|whilst|whereas|against|compared|versus|vs)\b|\bwith\b", re.I)
+    pre = s[max(0, a - 80):a]
+    last = 0
+    for m in dl.finditer(pre):
+        last = m.end()
+    pre = pre[last:]
+    post0 = s[b:b + 60]
+    m0 = dl.search(post0)
+    if m0:
+        post0 = post0[:m0.start()]
+    post0 = re.sub(r"\([^)]*\)?", " ", post0)   # "98% (target 98%)": a plan word in a bracket after the figure labels the bracketed value
+    if _OUT_ANY.search(pre) or _OUT_ANY.search(post0):
+        return ""   # outcome or match wording in the figure's clause ("matched our target of", "equalled the target", "on target at"): no plan verdict
+    kinds = [(m.start(), "plan") for m in _PLAN.finditer(pre)] + [(m.start(), "actual") for m in _ACTUAL.finditer(pre)]
+    if kinds:
+        pos, k = max(kinds)
+        if k == "plan" and _OUTCOME.search(pre[:pos]):
+            return "actual"   # "exceeded the target at 95%", "under budget at £540k": the figure is the outcome
+        return k
+    # plan words AFTER the figure label a comparison ("our 92% target", "[target: 98%]"), never the figure itself: only "actual" can be read from there
+    return "actual" if _ACTUAL.search(post0) else ""
+
+
+def _occurrences(ev: list[str], fig: tuple[Decimal, str]) -> list[str]:
+    """Kind ('plan' / 'actual' / '') of every occurrence of the figure in the evidence passages."""
+    kinds: list[str] = []
+    for p in ev:
+        for hdr, rows, cap in _tables(p):
+            for row in rows:
+                for ci, cell in enumerate(row):
+                    for v, u, _a, _b in tc._figs(cell):
+                        if _same((v, u), fig):
+                            h = hdr[ci] if ci < len(hdr) else ""
+                            lab = row[0] if ci else ""
+                            hp, ha = bool(_PLAN.search(h)), bool(_ACTUAL.search(h))
+                            lp, la = bool(_PLAN.search(lab)), bool(_ACTUAL.search(lab))
+                            if ci and (hp ^ ha):
+                                kinds.append("plan" if hp else "actual")
+                            elif ci and not hp and not ha and lp ^ la:
+                                kinds.append("plan" if lp else "actual")
+                            else:
+                                kinds.append("")
+        for ln in _prose_lines(p):
+            for sent in re.split(r"(?<=[.!?])\s+", ln):
+                for v, u, a, b in tc._figs(sent):
+                    if _same((v, u), fig):
+                        kinds.append(_kind_before_after(sent, a, b))
+    return kinds
+
+
+def _plan_as_done(span: str, ev: list[str]) -> bool:
+    if not ev or _CLAIM_PLAN.search(span):
+        return False
+    if not any(m.group(0).casefold() not in _NOT_PAST_ED for m in _CLAIM_PAST.finditer(span)):
+        return False
+    for v, u, _a, _b in _claim_figs(span):
+        k = _occurrences(ev, (v, u))
+        if k and all(x == "plan" for x in k):
+            return True
+    return False
+
+
+# ---- class 2: wrong FY column -----------------------------------------------------------------------------------------------------------------
+_FYK = re.compile(r"(?<![\d/-])((?:19|20)\d\d)\s*[/‐-―-]\s*((?:19|20)?\d\d)(?![\d/])")
+_CMP = re.compile(r"(?i)\b(?:from|compared|versus|vs|than|previous\w*|prior|before|since|earlier|last\s+year|preceding|against|between|up\s+from|down\s+from)\b")
+
+
+def _fy_keys(s: str) -> set[str]:
+    out = set()
+    for m in _FYK.finditer(s):
+        a, b = int(m.group(1)), m.group(2)[-2:]
+        if (a + 1) % 100 == int(b):
+            out.add(f"{a}/{b}")
+    return out
+
+
+def _wrong_fy_column(span: str, ev: list[str]) -> bool:
+    ck = _fy_keys(span)
+    if not ck or len(set(tc._YEAR.findall(_FYK.sub(" ", span)))) > 0:
+        return False
+    if len(ck) == 1 and not _CMP.search(span):
+        pairs = [(next(iter(ck)), f) for f in _claim_figs(_FYK.sub(" ", span))]
+    else:   # several years or a comparison: only a figure directly followed by "in/for/(FY" is bound
+        pairs = []
+        for f in _claim_figs(span):
+            m = re.match(r"\s?(?:[A-Za-z]+\s){0,3}?(?:in|for|during)?\s?\(?(?:FY\s?)?" + _FYK.pattern, span[f[3]:f[3] + 48])
+            if m and _fy_keys(m.group(0)):
+                pairs.append((next(iter(_fy_keys(m.group(0)))), f))
+    for y, f in pairs:
+        if _wrong_one(y, [f], ev):
+            return True
+    return False
+
+
+def _wrong_one(y: str, figs: list, ev: list[str]) -> bool:
+    for p in ev:
+        for hdr, rows, _cap in _tables(p):
+            keys = [_fy_keys(h) for h in hdr]
+            if sum(1 for k in keys if k) < 2 or y not in set().union(*keys):
+                continue
+            for v, u, _a, _b in figs:
+                in_y = other = False
+                for row in rows:
+                    for ci, cell in enumerate(row):
+                        if ci == 0 or ci >= len(keys) or not keys[ci]:
+                            continue
+                        if any(_same((v2, u2), (v, u)) for v2, u2, _x, _z in tc._figs(cell)):
+                            if y in keys[ci]:
+                                in_y = True
+                            else:
+                                other = True
+                if other and not in_y:
+                    return True
+    return False
+
+
+# ---- class 3: pre-restatement figure ----------------------------------------------------------------------------------------------------------
+_FG = r"(£?\s?\d[\d,]*(?:\.\d+)?\s?(?:m|k|bn|million|thousand|billion|%)?)"
+_SUPERSEDED = [re.compile(p, re.I) for p in (
+    r"restated\s+from\s+" + _FG, r"(?:originally|previously|formerly)\s+(?:reported|stated|published|recorded|shown)?\s*:?\s*(?:as\s+|at\s+|was\s+|of\s+)?" + _FG,
+    r"\(\s*(?:was|previously|originally|prior\s+to\s+restatement)\s*:?\s*" + _FG, r"before\s+restatement\s*[:,]?\s*" + _FG,
+    r"(?:original|previous|prior|pre-restatement)\s+(?:figure|value|amount|total|turnover|revenue)?\s*(?:was|of|:)?\s*" + _FG,
+    r"" + _FG + r"\s*(?:\(|,|\s)\s*(?:before|prior\s+to|pre-?)\s*restate\w*", r"restated\s+down\s+from\s+" + _FG, r"restated\s+up\s+from\s+" + _FG)]
+_RESTATE_WORD = re.compile(r"(?i)\b(?:restate\w*|originally|previously|prior|before|superseded|original|formerly|pre-?restatement)\b")
+
+
+def _superseded(ev: list[str]) -> list[tuple[Decimal, str, int, int, int]]:
+    """(value, unit, passage index, start, end) of each superseded figure the evidence names."""
+    out = []
+    for pi, p in enumerate(ev):
+        t = p[:CAP * 2]
+        if not re.search(r"(?i)restate|originally|previously|pre-?restatement", t):
+            continue
+        for rx in _SUPERSEDED:
+            for m in rx.finditer(t):
+                tok = " ".join(m.group(1).split())
+                v = tc._val(tok.replace(" ", "")) if re.search(r"[mkb%]$", tok) else tc._val(tok.replace(" ", ""))
+                wm = re.fullmatch(r"(?i)(.+?)\s*(million|thousand|billion)", tok)
+                if wm:
+                    v = tc._val(tok)
+                if v and not tc._is_year_tok(tok.strip()):
+                    out.append((v[0], v[1], pi, m.start(1), m.end(1)))
+    return out[:40]
+
+
+def _restated_superseded(span: str, ev: list[str]) -> bool:
+    if not ev or _RESTATE_WORD.search(span):
+        return False
+    sup = _superseded(ev)
+    if not sup:
+        return False
+    for v, u, _a, _b in _claim_figs(span):
+        mine = [s for s in sup if _same((s[0], s[1]), (v, u))]
+        if not mine:
+            continue
+        # every occurrence of this figure in the evidence is one of the superseded mentions
+        total = 0
+        spans = {(s[2], s[3]) for s in mine}
+        for pi, p in enumerate(ev):
+            for v2, u2, a2, _b2 in tc._figs(p[:CAP * 2]):
+                if _same((v2, u2), (v, u)):
+                    total += 1
+                    if (pi, a2) not in spans and not any(s[2] == pi and s[3] <= a2 < s[4] for s in mine):
+                        return False
+        return True
+    return False
+
+
+# ---- class 4: '000 unit dropped ---------------------------------------------------------------------------------------------------------------
+_THOUS = re.compile(r"(?i)(?:\(\s*[\u2018\u2019']?000s?\s*\)|[£$]\s?[‘’']?\s?000s?\b|[‘’']000s?\b|\b000s\b|\bin\s+(?:£\s?)?thousands?\b|\b(?:£|gbp)\s?thousands?\b|\(\s*[£$]?\s?k\s*\)|[£$]\s?k\b|\bthousands\s+of\s+pounds\b|\bk\s*£)")
+_CURRENCY_MARK = re.compile(r"(?i)(?:in\s+[£$€]\s?thousands?|[£$€]\s?[‘’']?\s?000s?|(?:£|gbp)\s?thousands?|[£$€]\s?k\b|\bk\s*£|thousands\s+of\s+pounds)")
+
+
+def _thous_nonmoney(t: str) -> bool:
+    """A thousands marker that is not a currency one: "£'000" / "(£k)" say the money rows are in thousands, not a count row."""
+    return bool(_THOUS.search(_CURRENCY_MARK.sub(" ", t)))
+
+
+_UNLESS = re.compile(r"(?i)unless\s+(?:otherwise\s+)?stated")
+_MULT_AFTER = re.compile(r"(?i)^\s?(?:k\b|m\b|bn\b|thousand|million|billion|,\d{3})")
+
+
+def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bool | None:
+    """True: every occurrence of the figure sits in a thousands-stated table / line; False: some occurrence does not; None: figure absent."""
+    seen: list[bool] = []
+    for p in ev:
+        tbl_lines: set[str] = set()
+        for hdr, rows, cap in _tables(p):
+            scoped = bool(_THOUS.search(" ".join(hdr)) or _THOUS.search(cap))
+            for row in rows:
+                rscoped = scoped or bool(_THOUS.search(row[0] if row else ""))
+                if word:   # non-pound unit: the marker and the unit word must sit in that cell's own column header or row label (a caption "unless stated" is for money rows)
+                    rscoped = False
+                for ci, cell in enumerate(row):
+                    tbl_lines.add(cell)
+                    for v, u, _a, _b in tc._figs(cell):
+                        if _same((v, u), fig):
+                            if word:
+                                corner = hdr[0] if hdr and word in hdr[0].casefold() else ""   # the corner cell counts only when it names the unit itself ("Visits (000)"); a generic label cell is table-wide
+                                own_parts = [(hdr[ci] if 0 < ci < len(hdr) else ""), corner, (row[0] if row else "")]   # never an "unless stated" marker (for other rows)
+                                own_parts = [x for x in own_parts if not _UNLESS.search(x)]
+                                own = " ".join(own_parts)
+                                seen.append(_thous_nonmoney(own) and word in own.casefold())
+                            else:
+                                seen.append(rscoped or bool(_THOUS.search(cell)))
+        lines = p[:CAP * 2].split("\n")
+        for i, ln in enumerate(lines):
+            if ln.strip().startswith("|"):
+                continue
+            for v, u, a, b in tc._figs(ln):
+                if _same((v, u), fig):
+                    if word and "|" in ln:
+                        seen.append(False)   # a flattened one-line table cannot say which cell the marker belongs to: no verdict
+                        continue
+                    seen.append(((_thous_nonmoney(ln) if word else bool(_THOUS.search(ln))) and (not word or word in ln.casefold())) or (i > 0 and bool(_THOUS.search(lines[i - 1])) and not lines[i - 1].strip().startswith("|") and False))
+    if not seen:
+        return None
+    return all(seen)
+
+
+_UNIT_STOP = frozenset("years days weeks months hours times pounds per in of at on to and for the with by as is are was were we our an it its or but from than that this which".split())
+
+
+def _thousands_dropped(span: str, ev: list[str]) -> bool:
+    if not ev:
+        return False
+    for v, u, a, b in _claim_figs(span):
+        tail = span[b:b + 14]
+        raw = span[a:b]
+        if re.search(r"(?i)(?:k|m|bn|%)$", raw) or _MULT_AFTER.match(tail) or u == "%":
+            continue
+        word = ""
+        if not (u == "£" or re.match(r"(?i)\s?(?:pounds|gbp)\b", tail)):
+            wm = re.match(r"\s?([A-Za-z][A-Za-z0-9]+)", span[b:b + 24])
+            if u != "n" or not wm or wm.group(1).casefold() in _UNIT_STOP:
+                continue
+            word = wm.group(1).casefold()[:4]
+        if re.match(r"(?i)\s?(?:per|a|each|/)\b", tail):
+            continue   # per-head amounts are not in the table's unit
+        if _in_thousands(ev, (v, u), word) is True:
+            return True
+    return False
+
+
+# ---- entry ------------------------------------------------------------------------------------------------------------------------------------
+def unbacked(span: str, quote: str, pool: list[str]) -> bool:
+    """True (block) when the span states a plan as delivered, a figure of another FY column, a restated-away figure, or a '000 figure without its unit."""
+    span = " ".join(span.split())[:tc.CAP]
+    ev = tc._evidence(quote, pool)
+    if not ev:
+        return False
+    return _plan_as_done(span, ev) or _wrong_fy_column(span, ev) or _restated_superseded(span, ev) or _thousands_dropped(span, ev)
