@@ -38,7 +38,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from . import cite as _cite
-from . import planclaims, trendclaims, trendparse
+from . import planclaims, tailclaims, trendclaims, trendparse
 from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _ETC_END, _ETC_TITLE, _GAP  # noqa: F401
 from .llm import TaskSpec
 from .extract import norm
@@ -1044,6 +1044,9 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return False
     # T-350b: a plan stated as delivered, a figure of another FY column, a restated-away figure, a '000 figure without its unit. Block-only.
     if planclaims.unbacked(span, quote, _tpool) or planclaims.unbacked(_fold_text(span), quote, _tpool):
+        return False
+    # T-352: ratio / forecast / spelled-figure / second-metric tail after a trend clause that the quote does not use. Block-only.
+    if tailclaims.unbacked(span, quote, _tpool) or tailclaims.unbacked(_fold_text(span), quote, _tpool):
         return False
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
