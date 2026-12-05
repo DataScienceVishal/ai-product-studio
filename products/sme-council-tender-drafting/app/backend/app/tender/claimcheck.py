@@ -1160,6 +1160,8 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
     for m in claim_nums:
         if not m.group(1) and _wrong_column(m, tables or src, quote):
             return False   # T-293d C1: a table figure of another column than the one the claim names
+        if m.group(1) and _wrong_column(m, tables or src, quote, True):
+            return False   # T-303: the same for a pound figure ("Profit was \u00a32.97m" against the Turnover column)
         if m.group(1) or m.group(3) or _is_year(s, m) or any(a <= m.start() < b for a, b in codes):
             continue
         if _bare_cell(m, src):
@@ -1365,6 +1367,16 @@ def _cell_hits(m: re.Match, cell: str) -> bool:
     return re.fullmatch(rf"\s*(?:[-\u2212\u2013]?\s*{d}|{d}\s*(?:/|of|out\s+of)\s*\d+|\d+\s*(?:/|of|out\s+of)\s*{d})\s*", cell) is not None
 
 
+_POUND_CELL = re.compile(r"[-\u2212\u2013]?\u00a3?\s?(\d[\d,]*(?:\.\d+)?)\s?(?:m|k|bn|million|billion|thousand)?", re.I)
+
+
+def _pound_cell_hits(m: re.Match, cell: str) -> bool:
+    """T-303: a table cell that is the pound figure of `m` ("\u00a32.97m", "2.97", "\u00a3 2.97 million"). Linear: the cell is stripped first and a
+    cell too long to be a figure is not read."""
+    c = cell.strip()
+    return len(c) <= 40 and _POUND_CELL.fullmatch(c) is not None and _POUND_CELL.fullmatch(c).group(1) == m.group(2)
+
+
 @functools.lru_cache(maxsize=256)
 def _table_units(tables: str) -> list[str]:
     return _units(tables)
@@ -1392,11 +1404,11 @@ def _column_ctx(tables: str, quote: str) -> tuple[list[str], list[int], list[lis
     return units, rows, [[c for c in u.split("|") if c.strip()] for u in units]
 
 
-def _wrong_column(m: re.Match, tables: str, quote: str = "") -> bool:
-    return _column_fit(m, tables, quote) == "wrong"
+def _wrong_column(m: re.Match, tables: str, quote: str = "", pound: bool = False) -> bool:
+    return _column_fit(m, tables, quote, pound) == "wrong"
 
 
-def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
+def _column_fit(m: re.Match, tables: str, quote: str = "", pound: bool = False) -> str | None:
     """T-293d C1: the bare table-cell figure of `m` (a match in the claim) sits only in columns whose header the claim does not name,
     while the claim's words beside the figure name another column's header ("Eastvale runs 30 vehicles" against "| Vehicles | Staff |
     / | 12 | 30 |": 30 is the Staff figure). A cell whose header is unknown, of another width, or names none of the claim's words
@@ -1415,7 +1427,7 @@ def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
         if u.count("|") < 1 or (rows and i not in rows):
             continue
         cells = unit_cells[i]
-        idx = [k for k, c in enumerate(cells) if _cell_hits(m, c)]
+        idx = [k for k, c in enumerate(cells) if (_pound_cell_hits(m, c) if pound else _cell_hits(m, c))]
         if not idx:
             continue
         hcells = _header_cells(i, units, len(cells))
@@ -1423,11 +1435,72 @@ def _column_fit(m: re.Match, tables: str, quote: str = "") -> str | None:
             return None
         hs = [{_stem(w) for w in match_tokens(h)} & cs for h in hcells]
         if not any(hs):
-            return None   # the claim names no column
+            # T-303: the claim names no column. When its metric noun belongs to a KNOWN metric family, the figure's own column header belongs to
+            # another known family, and the row label does not carry the claim's family, the figure is another column's ("82 contracts" against
+            # Turnover | Employees). Unknown nouns (team, carers, ...) and unknown headers keep the old fail-open. Families only spare, never back.
+            cf = _families(_metric_stems(s, m))
+            hf = _families({_stem(w) for k in idx for w in match_tokens(hcells[k])})
+            rf = _families(_row_label_stems(cells, idx))
+            if cf and hf and not (cf & hf) and not (cf & rf):
+                wrong = True
+                continue
+            return None   # the claim names no column and no known metric
         if any(hs[k] for k in idx):
             return "right"   # the claim names this figure's own column
         wrong = True
     return "wrong" if wrong else None
+
+
+# T-303: metric nouns around a table figure. Equivalent words share a group; a claim word counts as a metric noun unless it is filler, a
+# time word, a month or a verb form. Used only to REMOVE a backing (a figure whose column header and row label share nothing with the
+# claim's metric noun), never to add one.
+_SYN_WORDS = ("staff employee employees headcount people workforce personnel fte worker workers head heads operative operatives carer carers cleaner cleaners "
+              "driver drivers team teams colleague colleagues",
+              "turnover revenue revenues sales income takings",
+              "profit profits surplus earnings margin ebitda",
+              "cost costs expense expenses expenditure spend spending",
+              "budget budgets allocation",
+              "contract contracts award awards tender tenders",
+              "customer customers client clients",
+              "vehicle vehicles fleet van vans lorry lorries",
+              "depot depots site sites premises location locations office offices",
+              "order orders",
+              "project projects")
+_METRIC_SKIP_WORDS = frozenset("""our we us their they its the this that these those council company business total overall annual annually average number numbers
+rate level levels figure figures amount value values financial fiscal calendar year years month months quarter week weeks day days march april may june
+july august september october november december january february jan feb mar apr jun jul aug sep sept oct nov dec during across within around about
+approximately roughly nearly over under more less than each every per also still now then only just some all any held hold holds made make makes had has
+have having were was are been being did does done totals reached stood""".split())
+_FAM_CACHE: list = []   # built on first use: `_stem` is defined further down the module
+
+
+def _families(stems: set[str]) -> set[int]:
+    """Indexes of the known metric families that hold any of `stems` (the synonym groups of `_SYN_WORDS`)."""
+    if not _FAM_CACHE:
+        _FAM_CACHE.append(tuple(frozenset(g.split()) | frozenset(_stem(w) for w in g.split()) for g in _SYN_WORDS))
+    return {i for i, g in enumerate(_FAM_CACHE[0]) if g & stems}
+
+
+_SEG_BREAK = re.compile(r"[|;:,.!?\n\d]")
+_IRREG_VERB = frozenset("saw rose fell grew ran won took gave got stood hold held made had has have was were are been did does done reach reaches record records "
+                        "report reports stand stands hire hires".split())
+
+
+def _metric_stems(s: str, m: re.Match) -> set[str]:
+    """T-303: the metric-noun stems beside the figure of `m` in the claim `s` (two raw words each side, inside the clause): not filler, time words,
+    months, stop words, irregular verbs or -ed/-ing forms. A claim with none is left alone by the column test."""
+    sc = _scale_at(m, s)
+    end = sc.end() if sc else m.end()
+    pre = _SEG_BREAK.split(s[max(0, m.start() - 60):m.start()])[-1]
+    post = _SEG_BREAK.split(s[end:end + 60])[0]
+    ws = re.findall(r"[^\W\d_]+", pre.casefold())[-2:] + re.findall(r"[^\W\d_]+", post.casefold())[:2]
+    return {_stem(w) for w in ws if len(w) >= 4 and w not in _METRIC_SKIP_WORDS and w not in _IRREG_VERB and not w.endswith(("ed", "ing"))
+            and w not in _STOP_STEMS and _stem(w) not in _STOP_STEMS}
+
+
+def _row_label_stems(cells: list[str], idx: list[int]) -> set[str]:
+    """Stems of the words in the figure's row outside its own cell(s): the row label ("Contracts | 82")."""
+    return {_stem(w) for k, c in enumerate(cells) if k not in idx for w in match_tokens(c)}
 
 
 def _pcells(u: str) -> list[str]:
