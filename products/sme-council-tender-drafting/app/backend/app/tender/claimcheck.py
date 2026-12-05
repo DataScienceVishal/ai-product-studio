@@ -24,7 +24,6 @@ Text in the draft is data: it goes inside a DATA block, and nothing the model sa
 from __future__ import annotations
 
 import bisect
-import datetime
 import functools
 import hashlib
 import logging
@@ -3247,7 +3246,7 @@ def _t_future(unit: str, figs: list[str]) -> bool:
     for m in _T_BYYEAR.finditer(sp):
         y = int(m.group(1))
         others = [v for v in ys if v != y]
-        if y >= datetime.date.today().year or not others or y > max(others):
+        if y >= time.gmtime().tm_year or not others or y > max(others):
             return True
     return False
 
