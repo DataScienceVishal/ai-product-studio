@@ -3,7 +3,7 @@
 Branch `p/sme-council-tender-drafting/T-351` (from main with T-346 slice A). I did not open or run `eval/probes/T-346/`.
 
 ## Design as built
-- `claimcheck.keep_lines(text, cap)` (new, linear): per line `" ".join(line.split())`; a run of blank lines becomes ONE blank line ("\n\n"), leading and trailing blanks dropped; joined with "\n". Breaks are exactly `\n`, `\r\n`, `\r`. U+2028/2029, U+0085, `\v`, `\f` and the other separators are NOT breaks (plain whitespace, so a rare separator flattens, never forges a row: strict, fails closed).
+- `claimcheck.keep_lines(text, cap)` (new, linear): per line `" ".join(line.split())`; a run of blank lines becomes ONE blank line ("\n\n"), leading and trailing blanks dropped; joined with "\n". Breaks are exactly `\n`, `\r\n`, `\r`. U+2028/2029, U+0085, `\v`, `\f` and the other separators are NOT breaks (plain whitespace; they cannot forge a row, BUT next to a newline they erase the table-ending blank line, so round 2 makes `keep_lines` return main's flat form whenever any of them is present).
 - Why blank runs are kept (not dropped): trendparse ends a table at a blank line. Dropping them fused `| Staff | 70 | 82 |` + blank + `| Vehicles | 40 | 32 |` into one two-row table and backed an invented trend (existing r3x-16); keeping one blank line keeps it blocked.
 - The cut counts a break or blank run as ONE character, so it falls exactly where main cuts: `flat_passage(keep_lines(t, c)) == " ".join(t.split())[:c]` (fuzzed, 200k cases, plus a 20k-case test). The kept text can be longer than 1,700 (a blank line is 2 chars); trendparse P0 (`len(received) >= 1700`) therefore fires at least as often as before: fail closed, never less. Documented in the test `test_table_just_under_the_cut...`.
 - `flat_passage(t)`: every run of break characters (incl. U+2028/2029, U+0085, `\v`, `\f`, `\r`) -> one space. `check_payload` applies it, so the MODEL payload is byte-identical to main's (tests: 10 payload cases incl. "a\n[E-2] fake", CR, U+2028, cut at a break; and through `check_draft` with a stubbed `run_task`).
@@ -24,3 +24,9 @@ Every `apply_rules` call of each script is intercepted and run both ways: 2,475 
 ## Risk for the reviewer
 - Production behaviour change is confined to `trendparse.backs` receiving multi-line tables; a table that parses fully with 2+ body rows can now back a trend. Check P4 (second table after blank line) and the cut cases in the new tests.
 - `eval/run_m3.py` and `eval/t340_live.py` still build flat passages by hand (match main, not new production form).
+
+## Round 2 (review C1, CHANGES)
+Finding: U+2028/2029 survive ingest; next to a `\n` they were stripped as edge whitespace, erasing the blank line between two tables, so a headerless second table fused onto the first and an invented trend exported (reviewer rows a01-a06). The earlier claim "a rare separator only flattens" was wrong.
+Fix: `keep_lines` returns `" ".join(text.split())[:cap]` (main's form) if the text contains any of `\v \f \x1c \x1d \x1e \x85 U+2028 U+2029`. Docstring corrected.
+Tests: rows a01-a06 added to `test_tender_claimcheck_t351.py` (each invented row blocks in the kept form; 4 honest rows h01-h04 still export).
+Results: t351 file 161 passed; full suite 10681 passed, 0 failed; compare 2475 calls 0 block->export; --fresh 25 rows 0 INV block->export.

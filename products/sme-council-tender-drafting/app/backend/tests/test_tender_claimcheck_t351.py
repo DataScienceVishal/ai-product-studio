@@ -250,3 +250,39 @@ def test_cut_passage_never_backs_a_trend_on_a_row_cut_in_half():
     k = cc.keep_lines(t, CAP)
     assert len(cc.flat_passage(k)) == CAP and "Staff" not in k
     assert prod("Staff rose to 82 in 2024 [E-2].", {2: t}, t)
+
+
+# --- round 2 (review C1): a rare separator next to a newline must not erase the table-ending blank line -----------------------------------------------
+_HDR = "| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |"
+_ROW2 = "| Vehicles | 40 | 32 |"
+_A_ROWS = [
+    ("a01", "\n\u2028"), ("a02", "\n\u2029"), ("a03", "\n\f"), ("a04", "\u2028\n"), ("a05", "\n\x1e"), ("a06", "\n\x85"),
+]
+
+
+@pytest.mark.parametrize("name,sep", _A_ROWS, ids=[r[0] for r in _A_ROWS])
+def test_r2_rare_separator_next_to_newline_cannot_fuse_a_second_table(name, sep):
+    t = _HDR + sep + _ROW2
+    assert prod("Vehicles fell to 32 in 2024 [E-2].", {2: t}, t)
+    assert cc.keep_lines(t, CAP) == " ".join(t.split())[:CAP]   # fails closed to main's flat form
+    assert main_prod("Vehicles fell to 32 in 2024 [E-2].", {2: t}, t)   # main blocks it too
+
+
+@pytest.mark.parametrize("ch", ["\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"])
+def test_r2_any_rare_separator_returns_the_flat_form(ch):
+    t = "| A | B |\n|---|---|\n| x" + ch + "| 1 |\n\n| y | 2 |"
+    assert cc.keep_lines(t, CAP) == " ".join(t.split())[:CAP]
+
+
+_H = "| Metric | 2023 | 2024 |\n|---|---|---|\n"
+_HONEST_R2 = [
+    ("h01", "Staff rose to 82 in 2024 [E-2].", _H + "| Turnover | \u00a32.41m | \u00a32.97m |\n| Staff | 70 | 82 |"),
+    ("h02", "Staff rose to 82 in 2024 [E-2].", (_H + "| Turnover | \u00a32.41m | \u00a32.97m |\n| Staff | 70 | 82 |").replace("\n", "\r")),
+    ("h03", "Missed bins fell to 80 in 2024 [E-2].", _H + "| Turnover | \u00a32.41m | \u00a32.97m |\r\n| Staff | 70 | 82 |\r| Missed bins | 120 | 80 |"),
+    ("h04", "Staff doubled to 140 in 2024 [E-2].", _H + "| Turnover | \u00a32.41m | \u00a32.97m |\n| Staff | 70 | 140 |"),
+]
+
+
+@pytest.mark.parametrize("name,claim,t", _HONEST_R2, ids=[r[0] for r in _HONEST_R2])
+def test_r2_honest_rows_still_export(name, claim, t):
+    assert not prod(claim, {2: t}, t)

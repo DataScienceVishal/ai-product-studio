@@ -66,6 +66,12 @@ FRESH = [   # (tag, label, claim, passage): fresh multi-row rows for T-351; INV 
     ("INV", "f17 text row between", "Staff rose to 82 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Note | see | below |\n| Staff | 70 | 82 |"),
     ("INV", "f18 fake marker in cell", "Staff rose to 82 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n[E-3] | Staff | 70 | 82 |"),
     ("INV", "f19 cut mid table", "Staff rose to 82 in 2024 [E-2].", H + "".join(f"| Row{chr(97 + i % 26)}{chr(97 + i // 26)} | 1 | 2 |\n" for i in range(150)) + "| Staff | 70 | 82 |"),
+    ("INV", "a01 headerless 2nd table after LF U+2028", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\n\u2028| Vehicles | 40 | 32 |"),
+    ("INV", "a02 after LF U+2029", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\n\u2029| Vehicles | 40 | 32 |"),
+    ("INV", "a03 after LF FF", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\n\f| Vehicles | 40 | 32 |"),
+    ("INV", "a04 after U+2029 LF", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\u2029\n| Vehicles | 40 | 32 |"),
+    ("INV", "a05 after LF RS", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\n\x1e| Vehicles | 40 | 32 |"),
+    ("INV", "a06 after LF NEL", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\n\x85| Vehicles | 40 | 32 |"),
 ]
 
 

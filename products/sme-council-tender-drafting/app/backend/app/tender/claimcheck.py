@@ -4766,6 +4766,8 @@ def live_passages(db: Session, tenant_id, ids: set[int], limits: Limits) -> dict
 
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
+# T-351 round 2: a rare separator next to a newline is stripped as edge whitespace of its line, which erases the blank line that ends a table.
+_RARE_SEP = re.compile("[\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
 _ANY_BREAK = re.compile(r"[\n\r\v\f\x85\u2028\u2029]+")
 
 
@@ -4774,12 +4776,17 @@ def keep_lines(text: str, cap: int) -> str:
     a run of empty lines becomes ONE empty line ("\n\n"; leading and trailing empty lines are dropped); lines are joined with "\n"; the result
     is cut to `cap` characters. One linear pass.
     Line breaks are exactly "\n", "\r\n" and "\r". U+2028, U+2029, U+0085, \v, \f and the other separators are NOT breaks: like any other
-    whitespace they collapse to a space inside their line (strict: a rare separator can never forge a table row; it only flattens, which fails closed).
+    whitespace they collapse to a space inside their line. They cannot forge a row, but next to a "\n" they would be stripped as edge whitespace and
+    ERASE the blank line that ends a table (a second, headerless table would fuse onto the first). So if the text holds any of
+    \v \f \x1c \x1d \x1e \x85 U+2028 U+2029, keep_lines returns main's flat form `" ".join(text.split())[:cap]` (one line, so trendparse allows a
+    single body row only: fail closed, identical to the behaviour before T-351).
     A blank run is kept (as one blank line) because trendparse ends a table at a blank line; dropping it would fuse the rows of a second table
     onto the first one and back a trend from the wrong header.
     The cut counts a break (or blank run) as ONE character, exactly like the flat form the draft prompt and the model see, so the cut falls at
     the same place as before T-351: `flat_passage(keep_lines(t, c)) == " ".join(t.split())[:c]`. The kept text can be longer than `cap` (a blank
     line counts two characters in it); trendparse's P0 test on its length therefore only ever fires more often (fail closed)."""
+    if _RARE_SEP.search(text):
+        return " ".join(text.split())[:cap]
     out: list[str] = []
     used = 0          # characters of the flat form emitted so far
     pending = ""      # the separator before the next line: "", "\n" or "\n\n"
