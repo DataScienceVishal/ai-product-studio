@@ -180,7 +180,7 @@ def multipliers(span: str) -> list[tuple[str, Decimal]]:
         out.append(("up", Decimal(m.group(1))))
     for m in re.finditer(r"(?i)\b(two|three|four|five|six|seven|eight|nine|ten)\s+times\s+(?:as|the|more|higher|larger|greater)\b", s):
         out.append(("up", Decimal(_WORDN[m.group(1).casefold()])))
-    return out[:6]
+    return list(dict.fromkeys(out))[:6]
 
 
 def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
@@ -310,6 +310,8 @@ def _collective_backed(span: str, d: str, n: int | None, ev: list[str]) -> bool:
                 if all(any(nm.casefold() in lab.casefold() for lab in moving) for nm in matched):
                     return True
                 continue
+            if names and n is not None:
+                continue   # capitalised names the table does not hold as rows: members are not shown (fail closed)
             if n is not None and len(rows) == n and len(moving) == n:
                 return True
             if n is None and len(rows) >= 2 and len(moving) == len(rows):
