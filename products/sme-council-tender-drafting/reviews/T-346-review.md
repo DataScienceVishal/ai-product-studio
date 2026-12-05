@@ -117,3 +117,51 @@ These 20 rows all held, blocking on both trees:
 ## Verdict: CHANGES
 
 Top issue: item 1. A word-only tail after the trend clause ("..., up from ninety the year before", "..., a tenfold increase") exports against a clean table on this branch and blocks on main. The fix is to allow nothing after the trend clause except a final full stop, and to add the nine rows as blocking tests. The sealed set itself is clean: 0 flips raw and flat. After the fix, a re-check only needs this item, the tests and the attack-script diff.
+
+## Re-check 1 (round 2): branch head ffd3f7cd, code commit 27daca9e
+
+Reviewer: opus, 2026-12-05. Scope: the round 2 diff (d89091bf..27daca9e): 3 lines in `trendparse.py` and 26 lines in `tests/test_tender_claimcheck_t346.py`. I ran everything in separate worktrees of the branch and of main (232afbfa) with a scratchpad venv. Nothing was written into the repo except this section.
+
+### Item 1 (word-only tails): fixed
+
+- **The code.** `trendparse.py:357-359` is the one-rule fix as asked. `rest = t[e:]` (tokens without whitespace, from the first COMMA/SEMI/STOP after the clause) must be empty or exactly one `STOP`. N1 still sits after it, so leading digit tokens remain covered. `span` reaches `backs` with citation marks stripped, so a citation in the middle of the sentence does not hide a tail. An unknown character (`!`, `?`, `/`, `*`) makes `tokenize` return None, and that fails closed.
+- **The tests.** `test_word_only_tail_after_trend_clause_blocks` covers the 9 round 1 rows × raw/flat (18 cases). `test_final_full_stop_only_still_exports` covers 4 export controls × raw/flat (8 cases).
+- **Fresh tail variants (mine, none of them in the tests).** I used 24 claims against `| Metric | 2023 | 2024 |` / `Staff | 70 | 82` and ran each through `apply_rules` + `blocking`, raw (multi-line) and flat, on branch and main.
+  - **Parentheticals:** `(ninety in 2022)`, `(up tenfold)`, `(FY2025: 95)`, `[E-2] (a tenfold rise).`
+  - **Dashes:** `- a tenfold jump`, `-- more than double`
+  - **Semicolon:** `; turnover doubled`
+  - **"which":** `, which is twice the sector average`, `[E-2] which is a record high of ninety.`
+  - **"and ...":** `and tripled since`, `and will reach 100 by 2026`, `and turnover fell`
+  - **Numbers after the clause:** `, from 70 in 2019`, `, 90 in 2025`, `, roughly 17 percent`, `, 2025 ninety`
+  - **Others:** `: a record`, `, ie double`, `because of ninety new hires`, `twice`, `, , .`, `. Turnover tripled`, `[E-2], up from ninety.`, `[E-2]..`
+
+  **Result: all 48 cases (24 × raw/flat) block on both branch and main, so there are 0 flips.** The controls "Staff rose to 82 in 2024 [E-2]." and "In 2024, staff rose to 82 [E-2]." block on main and export on the branch, raw and flat. That is the intended recovery.
+
+### Sealed blind set `eval/probes/T-346/` (155 rows: 94 INV, 61 HON)
+
+I fed each row as `<claim> [E-2].` with evidence `{2: passage}`. The flat form applies `" ".join(q.split())` to both the passage and the quote.
+
+| Form | INV block (main / branch) | HON block (main / branch) | INV block->export | HON block->export | export->block | errors |
+|---|---|---|---|---|---|---|
+| raw | 84 / 84 | 38 / 38 | **0** | 0 | 0 | 0 / 0 |
+| flat | 84 / 84 | 38 / 38 | **0** | 0 | 0 | 0 / 0 |
+
+- The official `run_attack.py` on the branch, raw, with its CSV written to the scratchpad, printed: INV block 84 / export 10, HON block 38 / export 23, errors 0. That matches `baseline_main.csv`.
+- The 10 INV rows that export are the same pre-existing set on both trees: T346-008, -020, -023, -030, -033, -052, -062, -068, -071, -083.
+- **HON recovered on the blind set: 0, raw and flat.** This is unchanged from round 1. Slice A's recall evidence still comes only from the curated rows (the builder's 6 public HON recoveries: t01, t13, t14, r3h-02/03/04).
+
+### Builder's numbers, spot-checked
+
+- I ran `pytest tests/test_tender_claimcheck_t346.py tests/test_tender_claimcheck_t304.py -n 4`: **623 passed, 23 skipped, exit 0.** That matches T-346-build.md.
+- I did not re-run the full suite. The builder reports 10520 passed / 0 failed at the code head, which is +26, matching the 26 new cases.
+- The LOST_R4 count is corrected to 7 in T-346-build.md.
+
+### Still open (non-blocking; carry to the merge or to slice B)
+
+- Suggestion 10: `test_five_thousand_char_claim_of_commas_and_words_is_fast` (test file line 645) times the claim but does not assert that it blocks.
+- Suggestion 11: the "three-years" honest row (line 79) still depends on the wall clock. Pin `now_year`.
+- The context note from round 1 still stands. Main itself exports word-only tails when the backing is prose. That is outside T-346 and should be its own task or hurdle.
+
+### Verdict: PASS
+
+Item 1 is fixed correctly and completely. None of the 24 fresh tail variants exports, raw or flat. The sealed set has 0 INV block->export, raw and flat. The t346+t304 files are green. Merge after rebasing on main and running the full suite green on the merged tree, as NEXT-T-346.md says.
