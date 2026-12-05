@@ -106,3 +106,32 @@ No exception paths found in the new code (and the guard would fail closed anyway
 
 Issue 1 (0 block->export on `reviews/T-303-attack.py` a01-a05), issue 2 (timing bound), issue 3 (h09, h10, h11, h13, h14, h23 export
 or a recorded reason each is rare), then rerun all `reviews/*attack*.py` main vs branch and the full suite.
+
+## Re-check 1 (head 02e8d9f6, round 2)
+
+**Verdict: PASS**
+
+What changed: `_column_fit` compares headers literally again, exactly as on main. Synonym families (`_families`) are used only in the
+no-header-named branch, where all three must hold before a figure is marked `wrong`: the claim noun is in a known family, the figure's
+header is in a different known family, and the row label does not carry the claim's family. `_syn_expand` is gone.
+`_pound_cell_hits` now strips the cell, skips cells over 40 chars and uses one precompiled fullmatch with no stacked `\s*`.
+
+1. **Tighten-only.** I appended 10 attack rows (b01-b10) and 10 honest rows (g01-g10) to `reviews/T-303-attack.py`; it now has 68 rows.
+   Main vs branch: **0 block->export**. a01-a05 block again. Export->block on INV rows: a07 a09 a11 a12 a15 a16 a17 a18 a19 b01 b02 b03 b04
+   b06 b07 b08 b09. All the other harnesses, main vs branch: T-293d (base, r1-r10), T-304-r1, T-316 and T-318 give identical output.
+   T-317c and T-320 give identical verdicts (only timing lines differ). T-293e goes from 173 to 174 blocked: t-r4-01 TWIN goes
+   export->block, which is correct, and t-r4-06 is back to its main verdict. **0 block->export anywhere.**
+2. **Linear regex.** `_pound_cell_hits` on a 100,001-char cell takes 0.03 ms. Through `apply_rules` with a pound claim, one cell of
+   100k spaces takes 0.062 s, and 100k spaces mixed with "-" and "£" takes 0.13 s (round 1: 60 s at 5k). A 100k digit-space cell takes
+   0.046 s. A 40k-word claim takes 0.555 s on the branch and 0.549 s on main. `_SEG_BREAK` (a character class) and `_POUND_CELL` add no
+   backtracking: `[\d,]*` and `\.\d+` cannot overlap, and the input is capped at 40 chars.
+3. **Honest rows.** h09, h10, h11, h13, h14 and h23 now export, and so do all 28 round-1 HON rows except the 6 that already block on main.
+   Fresh honest rows g01-g04, g06, g07, g09 and g10 export. g05 ("82 drivers" against Workforce) blocks on both main and branch, so it is pre-existing. One fresh honest row newly blocks: **g08** "We have 12 site supervisors" against an
+   Employees column. "site" puts the claim in the depot family and Employees is staff. This is a safe-side leftover and rare, because a
+   supervisor count normally sits under its own column, which the literal match accepts. It does not justify CHANGES.
+   Known gaps where the INV row exports on both main and branch, so no regression: a08 (metric noun far from the figure) and a10
+   (EBITDA vs Net profit; ebitda is in the profit family, so it is spared). b05 and b10 already block on main.
+4. **Full suite** (branch tree, `python3 -m pytest -n 4 -rA -q`): 10157 PASSED, 50 XFAIL, 0 FAILED, 0 test ERROR, exit code 0. This matches the build note.
+
+Suggestion (not blocking): drop a family hit from compound role nouns, so that a family word right before a role or staff noun
+("site supervisors", "depot managers") counts as the role. Add g08 as a test once that is done.

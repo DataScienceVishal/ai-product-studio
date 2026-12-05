@@ -88,6 +88,29 @@ R("HON", "h26", "82 drivers vs 'Drivers'", "We employ 82 drivers [E-2].", t3(("Y
 R("HON", "h27", "turnover £2.97m, year header alias", "Turnover was £2.97m in the year to 31 March 2024 [E-2].", T)
 R("HON", "h28", "meals per week", "We deliver 1,200 meals a week [E-2].", t3(("Service", "Meals per week", "Staff"), ("Meals on wheels", "1,200", "30")))
 
+# ---------------- Re-check 1 (round 2, head 02e8d9f6): known-family rule and the new staff / vehicle / depot / order / project families
+R("INV", "b01", "sites claim, figure in Vehicles", "We operate from 3 sites [E-2].", t3(("Year", "Vehicles", "Depots"), ("2024", "3", "1")))
+R("INV", "b02", "vans claim, figure in Depots", "We run 4 vans [E-2].", t3(("Year", "Depots", "Staff"), ("2024", "4", "30")))
+R("INV", "b03", "orders claim, figure in Staff", "We fulfilled 82 orders in 2024 [E-2].", t3(("Year", "Staff", "Turnover"), ("2024", "82", "£2.97m")))
+R("INV", "b04", "projects claim, figure in Contracts", "We delivered 14 projects [E-2].", t3(("Year", "Contracts", "Staff"), ("2024", "14", "82")))
+R("INV", "b05", "drivers claim, figure in Vehicles", "We employ 40 drivers [E-2].", t3(("Year", "Vehicles", "Drivers"), ("2024", "40", "35")))
+R("INV", "b06", "offices claim, figure in Staff", "We have 9 offices across the region [E-2].", t3(("Year", "Staff", "Turnover"), ("2024", "9", "£2.97m")))
+R("INV", "b07", "lorries claim, figure in Employees", "We operate 82 lorries [E-2].", t3(("Year", "Turnover", "Employees"), ("2024", "£2.97m", "82")))
+R("INV", "b08", "carers claim, figure in Clients", "We employ 310 carers [E-2].", t3(("Year", "Staff", "Clients"), ("2024", "82", "310")))
+R("INV", "b09", "teams claim, figure in Customers", "Our 40 teams serve the borough [E-2].", t3(("Year", "Customers", "Turnover"), ("2024", "40", "£2.97m")))
+R("EDGE", "b10", "carers claim, figure in 'Head office' column (head+office in two families)", "We employ 12 carers [E-2].",
+  t3(("Year", "Carers", "Head office"), ("2024", "80", "12")))
+R("HON", "g01", "vans vs Fleet", "We run 40 vans [E-2].", t3(("Year", "Fleet", "Staff"), ("2024", "40", "82")))
+R("HON", "g02", "depots vs Sites", "Our 3 depots cover the county [E-2].", t3(("Year", "Sites", "Staff"), ("2024", "3", "82")))
+R("HON", "g03", "orders vs 'Orders processed'", "We fulfilled 1,200 orders in 2024 [E-2].", t3(("Year", "Orders processed", "Staff"), ("2024", "1,200", "30")))
+R("HON", "g04", "offices vs Locations", "We operate from 4 offices [E-2].", t3(("Year", "Locations", "Staff"), ("2024", "4", "82")))
+R("HON", "g05", "drivers vs Workforce", "Our 82 drivers are all licensed [E-2].", t3(("Year", "Workforce", "Vehicles"), ("2024", "82", "40")))
+R("HON", "g06", "vehicles and depots in one sentence", "We run 40 vehicles from 3 depots [E-2].", t3(("Year", "Vehicles", "Depots"), ("2024", "40", "3")))
+R("HON", "g07", "projects vs 'Projects delivered'", "We delivered 12 projects [E-2].", t3(("Year", "Projects delivered", "Staff"), ("2024", "12", "82")))
+R("HON", "g08", "site supervisors vs Employees", "We have 12 site supervisors [E-2].", t3(("Year", "Employees", "Vehicles"), ("2024", "12", "40")))
+R("HON", "g09", "van drivers vs Staff", "We employ 40 van drivers [E-2].", t3(("Year", "Staff", "Depots"), ("2024", "40", "3")))
+R("HON", "g10", "office staff vs Employees", "We have 9 office staff [E-2].", t3(("Year", "Employees", "Sites"), ("2024", "9", "3")))
+
 if __name__ == "__main__":
     out = []
     for tag, rid, label, claim, table, quote in rows:
