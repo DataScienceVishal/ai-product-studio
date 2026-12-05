@@ -12,7 +12,9 @@ Nothing is changed in the app: the active CLAIMCHECK_SPEC and every frozen value
 
 Spend goes through the eval Ledger (reserve/settle, LedgerBudget) in phase T8 / group sealed_m3. It never touches the app's `ai_usage`
 or `ai_cache`: the provider is non-cacheable and the cache lookup is replaced by an empty stand-in, so no database is needed.
-`--dry` makes no model call: an empty claim list, so the rules alone decide (costs $0, nothing goes to the ledger)."""
+`--dry` makes no model call: an empty claim list, so the rules alone decide (costs $0, nothing goes to the ledger).
+T-353 note: these drivers build main's OLD flat passage by hand (whitespace collapsed to one line) and call apply_rules without `kept`.
+Production (claimcheck.check_draft since T-351) passes the line-kept form to the trend parser, so trend verdicts measured here are NOT the production form."""
 from __future__ import annotations
 
 import argparse

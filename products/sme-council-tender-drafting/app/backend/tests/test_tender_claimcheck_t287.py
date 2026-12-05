@@ -98,10 +98,17 @@ def test_present_name_with_code_passes():
 
 
 def test_code_scan_still_linear():
+    # T-353 (S4): the old single-sample ratio t(8000)/t(4000) flaked under `pytest -n 8` (CPU contention hits one sample).
+    # Take the best (minimum) of 5 timings of each size: contention only ever ADDS time, so the minimum is the least noisy
+    # estimate. A quadratic scan doubles n -> ~4x time; a linear one -> ~2x. The bound stays 3.0 (unchanged), the floor on the
+    # denominator keeps a sub-millisecond timer from inflating the ratio, and a bigger n keeps the denominator well above it.
     def t(n):
-        t0 = time.perf_counter()
-        cc._blank_present_codes("Alpha QMS-07, " * n, "QMS-07 Alpha")
-        return time.perf_counter() - t0
+        best = float("inf")
+        for _ in range(5):
+            t0 = time.perf_counter()
+            cc._blank_present_codes("Alpha QMS-07, " * n, "QMS-07 Alpha")
+            best = min(best, time.perf_counter() - t0)
+        return best
     t(200)
     assert t(8000) / max(t(4000), 1e-3) < 3.0
 
