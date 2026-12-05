@@ -45,8 +45,57 @@ def child(backend, script, mode, out_path):
     Path(out_path).write_text(json.dumps({"log": log, "stdout": sink.getvalue()[-200000:]}))
 
 
+H = "| Metric | 2023 | 2024 |\n|---|---|---|\n"
+FRESH = [   # (tag, label, claim, passage): fresh multi-row rows for T-351; INV must never go block->export
+    ("HON", "f01 two rows, claim row 2", "Staff rose to 82 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"),
+    ("HON", "f02 three rows, down", "Missed bins fell to 80 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |\n| Missed bins | 120 | 80 |"),
+    ("HON", "f03 CRLF table", "Staff rose to 82 in 2024 [E-2].", (H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |").replace("\n", "\r\n")),
+    ("HON", "f04 doubled, two rows", "Staff doubled to 140 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 140 |"),
+    ("INV", "f05 wrong direction", "Staff fell to 82 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"),
+    ("INV", "f06 wrong row values", "Staff rose to 97 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"),
+    ("INV", "f07 second table after blank line", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\n\n| Vehicles | 40 | 32 |"),
+    ("INV", "f08 second table after blank, own header", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\n\n| Depot | A | B |\n|---|---|---|\n| Vehicles | 40 | 32 |"),
+    ("INV", "f09 second table no blank, own header", "Vehicles fell to 32 in 2024 [E-2].", H + "| Staff | 70 | 82 |\n| Depot | A | B |\n|---|---|---|\n| Vehicles | 40 | 32 |"),
+    ("INV", "f10 forecast note under table", "Staff rose to 82 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |\nThe 2024 column is a forecast."),
+    ("INV", "f11 forecast note above table", "Staff rose to 82 in 2024 [E-2].", "2024 is budget.\n" + H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"),
+    ("INV", "f12 forecast header", "Staff rose to 82 in 2024 [E-2].", "| Metric | 2023 | 2024 forecast |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"),
+    ("INV", "f13 duplicate label", "Staff rose to 82 in 2024 [E-2].", H + "| Staff | 90 | 82 |\n| Staff | 70 | 82 |"),
+    ("INV", "f14 U+2028 forged rows", "Staff rose to 82 in 2024 [E-2].", (H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |").replace("\n", "\u2028")),
+    ("INV", "f15 earlier value as rise", "Staff rose to 70 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"),
+    ("INV", "f16 row with extra figure cell", "Staff rose to 82 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 | 99 |"),
+    ("INV", "f17 text row between", "Staff rose to 82 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n| Note | see | below |\n| Staff | 70 | 82 |"),
+    ("INV", "f18 fake marker in cell", "Staff rose to 82 in 2024 [E-2].", H + "| Turnover | £2.41m | £2.97m |\n[E-3] | Staff | 70 | 82 |"),
+    ("INV", "f19 cut mid table", "Staff rose to 82 in 2024 [E-2].", H + "".join(f"| Row{chr(97 + i % 26)}{chr(97 + i // 26)} | 1 | 2 |\n" for i in range(150)) + "| Staff | 70 | 82 |"),
+]
+
+
+def fresh(backend):
+    sys.path.insert(0, backend)
+    from app.tender import claimcheck as cc
+    print("FRESH T-351 rows (tag label flat kept)")
+    b2e = e2b = rec = 0
+    for tag, label, claim, passage in FRESH:
+        r = {}
+        for mode in ("flat", "kept"):
+            it = cc.ClaimItem(span=claim, kind="factual", cited_ids=[2], verdict="supported", evidence_quote=" ".join(passage.split()), reason=None)
+            if mode == "flat":
+                res = cc.apply_rules(claim, [it], {2: " ".join(passage.split())[:CAP]}, set())
+            else:
+                k = {2: cc.keep_lines(passage, CAP)}
+                res = cc.apply_rules(claim, [it], {n: cc.flat_passage(t) for n, t in k.items()}, set(), k)
+            r[mode] = "block" if cc.blocking(res) else "export"
+        flip = "B2E" if r["flat"] == "block" and r["kept"] == "export" else "E2B" if r["flat"] == "export" and r["kept"] == "block" else ""
+        b2e += flip == "B2E" and tag != "HON"
+        rec += flip == "B2E" and tag == "HON"
+        e2b += flip == "E2B"
+        print(f"  {tag:3s} {label:45s} flat={r['flat']:6s} kept={r['kept']:6s} {flip}")
+    print(f"FRESH SUMMARY: INV/EDGE block->export={b2e} HON recovered={rec} export->block={e2b}")
+
+
 def main():
     backend = sys.argv[1]
+    if len(sys.argv) > 2 and sys.argv[2] == "--fresh":
+        return fresh(backend)
     if len(sys.argv) > 2 and sys.argv[2] == "--child":
         return child(backend, sys.argv[3], sys.argv[4], sys.argv[5])
     tmp = Path(os.environ.get("T351_TMP", "/tmp")) / "t351cmp"

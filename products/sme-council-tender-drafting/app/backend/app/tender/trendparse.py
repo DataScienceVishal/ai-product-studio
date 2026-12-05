@@ -23,7 +23,8 @@ from .draft import APP_PASSAGE_CHARS
 _T346_SLICES = frozenset({"A"})
 _GRAMMAR_SLICE = {"T": "A", "B": "B", "ST": "B", "CAP": "B", "C": "C"}
 
-PASSAGE_CUT = APP_PASSAGE_CHARS   # a passage this long may have been cut by live_passages (draft.APP_PASSAGE_CHARS)
+PASSAGE_CUT = APP_PASSAGE_CHARS   # a passage this long may have been cut by live_passages (draft.APP_PASSAGE_CHARS). T-351: the text received keeps its line breaks
+#   (a blank line is two characters there, one in the flat form that was cut), so it is never SHORTER than the flat form: P0 can only fire more often, never less.
 CLAIM_CAP = 5000                  # a claim longer than this is not read
 MAX_TOKENS = 1000
 MAX_FACTS = 200
