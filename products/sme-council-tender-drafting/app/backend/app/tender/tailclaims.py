@@ -20,10 +20,11 @@ _TRIG = re.compile(
     r"|" + _SPELLED + r")\b")
 # connectives: harmless alone; they block only when the tail also holds a figure the quote lacks (a second metric is caught by the trend-word check)
 _CONN = re.compile(r"(?i)\b(?:while|also|too|as\s+well|due\s+to|in\s+line\s+with)\b")
+_YEAR = re.compile(r"(?:19|20)\d\d")
 _CITE = re.compile(r"\[[A-Za-z]{1,4}-?\d{1,4}\]")
 _DIGIT = {"two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12",
           "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90"}
-_SCALE = re.compile(r"(?i)\d[\d,.]*\s?(?:k|m|bn|000)\b|\b000\b")
+_SCALE = re.compile(r"(?i)(?<![\d,.])\d[\d,.]*\s?(?:k|m|bn|000)\b|\b000\b")
 _DIRW = re.compile(r"[A-Za-z]+")
 _BREAK = re.compile(r"(?<!\d),|,(?!\d)|[;()\[\]\u2013\u2014]|\s-+\s")
 _SENT = re.compile(r"(?<=[a-z0-9\]\)])\.(?=\s+[A-Z])")
@@ -61,7 +62,7 @@ def _stem(w: str) -> str:
 
 def unbacked(span: str, quote: str, pool: list[str]) -> bool:
     """True (block) when a tail after a trend clause holds a ratio, forecast, spelled figure or second-metric word that the quote does not use."""
-    span = _CITE.sub("", " ".join(span.split())[:tc.CAP])
+    span = _CITE.sub(";", " ".join(span.split())[:tc.CAP])
     tails = _tails(span)
     if not tails:
         return False
@@ -78,7 +79,7 @@ def unbacked(span: str, quote: str, pool: list[str]) -> bool:
             if wl in _TREND and wl not in qwords and _stem(wl) not in qstems:
                 if wl in ("up", "down") and re.match(r"\s+from\b", t[w.end():], re.I):
                     continue
-                if tnums and all(n in qwords for n in tnums):
+                if any(not _YEAR.fullmatch(n) for n in tnums) and all(n in qwords for n in tnums):
                     continue  # the second metric's figures are all in the quote (checked by the figure rules)
                 return True
         if _CONN.search(t) and any(n[0].isdigit() and n not in qwords for n in re.findall(r"[a-z0-9]+", t.casefold())):

@@ -85,3 +85,29 @@ def test_tail_unit_round2(span, quote, blocks, flat):
 def test_thousands_comma_not_a_break():
     assert tl._tails("Energy use fell to 1,420 thousand kWh in 2024.") == []
     assert tl._tails("Energy use fell, a tenfold fall.") == [" a tenfold fall."]
+
+
+@pytest.mark.parametrize("flat", [False, True])
+@pytest.mark.parametrize("span,quote", [
+    ("Staff rose to 82 in 2024, while complaints fell in 2024.", "In 2024 we employed 82 staff."),
+    ("Staff rose to 82 in 2024, while turnover also rose in 2024.", "In 2024 we employed 82 staff."),
+    ("Staff rose to 82 in 2024; turnover also increased over 2023 and 2024.", "In 2023 and 2024 we employed 82 staff."),
+    ("Staff rose to 82 [E-1] and will double next year.", "Staff rose to 82."),
+    ("Staff rose to 82 in 2024 [E-1] as did turnover.", "Staff rose to 82 in 2024."),
+    ("Staff rose to 82 [E-1] and complaints fell.", "Staff rose to 82."),
+    ("Staff rose to 82 [E-1] and we expect more next year.", "Staff rose to 82."),
+])
+def test_round3_must_block(span, quote, flat):
+    if flat:
+        span = " ".join(span.split())
+    assert tl.unbacked(span, quote, [])
+
+
+def test_scale_linear_ratio():
+    import time
+    q = "1" * 8000
+    def t(x):
+        s = time.perf_counter(); tl._SCALE.search(x); return time.perf_counter() - s
+    base = t("1" * 800 + " ")
+    big = t(q + " ")
+    assert big < max(base * 60, 0.05)
