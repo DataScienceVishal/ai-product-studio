@@ -24,3 +24,12 @@ Branch `p/sme-council-tender-drafting/T-344`, from main bfcbbd97 (T-338 merged a
 ## Suite
 Command: `cd products/sme-council-tender-drafting/app/backend && python -m pytest -q -n 4 -o addopts=""` (py3.13 venv, local Postgres 16). Result: see below.
 Result on code commit 7c49e0342795f3602e050313b67c47453f3eb637 (this note is the only later change): **9806 passed, 2 skipped, 50 xfailed, 0 failed** (428 s). Includes the 54 new tests.
+
+## Round 1 (reviews/T-344-review.md C1, reviews/T-344-security.md optional guard)
+- C1(a): the direction fallback finds the figure with `_NUM.match` + `_fig_text` (as the main path does), so "38 key staff", "38 members", "38 managers" are not 38k/38m.
+- C1(b): `_TO_FIG` now allows only dating leftovers between X and "to" (whitespace, brackets, commas, a year token such as 2024 or 2024/25, and the words in/during/for/the/fiscal/financial/year/FY/restated), anchored at the start, so a later "cut to £1.2m" or "fell to £0.6m" of another metric is never read as Y. Alternatives cannot split the same text two ways, so it stays linear.
+- Security guard: when folding makes the claim more than twice as long (plus 16 characters), `_prior_cmp_conflict` returns True (fail closed).
+- Tests: 63 in `test_tender_claimcheck_t344.py` (9 new: the reviewer's honest rows H1-H6 plus two variants and the control must export; fold-expansion guard). All earlier attack rows still block.
+- Grid vs main (same 2,720 rows): identical to before. Invented block-to-export flips 0; invented newly blocked 615; honest newly blocked 108 (obfuscated forms of rows whose plain twin already blocks on main; honest plain rows newly blocked 0). The reviewer's six rows are not in this grid; they are covered by the new tests and export.
+- Full suite on code commit e47038f4b4ab5ebcc5eb8e29f5aad3b19482f99c (this note is the only later change): 9815 passed, 2 skipped, 50 xfailed, 0 failed (437 s).
+- Still open: security S1 fold gaps (Armenian/small-cap letters, Mn marks, Hangul filler, HTML emphasis, links), item B, S3 swapped-years leak.
