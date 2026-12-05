@@ -122,3 +122,25 @@ def test_linear_time():
     cc._prior_cmp_conflict("Turnover rose from £3.41m in fiscal 2024 " + "to " * 20000 + "£3.82m", FYT)
     cc._prior_cmp_conflict("​" * 50000 + "**" * 20000 + "from £3.41m in 2024 to £3.82m", T)
     assert time.perf_counter() - t < 2.0
+
+
+H24 = "| 2024 | 45 | | 2025 | 38 |"
+HC = "| 2024 | £3.41m | £1.5m | | 2025 | £3.82m | £1.2m |"
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Headcount fell from 45 in fiscal 2024 to 38 key staff [E-2].", H24),                                  # round 1: reviewer H1-H6
+    ("Headcount fell from 45 (FY2024) to 38 key workers (FY2025) [E-2].", "| FY2024 | 45 | | FY2025 | 38 |"),
+    ("Headcount fell from 45 in fiscal 2024 to 38 members of staff [E-2].", H24),
+    ("Headcount fell from 45 in fiscal 2024 to 38 managers and staff [E-2].", H24),
+    ("Turnover rose from £3.41m in fiscal 2024, while costs were cut to £1.2m [E-2].", HC),
+    ("Turnover rose from £3.41m in fiscal 2024, and we cut overheads to £0.6m [E-2].", "| 2024 | £3.41m | £0.9m | | 2025 | £3.82m | £0.6m |"),
+    ("Turnover rose from £3.41m in fiscal 2024, and staff costs fell to £0.6m [E-2].", "| 2024 | £3.41m | £0.9m | | 2025 | £3.82m | £0.6m |"),
+    ("Headcount fell from 45 in fiscal 2024 to 38 [E-2].", H24),
+])
+def test_round1_honest_plain_rows_export(claim, quote):
+    assert not blocks(claim, quote)
+
+
+def test_round1_fold_expansion_fails_closed():
+    assert cc._prior_cmp_conflict("\u33a1" * 40 + " rose from £3.41m in 2024 to £3.82m", T)

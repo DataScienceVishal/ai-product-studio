@@ -2983,6 +2983,8 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
     and without the FY reading, when folding changes the claim or the quote; every extra reading is an OR, so again only blocks are added."""
     texts = [(span, quote)]
     fs, fq = _fold_text(span), _fold_text(quote)
+    if len(fs) > 2 * len(span) + 16:
+        return True   # T-344 security: folding that more than doubles the claim is not an honest claim: fail closed
     if fs != span or fq != quote:
         texts.append((fs, fq))
     for sp, q in texts:
@@ -3056,9 +3058,11 @@ def _prior_cmp_conflict1(span: str, quote: str, fy2: bool) -> bool:
             # T-344: no figure straight after "to" ("(FY2024) to", "fiscal 2024 to", "to reach £X"): the first figure after a "to" of the same clause
             # serves the DIRECTION check only (same unit as X); the year-row check below needs a clean Y and is still skipped
             if d:
-                am2 = _TO_FIG.search(_strip_years(sp[end:])[:160])
-                if am2:
-                    f2 = am2.group("f")
+                rest = _strip_years(sp[end:])[:160]
+                am2 = _TO_FIG.match(rest)
+                n3 = _NUM.match(rest, am2.end()) if am2 else None   # the figure read as on the main path (scale only with a word boundary)
+                if n3:
+                    f2 = _fig_text(rest, n3)
                     xv2, cv2 = _val(ft), _val(f2)
                     if (("£" in ft) == ("£" in f2) and ("%" in ft) == ("%" in f2) and xv2 is not None and cv2 is not None
                             and ((d == "up" and not xv2 < cv2) or (d == "down" and not xv2 > cv2))):
@@ -3078,7 +3082,7 @@ def _prior_cmp_conflict1(span: str, quote: str, fy2: bool) -> bool:
     return False
 
 
-_TO_FIG = re.compile(r"(?i)^[^;!?]*?\bto\s+(?:(?:reach|around|about|approximately|approx\.?|nearly|almost|over|some|just|a\s+(?:total|record)\s+of)\s+)*(?P<f>£?\d[\d,]*(?:\.\d+)?%?\s?(?:million|billion|bn|m|k)?)")   # T-344
+_TO_FIG = re.compile(r"(?i)^(?:[\s(),]|(?<!\d)(?:19|20)\d\d(?:[/-]\d\d(?:\d\d)?)?(?!\d)|\b(?:in|during|for|the|fiscal|financial|year|fy|restated)\b)*\bto\s+(?:(?:reach|around|about|approximately|approx\.?|nearly|almost|over|some|just|a\s+(?:total|record)\s+of)\s+)*(?=£?\d)")   # T-344: only dating leftovers between X and "to"
 _CELL_CAP = 2000   # T-333: a quote with more cells than this is not read (the comparison then blocks: fail closed)
 
 
