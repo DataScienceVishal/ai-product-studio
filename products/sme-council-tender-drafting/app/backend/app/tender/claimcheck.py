@@ -4681,7 +4681,7 @@ def _rules_ctx():
 
 
 def apply_rules_guarded(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int],
-                        kept: dict[int, str] | None = None, *, time_limit_s: float = RULES_TIME_LIMIT_S, _target=None, tenant_id=None) -> list[CheckedClaim]:
+                        *, kept: dict[int, str] | None = None, time_limit_s: float = RULES_TIME_LIMIT_S, _target=None, tenant_id=None) -> list[CheckedClaim]:
     """`apply_rules` in a killable child process (a single slow `re` call cannot be interrupted in-process). The result is the
     same as `apply_rules` when the child finishes in `time_limit_s`; a timeout, crash, non-zero exit or garbled result returns
     every non-empty sentence as `unchecked`, so `blocking()` is True. Logs sizes and timing only, never the text."""
@@ -4768,6 +4768,9 @@ def live_passages(db: Session, tenant_id, ids: set[int], limits: Limits) -> dict
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 # T-351 round 2: a rare separator next to a newline is stripped as edge whitespace of its line, which erases the blank line that ends a table.
 _RARE_SEP = re.compile("[\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
+# T-353 (S5): _ANY_BREAK deliberately omits \x1c-\x1e although _RARE_SEP has them. flat_passage only ever sees keep_lines output, which is either
+# split-normalised (every \x1c-\x1e already became a space) or main's flat form (same), so the two sets give identical results there; tests/
+# test_tender_claimcheck_t351.py::test_any_break_and_rare_sep_neutral proves it. Left unaligned so flat_passage on raw text stays byte-for-byte main's.
 _ANY_BREAK = re.compile(r"[\n\r\v\f\x85\u2028\u2029]+")
 
 
@@ -4834,10 +4837,10 @@ def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, pa
     available = {n: flat_passage(t) for n, t in kept.items()}   # T-351: every rule but the trend table parser reads the flat form, as before
     needs_model = bool(cited) or any(fact_triggers(draft_text, a, b) for a, b in sentence_spans(draft_text))
     if not needs_model:
-        return apply_rules_guarded(draft_text, [], available, outside, kept, tenant_id=tenant_id), 0, 0
+        return apply_rules_guarded(draft_text, [], available, outside, kept=kept, tenant_id=tenant_id), 0, 0
     res = run_task(CLAIMCHECK_SPEC, check_payload(draft_text, available), tenant_id, budget, provider=provider,
                    sessions=sessions, before_call=before_call, allow_double_cap=allow_double_cap, pack_id=pack_id)
-    return apply_rules_guarded(draft_text, list(res.output.claims), available, outside, kept, tenant_id=tenant_id), res.input_tokens, res.output_tokens
+    return apply_rules_guarded(draft_text, list(res.output.claims), available, outside, kept=kept, tenant_id=tenant_id), res.input_tokens, res.output_tokens
 
 
 def to_check(db: Session, tenant_id, pack_id, target) -> list[Draft]:

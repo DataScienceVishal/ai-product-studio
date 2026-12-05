@@ -286,3 +286,17 @@ _HONEST_R2 = [
 @pytest.mark.parametrize("name,claim,t", _HONEST_R2, ids=[r[0] for r in _HONEST_R2])
 def test_r2_honest_rows_still_export(name, claim, t):
     assert not prod(claim, {2: t}, t)
+
+
+def test_any_break_and_rare_sep_neutral():
+    """T-353 (S5): _ANY_BREAK omits \\x1c-\\x1e but _RARE_SEP has them. On every keep_lines output flat_passage equals main's flat form and holds
+    no separator, so aligning the sets would change nothing; the sets are left as they are."""
+    import itertools
+    seps = ["\x1c", "\x1d", "\x1e", "\v", "\f", "\x85", "\u2028", "\u2029", "\n", "\r\n", "\r", "\n\n", " ", "\t"]
+    for a, b in itertools.product(seps, repeat=2):
+        for t in (f"x{a}y{b}z", f"| A | B |\n| 1 | 2 |{a}\n\n| C | D |{b}| 3 | 4 |", f"{a}{b}"):
+            for cap in (3, 7, 40, 1700):
+                k = cc.keep_lines(t, cap)
+                assert cc.flat_passage(k) == " ".join(t.split())[:cap]
+                assert not any(c in k for c in "\x1c\x1d\x1e\v\f\x85\u2028\u2029") or cc.flat_passage(k) == k
+                assert not any(c in cc.flat_passage(k) for c in "\x1c\x1d\x1e\v\f\x85\u2028\u2029\n\r")
