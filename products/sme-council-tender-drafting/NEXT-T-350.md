@@ -1,9 +1,9 @@
-# NEXT: T-350 slice 1 round 2 (branch p/sme-council-tender-drafting/T-350)
+# NEXT: T-350 slice 1 round 3 (branch p/sme-council-tender-drafting/T-350)
 
-Round 2 done (see T-350-build.md "Round 2"): reviewer fixes 1-7 and S1 implemented; F1-F22 raw+flat tests with honest twins; t350/t346/t304 777 passed; harness 2,475 calls 0 block->export, 0 export->block.
+Round 3 done (see T-350-build.md "Round 3"): reviewer must-fix 1-4 (multiplier pairs bound to claim years and "more than" >= k; unit-word dated prose and "FIG in YEAR (YEAR-1: FIG)"; all brackets of a sentence; verb forms) plus "in half an hour" no longer "halved". Tests: t350 + t346 + t304 = 853 passed, 27 skipped, 0 failed. Harness T-351-compare (2,475 calls): block->export 0, export->block 0.
 
-NOT DONE: full backend suite on this head (started, killed at 17% because the shared machine was at load 19; no failures seen up to there). Run `python -m pytest -n 8 -rA` from app/backend.
+NOT DONE: full backend suite on this head (lead runs it). Should-fix G6 (library/hub/yard nouns), G7 (twice what it was, half their level), G8 (combining marks), S1 bracket follow-up; low G4, G9, G10. Known gap: figure-less "The budget doubled" over a table whose 2x pair sits on a different row label still exports.
 
 Remaining:
-1. Reviewer re-check: F-rows (own fresh variants), sealed `eval/probes/T-346/` raw and flat (main vs branch; expect T346-062 now blocks, T346-103 now exports, 0 INV block->export), harness.
-2. On PASS: merge onto main, full suite on the merged tree, then slice 2 (030 plan-as-delivered, 033 wrong FY column, 052 restatement, 068 '000 unit dropped); optional S2 polarity list.
+1. Reviewer re-check (fresh variants; sealed eval/probes/T-346 raw and flat; harness).
+2. On PASS: merge to main, full suite on the merged tree, then slice 2 (030, 033, 052, 068).
