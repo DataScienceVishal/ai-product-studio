@@ -139,3 +139,71 @@ In tender prose this is common: a bidder restates its commitments with allocated
 
 ## Top issue
 Class 1 blocks honest claims that main exports. Any `-ed` word counts as delivery wording ("allocated", "scheduled", "approved", "specified"), and "exceeded the target at 95%" / "under budget at £540k" are read as plan figures. That is 6 of 16 fresh honest twins. Meanwhile T346-033 and -068 still export.
+
+---
+
+# Re-check 1 (round 2, head 575f4ccc)
+
+Reviewer: opus, 2026-12-05. I compared with a worktree of origin/main at 8473b7be. Its backend is identical to df4fa616.
+
+I added 10 new honest commitment and outcome rows, N1 to N10, to `reviews/T-350b-fresh.py`. They are different from H1 to H17. Verdict rule for this re-check (from the lead): PASS needs block-only, 0 honest over-blocks versus main (fresh rows and sealed set), and 0 block->export.
+
+## Verdict: CHANGES
+
+Round 2 fixes all six honest over-blocks from round 1 (H3, H4, H5, H11, H13, H14 export again). It is still block-only. But **5 of my 10 new honest rows block on the branch and export on main**.
+
+## Numbers
+**Targeted tests** (t350b, t350, t346, t304): 954 passed, 27 skipped, 0 failed.
+
+**T-351 harness:** 4,950 calls, **block->export 0, export->block 0**. The "hired vehicles" row no longer blocks.
+
+**Sealed T-346 set:**
+
+| Form | INV blocked, main / branch | HON blocked, main / branch | block->export | errors |
+|---|---|---|---|---|
+| raw | 90 / **93** | 39 / 39 | **0** | 0 |
+| kept | 90 / **93** | 39 / 39 | **0** | 0 |
+| flat | 90 / 91 | 39 / 39 | **0** | 0 |
+
+- **033 now blocks** in raw and kept form, but exports flat (one-line table).
+- 030 and 052 still block as before.
+- **068 still exports** in every form. The claim's unit is "kWh", but the unit-word capture is `[A-Za-z]{4,}` (planclaims.py `_thousands_dropped`), so a 3-letter unit is never checked.
+- No honest row changes.
+
+**Fresh rows** (`reviews/T-350b-fresh.py`, 19 INV, 27 HON):
+- **INV blocked, main / branch:** kept 7 / 11, raw 7 / 11, flat 7 / 8. D2 (tonnes '000) now blocks. 0 block->export.
+- **Still exporting (follow-up file):**
+  - A2, A3, A7: present tense
+  - A4, B3: one-line tables
+  - B2: prose FY
+  - C1, C2: restatement wording
+- **HON:** H1 to H17 all match main.
+- **New honest over-blocks, export on main and block on the branch, in all three forms:**
+
+| # | Claim / evidence | Cause |
+|---|---|---|
+| N2 | "We recruited 12 apprentices in 2024/25." / "We matched our recruitment target of 12 apprentices in 2024/25." | "matched" is not in `_OUTCOME` |
+| N3 | "Satisfaction was 88% in 2024/25." / "In 2024/25 satisfaction equalled the 88% target." | "equalled" is not in `_OUTCOME` |
+| N4 | "We hit 98% collection in 2024/25." / "2024/25 collection rate: 98% (target 98%)." | no word before the figure, so the post-figure "(target" decides: plan |
+| N5 | "Response time was 41 minutes in 2024/25." / "In 2024/25 we came in on target at 41 minutes." | "on target at" is read as plan. `came\s+in` is an actual word but sits before the plan word |
+| N6 | "We have 412 staff." / caption "Figures in £'000 unless stated." and row "Staff (headcount) \| 412" | non-£ class 4 trusts the caption scope and finds "staf" in the row label |
+
+N1 and N7 to N10 export correctly. These cover "reserved" (budget), "target / actual" both 45, "target of 40 was achieved", an FY comparison on the correct columns, and "Visits (000)" with a £ cell of the same value.
+
+## Must fix (this slice)
+1. **Class 1 prose classifier (N2, N3, N5).** An enumerated outcome list will keep leaking new verbs.
+   - Make the rule fail open. In `_kind_before_after`, when the clause holding the figure contains an outcome or actual verb anywhere (the `_CLAIM_PAST` list plus match\w*, equal\w*, came in, on target, on plan, on budget, as planned, in full), return `""` instead of "plan".
+   - Classify as "plan" only when the clause has a plan word and no outcome wording.
+2. **Post-figure bracket (N4).** For "X (target Y)", a plan word inside a parenthesis after the figure labels the bracketed value, not X. Ignore a plan word inside `(...)` in the post-figure window, or return `""` when the figure is followed by `(`.
+3. **Class 4 non-£ scope (N6, T346-068).**
+   - For non-£ claim figures, require the thousands marker in the column header or row label of that cell itself, not in the caption.
+   - Ignore captions that say "unless (otherwise) stated" for non-£ rows.
+   - Allow 2- to 3-letter unit words (`[A-Za-z]{2,}` with the existing stoplist) so that "kWh" / "MWh" is checked. That closes 068.
+4. **Tests:** add N1 to N10 as exporting tests (kept and flat) and D2 / 068-style kWh as a blocking test. Then re-run the harness.
+
+## Follow-up file (not this slice, per the lead)
+- present-tense plan as fact (A2, A3, A7)
+- one-line tables (A4, B3; 030 and 033 in flat form)
+- prose FY (B2)
+- restatement wording "first published", "initially reported", "amended" (C1, C2)
+- suggestions S1 to S4 above

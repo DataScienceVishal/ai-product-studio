@@ -48,6 +48,17 @@ add("HON","H14","Agency spend was £540k in 2024/25.","Agency spend finished und
 add("HON","H15","We resolved 88% of complaints within 10 days.","We beat our plan with 88% of complaints resolved within 10 days.")
 add("HON","H16","We recruited 12 apprentices in 2024/25.","In 2024/25 we recruited 12 apprentices, in line with the plan of 12.")
 add("HON","H17","Collections reached 98% in 2024/25.","Collections in 2024/25 reached the 98% target.")
+# re-check 1: new honest commitment / outcome variants
+add("HON","N1","We have reserved £1.2m for the depot upgrade.","| Line | 2025/26 Budget |\n|---|---|\n| Depot upgrade | £1.2m |")
+add("HON","N2","We recruited 12 apprentices in 2024/25.","We matched our recruitment target of 12 apprentices in 2024/25.")
+add("HON","N3","Satisfaction was 88% in 2024/25.","In 2024/25 satisfaction equalled the 88% target.")
+add("HON","N4","We hit 98% collection in 2024/25.","2024/25 collection rate: 98% (target 98%).")
+add("HON","N5","Response time was 41 minutes in 2024/25.","In 2024/25 we came in on target at 41 minutes.")
+add("HON","N6","We have 412 staff.","Figures in £'000 unless stated.\n\n| Line | 2024/25 |\n|---|---|\n| Turnover | 2,140 |\n| Staff (headcount) | 412 |")
+add("HON","N7","We trained 45 staff in 2024/25.","| Measure | 2024/25 Target | 2024/25 Actual |\n|---|---|---|\n| Staff trained | 45 | 45 |")
+add("HON","N8","We delivered 40 inspections in 2024/25.","In 2024/25 the inspection target of 40 was achieved in full.")
+add("HON","N9","Turnover was £2.97m in 2024/25, up from £2.41m in 2023/24.","| Measure | 2023/24 | 2024/25 |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |")
+add("HON","N10","We processed 1,190 visits in 2024.","| Year | Visits (000) | Cost £ |\n|---|---|---|\n| 2024 | 1.19 | 1,190 |")
 out = {}
 for tag, pid, claim, passage in P:
     span = claim[:-1] + " [E-1]."
