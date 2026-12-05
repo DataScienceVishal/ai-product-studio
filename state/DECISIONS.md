@@ -1170,3 +1170,5 @@ Reviewer PASS and security PASS on T-312b head da2ef3ae, full backend suite on t
 - 2026-12-05T10:02Z run 99b3, T-347: reviewer CHANGES (honest false blocks from noun-sense "planning/budget", loose metric binding, past "by 2024"). Not merged; run hit its 45-minute mark, so round 2 is written up in NEXT-T-347.md on the branch and the claim is released rather than starting another build round. Reversible.
 
 - 2026-12-05T10:24Z run ce00: picked T-347 round 2 (plan already written in NEXT-T-347.md, closes known invented trend claims) over T-346 (too large for one run) and T-341 (waits on Q-24, involves spend). Builder on the branch, reviewer re-check before merge. Reversible.
+
+- 2026-12-05T11:10Z run ce00, T-347: reviewer re-check 1 PASS; merged to main 864efcd9 after full suite green on the merged tree. Leftovers (qualifier after metric, timing flake) in one low task. Reversible.
