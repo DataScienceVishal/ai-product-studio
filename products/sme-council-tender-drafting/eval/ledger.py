@@ -29,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "budget.json"
 DEFAULT_LEDGER = HERE / "ledger.jsonl"
+TEST_ANYWHERE_ENV = "STUDIO_LEDGER_TEST_ANYWHERE"   # test-only: "1" lets a live Ledger live outside eval/ (name is still enforced)
 DRY_MODEL = "fake"
 
 
@@ -206,8 +207,16 @@ class Ledger:
         # exempt. Tests that need a temporary live ledger put it in a temp DIRECTORY under the approval's own file name
         # (APPROVALS[qid]["ledger"]); the name is still enforced.
         want = APPROVALS.get(cfg.approved_by, {}).get("ledger")
-        if not dry_run and (want is None or self.path.name != want):
-            raise BudgetConfigError(f"a {cfg.approved_by} ledger must be a file named {want!r}, not {self.path.name!r}: refused")
+        if not dry_run:
+            if want is None:
+                raise BudgetConfigError(f"no ledger file is pinned for approval {cfg.approved_by!r} in ledger.APPROVALS: refused")
+            if self.path.name != want:
+                raise BudgetConfigError(f"a {cfg.approved_by} ledger must be a file named {want!r}, not {self.path.name!r}: refused")
+            # T-343 (review T-342 L1): the name alone let a copy in another directory start a fresh budget. A live ledger must be the
+            # committed file itself (resolved, so symlinks and ".." cannot dodge it). Tests set TEST_ANYWHERE_ENV to use temp dirs.
+            if os.environ.get(TEST_ANYWHERE_ENV) != "1" and self.path.resolve() != (HERE / want).resolve():
+                raise BudgetConfigError(f"a {cfg.approved_by} ledger must be the committed file {str(HERE / want)!r}, "
+                                        f"not {str(self.path)!r}: refused")
         self._lock = threading.Lock()
 
     def usd(self, input_tokens: int, output_tokens: int, model: str) -> float:

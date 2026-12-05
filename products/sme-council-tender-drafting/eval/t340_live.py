@@ -87,6 +87,8 @@ def estimates(cfg, items, specs, provider=None, out_tokens: int = PREFLIGHT_OUT_
 
 def remaining(ledger: Ledger) -> float:
     cfg = ledger.cfg
+    if cfg.group_of(PHASE) in cfg.closed_groups:     # T-343: a closed group refuses every hold, so nothing is left
+        return 0.0
     return min(cfg.group_caps[cfg.group_of(PHASE)] - ledger.spent(cfg.group_of(PHASE)), cfg.total_cap - ledger.spent())
 
 

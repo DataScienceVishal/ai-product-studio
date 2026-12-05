@@ -231,3 +231,9 @@ def owner(new_client, outbox):
     sign_up(client)
     verify_email(client, outbox)
     return client, client.get("/api/auth/me").json()
+
+
+@pytest.fixture(autouse=True)
+def _ledger_anywhere(monkeypatch):
+    """T-343: eval ledgers must be the committed file; tests use temp dirs, so they opt in (the refusal is tested with delenv)."""
+    monkeypatch.setenv("STUDIO_LEDGER_TEST_ANYWHERE", "1")

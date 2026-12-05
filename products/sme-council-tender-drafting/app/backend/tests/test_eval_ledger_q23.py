@@ -4,6 +4,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -122,8 +123,44 @@ def test_ledger_file_must_match_its_approval(tmp_path):
 
 def test_unknown_approval_has_no_ledger(tmp_path):
     c = dataclasses.replace(cfg23(tmp_path), approved_by="Q-99")
-    with pytest.raises(L.BudgetConfigError):
+    with pytest.raises(L.BudgetConfigError, match="no ledger file is pinned for approval 'Q-99'") as e:
         L.Ledger(tmp_path / "ledger_q23.jsonl", c)
+    assert "None" not in str(e.value)
+
+
+def test_copy_of_ledger_in_another_dir_is_refused_without_test_flag(tmp_path, monkeypatch):
+    """T-343 L1: right file name, wrong directory = a fresh budget; refused unless the test-only env is set."""
+    monkeypatch.delenv(L.TEST_ANYWHERE_ENV, raising=False)
+    c23, c19 = cfg23(tmp_path), L.load_budget_config()
+    for path, cfg in ((tmp_path / "ledger_q23.jsonl", c23), (tmp_path / "ledger.jsonl", c19),
+                      (T.LEDGER.parent / ".." / "eval" / "x" / "ledger_q23.jsonl", c23)):
+        with pytest.raises(L.BudgetConfigError, match="must be the committed file"):
+            L.Ledger(path, cfg)
+    link = tmp_path / "ledger_q23.jsonl"
+    link.symlink_to(T.LEDGER)                     # a symlink to the committed file resolves to it, so it is the same budget
+    assert L.Ledger(link, c23).path == link
+    assert L.Ledger(T.LEDGER.parent / ".." / T.LEDGER.parent.name / "ledger_q23.jsonl", c23)
+    assert L.Ledger(tmp_path / "elsewhere.jsonl", c23, dry_run=True).dry_run
+    monkeypatch.setenv(L.TEST_ANYWHERE_ENV, "1")
+    assert L.Ledger(tmp_path / "d" / "ledger_q23.jsonl", c23)
+
+
+def test_preflight_refuses_a_closed_group(tmp_path, capsys, monkeypatch):
+    """T-343 L2: remaining() is 0 for a closed group and the preflight command does not print OK to start."""
+    closed = L.Ledger(tmp_path / "t" / "ledger_q23.jsonl", cfg23(tmp_path))
+    assert closed.cfg.closed_groups and T.remaining(closed) == 0.0
+    assert T.remaining(led23(tmp_path)) == 0.5          # open group: unchanged
+    est = {"expected_usd": 0.01, "worst_usd": 0.02, "calls": 1}
+    with pytest.raises(L.BudgetExceeded):
+        T.check_preflight(closed, est)
+    monkeypatch.setattr(T, "open_ledger", lambda: closed)
+    monkeypatch.setattr(T, "load_items", lambda *_: [])
+    monkeypatch.setattr(T.M, "parse_specs", lambda _s: {})
+    monkeypatch.setattr(T, "estimates", lambda *a, **k: est)
+    monkeypatch.setattr(T, "results_dir", lambda *a: tmp_path)
+    rc = T.preflight_cmd(types.SimpleNamespace(specs="", items=None, out=None))
+    out = capsys.readouterr().out
+    assert rc == 7 and "REFUSED" in out and "OK to start" not in out
 
 
 def test_q19_still_requires_scored_preflight_worst(tmp_path):
