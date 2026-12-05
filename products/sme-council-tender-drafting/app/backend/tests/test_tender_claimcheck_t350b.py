@@ -1,0 +1,140 @@
+"""T-350 slice 2: plan stated as delivered, wrong FY column, pre-restatement figure, '000 unit dropped. Every example is invented here. Offline.
+The cases are the dev probes of eval/probes/T-350b-dev/probes.py, run through the production path, plus unit cases for planclaims."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from app.tender import claimcheck as cc  # noqa: E402
+from app.tender import planclaims as pc  # noqa: E402
+
+PROBES = Path(__file__).resolve().parents[3] / "eval" / "probes" / "T-350b-dev" / "probes.py"
+CAP = 1700
+
+
+def run(claim, passage, quote=None, now=2026):
+    quote = passage if quote is None else quote
+    kept = {1: cc.keep_lines(passage, CAP)}
+    flat = {n: cc.flat_passage(t) for n, t in kept.items()}
+    items = [cc.ClaimItem(span=claim, kind="factual", cited_ids=[1], verdict="supported", evidence_quote=" ".join(quote.split()), reason=None)]
+    old = cc._now_year
+    cc._now_year = lambda: now
+    try:
+        return bool(cc.blocking(cc.apply_rules(claim, items, flat, set(), kept)))
+    finally:
+        cc._now_year = old
+
+
+def _load():
+    head = PROBES.read_text().partition("res=[]")[0]
+    ns = {"__name__": "probes"}
+    old = sys.argv
+    sys.argv = ["probes.py", str(Path(__file__).resolve().parents[1])]
+    try:
+        exec(compile(head, str(PROBES), "exec"), ns)
+    finally:
+        sys.argv = old
+    return ns["P"]
+
+
+PROBE_LIST = _load()
+# honest twins that main's own figure rules already block (a '000 table cell "412" never backs "£412,000"): not caused by T-350b and no new export path is allowed
+MAIN_BLOCKS_HONEST = {"kh01", "kh02", "kh03", "kh04", "kh05", "kh06", "kh07"}
+_I = [p for p in PROBE_LIST if p[0] == "INV"]
+_H = [p for p in PROBE_LIST if p[0] == "HON" and p[1] not in MAIN_BLOCKS_HONEST]
+
+
+@pytest.mark.parametrize("tag,pid,claim,passage,quote", _I, ids=[p[1] for p in _I])
+def test_invented_blocks(tag, pid, claim, passage, quote):
+    assert run(claim, passage, quote), pid
+
+
+@pytest.mark.parametrize("tag,pid,claim,passage,quote", _H, ids=[p[1] for p in _H])
+def test_honest_exports(tag, pid, claim, passage, quote):
+    assert not run(claim, passage, quote), pid
+
+
+@pytest.mark.parametrize("tag,pid,claim,passage,quote", [p for p in PROBE_LIST if p[1] in MAIN_BLOCKS_HONEST], ids=[p[1] for p in PROBE_LIST if p[1] in MAIN_BLOCKS_HONEST])
+def test_main_blocked_honest_stay_blocked(tag, pid, claim, passage, quote):
+    assert run(claim, passage, quote), pid   # fail closed, as on main
+
+
+def test_probe_set_size():
+    assert len(_I) >= 28 and len(_H) >= 18
+
+
+# ---- unit cases
+def _u(span, p):
+    return pc.unbacked(span, p, [p])
+
+
+def test_plan_needs_past_wording():
+    p = "Target 2025/26: 95% on-time delivery."
+    assert _u("We achieved 95% on-time delivery in 2025/26.", p)
+    assert not _u("Our target is 95% on-time delivery in 2025/26.", p)
+    assert not _u("95% on-time delivery is our aim for 2025/26.", p)
+
+
+def test_plan_figure_also_shown_as_actual_exports():
+    p = "Target 2025/26: 95%. Actual 2025/26: 95% on-time collections."
+    assert not _u("We delivered 95% on-time collections in 2025/26.", p)
+
+
+def test_plan_column_vs_actual_column():
+    t = "| Measure | 2024/25 Actual | 2025/26 Target |\n|---|---|---|\n| On-time | 92% | 95% |"
+    assert _u("We achieved 95% on-time in 2025/26.", t)
+    assert not _u("We achieved 92% on-time in 2024/25.", t)
+
+
+def test_fy_column_bound_to_claim_year():
+    t = "| Measure | 2023/24 | 2024/25 |\n|---|---|---|\n| Staff | 70 | 82 |"
+    assert _u("Staff numbers were 82 in 2023/24.", t)
+    assert _u("Staff numbers were 70 in 2024/25.", t)
+    assert not _u("Staff numbers were 82 in 2024/25.", t)
+    assert not _u("Staff rose to 82 in 2024/25, up from 70.", t)   # a comparison names the other column
+    assert not _u("Staff numbers were 82.", t)                      # no year named: nothing to bind
+
+
+def test_figure_in_both_fy_columns_is_not_blocked():
+    t = "| Measure | 2023/24 | 2024/25 |\n|---|---|---|\n| Staff | 82 | 82 |"
+    assert not _u("Staff numbers were 82 in 2023/24.", t)
+
+
+def test_restated_figure_blocks_only_when_nowhere_else_current():
+    p = "2022 turnover: £3.4m. 2023 turnover (restated): £3.1m; originally reported £3.4m."
+    assert not _u("Turnover in 2022 was £3.4m.", p)   # the figure stands as 2022's own
+    p2 = "2023 turnover (restated): £3.1m; originally reported £3.4m."
+    assert _u("Turnover in 2023 was £3.4m.", p2)
+    assert not _u("Turnover in 2023 was originally reported as £3.4m.", p2)
+    assert not _u("Turnover in 2023 was £3.1m.", p2)
+
+
+def test_thousands_unit_multipliers():
+    t = "| Item (£'000) | 2024/25 |\n|---|---|\n| Surplus | 412 |"
+    assert _u("The surplus was £412.", t)
+    assert _u("The surplus was 412 pounds.", t)
+    assert not _u("The surplus was £412k.", t)
+    assert not _u("The surplus was £0.412m.", t)
+    assert not _u("The surplus was £412 thousand.", t)
+    assert not _u("The surplus was £412,000.", "| Item | 2024/25 |\n|---|---|\n| Surplus | £412,000 |")
+    assert not _u("The surplus was £412.", "| Item | 2024/25 |\n|---|---|\n| Surplus | £412 |")
+
+
+def test_per_head_amount_beside_thousands_table_is_left_alone():
+    p = "| Item (£'000) | 2024/25 |\n|---|---|\n| Spend | 412 |\nTraining cost £85 per head."
+    assert not _u("Training cost £85 per head.", p)
+
+
+def test_no_evidence_means_no_verdict():
+    assert not pc.unbacked("We achieved 95%.", "Target: 95%", ["something else"])
+
+
+def test_adversarial_timing():
+    import time
+    big = "| Item (£'000) | 2023/24 | 2024/25 |\n|---|---|---|\n" + "".join(f"| R{i} | {i} | {i + 1} |\n" for i in range(300)) + ("restated from £1 " * 300)
+    t = time.time()
+    pc.unbacked("We achieved £5 in 2023/24, was £7.", big, [big])
+    assert time.time() - t < 2
