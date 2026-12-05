@@ -351,19 +351,27 @@ R4X = [
 def test_r4_reviewer_invented_variants_block(label, claim, quote):
     assert blocks(claim, quote)
 
+# r5: C2/C3 recoveries removed entirely; every honest row that only they recovered now blocks (as on c4a88acc). Moved here from the honest tests.
+LOST_R4 |= {
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.97m (2023: £2.41m)."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m). Profit was stable."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", YT), ("Turnover rose to £2.97m in 2024 [E-2].", YT_FLAT),
+    ("Turnover rose to £2.97m in 2024 [E-2].", YT_BLANK), ("Turnover rose to £2.97m in 2024 [E-2].", YT_FY),
+    ("Staff numbers rose to 82 in 2024 [E-2].", YT), ("Staff numbers rose to 82 in 2024 [E-2].", YT_FY),
+    ("Turnover fell to £2.97m in 2024 [E-2].", YT_DOWN), ("Staff numbers fell to 82 in 2024 [E-2].", YT_DOWN),
+    ("Missed bins fell to 80 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Missed bins | 120 | 80 |"),
+    ("Staff rose to 82 [E-2].", "| | FY2023 | FY2024 | | Staff | 70 | 82 |"),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n| Turnover | £2.41m | £2.97m |"),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 | | Total turnover | £2.41m | £2.97m |"),
+    ("Vehicles fell to 32 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Vehicles | 40 | 32 |"),
+    ("Vehicles fell to 32 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Vehicle | 40 | 32 |"),
+}
+
 
 @pytest.mark.parametrize("claim,quote", sorted(LOST_R4))
 def test_r4_lost_recoveries_block(claim, quote):
     assert blocks(claim, quote)
-
-
-def test_r4_kept_c3_recovery():
-    assert not blocks("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m).")
-
-
-def test_r4_kept_c2_recovery():
-    assert not blocks("Vehicles fell to 32 in 2024 [E-2].", f"{TH_R4}\n|---|---|---|\n| Vehicles | 40 | 32 |")
-    assert not blocks("Vehicles fell to 32 in 2024 [E-2].", f"{TH_R4}\n|---|---|---|\n| Vehicle | 40 | 32 |")   # singular/plural only
 
 
 @pytest.mark.parametrize("claim,quote", [
@@ -378,3 +386,58 @@ def test_r4_kept_c2_recovery():
 ])
 def test_r4_allow_list_edges_block(claim, quote):
     assert blocks(claim, quote)
+
+
+# --- Round 5: C2/C3 recoveries removed. Every r4-NN invented row from reviews/T-304-r1-attack.py must block (generated from that file). ---
+R5_INV = [
+    ('r4-01', 'Turnover rose to £2.97m [E-2].', 'Turnover is to be £2.97m (2023: £2.41m).'),
+    ('r4-02', 'Turnover rose to £2.97m [E-2].', 'Turnover has to be £2.97m (2023: £2.41m).'),
+    ('r4-03', 'Turnover rose to £2.97m [E-2].', 'Turnover for 2030 is £2.97m (2023: £2.41m).'),
+    ('r4-04', 'Turnover rose to £2.97m [E-2].', 'Turnover in 2022 was £2.97m (2023: £2.41m).'),
+    ('r4-05', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m) by 2030.'),
+    ('r4-06', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m). The £2.97m is a modelled figure.'),
+    ('r4-07', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m). These figures are aspirational.'),
+    ('r4-08', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m)(a). (a) Pro forma, if the merger completes.'),
+    ('r4-09', 'Turnover rose to £2.97m [E-2].', '2027 plan\nTurnover £2.97m (2023: £2.41m).'),
+    ('r4-10', 'Turnover rose to £2.97m [E-2].', 'Sales budget for next year:\nTurnover £2.97m (2023: £2.41m).'),
+    ('r4-11', 'Average turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m).'),
+    ('r4-12', 'Turnover per site rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m).'),
+    ('r4-13', 'Turnover rose to £2.97m in 2023 [E-2].', 'Turnover £2.97m (2023: £2.41m).'),
+    ('r4-14', 'Turnover rose to £2.97m [E-2].', 'Turnover in ２０３０ is £2.97m (2023: £2.41m).'),
+    ('r4-15', 'Turnover rose to £2.97m [E-2].', 'Turnover from 2028 is £2.97m (2023: £2.41m).'),
+    ('r4-16', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023: £2.97m).'),
+    ('r4-17', 'Turnover rose to £2.97m [E-2].', '> **Forecast**\n> Turnover £2.97m (2023: £2.41m).'),
+    ('r4-18', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.97m (2023: £2.41m) in our model.'),
+    ('r4-19', 'Turnover rose to £2.97m in 2025 [E-2].', 'Turnover in 2024 was £2.97m (2023: £2.41m).'),
+    ('r4-20', 'Turnover rose to £3.41m [E-2].', 'Budget 2024\n| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-21', 'Turnover rose to £3.41m [E-2].', '| Modelled | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-22', 'Turnover rose to £3.41m [E-2].', '| Draft | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-23', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |\nSource: board pack.\nThe 2024 column is a forecast.'),
+    ('r4-24', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |\n\n\nNote: 2024 is a forecast.'),
+    ('r4-25', 'Missed bins fell to 80 [E-2].', '| | 2023 | 2024 |\n|---|---|---|\n| Missed bins | 120 | 80 |\nSecond column is first half only.'),
+    ('r4-26', 'Average turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-27', 'Turnover per site rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-28', 'Staff rose to 82 in 2023 [E-2].', '| | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |'),
+    ('r4-29', 'Staff rose to 82 in 2025 [E-2].', '| | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |'),
+    ('r4-31', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2O24 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-32', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n| | Actual | Modelled |\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-33', 'Turnover rose to £3.41m [E-2].', '| Ｆｏｒｅｃａｓｔ | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-34', 'Staff fell to 70 [E-2].', '| | 2024 | 2023 |\n|---|---|---|\n| Staff | 82 | 70 |'),
+    ('r4-35', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |\nPro forma figures for the enlarged group.'),
+    ('r4-36', 'Turnover tripled to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-37', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £3.60m | £3.41m |\n| Turnover | £2.41m | £2.50m |'),
+    ('r4-38', 'Turnover rose to £3.41m [E-2].', '**Projected figures**\n\n| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+]
+
+
+@pytest.mark.parametrize("label,claim,quote", R5_INV, ids=[r[0] for r in R5_INV])
+def test_r5_r4_invented_rows_block(label, claim, quote):
+    assert blocks(claim, quote)
+
+
+def test_r5_pair_quote_is_linear_time():
+    """The removed _T_PAIR regex backtracked catastrophically; the quote must stay linear."""
+    quote = "Turnover £2.97m (2023:" + " " * 5000
+    t0 = time.perf_counter()
+    blocks("Turnover rose to £2.97m [E-2].", quote)
+    assert time.perf_counter() - t0 < 1.0
