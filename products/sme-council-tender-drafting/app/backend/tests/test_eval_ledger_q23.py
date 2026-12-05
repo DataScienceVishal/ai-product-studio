@@ -25,10 +25,19 @@ def cfg23(tmp_path):
     return L.load_budget_config(T.CONFIG, qfile(tmp_path, Q_B))
 
 
+def open_cfg23(tmp_path):
+    """The committed Q-23 config with its one group re-opened, to exercise the hold arithmetic (the real group is closed)."""
+    return dataclasses.replace(cfg23(tmp_path), closed_groups=frozenset())
+
+
+def led23(tmp_path, cfg=None):
+    return L.Ledger(tmp_path / "t" / "ledger_q23.jsonl", cfg or open_cfg23(tmp_path))
+
+
 def test_committed_q23_config_loads_and_is_capped_at_50_cents(tmp_path):
     c = cfg23(tmp_path)
     assert (c.approved_by, c.model, c.total_cap, c.headroom) == ("Q-23", "gpt-5-mini", 0.5, 0)
-    assert c.group_caps == {"sealed_t340": 0.5} and c.group_of("T10") == "sealed_t340" and not c.closed_groups
+    assert c.group_caps == {"sealed_t340": 0.5} and c.group_of("T10") == "sealed_t340" and c.closed_groups == frozenset({"sealed_t340"})
     assert (c.price_in, c.price_out) == (0.25, 2.0)
 
 
@@ -63,7 +72,7 @@ def test_edited_q23_config_cannot_raise_the_cap_or_add_groups(tmp_path):
 
 def test_q23_hold_refuses_over_cap_and_files_are_separate(tmp_path):
     c = cfg23(tmp_path)
-    led = L.Ledger(tmp_path / "l.jsonl", c)
+    led = led23(tmp_path, dataclasses.replace(c, closed_groups=frozenset()))
     assert T.LEDGER != L.DEFAULT_LEDGER and T.LEDGER.name == "ledger_q23.jsonl"
     b = L.LedgerBudget(led, "T10", "claimcheck", 6000, label="x")
     b.hold(1000)                                       # ~ $0.002, fine
@@ -80,8 +89,54 @@ def test_q23_hold_refuses_over_cap_and_files_are_separate(tmp_path):
         c.group_of("T9")                               # a Q-19 phase is not in the Q-23 config
 
 
+def test_sealed_t340_is_closed_after_the_one_approved_run(tmp_path):
+    c = cfg23(tmp_path)
+    assert "sealed_t340" in L.APPROVALS["Q-23"]["closed"] and "sealed_t340" in c.closed_groups
+    assert json.loads(T.CONFIG.read_text())["groups"]["sealed_t340"]["closed"] is True
+    led = L.Ledger(tmp_path / "t" / "ledger_q23.jsonl", c)
+    with pytest.raises(L.BudgetExceeded, match="closed"):
+        L.LedgerBudget(led, "T10", "claimcheck", 6000, label="x").hold(1000)
+    assert not led.path.exists()                       # refused before anything was written
+    with pytest.raises(L.BudgetConfigError):           # an edited config cannot re-open it either
+        L.load_budget_config(edited(tmp_path, groups={"sealed_t340": {"cap_usd": 0.5, "phases": ["T10"], "closed": False}}),
+                             qfile(tmp_path, Q_B))
+
+
+def test_ledger_file_must_match_its_approval(tmp_path):
+    c23, c19 = cfg23(tmp_path), L.load_budget_config()
+    assert (L.APPROVALS["Q-19"]["ledger"], L.APPROVALS["Q-23"]["ledger"]) == ("ledger.jsonl", "ledger_q23.jsonl")
+    assert L.DEFAULT_LEDGER.name == "ledger.jsonl" and T.LEDGER.name == "ledger_q23.jsonl"
+    for path, cfg in ((L.DEFAULT_LEDGER, c23),                       # Q-23 config on the Q-19 ledger
+                      (T.LEDGER, c19),                               # Q-19 config on the Q-23 ledger
+                      (tmp_path / "fresh.jsonl", c23),               # Q-23 config on a fresh path: would be a new budget
+                      (tmp_path / "fresh.jsonl", c19)):
+        with pytest.raises(L.BudgetConfigError, match="ledger must be a file named"):
+            L.Ledger(path, cfg, dry_run=False)
+    assert not (tmp_path / "fresh.jsonl").exists()
+    # happy paths: the committed pairs, and temporary ledgers that keep the approval's own file name
+    assert L.Ledger(T.LEDGER, c23).path == T.LEDGER and L.Ledger(L.DEFAULT_LEDGER, c19).path == L.DEFAULT_LEDGER
+    assert L.Ledger(tmp_path / "a" / "ledger_q23.jsonl", c23) and L.Ledger(tmp_path / "b" / "ledger.jsonl", c19)
+    # dry ledgers write nothing and are exempt
+    assert L.Ledger(tmp_path / "x.jsonl", c23, dry_run=True).dry_run
+
+
+def test_unknown_approval_has_no_ledger(tmp_path):
+    c = dataclasses.replace(cfg23(tmp_path), approved_by="Q-99")
+    with pytest.raises(L.BudgetConfigError):
+        L.Ledger(tmp_path / "ledger_q23.jsonl", c)
+
+
+def test_q19_still_requires_scored_preflight_worst(tmp_path):
+    raw = json.loads(L.DEFAULT_CONFIG.read_text())
+    del raw["scored_preflight_worst_usd"]
+    p = tmp_path / "b19.json"
+    p.write_text(json.dumps(raw))
+    with pytest.raises(KeyError):
+        L.load_budget_config(p, qfile(tmp_path, "## Q-19 (status: answered A x)\n"))
+
+
 def test_q23_settle_frees_the_hold_and_counts_tokens(tmp_path):
-    led = L.Ledger(tmp_path / "l.jsonl", cfg23(tmp_path))
+    led = led23(tmp_path)
     b = L.LedgerBudget(led, "T10", "claimcheck", 6000, label="x")
     h = b.hold(8000)
     held = led.spent()
@@ -91,7 +146,7 @@ def test_q23_settle_frees_the_hold_and_counts_tokens(tmp_path):
 
 
 def test_preflight_refuses_over_cap_and_accept_flag_still_needs_expected_under_cap(tmp_path):
-    led = L.Ledger(tmp_path / "l.jsonl", cfg23(tmp_path))
+    led = led23(tmp_path)
     with pytest.raises(L.BudgetExceeded):
         T.check_preflight(led, {"calls": 1, "expected_usd": 0.2, "worst_usd": 0.9})
     T.check_preflight(led, {"calls": 1, "expected_usd": 0.2, "worst_usd": 0.9}, accept_worst_case=True)

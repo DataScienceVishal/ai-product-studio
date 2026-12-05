@@ -107,7 +107,7 @@ def test_old_spec_v2_keeps_the_t233_settings_and_phase_config_switches_it():
 
 def test_a_t7_call_is_refused_at_the_tuning_v35_cap(tmp_path):
     import dataclasses
-    led = L.Ledger(tmp_path / "l.jsonl", dataclasses.replace(L.load_budget_config(), closed_groups=frozenset()), dry_run=False)
+    led = L.Ledger(tmp_path / "ledger.jsonl", dataclasses.replace(L.load_budget_config(), closed_groups=frozenset()), dry_run=False)
     led.append({"kind": "settle", "hold_id": "h1", "phase": "T7", "task": "draft", "label": "x", "model": led.cfg.model,
                 "input_tokens": 0, "output_tokens": 185_000, "usd": 0.0, "failed": False})   # 185k x $2/M = $0.37 of the $0.38 group cap
     with pytest.raises(L.BudgetExceeded, match="tuning_v35 sub-cap"):
@@ -119,7 +119,7 @@ def test_t7_task_cap_counts_all_t7_spend_from_one_shared_baseline(tmp_path, monk
     T3.configure("v3.5")
     monkeypatch.setattr(T2, "OUT", tmp_path)               # never touch the real start.json
     import dataclasses
-    led = T2.TaskCapLedger(tmp_path / "l.jsonl", dataclasses.replace(L.load_budget_config(), closed_groups=frozenset()), dry_run=False)
+    led = T2.TaskCapLedger(tmp_path / "ledger.jsonl", dataclasses.replace(L.load_budget_config(), closed_groups=frozenset()), dry_run=False)
     led.append({"kind": "settle", "hold_id": "h0", "phase": "T6", "task": "draft", "label": "x", "model": led.cfg.model,
                 "input_tokens": 0, "output_tokens": 50_000, "usd": 0.0, "failed": False})   # earlier spend, not T7
     base = T2._baseline(led)
