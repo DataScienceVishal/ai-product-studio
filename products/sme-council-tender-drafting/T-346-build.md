@@ -49,3 +49,10 @@ So 0 INV/EDGE rows go block to export in either form. Honest rows still blocked 
 - The pool is the passages cited in the claim's own sentence (apply_rules `cited`), not every `cited_ids` entry of the model item; a test that wants two passages must put two marks in the claim.
 - `quote` containment in Y's passage uses whitespace-collapsed substring; a quote that is a fragment of the table row still passes, one that spans passages does not.
 - Claim parse is strict: the trend clause must be the first clause of the span; extra figures anywhere else in the span stop recovery (N1).
+
+## Full suite
+`python -m pytest -n 4 -rA` in `app/backend` (Postgres 16 local, venv in the session scratchpad) on the code head (only this note was added after): **10494 passed, 25 skipped, 50 xfailed (existing recorded xfails), 0 failed, 0 error** (554 s).
+The T-304 file alone: 258 passed, 23 skipped; the new T-346 file: 339 passed.
+
+## Left for the reviewer / next steps
+Sealed set `eval/probes/T-346/` raw and flattened vs main (reviewer runs it); reviewer code review; merge only after PASS. Slices B and C are untouched; T-351 (newlines in `live_passages`) is the route to multi-row tables in production.
