@@ -38,6 +38,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from . import cite as _cite
+from . import trendparse
 from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _ETC_END, _ETC_TITLE, _GAP  # noqa: F401
 from .llm import TaskSpec
 from .extract import norm
@@ -1028,7 +1029,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
-    if _trend_unbacked(span, quote, scope_of):
+    if _trend_unbacked(span, quote, scope_of, pool):
         return False   # T-304: a trend word on a figure needs two figures of two periods (or the quote's own wording)
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
@@ -3430,8 +3431,15 @@ def _t_quote_future(src: str, nm: int, ws: int, sft: str, metric: list[str]) -> 
     return _t_future(sent, [sft], metric)
 
 
-def _trend_unbacked(span: str, quote: str, scope) -> bool:
-    """True (block) when the claim has a trend word bound to a figure and neither two figures of the quote scope nor the quote's own wording back it."""
+def _t346_prep(t: str) -> str | None:
+    """T-346 M0: the text as `_trend_unbacked` reads it (`_norm_odd`), or None when `_fold_text` would change it (the offsets then would not index it)."""
+    r = _norm_odd(t)
+    return r if _fold_text(r) == r else None
+
+
+def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None) -> bool:
+    """True (block) when the claim has a trend word bound to a figure and neither two figures of the quote scope nor the quote's own wording back it.
+    T-346 slice A: a year-column table that parses completely (trendparse) is a further backing; it can only turn a block into an export."""
     fs = _fold_text(_norm_odd(strip_marks(span)))
     cl = _trend_bound(fs)
     if not cl:
@@ -3439,6 +3447,7 @@ def _trend_unbacked(span: str, quote: str, scope) -> bool:
     src = _fold_text(_norm_odd(strip_marks(quote + " \n " + scope())))
     sb = _trend_bound(src)
     qc = _quote_cells(src)
+    tcache: dict = {}
     for d, k, nm, yft, wst in cl:
         # the quote itself says the same thing of the same figure ("rose to £2.97m", "doubled to 82")
         mw = [w for w in _t_words(re.split(r"[.!?;]\s", fs[:wst])[-1], _T_METRIC_SKIP)]
@@ -3446,7 +3455,8 @@ def _trend_unbacked(span: str, quote: str, scope) -> bool:
             continue
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
-        if not _t_pair_backs(d, k, yft, qc, mw or None):
+        if not _t_pair_backs(d, k, yft, qc, mw or None) and not trendparse.backs(
+                strip_marks(span), pool, quote, d, k, yft, nm, wst, _now_year(), tcache, _t346_prep):
             return True
     return False
 
