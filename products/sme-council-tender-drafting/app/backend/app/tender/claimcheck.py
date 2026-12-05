@@ -2975,7 +2975,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
             cft = _fig_text(pre, ys[-1])
         else:
             after = _strip_years(sp[end:])
-            am = re.match(r"\s*(?:(?:in|during|for)\s*)?(?:fy\s?)?\s*to\s+(?=£?\d)", after)   # "from X in 2025 to Y": the dating phrase may sit before "to"
+            am = re.match(r"\s*(?:(?:in|during|for)\s+)?(?:fy\s?)?to\s+(?=£?\d)", after)   # "from X in 2025 to Y": the dating phrase may sit before "to"
             if am:
                 n2 = _NUM.match(after, am.end())
                 if n2:
@@ -2991,7 +2991,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
         xyear = _prior_year_start(xk) if xk else None   # the year the claim itself gives X ("up from £3.41m in 2025")
         ck = {k for k in _year_keys(sp, loose=True) if k not in xk}
         cyear = _prior_year_start(ck) if ck else None   # the claim's own (current) year, when it names exactly one
-        if dated and not _adjacent_rows(ft, cft, qcells, True, xyear, cyear):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
+        if dated and not _adjacent_rows(ft, cft, qcells, True, xyear, cyear, len(xk) > 1):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
             return True
     return False
 
@@ -3041,7 +3041,7 @@ def _unit_year_dates(u: str, ft: str) -> bool:
     return any(_YEAR_AFTER.match(u[m.end():m.end() + 24]) for m in re.finditer(re.escape(ft), u))
 
 
-def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False, xyear: int | None = None, cyear: int | None = None) -> bool:
+def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False, xyear: int | None = None, cyear: int | None = None, xmulti: bool = False) -> bool:
     """X and Y sit in the quote as: one sentence of at most one year holding both (the quote states the pair itself), or X in the row of year
     k-1 and Y in the row of year k, in the same column. A table row holding both (a band cell in the current row), a unit of several years,
     or rows without a year give no support."""
@@ -3060,6 +3060,9 @@ def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False, xyear: int | Non
                         continue
                     return True
             elif xy is not None and yy is not None and xy >= 0 and yy >= 0 and yy - xy == 1 and xc == yc:
+                # T-333 round 3: the rows' years must be the years the claim gives X and itself; a range or list of years for X gives no support
+                if dated and (xmulti or (xyear is not None and xy != xyear) or (cyear is not None and yy != cyear)):
+                    continue
                 return True
     return False
 

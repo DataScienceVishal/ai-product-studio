@@ -138,3 +138,40 @@ def test_round2_one_year_unit_dating_x_blocks(claim, quote):
 ])
 def test_round2_honest_neighbours_export(claim, quote):
     assert not blocks(claim, quote, quote)
+
+
+_PROSE = "In 2024 turnover was £3.41m. In 2025 turnover was £3.82m."
+_NL = "2024 turnover £3.41m\n2025 turnover £3.82m"
+
+
+@pytest.mark.parametrize("tail", ["in 2025", "during 2025", "in FY2025", "in 2025 and 2024", "in 2024 to 2025"])
+@pytest.mark.parametrize("quote", [_PROSE, _NL])
+def test_round3_cross_row_wrong_x_year_blocks(tail, quote):
+    assert blocks(f"Turnover was £3.82m, up from £3.41m {tail} [E-2].", quote, quote)
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover was £3.82m, up from £3.41m in 2025 [E-2].", "Founded 2024, turnover £3.41m. Since 2025, turnover £3.82m."),
+    ("Turnover was £3.82m, up from £3.41m in 2020 [E-2].", "Ref 2019: turnover £3.41m. Ref 2020: turnover £3.82m."),
+    ("In 2026 turnover was £3.82m, up from £3.41m the year before [E-2].", _PROSE),   # claim year is not the Y row's year
+    ("Turnover rose from £3.41m in 2025 to £3.82m in 2026 [E-2].", _PROSE),
+])
+def test_round3_more_wrong_year_blocks(claim, quote):
+    assert blocks(claim, quote, quote)
+
+
+@pytest.mark.parametrize("claim", [
+    "Turnover was £3.82m, up from £3.41m in 2024 [E-2].",
+    "In 2025 turnover was £3.82m, up from £3.41m in 2024 [E-2].",
+    "Turnover rose from £3.41m in 2024 to £3.82m in 2025 [E-2].",
+    "In 2025 turnover was £3.82m, up from £3.41m the year before [E-2].",
+])
+def test_round3_honest_cross_row_exports(claim):
+    assert not blocks(claim, _PROSE, _PROSE)
+
+
+def test_round3_long_whitespace_after_x_is_linear():
+    claim = "Turnover was up from £3.41m" + " " * 30000 + "and £3.82m [E-2]."
+    t0 = time.perf_counter()
+    cc._prior_cmp_conflict(claim, _PROSE)
+    assert time.perf_counter() - t0 < 0.5
