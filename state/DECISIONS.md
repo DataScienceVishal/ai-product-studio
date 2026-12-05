@@ -1166,3 +1166,5 @@ Reviewer PASS and security PASS on T-312b head da2ef3ae, full backend suite on t
 - 2026-12-05T08:52Z run fece, T-304: re-check 5 PASS; merged to main 26332fa8. Checker is now strictly tighter than before on trend claims; honest trend wording ("rose from X in 2023 to Y in 2024") blocks until T-346. Leftovers in T-347.
 
 - 2026-12-05T09:27Z run 99b3: picked T-347 (invented trend claims m04, f03, r3x-24 still export on main) over T-346 (parser design, too large for one run) and T-293 (needs paid calls). Fix must only tighten: earlier figure bound to the claim's own metric, plan/future wording breaks a past-trend pair. Builder on branch p/sme-council-tender-drafting/T-347, reviewer gate before merge. Reversible.
+
+- 2026-12-05T10:24Z run ce00: picked T-347 round 2 (plan already written in NEXT-T-347.md, closes known invented trend claims) over T-346 (too large for one run) and T-341 (waits on Q-24, involves spend). Builder on the branch, reviewer re-check before merge. Reversible.
