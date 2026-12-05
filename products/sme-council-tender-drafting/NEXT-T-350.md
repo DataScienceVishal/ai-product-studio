@@ -7,3 +7,6 @@ NOT DONE: full backend suite on this head (lead runs it). Should-fix G6 (library
 Remaining:
 1. Reviewer re-check (fresh variants; sealed eval/probes/T-346 raw and flat; harness).
 2. On PASS: merge to main, full suite on the merged tree, then slice 2 (030, 033, 052, 068).
+
+## Round 4 (r4)
+Done: the three Re-check 3 must-fix items (since/years-to anchors, at_least without cap, bounded figure regex + timing test). t350+t346+t304: 876 passed, 27 skipped. Left: reviewer re-check; G8 combining marks and G9 flat multi-row tables remain should-fix; full suite still to run by the reviewer/lead.

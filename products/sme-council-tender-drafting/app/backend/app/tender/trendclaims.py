@@ -20,7 +20,7 @@ CAP = 6000          # characters of any one passage or span read
 TOL = Decimal("0.02")   # relative tolerance on a claimed ratio: doubled = [1.96, 2.04]
 _WORDN = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
 
-_FIG = r"£?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:bn|m|k)?%?"
+_FIG = r"(?<![\d,.])£?(?:\d{1,3}(?:,\d{3}){1,5}|\d{1,15})(?:\.\d{1,10})?(?:bn|m|k)?%?"
 _FIGRE = re.compile(_FIG)
 _YEAR = re.compile(r"(?<![\d.,£])(?:19|20)\d\d(?![\d%]|\.\d)")
 _MUL_PATTERNS = [   # (regex, direction, ratio)
@@ -89,11 +89,13 @@ def _figs(text: str) -> list[tuple[Decimal, str, int, int]]:
 
 
 def _ratio_ok(small: Decimal, big: Decimal, k: Decimal, at_least: bool = False) -> bool:
-    """big/small within TOL of k; "more than doubled" (at_least) needs ratio >= k itself, not k - 2%."""
+    """big/small within TOL of k; "more than doubled" (at_least) needs ratio >= k itself (no cap)."""
     if small <= 0:
         return False
     r = big / small
-    return abs(r - k) <= TOL * k and (r >= k or not at_least)
+    if at_least:
+        return r >= k   # "more than doubled": any ratio of at least k, no upper cap
+    return abs(r - k) <= TOL * k
 
 
 _ATLEAST = re.compile(r"(?i)\b(?:more\s+than|over|at\s+least|upwards?\s+of|exceeded)\s+(?:(?:re)?(?:doubl|tripl|trebl|quadrupl|quintupl)(?:ed|ing)|halv(?:ed|ing)|twice|double|half|(?:[a-z]+[\s-]?fold)|(?:[a-z]+|\d+(?:\.\d+)?)\s+times)\b")
@@ -247,10 +249,29 @@ def multipliers(span: str) -> list[tuple[str, Decimal]]:
     return list(dict.fromkeys(out))[:6]
 
 
+_SINCE = re.compile(r"(?i)\b(?:since|compared\s+(?:with|to)|versus|vs\.?|on|from)\s+(?:the\s+)?(?:(?:financial\s+|calendar\s+)?year\s+)?(?:FY\s?)?((?:19|20)\d\d)(?![\d,.]\d)")
+_YEARSTO = re.compile(r"(?i)\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)[\s-]+years?\s+(?:to|ending|up\s+to)\s+(?:the\s+end\s+of\s+)?(?:FY\s?)?((?:19|20)\d\d)(?![\d,.]\d)")
+
+
+def _anchor(span: str):
+    """How a single year in a multiplier claim anchors the pair: ("since", Y) = (Y, latest shown); ("span", lo, hi) = "N years to Y"; None = (Y-1, Y)."""
+    s = span[:CAP]
+    m = _YEARSTO.search(s)
+    if m:
+        n = m.group(1).casefold()
+        n = int(n) if n.isdigit() else _WORDN[n]
+        return ("span", int(m.group(2)) - n, int(m.group(2)))
+    m = _SINCE.search(s)
+    if m:
+        return ("since", int(m.group(1)))
+    return None
+
+
 def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
     qt = _toks(quote)
     yrs = sorted({int(y) for y in _YEAR.findall(span)})
     atl = bool(_ATLEAST.search(span))
+    anc = _anchor(span)
     spanfigs = {(v, u) for v, u, _, _ in _figs(span)}
     # pairs: (small-side figure, large-side figure, period of each or None) from one table row or one prose sentence
     for p in ev:
@@ -263,21 +284,22 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
                 if not set(_toks(_label + " " + " ".join(raw)).split()) <= set(qt.split()):
                     continue   # the row must be in the quote
                 pts = [(vals[i], t.years[i]) for i in range(len(vals)) if vals[i] is not None]
-                if _pair_ok(pts, [_val(x)[1] if _val(x) else "n" for x in raw if _FIGRE.fullmatch(x)], d, k, spanfigs, raw, yrs, atl):
+                if _pair_ok(pts, [_val(x)[1] if _val(x) else "n" for x in raw if _FIGRE.fullmatch(x)], d, k, spanfigs, raw, yrs, atl, anc):
                     return True
         for s in _prose_units(p):
             fg = _figs(s)
             dp = _dated_prose(s)
             pts = [(v, y) for v, u, y in dp] if len(dp) >= 2 else [(v, None) for v, u, _, _ in fg]
             units = [u for _, u, _ in dp] if len(dp) >= 2 else [u for _, u, _, _ in fg]
-            if _pair_ok(pts, units, d, k, spanfigs, None, yrs, atl):
+            if _pair_ok(pts, units, d, k, spanfigs, None, yrs, atl, anc):
                 return True
     return False
 
 
-def _pair_ok(pts, units, d, k, spanfigs, raw, yrs=(), atl=False) -> bool:
+def _pair_ok(pts, units, d, k, spanfigs, raw, yrs=(), atl=False, anc=None) -> bool:
     if len(pts) > 40:
         return False
+    latest = max((y for _, y in pts if y is not None), default=None)
     for i, (a, ya) in enumerate(pts):
         for j, (b, yb) in enumerate(pts):
             if i == j:
@@ -292,7 +314,15 @@ def _pair_ok(pts, units, d, k, spanfigs, raw, yrs=(), atl=False) -> bool:
                 continue   # dated: the earlier figure comes first
             if ya is not None and yb is not None and yrs:
                 # the pair must be the years the claim names: two years -> (lo, hi); one year Y -> (Y-1, Y)
-                if (ya, yb) != ((yrs[0], yrs[-1]) if len(yrs) >= 2 else (yrs[0] - 1, yrs[0])):
+                if len(yrs) >= 2:
+                    want = (yrs[0], yrs[-1])
+                elif anc and anc[0] == "since":
+                    want = (anc[1], latest)
+                elif anc and anc[0] == "span":
+                    want = (anc[1], anc[2])
+                else:
+                    want = (yrs[0] - 1, yrs[0])
+                if (ya, yb) != want:
                     continue
             if spanfigs:
                 if not any(v in (a, b) for v, _ in spanfigs):

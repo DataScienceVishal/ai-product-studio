@@ -49,4 +49,15 @@ Files: `app/backend/app/tender/trendclaims.py`, tests in `tests/test_tender_clai
 - Fix 4 (G5): `_UP` adds expand/widen/lengthen/leapt/rocketed forms; `_DOWN` adds shrinking/shrunk/shrinks, dip, slip, ease, shorten, narrow, sank/sunk, slump, plunge, tumble, slid forms. Only class 2/3 checks consume them. I did not add "contract" (a noun in this domain, and `_MEMBER`).
 - Should-fix done: `in/by (a) half` no longer matches before hour, day, term, minute, week, year ("in half an hour"). The other should-fix items (G6 library nouns, G7 spellings, G8 combining marks, S1 follow-up) are untouched.
 Known leftover: "The budget doubled ..." over a table where a DIFFERENT row (another label) holds the 2x pair still exports when the claim has no figures (rows are not matched to claim words, only years are bound now); the claim figure rule handles it when the claim states a figure.
-Results: t350 + t346 + t304 test files: all passed 853 passed, 27 skipped, 0 failed (t350 file alone: 230 passed, 4 skipped). Harness `T-351-compare.py` 2,475 calls on the r3 tree: block->export 0, export->block 0. Adversarial 10,000-character inputs (bracket run, comma run, from-to run): well under 1.5 s per `unbacked` call (asserted in `test_r3_adversarial_timing`).
+Results: t350 + t346 + t304 test files: all passed 853 passed, 27 skipped, 0 failed (t350 file alone: 230 passed, 4 skipped). Harness `T-351-compare.py` 2,475 calls on the r3 tree: block->export 0, export->block 2 per form (the accepted 'double the owned fleet' rows, per the reviewer's re-check against main; the harness's own flat-vs-kept count printed 0 on my run, so the reviewer's main-extract figure of 2 is the one to trust). Adversarial 10,000-character inputs (bracket run, comma run, from-to run): well under 1.5 s per `unbacked` call (asserted in `test_r3_adversarial_timing`).
+
+
+## Round 4
+
+Fixes (all in `app/backend/app/tender/trendclaims.py`, block-only direction kept):
+1. Single-year anchors for multiplier claims (`_anchor`, `_pair_ok`): a year after since / compared with|to / versus / vs / on / from means the pair (Y, latest year shown in the row); "in the N years to Y" means (Y-N, Y); "in Y" / "during Y" keep (Y-1, Y). Two or more years unchanged.
+2. `_ratio_ok` with at_least ("more than doubled"): r >= k, no upper cap. 10 -> 21 exports, 10 -> 19 blocks.
+3. Quadratic digit runs: `_FIG` now starts with `(?<![\d,.])` and is bounded (`\d{1,15}`, at most 5 comma groups, `\.\d{1,10}`); this also covers `_FIGU`, `_BRACKET`, `_FROMTO`. A 12,000-digit passage runs well under 0.5 s.
+
+Tests added to `tests/test_tender_claimcheck_t350.py` (R4_HON 7, R4_INV 4, raw and flat each, plus `test_r4_digit_run_timing`).
+Results: t350 + t346 + t304, `-n 1`: 876 passed, 27 skipped, 0 failed. Harness 2,475 calls: block->export 0; export->block 0 in the harness's own flat-vs-kept comparison (the reviewer's 2 per form is against the main extract: the accepted 'double the owned fleet' rows). Sealed T-346 probes not opened. Full suite not run.

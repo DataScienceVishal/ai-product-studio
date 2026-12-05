@@ -342,3 +342,57 @@ def test_r3_adversarial_timing():
         t0 = time.perf_counter()
         tc.unbacked("Revenue fell from £4.8m to £4.2m and doubled every year", txt, [txt])
         assert time.perf_counter() - t0 < 1.5
+
+
+# ---- round 4: single-year anchors, at_least without a cap, digit-run timing ----
+_T4 = "| Metric | 2021 | 2022 | 2023 | 2024 |\n|---|---|---|---|---|\n| Crew | 6 | 8 | 12 | 12 |"
+_B4 = "| Metric | 2021 | 2022 | 2023 | 2024 |\n|---|---|---|---|---|\n| Budget | £1.0m | £1.4m | £1.8m | £2.0m |"
+_M4 = "| Metric | 2022 | 2023 |\n|---|---|---|\n| Crew | 10 | 21 |"
+R4_HON = [
+    ("a1", "Crew numbers have doubled since 2021.", _T4),
+    ("a2", "Crew numbers doubled in the three years to 2024.", "| Metric | 2021 | 2022 | 2023 | 2024 |\n|---|---|---|---|---|\n| Crew | 6 | 8 | 10 | 12 |"),
+    ("a3", "The budget has doubled compared with 2021.", _B4),
+    ("a4", "The budget has doubled versus 2021.", _B4),
+    ("a5", "Crew numbers doubled in 2023.", "| Metric | 2022 | 2023 |\n|---|---|---|\n| Crew | 6 | 12 |"),
+    ("m1", "Crew numbers more than doubled between 2022 and 2023.", _M4),
+    ("m2", "Crew numbers more than doubled between 2022 and 2023.", "| Metric | 2022 | 2023 |\n|---|---|---|\n| Crew | 10 | 35 |"),
+]
+R4_INV = [
+    ("a1", "Crew numbers have doubled since 2022.", _T4),
+    ("a2", "Crew numbers doubled in the three years to 2024.", _T4.replace("| 6 |", "| 7 |")),
+    ("a3", "The budget has doubled compared with 2022.", _B4),
+    ("m1", "Crew numbers more than doubled between 2022 and 2023.", "| Metric | 2022 | 2023 |\n|---|---|---|\n| Crew | 10 | 19 |"),
+]
+
+
+@pytest.mark.parametrize("pid,claim,passage", R4_HON, ids=[x[0] for x in R4_HON])
+def test_r4_honest_raw(pid, claim, passage):
+    assert not run(claim + " [E-1].", passage, passage), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", R4_HON, ids=[x[0] for x in R4_HON])
+def test_r4_honest_flat(pid, claim, passage):
+    assert not run(_flat(claim) + " [E-1].", _flat(passage), _flat(passage)), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", R4_INV, ids=[x[0] for x in R4_INV])
+def test_r4_invented_raw(pid, claim, passage):
+    assert run(claim + " [E-1].", passage, passage), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", R4_INV, ids=[x[0] for x in R4_INV])
+def test_r4_invented_flat(pid, claim, passage):
+    assert run(_flat(claim) + " [E-1].", _flat(passage), _flat(passage)), pid
+
+
+def test_r4_digit_run_timing():
+    import time
+    junk = "1" * 12000
+    txt = "Crew rose to " + junk + " in 2024 (2023: " + junk + ") and doubled."
+    t0 = time.perf_counter()
+    tc._dated_prose(txt)
+    tc._fromto("rose from " + junk + " to " + junk)
+    assert time.perf_counter() - t0 < 0.5
+    t0 = time.perf_counter()
+    run("Crew numbers doubled since 2021 [E-1].", txt, txt)
+    assert time.perf_counter() - t0 < 0.5
