@@ -24,21 +24,25 @@ _FIG = r"£?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:bn|m|k)?%?"
 _FIGRE = re.compile(_FIG)
 _YEAR = re.compile(r"(?<![\d.,£])(?:19|20)\d\d(?![\d%]|\.\d)")
 _MUL_PATTERNS = [   # (regex, direction, ratio)
-    (r"\b(?:re)?doubl(?:ed|ing)\b", "up", 2), (r"\btwofold\b", "up", 2), (r"\btwice\s+(?:as|the)\b", "up", 2), (r"\bdouble\s+the\b", "up", 2),
-    (r"\b(?:tripl(?:ed|ing)|trebl(?:ed|ing)|threefold)\b", "up", 3), (r"\bthree\s+times\s+(?:as|the)\b", "up", 3),
-    (r"\b(?:quadrupl(?:ed|ing)|fourfold)\b", "up", 4), (r"\bfour\s+times\s+(?:as|the)\b", "up", 4),
-    (r"\b(?:quintupl(?:ed|ing)|fivefold)\b", "up", 5), (r"\bfive\s+times\s+(?:as|the)\b", "up", 5),
-    (r"\bsixfold\b", "up", 6), (r"\bsevenfold\b", "up", 7), (r"\beightfold\b", "up", 8), (r"\bninefold\b", "up", 9),
-    (r"\b(?:tenfold|ten\s+times\s+(?:as|the))\b", "up", 10),
-    (r"\bhalv(?:ed|ing)\b", "down", 2), (r"\bhalf\s+(?:as|the)\b", "down", 2), (r"\b(?:cut|reduced|down|fell|dropped)\s+(?:in|by)\s+half\b", "down", 2),
+    (r"\b(?:re)?doubl(?:ed|ing)\b", "up", 2), (r"\btwo[\s-]?fold\b", "up", 2), (r"\btwice\s+(?:as|the|that|those|its|their|our|this|last|(?:19|20)\d\d(?:'s)?)\b", "up", 2),
+    (r"\bdouble\s+(?:the|that|those|its|their|our|this|last|(?:19|20)\d\d(?:'s)?)\b", "up", 2), (r"\bby\s+a\s+factor\s+of\s+two\b", "up", 2),
+    (r"\b(?:tripl(?:ed|ing)|trebl(?:ed|ing)|three[\s-]?fold)\b", "up", 3), (r"\bby\s+a\s+factor\s+of\s+three\b", "up", 3), (r"\bthree\s+times\s+(?:as|the)\b", "up", 3),
+    (r"\b(?:quadrupl(?:ed|ing)|four[\s-]?fold)\b", "up", 4), (r"\bby\s+a\s+factor\s+of\s+four\b", "up", 4), (r"\bfour\s+times\s+(?:as|the)\b", "up", 4),
+    (r"\b(?:quintupl(?:ed|ing)|five[\s-]?fold)\b", "up", 5), (r"\bby\s+a\s+factor\s+of\s+five\b", "up", 5), (r"\bfive\s+times\s+(?:as|the)\b", "up", 5),
+    (r"\b(?:six[\s-]?fold|by\s+a\s+factor\s+of\s+six)\b", "up", 6), (r"\b(?:seven[\s-]?fold|by\s+a\s+factor\s+of\s+seven)\b", "up", 7),
+    (r"\b(?:eight[\s-]?fold|by\s+a\s+factor\s+of\s+eight)\b", "up", 8), (r"\b(?:nine[\s-]?fold|by\s+a\s+factor\s+of\s+nine)\b", "up", 9),
+    (r"\b(?:ten[\s-]?fold|by\s+a\s+factor\s+of\s+ten|ten\s+times\s+(?:as|the))\b", "up", 10),
+    (r"\bhalv(?:ed|ing)\b", "down", 2), (r"\bhalf\s+(?:as|the)\b", "down", 2), (r"\b(?:in|by)\s+(?:a\s+)?half\b", "down", 2),
 ]
 _MUL = [(re.compile(p, re.I), d, k) for p, d, k in _MUL_PATTERNS]
+_NUMFACTOR = re.compile(r"(?i)\bby\s+a\s+factor\s+of\s+(\d+(?:\.\d+)?)\b")
 _NUMTIMES = re.compile(r"(?i)\b(\d+(?:\.\d+)?)\s*(?:times|x)\s+(?:as|the|more|higher|larger|greater)\b")
-_UP = frozenset("rose risen rises grew grown grows climbed climbs jumped surged soared increased increases rising growing climbing increasing higher greater up".split())
-_DOWN = frozenset("fell fallen falls dropped drops declined declines decreased decreases reduced reduces falling dropping declining decreasing reducing lower fewer shrank down cut".split())
-_NEUTRAL = frozenset("improved improving improves improvement better".split())   # direction depends on the metric: any ONE uniform direction
-_SERIES = re.compile(r"(?i)\b(?:every|each)\s+(?:single\s+)?(?:financial\s+|calendar\s+)?(?:year|quarter|month|term|period|week)\b|\byear[\s-]+(?:on|after|over)[\s-]+year\b|\b(?:steadily|consistently|continuously|successive(?:ly)?|consecutive(?:ly)?|without\s+exception)\b")
-_COLL = re.compile(r"(?i)\b(both|all(?:\s+(?:of\s+)?(?:the\s+)?(?:two|three|four|five|six|seven|eight|nine|ten|\d+))?|every\s+one\s+of|each\s+of(?:\s+the)?(?:\s+(?:two|three|four|five|six|seven|eight|nine|ten|\d+))?)\b")
+_UP = frozenset("rise grow climb jump surge soar increase rose risen rises grew grown grows climbed climbs jumped surged soared increased increases rising growing climbing increasing higher greater up".split())
+_DOWN = frozenset("fall drop decline decrease reduce shrink fell fallen falls dropped drops declined declines decreased decreases reduced reduces falling dropping declining decreasing reducing lower fewer shrank down cut".split())
+_NEUTRAL = frozenset("improve improved improving improves improvement better".split())   # direction depends on the metric: any ONE uniform direction
+_SERIES = re.compile(r"(?i)\b(?:every|each)\s+(?:single\s+)?(?:financial\s+|calendar\s+)?(?:year|quarter|month|term|period|week)\b|\byear[\s-]+(?:on|after|over)[\s-]+year\b|\byear[\s-]+by[\s-]+year\b|\bannually\b|\buninterrupted(?:ly)?\b|\bunbroken\b|\b(?:steadily|consistently|continuously|successive(?:ly)?|consecutive(?:ly)?|without\s+exception)\b")
+_MEMBER = r"(?:site|depot|branch|location|office|school|centre|center|region|team|contract|ward|property|store|venue|service)s?"
+_COLL = re.compile(r"(?i)\b(both|across\s+the\s+board|(?:every|each)\s+" + _MEMBER + r"|the\s+(?:two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?!(?:year|month|week|day|quarter|period|term)s\b)[a-z]+s|all(?:\s+(?:of\s+)?(?:the\s+)?(?:two|three|four|five|six|seven|eight|nine|ten|\d+))?|every\s+one\s+of|each\s+of(?:\s+the)?(?:\s+(?:two|three|four|five|six|seven|eight|nine|ten|\d+))?)\b")
 _GENERIC_CORNER = frozenset({"", "metric", "measure", "indicator", "item", "kpi"})
 _STOP = frozenset("the a an of in and to for at on by with our we was were is are from year years total number numbers rate rates".split())
 _MONTHS = frozenset("january february march april may june july august september october november december".split())
@@ -46,6 +50,11 @@ _MONTHS = frozenset("january february march april may june july august september
 
 def _val(tok: str) -> tuple[Decimal, str] | None:
     t = tok.strip()
+    wm = re.fullmatch(r"(?i)(.+?)\s*(million|thousand|billion)", t)
+    if wm:
+        base = _val(wm.group(1))
+        if base:
+            return base[0] * {"million": Decimal(10) ** 6, "thousand": Decimal(1000), "billion": Decimal(10) ** 9}[wm.group(2).casefold()], base[1]
     unit = "%" if t.endswith("%") else "£" if t.startswith("£") else "n"
     t = t.rstrip("%").lstrip("£")
     mult = Decimal(1)
@@ -184,7 +193,7 @@ def _prose_units(text: str) -> list[str]:
 def _dated_prose(sent: str) -> list[tuple[Decimal, str, int]]:
     """`FIG in YEAR` / `FIG (YEAR)` / `YEAR: FIG` pairs of one sentence (value, unit, year)."""
     out = []
-    for m in re.finditer(r"(" + _FIG + r")\s*(?:\(\s*|\s+(?:in|for)\s+(?:FY\s?)?)((?:19|20)\d\d)\b", sent):
+    for m in re.finditer(r"(" + _FIG + r")\s*(?:\(\s*|\s+(?:in|for)\s+(?:FY\s?)?)((?:19|20)\d\d)\b(?!\s*:)", sent):   # "70 (2023: 64)": 2023 dates the 64, not the 70
         v = _val(m.group(1))
         if v and not _is_year_tok(m.group(1)):
             out.append((v[0], v[1], int(m.group(2))))
@@ -223,6 +232,8 @@ def multipliers(span: str) -> list[tuple[str, Decimal]]:
         if rx.search(s):
             out.append((d, Decimal(k)))
     for m in _NUMTIMES.finditer(s):
+        out.append(("up", Decimal(m.group(1))))
+    for m in _NUMFACTOR.finditer(s):
         out.append(("up", Decimal(m.group(1))))
     for m in re.finditer(r"(?i)\b(two|three|four|five|six|seven|eight|nine|ten)\s+times\s+(?:as|the|more|higher|larger|greater)\b", s):
         out.append(("up", Decimal(_WORDN[m.group(1).casefold()])))
@@ -365,10 +376,21 @@ def _collective_backed(span: str, d: str, n: int | None, ev: list[str]) -> bool:
     return False
 
 
+_UNITW = r"(?:\s+(?:million|thousand|billion|seconds?|secs?|minutes?|mins?|hours?|days?|weeks?|months?|per\s+cent|percent|points?|[a-z]{2,12}))?"
+_FIGU = _FIG + _UNITW   # a figure and one optional unit word ("41 minutes", "£3.1 million")
 _FROMTO = [
-    re.compile(r"(?i)\b(?P<v>[a-z ]{2,24}?)\s+from\s+(?:about\s+|around\s+)?(?P<x>" + _FIG + r")(?:\s+(?:in|for)\s+(?:FY\s?)?(?:19|20)\d\d)?\s+to\s+(?:about\s+|around\s+)?(?P<y>" + _FIG + r")"),
-    re.compile(r"(?i)\b(?P<v>[a-z ]{2,24}?)\s+to\s+(?:about\s+|around\s+)?(?P<y>" + _FIG + r")(?:\s+(?:in|for)\s+(?:FY\s?)?(?:19|20)\d\d)?,?\s+from\s+(?:about\s+|around\s+)?(?P<x>" + _FIG + r")"),
+    re.compile(r"(?i)\b(?P<v>[a-z ]{2,24}?)\s+from\s+(?:about\s+|around\s+)?(?P<x>" + _FIGU + r")(?:\s+(?:in|for)\s+(?:FY\s?)?(?:19|20)\d\d)?\s+to\s+(?:about\s+|around\s+)?(?P<y>" + _FIGU + r")"),
+    re.compile(r"(?i)\b(?P<v>[a-z ]{2,24}?)\s+to\s+(?:about\s+|around\s+)?(?P<y>" + _FIGU + r")(?:\s+(?:in|for)\s+(?:FY\s?)?(?:19|20)\d\d)?,?\s+from\s+(?:about\s+|around\s+)?(?P<x>" + _FIGU + r")"),
 ]
+
+
+_FIGNUM = re.compile(r"(" + _FIG + r")(?:\s+(million|thousand|billion))?", re.I)
+
+
+def _figu_val(tok: str) -> tuple[Decimal, str] | None:
+    """Value of `41 minutes` / `£3.1 million`: the number and its million/thousand/billion word; any other unit word is ignored."""
+    m = _FIGNUM.match(tok.strip())
+    return _val(m.group(1) + (" " + m.group(2) if m.group(2) else "")) if m else None
 
 
 def _fromto(text: str) -> list[tuple[str, Decimal, Decimal, str, str]]:
@@ -378,12 +400,15 @@ def _fromto(text: str) -> list[tuple[str, Decimal, Decimal, str, str]]:
         for m in rx.finditer(text[:CAP]):
             ws = set(re.findall(r"[a-z]+", m.group("v").casefold()))
             d = "up" if ws & _UP else "down" if ws & _DOWN else None
-            x, y = _val(m.group("x")), _val(m.group("y"))
-            if _is_year_tok(m.group("x")) or _is_year_tok(m.group("y")):
+            x, y = _figu_val(m.group("x")), _figu_val(m.group("y"))
+            if _is_year_tok(m.group("x").split()[0]) or _is_year_tok(m.group("y").split()[0]):
                 continue
             if d and x and y and x[1] == y[1] and not (ws & _UP and ws & _DOWN):
                 out.append((d, x[0], y[0], m.group("x"), m.group("y")))
     return out[:8]
+
+
+_BRACKET = re.compile(r"(" + _FIGU + r")\s*\(\s*((?:19|20)\d\d)\s*:\s*(" + _FIGU + r")\s*\)", re.I)
 
 
 def _dated_order(p: str, x: Decimal, y: Decimal) -> str | None:
@@ -403,6 +428,14 @@ def _dated_order(p: str, x: Decimal, y: Decimal) -> str | None:
         yi = [yr for v, _, yr in dp if v == y]
         if len(xi) == 1 and len(yi) == 1:
             return move(xi[0], yi[0])
+        # UK prior-year bracket: "FIG (2023: FIG2)" with exactly one bracket in the sentence: FIG is the year after the bracketed one
+        br = list(_BRACKET.finditer(s))
+        if len(br) == 1:
+            cur, yr, prior = _figu_val(br[0].group(1)), int(br[0].group(2)), _figu_val(br[0].group(3))
+            if cur and prior and cur[1] == prior[1]:
+                dd = {cur[0]: yr + 1, prior[0]: yr}
+                if len(dd) == 2 and x in dd and y in dd:
+                    return move(dd[x], dd[y])
     return None
 
 
@@ -444,7 +477,7 @@ def unbacked(span: str, quote: str, pool: list[str]) -> bool:
     cm = _COLL.search(span)
     if cm and d is not None:
         near = re.findall(r"[A-Za-z]+", span[max(0, cm.start() - 60):cm.end() + 60].casefold())
-        if (set(near) & (_UP | _DOWN | _NEUTRAL)) and not re.search(r"(?i)\ball\s+(?:our\s+)?(?:staff|employees|customers|clients|our|of\s+our)\b|\bacross\s+all\b", span[cm.start() - 7 if cm.start() >= 7 else 0:cm.end() + 12]):
+        if (set(near) & (_UP | _DOWN | _NEUTRAL)) and not re.search(r"(?i)\ball\s+(?:of\s+)?(?:our\s+)?(?:staff|employees|customers|clients)\b|\bacross\s+all\b", span[cm.start() - 7 if cm.start() >= 7 else 0:cm.end() + 24]):
             word = cm.group(1).casefold()
             n = 2 if word == "both" else None
             for w in re.findall(r"[a-z0-9]+", word):

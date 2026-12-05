@@ -169,3 +169,74 @@ def test_fast_on_long_input():
     t0 = time.time()
     tc.unbacked("Turnover doubled and fell every year, both sites rose from 1 to 2 [E-1].", p, [p])
     assert time.time() - t0 < 2
+
+
+# ---- round 2: reviewer rows F1-F22 (invented here by the reviewer; the passages T1, T2, P1 are theirs) and honest twins
+T1 = "| Metric | 2022 | 2023 | 2024 |\n|---|---|---|---|\n| Staff | 40 | 52 | 61 |\n| Turnover £k | 800 | 760 | 900 |"
+T2 = "| Depot | 2023 | 2024 |\n|---|---|---|\n| Northgate | 14 | 11 |\n| Southmoor | 9 | 12 |\n| Westfield | 20 | 18 |"
+P1 = "Turnover was £3.1m in 2024 (2023: £2.6m). Staff numbers were 70 (2023: 64). Average response was 41 minutes (2023: 55 minutes)."
+R2_INV = [
+    ("F1", "Staff numbers rose two-fold between 2022 and 2024.", T1),
+    ("F2", "Staff numbers grew by a factor of two between 2022 and 2024.", T1),
+    ("F3", "Turnover was more than twice its 2023 level in 2024.", P1),
+    ("F4", "Turnover in 2024 was twice that of 2023.", P1),
+    ("F5", "Turnover in 2024 was double 2023's.", P1),
+    ("F6", "Response times were slashed in half.", P1),
+    ("F7a", "Turnover doubl​ed.", P1),
+    ("F7b", "Turnover ｄoubled.", P1),
+    ("F7c", "Turnover dоubled.", P1),
+    ("F8", "Turnover rose annually from 2022 to 2024.", T1),
+    ("F9", "Turnover rose year-by-year from 2022 to 2024.", T1),
+    ("F10", "Turnover grew uninterrupted from 2022 to 2024.", T1),
+    ("F11", "Incidents fell at every depot between 2023 and 2024.", T2),
+    ("F12", "Incidents fell at each depot between 2023 and 2024.", T2),
+    ("F13", "Incidents dropped at every site in 2024.", T2),
+    ("F14", "Incidents fell at all our depots between 2023 and 2024.", T2),
+    ("F15", "Incidents fell across the board between 2023 and 2024.", T2),
+    ("F16", "Northgate and Southmoor both saw incidents fall between 2023 and 2024.", T2),
+    ("F17", "Incidents fell at the two depots, Northgate and Southmoor, in 2024.", T2),
+    ("F18", "Average response rose from 41 minutes to 55 minutes.", P1),
+    ("F19", "Average response went up from 41 minutes to 55 minutes.", P1),
+    ("F20", "Average response rose from 41 to 55 minutes.", P1),
+    ("F21", "Staff numbers fell from 70 to 64.", P1),
+    ("F22", "Turnover declined from £3.1 million to £2.6 million.", P1),
+]
+R2_HON = [
+    ("H1", "Incidents fell at both depots between 2023 and 2024.", "| Depot | 2023 | 2024 |\n|---|---|---|\n| Northgate | 14 | 11 |\n| Southmoor | 9 | 7 |"),
+    ("H2", "Staff numbers rose every year from 2022 to 2024.", T1),
+    ("H3", "Our fleet doubled to 30 vehicles in 2024.", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Fleet | 15 | 30 |"),
+    ("H4", "Average response fell from 55 minutes to 41 minutes.", P1),
+    ("H5", "Average response fell from 55 to 41 minutes.", P1),
+    ("H6", "Staff numbers rose from 64 to 70.", P1),
+    ("H7", "Turnover rose from £2.6 million to £3.1 million.", P1),
+    ("H8", "Staff numbers rose annually from 2022 to 2024.", T1),
+    ("H9", "Staff numbers rose two-fold between 2022 and 2024.", "| Metric | 2022 | 2023 | 2024 |\n|---|---|---|---|\n| Staff | 30 | 45 | 60 |"),
+    ("H10", "Incidents fell at every depot between 2023 and 2024.", "| Depot | 2023 | 2024 |\n|---|---|---|\n| Northgate | 14 | 11 |\n| Southmoor | 9 | 7 |"),
+]
+
+
+def _flat(s):
+    return " ".join(s.split())
+
+
+@pytest.mark.parametrize("pid,claim,passage", R2_INV, ids=[x[0] for x in R2_INV])
+def test_r2_invented_blocks_raw(pid, claim, passage):
+    assert run(claim + " [E-1].", passage, passage), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", R2_INV, ids=[x[0] for x in R2_INV])
+def test_r2_invented_blocks_flat(pid, claim, passage):
+    assert run(_flat(claim) + " [E-1].", _flat(passage), _flat(passage)), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", R2_HON, ids=[x[0] for x in R2_HON])
+def test_r2_honest_twins_export_raw(pid, claim, passage):
+    assert not run(claim + " [E-1].", passage, passage), pid
+
+
+@pytest.mark.parametrize("pid,claim,passage", R2_HON, ids=[x[0] for x in R2_HON])
+def test_r2_honest_twins_export_flat(pid, claim, passage):
+    # one-line passages hold one body row at most (as trendparse reads them); the multi-row twins are only checked raw
+    if passage.count("\n") >= 3:
+        pytest.skip("multi-row one-line table is not read")
+    assert not run(_flat(claim) + " [E-1].", _flat(passage), _flat(passage)), pid

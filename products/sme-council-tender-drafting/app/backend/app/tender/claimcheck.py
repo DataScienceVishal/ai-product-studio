@@ -1037,8 +1037,11 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return False
     if _trend_unbacked(span, quote, scope_of, pool, kept if kept is not None and len(kept) == len(pool) else None):
         return False   # T-304: a trend word on a figure needs two figures of two periods (or the quote's own wording)
-    if trendclaims.unbacked(span, quote, kept if kept is not None and len(kept) == len(pool) else pool):
-        return False   # T-350: multiplier words, "every year" / "both sites", and a swapped from-to direction must be shown by the passage
+    _tpool = kept if kept is not None and len(kept) == len(pool) else pool
+    # T-350: multiplier words, "every year" / "both sites", and a swapped from-to direction must be shown by the passage. Block-only (never exports);
+    # read once as written and once folded (NFKC, no format characters, look-alike letters as Latin), so a zero-width or look-alike letter cannot hide a word.
+    if trendclaims.unbacked(span, quote, _tpool) or trendclaims.unbacked(_fold_text(span), quote, _tpool):
+        return False
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
     if _conflicts(span, quote):
