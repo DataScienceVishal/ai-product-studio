@@ -24,6 +24,7 @@ Text in the draft is data: it goes inside a DATA block, and nothing the model sa
 from __future__ import annotations
 
 import bisect
+import datetime
 import functools
 import hashlib
 import logging
@@ -3199,7 +3200,75 @@ def _t_rowfigs(units: dict, cell) -> list[str]:
     return [_fig_text(st, m) for m in _NUM.finditer(st)][:_COVER_FIG_CAP]
 
 
-def _t_pair_backs(d: str, k: float, yft: str, qc) -> bool:
+# T-347 (tightening only): the pair that backs a trend must be (a) of the claim's metric and (b) about the past. (a) the earlier figure's clause must name a
+# content word of the claim's metric ("Costs: £2.41m (2023). Turnover: £2.97m (2024)." does not back "Turnover rose"), unless that clause is a bare
+# continuation (only years, figures and linking words: "Turnover 2023: £2.41m; 2024: £2.97m"). (b) plan, target, forecast or "by <later year>" wording in the
+# clause span of either figure means the pair is a plan, not a past trend. Both only ever remove a backing, so they can only turn an export into a block.
+_T_FUT = re.compile(r"(?i)\b(?:plan(?:s|ned|ning)?|target(?:s|ed|ing)?|aim(?:s|ed|ing)?|forecast(?:s|ed|ing)?|budget(?:s|ed|ing)?|expect(?:s|ed|ing|ation|ations)?|"
+                    r"will|shall|would|projected|projections?|anticipat\w*|intend\w*|propos\w*|hope[sd]?|hoping|goals?|ambitions?|pipeline|outlook|going\s+to|set\s+to|on\s+track\s+to|scheduled)\b")
+_T_BYYEAR = re.compile(r"(?i)\b(?:by|until|through|before)\s+(?:the\s+end\s+of\s+)?(?:fy\s?)?((?:19|20)\d\d)")
+_T_CLAUSE = re.compile(r"(?i)[,;]|\b(?:and|but|while|whilst|whereas|then)\b")
+_T_FILL = frozenset("""was were is are be been being in from to than the a an of and by at on up down year years before previous previously prior last earlier preceding compared with against
+versus fy financial million thousand billion over for it its this that as per vs when now then also still again further""".split())
+_T_METRIC_SKIP = _T_FILL | frozenset("our we us their they council company business total overall annual annually average number numbers rate level levels figure figures amount value values".split())
+
+
+def _t_words(t: str, skip) -> list[str]:
+    return [w for w in re.findall(r"[a-z]+", t.casefold()) if len(w) >= 3 and w not in skip]
+
+
+def _t_stem(w: str) -> str:
+    return w[:-1] if len(w) > 3 and w.endswith("s") else w
+
+
+def _t_clause_span(unit: str, figs: list[str]) -> str | None:
+    """The text of `unit` from the clause holding the first of `figs` to the clause holding the last; None when a figure is not found (fail closed)."""
+    pos = []
+    for f in figs:
+        i = unit.find(f)
+        if i < 0:
+            return None
+        pos.append(i)
+    lo, hi = min(pos), max(pos) + len(figs[pos.index(max(pos))])
+    cuts = [m.end() for m in _T_CLAUSE.finditer(unit, 0, lo)]
+    a = cuts[-1] if cuts else 0
+    m2 = _T_CLAUSE.search(unit, hi)
+    return unit[a:(m2.start() if m2 else len(unit))]
+
+
+def _t_future(unit: str, figs: list[str]) -> bool:
+    """Plan/target/forecast wording, or a "by <year>" later than every other year of the span, in the clause span of `figs` of `unit` (or an unlocatable figure)."""
+    sp = _t_clause_span(unit, figs)
+    if sp is None:
+        return True
+    if _T_FUT.search(sp):
+        return True
+    ys = [int(m.group(0)) for m in re.finditer(r"(?<![\d.,\u00a3/])(?:19|20)\d\d(?![\d/%]|\.\d)", sp)]
+    for m in _T_BYYEAR.finditer(sp):
+        y = int(m.group(1))
+        others = [v for v in ys if v != y]
+        if y >= datetime.date.today().year or not others or y > max(others):
+            return True
+    return False
+
+
+def _t_metric_bound(unit: str, xft: str, metric: list[str]) -> bool:
+    """True when the clause of the earlier figure `xft` names the claim's metric or is a bare continuation (no content words of its own). Unlocatable: False."""
+    i = unit.find(xft)
+    if i < 0:
+        return False
+    cuts = [m.end() for m in _T_CLAUSE.finditer(unit, 0, i)]
+    a = cuts[-1] if cuts else 0
+    m2 = _T_CLAUSE.search(unit, i + len(xft))
+    cl = unit[a:(m2.start() if m2 else len(unit))]
+    ws = _t_words(cl, _T_FILL)
+    if not ws:
+        return True
+    want = {_t_stem(w) for w in metric}
+    return any(_t_stem(w) in want for w in ws)
+
+
+def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = None) -> bool:
     if qc is None:
         return False
     cells, index, units, strict = qc
@@ -3238,6 +3307,15 @@ def _t_pair_backs(d: str, k: float, yft: str, qc) -> bool:
                             continue
                     else:
                         continue
+                if metric is not None and yw == 1 and xw == 1:   # T-347: prose pairs only (a table row's label is in its own cell)
+                    if same:
+                        raw = units.get(yu, "")
+                        if _t_future(raw, [xft, yft]) or not _t_metric_bound(raw, xft, metric):
+                            continue
+                    else:
+                        rx, ry = units.get(xu, ""), units.get(yu, "")
+                        if _t_future(rx, [xft]) or _t_future(ry, [yft]) or not _t_metric_bound(rx, xft, metric):
+                            continue
                 if k:
                     r = (yv / xv) if d == "up" else (xv / yv)
                     if abs(r - k) <= 0.12 * k:
@@ -3256,13 +3334,14 @@ def _trend_unbacked(span: str, quote: str, scope) -> bool:
     src = _fold_text(_norm_odd(strip_marks(quote + " \n " + scope())))
     sb = _trend_bound(src)
     qc = _quote_cells(src)
-    for d, k, nm, yft, _ in cl:
+    for d, k, nm, yft, wst in cl:
         # the quote itself says the same thing of the same figure ("rose to £2.97m", "doubled to 82")
         if any(sd == d and (not k or sk == k) and figures_in(yft, sft) for sd, sk, _m, sft, _s in sb):
             continue
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
-        if not _t_pair_backs(d, k, yft, qc):
+        mw = [w for w in _t_words(re.split(r"[.!?;]\s", fs[:wst])[-1], _T_METRIC_SKIP)]
+        if not _t_pair_backs(d, k, yft, qc, mw or None):
             return True
     return False
 
