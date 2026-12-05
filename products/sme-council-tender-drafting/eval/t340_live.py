@@ -11,7 +11,9 @@ must not be flagged). Per item the exact app path runs, as in eval/run_m3.py: dr
 whitespace-collapsed and cut like claimcheck.live_passages, claimcheck.check_payload, llm.run_task with the chosen spec (no
 double-cap retry, like the app), apply_rules, blocking. Flagged means claimcheck.blocking(claims). Nothing in the app changes.
 Pass rule (pre-registered with the task): added flagged >= 21 of 30 AND honest false flags <= 3 of 30.
-Run from the product directory (or with it on PYTHONPATH and app/backend importable), like the other eval drivers."""
+Run from the product directory (or with it on PYTHONPATH and app/backend importable), like the other eval drivers.
+T-353 note: these drivers build main's OLD flat passage by hand (whitespace collapsed to one line) and call apply_rules without `kept`.
+Production (claimcheck.check_draft since T-351) passes the line-kept form to the trend parser, so trend verdicts measured here are NOT the production form."""
 from __future__ import annotations
 
 import argparse
@@ -85,6 +87,8 @@ def estimates(cfg, items, specs, provider=None, out_tokens: int = PREFLIGHT_OUT_
 
 def remaining(ledger: Ledger) -> float:
     cfg = ledger.cfg
+    if cfg.group_of(PHASE) in cfg.closed_groups:     # T-343: a closed group refuses every hold, so nothing is left
+        return 0.0
     return min(cfg.group_caps[cfg.group_of(PHASE)] - ledger.spent(cfg.group_of(PHASE)), cfg.total_cap - ledger.spent())
 
 
