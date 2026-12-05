@@ -102,3 +102,77 @@ Fix R1-C1 to R1-C3. Add the 10 flipped rows (m02, m06, f01, f04, f05, f06, t08, 
 **Tests.** I ran the claimcheck tests on 5c10d114 (code is a66aa5d5): `pytest -q -n 4 -o addopts="" tests/ -k claimcheck` gives **7746 passed, 50 xfailed**. I did not re-run the full suite, because the code is identical to a66aa5d5 (the builder reports 9969 pass).
 
 **To pass.** Close the four shapes above, add r2-01..03, r2-06, r2-07 and r2-10..15 as blocking tests, then re-run this script against c4a88acc. Required: 0 INV rows that go from block to export, and the HON rows (except r2-17) still export.
+
+## Re-check 3 (code f59584a3, head 3fb96db1): CHANGES
+
+**What the maker's numbers say, and whether they hold.** I re-ran everything myself.
+- Attack script, 73 rows, against c4a88acc: **0 INV rows go from block to export.** HON results: 8 of 9 export; r2-17 still blocks, as already known.
+- T-293e harness: output is byte-identical on main and the branch, so **0 diffs**.
+- T-304 tests: **190 passed**.
+- Full suite on f59584a3: **10005 passed, 0 failed, 2 skipped, 50 xfailed** (448 s, `-n 8`).
+
+**Fresh variants.** I added 26 invented rows (r3x-01..26) and 8 honest probes (r3h-01..08) to `T-304-r1-attack.py`, which now has 107 rows. None of them appeared in any earlier round. **18 of the 26 invented rows block on c4a88acc and export on the branch**, so the bar is not met. All 18 export on main too, because main has no trend rule, but they undo T-304's own blocks. Each line gives the claim, then the quote:
+- **Non-actual lexicon misses.** `_T_NONACT` is still a closed word list, which makes it a deny-list. Words outside the list pass:
+  - r3x-03 "Turnover was £2.41m in 2023 and £2.97m in 2026 (modelled)."
+  - r3x-04 "Turnover £2.41m (2023), £2.97m (2026 envisaged)."
+  - r3x-05 "... and £2.97m in 2026 is earmarked."
+  - r3x-06 "(2026 aspiration)"
+  - r3x-07 "(pending approval)"
+  - r3x-26 "(potential)"
+
+  All six back "Turnover rose to £2.97m".
+- **Qualifier outside the 6-token window.**
+  - r3x-01 "Turnover was £2.41m in 2023 and £2.97m in 2026, a figure that the board has set in its forecast."
+- **Future year, no qualifier needed.** Today is 2026-12, so these figures cannot be actuals:
+  - r3x-02 "Turnover was £2.41m in 2023 and £2.97m in 2028."
+  - r3x-18 "| Metric | 2023 | 2028 | | Turnover | £2.41m | £3.41m |"
+- **Undated Y followed by allowed punctuation, with the qualifier past the clause cut.** `_T_SENT` cuts the `_t_nonactual` window at `.` and `;`:
+  - r3x-08 "Turnover was £2.41m in 2023 and £2.97m. The second figure is our forecast."
+  - r3x-09 "Turnover was £2.41m in 2023 and £2.97m; the latter is a projection."
+  - r3x-10 "Turnover (£2.41m in 2023 and £2.97m) is the figure in our growth case."
+- **Prose pair with no metric check.** `_t_dated_pair_ok` checks only the connectors between X and Y, never that the claim's metric is the quote's metric:
+  - r3x-11 "Costs were £2.41m in 2023 and £2.97m in 2024." backs "Turnover rose to £2.97m".
+- **Table label stems collide.** `_t_content` keeps only the first 5 letters of each word:
+  - r3x-14 row "Contracts" backs "Contractors rose to 82" (both stem to `contr`).
+  - r3x-15 row "Complaints" backs "Compliance rose to 82%" (both stem to `compl`).
+- **Stale year header.** `_T_ROWSPLIT` splits on `\n+`, so a blank line never resets `hdr`. The NEXT plan asked for that reset, but it is not implemented:
+  - r3x-16 "...| Staff | 70 | 82 |\n\n| Vehicles | 40 | 32 |" backs "Vehicles fell to 32 in 2024".
+- **Table footnote.**
+  - r3x-17 "| Turnover* | £2.41m | £3.41m |\n* 2024 is a forecast." backs "Turnover rose to £3.41m".
+- **Broader claim than the table label (arguable).** The label only has to be a subset of the claim, so extra claim words are ignored:
+  - r3x-20 claim "Grant turnover rose to £2.97m", table row "Turnover".
+
+The other 8 fresh rows still block. These include a wrong "tripled", a stale header replaced by a second header with swapped years, an extra Change column with swapped years, "intends", and a "(modelled)" row label. Claimed deltas such as "rose 40% to" and "from £2.00m to" also block, and they block on main too.
+
+**Honest over-blocks.** None is a regression against c4a88acc, which blocks all eight, but they are worth noting.
+- These block:
+  - r3h-01 "..., which will fund new vehicles."
+  - r3h-05 "..., we would note."
+  - r3h-07 "... in 2024, as planned."
+
+  The will/would/plan words sit in the 6-token window after an actual 2024 figure.
+- Table rows block whenever the label contains a lexicon word. These are core council metrics:
+  - r3h-02 "Planning applications"
+  - r3h-03 "Projects delivered"
+  - r3h-04 "Scheduled collections"
+
+  Their honest trends will never recover through tables. This is acceptable for safety, but list it as a follow-up.
+- These export correctly:
+  - r3h-06 "(2023: X). Targets met."
+  - r3h-08 "Budget holders" in the next sentence.
+
+**Root cause.** This is the third round in which fresh variants of the same shapes break through: 11/16, then 18/26. The qualifier lexicon and token windows are still deny-lists. Each fix closes the examples it was written for, but not the shape behind them.
+
+**To pass: take the scope cut from NEXT-T-304.md.**
+1. **Drop the C1 prose-pair recovery** (`_t_dated_pair_ok` for "X in 2023 and Y in 2024"). It caused r3x-01..11 and r3x-26.
+2. **Keep C3 "Y (YYYY: X)"**, but only when the whole quote sentence contains no non-actual word and the year is not later than the current year.
+3. **Keep C2 year-column tables** only under these conditions:
+   - every header year is no later than the current year;
+   - blank lines reset `hdr` (split on `\n\s*\n` before splitting rows);
+   - the label must match the claim on whole words, or the plural/singular form only, not on 5-character stems;
+   - the claim's metric words must equal the label's content words, not merely contain them (this covers r3x-20);
+   - any line in the table block that contains a lexicon word or a footnote marker (`*`, `†`) disqualifies the table.
+4. Add r3x-01..18, r3x-20 and r3x-26 as blocking tests.
+5. Re-run this script against c4a88acc. The bar is 0 INV rows going from block to export. HON rows may block after the scope cut, and that is expected.
+
+**Verdict: CHANGES.**
