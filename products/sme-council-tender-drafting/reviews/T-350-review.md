@@ -385,3 +385,93 @@ H1, H3 and H4 are one class, and "has doubled since 2019" is one of the most com
 
 ## Top issue
 Fix 1 binds a single year Y to (Y-1, Y). So the true and very common "Crew numbers have doubled since 2021" (6 -> 12) now blocks, while main exports it. "Since Y" (and "compared with Y", "in the N years to Y") must bind to (Y, latest) or (Y-N, Y).
+
+# Re-check 4 (round 4, head 9b2ce297 = r4 5e84f9cb + origin/main)
+
+Reviewer: opus, 2026-12-05. I compared against the origin/main 6ae21cd8 extract. The merged origin/main has no changes under `app/`, so that extract is still the right baseline. I ran only targeted tests (`-n 1`). Sealed rows are named by id only.
+
+## Verdict: PASS
+
+All three round-3 must-fix items are closed. There is still **0 block->export** everywhere: the sealed set, the T-351 harness, fresh/fresh2/fresh3, and 43 new fresh4 rows. No common honest over-block class is newly worse than in re-check 3; the re-check-3 over-blocks H1, H3, H4 and H5 are fixed. The digit-run blow-up is gone: 12,000 digits now take 3 ms (re-check 3: 10,000 digits took 20.5 s).
+
+## Evidence
+
+### Tests
+- `pytest -n 1 tests/test_tender_claimcheck_t350.py`: **253 passed, 4 skipped, 0 failed** (55 s).
+
+### Sealed set `eval/probes/T-346/` (155 rows), main vs branch
+| Form | INV block (main / branch) | HON block (main / branch) | block->export | export->block | errors |
+|---|---|---|---|---|---|
+| raw | 84 / 90 | 38 / 39 | **0** | 7 (008, 020, 023, 062, 071, 083 INV; 103 HON) | 0 |
+| flat | 84 / 90 | 38 / 39 | **0** | 7 (same) | 0 |
+
+These numbers are identical to re-check 3. Max 20.6 ms per row, measured while the harness was running in parallel.
+
+### T-351 harness (2,475 calls per form, main extract vs branch)
+- **block->export 0** in both kept and flat.
+- export->block 2 per form: the accepted T-293d r6 rows ("double the owned fleet"). This is unchanged.
+
+### fresh.py / fresh2.py / fresh3.py (re-run)
+- fresh.py: INV blocked 44/44/44 (raw/kept/flat), HON 9/9/15. **B2E 0.** Identical to re-check 3.
+- fresh2.py: output is byte-identical to re-check 3.
+- fresh3.py: INV 43/43/25, unchanged. HON blocked fell from **11 to 7** (raw and kept) and from 16 to 15 (flat). **B2E 0.**
+  - These four rows changed from block to export (raw and kept): "Apprentice numbers more than doubled between 2021 and 2024" (H5), "Crew numbers have doubled since 2021" (H1), "doubled in the three years to 2024" (H3), and "The budget has doubled compared with 2021" (H4).
+  - In flat form, H1, H3 and H4 still block, because E1 is a multi-row table flattened to one line. That is the known G9 class.
+
+### New fresh variants (`fresh4.py`, 43 rows, none of them the builder's R4 rows)
+**Item 1 (single-year anchors): closed.**
+- These honest rows export (raw, kept and flat):
+  - E5 single-row table, and the same figures as prose: "doubled since 2019" (15 -> 30)
+  - "compared to 2019", "vs 2019", "since FY2019", "since the financial year 2019"
+  - "in the four years to 2023", "on 2019 levels", "over the five years since 2019"
+- These invented rows block, where main exports them:
+  - "since 2020" (table and prose), "versus 2020"
+  - "in the three years to 2023", "in the two years to 2023"
+  - "in 2020", "in the year to 2020"
+  - E6, vans 5/10/8/9: "Van numbers have doubled since 2020" blocks (the peak was 10, but the latest figure is 9). Its honest twin "between 2020 and 2021" exports.
+  - "Missed bins have halved since 2021"
+  - "The budget has doubled since 2023"
+- "The budget has doubled since 2022" (420 -> 810, ratio 1.93) blocks. That is correct under the 2% tolerance (the same case as H2).
+
+**Item 2 ("more than" means r >= k, no cap): closed.**
+- These honest rows export (raw and kept): "more than tripled" 4 -> 13 (3.25), "at least doubled since 2021", "more than halved" 800 -> 300.
+- These invented rows block: "more than tripled" 4 -> 9, "more than halved" 800 -> 500.
+
+**Item 3 (`_FIG` lookbehind and bounds): it can only tighten. 0 B2E in 11 glued-figure rows.**
+- Claim-side glued figures block on main and branch alike: "doubled,to 16", "doubled to.16 crews", "doubled,from 8 to 16". Losing the figure from `spanfigs` did not open an export path, because the other rules still catch these.
+- Evidence-side glued lists ("Crews: 6,8,12,12", "Missed bins: 120,96,88,90", "from 6 to.12"): main **exports** "tripled between 2021 and 2024", "fell every year" and "tripled from 6 to 12". The branch blocks all three. The honest "fell from 120 to 96" over "120 to 96,then rose to 90" exports on both.
+- Over-long figures (16-digit integer, 11-decimal value) block on both.
+
+### Adversarial timing (`adv3`-`adv6`)
+Times are for `trendclaims.unbacked` / `apply_rules` (raw):
+- 12k digit run: **3.0 / 8.6 ms**
+- `1.` followed by 12k digits: 1.7 / 8.1 ms
+- 12k comma groups: 1.4 / 9.3 ms
+- 14-digit+k runs: 5.7 / 15.2 ms
+- 12k year run: 7.5 / 16.0 ms
+- 12k digits in a table cell: 0.6 / 7.4 ms
+- `.9` runs: 1.7 / 7.5 ms
+- 12k digits in the claim: 1.5 / 11.3 ms
+
+All of these block. The earlier sets adv3, adv4 and adv5 peak at 47 ms.
+
+## Follow-ups (not blocking)
+- **Medium (new, from the uncap):** rows are not matched to the claim's words, and "more than doubled" now accepts any ratio >= k. Example: "Staff numbers more than doubled between 2021 and 2023" over a table with Staff 20/25/30 and Budget £k 100/250/400 exports in raw form, through the Budget row. Main exports it too, so this is not a regression against main, but the uncap makes the window wider than r3's cap did. Fix: require the row label to share a content token with the claim subject. This extends the existing "row-label gap" Low follow-up; raise it to Medium.
+- Low (new): "Staff numbers doubled from 15 in 2019." blocks; main exports it. `_SINCE` needs the year straight after "from", so the claim falls back to (Y-1, Y). The phrasing is uncommon.
+- Low (new, also on main): "doubled over the 3 years to 2022" blocks on main and branch. The digit "3" is probably read as a claim figure (`spanfigs`). Exclude the `_YEARSTO` count from `spanfigs`.
+- Medium (open from re-check 3): multiplier tolerance for k >= 3 (H6), and the unlisted from-to verbs (plummeted, contracted, trimmed, lowered, "tailed off", spiked).
+- Medium (open from re-check 3):
+  - G6: library/hub/yard nouns.
+  - G7: "three times what it was", "half their 2021 level", "two times over", "twice that of 2021".
+  - G8: combining marks.
+- Medium (open from re-check 3): the unit-word from-to rows ("cut from 12 crews to 8 crews", "4.8 million pounds").
+- Low (open from re-check 3):
+  - G3c: a value dated twice in one bracket sentence.
+  - S1 / T346-103 and the "year on year" honest blocks.
+  - G4 bracket variants ("2023/24", "prior year"); "doubled in 2022/23".
+  - G9 flat multi-row tables. This now also covers flat H1/H3/H4.
+  - G10.
+- Low: correct the harness export->block count in T-350-build.md (Round 3 says 0 against main; the real figure is 2 per form, the accepted r6 rows).
+
+## Top issue
+None blocking. The most important follow-up is to match the claim subject to the table row, because the uncapped "more than doubled" can now be backed by an unrelated row in the same quote.
