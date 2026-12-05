@@ -31,3 +31,18 @@ phrase list; the only word lists are filler/synonyms.
 - "We employed £2.97m" (an -ed verb as the only word) still exports; the column test sees no metric noun.
 - Some honest rows already block on main (FY-alias rows without the header table in the cited passage, "Turnover | £2.97m | £3.41m" row-label table with a year in the claim); untouched.
 - Only the two words either side of the figure are read; a metric noun further away is not seen.
+
+## Round 2 (reviewer CHANGES, reviews/T-303-review.md)
+1. Tighten-only restored: `_column_fit` compares the header with the claim's words literally again, exactly as main (`hs = {stem(h)} & cs`); `_syn_expand` is gone.
+   Synonym families (`_SYN_WORDS`, `_families`) are consulted only in the new no-header-named branch, where they can only spare a figure. a01-a05 block again
+   (tests `test_synonym_pair_columns_still_block`).
+2. `_pound_cell_hits` is linear: the cell is stripped, a cell over 40 chars is not read, and a fullmatch on a short fixed pattern with no stacked `\s*`.
+   Timing test: 5,000-space cell, two calls, under 0.2 s.
+3. Narrower new rule: block only when the claim's metric noun is in a KNOWN family, the figure's own column header is in a DIFFERENT known family, and the
+   row label does not carry the claim's family. Unknown nouns (team, carers, operatives, cleaners) and unknown headers (Fleet size, Sites) keep main's fail-open.
+   Role nouns joined the staff family, and vehicle/fleet, depot/site/premises, order, project families were added so the foreign-header case still blocks.
+   h09, h10, h11, h13, h14, h23 added as honest tests (`test_role_and_asset_nouns_export`).
+
+Measurements: `reviews/T-303-attack.py` main vs branch: block->export 0; HON export->block 0; INV export->block a07, a09, a11, a12, a15, a16, a17, a18, a19.
+Other harnesses: 0 block->export; export->block t-r4-01 (TWIN). The metric-word window stops at any digit (an early draft read "12 - 30 staff" as 12 staff and broke T-302 tests).
+Test file: 46 pass. Full suite: see the line below.

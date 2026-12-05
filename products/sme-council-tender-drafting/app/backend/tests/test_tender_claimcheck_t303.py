@@ -114,3 +114,47 @@ def test_no_metric_noun_keeps_old_behaviour():
     table, quote = tbl("Year", "Turnover", "Employees")
     for claim in ("The 2024 figure was 82 [E-2].", "In 2024 we reached 82 [E-2].", "We recorded 82 in 2024 [E-2]."):
         assert not blocks(claim, table, quote)
+
+
+# round 2: synonym-pair columns must still block (a01-a05 of reviews/T-303-attack.py)
+SYN_PAIR = [
+    ("We employ 300 staff [E-2].", ("Year", "Staff", "People supported"), ("2024", "42", "300")),
+    ("We employ 20 staff [E-2].", ("Year", "Staff", "Agency workers"), ("2024", "12", "20")),
+    ("We hold 9 contracts [E-2].", ("Year", "Contracts held", "Awards won"), ("2024", "14", "9")),
+    ("We serve 40 customers [E-2].", ("Year", "Customers", "Complaints from clients"), ("2024", "900", "40")),
+    ("Our headcount was 11 in 2024 [E-2].", ("Year", "Headcount", "FTE"), ("2024", "14", "11")),
+]
+
+
+@pytest.mark.parametrize("claim,hdr,row", SYN_PAIR)
+def test_synonym_pair_columns_still_block(claim, hdr, row):
+    table, quote = tbl(*hdr, row=row)
+    assert blocks(claim, table, quote)
+
+
+# round 2: unknown nouns and role nouns keep main's behaviour (honest)
+ROLE = [
+    ("Our team of 82 [E-2].", ("Year", "Turnover", "Employees"), ("2024", "£2.97m", "82")),
+    ("We have 82 operatives [E-2].", ("Year", "Turnover", "Employees"), ("2024", "£2.97m", "82")),
+    ("We employ 82 carers [E-2].", ("Year", "Turnover", "Staff"), ("2024", "£2.97m", "82")),
+    ("We employ 82 cleaners [E-2].", ("Year", "Turnover", "Staff"), ("2024", "£2.97m", "82")),
+    ("We run 40 vehicles [E-2].", ("Year", "Fleet size", "Staff"), ("2024", "40", "82")),
+    ("We operate 3 depots [E-2].", ("Year", "Sites", "Staff"), ("2024", "3", "82")),
+]
+
+
+@pytest.mark.parametrize("claim,hdr,row", ROLE)
+def test_role_and_asset_nouns_export(claim, hdr, row):
+    table, quote = tbl(*hdr, row=row)
+    assert not blocks(claim, table, quote)
+
+
+def test_pound_cell_regex_is_linear():
+    import re
+    import time
+    m = next(cc._NUM.finditer("Profit was £2.97m"))
+    t0 = time.perf_counter()
+    assert not cc._pound_cell_hits(m, " " * 5000 + "x")
+    assert not cc._pound_cell_hits(m, " " * 5000)
+    assert time.perf_counter() - t0 < 0.2
+    assert cc._pound_cell_hits(m, " £2.97m ") and cc._pound_cell_hits(m, "2.97") and not cc._pound_cell_hits(m, "£2.98m")

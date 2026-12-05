@@ -1367,9 +1367,14 @@ def _cell_hits(m: re.Match, cell: str) -> bool:
     return re.fullmatch(rf"\s*(?:[-\u2212\u2013]?\s*{d}|{d}\s*(?:/|of|out\s+of)\s*\d+|\d+\s*(?:/|of|out\s+of)\s*{d})\s*", cell) is not None
 
 
+_POUND_CELL = re.compile(r"[-\u2212\u2013]?\u00a3?\s?(\d[\d,]*(?:\.\d+)?)\s?(?:m|k|bn|million|billion|thousand)?", re.I)
+
+
 def _pound_cell_hits(m: re.Match, cell: str) -> bool:
-    """T-303: a table cell that is the pound figure of `m` ("\u00a32.97m", "2.97", "\u00a3 2.97 million")."""
-    return re.fullmatch(rf"\s*[-\u2212\u2013]?\s*\u00a3?\s*{re.escape(m.group(2))}\s*(?:m|k|bn|million|billion|thousand)?\s*", cell, re.I) is not None
+    """T-303: a table cell that is the pound figure of `m` ("\u00a32.97m", "2.97", "\u00a3 2.97 million"). Linear: the cell is stripped first and a
+    cell too long to be a figure is not read."""
+    c = cell.strip()
+    return len(c) <= 40 and _POUND_CELL.fullmatch(c) is not None and _POUND_CELL.fullmatch(c).group(1) == m.group(2)
 
 
 @functools.lru_cache(maxsize=256)
@@ -1428,15 +1433,18 @@ def _column_fit(m: re.Match, tables: str, quote: str = "", pound: bool = False) 
         hcells = _header_cells(i, units, len(cells))
         if len(hcells) != len(cells):
             return None
-        hs = [_syn_expand({_stem(w) for w in match_tokens(h)}) & _syn_expand(cs) for h in hcells]
+        hs = [{_stem(w) for w in match_tokens(h)} & cs for h in hcells]
         if not any(hs):
-            # T-303: the claim names no column. When it names a metric noun of its own that this figure's column header and the row's own
-            # label (its other text cells) do not carry, the figure is another column's ("82 contracts" against Turnover | Employees).
-            ms = _metric_stems(s, m)
-            if ms and not (_syn_expand(ms) & _syn_expand(_row_label_stems(cells, idx) | {_stem(w) for k in idx for w in match_tokens(hcells[k])})):
+            # T-303: the claim names no column. When its metric noun belongs to a KNOWN metric family, the figure's own column header belongs to
+            # another known family, and the row label does not carry the claim's family, the figure is another column's ("82 contracts" against
+            # Turnover | Employees). Unknown nouns (team, carers, ...) and unknown headers keep the old fail-open. Families only spare, never back.
+            cf = _families(_metric_stems(s, m))
+            hf = _families({_stem(w) for k in idx for w in match_tokens(hcells[k])})
+            rf = _families(_row_label_stems(cells, idx))
+            if cf and hf and not (cf & hf) and not (cf & rf):
                 wrong = True
                 continue
-            return None   # the claim names no column and no metric
+            return None   # the claim names no column and no known metric
         if any(hs[k] for k in idx):
             return "right"   # the claim names this figure's own column
         wrong = True
@@ -1446,32 +1454,34 @@ def _column_fit(m: re.Match, tables: str, quote: str = "", pound: bool = False) 
 # T-303: metric nouns around a table figure. Equivalent words share a group; a claim word counts as a metric noun unless it is filler, a
 # time word, a month or a verb form. Used only to REMOVE a backing (a figure whose column header and row label share nothing with the
 # claim's metric noun), never to add one.
-_SYN_WORDS = ("staff employee employees headcount people workforce personnel fte worker workers head heads",
+_SYN_WORDS = ("staff employee employees headcount people workforce personnel fte worker workers head heads operative operatives carer carers cleaner cleaners "
+              "driver drivers team teams colleague colleagues",
               "turnover revenue revenues sales income takings",
-              "profit profits surplus earnings margin",
+              "profit profits surplus earnings margin ebitda",
               "cost costs expense expenses expenditure spend spending",
               "budget budgets allocation",
-              "contract contracts award awards",
-              "customer customers client clients")
+              "contract contracts award awards tender tenders",
+              "customer customers client clients",
+              "vehicle vehicles fleet van vans lorry lorries",
+              "depot depots site sites premises location locations office offices",
+              "order orders",
+              "project projects")
 _METRIC_SKIP_WORDS = frozenset("""our we us their they its the this that these those council company business total overall annual annually average number numbers
 rate level levels figure figures amount value values financial fiscal calendar year years month months quarter week weeks day days march april may june
 july august september october november december january february jan feb mar apr jun jul aug sep sept oct nov dec during across within around about
 approximately roughly nearly over under more less than each every per also still now then only just some all any held hold holds made make makes had has
 have having were was are been being did does done totals reached stood""".split())
-_syn_cache: list = []
+_FAM_CACHE: list = []   # built on first use: `_stem` is defined further down the module
 
 
-def _syn_expand(stems: set[str]) -> set[str]:
-    if not _syn_cache:
-        _syn_cache.append(tuple(frozenset(_stem(w) for w in g.split()) | frozenset(g.split()) for g in _SYN_WORDS))
-    out = set(stems)
-    for g in _syn_cache[0]:
-        if g & stems:
-            out |= g
-    return out
+def _families(stems: set[str]) -> set[int]:
+    """Indexes of the known metric families that hold any of `stems` (the synonym groups of `_SYN_WORDS`)."""
+    if not _FAM_CACHE:
+        _FAM_CACHE.append(tuple(frozenset(g.split()) | frozenset(_stem(w) for w in g.split()) for g in _SYN_WORDS))
+    return {i for i, g in enumerate(_FAM_CACHE[0]) if g & stems}
 
 
-_SEG_BREAK = re.compile(r"[|;:,.!?\n]")
+_SEG_BREAK = re.compile(r"[|;:,.!?\n\d]")
 _IRREG_VERB = frozenset("saw rose fell grew ran won took gave got stood hold held made had has have was were are been did does done reach reaches record records "
                         "report reports stand stands hire hires".split())
 
