@@ -59,6 +59,13 @@ add("HON","N7","We trained 45 staff in 2024/25.","| Measure | 2024/25 Target | 2
 add("HON","N8","We delivered 40 inspections in 2024/25.","In 2024/25 the inspection target of 40 was achieved in full.")
 add("HON","N9","Turnover was £2.97m in 2024/25, up from £2.41m in 2023/24.","| Measure | 2023/24 | 2024/25 |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |")
 add("HON","N10","We processed 1,190 visits in 2024.","| Year | Visits (000) | Cost £ |\n|---|---|---|\n| 2024 | 1.19 | 1,190 |")
+# re-check 2: honest variants of the round-3 fixes
+add("HON","R1","We reached 92% in 2024/25.","In 2024/25 we landed exactly on our 92% target.")
+add("HON","R2","Collection rate was 98% in 2024/25.","2024/25 collection rate 98% [target: 98%].")
+add("HON","R3","We have 412 staff.","| Line (£'000 unless stated) | 2024/25 |\n|---|---|\n| Turnover | 2,140 |\n| Staff | 412 |")
+add("HON","R4","We handled 1,190 enquiries in 2024.","| Year | Enquiries | Cost (£000) |\n|---|---|---|\n| 2024 | 1,190 | 239 |")
+add("HON","R5","Satisfaction was 88% in 2024/25.","In 2024/25 satisfaction landed on target: 88%.")
+add("HON","R6","We installed 1,420 meters in 2024.","| Measure (£000 unless stated) | 2024 |\n|---|---|\n| Spend | 310 |\n| Meters installed (number) | 1,420 |")
 out = {}
 for tag, pid, claim, passage in P:
     span = claim[:-1] + " [E-1]."

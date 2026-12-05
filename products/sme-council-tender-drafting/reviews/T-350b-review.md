@@ -207,3 +207,56 @@ N1 and N7 to N10 export correctly. These cover "reserved" (budget), "target / ac
 - prose FY (B2)
 - restatement wording "first published", "initially reported", "amended" (C1, C2)
 - suggestions S1 to S4 above
+
+---
+
+# Re-check 2 (round 3, head eb28f247)
+
+Reviewer: opus, 2026-12-05. I compared with a clean worktree of origin/main at 0aab3e8c. Its backend is identical to df4fa616. I added R1 to R6 (honest variants of the round-3 fixes) to `reviews/T-350b-fresh.py`.
+
+## Correction to re-check 1
+**The builder is right.** N8, N9 and N10 block on main, in kept, raw and flat form, and they also block on the branch, in every round. They were never branch over-blocks. My re-check 1 line "N1 and N7 to N10 export correctly" was wrong: only N1 and N7 export.
+
+## Verdict: CHANGES
+- It is still block-only. 0 block->export everywhere.
+- N2 to N6 now export.
+- But there are **4 new honest over-blocks versus main**: 1 sealed honest row and 3 of my 6 new honest rows. The verdict rule needs 0.
+
+## Numbers
+**Targeted tests** (t350b, t350, t346, t304): 965 passed, 30 skipped, 0 failed.
+
+**T-351 harness:** 4,950 calls, block->export 0, export->block 0.
+
+**Sealed T-346 set:**
+
+| Form | INV blocked, main / branch | HON blocked, main / branch | block->export |
+|---|---|---|---|
+| raw | 90 / **94** | 39 / **40** | 0 |
+| kept | 90 / **94** | 39 / **40** | 0 |
+| flat | 90 / 91 | 39 / 39 | 0 |
+
+- **All four target rows (030, 033, 052, 068) now block** in raw and kept form. In flat form only 052 blocks; the others are one-line tables, which go to follow-up.
+- **Honest over-block: T346-107** (raw and kept). The passage has a first header cell "Metric (£k unless stated)", and the claim's unit word ("FTE") is in the row label "Staff (FTE)".
+  - `_in_thousands` builds `own` from the cell's column header, `hdr[0]` and the row label (planclaims.py, the `if word:` branch).
+  - `hdr[0]` carries the table-wide "unless stated" money marker, so the scope check is met by a money marker meant for other rows.
+
+**Fresh rows** (19 INV, 33 HON):
+- **INV blocked, main / branch:** kept 7 / 11, raw 7 / 11, flat 7 / 8. Still exporting: A2, A3, A7, A4, B3, B2, C1, C2 (all for the follow-up file).
+- **HON:** main blocks H8, N8, N9, N10 and R6; the branch also blocks those.
+- **New honest blocks, branch only:**
+
+| # | Claim / evidence | Cause |
+|---|---|---|
+| R1 | "We reached 92% in 2024/25." / "In 2024/25 we landed exactly on our 92% target." | no word before the figure, so the post-figure word "target" decides: plan. "on our ... target" is not `on\s+target` |
+| R2 | "Collection rate was 98% in 2024/25." / "2024/25 collection rate 98% [target: 98%]." | the bracket strip covers `(...)` only, not `[...]`. Flat form also blocks |
+| R3 | "We have 412 staff." / header "Line (£'000 unless stated)", row "Staff \| 412" | same as T346-107: `hdr[0]` marker plus "staf" in the row label |
+
+- R4 (Enquiries next to a Cost (£000) column), R5 ("landed on target: 88%") and R6 (blocks on main too) are not branch regressions.
+
+## Must fix
+These are structural fixes, so another round of word-list patches is not needed.
+1. **Class 1: never take a plan verdict from words after the figure.** In `_kind_before_after`, drop the post-figure lookup, or let it return only "actual" or "". A plan word that follows a figure usually labels a comparison ("our 92% target", "[target: 98%]"). Plan stays plan only through a pre-figure frame ("target of X", "Target 2025/26: X", "aim to ... X"). This fixes R1 and R2 and keeps the dev probes p01 to p08, which all use a pre-figure frame. Re-run them to confirm.
+2. **Class 4, non-£ units: do not use `hdr[0]` and ignore "unless stated" markers.** Build `own` from the cell's column header and the row label only. Skip any marker whose text contains `unless\s+(?:otherwise\s+)?stated`. This fixes T346-107 and R3. 068 still blocks, because "kWh (000)" is the column header of its cell.
+3. **Tests:** add R1, R2, R3 and a T346-107-shaped twin (with different figures) as exporting tests. Then re-run the harness.
+
+The follow-up list is unchanged from re-check 1.
