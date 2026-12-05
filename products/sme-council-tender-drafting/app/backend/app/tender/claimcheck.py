@@ -3005,6 +3005,7 @@ def _quote_cells(quote: str) -> tuple[list[tuple[int | None, int, int, set, set]
     cells: list[tuple[int | None, int, int, set, set]] = []
     index: dict[str, list[int]] = {}
     units: dict[int, str] = {}
+    strict: set[int] = set()
     for i in range(0, len(parts), 2):
         u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i].lstrip()
         if not any(c.isdigit() for c in u):
@@ -3012,6 +3013,8 @@ def _quote_cells(quote: str) -> tuple[list[tuple[int | None, int, int, set, set]
         keys = _year_keys(u, loose=True)   # T-333 review: the quote side is read loosely ("In 2025 turnover ..."), as `_years` itself advises
         yr = (-1 if len(keys) > 1 else _prior_year_start(keys)) if keys else None
         units[i] = u
+        if keys and _year_keys(u) == keys:
+            strict.add(i)   # every year of the unit passes the strict reading (a real year, not "Ref 2019" or "Founded 2024")
         row = _row_cell_texts(u) if "|" in u else [u]
         for col, c in enumerate(row):
             cs = _strip_years(c)
@@ -3025,7 +3028,7 @@ def _quote_cells(quote: str) -> tuple[list[tuple[int | None, int, int, set, set]
                 index.setdefault(d, []).append(len(cells) - 1)
             if len(cells) > _CELL_CAP:
                 return None
-    return cells, index, units   # type: ignore[return-value]
+    return cells, index, units, strict   # type: ignore[return-value]
 
 
 def _holders(ft: str, cells, index) -> list:
@@ -3047,7 +3050,7 @@ def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False, xyear: int | Non
     or rows without a year give no support."""
     if qc is None:
         return False
-    cells, index, units = qc
+    cells, index, units, strict = qc
     xs, ys = _holders(xft, cells, index), _holders(cft, cells, index)
     for xy, xc, xw, _, _, xu in xs[:200]:
         for yy, yc, yw, _, _, yu in ys[:200]:
@@ -3061,6 +3064,8 @@ def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False, xyear: int | Non
                     return True
             elif xy is not None and yy is not None and xy >= 0 and yy >= 0 and yy - xy == 1 and xc == yc:
                 # T-333 round 3: the rows' years must be the years the claim gives X and itself; a range or list of years for X gives no support
+                if dated and xyear is None and cyear is None and not (xu in strict and yu in strict):
+                    continue   # T-333 round 4: an undated claim ("the year before") needs strict years on both rows, not "Ref 2019" / "Since 2025" labels
                 if dated and (xmulti or (xyear is not None and xy != xyear) or (cyear is not None and yy != cyear)):
                     continue
                 return True

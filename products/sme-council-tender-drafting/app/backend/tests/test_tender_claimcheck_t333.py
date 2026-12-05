@@ -175,3 +175,17 @@ def test_round3_long_whitespace_after_x_is_linear():
     t0 = time.perf_counter()
     cc._prior_cmp_conflict(claim, _PROSE)
     assert time.perf_counter() - t0 < 0.5
+
+
+@pytest.mark.parametrize("claim", [
+    "Turnover was £3.82m, up from £3.41m the year before [E-2].",
+    "Turnover was £3.82m, up from £3.41m the previous year [E-2].",
+    "Turnover was £3.82m, up from £3.41m last year [E-2].",
+])
+@pytest.mark.parametrize("quote", [
+    "Founded 2024, turnover £3.41m. Since 2025, turnover £3.82m.",
+    "Ref 2019: turnover £3.41m. Ref 2020: turnover £3.82m.",
+    "Call 2025 3410 about £3.41m. Call 2026 3820 about £3.82m.",
+])
+def test_round4_undated_claim_needs_strict_years_blocks(claim, quote):
+    assert blocks(claim, quote, quote)
