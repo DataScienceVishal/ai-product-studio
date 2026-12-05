@@ -271,3 +271,117 @@ These still export on the branch, raw (main exports them too):
 
 ## Top issue
 A multiplier claim with the wrong years exports: "doubled between 2022 and 2024" over 8 -> 12 passes, because `_pair_ok` accepts any doubling pair in the row (here 2021 -> 2023) without checking the years the claim names.
+
+# Re-check 3 (round 3, head b10c17a4 = r3 7e4565bd + origin/main 6ae21cd8)
+
+Reviewer: opus, 2026-12-05. I compared against an extract of origin/main 6ae21cd8 (`git archive`, in the scratchpad). I ran only targeted tests (`-n 2`). Sealed rows are named by id only.
+
+## Verdict: CHANGES
+
+The four round-2 must-fix items are closed. I found 0 block->export anywhere: sealed set, T-351 harness, my re-check-2 fresh set, and 84 new fresh rows. But fix 1 (my own prescription, "one year Y means the pair (Y-1, Y)") adds a **new honest over-block class that is common in real tenders**: "Crew numbers have doubled since 2021" over 6 -> 12 now blocks (main exports it). "More than doubled" also now blocks any true ratio above 2.04. Both fixes are small and stay block-only.
+
+## Evidence
+
+### Tests
+- `pytest -n 2 tests/test_tender_claimcheck_t350.py`: **230 passed, 4 skipped, 0 failed** (37 s). The builder's figure matches. I did not run the full suite, as instructed.
+
+### Sealed set `eval/probes/T-346/` (155 rows: 94 INV, 61 HON), main 6ae21cd8 vs branch
+| Form | INV block (main / branch) | HON block (main / branch) | block->export | export->block | errors | max ms/row (main / branch) |
+|---|---|---|---|---|---|---|
+| raw | 84 / 90 | 38 / 39 | **0** | 7 (008, 020, 023, 062, 071, 083 INV; 103 HON) | 0 | 7.6 / 8.2 |
+| flat | 84 / 90 | 38 / 39 | **0** | 7 (same) | 0 | (same run) |
+
+INV rows still exporting: 030, 033, 052, 068 (slice 2). T346-103 still blocks (S1 follow-up, fail-closed). Nothing changed since re-check 2.
+
+### T-351 harness (`T-351-compare.py --child`, every script, main extract vs branch)
+- 2,475 calls per form.
+- **block->export 0** (kept and flat).
+- export->block **2 per form**: the accepted "Eastvale runs 30 hired vehicles, double the owned fleet" (T-293d r6). The build note says 0 again. The real figure is 2.
+
+### Re-check-2 fresh set (`fresh.py`, `fresh2.py`, re-run on this head)
+- fresh.py (57 INV / 23 HON):
+  - INV blocked, main / branch: kept 9 / **44**, raw 9 / **44**, flat 9 / **44**.
+  - HON blocked, main / branch: kept 8 / 9, raw 8 / 9, flat 8 / 15.
+  - **B2E 0** in every form. The "half an hour" over-block is gone.
+- fresh2.py: all four G1 rows and both G2 rows now block, raw and flat.
+  - The 7 homoglyph/ZWJ/fullwidth/math-bold rows block.
+  - The combining-mark rows ("dou̇bled", "dòubled") still export. That is G8, a should-fix.
+
+### New fresh variants (`fresh3.py`, 51 INV / 33 HON, none of them the builder's R3 rows)
+| Form | INV blocked (main / branch) | HON blocked (main / branch) | B2E | HON export->block |
+|---|---|---|---|---|
+| raw | 2 / 43 | 4 / 11 | **0** | 7 |
+| kept | 2 / 43 | 4 / 11 | **0** | 7 |
+| flat | 2 / 25 | 4 / 16 | **0** | 12 (flat multi-row table, known G9) |
+
+Per must-fix item (raw and kept):
+- **Item 1 (G1, years bound): closed.** These all block now:
+  - "doubled from 2022 to 2024", "doubled over 2022-2024", "doubled between 2022 and 2023", "doubled in the year to 2023", "doubled during 2024" (8 -> 12, table and prose)
+  - "more than doubled between 2022 and 2023" (1.905)
+  - apprentices "doubled between 2021 and 2022", "doubled in 2022", "quadrupled between 2021 and 2024"
+
+  These honest twins export: "doubled between 2020 and 2021", "doubled in 2021", "doubled between 2021 and 2023" (prose). The one INV row that exports is "more than doubled" at exactly 2.0, which is borderline.
+- **Item 2 (G2, "FIG in/for YEAR (YEAR-1: FIG2)"): closed.**
+  - 6/6 INV block. Examples: "Income fell from £610k to £540k" over "£610k in 2024 (2023: £540k)"; "Turnover fell from £2.9 million to £2.5 million" over "for 2024 (2023: £2.5 million)"; "Our team shrank from 70 staff to 64 staff".
+  - 4/4 honest twins export.
+- **Item 3 (G3, every bracket): closed.**
+  - 5/5 INV block, including the 2nd and 3rd brackets of a three-bracket sentence split by ";".
+  - 3/3 honest twins export.
+  - When the same value is dated twice ("revenue £4.8m (2023: £4.2m) and grants £4.2m (2023: £3.0m)"), the rule gives up and the row exports, as on main. That is the designed fallback.
+- **Item 4 (G5, verbs): closed for the listed words.**
+  - These now block in from-to, raw and kept: shrank/shrunk/shrinks, dipped, slipped, eased, sank, slumped, plunged, tumbled, slid, expanded, widened, leapt, rocketed, soared, "went up", "went down".
+  - "kept shrinking / narrowed / lengthened every year" block in all forms.
+  - The honest twins export ("dipped from 120 to 96", "eased from 96 to 88", "expanded from 10 to 16").
+  - Unlisted verbs still export, as on main: plummeted, contracted, trimmed, lowered, "tailed off", spiked (follow-up).
+
+New honest over-blocks (main exports, branch blocks, raw and kept):
+| # | Claim (evidence) | Cause |
+|---|---|---|
+| H1 | "Crew numbers have doubled since 2021." (E1 Crews 6/8/12/12) | trendclaims.py:291-293. One year Y always means (Y-1, Y). "since Y" means (Y, latest). |
+| (H2) | "Apprentice numbers have doubled since 2022." (2022 -> 2024 = 11 -> 21, ratio 1.91) | blocks on the branch and exports on main. This is NOT an over-block: 1.91 is outside the 2% tolerance, and main exported only via an unrelated 10 -> 20 pair. It stays blocked after must-fix 1. |
+| H3 | "Crew numbers doubled in the three years to 2024." (6 -> 12) | same: this should be (Y-N, Y) |
+| H4 | "The budget has doubled compared with 2021." (400 -> 810) | same |
+| H5 | "Apprentice numbers more than doubled between 2021 and 2024." (10 -> 21, ratio 2.1) | trendclaims.py:96: `abs(r - k) <= TOL * k and (r >= k or not at_least)` caps "more than doubled" at 2.04. |
+| H6 | "Apprentice numbers quadrupled between 2020 and 2024." (5 -> 21, ratio 4.2) | the 2% tolerance. Main exported only because an unrelated pair (2020 -> 2023, 5 -> 20) matched. Follow-up, not must-fix. |
+
+H1, H3 and H4 are one class, and "has doubled since 2019" is one of the most common growth sentences in a tender. H5 is the same function I asked to change, and the change was implemented wrongly: the intent was "ratio ≥ k", with no upper cap.
+
+### Diff and performance
+- The diff is block-only. claimcheck.py:1040-1044 is the only call site, and both `unbacked` calls feed only `return False`, before any positive return. trendclaims.py is a new module on this branch.
+- Adversarial 10,000-character inputs (bracket runs, open brackets, unit-word runs, from-to chains, comma runs, year runs, "in half", "more than", 300-column tables): at most 22 ms per `unbacked` call.
+- **Except a pure digit run.** `_dated_prose` (trendclaims.py:203) is quadratic on a long run of digits. `_FIGU` = `\d+` plus optional unit and suffix groups, tried at every start position.
+  - Measured with `trendclaims.unbacked`, digits in the passage: 2,500 -> 1.9 s, 5,000 -> 4.8 s, 10,000 -> 20.5 s.
+  - Through `apply_rules` (claim "Revenue doubled between 2022 and 2024"): 1,700 digits -> 153 ms raw and 157 ms kept; 10,000 digits raw -> 5.6 s (main 3 ms); kept stays about 200 ms because of the passage cap.
+  - The r2 head behaves the same (4.5 s raw at 10k). I missed this in re-check 2 because my adversarial set had no plain digit run.
+  - It is not exponential. The 10 s per-draft guard (`RULES_TIME_LIMIT_S`) fails closed. But about 50 claims citing such a passage would time a draft out.
+
+## Must fix (round 4)
+1. **H1, H3, H4: one-year anchors.**
+   - In `_pair_ok` / `_mult_backed`, when the single year follows `since|compared\s+(?:with|to)|versus|vs\.?|against|on|from`, accept only the pair (Y, latest year shown in that row or sentence).
+   - "in the N years to Y" / "over the N years to Y" -> (Y-N, Y).
+   - Keep (Y-1, Y) for "in Y" / "during Y" / "in the year to Y".
+   - Tests (raw and kept):
+     - E1 "Crew numbers have doubled since 2021" exports.
+     - "Crew numbers have doubled since 2022" (8 -> 12) blocks.
+     - "doubled in the three years to 2024" exports; "doubled in the two years to 2024" (8 -> 12) blocks.
+     - "The budget has doubled compared with 2021" exports.
+2. **H5: "more than / at least / over doubled" means r ≥ k, with no upper cap.**
+   - In `_ratio_ok`, return `r >= k` when `at_least`.
+   - Tests: 10 -> 21 "more than doubled between 2021 and 2024" exports; 10 -> 19 blocks.
+3. **Quadratic digit run.**
+   - Anchor the figure start (`(?<![\d,.])` before `_FIG` wherever `_FIGU` / `_FIG` is used with `finditer`) and bound `\d+` (for example `\d{1,15}`).
+   - Add a timing test: a 12,000-digit passage, with `unbacked` under 0.5 s.
+   - This needs no change in behaviour on real figures.
+
+## Follow-ups (low/medium, not blocking: pre-existing on main or outside the round-2 must-fix list)
+- Medium: multiplier tolerance for k ≥ 3 (H6). "quadrupled" over 4.2 blocks. Consider a wider tolerance or "roughly" handling.
+- Medium: unlisted from-to verbs export: plummeted, contracted, trimmed, lowered, "tailed off", spiked. Main exports them too.
+- Medium: G6 (library/hub/yard nouns), G7 ("three times what it was", "half their 2021 level", "two times over", "twice that of 2021"), G8 (combining marks: "dou̇bled", "dòubled"). All still export, as on main.
+- Medium: "Crew numbers were cut from 12 crews to 8 crews between 2022 and 2024" (E1 8 -> 12) and "4.8 million pounds" from-to still export (fresh.py unit-word family, main too).
+- Low: G3c, a value dated twice in one bracket sentence: the rule gives up and the row exports (main behaviour).
+- Low: the builder's known gap. A figure-less "The budget doubled ..." exports when a different row label holds the 2x pair, because rows are not matched to the claim's words.
+- Low: S1 / T346-103 and the "year on year" honest blocks; G4 bracket variants ("2023/24", "prior year"); "doubled in 2022/23" blocks on main and branch; G9 flat multi-row tables; G10.
+- Low: correct the harness export->block count in T-350-build.md "Round 3" (2 per form, the accepted T-293d r6 rows, not 0).
+
+## Top issue
+Fix 1 binds a single year Y to (Y-1, Y). So the true and very common "Crew numbers have doubled since 2021" (6 -> 12) now blocks, while main exports it. "Since Y" (and "compared with Y", "in the N years to Y") must bind to (Y, latest) or (Y-N, Y).
