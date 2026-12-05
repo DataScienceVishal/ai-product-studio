@@ -13,7 +13,7 @@ Branch `p/sme-council-tender-drafting/T-304`, from main (T-344 merged). Code: `a
 2,592 rows: 6 quote shapes (single row, two-row up table, two-row down table, three-row table, prose up-from, prose down-from) x 32 trend verb forms x 3 figures x 5 date forms (trend rows), plus 12 plain honest claims per quote. Ground truth computed per row.
 - Invented trend rows that export on main and block on branch: **946**. Invented rows still blocking on both: 1,209. Invented rows still exporting on the branch: **0**.
 - Honest trend rows (right direction, figure of the later row, no ratio): 294 export on both, 71 block on both (FY-wording "in the year to 31 March 2024" with no FY header; pre-existing on main), **newly blocked 0**.
-- Plain honest non-trend rows (36 per...12 claims x 6 quotes, incl. noun uses, "up to £2.97m cover", "made up"): **newly blocked 0**.
+- Plain honest non-trend rows (12 claims x 6 quotes, incl. noun uses, "up to £2.97m cover", "made up"): **newly blocked 0**.
 - `reviews/T-293e-attack.py` (187 rows) main vs branch: **0 flips**. Its FY-worded r2-07/r2-08 already block on main (FY header rules); the leak is the bare-year twin, which the grid and tests cover.
 - Item B probe (8 invented rows r2-01/02/05/11, r3-19/20 and variants, bare year): all export on main, all block here. Honest probes (single row, two rows, FY2024 cell, "Year to 31 March 2024" cell, column-oriented table, year column) 0 newly blocked. Over-block: honest "2024 (restated)" row now blocks (fail-closed, as S7 asks).
 
@@ -29,4 +29,5 @@ Branch `p/sme-council-tender-drafting/T-304`, from main (T-344 merged). Code: `a
 
 ## Suite
 Command: `cd products/sme-council-tender-drafting/app/backend && /usr/bin/python3 -m pytest -q -n 4 -o addopts=""` (scripts/test-env.sh, local Postgres 16).
-Result: SEE_BELOW
+Result on code commit 4ca173b6c800160f40e0097817fed7932807d007 (this note is the only later change): **9914 passed, 1 failed, 2 skipped, 50 xfailed** (552 s). The one failure is `test_tender_claimcheck_t287.py::test_code_scan_still_linear`, a wall-clock ratio test of `_blank_present_codes` (code this task does not touch) that failed under -n 4 load; it passes alone (2 reruns, ~1 s). Not re-run in full.
+First full run (code commit 850c7618) had 5 real failures, fixed in 4ca173b6: (1) "went up to" in a quote was read as a cap, (2) "Herbicide use down 64%" was read as phrasal "use down" (phrasal list trimmed), (3) item B treated a date cell "3 September 2027" as a labelled year row (labelled now means the cell starts with the year), (4) `test_tender_claimcheck_t257.py` case "fell to 1.2% last year" against a direction-free source "were 1.2% last year" was pinned as passing ("one-sided: unchanged"); that is exactly the single-figure leak, so the case moved to a new test that expects a flag (reviewer: please confirm this intentional contract change).
