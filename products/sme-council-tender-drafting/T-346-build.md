@@ -1,0 +1,51 @@
+# T-346 slice A build note: year-column tables as a structured parse
+
+Branch `p/sme-council-tender-drafting/T-346`, built to `DESIGN-T-346.md` (reviewer PASS incl. Re-checks 1 and 2) and `NEXT-T-346.md`. I did not open `eval/probes/T-346/`.
+
+## What changed
+- New pure module `app/backend/app/tender/trendparse.py` (no I/O, no import from claimcheck). P0 to P5 and M0 to M7 only; no captions, no comparatives, no prose pairs.
+  `_T346_SLICES = frozenset({"A"})`; a block no enabled grammar consumes gives None (P2).
+  - P0: a passage with `len(received) >= PASSAGE_CUT` (= `draft.APP_PASSAGE_CHARS`, 1700) gives None, checked on the text as received, before `_norm_odd` (N2).
+  - P1: one `re.ASCII` pass, closed token classes, strict FIG grammar, bad digit runs / non-ASCII letters or digits / OTHER characters give None; caps 1000 tokens (the 200-fact cap
+    sits behind it and cannot be reached in a 1700-char passage; kept as a defensive cap).
+  - P3/P4: header `corner | YEAR... |` (corner empty or Metric/Measure/Indicator/Item/KPI; years distinct, monotonic, not mixed with FY), optional dashes row, body rows
+    `label | FIG...` with the header width, 1 to 5 WORD label, no repeated label; a blank line ends a table and a following pipe row needs its own year header; a non-pipe line is unconsumed.
+    Flattened = any two rows (header, dashes, body) share a line: then one body row only (r3x-16-flat blocks).
+  - P5: calendar year actual iff `< now_year`; FY year iff `+1 < now_year`; else unknown (never binds).
+  - M0 to M7 as designed: VERB token at `wst` with `(d,k)`, FIG `yft` at `nm`; the clause is read on tokens (`In YEAR ,` prefix, clause to first COMMA/SEMI/STOP); N1: no FIG/YEAR/FY_YEAR
+    outside the prefix and the clause; every pool passage must parse; exactly one actual Y of the claim's value and unit; quote lies in Y's passage; X = latest earlier actual fact of the same group;
+    one fact per X period and Y period for the metric across the pool; claim year equals Y's period and kind, else Y holds the maximum period of any fact of the metric (unknown included);
+    direction, ratio words need X>0 and Y>0 and the 12% tolerance of `_t_pair_backs`; M6 exact label tuple, trailing "s" fold only. M7 is vacuous in slice A (no status grammar exists).
+- `claimcheck.py`: `from . import trendparse`; `_t346_prep` (`_norm_odd`, None when `_fold_text` changes it); `_trend_unbacked(span, quote, scope, pool=None)` with a per-call `tcache`; the single call site
+  `if not _t_pair_backs(...) and not trendparse.backs(strip_marks(span), pool, quote, d, k, yft, nm, wst, _now_year(), tcache, _t346_prep): return True`; `_figures_supported` passes its `pool`.
+  The `by N%` early return, the quote's-own-wording `continue` and everything else is unchanged. `pool=None` changes nothing.
+- Tests: new `tests/test_tender_claimcheck_t346.py` (339 tests). Edit to `tests/test_tender_claimcheck_t304.py`: six rows left `LOST_R4` because slice A recovers them (reviewer: confirm row by row):
+  t13 multi-line (Missed bins), t14 FY flat (Staff), YT_DOWN "Turnover fell" multi-line, "Turnover rose" with Staff-first multi-line, the same with Turnover-first multi-line, "Vehicles fell" and "Vehicle" singular (multi-line).
+  The multi-line two-row forms only export when rows are on real lines; the flattened two-row forms still block (tested).
+
+## Attack scripts, branch vs main (each row run raw and flattened with `" ".join(q.split())` on passages and quote; driver in the session scratchpad)
+| Script | Rows | block->export raw / flat | export->block |
+|---|---|---|---|
+| T-304-r1-attack | 145 | 6 / 6, all HON: t01, t13, t14, r3h-02, r3h-03, r3h-04 (0 INV, 0 EDGE) | 0 |
+| T-293e-attack | 187 | 0 / 0 | 0 |
+| T-347-variants | 35 | 0 / 0 | 0 |
+| T-347-r1-fresh | 22 | 0 / 0 | 0 |
+| T-303-attack | 68 | 0 / 0 | 0 |
+So 0 INV/EDGE rows go block to export in either form. Honest rows still blocked (as on main): everything slice B/C or multi-row flattened (p01, p08, p10, r2-18 and the like), r2-19, r3h-01/05/07/08.
+
+## Tests
+- Exports (raw and flat): t01 (single-line and multi-line), t13, t14, r3h-02/03/04, descending year header both directions, FY claim year, plural fold, "In 2024," prefix, doubled, halved, three-year table, percentages, two clean tables cited together.
+- Blocks (raw and flat): the 53 reviewer rows (t02..t12, r2-10..16, r3-04/05/09..13, r3x-14..22, r4-20..38, generated from `reviews/T-304-r1-attack.py`), r3x-16 raw and flat, 19 twins, 9 slice B/C and prose/caption cases,
+  duplicate label, flattened two-row, N1 (7 claims, incl. "Staff rose to 82, by FY2027." and "... in FY2023, FY2026 target."), forecast note in a second cited passage, two passages with different 2023 values,
+  later-column veto, quote in another passage, "Reduced fares rose to 82", tokenizer rejects (`£2,97m`, `2,9,7`, fullwidth digits, Cyrillic o, `*`, `/`, zero-width), 33 P3/P4 rejects.
+- Cut: a valid 1699-char table parses and is backed; the same table at exactly 1700 (what live_passages gives when a qualifier trailer follows) gives None; the `£2.41 m` gap case (1700 as received, 1699 after `_norm_odd`) gives None (N2).
+  The wide table is tested through `trendparse` directly because the full route already blocks it (T-334 row width).
+- Pinned `now_year` 2025/2026/2030: r4-30 blocks at 2026 and 2025, exports at 2030; `| | 2024 | 2025 | 2026 |` with "Staff rose to 82" blocks at 2026 and 2030; FY2025 blocks at 2026, FY2024 exports.
+- Guard: `Limits().passage_chars == APP_PASSAGE_CHARS == PASSAGE_CUT` and no `Limits(passage_chars=...)` or `.passage_chars =` anywhere under `app/`.
+- Timing through `apply_rules`: 9 adversarial shapes at 1,600 and 5,000 chars each under 0.5 s, 5,000 vs 1,000 ratio checks, claim padded with 5,000 spaces.
+
+## Risk for the reviewer
+- In production slice A recovers only single-row, pure-table passages (flattened policy; any prose in a cited passage gives None). That is the decided cost.
+- The pool is the passages cited in the claim's own sentence (apply_rules `cited`), not every `cited_ids` entry of the model item; a test that wants two passages must put two marks in the claim.
+- `quote` containment in Y's passage uses whitespace-collapsed substring; a quote that is a fragment of the table row still passes, one that spans passages does not.
+- Claim parse is strict: the trend clause must be the first clause of the span; extra figures anywhere else in the span stop recovery (N1).
