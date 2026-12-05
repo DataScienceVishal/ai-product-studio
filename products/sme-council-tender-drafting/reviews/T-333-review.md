@@ -70,3 +70,25 @@ Flips: 3 INV rows went from export to block, 1 HON row went from export to block
 ## What is good
 - It is strictly additive and well commented. The fail-closed cap is tested. Empty cells are kept so a blank cell cannot shift a column, and that is tested. Cost is linear.
 - The leak shapes the build note claims to close (band cell, two years back, negation, swapped or equal values, the same figure twice, a shifted year label) are all blocked, and all 16 parametrised leak tests fail on main and pass here.
+
+## Re-check 1 (branch at f009b772, code at 85ba6e99)
+
+**Verdict: CHANGES** (one listed critical row still leaks; no regressions against main)
+
+### Evidence
+- `tests/test_tender_claimcheck_t333.py`: **34 passed in 18.64 s**.
+- 46-claim differential (scratchpad `h/probe.py`, `probe2.py`, `probe3.py`) against origin/main `bfdea404` and the branch: **0 block-to-export flips**. Branch now blocks A06, A13, A14, A16, B01, B02, B07, C01, C03, C04 (all exported on main). H03 and H07 export; H01, H05, H06, H08, H11-H13 still export.
+- Critical 2 ("from X in 2025 to Y"): **closed**. B01 and B02 block, H03 exports.
+- Critical 1 (strict quote-year reading): **mostly closed**. C03, C04 and A16 block, and H07 exports. **C02 still EXPORTS**:
+  - claim `Turnover was £3.82m, up from £3.41m the previous year [E-2].`
+  - quote `Turnover was £3.82m, up from £3.41m in 2021.`
+  - The C02 test the builder added (t333 test l.107) uses my C01 quote ("£3.82m in 2026, up from £3.41m in 2021"), which is a two-year unit. It does not use the C02 quote, which has one year only.
+  - Cause: claimcheck.py l.3043 in `_adjacent_rows`. The same-unit branch accepts a one-year unit whenever `xy` is a real year. In C02 that one year (2021) dates X ("from £3.41m in 2021"), not the unit. So "the previous year" is backed by a figure from 2021.
+  - Fix: when `dated` is set and the unit's only year comes straight after X (it dates X), the unit does not support the pair unless it also holds year xy+1 for Y. Add the real C02 quote as a block test. Main also exports this row, so it is not a regression, but it is a named leak from the round-0 critical.
+- Loose year reading, new export check (scratchpad `h/probe4.py`, 16 rows):
+  - **0 block-to-export flips.**
+  - 7 invented rows went from export to block: L01, L02, L06, L07, L11, L12, L14.
+  - L03, L04, L08 and L10 ("Since 2025", "Before 2025", "FY2025/26", "By 2025") export on both main and the branch. These are pre-existing and low risk.
+
+### Suggestion (non-blocking)
+- New honest over-block L16: the claim `Turnover was £3.82m, up from £3.41m the previous year` against the quote `Turnover was £3.82m in 2026, up from £3.41m in 2025.` exports on main and blocks on the branch. A two-year unit holding years k-1 and k, with X next to k-1 and Y next to k, could count as support.
