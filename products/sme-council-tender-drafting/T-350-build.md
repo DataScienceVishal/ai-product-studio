@@ -29,3 +29,14 @@ Honest over-blocks vs main: 0 in the probes (the one honest probe that blocks, d
 - Series claims need a table row or dated prose with 3+ consecutive years; quarterly/monthly series in tables are not read (headers must be years) and block.
 - Honest over-block: "double the owned fleet" (above).
 - Postgres test DBs are per-run unique names, so the parallel T-354 builder cannot clash with this run; no clash seen.
+
+## Round 2 (reviewer CHANGES, fixes 1-7 + S1)
+Files: `app/backend/app/tender/trendclaims.py`, one call site in `claimcheck._figures_supported`, `tests/test_tender_claimcheck_t350.py`. I did not open `eval/probes/T-346/`.
+- Fix 1 (class 3): `_FROMTO` allows one unit word after each figure (`_FIGU`); `_val` / `_figu_val` read million/thousand/billion; `_dated_order` reads the UK bracket `FIG (YEAR: FIG2)` (exactly one bracket in the sentence; FIG = YEAR+1). Also `_dated_prose` no longer dates `70` in `70 (2023: 64)` as 2023 (negative lookahead on `:`), which had hidden F21.
+- Fix 2: base verbs added to `_UP`/`_DOWN`/`_NEUTRAL`. Fix 3: `_COLL` gains every/each + member noun, "across the board", "the N <plural>" (not time nouns); the "all staff" exclusion no longer matches bare `all our`.
+- Fix 4: hyphenated "-fold", "by a factor of N" (words and digits), "twice/double + that/its/their/our/this/last/YEAR('s)", "in/by (a) half". Fix 6: annually, year by year, uninterrupted, unbroken.
+- Fix 5: call site runs `trendclaims.unbacked` on the span and on `_fold_text(span)`; either True blocks. Block-only.
+- Fix 7: F1-F22 (F7 as three Unicode forms) as blocking tests, raw and flat; honest twins H1-H10 must export (multi-row twins flat are skipped: a flattened multi-row table is unread and blocks, fail closed).
+- S1: "year on year" as the only series word over exactly two consecutive named years, both points shown and moving the claimed way, now exports (tests added; wrong way, unnamed years, or an extra series word still block).
+Results: t350 file 154 passed, 4 skipped; t350 + t346 + t304: 777 passed, 27 skipped, 0 failed. Harness (`reviews/T-351-compare.py`, 2,475 calls): block->export 0, export->block 0. Full suite: see NEXT-T-350.md.
+Known: S2 (polarity list) not done. Flat multi-row honest tables still block (as before).
