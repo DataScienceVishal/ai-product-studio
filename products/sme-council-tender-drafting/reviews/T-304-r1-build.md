@@ -35,3 +35,12 @@ other-metric / forecast-header / single-figure rows block. File: 139 passed.
 
 ## Suite
 `cd products/sme-council-tender-drafting/app/backend && /usr/bin/python3 -m pytest -q -n 4 -o addopts=""` on b67cb5d1: **9954 passed, 0 failed, 2 skipped, 50 xfailed** (493 s).
+
+## Round 2 (re-check 1 CHANGES), code a66aa5d5
+- R1-C1: `_t_dated_figs` marks a figure unusable (year -1) when forecast/projected/target/budget/plan/estimate/expected/goal words sit in the clause after it (up to the next non-year figure, 40 chars) or just before it; such figures never pair (f04-f06).
+- R1-C2: an undated Y pairs only in "Y (YYYY: X)" or when only `.`/`,`/`;`/`)`/end follows it (f01, m02, m06).
+- R1-C3: table row label must share a 5-letter word prefix with the claim (t08); a digitless row or a separator after data rows drops the year header (t10, t11); column shift only when the header's first cell is a year, i.e. a lost blank corner (t12).
+- Tests: +15 in t304 file (11 block, 5 honest) = 154 in file.
+- Reviewer attack `T-304-r1-attack.py` vs c4a88acc: INV rows block->export 0 (was 10); 6/6 HON export; EDGE p06/f07 export, t07 blocks. T-293e: 0 diffs vs main. 750-row grid: 0 block->export vs main, 74 honest recoveries vs c4a88acc kept, 0 new blocks.
+- Full suite on a66aa5d5: 9969 passed, 0 failed, 2 skipped, 50 xfailed (549 s).
+- Leftover (pre-existing on c4a88acc, not caused by r1): "Turnover 2023: £2.41m; 2024 budget: £2.97m." backs "Turnover rose to £2.97m" via the older `_t_pair_backs` path; m04 and f03 unchanged.
