@@ -293,3 +293,21 @@ r4-30 (EDGE, a current-year column that may be a part year) exports on the branc
 **Verdict: CHANGES.**
 - Top issue: 26 fresh invented variants block on c4a88acc and export on the branch.
 - Second issue: `_T_PAIR` catastrophic backtracking, 19 s on a 2000-space quote.
+
+## Re-check 5
+
+**Verdict: PASS.** Branch head dc269cd0, against origin/main 5079ecef. Reviewer: opus re-check, 2026-12-05.
+
+Round 5 does what re-check 4 asked for: it removes the C2/C3 trend recoveries and ships c4a88acc's trend rule plus `_year_cell_conflict`. The checker is now only stricter than main. Honest trend recoveries are given up on purpose, and T-346 tracks bringing them back. I did not reopen that decision.
+
+Evidence:
+1. **Same code as c4a88acc.** `git diff --quiet c4a88acc HEAD -- .../claimcheck.py` is empty, and the blob hash is 2139c805 on both. Diff vs main in `app/` has 185 added lines and nothing removed. It adds `_year_cell_conflict`, which runs before the scope cache, and `_trend_unbacked`, which runs after `_dates_ok` and before `figures_in`. Each one sits behind `if ...: return False` inside `_figures_supported`, so neither can turn a block into an export. No existing line changes. The only edit to old tests is in `test_tender_claimcheck_t257.py`, 6 lines. **Regex timing:** I timed adversarial inputs at 5k, 20k and 50k repetitions: padded `went ... up to`, `up ` repeated in the quote, `by ` repeated, a long `year to ...` year cell, `made up up up`, and `annual annual ... increased`. Time grows in step with input size, about 0.07 s per 1k characters at worst (50k gave 3.3 s, 1.4 s and 0.09 s). Nothing grows faster than linear, so there is no catastrophic backtracking.
+2. **Attack script, 145 rows, branch vs main:** **0 INV or EDGE rows go from block to export.** INV: 116 rows that exported on main now block, 4 still block, and 3 still export on both (m04, f03, r3x-24; these are known leftovers, not regressions). EDGE: 4 rows newly block and 1 still exports. **HON: 16 of 17 newly block vs main** (p01, p10, t01, t13, t14, r2-17/18/19, r3h-01..08). This is the expected cost of giving up recoveries. Only p08 still exports.
+3. **T-293e harness:** 187 rows, output byte-identical on main and the branch (`cmp` clean), **0 diffs**.
+4. **Full suite on the exact branch tree, `-n 4`:** **10075 passed, 30 skipped, 50 xfailed, 0 failed**, exit 0. `git merge-tree --write-tree origin/main HEAD` merges cleanly, and main has not touched `products/sme-council-tender-drafting/` since the merge base ed7d7c68.
+5. **12 new invented trend claims of my own, all block on the branch** (main exported 8 of them): climbed and surged with a single figure, `jumped to 82` against `82 staff (2024)`, `declined to 1.2%` with one year, tripled at a ratio of 1.23, `went down` with both figures in the same year, `grew by 23%` with no stated change, `dropped to 14` against a table where 9 -> 14 is a rise, `increased to 40 vehicles` with an undated fleet, `up 4% on 2023`, halved at a ratio of 1.6, and `soared to 96%` with the colon form for one year only.
+
+Follow-ups (not blocking):
+- T-346: a structured trend parser to win back the 16 honest rows safely.
+- m04, f03 and r3x-24 still export wrongly on main and on the branch. They are already logged as leftovers and should stay on the board.
+- pyproject `addopts = "-q"` plus `-q` on the command line hides pytest's summary line. I counted results from the progress characters. Use `-q` once (or `-rA`) so evidence shows totals.
