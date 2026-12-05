@@ -1,0 +1,14 @@
+{
+  "approved_by": "Q-23",
+  "answer": "B",
+  "answered_at": "2026-12-05",
+  "scope": "one sealed test (phase T10) of a claim-check change that catches added wording; its own ledger eval/ledger_q23.jsonl, separate from Q-19",
+  "model": "gpt-5-mini",
+  "prices_usd_per_million": {"gpt-5-mini": {"input": 0.25, "output": 2.00}},
+  "reasoning_headroom": 0,
+  "total_cap_usd": 0.50,
+  "groups": {
+    "sealed_t340": {"cap_usd": 0.50, "phases": ["T10"]}
+  },
+  "notes": "T-340. Q-23 answered B (Telegram 1B, 2026-12-05T00:22:36Z); the studio assumed B approves about $0.50 of eval money for that one sealed test (state/DECISIONS.md). Pinned in eval/ledger.py APPROVALS so this file cannot raise the cap."
+}

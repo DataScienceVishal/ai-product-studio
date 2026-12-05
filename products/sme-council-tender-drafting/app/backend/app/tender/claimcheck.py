@@ -84,7 +84,21 @@ CLAIMCHECK_SPEC_V3 = TaskSpec(
     ClaimcheckOutput, CHECK_CAP, "low")
 assert CLAIMCHECK_SPEC_V3.system != CLAIMCHECK_SPEC.system
 assert len(CLAIMCHECK_SPEC_V3.system) + 200 < CHECK_SYSTEM_BYTES
-CLAIMCHECK_SPECS = {"v2": CLAIMCHECK_SPEC, "v3": CLAIMCHECK_SPEC_V3}
+
+# claimcheck:v4 (T-340): v2 plus a clause-by-clause check for wording the quote does not state (scope widening, added method or
+# purpose, quantifiers, commitments). The T-339 word rules reached 15/30 on a blind set; this asks the model to do it. Generic on
+# purpose: no domain word lists. INACTIVE: CLAIMCHECK_SPEC stays v2 (the freeze gate is unchanged). Built from the unchanged v2 text.
+_CC_V4_ADD = (" Before marking a claim supported, check it clause by clause: every scope noun, quantity word (all, every, any, "
+              "always, each, entire), method or mechanism, purpose (\"to ...\", \"so that ...\") and commitment or promise in the "
+              "claim must be stated in the quote. If any is not, the verdict is unsupported and the reason starts with "
+              "\"added: \" followed by those words.")
+CLAIMCHECK_SPEC_V4 = TaskSpec(
+    "claimcheck", "v4", CLAIMCHECK_SPEC.system.replace(" Do not skip a claim because it looks minor.",
+                                                       _CC_V4_ADD + " Do not skip a claim because it looks minor."),
+    ClaimcheckOutput, CHECK_CAP, "low")
+assert CLAIMCHECK_SPEC_V4.system != CLAIMCHECK_SPEC.system and _CC_V4_ADD in CLAIMCHECK_SPEC_V4.system
+assert len(CLAIMCHECK_SPEC_V4.system) + 200 < CHECK_SYSTEM_BYTES
+CLAIMCHECK_SPECS = {"v2": CLAIMCHECK_SPEC, "v3": CLAIMCHECK_SPEC_V3, "v4": CLAIMCHECK_SPEC_V4}
 
 
 def claimcheck_spec_sha256(version: str) -> str:

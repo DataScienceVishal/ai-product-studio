@@ -49,7 +49,7 @@ def test_c_opinion_claim_that_hides_a_figure_code_or_name_is_still_checked():
 
 
 def test_d_v3_is_registered_inactive_and_small():
-    assert set(cc.CLAIMCHECK_SPECS) == {"v2", "v3"}
+    assert set(cc.CLAIMCHECK_SPECS) == {"v2", "v3", "v4"}
     v2, v3 = cc.CLAIMCHECK_SPECS["v2"], cc.CLAIMCHECK_SPECS["v3"]
     assert (v3.name, v3.prompt_version) == ("claimcheck", "v3") and v3 is cc.CLAIMCHECK_SPEC_V3
     assert v3.system.startswith(v2.system[:v2.system.index(" Do not skip")]) and "opinion" in v3.system[len(v2.system) - 120:]
