@@ -178,11 +178,11 @@ def test_closed_groups_are_closed_in_budget_json_and_config():
 
 def test_a_closed_group_refuses_a_live_hold_even_with_room(tmp_path):
     cfg = L.load_budget_config()
-    ledger = L.Ledger(tmp_path / "l.jsonl", cfg, dry_run=False)
+    ledger = L.Ledger(tmp_path / "ledger.jsonl", cfg, dry_run=False)
     for phase in ("T1", "E2", "R1", "L3E2", "T4", "T5", "T6", "T7"):
         with pytest.raises(L.BudgetExceeded, match="is closed"):
             ledger.reserve(phase, "x", "y", 0.0001)
-    assert not (tmp_path / "l.jsonl").exists() or not (tmp_path / "l.jsonl").read_text()
+    assert not (tmp_path / "ledger.jsonl").exists() or not (tmp_path / "ledger.jsonl").read_text()
     assert ledger.reserve("L4E2", "x", "y", 0.01) and ledger.reserve("T8", "x", "y", 0.01)   # open groups still hold
 
 

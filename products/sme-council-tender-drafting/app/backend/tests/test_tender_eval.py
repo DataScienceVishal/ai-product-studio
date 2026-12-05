@@ -712,14 +712,14 @@ def test_draft_phase_runs_through_the_ledger_on_the_fake(ctx):
     assert "NEEDS FIRM INPUT" in row["text"] and ctx.ledger.rows() == []
 
 
-def live_ctx(ctx, cfg, tmp_path, name="live.jsonl"):
-    ctx.ledger = L.Ledger(tmp_path / name, cfg, dry_run=False)
+def live_ctx(ctx, cfg, tmp_path, name="live"):
+    ctx.ledger = L.Ledger(tmp_path / name / "ledger.jsonl", cfg, dry_run=False)
     ctx.dry = False
     return ctx
 
 
 def test_a_refused_hold_stops_the_phase_cleanly(ctx, cfg, tmp_path):
-    live = L.Ledger(tmp_path / "live.jsonl", cfg, dry_run=False)
+    live = L.Ledger(tmp_path / "live" / "ledger.jsonl", cfg, dry_run=False)
     live.append({"phase": "T1", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 999_000})
     ctx.ledger = live
     r = R.run_phase("T1", ctx)
@@ -727,7 +727,7 @@ def test_a_refused_hold_stops_the_phase_cleanly(ctx, cfg, tmp_path):
 
 
 def test_scored_preflight_refuses_when_the_reserve_is_short(ctx, cfg, tmp_path):
-    live = L.Ledger(tmp_path / "l2.jsonl", cfg)
+    live = L.Ledger(tmp_path / "l2" / "ledger.jsonl", cfg)
     live.append({"phase": "E1", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 1_000_000})   # $2.00
     ctx.ledger = live
     (tmp_path / "results").mkdir(); (tmp_path / "results" / "E1.jsonl").write_text("")
@@ -1287,7 +1287,7 @@ def test_a_live_phase_never_serves_an_item_from_ai_cache(ctx, cfg, tmp_path):
     first = live.provider.n
     assert first > 0 and live.provider.cacheable is True     # restored after the phase
     (live.results_dir / "T1.jsonl").unlink()
-    live.ledger = L.Ledger(tmp_path / "second.jsonl", cfg, dry_run=False)
+    live.ledger = L.Ledger(tmp_path / "second" / "ledger.jsonl", cfg, dry_run=False)
     with live.sessions() as db:                              # something the model could be answered with from the cache
         db.add(AICache(tenant_id=live.tenant_id, key="stale", output_json={}, input_tokens=1, output_tokens=1)); db.commit()
     R.run_phase("T1", live)
@@ -1353,7 +1353,7 @@ def live_main(app, cfg, tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", TEST_DB)
     for k, v in (("AZURE_OPENAI_ENDPOINT", "https://x.invalid"), ("AZURE_OPENAI_API_KEY", "k"), ("AZURE_OPENAI_DEPLOYMENT_MINI", "d")):
         monkeypatch.setenv(k, v)
-    monkeypatch.setattr(R, "LIVE_LEDGER", tmp_path / "live-ledger.jsonl")
+    monkeypatch.setattr(R, "LIVE_LEDGER", tmp_path / "live-ledger" / "ledger.jsonl")
     monkeypatch.setattr(R, "RESULTS_DIR", tmp_path / "live-results")
     monkeypatch.setattr(R, "load_budget_config", lambda *a, **k: cfg)
     holder = {}
@@ -1364,7 +1364,7 @@ def live_main(app, cfg, tmp_path, monkeypatch):
 def test_main_live_writes_a_non_dry_ledger_and_results_and_exits_0(live_main, tmp_path):
     live_main["p"] = LiveFake()
     assert R.main(["T1", "--live"]) == 0
-    rows = [json.loads(l) for l in (tmp_path / "live-ledger.jsonl").read_text().splitlines()]
+    rows = [json.loads(l) for l in (tmp_path / "live-ledger" / "ledger.jsonl").read_text().splitlines()]
     assert rows and {"hold", "settle"} <= {r["kind"] for r in rows} and not any(r.get("dry_run") for r in rows)
     assert all(r["usd"] > 0 for r in rows if r["kind"] == "settle")
     out = [json.loads(l) for l in (tmp_path / "live-results" / "T1.jsonl").read_text().splitlines()]
@@ -1380,7 +1380,7 @@ def test_main_live_wrong_model_exits_7(live_main, tmp_path, capsys):
 def test_main_live_cap_exits_8(live_main, tmp_path, capsys):
     live_main["p"] = LiveFake()
     from eval.ledger import Ledger
-    Ledger(tmp_path / "live-ledger.jsonl", R.load_budget_config(), dry_run=False).append(
+    Ledger(tmp_path / "live-ledger" / "ledger.jsonl", R.load_budget_config(), dry_run=False).append(
         {"phase": "T2", "task": "x", "model": "gpt-5-mini", "input_tokens": 0, "output_tokens": 999_000})
     (tmp_path / "live-results").mkdir(); (tmp_path / "live-results" / "T2.jsonl").write_text("")
     assert R.main(["T1", "--live"]) == 8
@@ -1395,7 +1395,7 @@ def test_main_live_ai_unavailable_and_ai_rejected_exit_8_without_a_traceback(liv
             def complete(self, *a, **kw):
                 raise exc
         live_main["p"] = Boom()
-        for f in ("live-ledger.jsonl",):
+        for f in ("live-ledger/ledger.jsonl",):
             (tmp_path / f).unlink(missing_ok=True)
         (tmp_path / "live-results" / "T1.jsonl").unlink(missing_ok=True)
         assert R.main(["T1", "--live"]) == 8
@@ -1669,7 +1669,7 @@ def test_a_fresh_phase_does_not_reuse_drafts_saved_by_a_discarded_run(ctx, cfg, 
     live.retrieve = lambda question: hits
     R.run_phase("T1", live)
     (live.results_dir / "T1.jsonl").unlink()                                           # results discarded: a fresh start
-    live.ledger = L.Ledger(tmp_path / "again.jsonl", cfg, dry_run=False)
+    live.ledger = L.Ledger(tmp_path / "again" / "ledger.jsonl", cfg, dry_run=False)
     live.provider.fail_check = False
     R.run_phase("T1", live)
     assert [x["task"] for x in live.ledger.rows() if x["kind"] == "settle"].count("draft") == 5

@@ -68,8 +68,11 @@ SCORED_L4_PHASES = ("L4E2", "L4E3", "L4E4")
 # config and ledger file, so Q-19's remaining dollars and checks are untouched. Q-23 answer B: about $0.50 for one sealed test
 # of a claim-check change that catches added wording (eval/budget_q23.json, eval/ledger_q23.jsonl, group sealed_t340, phase T10).
 APPROVALS = {
-    "Q-19": {"answer": "A", "total": APPROVED_TOTAL, "groups": APPROVED_GROUPS, "closed": APPROVED_CLOSED},
-    "Q-23": {"answer": "B", "total": 0.50, "groups": {"sealed_t340": 0.50}, "closed": frozenset()},
+    "Q-19": {"answer": "A", "total": APPROVED_TOTAL, "groups": APPROVED_GROUPS, "closed": APPROVED_CLOSED,
+              "ledger": "ledger.jsonl"},
+    "Q-23": {"answer": "B", "total": 0.50, "groups": {"sealed_t340": 0.50},
+              # T-342 (review T-340 L2): Q-23 approved ONE sealed run, which is done, so the group is closed. A T-341 run needs a fresh approval.
+              "closed": frozenset({"sealed_t340"}), "ledger": "ledger_q23.jsonl"},
 }
 
 
@@ -184,7 +187,7 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
     if headroom != 0:
         raise BudgetConfigError("reasoning_headroom must be 0 in the harness (the worst case is the cap sent)")
     return BudgetConfig(qid, model, float(price["input"]), float(price["output"]), total, groups, phase_group,
-                        float(raw.get("scored_preflight_worst_usd", 0.0)), headroom,
+                        float(raw["scored_preflight_worst_usd"] if qid == "Q-19" else raw.get("scored_preflight_worst_usd", 0.0)), headroom,
                         float(raw.get("scored_l3_preflight_worst_usd", 0.0)),
                         float(raw.get("scored_l4_preflight_worst_usd", 0.0)),
                         frozenset(closed), expected, float(factor))
@@ -198,6 +201,13 @@ class Ledger:
 
     def __init__(self, path: Path | str, cfg: BudgetConfig, *, dry_run: bool = False):
         self.path, self.cfg, self.dry_run = Path(path), cfg, dry_run
+        # T-342 (review T-340 L1): a live ledger belongs to ONE approval. Its file name must be that approval's, so a Q-23 config
+        # cannot be pointed at the Q-19 ledger (or the reverse) or at a fresh path (a new budget). Dry ledgers write nothing and are
+        # exempt. Tests that need a temporary live ledger put it in a temp DIRECTORY under the approval's own file name
+        # (APPROVALS[qid]["ledger"]); the name is still enforced.
+        want = APPROVALS.get(cfg.approved_by, {}).get("ledger")
+        if not dry_run and (want is None or self.path.name != want):
+            raise BudgetConfigError(f"a {cfg.approved_by} ledger must be a file named {want!r}, not {self.path.name!r}: refused")
         self._lock = threading.Lock()
 
     def usd(self, input_tokens: int, output_tokens: int, model: str) -> float:

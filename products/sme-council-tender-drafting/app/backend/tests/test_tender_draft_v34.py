@@ -85,7 +85,7 @@ def test_spec_v34_uses_t6_group_tuning_v34_t237_dir_and_probes():
 
 def test_a_t6_call_is_refused_at_the_tuning_v34_cap(tmp_path):
     import dataclasses
-    led = L.Ledger(tmp_path / "l.jsonl", dataclasses.replace(L.load_budget_config(), closed_groups=frozenset()), dry_run=False)
+    led = L.Ledger(tmp_path / "ledger.jsonl", dataclasses.replace(L.load_budget_config(), closed_groups=frozenset()), dry_run=False)
     led.append({"kind": "settle", "hold_id": "h1", "phase": "T6", "task": "draft", "label": "x", "model": led.cfg.model,
                 "input_tokens": 0, "output_tokens": 60_000, "usd": 0.0, "failed": False})   # 60k x $2/M = $0.12 of the $0.13 group cap
     with pytest.raises(L.BudgetExceeded, match="tuning_v34 sub-cap"):
@@ -96,7 +96,7 @@ def test_a_t6_call_is_refused_at_the_tuning_v34_cap(tmp_path):
 def test_t6_task_cap_counts_only_its_own_spend(tmp_path):
     T3.configure("v3.4")
     import dataclasses
-    led = T2.TaskCapLedger(tmp_path / "l.jsonl", dataclasses.replace(L.load_budget_config(), closed_groups=frozenset()), dry_run=False)
+    led = T2.TaskCapLedger(tmp_path / "ledger.jsonl", dataclasses.replace(L.load_budget_config(), closed_groups=frozenset()), dry_run=False)
     led.baseline = 0.0
     led.append({"kind": "settle", "hold_id": "h1", "phase": "T6", "task": "draft", "label": "x", "model": led.cfg.model,
                 "input_tokens": 0, "output_tokens": 70_000, "usd": 0.0, "failed": False})
