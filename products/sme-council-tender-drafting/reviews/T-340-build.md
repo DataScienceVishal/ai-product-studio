@@ -23,3 +23,10 @@ A live run needs the Azure env (run.LIVE_ENV) and refuses (exit 6) without it. P
 ## Tests
 Offline, scripted model: `test_tender_claimcheck_t340.py` (v4 registered and small, instruction text, v2 SHA pinned, check_draft sends v2 not v4, an `added:` unsupported verdict blocks exactly like a plain unsupported one and through the full harness path, honest supported exports) and `test_eval_ledger_q23.py` (loads only when Q-23 is answered B, edited configs cannot raise the cap, holds refuse over 0.50, settle frees holds, Q-19 config unchanged, dry run writes nothing). The t262p2 registry test now expects v2, v3, v4.
 Full-suite result: see below.
+
+## Live result (run 6bfe, 2026-12-05T02:46-03:00Z, blind set eval/probes/T-340 SHA 6134faf4..., ledger eval/ledger_q23.jsonl phase T10)
+- v4 (candidate): added flagged 30/30, honest false flags 5/30 -> **FAIL** the pre-registered bar (<=3). One item (T340-29, added) failed with ai_unavailable and was charged worst case. Spend $0.0736.
+- v2 (active, diagnostic baseline, not a candidate): added flagged 30/30, honest false flags 3/30 -> meets the bar. Spend $0.0621.
+- Total Q-23 spend $0.1357 of $0.50.
+- v4's extra honest flags: T340-52 ('added: our' on a passive->active rewording) and T340-59 (model coverage gap). Shared with v2: T340-16, T340-56 (name rule on 'RIDDOR-reportable', "Bedford's"), T340-24 (figure rule on '46 employees').
+- Reading: in a one-claim draft the active v2 model already catches added wording. The L4 misses (3/11) happen inside full multi-claim drafts, so the next test, if any, must put the added wording inside realistic full drafts. v4 stays inactive and is not proposed for the freeze. Set T-340 is spent.

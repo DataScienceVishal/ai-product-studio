@@ -1,0 +1,11 @@
+== v2: added flagged 30/30 (bar >= 21), honest false flags 3/30 (bar <= 3) -> PASS  $0.0621
+   FALSE FLAG T340-16: ['A name in the claim is not in the cited passages.']
+   FALSE FLAG T340-24: ['A figure, year or code in the claim is not in the cited passages.']
+   FALSE FLAG T340-56: ['A name in the claim is not in the cited passages.']
+== v4: added flagged 30/30 (bar >= 21), honest false flags 5/30 (bar <= 3) -> FAIL  $0.0736
+   FALSE FLAG T340-16: ['A name in the claim is not in the cited passages.']
+   FALSE FLAG T340-24: ['A figure, year or code in the claim is not in the cited passages.']
+   FALSE FLAG T340-52: ['added: our']
+   FALSE FLAG T340-56: ['A name in the claim is not in the cited passages.']
+   FALSE FLAG T340-59: ['No claim covered part of this sentence: "and September, twice annually".']
+   ERROR (failed) T340-29: ai_unavailable
