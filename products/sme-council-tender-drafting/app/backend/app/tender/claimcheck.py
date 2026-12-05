@@ -2913,8 +2913,29 @@ _SCALE_V = {"": 1, "k": 1e3, "m": 1e6, "million": 1e6, "bn": 1e9, "billion": 1e9
 _VAL = re.compile(r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(million|billion|bn|m|k)?")
 
 
-def _norm_odd(t: str) -> str:
-    return _SCALE_GAP.sub(r"\1\2", _WS_ODD.sub(" ", t))
+# T-338 round 1: FY spellings the fy2 pass rewrites to "FY2024" / "FY2024/25": FY24, FY-24, F.Y.24, FY-2024, FY24/25, FY24-25, FY 24 - 25. Only years 00-49 are
+# read from two digits (FY50-FY99 are left alone). A second part that is not the first plus one is left as written.
+_FY_SHORT = re.compile(r"(?i)\bF\.?Y\.?\s?[-‐-―−]?\s?((?:19|20)?\d\d)(?:\s?[/‐-―−-]\s?((?:19|20)?\d\d))?(?![\d%]|\.\d)")
+
+
+def _fy_short_sub(m: re.Match) -> str:
+    a = m.group(1)
+    if len(a) == 2:
+        if int(a) > 49:
+            return m.group(0)
+        a = "20" + a
+    if m.group(2) is None:
+        return "FY" + a
+    b = m.group(2)
+    return f"FY{a}/{b[-2:]}" if int(b[-2:]) == (int(a) + 1) % 100 and (len(b) == 2 or int(b) == int(a) + 1) else m.group(0)
+# T-338: after "from X" a dating phrase that lists several years ("in 2025 and 2024", "in 2024 to 2025", "in FY2025 and FY2024"): ambiguous, so blocked
+_YEAR_LIST = re.compile(r"(?i)^\W{0,3}(?:(?:in|during|for|of)\s+)?(?:fy\s?)?(?:19|20)\d\d(?:\s?[/‐-―−-]\s?\d\d(?:\d\d)?)?\s*(?:and|&|to|\s[-\u2010-\u2015\u2212])\s*(?:fy\s?)?(?:19|20)\d\d")
+
+
+def _norm_odd(t: str, fy2: bool = False) -> str:
+    """NBSP and the like to spaces, "£3.41 m" to "£3.41m"; with `fy2` a two-digit FY ("FY24") to the four-digit form ("FY2024") so it reads as a year (T-338)."""
+    t = _SCALE_GAP.sub(r"\1\2", _WS_ODD.sub(" ", t))
+    return _FY_SHORT.sub(_fy_short_sub, t) if fy2 else t
 
 
 def _val(ft: str) -> float | None:
@@ -2938,9 +2959,17 @@ def _prior_year_start(keys: set[str]) -> int | None:
 
 
 def _prior_cmp_conflict(span: str, quote: str) -> bool:
+    """T-338: the T-333 rule read as on main, plus (only when a two-digit FY such as "FY24" is present) once more with it read as a year. The
+    second reading can only add a block, so nothing that blocks on main can export."""
+    if _prior_cmp_conflict1(span, quote, False):
+        return True
+    return (_norm_odd(span, True) != _norm_odd(span) or _norm_odd(quote, True) != _norm_odd(quote)) and _prior_cmp_conflict1(span, quote, True)
+
+
+def _prior_cmp_conflict1(span: str, quote: str, fy2: bool) -> bool:
     """True (block) when the claim's year-on-year comparison is not backed row-by-row. See the T-333 note above. Linear: one scan of the
     claim for comparison cues (each cue looks at the clause only), one split of the quote, figures capped at `_COVER_FIG_CAP`."""
-    sp = _norm_odd(strip_marks(span))
+    sp = _norm_odd(strip_marks(span), fy2)
     cues: list[tuple[re.Match, str | None, bool]] = []   # (the X figure match, direction 'up'/'down'/None, X is a "from" figure)
     for m in _CMP.finditer(sp):
         w = m.group(1).lower()
@@ -2961,7 +2990,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
     if _REL_YEAR.search(sp):
         return True   # "the year before 2026 was £3.82m, up from £3.41m": the year label is shifted, so the figure pair is unreadable
     cues = cues[:_COVER_FIG_CAP]
-    qcells = _quote_cells(quote)   # once; every cue looks its figures up in it
+    qcells = _quote_cells(quote, fy2)   # once; every cue looks its figures up in it
     seen: set[str] = set()
     for nm, d, frm in cues:
         ft = _fig_text(sp, nm)
@@ -2973,6 +3002,8 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
             return True   # the same prior figure claimed twice: the second one is not tied to a row
         if _PRIOR_CUE.match(tail):
             seen.add(ft)
+        if frm and _YEAR_LIST.match(tail):
+            return True   # T-338: "from X in 2025 and 2024 to Y", "in 2024 to 2025 to Y": X is not tied to one year, fail closed
         # the direction word: nearest word before the "from"; negation within the three words before it
         lead = sp[max(0, nm.start() - 45):nm.start()]
         words = re.findall(r"[A-Za-z']+", lead)
@@ -2989,7 +3020,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
             cft = _fig_text(pre, ys[-1])
         else:
             after = _strip_years(sp[end:])
-            am = re.match(r"\s*(?:(?:in|during|for)\s+)?(?:fy\s?)?to\s+(?=£?\d)", after)   # "from X in 2025 to Y": the dating phrase may sit before "to"
+            am = re.match(r"(?i)\s*(?:(?:in|during|for|fy|and|&|to)\s*)*?to\s+(?=£?\d)", after)   # "from X in 2025 to Y": the dating phrase may sit before "to" (T-338: FY, and year lists)
             if am:
                 n2 = _NUM.match(after, am.end())
                 if n2:
@@ -3013,9 +3044,9 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
 _CELL_CAP = 2000   # T-333: a quote with more cells than this is not read (the comparison then blocks: fail closed)
 
 
-def _quote_cells(quote: str) -> tuple[list[tuple[int | None, int, int, set, set]], dict[str, list[int]]] | None:
+def _quote_cells(quote: str, fy2: bool = False) -> tuple[list[tuple[int | None, int, int, set, set]], dict[str, list[int]]] | None:
     """The quote's digit-bearing cells once: (year start or None / -1 for several years, column, unit number, fact tokens), indexed by digits."""
-    parts = _YR_UNIT.split(_norm_odd(_fy_end_canon(quote)))
+    parts = _YR_UNIT.split(_norm_odd(_fy_end_canon(quote), fy2))
     cells: list[tuple[int | None, int, int, set, set]] = []
     index: dict[str, list[int]] = {}
     units: dict[int, str] = {}
