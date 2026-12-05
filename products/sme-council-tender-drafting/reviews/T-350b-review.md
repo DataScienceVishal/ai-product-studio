@@ -320,3 +320,64 @@ Round 3 always included `hdr[0]`, so these shapes were latent before. They are s
 - An "unless stated" marker in the unit-bearing header itself ("Visits ('000 unless stated)", J6, J9, J11) is dropped, so the row is unscoped. Scope it when the row label gives no unit of its own.
 - Caption-only non-£ scale ("Tonnes in thousands.", J8).
 - Previous list unchanged: one-line tables, present-tense plans, prose-only FY, restatement wording.
+
+---
+
+# Re-check 4 (round 5, head cff4f122)
+
+Reviewer: opus, 2026-12-05.
+- **Baseline:** main worktree at d747b1f7. Current origin/main is 9ead0588. Both backends are identical to df4fa616.
+- **Round 5 diff** (`git diff 856c913e..cff4f122`):
+  - adds `_CURRENCY_MARK` and `_thous_nonmoney`. These strip currency thousands markers before the non-£ '000 check, in both the table-cell path and the prose-line path.
+  - adds 4 tests (G2, G2c, G2d, G2e).
+- **New rows:** `reviews/T-350b-fresh5.py`, with 12 invented and 2 honest rows (K1 to K14).
+
+## Verdict: PASS
+- The re-check 3 must-fix is closed.
+- The branch is block-only everywhere: 0 block->export.
+- No honest row is newly blocked versus main, in the sealed set or in any of my fresh sets.
+
+## Numbers
+**Targeted tests** (t350b + t350): rc 0, 358 passed, 7 skipped, 0 failed.
+
+**T-351 harness** (21 scripts, kept and flat, main vs branch): 4,950 calls, **block->export 0, export->block 0**.
+
+**Sealed T-346 set:**
+
+| Form | INV blocked, main / branch | HON blocked, main / branch | block->export | errors |
+|---|---|---|---|---|
+| raw | 90 / **94** | 39 / 39 | 0 | 0 |
+| kept | 90 / **94** | 39 / 39 | 0 | 0 |
+| flat | 90 / 91 | 39 / 39 | 0 | 0 |
+
+- T346-107 exports in all three forms.
+
+**Fresh sets:** every count below is the same in raw, kept and flat form unless the line says otherwise.
+
+| Set | INV blocked, main / branch | HON blocked, main / branch | block->export |
+|---|---|---|---|
+| `T-350b-fresh.py` (19 INV, 33 HON) | 7 / 11 kept and raw, 7 / 8 flat | 5 / 5 | 0 |
+| `T-350b-fresh3.py` (13 INV, 17 HON) | 5 / 6 (J12 newly blocked) | 3 / 3 (G1, G2b, G13; all also block on main) | 0 |
+| `T-350b-fresh5.py` (12 INV, 2 HON) | 3 / 12 kept and raw, 3 / 4 flat | 1 / 1 (K14, blocks on main too) | 0 |
+
+- In `T-350b-fresh3.py`, **G2, G2c, G2d and G2e now export.**
+- In `T-350b-fresh5.py`:
+  - **Non-currency marker next to a currency one:** all of these block, raw and kept. Examples: corner "Visits (000) and costs (£000)"; "Tonnes ('000)" next to a "Cost (£'000)" column; a money corner with a row label "Headcount ('000)"; "Visits £000 (000)"; "Visits (£k) ('000s)"; "€'000" next to "Visits (000)".
+  - **Plain non-currency markers:** "(k)", "kWh (000) £", "(’000s)" and "in thousands" all block.
+  - Flat-form exports of these rows are one-line tables, which are already on the follow-up list.
+  - **Honest K13** ("Visits" next to "Cost (£000)" with the same value) exports.
+
+**ReDoS / complexity:** `_CURRENCY_MARK` has no nested quantifiers. On 50k to 60k character inputs, `_thous_nonmoney` takes at most 0.011 s.
+
+## Must fix
+None.
+
+## Follow-ups (not this slice)
+Unchanged from re-check 3:
+- plan words after the figure that really are plan-as-delivered (J1 to J4)
+- "unless stated" in the unit-bearing header (J6, J9, J11)
+- a non-£ scale given only in a caption (J8)
+- one-line tables
+- present-tense plans
+- prose-only FY
+- restatement wording
