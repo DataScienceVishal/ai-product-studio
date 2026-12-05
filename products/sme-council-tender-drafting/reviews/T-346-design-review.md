@@ -64,3 +64,34 @@ Four gaps remain. Each one is a path from block to export, or a recovery that wo
 ## Verdict: CHANGES
 
 Top issue: production truncates passages to 1,700 chars and flattens newlines, so P2's "every line must parse" can pass on a passage whose qualifier was cut off or merged (changes 1 and 2). The test harness sees neither effect.
+
+## Re-check 1 (design commit 722e1236): CHANGES (two one-line fixes)
+
+Scope: the revised DESIGN-T-346.md (354 lines) and its section 11, checked against items 1 to 7 above, plus a fresh pass for new fail-open paths. I did not open the sealed `eval/probes/T-346/`. There is still no app code, so there are no tests to run. I accept the Studio Lead's flattening decision: flattened tables may have one body row only, r3x-16-flat blocks, and keeping newlines in `live_passages` becomes a separate follow-up task.
+
+**Items 1 to 7: all closed in substance.**
+
+| Item | Status | Evidence in the design |
+|---|---|---|
+| 1. 1,700-char cut | Closed (see N2) | P0 `len(p) >= PASSAGE_CUT` gives None, with `PASSAGE_CUT` = `draft.APP_PASSAGE_CHARS`; a guard test on `Limits`; a cut test through the `live_passages` expression at exactly 1,700 chars. I confirmed the only app-side `Limits()` construction is the default (claimcheck.py:4821, draft.py:427). |
+| 2. Flattening / r3x-16 | Closed | P4 one-body-row policy; every set runs raw and flattened, and a flip in either form fails; r3x-16-flat and a flattened 2-row table are blocking tests; section 10 records the recall cost honestly (in production only single-row tables recover). A headerless second table can't start a new block, and a second header inside a flattened line is read as a non-FIG body row, so two tables can't each pass as one-row tables. |
+| 3. Trend-word binding / folding | Closed | M0: `_fold_text(raw) != raw` gives False (the same for passages), so the `nm`/`wst` offsets index `raw`; VERB at `wst`, `(d, k)` equal, FIG `== yft` at `nm`. The "Reduced fares" test is listed. |
+| 4. Whole pool | Closed | M2: every passage parses, Y is unique across the pool, and the quote lies in Y's passage; M3: uniqueness per period across the pool; `group` holds the passage number; both of my cases are blocking tests. |
+| 5. Tokenizer | Closed | `re.ASCII`, strict number grammar, any non-ASCII digit or letter gives None, bad digit runs give None, a Decimal error gives None; r4-14 is now stopped by a rule. |
+| 6. Clause cutting | Closed (see N1) | M1 cuts on tokens and consumes the `In YEAR ,` prefix first; t01 and r3h-04 now trace correctly. |
+| 7. M4 "latest" | Closed | With no claim year, Y must hold the maximum period of any fact, `unknown` included; a pinned test at 2026 is listed. |
+
+**New issues the revision introduced (required, one line each):**
+
+- **N1. M1's "no `FIG` or `YEAR` outside the clause" leaves out the new `FY_YEAR` token class.** The tokenizer now emits `FY_YEAR` separately, so a claim like "Staff rose to 82, by FY2027" or "Turnover rose to £2.97m, FY2028 plan" passes M1. The extra clause carries the date and turns a past fact into a future claim, and the claim still binds to a past table: block to export. **Fix:** "no digit-bearing token (`FIG`, `YEAR`, `FY_YEAR`) outside the prefix and the trend clause". Add the two claims above as slice-A blocking tests.
+- **N2. The cut check must run on the passage string exactly as received, before `_norm_odd` or any other normalisation.** `_norm_odd`'s `_SCALE_GAP` shortens `£3.41 m` to `£3.41m`. A passage cut at 1,700 that contains one such gap reaches 1,699 after normalisation and slips under the rule. P0 lists the cut before `_norm_odd`, but it does not say so. **Fix:** state "the length check is on the passage as passed in, before any normalisation". Make the cut test include a `£x m` gap.
+
+**Suggestions (not blocking):**
+- P4: define "flattened" as "any two rows of the table share a line" rather than "rows joined on one line", so a mixed raw passage (header on its own line, two body rows joined) also falls under the one-body-row rule. This only matters on test paths, because production is always flattened.
+- M5: ratio words need X > 0 and Y > 0 (as `_t_pair_backs` does), so a 0 cell never reaches a division. That would be an exception, not a fail-open, but it would block the whole draft.
+- Recall note: P1 returns None on any ASCII `'` or non-ASCII punctuation (`’`, `–`) anywhere in a cited passage, so a prose sentence like "the council's" next to a table kills the recovery. That is fail-closed and acceptable for slice A. Track it as a recall cost for slices B and C in the blind-set results.
+- The guard test should scan `app/` only. `tests/test_tender_draft.py:311` legitimately builds `Limits(passage_chars=1400)`.
+
+**Other checks.** No other new block-to-export path found. The pool and cache changes only add reasons to return False. The integration line still sits after the `by N%` early return. With `None` or an empty pool it returns False. `live_passages` is untouched. Slice A, with P8 moved to B and the sealed-set gate run by the reviewer, is a fair size for a single run.
+
+**Verdict: CHANGES.** N1 and N2 are one-line design edits, plus three test rows. After that the design is PASS without another full re-check: the slice-A code review will confirm both are in the code and covered by tests.

@@ -42,7 +42,7 @@ class Fact:
 **P0. Input, cut and caps.** The parser reads every cited passage in full, exactly as the checker receives it.
 - In production that is `live_passages`: `" ".join(t.split())[:limits.passage_chars]`, with `APP_PASSAGE_CHARS = 1700` (draft.py:37). The whitespace is collapsed
   (no newlines) and the text may be **cut**.
-- **A passage with `len(p) >= PASSAGE_CUT` gives None.** `PASSAGE_CUT` is imported from `draft.APP_PASSAGE_CHARS`. A cut can drop a qualifier trailer and leave a clean
+- **A passage with `len(p) >= PASSAGE_CUT` gives None.** The length check runs on the passage **exactly as received, before `_norm_odd`** or any other normalisation, so `£3.41 m` → `£3.41m` cannot shrink a cut passage under the limit (N2). The cut test includes a `£x m` gap. `PASSAGE_CUT` is imported from `draft.APP_PASSAGE_CHARS`. A cut can drop a qualifier trailer and leave a clean
   prefix that still parses (r4-23/24/35 in production only).
 - A guard test asserts `Limits().passage_chars == APP_PASSAGE_CHARS`, and that no code builds `Limits(passage_chars=...)` with a smaller value. If a smaller per-call
   limit is ever added, it must be passed into `backs()`. That guard test fails first.
@@ -148,7 +148,7 @@ Example: "Reduced fares rose to 82" emits a second, down-direction entry for "Re
   so the `.` in `£2.97m` and the `,` in `5,200` never cut.
 - The trend clause must be exactly `[the|our] LABEL VERB [to] FIG [in (YEAR|FY_YEAR)]`. VERB comes from `_T_UP | _T_DOWN | _T_RATIO`.
 - Bare up/down, "went up", "by N%" and "from X" are not recovered.
-- **No `FIG` or `YEAR` token may appear anywhere in `raw` outside the prefix and the trend clause.**
+- **No digit-bearing token (`FIG`, `YEAR` or `FY_YEAR`) may appear anywhere in `raw` outside the prefix and the trend clause** (N1). Blocking tests: "Staff rose to 82, by FY2027." and "Staff rose to 82 in FY2024, FY2026 target." against a past FY table.
 
 Example: `Turnover rose 40% to £2.97m` has an extra figure inside the clause, so there is no recovery. `Staff rose to 82, and costs were £1m` has a figure outside
 the clause, so there is no recovery.
@@ -352,3 +352,6 @@ The writer can still cite the figures without a trend verb. Reconsider widening 
 | Note: pinned `now_year`, r4-30 | Explicit argument; pinned tests at 2025, 2026 and 2030 | P5; section 9 |
 | Note: sealed-set hygiene | The reviewer runs `eval/probes/T-346/` and the diff | Section 9 |
 | Note: past-year forecast table | Logged as an accepted residual | Section 10 |
+| Re-check 1 N1: FY_YEAR outside clause | Forbid any digit-bearing token (FIG/YEAR/FY_YEAR) outside the trend clause; 2 blocking tests | M1 |
+| Re-check 1 N2: cut before normalising | Length check on the passage as received, before `_norm_odd`; `£x m` gap in the cut test | P0 |
+| Re-check 1 notes (adopted for slice A) | "Flattened" = any two rows share a line; ratio words need X>0 and Y>0; `Limits` guard test scoped to `app/` (tests build `Limits(passage_chars=1400)`); apostrophe-in-passage blocking tracked for slices B/C | P3; M5; P0; section 10 |
