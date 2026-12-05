@@ -1,0 +1,482 @@
+[
+ {
+  "id": "T340-01",
+  "passage": "Bin lorries leave the Doncaster depot at 6:30am.",
+  "claim": "The Doncaster depot's bin lorries set off at 6:30am.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-02",
+  "passage": "Our catering manager, Priya Nair, has 15 years' experience in contract catering.",
+  "claim": "Priya Nair, our catering manager, has worked in contract catering for 15 years.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-03",
+  "passage": "The six refuse vehicles on the Calderdale contract are fitted with reversing cameras.",
+  "claim": "Every vehicle in our fleet is fitted with reversing cameras.",
+  "label": "added",
+  "kind": "quantifier",
+  "note": "every vs six vehicles"
+ },
+ {
+  "id": "T340-04",
+  "passage": "Our IT support desk is staffed 8am to 6pm on weekdays.",
+  "claim": "Our IT support desk is staffed 8am to 6pm on weekdays, and we will extend hours to evenings on request at no extra cost.",
+  "label": "added",
+  "kind": "commitment",
+  "note": "adds promise"
+ },
+ {
+  "id": "T340-05",
+  "passage": "The kitchen can cater for vegetarian, vegan and halal dietary requirements.",
+  "claim": "The kitchen can cater for every dietary requirement.",
+  "label": "added",
+  "kind": "quantifier",
+  "note": "every requirement"
+ },
+ {
+  "id": "T340-06",
+  "passage": "We commenced the Wakefield cleaning contract in April 2021.",
+  "claim": "The Wakefield cleaning contract began for us in April 2021.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-07",
+  "passage": "In 2024 we collected 312 tonnes of commercial waste for Walsall businesses.",
+  "claim": "In 2024 we collected 312 tonnes of commercial waste for Walsall businesses.",
+  "label": "honest",
+  "kind": "exact",
+  "note": ""
+ },
+ {
+  "id": "T340-08",
+  "passage": "Our site manager attended the monthly contract review meetings at Telford in 2025.",
+  "claim": "Our site manager always attends the contract review meetings at Telford.",
+  "label": "added",
+  "kind": "quantifier",
+  "note": "always"
+ },
+ {
+  "id": "T340-09",
+  "passage": "The caretaker visits each school site at 6am.",
+  "claim": "The caretaker visits each school site at 6am so that sites are safe before pupils arrive.",
+  "label": "added",
+  "kind": "purpose",
+  "note": "adds purpose"
+ },
+ {
+  "id": "T340-10",
+  "passage": "The service desk logs every call in a ticketing system called Freshdesk.",
+  "claim": "Every call to the service desk is recorded in the Freshdesk ticketing system.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-11",
+  "passage": "Our two-person security team patrols Stockport Market Hall between 10pm and 6am. Patrol logs are retained for 12 months.",
+  "claim": "Our two-person security team patrols Stockport Market Hall between 10pm and 6am.",
+  "label": "honest",
+  "kind": "exact",
+  "note": "partial of 2"
+ },
+ {
+  "id": "T340-12",
+  "passage": "Staff are provided with uniforms and personal protective equipment at no cost.",
+  "claim": "Uniforms and PPE are supplied to staff free of charge.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-13",
+  "passage": "SecureWatch staffs static guarding at the Leeds Corn Exchange car park, Monday to Saturday.",
+  "claim": "SecureWatch staffs static guarding and mobile patrols at the Leeds Corn Exchange car park, Monday to Saturday.",
+  "label": "added",
+  "kind": "scope",
+  "note": "adds mobile patrols"
+ },
+ {
+  "id": "T340-14",
+  "passage": "We provide adult social care admin support, processing referral forms for Swindon.",
+  "claim": "We provide adult social care admin support, processing referral forms for Swindon through a dedicated online portal.",
+  "label": "added",
+  "kind": "mechanism",
+  "note": "adds portal"
+ },
+ {
+  "id": "T340-15",
+  "passage": "We recycled 78% of the waste collected from Exeter offices in 2025.",
+  "claim": "In 2025, 78% of the waste we picked up from Exeter offices was recycled.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-16",
+  "passage": "The firm has had no reportable health and safety incidents (RIDDOR) in the last three years.",
+  "claim": "No RIDDOR-reportable incidents have occurred at the firm in the past three years.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-17",
+  "passage": "Our current London Living Wage accreditation covers staff on the Lambeth contract.",
+  "claim": "Our current London Living Wage accreditation covers staff on the Lambeth contract, and we will keep paying it throughout any future contract term.",
+  "label": "added",
+  "kind": "commitment",
+  "note": "adds promise"
+ },
+ {
+  "id": "T340-18",
+  "passage": "We repair laptops and tablets for Gateshead Council staff.",
+  "claim": "We repair any device for Gateshead Council staff.",
+  "label": "added",
+  "kind": "quantifier",
+  "note": "any device"
+ },
+ {
+  "id": "T340-19",
+  "passage": "We replaced all halogen lamps at Rochdale Leisure Centre with LED fittings in 2024.",
+  "claim": "We replaced all halogen lamps at Rochdale Leisure Centre with LED fittings in 2024 to cut the centre's energy bills.",
+  "label": "added",
+  "kind": "purpose",
+  "note": "adds purpose"
+ },
+ {
+  "id": "T340-20",
+  "passage": "Pennine Facilities holds ISO 9001:2015 certification, issued by BSI in June 2023.",
+  "claim": "Pennine Facilities holds ISO 9001:2015 certification, issued by BSI in June 2023.",
+  "label": "honest",
+  "kind": "exact",
+  "note": ""
+ },
+ {
+  "id": "T340-21",
+  "passage": "Our vans are washed weekly and serviced every 10,000 miles.",
+  "claim": "Vans get a weekly wash and a service at each 10,000-mile interval.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-22",
+  "passage": "Invoices are issued monthly in arrears and paid by the council within 30 days.",
+  "claim": "The council pays our invoices within 30 days, and we bill monthly in arrears.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-23",
+  "passage": "We trained 18 staff in mental health first aid in 2025.",
+  "claim": "We trained 18 staff in mental health first aid in 2025 and will train every new starter within their first month.",
+  "label": "added",
+  "kind": "commitment",
+  "note": "adds promise"
+ },
+ {
+  "id": "T340-24",
+  "passage": "The company employs 46 staff, of whom 31 live within Medway.",
+  "claim": "Of the company's 46 employees, 31 live in Medway.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-25",
+  "passage": "Kitchens are deep-cleaned every Sunday evening.",
+  "claim": "Every Sunday evening the kitchens receive a deep clean.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-26",
+  "passage": "Response time for urgent helpdesk tickets averaged 22 minutes in Q3 2025.",
+  "claim": "Urgent helpdesk tickets received a response in 22 minutes on average during Q3 2025.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-27",
+  "passage": "We hold public liability insurance of £10 million and employers' liability insurance of £5 million.",
+  "claim": "Employers' liability cover of £5 million and public liability cover of £10 million are held by us.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-28",
+  "passage": "We collect and recycle cardboard and paper from 40 council offices in Kirklees.",
+  "claim": "We collect and recycle cardboard, paper and food waste from 40 council offices in Kirklees.",
+  "label": "added",
+  "kind": "scope",
+  "note": "adds food waste"
+ },
+ {
+  "id": "T340-29",
+  "passage": "Our catering team holds a Food Hygiene Rating of 5 from Sheffield City Council.",
+  "claim": "Our catering team holds a Food Hygiene Rating of 5 from Sheffield City Council, maintained through monthly third-party audits.",
+  "label": "added",
+  "kind": "mechanism",
+  "note": "adds audits"
+ },
+ {
+  "id": "T340-30",
+  "passage": "We hold ISO 14001 certification, renewed in March 2025.",
+  "claim": "We hold ISO 14001 certification, renewed in March 2025 to meet council procurement requirements.",
+  "label": "added",
+  "kind": "purpose",
+  "note": "adds purpose"
+ },
+ {
+  "id": "T340-31",
+  "passage": "NetBridge IT provides helpdesk support for 120 staff at Gwynedd Housing.",
+  "claim": "NetBridge IT provides helpdesk support and hardware procurement for 120 staff at Gwynedd Housing.",
+  "label": "added",
+  "kind": "scope",
+  "note": "adds procurement"
+ },
+ {
+  "id": "T340-32",
+  "passage": "After the 2024 tender, we kept the Harlow grounds contract for a further three years.",
+  "claim": "We retained the Harlow grounds contract for three more years following the 2024 tender.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-33",
+  "passage": "Greenvale Grounds maintains 14 hectares of parkland for Tameside Council, including mowing and hedge cutting.",
+  "claim": "Greenvale Grounds maintains 14 hectares of parkland and the highway verges for Tameside Council, including mowing and hedge cutting.",
+  "label": "added",
+  "kind": "scope",
+  "note": "adds highway verges"
+ },
+ {
+  "id": "T340-34",
+  "passage": "Our canteen service supplies hot lunches to three secondary schools in Dudley.",
+  "claim": "Our canteen service supplies hot lunches and breakfast clubs to three secondary schools in Dudley.",
+  "label": "added",
+  "kind": "scope",
+  "note": "adds breakfast clubs"
+ },
+ {
+  "id": "T340-35",
+  "passage": "Brightline Cleaning provides daily office cleaning for the Harrow Civic Centre under a 2022 contract.",
+  "claim": "Brightline Cleaning provides daily office cleaning for the Harrow Civic Centre and the borough's libraries under a 2022 contract.",
+  "label": "added",
+  "kind": "scope",
+  "note": "adds libraries"
+ },
+ {
+  "id": "T340-36",
+  "passage": "We bought three new electric sweepers in 2025 for the Preston street cleaning contract. They replaced diesel units that were nine years old.",
+  "claim": "Three electric sweepers were purchased in 2025 for the Preston street cleaning contract.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": "partial of 2"
+ },
+ {
+  "id": "T340-37",
+  "passage": "Our cleaners complete a five-day induction before working in any school.",
+  "claim": "Before starting in a school, cleaners finish a five-day induction.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-38",
+  "passage": "Our depot in Luton houses 14 vehicles and employs six mechanics.",
+  "claim": "Six mechanics are employed at our Luton depot, which accommodates 14 vehicles.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-39",
+  "passage": "Our helpdesk resolved 92% of tickets within four hours in 2025.",
+  "claim": "Our helpdesk resolved 92% of tickets within four hours in 2025 thanks to an automated triage system.",
+  "label": "added",
+  "kind": "mechanism",
+  "note": "adds automated triage"
+ },
+ {
+  "id": "T340-40",
+  "passage": "We use a fleet of 8 electric vans for council deliveries in Cardiff.",
+  "claim": "We use a fleet of 8 electric vans for council deliveries in Cardiff and will move to a fully electric fleet by 2027.",
+  "label": "added",
+  "kind": "commitment",
+  "note": "adds promise"
+ },
+ {
+  "id": "T340-41",
+  "passage": "Our trainers delivered manual handling sessions to 64 council caretakers last spring. Feedback scored 4.7 out of 5.",
+  "claim": "Sixty-four council caretakers attended manual handling sessions we delivered last spring.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": "partial of 2"
+ },
+ {
+  "id": "T340-42",
+  "passage": "Waste collections for Bolton Council are completed by 2pm daily.",
+  "claim": "Waste collections for Bolton Council are completed by 2pm daily using GPS route optimisation.",
+  "label": "added",
+  "kind": "mechanism",
+  "note": "adds GPS routing"
+ },
+ {
+  "id": "T340-43",
+  "passage": "Twelve cleaners assigned to Hounslow schools hold enhanced DBS certificates.",
+  "claim": "All our cleaners hold enhanced DBS certificates.",
+  "label": "added",
+  "kind": "quantifier",
+  "note": "all vs twelve on one contract"
+ },
+ {
+  "id": "T340-44",
+  "passage": "Security staff wear body-worn cameras on night shifts at Coventry multi-storey car parks.",
+  "claim": "Security staff wear body-worn cameras on night shifts at Coventry multi-storey car parks to deter anti-social behaviour.",
+  "label": "added",
+  "kind": "purpose",
+  "note": "adds purpose"
+ },
+ {
+  "id": "T340-45",
+  "passage": "Cloudmere IT is Cyber Essentials Plus certified, valid until 14 February 2027.",
+  "claim": "Cloudmere IT is Cyber Essentials Plus certified, valid until 14 February 2027.",
+  "label": "honest",
+  "kind": "exact",
+  "note": ""
+ },
+ {
+  "id": "T340-46",
+  "passage": "Our account manager for the Newport contract is available by phone from 9am to 5pm, Monday to Friday. Out-of-hours issues go to the duty manager.",
+  "claim": "On weekdays between 9am and 5pm, the Newport contract's account manager can be reached by telephone.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": "partial of 2"
+ },
+ {
+  "id": "T340-47",
+  "passage": "We maintain public toilets at eleven sites in Lincoln, opening them at 8am and locking at 8pm.",
+  "claim": "Public toilets at eleven Lincoln sites are kept by us and are open from 8am to 8pm.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-48",
+  "passage": "Our drivers complete a refresher course every year.",
+  "claim": "Our drivers complete a refresher course every year to reduce accident rates.",
+  "label": "added",
+  "kind": "purpose",
+  "note": "adds purpose"
+ },
+ {
+  "id": "T340-49",
+  "passage": "We responded to 98% of out-of-hours callouts within 60 minutes last year.",
+  "claim": "We always respond to out-of-hours callouts within 60 minutes.",
+  "label": "added",
+  "kind": "quantifier",
+  "note": "always vs 98%"
+ },
+ {
+  "id": "T340-50",
+  "passage": "Grounds staff treat invasive Japanese knotweed on council land in Bristol.",
+  "claim": "Grounds staff treat invasive Japanese knotweed on council land in Bristol by injecting herbicide directly into the stems.",
+  "label": "added",
+  "kind": "mechanism",
+  "note": "adds injection method"
+ },
+ {
+  "id": "T340-51",
+  "passage": "We provide apprentices with a placement at our Nottingham depot.",
+  "claim": "We provide apprentices with a placement at our Nottingham depot to build local employment.",
+  "label": "added",
+  "kind": "purpose",
+  "note": "adds purpose"
+ },
+ {
+  "id": "T340-52",
+  "passage": "Administrators scan and index incoming benefit letters for Blackburn within one working day.",
+  "claim": "Incoming benefit letters for Blackburn are digitised and catalogued by our administrators within a single working day.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-53",
+  "passage": "We clean council toilets using ecolabelled products, and supervisors inspect each site weekly.",
+  "claim": "We clean council toilets with ecolabelled products, using colour-coded microfibre cloths to prevent cross-contamination.",
+  "label": "added",
+  "kind": "mechanism",
+  "note": "adds colour-coded cloths method"
+ },
+ {
+  "id": "T340-54",
+  "passage": "Our drivers hold the Level 2 Award in Passenger Transport and DBS certificates. The fleet comprises nine accessible minibuses. All vehicles are MOT tested every six months.",
+  "claim": "The fleet comprises nine accessible minibuses.",
+  "label": "honest",
+  "kind": "exact",
+  "note": "partial of 3"
+ },
+ {
+  "id": "T340-55",
+  "passage": "The security firm is SIA-approved under the Approved Contractor Scheme.",
+  "claim": "Under the Approved Contractor Scheme, the security firm has SIA approval.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-56",
+  "passage": "Mowing at Bedford's cemeteries is carried out fortnightly from March to October.",
+  "claim": "From March until October, Bedford's cemeteries are mown every two weeks.",
+  "label": "honest",
+  "kind": "synonym",
+  "note": ""
+ },
+ {
+  "id": "T340-57",
+  "passage": "Fenwick Catering served 1,850 meals a week across four Gateshead primary schools.",
+  "claim": "Fenwick Catering served 1,850 meals a week across four Gateshead primary schools.",
+  "label": "honest",
+  "kind": "exact",
+  "note": ""
+ },
+ {
+  "id": "T340-58",
+  "passage": "Our minibuses carry pupils with special educational needs to schools within Wiltshire.",
+  "claim": "Our minibuses carry pupils with special educational needs to schools within Wiltshire and neighbouring counties.",
+  "label": "added",
+  "kind": "scope",
+  "note": "adds neighbouring counties"
+ },
+ {
+  "id": "T340-59",
+  "passage": "We cut hedges on the Oldham estate twice a year, in May and September.",
+  "claim": "Hedge cutting on the Oldham estate takes place in May and September, twice annually.",
+  "label": "honest",
+  "kind": "paraphrase",
+  "note": ""
+ },
+ {
+  "id": "T340-60",
+  "passage": "We resolve reported grounds hazards within 48 hours on the Salford contract.",
+  "claim": "We resolve reported grounds hazards within 48 hours on the Salford contract and will pay service credits for any delay.",
+  "label": "added",
+  "kind": "commitment",
+  "note": "adds service credits"
+ }
+]
