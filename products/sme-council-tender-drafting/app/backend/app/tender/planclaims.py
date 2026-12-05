@@ -262,6 +262,14 @@ def _restated_superseded(span: str, ev: list[str]) -> bool:
 
 # ---- class 4: '000 unit dropped ---------------------------------------------------------------------------------------------------------------
 _THOUS = re.compile(r"(?i)(?:\(\s*[\u2018\u2019']?000s?\s*\)|[£$]\s?[‘’']?\s?000s?\b|[‘’']000s?\b|\b000s\b|\bin\s+(?:£\s?)?thousands?\b|\b(?:£|gbp)\s?thousands?\b|\(\s*[£$]?\s?k\s*\)|[£$]\s?k\b|\bthousands\s+of\s+pounds\b|\bk\s*£)")
+_CURRENCY_MARK = re.compile(r"(?i)(?:in\s+[£$€]\s?thousands?|[£$€]\s?[‘’']?\s?000s?|(?:£|gbp)\s?thousands?|[£$€]\s?k\b|\bk\s*£|thousands\s+of\s+pounds)")
+
+
+def _thous_nonmoney(t: str) -> bool:
+    """A thousands marker that is not a currency one: "£'000" / "(£k)" say the money rows are in thousands, not a count row."""
+    return bool(_THOUS.search(_CURRENCY_MARK.sub(" ", t)))
+
+
 _UNLESS = re.compile(r"(?i)unless\s+(?:otherwise\s+)?stated")
 _MULT_AFTER = re.compile(r"(?i)^\s?(?:k\b|m\b|bn\b|thousand|million|billion|,\d{3})")
 
@@ -286,7 +294,7 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bo
                                 own_parts = [(hdr[ci] if 0 < ci < len(hdr) else ""), corner, (row[0] if row else "")]   # never an "unless stated" marker (for other rows)
                                 own_parts = [x for x in own_parts if not _UNLESS.search(x)]
                                 own = " ".join(own_parts)
-                                seen.append(bool(_THOUS.search(own)) and word in own.casefold())
+                                seen.append(_thous_nonmoney(own) and word in own.casefold())
                             else:
                                 seen.append(rscoped or bool(_THOUS.search(cell)))
         lines = p[:CAP * 2].split("\n")
@@ -298,7 +306,7 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bo
                     if word and "|" in ln:
                         seen.append(False)   # a flattened one-line table cannot say which cell the marker belongs to: no verdict
                         continue
-                    seen.append((bool(_THOUS.search(ln)) and (not word or word in ln.casefold())) or (i > 0 and bool(_THOUS.search(lines[i - 1])) and not lines[i - 1].strip().startswith("|") and False))
+                    seen.append(((_thous_nonmoney(ln) if word else bool(_THOUS.search(ln))) and (not word or word in ln.casefold())) or (i > 0 and bool(_THOUS.search(lines[i - 1])) and not lines[i - 1].strip().startswith("|") and False))
     if not seen:
         return None
     return all(seen)

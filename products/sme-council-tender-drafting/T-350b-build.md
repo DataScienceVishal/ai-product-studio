@@ -55,3 +55,9 @@ Files: `planclaims.py`, tests (`test_r4_*`). I did not open `eval/probes/T-346/`
 - Class 4 non-pound units: `own` is built from the cell's column header and the row label; any part containing "unless (otherwise) stated" is dropped. The corner header cell counts only when it names the unit word itself ("Visits (000)"), so existing invented rows keep blocking. Fixes R3 and the T346-107 shape.
 - Tests: R1, R2, R3, twins and a T346-107-shaped row (different figures) export raw and flat; six invented twins still block.
 Results: t350b + t350 + t346 + t304 + t351: 1139 passed, 30 skipped, 0 failed. Dev probes: invented 30/30 blocked, honest 18/25 exported (unchanged; the 7 blocks are main-blocked unit conversions). Reviewer fresh script: invented blocked kept 11/19, raw 11, flat 8 (unchanged); honest blocked only H8, N8, N9, N10, R6 (all block on main); R1-R3 export.
+
+## Round 5 (re-check 3)
+Files: `planclaims.py`, tests (`test_r5_*`). Did not open `eval/probes/T-346/`. Block-only.
+- Class 4 non-pound units: currency thousands markers (£'000, (£k), in £ thousands...) are stripped before the marker check (`_thous_nonmoney`), so a corner like "Staff costs (£'000)" no longer scopes a count row. Non-currency markers ("(000)", "'000", "in thousands") still scope.
+- Tests: G2, G2c, G2d, G2e export raw and flat.
+Results: t350b + t350 + t346 + t304 + t351: 1143 passed, 30 skipped, 0 failed. Dev probes unchanged (invented 30/30, honest 18/25).

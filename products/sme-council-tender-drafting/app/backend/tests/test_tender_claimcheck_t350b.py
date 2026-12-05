@@ -241,3 +241,20 @@ _R4_INV = [
 @pytest.mark.parametrize("claim,passage", _R4_INV)
 def test_r4_invented_twins_still_block(claim, passage):
     assert _u(claim, passage)
+
+
+# ---- round 5: a currency thousands marker never scopes a count row ---------------------------------------------------------------------------
+_G2 = [
+    ("G2", "We employ 46 staff.", "| Staff costs (£'000) | 2024/25 |\n|---|---|\n| Salaries | 1,950 |\n| Headcount (FTE) | 46 |"),
+    ("G2c", "We employ 46 staff.", "| Staffing (£'000) | 2024/25 |\n|---|---|\n| Pay | 1,950 |\n| Staff (FTE) | 46 |"),
+    ("G2d", "We collected 3,100 tonnes in 2024/25.", "| Tonnage costs (£000) | 2024/25 |\n|---|---|\n| Disposal | 410 |\n| Tonnes collected | 3,100 |"),
+    ("G2e", "We run 30 vehicles.", "| Vehicle costs (£k) | 2024/25 |\n|---|---|\n| Leasing | 210 |\n| Fleet size | 30 |"),
+]
+
+
+@pytest.mark.parametrize("pid,claim,passage", _G2, ids=[r[0] for r in _G2])
+def test_r5_count_rows_under_money_corner_export(pid, claim, passage):
+    assert not _u(claim, passage), pid
+    c = claim[:-1] + " [E-1]."
+    assert not run(c, passage), pid
+    assert not run(c, " ".join(passage.split())), pid
