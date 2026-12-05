@@ -98,19 +98,21 @@ def test_present_name_with_code_passes():
 
 
 def test_code_scan_still_linear():
-    # T-353 (S4): the old single-sample ratio t(8000)/t(4000) flaked under `pytest -n 8` (CPU contention hits one sample).
-    # Take the best (minimum) of 5 timings of each size: contention only ever ADDS time, so the minimum is the least noisy
-    # estimate. A quadratic scan doubles n -> ~4x time; a linear one -> ~2x. The bound stays 3.0 (unchanged), the floor on the
-    # denominator keeps a sub-millisecond timer from inflating the ratio, and a bigger n keeps the denominator well above it.
-    def t(n):
-        best = float("inf")
-        for _ in range(5):
+    # T-353 (S4): the old single-sample ratio t(8000)/t(4000) flaked under `pytest -n 8` (a CPU spike hit one sample only).
+    # Now: 7 rounds, each timing BOTH sizes back to back (so a load burst hits both), and the minimum of each size is used.
+    # Contention only ever ADDS time, so the minimum is the least noisy estimate. A quadratic scan gives ~4x for doubled n,
+    # a linear one ~2x, so the unchanged bound of 3.0 still separates them; the 1e-3 floor stops a tiny denominator inflating the ratio.
+    lo = hi = float("inf")
+    for _ in range(7):
+        for n in (4000, 8000):
             t0 = time.perf_counter()
             cc._blank_present_codes("Alpha QMS-07, " * n, "QMS-07 Alpha")
-            best = min(best, time.perf_counter() - t0)
-        return best
-    t(200)
-    assert t(8000) / max(t(4000), 1e-3) < 3.0
+            d = time.perf_counter() - t0
+            if n == 4000:
+                lo = min(lo, d)
+            else:
+                hi = min(hi, d)
+    assert hi / max(lo, 1e-3) < 3.0
 
 
 # ---- review T-287: honest claims that must stay supported ----
