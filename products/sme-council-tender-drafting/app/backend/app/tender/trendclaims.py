@@ -1,0 +1,408 @@
+"""T-350 slice 1: three classes of trend claim that must be shown by the cited passage, not just worded.
+
+  1. multiplier words (doubled, halved, tripled, tenfold, "twice as many"): the same row / sentence of a cited passage must hold two figures
+     of the same kind whose ratio is within 2% of the claimed one (doubled = [1.96, 2.04]); dated figures must run the claimed way.
+  2. "every year", "each year", "year on year", "steadily", "both sites fell", "all three depots improved": a series (table row or dated prose)
+     or a set of member rows must be SHOWN, and every step / member must move the claimed way.
+  3. "rose from X to Y" / "fell to Y from X": the figures must run that way, and where the passage dates X and Y (year-column table, "X in 2022")
+     the dates must agree.
+
+`unbacked(...)` only ever returns True (= block). It adds no export path. Anything it cannot read or place means "unbacked" for the
+classes 1 and 2 (allow-list); class 3 blocks only on a shown contradiction or a self-contradicting claim (so unreadable passages keep main's behaviour).
+Pure functions, no I/O, linear in the input (every scan is capped).
+"""
+from __future__ import annotations
+
+import re
+from decimal import Decimal, InvalidOperation
+
+CAP = 6000          # characters of any one passage or span read
+TOL = Decimal("0.02")   # relative tolerance on a claimed ratio: doubled = [1.96, 2.04]
+_WORDN = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+
+_FIG = r"£?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:bn|m|k)?%?"
+_FIGRE = re.compile(_FIG)
+_YEAR = re.compile(r"(?<![\d.,£])(?:19|20)\d\d(?![\d%]|\.\d)")
+_MUL_PATTERNS = [   # (regex, direction, ratio)
+    (r"\b(?:re)?doubl(?:ed|ing)\b", "up", 2), (r"\btwofold\b", "up", 2), (r"\btwice\s+(?:as|the)\b", "up", 2), (r"\bdouble\s+the\b", "up", 2),
+    (r"\b(?:tripl(?:ed|ing)|trebl(?:ed|ing)|threefold)\b", "up", 3), (r"\bthree\s+times\s+(?:as|the)\b", "up", 3),
+    (r"\b(?:quadrupl(?:ed|ing)|fourfold)\b", "up", 4), (r"\bfour\s+times\s+(?:as|the)\b", "up", 4),
+    (r"\b(?:quintupl(?:ed|ing)|fivefold)\b", "up", 5), (r"\bfive\s+times\s+(?:as|the)\b", "up", 5),
+    (r"\bsixfold\b", "up", 6), (r"\bsevenfold\b", "up", 7), (r"\beightfold\b", "up", 8), (r"\bninefold\b", "up", 9),
+    (r"\b(?:tenfold|ten\s+times\s+(?:as|the))\b", "up", 10),
+    (r"\bhalv(?:ed|ing)\b", "down", 2), (r"\bhalf\s+(?:as|the)\b", "down", 2), (r"\b(?:cut|reduced|down|fell|dropped)\s+(?:in|by)\s+half\b", "down", 2),
+]
+_MUL = [(re.compile(p, re.I), d, k) for p, d, k in _MUL_PATTERNS]
+_NUMTIMES = re.compile(r"(?i)\b(\d+(?:\.\d+)?)\s*(?:times|x)\s+(?:as|the|more|higher|larger|greater)\b")
+_UP = frozenset("rose risen rises grew grown grows climbed climbs jumped surged soared increased increases rising growing climbing increasing higher greater up".split())
+_DOWN = frozenset("fell fallen falls dropped drops declined declines decreased decreases reduced reduces falling dropping declining decreasing reducing lower fewer shrank down cut".split())
+_NEUTRAL = frozenset("improved improving improves improvement better".split())   # direction depends on the metric: any ONE uniform direction
+_SERIES = re.compile(r"(?i)\b(?:every|each)\s+(?:single\s+)?(?:financial\s+|calendar\s+)?(?:year|quarter|month|term|period|week)\b|\byear[\s-]+(?:on|after|over)[\s-]+year\b|\b(?:steadily|consistently|continuously|successive(?:ly)?|consecutive(?:ly)?|without\s+exception)\b")
+_COLL = re.compile(r"(?i)\b(both|all(?:\s+(?:of\s+)?(?:the\s+)?(?:two|three|four|five|six|seven|eight|nine|ten|\d+))?|every\s+one\s+of|each\s+of(?:\s+the)?(?:\s+(?:two|three|four|five|six|seven|eight|nine|ten|\d+))?)\b")
+_GENERIC_CORNER = frozenset({"", "metric", "measure", "indicator", "item", "kpi"})
+_STOP = frozenset("the a an of in and to for at on by with our we was were is are from year years total number numbers rate rates".split())
+_MONTHS = frozenset("january february march april may june july august september october november december".split())
+
+
+def _val(tok: str) -> tuple[Decimal, str] | None:
+    t = tok.strip()
+    unit = "%" if t.endswith("%") else "£" if t.startswith("£") else "n"
+    t = t.rstrip("%").lstrip("£")
+    mult = Decimal(1)
+    for suf, m in (("bn", Decimal(10) ** 9), ("m", Decimal(10) ** 6), ("k", Decimal(1000))):
+        if t.endswith(suf):
+            t, mult = t[:-len(suf)], m
+            break
+    try:
+        return Decimal(t.replace(",", "")) * mult, unit
+    except InvalidOperation:
+        return None
+
+
+def _is_year_tok(tok: str) -> bool:
+    return bool(re.fullmatch(r"(?:19|20)\d\d", tok))
+
+
+def _figs(text: str) -> list[tuple[Decimal, str, int, int]]:
+    """(value, unit, start, end) of each figure; a bare year is not one."""
+    out = []
+    for m in _FIGRE.finditer(text[:CAP]):
+        if _is_year_tok(m.group(0)):
+            continue
+        if m.start() and text[m.start() - 1] in "-/." or text[m.end():m.end() + 1] in ("/",):
+            continue
+        v = _val(m.group(0))
+        if v:
+            out.append((v[0], v[1], m.start(), m.end()))
+        if len(out) >= 200:
+            break
+    return out
+
+
+def _ratio_ok(small: Decimal, big: Decimal, k: Decimal) -> bool:
+    return small > 0 and abs(big / small - k) <= TOL * k
+
+
+# ---- passage structure -----------------------------------------------------------------------------------------------------------------------
+class Table:
+    def __init__(self, corner: str, years: list[int], rows: list[tuple[str, list[Decimal | None], list[str]]]):
+        self.corner, self.years, self.rows = corner, years, rows
+
+
+def _cells(line: str) -> list[str]:
+    s = line.strip()
+    if not s.startswith("|"):
+        return []
+    s = s[1:]
+    if s.endswith("|"):
+        s = s[:-1]
+    return [c.strip() for c in s.split("|")]
+
+
+def tables_of(text: str) -> list[Table]:
+    """Year-column tables of a line-keeping passage. A table = consecutive pipe lines whose first row is `corner | YEAR | YEAR ...` (all years
+    distinct, strictly monotone); a body row is `label | FIG ...` of the header's width. A row that does not fit is skipped (never read)."""
+    out: list[Table] = []
+    block: list[list[str]] = []
+    for line in text[:CAP * 2].split("\n") + [""]:
+        c = _cells(line)
+        if c:
+            block.append(c)
+            continue
+        if block:
+            h = block[0]
+            ys = [int(x) for x in h[1:] if _is_year_tok(x)] if len(h) >= 3 else []
+            if len(ys) == len(h) - 1 and len(set(ys)) == len(ys) and (ys == sorted(ys) or ys == sorted(ys, reverse=True)):
+                rows = []
+                for r in block[1:]:
+                    if all(re.fullmatch(r":?-{2,}:?|", x) for x in r):
+                        continue
+                    if len(r) != len(h) or not r[0]:
+                        continue
+                    vals = []
+                    for x in r[1:]:
+                        v = _val(x) if _FIGRE.fullmatch(x) and not _is_year_tok(x) else None
+                        vals.append(v[0] if v else None)
+                    rows.append((r[0], vals, r[1:]))
+                out.append(Table(h[0].casefold(), ys, rows))
+            block = []
+    return out
+
+
+def _prose_units(text: str) -> list[str]:
+    """Non-table text split into sentences."""
+    lines = [ln for ln in text[:CAP * 2].split("\n") if not ln.strip().startswith("|")]
+    return [s for ln in lines for s in re.split(r"(?<=[.!?;])\s+", ln) if s.strip()][:400]
+
+
+def _dated_prose(sent: str) -> list[tuple[Decimal, str, int]]:
+    """`FIG in YEAR` / `FIG (YEAR)` / `YEAR: FIG` pairs of one sentence (value, unit, year)."""
+    out = []
+    for m in re.finditer(r"(" + _FIG + r")\s*(?:\(\s*|\s+(?:in|for)\s+(?:FY\s?)?)((?:19|20)\d\d)\b", sent):
+        v = _val(m.group(1))
+        if v and not _is_year_tok(m.group(1)):
+            out.append((v[0], v[1], int(m.group(2))))
+    for m in re.finditer(r"\b((?:19|20)\d\d)\s*:\s*(" + _FIG + r")", sent):
+        v = _val(m.group(2))
+        if v and not _is_year_tok(m.group(2)):
+            out.append((v[0], v[1], int(m.group(1))))
+    return out[:40]
+
+
+def _toks(t: str) -> str:
+    """Words of a text, cell bars and `---` separator cells dropped, casefolded: how a quote is found in a passage."""
+    return " ".join(w for w in re.split(r"[\s|]+", t.casefold()) if w and not re.fullmatch(r":?-+:?", w))
+
+
+def _evidence(quote: str, pool: list[str]) -> list[str]:
+    """The cited passages that contain the quote (bars, separator cells and whitespace ignored); none -> nothing is read (fail closed)."""
+    q = _toks(quote)
+    return [p for p in pool if q and q in _toks(p)][:6]
+
+
+# ---- span reading ----------------------------------------------------------------------------------------------------------------------------
+def _direction(span: str) -> str | None:
+    """'up' / 'down' / 'neutral' / None (none or conflicting)."""
+    ws = set(re.findall(r"[a-z]+", span.casefold()))
+    u, d, n = bool(ws & _UP), bool(ws & _DOWN), bool(ws & _NEUTRAL)
+    if u + d + n != 1:
+        return None
+    return "up" if u else "down" if d else "neutral"
+
+
+def multipliers(span: str) -> list[tuple[str, Decimal]]:
+    out = []
+    s = span[:CAP]
+    for rx, d, k in _MUL:
+        if rx.search(s):
+            out.append((d, Decimal(k)))
+    for m in _NUMTIMES.finditer(s):
+        out.append(("up", Decimal(m.group(1))))
+    for m in re.finditer(r"(?i)\b(two|three|four|five|six|seven|eight|nine|ten)\s+times\s+(?:as|the|more|higher|larger|greater)\b", s):
+        out.append(("up", Decimal(_WORDN[m.group(1).casefold()])))
+    return out[:6]
+
+
+def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
+    qt = _toks(quote)
+    spanfigs = {(v, u) for v, u, _, _ in _figs(span)}
+    # pairs: (small-side figure, large-side figure, period of each or None) from one table row or one prose sentence
+    for p in ev:
+        # the passage itself says the same multiplier of the claim's figures
+        for s in _prose_units(p):
+            if any(rx.search(s) for rx, dd, kk in _MUL if dd == d and Decimal(kk) == k) and spanfigs <= {(v, u) for v, u, _, _ in _figs(s)} and spanfigs:
+                return True
+        for t in tables_of(p):
+            for _label, vals, raw in t.rows:
+                if _toks(_label + " " + " ".join(raw)) not in qt:
+                    continue   # the row must be in the quote
+                pts = [(vals[i], t.years[i]) for i in range(len(vals)) if vals[i] is not None]
+                if _pair_ok(pts, [_val(x)[1] if _val(x) else "n" for x in raw if _FIGRE.fullmatch(x)], d, k, spanfigs, raw):
+                    return True
+        for s in _prose_units(p):
+            fg = _figs(s)
+            dp = _dated_prose(s)
+            pts = [(v, y) for v, u, y in dp] if len(dp) >= 2 else [(v, None) for v, u, _, _ in fg]
+            units = [u for _, u, _ in dp] if len(dp) >= 2 else [u for _, u, _, _ in fg]
+            if _pair_ok(pts, units, d, k, spanfigs, None):
+                return True
+    return False
+
+
+def _pair_ok(pts, units, d, k, spanfigs, raw) -> bool:
+    if len(pts) > 40:
+        return False
+    for i, (a, ya) in enumerate(pts):
+        for j, (b, yb) in enumerate(pts):
+            if i == j:
+                continue
+            if units and (len(units) == len(pts)) and units[i] != units[j]:
+                continue
+            # a is the earlier figure by the claim: doubled/tripled -> b = k*a ; halved -> b = a/k
+            r_ok = _ratio_ok(a, b, k) if d == "up" else _ratio_ok(b, a, k)
+            if not r_ok:
+                continue
+            if ya is not None and yb is not None and ya >= yb:
+                continue   # dated: the earlier figure comes first
+            if spanfigs:
+                if not any(v in (a, b) for v, _ in spanfigs):
+                    continue
+            return True
+    return False
+
+
+def _series_values(span: str, ev: list[str], d: str) -> bool | None:
+    """True/False: a series shown and strictly monotone / not. None: no series shown."""
+    spanyears = sorted({int(y) for y in _YEAR.findall(span)})
+    words = {w for w in re.findall(r"[a-z]+", span.casefold()) if w not in _STOP and len(w) > 2}
+    found = False
+    for p in ev:
+        for t in tables_of(p):
+            for label, vals, _raw in t.rows:
+                lw = {w for w in re.findall(r"[a-z]+", label.casefold()) if w not in _STOP}
+                if not lw or not any(w.rstrip("s") == x.rstrip("s") for w in lw for x in words):
+                    continue
+                pts = sorted((t.years[i], vals[i]) for i in range(len(vals)))
+                if any(v is None for _, v in pts):
+                    return False
+                if spanyears:
+                    lo, hi = spanyears[0], spanyears[-1]
+                    if not (pts[0][0] <= lo and pts[-1][0] >= hi):
+                        return False
+                    pts = [(y, v) for y, v in pts if lo <= y <= hi]
+                if len(pts) < 3 or any(pts[i + 1][0] - pts[i][0] != 1 for i in range(len(pts) - 1)):
+                    return False
+                found = True
+                if not _mono(pts, d):
+                    return False
+        for s in _prose_units(p):
+            dp = _dated_prose(s)
+            if len(dp) >= 3 and any(w in s.casefold() for w in words):
+                pts = sorted((y, v) for v, _, y in dp)
+                if len({y for y, _ in pts}) != len(pts) or any(pts[i + 1][0] - pts[i][0] != 1 for i in range(len(pts) - 1)):
+                    return False
+                found = True
+                if not _mono(pts, d):
+                    return False
+    return True if found else None
+
+
+def _mono(pts, d) -> bool:
+    vs = [v for _, v in pts]
+    ups = all(vs[i + 1] > vs[i] for i in range(len(vs) - 1))
+    downs = all(vs[i + 1] < vs[i] for i in range(len(vs) - 1))
+    return ups if d == "up" else downs if d == "down" else (ups or downs)
+
+
+def _row_moves(t: Table, span_years: list[int], d: str, vals: list[Decimal | None]) -> bool:
+    pts = sorted((t.years[i], vals[i]) for i in range(len(vals)))
+    if any(v is None for _, v in pts):
+        return False
+    ys = dict(pts)
+    if len(span_years) >= 2:
+        lo, hi = span_years[0], span_years[-1]
+        if lo not in ys or hi not in ys:
+            return False
+        a, b = ys[lo], ys[hi]
+    elif len(span_years) == 1:
+        y = span_years[0]
+        if y not in ys or (y - 1) not in ys:
+            return False
+        a, b = ys[y - 1], ys[y]
+    else:
+        if len(pts) < 2 or not _mono(pts, d if d != "neutral" else "up") and not (d == "neutral" and _mono(pts, "down")):
+            return False
+        a, b = pts[0][1], pts[-1][1]
+    return b > a if d == "up" else b < a if d == "down" else b != a
+
+
+def _collective_backed(span: str, d: str, n: int | None, ev: list[str]) -> bool:
+    years = sorted({int(y) for y in _YEAR.findall(span)})
+    names = [w for w in re.findall(r"(?<![.!?]\s)(?<!^)\b[A-Z][a-z]+\b", span) if w.casefold() not in _MONTHS and w not in ("We", "Our", "The", "In", "At", "All", "Both", "Each", "Every")]
+    for p in ev:
+        for t in tables_of(p):
+            matched = [nm for nm in names if any(nm.casefold() in r[0].casefold() for r in t.rows)]
+            if not matched and t.corner in _GENERIC_CORNER:
+                continue   # rows are metrics, not members
+            rows = t.rows
+            moving = [lab for lab, vals, _ in rows if _row_moves(t, years, d, vals)]
+            if matched and n is not None and len(matched) >= n:
+                if all(any(nm.casefold() in lab.casefold() for lab in moving) for nm in matched):
+                    return True
+                continue
+            if n is not None and len(rows) == n and len(moving) == n:
+                return True
+            if n is None and len(rows) >= 2 and len(moving) == len(rows):
+                return True
+    return False
+
+
+_FROMTO = [
+    re.compile(r"(?i)\b(?P<v>[a-z ]{2,24}?)\s+from\s+(?:about\s+|around\s+)?(?P<x>" + _FIG + r")(?:\s+(?:in|for)\s+(?:FY\s?)?(?:19|20)\d\d)?\s+to\s+(?:about\s+|around\s+)?(?P<y>" + _FIG + r")"),
+    re.compile(r"(?i)\b(?P<v>[a-z ]{2,24}?)\s+to\s+(?:about\s+|around\s+)?(?P<y>" + _FIG + r")(?:\s+(?:in|for)\s+(?:FY\s?)?(?:19|20)\d\d)?,?\s+from\s+(?:about\s+|around\s+)?(?P<x>" + _FIG + r")"),
+]
+
+
+def _fromto(text: str) -> list[tuple[str, Decimal, Decimal, str, str]]:
+    """(direction, X, Y, X text, Y text) for each `rose from X to Y` / `fell to Y from X` of the text."""
+    out = []
+    for rx in _FROMTO:
+        for m in rx.finditer(text[:CAP]):
+            ws = set(re.findall(r"[a-z]+", m.group("v").casefold()))
+            d = "up" if ws & _UP else "down" if ws & _DOWN else None
+            x, y = _val(m.group("x")), _val(m.group("y"))
+            if _is_year_tok(m.group("x")) or _is_year_tok(m.group("y")):
+                continue
+            if d and x and y and x[1] == y[1] and not (ws & _UP and ws & _DOWN):
+                out.append((d, x[0], y[0], m.group("x"), m.group("y")))
+    return out[:8]
+
+
+def _dated_order(p: str, x: Decimal, y: Decimal) -> str | None:
+    """'up' / 'down': how the passage's own dates move the figure from the one it dates X to the one it dates Y, when it dates both (a
+    year-column table row, or "X in 2022 ... Y in 2024" in one sentence); else None."""
+    def move(xy: int, yy: int) -> str | None:
+        return None if xy == yy else "up" if (y > x) == (yy > xy) else "down"
+    for t in tables_of(p):
+        for _lab, vals, _raw in t.rows:
+            xi = [t.years[i] for i, v in enumerate(vals) if v == x]
+            yi = [t.years[i] for i, v in enumerate(vals) if v == y]
+            if len(xi) == 1 and len(yi) == 1:
+                return move(xi[0], yi[0])
+    for s in _prose_units(p):
+        dp = _dated_prose(s)
+        xi = [yr for v, _, yr in dp if v == x]
+        yi = [yr for v, _, yr in dp if v == y]
+        if len(xi) == 1 and len(yi) == 1:
+            return move(xi[0], yi[0])
+    return None
+
+
+def _direction_swapped(span: str, ev: list[str]) -> bool:
+    for d, x, y, _xt, _yt in _fromto(span):
+        if x == y or (d == "up") != (y > x):
+            return True   # the claim contradicts its own figures
+        for p in ev:
+            o = _dated_order(p, x, y)
+            if o is not None and o != d:
+                return True
+            for d2, x2, y2, _a, _b in _fromto(" ".join(p.split())):
+                if (x2, y2) == (x, y) and d2 != d:
+                    return True
+    return False
+
+
+# ---- entry -----------------------------------------------------------------------------------------------------------------------------------
+def unbacked(span: str, quote: str, pool: list[str]) -> bool:
+    """True (block) when the span makes a class 1, 2 or 3 claim that the cited passages do not show. `pool` should be the line-keeping passages."""
+    span = " ".join(span.split())[:CAP]
+    ev = _evidence(quote, pool)
+    # class 3 (first: it needs only a contradiction)
+    if _direction_swapped(span, ev):
+        return True
+    # class 1
+    for d, k in multipliers(span):
+        if not ev or not _mult_backed(span, d, k, ev, quote):
+            return True
+    # class 2: a series word
+    d = _direction(span)
+    if _SERIES.search(span):
+        if d is None or not ev:
+            return True
+        if _series_values(span, ev, d) is not True:
+            return True
+    # class 2: collective
+    cm = _COLL.search(span)
+    if cm and d is not None:
+        near = re.findall(r"[A-Za-z]+", span[max(0, cm.start() - 60):cm.end() + 60].casefold())
+        if (set(near) & (_UP | _DOWN | _NEUTRAL)) and not re.search(r"(?i)\ball\s+(?:our\s+)?(?:staff|employees|customers|clients|our|of\s+our)\b|\bacross\s+all\b", span[cm.start() - 7 if cm.start() >= 7 else 0:cm.end() + 12]):
+            word = cm.group(1).casefold()
+            n = 2 if word == "both" else None
+            for w in re.findall(r"[a-z0-9]+", word):
+                if w in _WORDN:
+                    n = _WORDN[w]
+                elif w.isdigit():
+                    n = int(w)
+            if not ev or not _collective_backed(span, d, n, ev):
+                return True
+    return False

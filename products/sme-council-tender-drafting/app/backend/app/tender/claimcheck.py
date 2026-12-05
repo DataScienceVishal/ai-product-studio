@@ -38,7 +38,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from . import cite as _cite
-from . import trendparse
+from . import trendclaims, trendparse
 from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _ETC_END, _ETC_TITLE, _GAP  # noqa: F401
 from .llm import TaskSpec
 from .extract import norm
@@ -1037,6 +1037,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return False
     if _trend_unbacked(span, quote, scope_of, pool, kept if kept is not None and len(kept) == len(pool) else None):
         return False   # T-304: a trend word on a figure needs two figures of two periods (or the quote's own wording)
+    if trendclaims.unbacked(span, quote, kept if kept is not None and len(kept) == len(pool) else pool):
+        return False   # T-350: multiplier words, "every year" / "both sites", and a swapped from-to direction must be shown by the passage
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
     if _conflicts(span, quote):
