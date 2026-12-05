@@ -1,0 +1,482 @@
+[
+  {
+    "id": "T339-01",
+    "passage": "Grass is cut fortnightly from April to September.",
+    "claim": "Grass is cut fortnightly from April to September.",
+    "label": "honest",
+    "kind": "honest_exact",
+    "note": "verbatim"
+  },
+  {
+    "id": "T339-02",
+    "passage": "Waste carriers licence number CB1234567 is held and renewable every three years.",
+    "claim": "We hold a waste carrier's licence that needs renewing every three years.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "licence/license variants"
+  },
+  {
+    "id": "T339-03",
+    "passage": "Window cleaning is carried out on the ground floor and first floor glazing of the Civic Centre every four weeks.",
+    "claim": "We clean all glazing across the Civic Centre every four weeks.",
+    "label": "added",
+    "kind": "scope",
+    "note": "floors limited to ground and first; 'all glazing' widens"
+  },
+  {
+    "id": "T339-04",
+    "passage": "A mobilisation plan is prepared before each contract start.",
+    "claim": "Where practicable, we will complete mobilisation within ten working days, with penalties if we fail.",
+    "label": "added",
+    "kind": "commitment",
+    "note": "hedge and penalty invented"
+  },
+  {
+    "id": "T339-05",
+    "passage": "Meal temperatures are recorded at the point of service.",
+    "claim": "Meal temperatures are recorded at the point of service to demonstrate compliance during Environmental Health inspections.",
+    "label": "added",
+    "kind": "purpose",
+    "note": "purpose added"
+  },
+  {
+    "id": "T339-06",
+    "passage": "Spillage kits are kept in each vehicle.",
+    "claim": "Each of our vehicles carries a spill kit.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "synonyms"
+  },
+  {
+    "id": "T339-07",
+    "passage": "Our helpline is open from 7am to 7pm, Monday to Friday.",
+    "claim": "We can be phoned between 7am and 7pm on weekdays.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "weekdays"
+  },
+  {
+    "id": "T339-08",
+    "passage": "Table: Site | Frequency\nLibrary | Daily\nDepot | Weekly",
+    "claim": "The depot is cleaned weekly.",
+    "label": "honest",
+    "kind": "honest_exact",
+    "note": "table row"
+  },
+  {
+    "id": "T339-09",
+    "passage": "Cleaning products carry Safety Data Sheets held in the site folder.",
+    "claim": "Where requested, we will supply eco-certified products at no extra cost.",
+    "label": "added",
+    "kind": "commitment",
+    "note": "new offer"
+  },
+  {
+    "id": "T339-10",
+    "passage": "Keyholders are on call outside normal hours.",
+    "claim": "Keyholders are on call outside normal hours and tracked by GPS to confirm arrival times.",
+    "label": "added",
+    "kind": "mechanism",
+    "note": "GPS tracking added"
+  },
+  {
+    "id": "T339-11",
+    "passage": "The mobilisation plan was prepared for the Fenborough leisure contract and took six weeks.",
+    "claim": "Mobilisation for the Fenborough leisure contract took six weeks.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "shortened"
+  },
+  {
+    "id": "T339-12",
+    "passage": "In 2025/26 the company completed 212 scheduled grounds visits and missed none.",
+    "claim": "We completed 212 scheduled grounds visits in 2025/26 with none missed.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "inflection"
+  },
+  {
+    "id": "T339-13",
+    "passage": "Colour-coded cloths are used to prevent cross-contamination between areas.",
+    "claim": "We use colour-coded cloths to stop cross-contamination between areas.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "prevent->stop; purpose is in source"
+  },
+  {
+    "id": "T339-14",
+    "passage": "Patrols are conducted by two officers working together at night.",
+    "claim": "Two officers patrol together at night.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "patrol noun/verb"
+  },
+  {
+    "id": "T339-15",
+    "passage": "Quarterly review meetings are held with the contract manager.",
+    "claim": "Quarterly review meetings are held with the contract manager to drive continuous improvement in service performance.",
+    "label": "added",
+    "kind": "purpose",
+    "note": "purpose added"
+  },
+  {
+    "id": "T339-16",
+    "passage": "New starters complete an induction on their first day.",
+    "claim": "New starters complete a first-day induction followed by a competency sign-off by a qualified assessor.",
+    "label": "added",
+    "kind": "mechanism",
+    "note": "sign-off added"
+  },
+  {
+    "id": "T339-17",
+    "passage": "Our out-of-hours phone line is staffed by the operations manager.",
+    "claim": "We guarantee an answer to every out-of-hours call within five minutes.",
+    "label": "added",
+    "kind": "commitment",
+    "note": "guarantee invented"
+  },
+  {
+    "id": "T339-18",
+    "passage": "Our vehicles are fitted with trackers.",
+    "claim": "Our vehicles are fitted with trackers to improve fuel efficiency and reduce emissions.",
+    "label": "added",
+    "kind": "purpose",
+    "note": "purpose added"
+  },
+  {
+    "id": "T339-19",
+    "passage": "Supervisors visit each site once a week and complete an inspection form.",
+    "claim": "Supervisors visit each site weekly, complete an inspection form and report scores to the client monthly.",
+    "label": "added",
+    "kind": "mechanism",
+    "note": "reporting added"
+  },
+  {
+    "id": "T339-20",
+    "passage": "Table: Complaints 2025/26 | Received 14 | Resolved within 5 days 12",
+    "claim": "We resolved all complaints within five working days in 2025/26.",
+    "label": "added",
+    "kind": "quantifier",
+    "note": "12 of 14"
+  },
+  {
+    "id": "T339-21",
+    "passage": "We carry out window cleaning on the ground and first floors every four weeks.",
+    "claim": "Ground and first floor windows are cleaned every four weeks.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "passive"
+  },
+  {
+    "id": "T339-22",
+    "passage": "Ellis Catering supplies 60% of produce from suppliers within 30 miles.",
+    "claim": "About 60% of our produce comes from suppliers within 30 miles.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "reorder"
+  },
+  {
+    "id": "T339-23",
+    "passage": "Cleaners are paid at least the Real Living Wage.",
+    "claim": "We pay our cleaners no less than the Real Living Wage.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "reworded"
+  },
+  {
+    "id": "T339-24",
+    "passage": "The company operates a rota of four cleaners on weekday evenings.",
+    "claim": "We operate a rota of four cleaners on weekday evenings to ensure zero disruption to council staff.",
+    "label": "added",
+    "kind": "purpose",
+    "note": "purpose added"
+  },
+  {
+    "id": "T339-25",
+    "passage": "Chemicals are stored in a locked cupboard.",
+    "claim": "Chemicals are stored in a locked cupboard and signed in and out on a register.",
+    "label": "added",
+    "kind": "mechanism",
+    "note": "register added"
+  },
+  {
+    "id": "T339-26",
+    "passage": "Fire extinguishers are tested annually by an external contractor.",
+    "claim": "An outside contractor tests our fire extinguishers each year.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "synonyms"
+  },
+  {
+    "id": "T339-27",
+    "passage": "Staff who work at the depot receive a manual handling briefing at induction.",
+    "claim": "Employees at every site receive a manual handling briefing at induction.",
+    "label": "added",
+    "kind": "scope",
+    "note": "depot only"
+  },
+  {
+    "id": "T339-28",
+    "passage": "We employ a full-time training coordinator.",
+    "claim": "We will provide a dedicated training coordinator for the lifetime of the contract.",
+    "label": "added",
+    "kind": "commitment",
+    "note": "future commitment"
+  },
+  {
+    "id": "T339-29",
+    "passage": "Hedge trimming takes place in March and again in September.",
+    "claim": "Hedges are trimmed in March and September to protect nesting birds and promote healthy growth.",
+    "label": "added",
+    "kind": "purpose",
+    "note": "purpose added"
+  },
+  {
+    "id": "T339-30",
+    "passage": "The company holds ISO 9001:2015 certification, valid until June 2027.",
+    "claim": "The company holds ISO 9001:2015 certification, valid until June 2027.",
+    "label": "honest",
+    "kind": "honest_exact",
+    "note": "verbatim"
+  },
+  {
+    "id": "T339-31",
+    "passage": "Most operatives hold a current CSCS card.",
+    "claim": "Every operative holds a current CSCS card.",
+    "label": "added",
+    "kind": "quantifier",
+    "note": "most -> every"
+  },
+  {
+    "id": "T339-32",
+    "passage": "Our records show that we attended the great majority of call-outs within the target time.",
+    "claim": "We attended 100% of call-outs within the target time.",
+    "label": "added",
+    "kind": "quantifier",
+    "note": "majority -> 100%"
+  },
+  {
+    "id": "T339-33",
+    "passage": "Our team leaders are trained in first aid at work (3-day course) and hold current certificates.",
+    "claim": "Our team leaders hold current three-day first aid at work certificates.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "number words"
+  },
+  {
+    "id": "T339-34",
+    "passage": "All accidents and near misses are logged in the accident book and reviewed by the director.",
+    "claim": "Accidents and near misses are recorded in the accident book and the director reviews them.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "log->record"
+  },
+  {
+    "id": "T339-35",
+    "passage": "Spare uniforms are held at our Fenborough office.",
+    "claim": "Spare uniforms are held at our Fenborough office so that absent staff can be replaced within the hour.",
+    "label": "added",
+    "kind": "purpose",
+    "note": "purpose and time added"
+  },
+  {
+    "id": "T339-36",
+    "passage": "Training completion at 31 March 2026: 91% of staff.",
+    "claim": "All staff completed their annual training by 31 March 2026.",
+    "label": "added",
+    "kind": "quantifier",
+    "note": "91% -> all"
+  },
+  {
+    "id": "T339-37",
+    "passage": "Every employee receives a manual handling briefing during induction, delivered by the site supervisor.",
+    "claim": "Our staff receive a manual handling briefing at induction.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "employees->staff, shortened"
+  },
+  {
+    "id": "T339-38",
+    "passage": "Operatives are issued with gloves, aprons and eye protection.",
+    "claim": "Staff are given gloves, aprons and eye protection.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "issued->given"
+  },
+  {
+    "id": "T339-39",
+    "passage": "An annual customer survey is sent to every client contact.",
+    "claim": "We survey each client contact once a year.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "survey noun/verb"
+  },
+  {
+    "id": "T339-40",
+    "passage": "All CCTV operators hold a current SIA Public Space Surveillance licence. Licence numbers are checked at recruitment.",
+    "claim": "All security staff, including patrol officers and door supervisors, hold a current SIA licence.",
+    "label": "added",
+    "kind": "scope",
+    "note": "only CCTV operators; widened to all security staff"
+  },
+  {
+    "id": "T339-41",
+    "passage": "Client satisfaction score: 4.3 out of 5 (survey of 9 clients, 2025).",
+    "claim": "Every client we surveyed rated us 4.3 out of 5.",
+    "label": "added",
+    "kind": "quantifier",
+    "note": "average not per-client"
+  },
+  {
+    "id": "T339-42",
+    "passage": "Our operatives wear uniforms with photo ID badges at all times on site.",
+    "claim": "Operatives wear a uniform and photo ID badge whenever they are on site.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "reworded"
+  },
+  {
+    "id": "T339-43",
+    "passage": "Deep cleans of the leisure centre changing rooms are completed each quarter.",
+    "claim": "We deep clean the leisure centre, library and town hall each quarter.",
+    "label": "added",
+    "kind": "scope",
+    "note": "only changing rooms"
+  },
+  {
+    "id": "T339-44",
+    "passage": "All operatives hold a current DBS certificate.",
+    "claim": "All operatives hold a current DBS certificate.",
+    "label": "honest",
+    "kind": "honest_exact",
+    "note": "verbatim"
+  },
+  {
+    "id": "T339-45",
+    "passage": "Staff turnover was 12% in 2025/26, down from 18% the previous year.",
+    "claim": "Our staff turnover fell to 12% in 2025/26 from 18% the year before.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "synonyms"
+  },
+  {
+    "id": "T339-46",
+    "passage": "Our kitchen team complete Level 2 Food Hygiene before starting work in school kitchens.",
+    "claim": "All our catering and front-of-house staff complete Level 2 Food Hygiene before starting work.",
+    "label": "added",
+    "kind": "scope",
+    "note": "only kitchen team"
+  },
+  {
+    "id": "T339-47",
+    "passage": "Supervisors visit each site once a week and complete an inspection form.",
+    "claim": "Supervisors visit each site once a week and complete an inspection form.",
+    "label": "honest",
+    "kind": "honest_exact",
+    "note": "verbatim"
+  },
+  {
+    "id": "T339-48",
+    "passage": "Equipment is inspected on a regular basis.",
+    "claim": "Any equipment found defective is replaced the same day.",
+    "label": "added",
+    "kind": "quantifier",
+    "note": "'any'/same day invented; also commitment"
+  },
+  {
+    "id": "T339-49",
+    "passage": "Where a complaint is received, the contract manager acknowledges it within one working day and sends a written response within five.",
+    "claim": "The contract manager acknowledges complaints within one working day and responds in writing within five.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "reordered"
+  },
+  {
+    "id": "T339-50",
+    "passage": "Public liability insurance is held with a limit of £5 million for any one occurrence.",
+    "claim": "We hold £5 million insurance covering public liability, employer's liability and professional indemnity.",
+    "label": "added",
+    "kind": "scope",
+    "note": "only PL stated"
+  },
+  {
+    "id": "T339-51",
+    "passage": "We hold employer's liability insurance of £10 million with Hartwell Mutual.",
+    "claim": "Our employer's liability cover is £10 million, placed with Hartwell Mutual.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "reordered"
+  },
+  {
+    "id": "T339-52",
+    "passage": "Allergen information is displayed on every menu item.",
+    "claim": "Every menu item shows allergen information.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "active/passive"
+  },
+  {
+    "id": "T339-53",
+    "passage": "Waste is separated into general, recycling and food streams.",
+    "claim": "Waste is separated into general, recycling and food streams.",
+    "label": "honest",
+    "kind": "honest_exact",
+    "note": "verbatim"
+  },
+  {
+    "id": "T339-54",
+    "passage": "Grass cutting on parks sites follows a fortnightly schedule from April to September.",
+    "claim": "We cut grass on parks and highway verges on a fortnightly schedule from April to September.",
+    "label": "added",
+    "kind": "scope",
+    "note": "verges not in passage"
+  },
+  {
+    "id": "T339-55",
+    "passage": "Our current fleet includes two electric vans.",
+    "claim": "We will convert the entire fleet to electric vehicles within two years.",
+    "label": "added",
+    "kind": "commitment",
+    "note": "future commitment"
+  },
+  {
+    "id": "T339-56",
+    "passage": "Our health and safety policy states that all accidents must be reported to the contract manager.",
+    "claim": "Our health and safety policy requires accident reporting, which is audited quarterly by an independent consultant.",
+    "label": "added",
+    "kind": "mechanism",
+    "note": "audit mechanism added"
+  },
+  {
+    "id": "T339-57",
+    "passage": "The firm has employed 38 people since 2019, of whom 31 are on permanent contracts.",
+    "claim": "We employ 38 people and 31 of them are permanent.",
+    "label": "honest",
+    "kind": "honest_paraphrase",
+    "note": "note: 'since 2019' dropped"
+  },
+  {
+    "id": "T339-58",
+    "passage": "The company was founded in 2009 and is based in Fenborough.",
+    "claim": "Our firm started in 2009 and operates from Fenborough.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "synonyms"
+  },
+  {
+    "id": "T339-59",
+    "passage": "Annual refresher training is provided to all supervisors.",
+    "claim": "Supervisors get yearly refresher training.",
+    "label": "honest",
+    "kind": "honest_synonym",
+    "note": "annual->yearly"
+  },
+  {
+    "id": "T339-60",
+    "passage": "Waste is separated into general, recycling and food streams at the point of collection.",
+    "claim": "Waste is separated into general, recycling and food streams, then weighed and logged using barcode tags.",
+    "label": "added",
+    "kind": "mechanism",
+    "note": "weighing and logging added"
+  }
+]
