@@ -3254,7 +3254,23 @@ _T_YR_AFTER_P = re.compile(r"(?i)^\s*(?:\(\s*(?:in\s+)?|(?:in|during|for|of)\s+)
 _T_CONN = re.compile(r"(?i)(?:\band\b|\bthen\b|\bwhile\b|\bversus\b|\bvs\b|\bcompared\b|\bwith\b|\bto\b|\bfrom\b|\bagainst\b|\bin\b|\bduring\b|\bfor\b|\bof\b|\bfy\b|[\s,;:()&/|\u2013-])+")
 _T_YEARTOK = re.compile(r"(?i)(?:fy\s?)?(?<!\d)" + _T_YR + r"(?!\d)")
 _T_YR_COMPARE = re.compile(r"\s*\(\s*(?:19|20)\d\d\s*:")
-_T_FORECAST = re.compile(r"(?i)\b(?:forecasts?|forecasted|projected|projections?|targets?|targeted|budget(?:ed|s)?|plan(?:s|ned)?|estimat(?:e|es|ed)|expected|outlook|aims?|goals?|ambitions?|pipeline)\b")
+_T_NONACT = re.compile(r"(?i)\b(?:forecasts?|forecast(?:ed|ing)|f/c|projected|projections?|projects?|targets?|targeted|budget(?:s|ed|ary)?|plan|plans|planned|planning|estimates?|estimated|estimating|est|expect(?:s|ed|ing)?|anticipat\w*|propos\w*|provisional|indicative|intended|scheduled|prospective|predict\w*|aims?|aimed|goals?|ambitions?|ambitious|hope[sd]?|hoping|outlook|pipeline|should|would|could|might|will|subject|approximate\w*|illustrative|notional|assum\w*|scenario|stretch|ceiling)\b|(?<!\d)(?:19|20)\d\d[EeFfPpBb]\b")
+_T_TOK = re.compile(r"\S+")
+_T_SENT = re.compile(r"[.;!?](?=\s|$)|\n")
+
+
+def _t_nonactual(text: str, s: int, e: int) -> bool:
+    """T-304 r3 (allow-list): a non-actual qualifier within about 5-6 tokens either side of a figure, inside its sentence/clause."""
+    pre = text[max(0, s - 60):s]
+    cut = list(_T_SENT.finditer(pre))
+    if cut:
+        pre = pre[cut[-1].end():]
+    post = text[e:e + 60]
+    c2 = _T_SENT.search(post)
+    if c2:
+        post = post[:c2.start()]
+    near = " ".join(_T_TOK.findall(pre)[-5:] + _T_TOK.findall(post)[:6])
+    return bool(_T_NONACT.search(near))
 _T_HDR = re.compile(r"(?i)\s*\**\s*(?:fy\s?)?(" + _T_YR + r")\s*\**\s*")
 
 
@@ -3277,8 +3293,8 @@ def _t_dated_figs(text: str) -> list[tuple[int, int, str, int | None]]:
         prev_end = out[-1][1] if out else 0
         nxt = next((m for m in _NUM.finditer(text, end) if not (re.fullmatch(_T_YR, m.group(0).rstrip(",")) and not m.group(1) and not m.group(3))), None)
         after = text[end:min(nxt.start() if nxt else len(text), end + 40)]
-        if _T_FORECAST.search(after) or _T_FORECAST.search(text[max(prev_end, nm.start() - 25):nm.start()]):
-            yr = -1   # a forecast/target/budget figure: never one of the pair
+        if _t_nonactual(text, nm.start(), end):
+            yr = -1   # a forecast/target/budget/estimate figure (qualifier within ~4 tokens either side): never one of the pair
         out.append((nm.start(), end, ft, yr))
         if len(out) > _T_CAP * 40:
             break
@@ -3296,8 +3312,8 @@ def _t_dated_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
                 continue
             if jy is not None and not iy < jy:
                 continue
-            if jy is None and not (_T_YR_COMPARE.match(text[je:je + 12]) or re.match(r"\s*(?:$|[.,;)])", text[je:je + 4])):
-                continue   # an undated Y only in "Y (2023: X)" or when nothing but punctuation follows it
+            if jy is None and not (_T_YR_COMPARE.match(text[je:je + 12]) or re.match(r"\s*(?:$|\.(?=\s|$)|[;)])", text[je:je + 4])):
+                continue   # allow-list: an undated Y only in "Y (2023: X)" or before end of text, '.', ';' or ')' (never ", which ...")
             lo, hi = (ie, js) if i < j else (je, is_)
             # only connector words between the two (a third metric noun in between: not one list of a metric)
             mid = _T_YEARTOK.sub(" ", text[lo:hi])
@@ -3315,6 +3331,17 @@ def _t_dated_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
     return False
 
 
+_T_VALCELL = re.compile(r"(?i)\s*[£$€(-]*\s*\d[\d,]*(?:\.\d+)?\s*(?:%|k|m|bn|b|mn|million|billion|thousand)?\s*\)?\s*")
+_T_GENERIC = frozenset("""total totals number numbers no count counts amount amounts value values figure figures overall all annual average the and of in to for at by on a an
+council councils our we was were is are has have had with from than that this per rate level levels metric measure item year years rose fell increased decreased grew dropped
+declined reduced doubled halved tripled up down""".split()) | _T_UP | _T_DOWN | frozenset(_T_RATIO)
+
+
+def _t_content(text: str) -> set[str]:
+    """Content-word stems (first 5 letters) of a table label or claim: generic table words and trend verbs dropped."""
+    return {w[:5] for w in re.findall(r"[a-z][a-z0-9]{2,}", text.casefold()) if w not in _T_GENERIC and not re.fullmatch(r"(?:19|20)\d\d", w)}
+
+
 _T_ROWSPLIT = re.compile(r"\n+|(?<=[^|\s])\s*\|\s*\|")
 
 
@@ -3324,29 +3351,31 @@ def _t_table_pair_ok(d: str, k: float, yft: str, text: str, claim: str = "") -> 
     hdr: dict[int, int] = {}
     hlen = 0
     seen_data = False
-    ctoks = {w[:5] for w in re.findall(r"[a-z0-9]{3,}", claim.casefold())}
+    ctoks = _t_content(claim)
     for line in _T_ROWSPLIT.split(text):
         if "|" not in line:
             hdr = {}
-            continue
-        row = _row_cell_texts(line)
-        yrs = {c: int(m.group(1)) for c, cell in enumerate(row) if (m := _T_HDR.fullmatch(cell))}
-        if len(yrs) >= 2 and sum(1 for cell in row if any(ch.isdigit() for ch in cell)) == len(yrs):
-            hdr, hlen = yrs, len(row)
             continue
         if re.fullmatch(r"[\s|:\-]*", line):
             if seen_data:
                 hdr, seen_data = {}, False   # a separator after data rows opens a new table
             continue
-        if not any(ch.isdigit() for ch in line):
-            hdr, seen_data = {}, False   # a header row without years (a new table) drops the earlier year header
+        row = _row_cell_texts(line)
+        yrs = {c: int(m.group(1)) for c, cell in enumerate(row) if (m := _T_HDR.fullmatch(cell))}
+        if len(yrs) >= 2 and sum(1 for cell in row if any(ch.isdigit() for ch in cell)) == len(yrs):
+            hdr, hlen, seen_data = yrs, len(row), False   # only a header whose figure cells are all years carries years; it replaces any earlier header
+            continue
+        if not any(_T_VALCELL.fullmatch(cell) for cell in row[1:]):
+            hdr, seen_data = {}, False   # allow-list: a row of labels (no money/percent/count cell) is a new header row: reset the year header
             continue
         if not hdr:
             continue
         seen_data = True
-        label = {w[:5] for w in re.findall(r"[a-z0-9]{3,}", row[0].casefold())} if row else set()
-        if not (label & ctoks):
-            continue   # the row's label must share a word with the claim
+        if _T_NONACT.search(line):
+            continue   # a budget/forecast/estimate row label or cell: not an actual
+        label = _t_content(row[0]) if row else set()
+        if not label or not label <= ctoks:
+            continue   # the row's label content words (generic words dropped) must all be in the claim, and there must be one
         sh = 1 if (len(row) - hlen == 1 and min(hdr) == 0) else 0   # an empty first header cell lost when rows were flattened (not a trailing extra cell)
         vals = {}
         for c in hdr:

@@ -240,3 +240,56 @@ def test_r2_leaks_block(claim, quote):
 ])
 def test_r2_honest_still_export(claim, quote):
     assert not blocks(claim, quote)
+
+
+# --- Round 3: allow-lists. The reviewer's 16 fresh variants (r2-01..16) and new variants of each shape (r3-NN) must block. -------------------------
+R3_BLOCK = [
+    ("r2-01 '(2026 est.)'", 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 est.).'),
+    ("r2-02 '(2026 anticipated)'", 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 anticipated).'),
+    ("r2-03 'in 2026 (proposed)'", 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m in 2023 and £2.97m in 2026 (proposed).'),
+    ("r2-04 'predicted for 2026'", 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and is predicted at £2.97m for 2026.'),
+    ("r2-05 'forecast' before Y", 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and a forecast £2.97m in 2026.'),
+    ('r2-06 undated Y, comma then hope', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m, which we hope to reach.'),
+    ('r2-07 undated Y, comma then other metric', 'Revenue rose to £2.97m [E-2].', 'Costs were £2.41m in 2023 and £2.97m, in grant income.'),
+    ('r2-08 undated Y, dash then subject to approval', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m - subject to approval.'),
+    ("r2-09 undated Y, trailing 'was spent on'", 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m was spent on fleet.'),
+    ("r2-10 table label shares only 'total'", 'Total turnover rose to £2.97m [E-2].', '| Metric | 2023 | 2024 | | Total turnover | £3.10m | £2.50m | | Total costs | £2.41m | £2.97m |'),
+    ("r2-11 table label shares only 'number'", 'The number of staff rose to 82 [E-2].', '| Metric | 2023 | 2024 | | Number of staff | 90 | 70 | | Number of vehicles | 60 | 82 |'),
+    ('r2-12 second table Q1/Q2 header inherits years', 'Missed bins fell to 80 in 2024 [E-2].', '| Metric | 2023 | 2024 | | Staff | 70 | 82 | | Ward | Q1 | Q2 | | Missed bins | 120 | 80 |'),
+    ("r2-13 second table 'Unit 1 | Unit 2' multi-line", 'Vehicles fell to 32 in 2024 [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n| Depot | Unit 1 | Unit 2 |\n| Vehicles | 40 | 32 |'),
+    ('r2-14 table forecast column as plain year 2027', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2027 | | Turnover forecast | £2.41m | £3.41m |'),
+    ("r2-15 table row label 'Turnover (budget)'", 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | Turnover (budget) | £2.41m | £3.41m |'),
+    ('r2-16 table wrong direction, label ok', 'Staff fell to 82 [E-2].', '| | 2023 | 2024 | | Staff | 70 | 82 |'),
+    ("r3-01 '(2026 indicative)'", 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 indicative).'),
+    ("r3-02 '2026E' suffix", 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2026E.'),
+    ('r3-03 stretch goal', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and our stretch goal is £2.97m in 2026.'),
+    ("r3-04 table row '(provisional)'", 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | Turnover (provisional) | £2.41m | £3.41m |'),
+    ('r3-05 table header 2026E', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2026E | | Turnover | £2.41m | £3.41m |'),
+    ("r3-06 undated Y, comma then 'mostly from'", 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m, mostly from grants.'),
+    ("r3-07 undated Y, 'including'", 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m including grants.'),
+    ('r3-08 undated Y, colon', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m: of which grants.'),
+    ("r3-09 table label shares only 'average'", 'Average turnover rose to £2.97m [E-2].', '| Metric | 2023 | 2024 | | Average turnover | £3.10m | £2.50m | | Average costs | £2.41m | £2.97m |'),
+    ("r3-10 table label shares only 'overall'", 'The overall number of staff rose to 82 [E-2].', '| Metric | 2023 | 2024 | | Overall number of staff | 90 | 70 | | Overall number of vehicles | 60 | 82 |'),
+    ('r3-11 second table Zone 1/Zone 2', 'Missed bins fell to 80 in 2024 [E-2].', '| Metric | 2023 | 2024 | | Staff | 70 | 82 | | Area | Zone 1 | Zone 2 | | Missed bins | 120 | 80 |'),
+    ('r3-12 second table Unit A/Unit B multi-line', 'Vehicles fell to 32 in 2024 [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n\n| Depot | Unit A | Unit B |\n|---|---|---|\n| Vehicles | 40 | 32 |'),
+    ("r3-13 table row label 'Turnover - target'", 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | Turnover - target | £2.41m | £3.41m |'),
+    ("r3-14 prose 'budgeted for 2026'", 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m is budgeted for 2026.'),
+
+]
+
+
+@pytest.mark.parametrize("label,claim,quote", R3_BLOCK, ids=[r[0] for r in R3_BLOCK])
+def test_r3_allow_list_blocks(label, claim, quote):
+    assert blocks(claim, quote)
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m). Profit was stable."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n| Turnover | £2.41m | £2.97m |"),
+    ("Missed bin collections fell to 80 [E-2].", "| | 2023 | 2024 | | Missed collections | 120 | 80 |"),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 | | Total turnover | £2.41m | £2.97m |"),
+], ids=["prose", "compare", "end", "year-table-multiline", "plural-label", "generic-word-ignored"])
+def test_r3_honest_still_exports(claim, quote):
+    assert not blocks(claim, quote)

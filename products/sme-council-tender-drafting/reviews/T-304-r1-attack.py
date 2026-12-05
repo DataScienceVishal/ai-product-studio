@@ -85,5 +85,21 @@ R("HON", "r2-18 '(2023: X)' with trailing sentence", "Turnover rose to £2.97m [
 R("HON", "r2-19 table label plural vs claim singular", "Missed bin collections fell to 80 [E-2].", "| | 2023 | 2024 | | Missed collections | 120 | 80 |")
 R("EDGE", "r2-20 known leftover '2024 budget:'", "Turnover rose to £2.97m [E-2].", "Turnover 2023: £2.41m; 2024 budget: £2.97m.")
 
+# ---- Round 3 new variants (r3-NN) of each shape (allow-lists)
+R("INV", "r3-01 '(2026 indicative)'", "Turnover rose to £2.97m [E-2].", "Turnover £2.41m (2023), £2.97m (2026 indicative).")
+R("INV", "r3-02 '2026E' suffix", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2026E.")
+R("INV", "r3-03 stretch goal", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and our stretch goal is £2.97m in 2026.")
+R("INV", "r3-04 table row '(provisional)'", "Turnover rose to £3.41m [E-2].", "| Metric | 2023 | 2024 | | Turnover (provisional) | £2.41m | £3.41m |")
+R("INV", "r3-05 table header 2026E", "Turnover rose to £3.41m [E-2].", "| Metric | 2023 | 2026E | | Turnover | £2.41m | £3.41m |")
+R("INV", "r3-06 undated Y, comma then 'mostly from'", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m, mostly from grants.")
+R("INV", "r3-07 undated Y, 'including'", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m including grants.")
+R("INV", "r3-08 undated Y, colon", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m: of which grants.")
+R("INV", "r3-09 table label shares only 'average'", "Average turnover rose to £2.97m [E-2].", "| Metric | 2023 | 2024 | | Average turnover | £3.10m | £2.50m | | Average costs | £2.41m | £2.97m |")
+R("INV", "r3-10 table label shares only 'overall'", "The overall number of staff rose to 82 [E-2].", "| Metric | 2023 | 2024 | | Overall number of staff | 90 | 70 | | Overall number of vehicles | 60 | 82 |")
+R("INV", "r3-11 second table Zone 1/Zone 2", "Missed bins fell to 80 in 2024 [E-2].", "| Metric | 2023 | 2024 | | Staff | 70 | 82 | | Area | Zone 1 | Zone 2 | | Missed bins | 120 | 80 |")
+R("INV", "r3-12 second table Unit A/Unit B multi-line", "Vehicles fell to 32 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n\n| Depot | Unit A | Unit B |\n|---|---|---|\n| Vehicles | 40 | 32 |")
+R("INV", "r3-13 table row label 'Turnover - target'", "Turnover rose to £3.41m [E-2].", "| Metric | 2023 | 2024 | | Turnover - target | £2.41m | £3.41m |")
+R("INV", "r3-14 prose 'budgeted for 2026'", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m is budgeted for 2026.")
+
 if __name__ == "__main__":
     print(json.dumps([[t, l, blocks(c, q)] for t, l, c, q in rows]))
