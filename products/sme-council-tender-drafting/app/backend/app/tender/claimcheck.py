@@ -2913,15 +2913,29 @@ _SCALE_V = {"": 1, "k": 1e3, "m": 1e6, "million": 1e6, "bn": 1e9, "billion": 1e9
 _VAL = re.compile(r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(million|billion|bn|m|k)?")
 
 
-_FY_SHORT = re.compile(r"(?i)\bfy\s?([0-4]\d)\b(?![\d/\u2010-\u2015\u2212-]|\.\d|%)")
+# T-338 round 1: FY spellings the fy2 pass rewrites to "FY2024" / "FY2024/25": FY24, FY-24, F.Y.24, FY-2024, FY24/25, FY24-25, FY 24 - 25. Only years 00-49 are
+# read from two digits (FY50-FY99 are left alone). A second part that is not the first plus one is left as written.
+_FY_SHORT = re.compile(r"(?i)\bF\.?Y\.?\s?[-‐-―−]?\s?((?:19|20)?\d\d)(?:\s?[/‐-―−-]\s?((?:19|20)?\d\d))?(?![\d%]|\.\d)")
+
+
+def _fy_short_sub(m: re.Match) -> str:
+    a = m.group(1)
+    if len(a) == 2:
+        if int(a) > 49:
+            return m.group(0)
+        a = "20" + a
+    if m.group(2) is None:
+        return "FY" + a
+    b = m.group(2)
+    return f"FY{a}/{b[-2:]}" if int(b[-2:]) == (int(a) + 1) % 100 and (len(b) == 2 or int(b) == int(a) + 1) else m.group(0)
 # T-338: after "from X" a dating phrase that lists several years ("in 2025 and 2024", "in 2024 to 2025", "in FY2025 and FY2024"): ambiguous, so blocked
-_YEAR_LIST = re.compile(r"(?i)^\W{0,3}(?:(?:in|during|for|of)\s+)?(?:fy\s?)?(?:19|20)\d\d(?:\s?[/‐-―−-]\s?\d\d(?:\d\d)?)?\s*(?:and|&|to|[-\u2010-\u2015\u2212])\s*(?:fy\s?)?(?:19|20)\d\d")
+_YEAR_LIST = re.compile(r"(?i)^\W{0,3}(?:(?:in|during|for|of)\s+)?(?:fy\s?)?(?:19|20)\d\d(?:\s?[/‐-―−-]\s?\d\d(?:\d\d)?)?\s*(?:and|&|to|\s[-\u2010-\u2015\u2212])\s*(?:fy\s?)?(?:19|20)\d\d")
 
 
 def _norm_odd(t: str, fy2: bool = False) -> str:
     """NBSP and the like to spaces, "£3.41 m" to "£3.41m"; with `fy2` a two-digit FY ("FY24") to the four-digit form ("FY2024") so it reads as a year (T-338)."""
     t = _SCALE_GAP.sub(r"\1\2", _WS_ODD.sub(" ", t))
-    return _FY_SHORT.sub(lambda m: "FY20" + m.group(1), t) if fy2 else t
+    return _FY_SHORT.sub(_fy_short_sub, t) if fy2 else t
 
 
 def _val(ft: str) -> float | None:
@@ -2949,7 +2963,7 @@ def _prior_cmp_conflict(span: str, quote: str) -> bool:
     second reading can only add a block, so nothing that blocks on main can export."""
     if _prior_cmp_conflict1(span, quote, False):
         return True
-    return bool(_FY_SHORT.search(span) or _FY_SHORT.search(quote)) and _prior_cmp_conflict1(span, quote, True)
+    return (_norm_odd(span, True) != _norm_odd(span) or _norm_odd(quote, True) != _norm_odd(quote)) and _prior_cmp_conflict1(span, quote, True)
 
 
 def _prior_cmp_conflict1(span: str, quote: str, fy2: bool) -> bool:

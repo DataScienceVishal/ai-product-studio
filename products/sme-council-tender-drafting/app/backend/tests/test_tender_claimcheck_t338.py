@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from app.tender import claimcheck as cc  # noqa: E402
 
 STYLES = [("FY2024", "FY2025"), ("FY 2024", "FY 2025"), ("FY24", "FY25"), ("2024/25", "2025/26"), ("2024-25", "2025-26"), ("FY2024/25", "FY2025/26"),
-          ("2024", "2025")]
+          ("2024", "2025"), ("FY24/25", "FY25/26"), ("FY-2024", "FY-2025"), ("FY24-25", "FY25-26"), ("F.Y.24", "F.Y.25"), ("FY-24", "FY-25"),
+          ("2024-2025", "2025-2026"), ("2024\u20132025", "2025\u20132026")]
 
 
 def table(a, c):
@@ -62,7 +63,7 @@ def test_fy_honest_plain_rows_export(claim, quote):
     assert not blocks(claim, quote)
 
 
-@pytest.mark.parametrize("a,c", [("FY2024", "FY2025"), ("FY 2024", "FY 2025"), ("2024/25", "2025/26"), ("2024-25", "2025-26"), ("FY24", "FY25")])
+@pytest.mark.parametrize("a,c", STYLES)
 def test_honest_rose_from_to_exports_against_table(a, c):
     assert not blocks(f"Turnover rose from £3.41m in {a} to £3.82m in {c} [E-2].", table(a, c))
     assert not blocks(f"Turnover in {c} was £3.82m, up from £3.41m in {a} [E-2].", table(a, c))
@@ -100,7 +101,8 @@ def test_fy_short_only_adds_a_block():
 
 
 def test_norm_odd_fy2():
-    assert cc._norm_odd("FY24 and FY 25 and FY24/25 and FY2024", True) == "FY2024 and FY2025 and FY24/25 and FY2024"
+    assert cc._norm_odd("FY24 and FY 25 and FY24/25 and FY2024", True) == "FY2024 and FY2025 and FY2024/25 and FY2024"
+    assert cc._norm_odd("FY-24 F.Y.24 FY-2024 FY24-25 FY24/26 FY50", True) == "FY2024 FY2024 FY2024 FY2024/25 FY24/26 FY50"
     assert cc._norm_odd("FY24", False) == "FY24"
 
 
@@ -110,3 +112,29 @@ def test_year_list_timing_linear():
     cc._prior_cmp_conflict(claim, "| 2024 | £3.41m | | 2025 | £3.82m |")
     cc._prior_cmp_conflict("Turnover rose from £3.41m in " + " " * 40000 + "FY2024" + " to" * 5000 + " £3.82m", "| FY2024 | £3.41m | | FY2025 | £3.82m |")
     assert time.perf_counter() - t < 1.0
+
+
+def test_c1_fy_slash_wrong_direction_blocks():
+    # review C1: FY24/25 was skipped by the fy2 pass; against a table and a prose quote
+    assert blocks("Turnover rose from £3.82m in FY24/25 to £3.41m in FY25/26 [E-2].", "| FY24/25 | £3.41m | | FY25/26 | £3.82m |")
+    assert blocks("Turnover rose from £3.82m in FY24/25 to £3.41m in FY25/26 [E-2].", "Turnover was £3.41m in FY24/25 and £3.82m in FY25/26.")
+
+
+@pytest.mark.parametrize("a,c", [("2024-2025", "2025-2026"), ("2024\u20132025", "2025\u20132026"), ("2024/2025", "2025/2026")])
+def test_c2_tight_four_digit_year_pairs_are_not_a_list(a, c):
+    assert not blocks(f"Turnover rose from £3.41m in {a} to £3.82m in {c} [E-2].", table(a, c))
+
+
+@pytest.mark.parametrize("claim", [
+    "Turnover rose from £3.41m in 2024 - 2025 to £3.82m [E-2].",
+    "Turnover rose from £3.41m in 2024 \u2013 2025 to £3.82m [E-2].",
+    "Turnover rose from £3.41m in 2025 and 2024 to £3.82m [E-2].",
+])
+def test_c2_spaced_dash_and_and_lists_still_block(claim):
+    assert blocks(claim, "| 2024 | £3.41m | | 2025 | £3.82m |")
+
+
+@pytest.mark.xfail(strict=True, reason="parity over-block, S1: a one-sentence quote stating both years (calendar twin blocks on main too)")
+@pytest.mark.parametrize("a,c", [("FY2024", "FY2025"), ("2024", "2025")])
+def test_s1_one_sentence_pair_over_block_recorded(a, c):
+    assert not blocks(f"Turnover rose from £3.41m in {a} to £3.82m in {c} [E-2].", f"Turnover in {c} was £3.82m, up from £3.41m in {a}.")
