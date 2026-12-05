@@ -288,7 +288,7 @@ def _pair_ok(pts, units, d, k, spanfigs, raw) -> bool:
     return False
 
 
-def _series_values(span: str, ev: list[str], d: str) -> bool | None:
+def _series_values(span: str, ev: list[str], d: str, two_ok: bool = False) -> bool | None:
     """True/False: a series shown and strictly monotone / not. None: no series shown."""
     spanyears = sorted({int(y) for y in _YEAR.findall(span)})
     words = {w for w in re.findall(r"[a-z]+", span.casefold()) if w not in _STOP and len(w) > 2}
@@ -307,15 +307,17 @@ def _series_values(span: str, ev: list[str], d: str) -> bool | None:
                     if not (pts[0][0] <= lo and pts[-1][0] >= hi):
                         return False
                     pts = [(y, v) for y, v in pts if lo <= y <= hi]
-                if len(pts) < 3 or any(pts[i + 1][0] - pts[i][0] != 1 for i in range(len(pts) - 1)):
+                if len(pts) < (2 if two_ok else 3) or any(pts[i + 1][0] - pts[i][0] != 1 for i in range(len(pts) - 1)):
                     return False
                 found = True
                 if not _mono(pts, d):
                     return False
         for s in _prose_units(p):
             dp = _dated_prose(s)
-            if len(dp) >= 3 and any(w in s.casefold() for w in words):
+            if len(dp) >= (2 if two_ok else 3) and any(w in s.casefold() for w in words):
                 pts = sorted((y, v) for v, _, y in dp)
+                if two_ok and [y for y, _ in pts] != spanyears:
+                    return False
                 if len({y for y, _ in pts}) != len(pts) or any(pts[i + 1][0] - pts[i][0] != 1 for i in range(len(pts) - 1)):
                     return False
                 found = True
@@ -471,7 +473,10 @@ def unbacked(span: str, quote: str, pool: list[str]) -> bool:
     if _SERIES.search(span) and (d is not None or ws & (_UP | _DOWN | _NEUTRAL)):   # "cleaned every month" says nothing about a trend
         if d is None or not ev:
             return True
-        if _series_values(span, ev, d) is not True:
+        # S1: "year on year" over exactly two consecutive named years is one fully shown step (the only series word, both points shown)
+        yrs = sorted({int(y) for y in _YEAR.findall(span)})
+        only_yoy = bool(re.search(r"(?i)\byear[\s-]+(?:on|over)[\s-]+year\b", span)) and len(_SERIES.findall(span)) == 1
+        if _series_values(span, ev, d, two_ok=only_yoy and len(yrs) == 2 and yrs[1] - yrs[0] == 1) is not True:
             return True
     # class 2: collective
     cm = _COLL.search(span)

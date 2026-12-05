@@ -240,3 +240,18 @@ def test_r2_honest_twins_export_flat(pid, claim, passage):
     if passage.count("\n") >= 3:
         pytest.skip("multi-row one-line table is not read")
     assert not run(_flat(claim) + " [E-1].", _flat(passage), _flat(passage)), pid
+
+
+# ---- round 2 S1: "year on year" over exactly two consecutive named years, both points shown
+_Y2 = "| Metric | 2023 | 2024 |\n|---|---|---|\n| Complaints | 30 | 25 |"
+
+
+def test_s1_yoy_two_consecutive_years_exports_when_shown():
+    assert not run("Complaints fell year on year between 2023 and 2024 [E-1].", _Y2, _Y2)
+
+
+def test_s1_yoy_two_years_wrong_way_or_unnamed_still_blocks():
+    up = _Y2.replace("30 | 25", "25 | 30")
+    assert run("Complaints fell year on year between 2023 and 2024 [E-1].", up, up)
+    assert run("Complaints fell year on year [E-1].", _Y2, _Y2)
+    assert run("Complaints fell steadily year on year between 2023 and 2024 [E-1].", _Y2, _Y2)
