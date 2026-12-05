@@ -695,11 +695,17 @@ def _negated_completion_vs_full(span: str, source: str) -> bool:
     return False
 
 
-def figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
+def _kept_of(kept: dict[int, str] | None, passages: dict[int, str], n: int) -> str:
+    """T-351: the line-keeping text of passage n, only when it is the passage itself with line breaks (else the flat passage)."""
+    k = kept.get(n) if kept else None
+    return k if k is not None and flat_passage(k) == passages[n] else passages[n]
+
+
+def figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None, kept: list[str] | None = None) -> bool:
     """`_figures_supported` plus the T-257 direction test: a figure the claim says rose where the source says it fell.
     The direction test only ever ADDS flags (it runs after `_figures_supported` passes and can only return False): it can never
     remove a flag the figure test raised, so it cannot make a claim pass (review S21)."""
-    if not _figures_supported(span, quote, evidence, passages):
+    if not _figures_supported(span, quote, evidence, passages, kept):
         return False
     if _signed_cells_only(span, " | ".join([quote, evidence, *(passages or [])])):
         return False   # T-302
@@ -1005,7 +1011,7 @@ def _direction_conflict(span: str, quote: str, scope: str) -> bool:
     return False
 
 
-def _figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None) -> bool:
+def _figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None, kept: list[str] | None = None) -> bool:
     """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
     conflicts: 94.6 against a claimed 93.1), in the same table row or sentence as the quote (T-235; before: anywhere in the cited
     passages, so 100% on one table row vouched for 100% on another). A drift to another figure of the passage is blocked. Without
@@ -1029,7 +1035,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
-    if _trend_unbacked(span, quote, scope_of, pool):
+    if _trend_unbacked(span, quote, scope_of, pool, kept if kept is not None and len(kept) == len(pool) else None):
         return False   # T-304: a trend word on a figure needs two figures of two periods (or the quote's own wording)
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
@@ -3437,7 +3443,7 @@ def _t346_prep(t: str) -> str | None:
     return r if _fold_text(r) == r else None
 
 
-def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None) -> bool:
+def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None, kept: list[str] | None = None) -> bool:
     """True (block) when the claim has a trend word bound to a figure and neither two figures of the quote scope nor the quote's own wording back it.
     T-346 slice A: a year-column table that parses completely (trendparse) is a further backing; it can only turn a block into an export."""
     fs = _fold_text(_norm_odd(strip_marks(span)))
@@ -3456,7 +3462,7 @@ def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None)
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
         if not _t_pair_backs(d, k, yft, qc, mw or None) and not trendparse.backs(
-                strip_marks(span), pool, quote, d, k, yft, nm, wst, _now_year(), tcache, _t346_prep):
+                strip_marks(span), kept or pool, quote, d, k, yft, nm, wst, _now_year(), tcache, _t346_prep):
             return True
     return False
 
@@ -4414,8 +4420,11 @@ OPINION_CAP_FRACTION = 0.25
 PURPOSE_PHRASE_RULE = True   # T-326 rule 3b extension; set False to restore the pre-T-326 verdicts
 
 
-def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
-    """`passages` holds the text of every cited passage that is available (retrieved and not removed)."""
+def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int],
+                kept: dict[int, str] | None = None) -> list[CheckedClaim]:
+    """`passages` holds the text of every cited passage that is available (retrieved and not removed). `kept` (T-351, optional) holds the same
+    passages with their line breaks; ONLY the T-346 trend table parser reads it, every other rule reads `passages` (one line each). A `kept` text that
+    is not exactly its `passages` text with breaks for spaces is ignored (that passage stays flat)."""
     spans = sentence_spans(draft)
     out: list[CheckedClaim] = []
     covered: list[tuple[int, int]] = []
@@ -4474,7 +4483,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A cited passage says the organisation does not hold what the claim asserts.", "rule"  # 3
             elif negating_cell(span, quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted table row says the organisation does not hold what the claim asserts.", "rule"  # 3 (T-287)
-            elif not figures_supported(span, quote, evidence, [passages[n] for n in cited]):
+            elif not figures_supported(span, quote, evidence, [passages[n] for n in cited],
+                                       [_kept_of(kept, passages, n) for n in cited]):
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):
                 verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
@@ -4670,8 +4680,8 @@ def _rules_ctx():
     return _ctx
 
 
-def apply_rules_guarded(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int], *,
-                        time_limit_s: float = RULES_TIME_LIMIT_S, _target=None, tenant_id=None) -> list[CheckedClaim]:
+def apply_rules_guarded(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int],
+                        kept: dict[int, str] | None = None, *, time_limit_s: float = RULES_TIME_LIMIT_S, _target=None, tenant_id=None) -> list[CheckedClaim]:
     """`apply_rules` in a killable child process (a single slow `re` call cannot be interrupted in-process). The result is the
     same as `apply_rules` when the child finishes in `time_limit_s`; a timeout, crash, non-zero exit or garbled result returns
     every non-empty sentence as `unchecked`, so `blocking()` is True. Logs sizes and timing only, never the text."""
@@ -4687,7 +4697,7 @@ def apply_rules_guarded(draft: str, model_claims: list[ClaimItem], passages: dic
         proc.start()
         started = True
         child_end.close()
-        parent.send((draft, model_claims, passages, outside_ids))
+        parent.send((draft, model_claims, passages, outside_ids, kept))
         if parent.poll(time_limit_s):
             kind, value = parent.recv()
             # an empty list is what apply_rules itself returns for a gap-marker or punctuation-only draft (parity with main, T-328 S1)
@@ -4752,12 +4762,64 @@ def live_passages(db: Session, tenant_id, ids: set[int], limits: Limits) -> dict
         SourceDocument, (SourceDocument.tenant_id == EvidenceItem.tenant_id) & (SourceDocument.id == EvidenceItem.document_id))
         .where(EvidenceItem.tenant_id == tenant_id, EvidenceItem.display_no.in_(ids), EvidenceItem.deleted_at.is_(None),
                SourceDocument.deleted_at.is_(None))).all()
-    return {n: " ".join(t.split())[:limits.passage_chars] for n, t in rows}
+    return {n: keep_lines(t, limits.passage_chars) for n, t in rows}
+
+
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")
+# T-351 round 2: a rare separator next to a newline is stripped as edge whitespace of its line, which erases the blank line that ends a table.
+_RARE_SEP = re.compile("[\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
+_ANY_BREAK = re.compile(r"[\n\r\v\f\x85\u2028\u2029]+")
+
+
+def keep_lines(text: str, cap: int) -> str:
+    """T-351: a passage for the RULES that keeps its line structure. Each line has its horizontal whitespace collapsed to single spaces;
+    a run of empty lines becomes ONE empty line ("\n\n"; leading and trailing empty lines are dropped); lines are joined with "\n"; the result
+    is cut to `cap` characters. One linear pass.
+    Line breaks are exactly "\n", "\r\n" and "\r". U+2028, U+2029, U+0085, \v, \f and the other separators are NOT breaks: like any other
+    whitespace they collapse to a space inside their line. They cannot forge a row, but next to a "\n" they would be stripped as edge whitespace and
+    ERASE the blank line that ends a table (a second, headerless table would fuse onto the first). So if the text holds any of
+    \v \f \x1c \x1d \x1e \x85 U+2028 U+2029, keep_lines returns main's flat form `" ".join(text.split())[:cap]` (one line, so trendparse allows a
+    single body row only: fail closed, identical to the behaviour before T-351).
+    A blank run is kept (as one blank line) because trendparse ends a table at a blank line; dropping it would fuse the rows of a second table
+    onto the first one and back a trend from the wrong header.
+    The cut counts a break (or blank run) as ONE character, exactly like the flat form the draft prompt and the model see, so the cut falls at
+    the same place as before T-351: `flat_passage(keep_lines(t, c)) == " ".join(t.split())[:c]`. The kept text can be longer than `cap` (a blank
+    line counts two characters in it); trendparse's P0 test on its length therefore only ever fires more often (fail closed)."""
+    if _RARE_SEP.search(text):
+        return " ".join(text.split())[:cap]
+    out: list[str] = []
+    used = 0          # characters of the flat form emitted so far
+    pending = ""      # the separator before the next line: "", "\n" or "\n\n"
+    for ln in _LINE_BREAK.split(text):
+        ln = " ".join(ln.split())
+        if not ln:
+            if out:
+                pending = "\n\n"
+            continue
+        if out:
+            if used >= cap:
+                break
+            out.append(pending or "\n")
+            used += 1
+        pending = "\n"
+        room = cap - used
+        out.append(ln[:room])
+        used += min(len(ln), room)
+        if used >= cap:
+            break
+    return "".join(out)
+
+
+def flat_passage(text: str) -> str:
+    """The model's form of a passage: one line. Every run of line-break characters (also U+2028/2029, U+0085, \v, \f, \r) becomes ONE space, so no passage
+    line can start with a spoofed `[E-n]` marker. For a `keep_lines` result this is exactly the string `live_passages` returned before T-351."""
+    return _ANY_BREAK.sub(" ", text)
 
 
 def check_payload(draft_text: str, passages: dict[int, str]) -> dict:
-    """The same two inputs on the app path and in the harness: the draft and the cited passages only."""
-    return {"draft": draft_text, "passages": "\n".join(f"[E-{n}] {t}" for n, t in sorted(passages.items()))}
+    """The same two inputs on the app path and in the harness: the draft and the cited passages only. The passages go to the model one line each
+    (T-351: `passages` may hold line breaks for the rules; the model never sees them)."""
+    return {"draft": draft_text, "passages": "\n".join(f"[E-{n}] {flat_passage(t)}" for n, t in sorted(passages.items()))}
 
 
 def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, passages: dict[int, str], *, provider,
@@ -4768,13 +4830,14 @@ def check_draft(draft_text: str, retrieved_ids: list[int], tenant_id, budget, pa
     never passes it: a truncated check fails there, R3)."""
     cited = set(_cite.cited_ids(draft_text))
     outside = cited - set(retrieved_ids)
-    available = {n: t for n, t in passages.items() if n in cited and n not in outside}
+    kept = {n: t for n, t in passages.items() if n in cited and n not in outside}
+    available = {n: flat_passage(t) for n, t in kept.items()}   # T-351: every rule but the trend table parser reads the flat form, as before
     needs_model = bool(cited) or any(fact_triggers(draft_text, a, b) for a, b in sentence_spans(draft_text))
     if not needs_model:
-        return apply_rules_guarded(draft_text, [], available, outside, tenant_id=tenant_id), 0, 0
+        return apply_rules_guarded(draft_text, [], available, outside, kept, tenant_id=tenant_id), 0, 0
     res = run_task(CLAIMCHECK_SPEC, check_payload(draft_text, available), tenant_id, budget, provider=provider,
                    sessions=sessions, before_call=before_call, allow_double_cap=allow_double_cap, pack_id=pack_id)
-    return apply_rules_guarded(draft_text, list(res.output.claims), available, outside, tenant_id=tenant_id), res.input_tokens, res.output_tokens
+    return apply_rules_guarded(draft_text, list(res.output.claims), available, outside, kept, tenant_id=tenant_id), res.input_tokens, res.output_tokens
 
 
 def to_check(db: Session, tenant_id, pack_id, target) -> list[Draft]:
