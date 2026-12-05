@@ -3947,6 +3947,148 @@ OPINION_CAP_FRACTION = 0.25
 
 PURPOSE_PHRASE_RULE = True   # T-326 rule 3b extension; set False to restore the pre-T-326 verdicts
 
+# ---- T-339: added content. A model-`supported` claim that adds a coordinated word, a narrowed-away qualifier or an absolute that the
+# cited quote's own row or sentence does not carry. Additive and fail-safe: it can only turn `supported` into `unsupported` (the signer attests).
+ADDED_CONTENT_RULE = True   # T-339; set False to restore the pre-T-339 verdicts
+_AC_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]{1,40}|,")
+_AC_CONJ = frozenset(("and", "or"))
+_AC_GENERIC = frozenset((
+    "we our staff team company ensure ensures ensured provide provides provided providing support supports supported use uses used using make makes "
+    "made including include includes within also well fully clearly regularly appropriate relevant required requirements requirement necessary "
+    "key main full range wide high low good new current existing client clients customer customers service services work works working "
+    "process processes procedure procedures system systems policy policies approach approaches control controls measure measures "
+    "practice practices activity activities action actions standard standards level levels time times way ways part parts area areas "
+    "other others both either neither more most less least same different such any all every each once only just very well also "
+    "senior experienced trained qualified dedicated named designated nominated people person persons everyone anyone team teams "
+    "month months week weeks day days year years hour hours minute minutes value dates date term first second third following").split())
+_AC_NOUNISH = re.compile(r"(?:tions?|ments?|ness|ity|ities|ing|ings|ance|ances|ence|ences|ship|ships|ism|ers|ors|ists|ards|ards|[a-z]{3}s)$")
+_AC_ED = re.compile(r"[a-z]{3}ed$")
+# honest paraphrase groups (each member backs every other); kept small and clearly safe
+_AC_SYN_GROUPS = (
+    "employee staff worker personnel colleague people member operative officer",
+    "check inspect inspection audit review monitor verify",
+    "perform conduct undertake carry complete deliver run",
+    "record log document register note report",
+    "train training induct induction teach coach",
+    "manager supervisor lead director head",
+    "risk hazard danger threat",
+    "client customer contract",
+    "site location premises property building venue",
+    "equipment tool tools kit",
+    "incident accident event occurrence",
+    "complaint concern issue problem",
+    "schedule rota roster shift",
+    "safe safety secure security",
+    "report notify inform escalate alert",
+    "fix repair correct resolve remedy rectify",
+    "weekly monthly daily quarterly annual annually yearly regular regularly",
+    "replace replacement renew",
+    "maintain maintenance upkeep servic",
+    "clean cleaning hygiene sanitis sanitiz disinfect",
+    "protect protection safeguard safeguarding",
+)
+_AC_SYN: dict[str, frozenset] = {}
+for _g in _AC_SYN_GROUPS:
+    _ws = _g.split()
+    _st = frozenset(_stem(w) for w in _ws)
+    for _w in _ws:
+        _AC_SYN[_stem(_w)] = _st
+_AC_NARROW_PREFIX = ("sub", "non")
+_AC_QUANT = re.compile(r"(?i)(?<![\w.])(?:entire(?:ly)?|without exception|in all cases|at all times|in every case)(?![\w.])")
+_AC_QUANT_QUOTE = re.compile(r"(?i)(?<![\w.])(?:any|anyone|anybody|anything|all|every|each|always|100\s?%|entire(?:ly)?|whole|throughout|without exception|at all times|whenever|everyone|everything)(?![\w.])")
+_AC_MAX_TOKENS = 4000   # bound per call: a crafted 30 KB claim is cut here (rest unexamined, the rule only ever adds a flag)
+
+
+def _ac_backed(w: str, have: set[str], have_txt: str) -> bool:
+    """A claim word `w` (lower case, raw) is backed by the stems `have`: the stem itself, a hyphen part, a shared-root stem (one starts with
+    the other, 5+ letters), or a synonym group member."""
+    parts = [x for x in w.split("-") if len(x) > 1] or [w]
+    for part in parts:
+        st = _stem(part)
+        if st in have or part in _AC_GENERIC or st in _STOP_STEMS:
+            return True
+        if len(st) >= 5 and st[:5] in have_txt:
+            return True
+        if any(x in have for x in _AC_SYN.get(st, ())):
+            return True
+    return False
+
+
+_AC_LABEL = re.compile(r"(?:^|[\n|]|\*\*)\s*[-*\u2022]?\s*\**([A-Za-z][A-Za-z -]{0,40}?)\**\s*:")
+
+
+def _ac_unlabelled(base: str, st: str) -> set[str]:
+    """Stems of `base` with a heading label ("**Contractors:** any subcontractor ...") left out: a label names the topic, it is not the claim's scope."""
+    rest = _AC_LABEL.sub(" ", base)
+    return {_stem(w) for w in match_tokens(rest)}
+
+
+def added_content_missing(span: str, scope: str, evidence: str = "") -> list[str]:
+    """T-339: content the claim adds beyond `scope` (the quote's own row or sentence; the whole evidence when none). Signals, each a clear one:
+    (a) a word coordinated with `and`/`or` (`X and Y`, `X, Y and Z`) that `scope` does not hold, in a list where another conjunct is backed or
+    both sit beside the same head; (b) a bare noun whose `sub`/`non` form is what `scope` says ("contractors" vs "any subcontractor");
+    (c) an absolute (any, 100%, entire) the quote does not carry. Names, capitalised words, figures and generic tender words are skipped (other
+    rules own them). Linear: one pass over at most _AC_MAX_TOKENS tokens, no nested scan over the text."""
+    text = _cite.strip_cites(strip_marks(span)).replace("*", " ").replace("_", " ")
+    base = scope or evidence
+    if not base or not text.strip():
+        return []
+    have = {_stem(w) for w in match_tokens(base)}
+    have_txt = " ".join(have)
+    out: list[str] = []
+    toks = _AC_WORD.findall(text)[:_AC_MAX_TOKENS]
+    low = [t.lower().replace("\u2019", "'") for t in toks]
+
+    def usable(i: int) -> bool:
+        if i < 0 or i >= len(toks) or toks[i] == ",":
+            return False
+        t = toks[i]
+        if i > 0 and t[0].isupper() and toks[i - 1] not in (",",):
+            return False   # a name or acronym: names_missing owns it
+        if t.isupper() and len(t) > 1:
+            return False
+        return low[i] not in _STOP and low[i] not in _AC_GENERIC and len(low[i]) > 2
+
+    for i, w in enumerate(low):
+        if w not in _AC_CONJ:
+            continue
+        # conjuncts: the word right after, and the run of words before (X, Y and ...), at most 3 to the left
+        right = i + 1
+        lefts, j = [], i - 1
+        while j >= 0 and len(lefts) < 3:
+            if toks[j] == ",":
+                j -= 1
+                continue
+            if not usable(j) or (j + 1 < len(toks) and toks[j + 1] != "," and j + 1 != i):
+                break
+            lefts.append(j)
+            j -= 1
+            if j >= 0 and toks[j] != ",":
+                break
+        if not lefts or not usable(right):
+            continue
+        # `X and Y` coordinates single words only when neither side is the head of a longer phrase we cannot see: require the
+        # token after the right word not to be a hyphen/apostrophe continuation (already one token) -- nothing more to check
+        cj = [k for k in lefts] + [right]
+        kinds = {("ed" if _AC_ED.search(low[k]) else "n" if _AC_NOUNISH.search(low[k]) and not low[k].endswith(("ss", "us", "is")) else "x") for k in cj}
+        if len(kinds) != 1 or "x" in kinds:
+            continue   # mixed or verb-like conjuncts ("staffing and carry out", "recorded and acknowledged"): a clause join, not a list of one kind
+        bad = [k for k in cj if not _ac_backed(low[k], have, have_txt)]
+        if bad and (len(bad) < len(cj) or len(cj) == 2):
+            out.append(" ".join(low[min(cj):max(cj) + 1])[:80])
+    # (b) narrowed-away qualifier
+    for i, w in enumerate(low):
+        if len(w) >= 7 and usable(i):
+            st = _stem(w)
+            if any((pre + st) in have for pre in _AC_NARROW_PREFIX) and not _ac_backed(w, _ac_unlabelled(base, st), have_txt if st not in have else ""):
+                out.append(w)
+    # (c) added absolute
+    qm = _AC_QUANT.search(text)
+    if qm and not _AC_QUANT_QUOTE.search(base):
+        out.append(qm.group(0))
+    return out
+
+
 
 def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, str], outside_ids: set[int]) -> list[CheckedClaim]:
     """`passages` holds the text of every cited passage that is available (retrieved and not removed)."""
@@ -4019,6 +4161,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "The claim adds a purpose, mechanism, trigger or judgement that the cited passages do not state.", "rule"  # 3b (T-239)
             elif PURPOSE_PHRASE_RULE and purpose_phrase_missing(span, evidence, quote_scope(quote, [passages[n] for n in cited])):
                 verdict, reason, by = "unsupported", "The claim says what something is for, and the cited passages do not say so.", "rule"  # 3b (T-326)
+            elif ADDED_CONTENT_RULE and added_content_missing(span, quote_scope(quote, [passages[n] for n in cited]), evidence):
+                verdict, reason, by = "unsupported", "The claim adds wording (a listed item, a wider group or an absolute) that the quoted evidence does not carry.", "rule"  # T-339
             elif not quote_big_enough(span, quote_cell_row(quote, [passages[n] for n in cited]) or quote):
                 verdict, reason, by = "unsupported", "The quoted evidence is too short to support the claim.", "rule"  # 3
         elif not cited and factual and verdict != "contradicted":
