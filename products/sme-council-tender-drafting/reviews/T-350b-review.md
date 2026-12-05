@@ -1,0 +1,141 @@
+# T-350 slice 2 review: planclaims (plan as delivered, wrong FY column, restated figure, '000 unit)
+
+Reviewer: opus, 2026-12-05. Branch `p/sme-council-tender-drafting/T-350b` at 96d90139. I compared it with a worktree of origin/main at 7cc0b3b0. Its backend code is identical to df4fa616, the builder's base.
+
+Scope:
+- `app/backend/app/tender/planclaims.py` (new)
+- the call in `claimcheck._figures_supported` (claimcheck.py:1045)
+- `tests/test_tender_claimcheck_t350b.py`
+- `eval/probes/T-350b-dev/probes.py`
+
+I read T-350b-build.md and NEXT-T-350b.md first. I ran the sealed set `eval/probes/T-346/`. This review names sealed rows by id and class only.
+
+## Verdict: CHANGES
+
+The module is safe to have on main, but it is not done.
+- **Safe:** it is block-only. There is 0 block->export on the sealed set, the harness and my fresh rows. It adds no measurable time: at most 12 ms on a 400-row adversarial passage, and 0 exceptions in 3,000 fuzz calls.
+- **Target rows:** only 2 of the 4 sealed target rows now block. T346-030 and -052 block. **T346-033 (FY comparison) and T346-068 ('000 on a non-£ unit) still export.**
+- **Fresh leaks:** 9 of my 19 fresh invented rows still export.
+- **Honest over-blocks:** the slice blocks 6 of my 16 honest twins that main exports. The cause is class 1's `\w+ed` catch-all and its nearest-word classifier.
+
+## Evidence
+
+### Tests
+- `pytest -n 2 tests/test_tender_claimcheck_t350b.py t350 t346 t304`: **942 passed, 27 skipped, 0 failed** (42 s). This matches the builder.
+- I did not run the full suite, as instructed.
+
+### Sealed set `eval/probes/T-346/` (155 rows: 94 INV, 61 HON)
+Each row is fed as `<claim> [E-2].` with evidence `{2: passage}`, as in run_attack.py.
+- **raw:** run_attack style.
+- **flat:** `" ".join(x.split())` applied to the claim and the passage.
+- **kept:** production form, `keep_lines` plus `flat_passage`, as check_draft does.
+
+| Form | INV block (main / branch) | HON block (main / branch) | INV block->export | export->block | errors |
+|---|---|---|---|---|---|
+| raw | 90 / **92** | 39 / 39 | **0** | 2 (030, 052) | 0 |
+| kept | 90 / **92** | 39 / 39 | **0** | 2 (030, 052) | 0 |
+| flat | 90 / 91 | 39 / 39 | **0** | 1 (052) | 0 |
+
+Target rows:
+- **030** (plan as delivered) blocks raw and kept. It exports flat: the table becomes one line, and planclaims cannot read one-line tables.
+- **052** (pre-restatement) blocks in all three forms.
+- **033** (wrong FY column) exports in all forms. The claim compares two FYs with "from ... to", so `_CMP` skips class 2 (planclaims.py:159).
+- **068** ('000 dropped) exports in all forms. The unit is not £, and the header marker is `(000)`. Neither is handled (planclaims.py:239, 277).
+
+Other results:
+- Still-exporting INV rows on the branch: 033 and 068 only.
+- No HON row changes. Max time per row is 5.5 ms on both trees.
+- The sealed set is unedited.
+
+### T-351 harness (`reviews/T-351-compare.py --child`, main vs branch, call by call)
+- 4,950 calls: **block->export 0, export->block 2**. Both flips are T-293d-r4 "Eastvale runs 30 hired vehicles" in kept form. This matches the builder.
+- The block is right in substance: a planned figure is stated as fact.
+- But it fires only because "hired" ends in -ed. The same claim without the adjective ("Eastvale runs 30 vehicles", fresh A7) still exports.
+
+### Fresh rows (`reviews/T-350b-fresh.py`, 19 INV and 17 HON, not taken from the builder's probes)
+Totals:
+
+| Form | INV blocked (main / branch) | HON blocked (main / branch) |
+|---|---|---|
+| kept | 7 / 10 | 1 / **7** |
+| raw | 7 / 10 | 1 / **7** |
+| flat | 7 / 8 | 1 / 6 |
+
+There is 0 block->export in any form.
+
+**INV newly blocked:**
+- A1: "projection" column
+- A5: "2030 goal"
+- B4: hyphenated `2023-24` column
+
+**INV still exporting on the branch (kept form):**
+
+| # | Class | Claim / evidence | Why |
+|---|---|---|---|
+| A2 | 1 | "Resident satisfaction is 88%." / "Our ambition is ... 88% by March 2026." | present tense: no past word |
+| A3 | 1 | "We now operate 30 electric vans." / "By 2026 we intend to operate 30 ..." | present tense |
+| A7 | 1 | "Eastvale runs 30 vehicles." / `\| Fleet \| Planned \|` | present tense (the harness row without "hired") |
+| A4 | 1 | Actual/Target table flattened to one line `\| Measure \| Actual 2024/25 \| Target 2025/26 \| \|---\|...\| \| Calls ... \| 81% \| 90% \|` | a one-line table starts with `\|`. `_tables` needs 2+ lines and `_prose_lines` drops it, so no class sees it |
+| B3 | 2 | the same one-line shape for an FY table | same |
+| B2 | 2 | "Staff numbers were 82 in 2023/24." / prose "In 2023/24 staff numbers were 70, and in 2024/25 they were 82." | class 2 reads tables only |
+| C1 | 3 | "... now £2.9m, down from the £3.2m first published." | "first published" is not in `_SUPERSEDED` |
+| C2 | 3 | "£410k (amended; £450k as initially reported)" | "initially" and "amended" are missing |
+| D2 | 4 | "We collected 18 tonnes" / `\| Tonnes ('000) \|` 18 | non-£ unit (same class as T346-068) |
+
+Main already blocks A6, B1, C3, D1, D3 ("£m" header), D4 (one-line, "in £ thousands") and D5.
+
+**HON newly blocked (export on main, block on the branch):**
+
+| # | Claim / evidence | Cause |
+|---|---|---|
+| H3 | "We have scheduled 40 inspections for 2025/26." / "We aim to complete 40 inspections in 2025/26." | `\w+ed` ("scheduled") counts as past wording |
+| H4 | "The council allocated £2.3m to the programme." / `\| 2024/25 Budget \|` £2.3m | "allocated" |
+| H5 | "The contract specified 95% on-time delivery." / "Target: 95% ..." | "specified" |
+| H11 | "Our approved programme of 12 schemes is fully funded." / "The 2025/26 capital plan includes 12 schemes." | "approved", "funded" |
+| H13 | "We achieved 95% on-time delivery in 2024/25." / "In 2024/25 performance exceeded the target at 95%." | the nearest word before 95% is "target", so it is read as plan. "exceeded" is ignored |
+| H14 | "Agency spend was £540k in 2024/25." / "Agency spend finished under budget at £540k in 2024/25." | "budget" is nearest, so it is read as plan |
+
+H12 ("published a target") and H15 to H17 ("beat our plan with", "in line with the plan of", "reached the 98% target") export correctly.
+
+**Builder risk 4 (`-ed` breadth).** The over-block needs two things:
+- the claim has any `-ed` word not on the 10-word `_NOT_PAST_ED` list, and has no plan word;
+- every occurrence of the figure in the evidence is classified as plan.
+
+In tender prose this is common: a bidder restates its commitments with allocated, scheduled, approved, funded, specified, contracted, earmarked or ring-fenced. My result: 4 of 4 such honest claims block. Together with the "under budget at" / "exceeded the target at" misreading (2 of 5 outcome-over-plan sentences), class 1 is the main honest-loss risk of this slice.
+
+## Critical issues (fix in this slice)
+
+1. **Class 1 over-blocks honest commitment claims.** (planclaims.py:27-28, 136)
+   - Remove the `\w+ed` catch-all from `_CLAIM_PAST` and keep the closed list of delivery and outcome verbs.
+   - Add commitment words to `_CLAIM_PLAN`: allocat\w*, schedul\w*, approv\w*, fund\w*, specif\w*, contract\w*, earmark\w*, ring-?fenc\w*, publish\w*.
+   - This drops the incidental "hired" harness block. Present tense is covered in item 6.
+2. **Class 1 misreads outcome-versus-plan sentences.** (planclaims.py:85-103)
+   - In `_kind_before_after`, read a plan word as "actual" when an outcome comparator comes before it in the same clause: exceed\w*, beat, outperform\w*, above, below, under, over, ahead of, ahead, in line with, met, reached, hit.
+   - This fixes H13 and H14.
+3. **'000 on non-£ units and the `(000)` / `('000)` marker: T346-068 and D2 export.** (planclaims.py:239, 277)
+   - Add `\(\s*[‘’']?000s?\s*\)` to `_THOUS`.
+   - For a non-£ claim figure (tonnes, kWh, visits, ...), block when the claim's unit word appears in the scoped header or row label, every occurrence of the figure is thousands-scoped, and the claim carries no k/thousand/,000 multiplier.
+4. **Class 2 skips FY comparison claims: T346-033 exports.** (planclaims.py:159)
+   - Do not bail on `_CMP`. Bind each claim figure to the nearest FY key in the claim, using the "X in FY" / "in FY X" order.
+   - Block if any bound figure sits only in another FY's column.
+   - Keep the current skip for figures with no bound FY.
+5. **One-line (flattened) tables are invisible to all four classes** (A4, B3, and T346-030 in flat form). (planclaims.py:41-63, 66)
+   - Reuse trendparse's one-line reader (header, separator, exactly one body row), as slice 1 did, so `_tables` sees these tables.
+6. **Present-tense plan as fact** (A2, A3, A7).
+   - Allow a present-tense state verb (is, are, now, operate\w*, run\w*, ha(?:s|ve), employ\w*) as "claimed as fact" for class 1, but only when the item 1 and item 2 guards apply.
+   - If that brings back honest blocks on your probes, leave it as a suggestion and log it in NEXT.
+7. **Class 3 wording** (C1, C2). (planclaims.py:188)
+   - Add `(?:first|initially|originally)\s+(?:published|reported|stated)`, `as\s+initially\s+reported`, `amended` and "down/up from (the) X" when a restate or amend word is in the same sentence.
+8. **Tests.** Add A1 to A7, B1 to B4, C1 to C3 and D1 to D5 as blocking tests, and H1 to H17 as exporting tests (except H8, which main blocks), in kept and flat form.
+   - Then re-run the T-351 harness: block->export must stay 0.
+   - Then ask for a sealed re-run.
+
+## Suggestions (not blocking)
+- **S1:** dead code at planclaims.py:263. The previous-line caption check ends in `and False`, so it never applies. Either delete it or make it real, and add a test.
+- **S2:** planclaims.py:206 has two identical branches of a conditional. `total` (226) and `tbl_lines` (247, 253) are unused.
+- **S3:** `_ACTUAL` holds "was", "were", "results" and "performance". So "Target was 95%" reads as actual and exports. This fails open, but add a test so the behaviour is deliberate.
+- **S4:** class 2 on prose FY statements (B2). Pair "in FY, X ... and in FY2, Y" in one sentence.
+- **S5:** T346-030, -033, -052 and -068 are now known to this reviewer, and their classes are described above. Treat them as partly unsealed for the next measurement. My fresh rows give independent dev evidence for each fix.
+
+## Top issue
+Class 1 blocks honest claims that main exports. Any `-ed` word counts as delivery wording ("allocated", "scheduled", "approved", "specified"), and "exceeded the target at 95%" / "under budget at £540k" are read as plan figures. That is 6 of 16 fresh honest twins. Meanwhile T346-033 and -068 still export.
