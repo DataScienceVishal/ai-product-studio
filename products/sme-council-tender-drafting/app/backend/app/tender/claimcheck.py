@@ -3247,6 +3247,109 @@ def _t_pair_backs(d: str, k: float, yft: str, qc) -> bool:
     return False
 
 
+_T_YR = r"(?:19|20)\d\d"
+_T_YR_BEFORE = re.compile(r"(?i)(?:^|[\s(,;|])(?:fy\s?)?(" + _T_YR + r")\s*[:\-\u2013]?\s*$")
+_T_YR_AFTER = re.compile(r"(?i)^\s*(?:\(\s*|,\s*)?(?:(?:in|during|for|of)\s+)?(?:fy\s?)?(" + _T_YR + r")(?!\d|\s*[:%]|\s*\d)")
+_T_YR_AFTER_P = re.compile(r"(?i)^\s*(?:\(\s*(?:in\s+)?|(?:in|during|for|of)\s+)(?:fy\s?)?(" + _T_YR + r")(?![\d:%])")
+_T_CONN = re.compile(r"(?i)(?:\band\b|\bthen\b|\bwhile\b|\bversus\b|\bvs\b|\bcompared\b|\bwith\b|\bto\b|\bfrom\b|\bagainst\b|\bin\b|\bduring\b|\bfor\b|\bof\b|\bfy\b|[\s,;:()&/|\u2013-])+")
+_T_YEARTOK = re.compile(r"(?i)(?:fy\s?)?(?<!\d)" + _T_YR + r"(?!\d)")
+_T_HDR = re.compile(r"(?i)\s*\**\s*(?:fy\s?)?(" + _T_YR + r")\s*\**\s*")
+
+
+def _t_dated_figs(text: str) -> list[tuple[int, int, str, int | None]]:
+    """(start, end, figure text, year or None) of each non-year figure of a prose text. A year straight before ("2023 58%", "2023: \u00a32.41m") dates the figure;
+    else a year after it with "in/during/for/of" or in brackets ("\u00a32.41m in 2023", "\u00a32.41m (2023)"). "(2023: X)" dates X, not the figure before it."""
+    out = []
+    for nm in _NUM.finditer(text):
+        g = nm.group(0).rstrip(",")
+        if re.fullmatch(_T_YR, g) and not nm.group(1) and not nm.group(3):
+            continue
+        ft = _fig_text(text, nm)
+        end = nm.start() + len(ft)
+        mb = _T_YR_BEFORE.search(text[max(0, nm.start() - 12):nm.start()])
+        if mb:
+            yr = int(mb.group(1))
+        else:
+            ma = _T_YR_AFTER_P.match(text[end:end + 30])
+            yr = int(ma.group(1)) if ma else None
+        out.append((nm.start(), end, ft, yr))
+        if len(out) > _T_CAP * 40:
+            break
+    return out
+
+
+def _t_dated_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
+    figs = _t_dated_figs(text)
+    yv, ycls = _val(yft), _t_class(yft)
+    for j, (js, je, jft, jy) in enumerate(figs):
+        if _t_class(jft) != ycls or not figures_in(yft, jft):
+            continue
+        for i, (is_, ie, ift, iy) in enumerate(figs):
+            if i == j or iy is None or _t_class(ift) != ycls or ift == jft:
+                continue
+            if jy is not None and not iy < jy:
+                continue
+            lo, hi = (ie, js) if i < j else (je, is_)
+            # only connector words between the two (a third metric noun in between: not one list of a metric)
+            mid = _T_YEARTOK.sub(" ", text[lo:hi])
+            if abs(i - j) > 1 or not _T_CONN.fullmatch(mid or " "):
+                continue
+            xv = _val(ift)
+            if xv is None or xv <= 0:
+                continue
+            if k:
+                r = (yv / xv) if d == "up" else (xv / yv)
+                if abs(r - k) <= 0.12 * k:
+                    return True
+            elif (d == "up" and xv < yv) or (d == "down" and xv > yv):
+                return True
+    return False
+
+
+_T_ROWSPLIT = re.compile(r"\n+|(?<=[^|\s])\s*\|\s*\|")
+
+
+def _t_table_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
+    """Year-column table: a data row whose cells under header years a < b show X (year a) and Y (year b)."""
+    yv, ycls = _val(yft), _t_class(yft)
+    hdr: dict[int, int] = {}
+    hlen = 0
+    for line in _T_ROWSPLIT.split(text):
+        if "|" not in line:
+            hdr = {}
+            continue
+        row = _row_cell_texts(line)
+        yrs = {c: int(m.group(1)) for c, cell in enumerate(row) if (m := _T_HDR.fullmatch(cell))}
+        if len(yrs) >= 2 and sum(1 for cell in row if any(ch.isdigit() for ch in cell)) == len(yrs):
+            hdr, hlen = yrs, len(row)
+            continue
+        if not hdr or re.fullmatch(r"[\s|:\-]*", line):
+            continue
+        sh = len(row) - hlen if 0 < len(row) - hlen <= 1 else 0   # an empty first header cell lost when rows were flattened
+        vals = {}
+        for c in hdr:
+            if c + sh < len(row):
+                nm = _NUM.search(row[c + sh])
+                if nm and not (re.fullmatch(_T_YR, nm.group(0).rstrip(",")) and not nm.group(1) and not nm.group(3)):
+                    vals[c] = _fig_text(row[c + sh], nm)
+        for cy, yt in vals.items():
+            if _t_class(yt) != ycls or not figures_in(yft, yt):
+                continue
+            for cx, xt in vals.items():
+                if hdr[cx] >= hdr[cy] or _t_class(xt) != ycls or xt == yt:
+                    continue
+                xv = _val(xt)
+                if xv is None or xv <= 0:
+                    continue
+                if k:
+                    r = (yv / xv) if d == "up" else (xv / yv)
+                    if abs(r - k) <= 0.12 * k:
+                        return True
+                elif (d == "up" and xv < yv) or (d == "down" and xv > yv):
+                    return True
+    return False
+
+
 def _trend_unbacked(span: str, quote: str, scope) -> bool:
     """True (block) when the claim has a trend word bound to a figure and neither two figures of the quote scope nor the quote's own wording back it."""
     fs = _fold_text(_norm_odd(strip_marks(span)))
@@ -3262,7 +3365,7 @@ def _trend_unbacked(span: str, quote: str, scope) -> bool:
             continue
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
-        if not _t_pair_backs(d, k, yft, qc):
+        if not (_t_pair_backs(d, k, yft, qc) or _t_dated_pair_ok(d, k, yft, src) or _t_table_pair_ok(d, k, yft, src)):
             return True
     return False
 

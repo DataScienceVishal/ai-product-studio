@@ -143,3 +143,69 @@ def test_bare_year_binds_to_exact_year_row(claim, quote):
 ])
 def test_bare_year_honest_rows_export(claim, quote):
     assert not blocks(claim, quote)
+
+
+# --- T-304 round 1: honest two-figure backings that must export (C1 prose with years, C2 year-column tables, C3 "(2023: X)") ----------------------
+YT = "| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"
+YT_FLAT = "| Metric | 2023 | 2024 | |---|---|---| | Turnover | £2.41m | £2.97m | | Staff | 70 | 82 |"
+YT_BLANK = "| | 2023 | 2024 | |---|---|---| | Turnover | £2.41m | £2.97m | | Staff | 70 | 82 |"
+YT_FY = "| Metric | FY2023 | FY2024 |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"
+YT_DOWN = "| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £3.41m | £2.97m |\n| Staff | 90 | 82 |"
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 and £2.41m in 2023."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover: £2.41m in 2023, £2.97m in 2024."),
+    ("Missed collections fell to 0.4% in 2024 [E-2].", "Missed collections were 0.9% in 2023 and 0.4% in 2024."),
+    ("Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
+    ("Recycling rates went up to 64% in 2024 [E-2].", "Recycling rates: 2023 58%, 2024 64%."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover: 2023: £2.41m; 2024: £2.97m."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 (2023: £2.41m)."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.97m (2023: £2.41m)."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m (2024) and £2.41m (2023)."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", YT),
+    ("Turnover rose to £2.97m in 2024 [E-2].", YT_FLAT),
+    ("Turnover rose to £2.97m in 2024 [E-2].", YT_BLANK),
+    ("Turnover rose to £2.97m in 2024 [E-2].", YT_FY),
+    ("Staff numbers rose to 82 in 2024 [E-2].", YT),
+    ("Staff numbers rose to 82 in 2024 [E-2].", YT_FY),
+    ("Turnover fell to £2.97m in 2024 [E-2].", YT_DOWN),
+    ("Staff numbers fell to 82 in 2024 [E-2].", YT_DOWN),
+])
+def test_r1_honest_two_figure_pairs_export(claim, quote):
+    assert not blocks(claim, quote)
+
+
+@pytest.mark.parametrize("claim,quote", [
+    # wrong direction
+    ("Turnover fell to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £3.41m in 2023 and £2.97m in 2024."),
+    ("Complaints rose to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
+    ("Recycling rates fell to 64% in 2024 [E-2].", "Recycling rates: 2023 58%, 2024 64%."),
+    ("Turnover fell to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 (2023: £2.41m)."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 (2023: £3.41m)."),
+    ("Turnover fell to £2.97m in 2024 [E-2].", YT),
+    ("Turnover fell to £2.97m in 2024 [E-2].", YT_FY),
+    ("Turnover rose to £2.97m in 2024 [E-2].", YT_DOWN),
+    ("Staff numbers rose to 82 in 2024 [E-2].", YT_DOWN),
+    # wrong ratio
+    ("Turnover doubled to £2.97m in 2024 [E-2].", YT),
+    ("Complaints halved to 20 in 2024 [E-2].", "Complaints: 24 in 2023, 20 in 2024."),
+    ("Turnover doubled to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 (2023: £2.41m)."),
+    # the earlier-dated figure is later: years in the wrong order
+    ("Turnover rose to £2.41m in 2023 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("Turnover rose to £2.41m in 2023 [E-2].", YT),
+    # a different metric between the two figures
+    ("Missed bins fell to 1.2% in 2024 [E-2].", "Missed bins were 1.2% in 2024 and complaints were 4.1% in 2023."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 and profit was £0.40m in 2023."),
+    ("Staff doubled to 82 in 2024 [E-2].", "41 vans in 2023 and 82 staff in 2024."),
+    # a yearless table row gives nothing
+    ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.97m |"),
+    # restated header is not a plain year column
+    ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 forecast |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |"),
+    # a single dated figure
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024."),
+])
+def test_r1_wrong_direction_ratio_or_metric_blocks(claim, quote):
+    assert blocks(claim, quote)
