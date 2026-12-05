@@ -50,3 +50,35 @@ def test_linear_time():
     t = time.time()
     tl.unbacked(s * 3, "Staff rose", [])
     assert time.time() - t < 1.0
+
+
+# round 2: tailclaims unit rows that main's other rules already block end to end, so only the tail module is asserted here
+@pytest.mark.parametrize("flat", [False, True])
+@pytest.mark.parametrize("span,quote,blocks", [
+    ("Turnover rose to \u00a32.9m in 2024, up from \u00a32.4m in 2023.", "Turnover was 2.4m in 2023 and 2.9m in 2024.", False),
+    ("Complaints fell to 27 in 2024, down from 33 in 2023.", "Complaints were 33 in 2023 and 27 in 2024.", False),
+    ("Staff rose to 82 in 2024 (up from 70 in 2023).", "Staff 70 in 2023, 82 in 2024.", False),
+    ("Energy use fell from 1,420 thousand kWh in 2023 to 1,310 thousand kWh in 2024.", "Energy use 1,420 (000) kWh in 2023 and 1,310 (000) kWh in 2024.", False),
+    ("Energy use fell to 1,310 thousand kWh in 2024, from 1,420 thousand kWh in 2023.", "Energy use: 1,420 (000) kWh in 2023, 1,310 (000) kWh in 2024.", False),
+    ("Energy use fell in 2024, to 1,310 million kWh.", "Energy use 1,310 m kWh in 2024.", False),
+    # invented tails stay blocked
+    ("Staff rose to 82 in 2024, up from 70 and will double next year.", "Staff 70 in 2023, 82 in 2024.", True),
+    ("Energy use fell to 1,310 in 2024, a tenfold fall.", "Energy use 1,420 in 2023 and 1,310 in 2024.", True),
+    ("Energy use fell from 1,420 in 2023 to 1,310 in 2024, forecast to halve.", "Energy use 1,420 in 2023 and 1,310 in 2024.", True),
+    ("Energy use fell, 1,310 thousand kWh in 2024.", "Energy use 1,310 kWh in 2024.", True),
+    ("Staff rose to 82 in 2024, while turnover halved.", "Staff rose to 82 in 2024.", True),
+    ("Staff rose to 82 in 2024, and we also won 14 contracts.", "Staff rose to 82 in 2024 and we won contracts.", True),
+    ("Staff rose to 82 in 2024, due to 30 new bids.", "Staff rose to 82 in 2024.", True),
+    ("Staff rose to 82 in 2024, and margins improved as well.", "Staff rose to 82 in 2024.", True),
+    ("Staff rose to 82 in 2024, and we opened two depots.", "Staff rose to 82 in 2024 and opened a depot.", True),
+    ("Staff rose to 82 in 2024, with 10 per cent apprentices.", "Staff rose to 82 in 2024.", True),
+])
+def test_tail_unit_round2(span, quote, blocks, flat):
+    if flat:
+        span = " ".join(span.split())
+    assert tl.unbacked(span, quote, []) == blocks
+
+
+def test_thousands_comma_not_a_break():
+    assert tl._tails("Energy use fell to 1,420 thousand kWh in 2024.") == []
+    assert tl._tails("Energy use fell, a tenfold fall.") == [" a tenfold fall."]
