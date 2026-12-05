@@ -3248,141 +3248,161 @@ def _t_pair_backs(d: str, k: float, yft: str, qc) -> bool:
 
 
 _T_YR = r"(?:19|20)\d\d"
-_T_YR_BEFORE = re.compile(r"(?i)(?:^|[\s(,;|])(?:fy\s?)?(" + _T_YR + r")\s*[:\-\u2013]?\s*$")
-_T_YR_AFTER = re.compile(r"(?i)^\s*(?:\(\s*|,\s*)?(?:(?:in|during|for|of)\s+)?(?:fy\s?)?(" + _T_YR + r")(?!\d|\s*[:%]|\s*\d)")
-_T_YR_AFTER_P = re.compile(r"(?i)^\s*(?:\(\s*(?:in\s+)?|(?:in|during|for|of)\s+)(?:fy\s?)?(" + _T_YR + r")(?![\d:%])")
-_T_CONN = re.compile(r"(?i)(?:\band\b|\bthen\b|\bwhile\b|\bversus\b|\bvs\b|\bcompared\b|\bwith\b|\bto\b|\bfrom\b|\bagainst\b|\bin\b|\bduring\b|\bfor\b|\bof\b|\bfy\b|[\s,;:()&/|\u2013-])+")
-_T_YEARTOK = re.compile(r"(?i)(?:fy\s?)?(?<!\d)" + _T_YR + r"(?!\d)")
-_T_YR_COMPARE = re.compile(r"\s*\(\s*(?:19|20)\d\d\s*:")
 _T_NONACT = re.compile(r"(?i)\b(?:forecasts?|forecast(?:ed|ing)|f/c|projected|projections?|projects?|targets?|targeted|budget(?:s|ed|ary)?|plan|plans|planned|planning|estimates?|estimated|estimating|est|expect(?:s|ed|ing)?|anticipat\w*|propos\w*|provisional|indicative|intended|scheduled|prospective|predict\w*|aims?|aimed|goals?|ambitions?|ambitious|hope[sd]?|hoping|outlook|pipeline|should|would|could|might|will|subject|approximate\w*|illustrative|notional|assum\w*|scenario|stretch|ceiling)\b|(?<!\d)(?:19|20)\d\d[EeFfPpBb]\b")
-_T_TOK = re.compile(r"\S+")
-_T_SENT = re.compile(r"[.;!?](?=\s|$)|\n")
+_T_MARK = re.compile(r"(?i)[*†‡¹²³]|\bnotes?\b|\bsee\b|\bexcludes?\b|\bexcluding\b|\bincludes?\b|\bincluding\b|\bexcept\b|\bbefore\b|\bafter\b|\brestated\b|\bunaudited\b|\bdraft\b")
+_T_SENTSPLIT = re.compile(r"[.;!?](?=\s|$)|\n")
+_T_FUNC = frozenset("was were is are in of the our and a an has have had with from than that this its their for to at on by it as be been".split())
+_T_PAIR = re.compile(r"(?i)(£?\$?€?\d[\d,]*(?:\.\d+)?\s*(?:%|k|m|bn|mn|million|billion|thousand)?)\s*\(\s*((?:19|20)\d\d)\s*:\s*([^()]*?)\s*\)")
 
 
-def _t_nonactual(text: str, s: int, e: int) -> bool:
-    """T-304 r3 (allow-list): a non-actual qualifier within about 5-6 tokens either side of a figure, inside its sentence/clause."""
-    pre = text[max(0, s - 60):s]
-    cut = list(_T_SENT.finditer(pre))
-    if cut:
-        pre = pre[cut[-1].end():]
-    post = text[e:e + 60]
-    c2 = _T_SENT.search(post)
-    if c2:
-        post = post[:c2.start()]
-    near = " ".join(_T_TOK.findall(pre)[-5:] + _T_TOK.findall(post)[:6])
-    return bool(_T_NONACT.search(near))
-_T_HDR = re.compile(r"(?i)\s*\**\s*(?:fy\s?)?(" + _T_YR + r")\s*\**\s*")
+def _t_cur_year() -> int:
+    from datetime import date
+    return date.today().year
 
 
-def _t_dated_figs(text: str) -> list[tuple[int, int, str, int | None]]:
-    """(start, end, figure text, year or None) of each non-year figure of a prose text. A year straight before ("2023 58%", "2023: \u00a32.41m") dates the figure;
-    else a year after it with "in/during/for/of" or in brackets ("\u00a32.41m in 2023", "\u00a32.41m (2023)"). "(2023: X)" dates X, not the figure before it."""
-    out = []
-    for nm in _NUM.finditer(text):
-        g = nm.group(0).rstrip(",")
-        if re.fullmatch(_T_YR, g) and not nm.group(1) and not nm.group(3):
-            continue
-        ft = _fig_text(text, nm)
-        end = nm.start() + len(ft)
-        mb = _T_YR_BEFORE.search(text[max(0, nm.start() - 12):nm.start()])
-        if mb:
-            yr = int(mb.group(1))
-        else:
-            ma = _T_YR_AFTER_P.match(text[end:end + 30])
-            yr = int(ma.group(1)) if ma else None
-        prev_end = out[-1][1] if out else 0
-        nxt = next((m for m in _NUM.finditer(text, end) if not (re.fullmatch(_T_YR, m.group(0).rstrip(",")) and not m.group(1) and not m.group(3))), None)
-        after = text[end:min(nxt.start() if nxt else len(text), end + 40)]
-        if _t_nonactual(text, nm.start(), end):
-            yr = -1   # a forecast/target/budget/estimate figure (qualifier within ~4 tokens either side): never one of the pair
-        out.append((nm.start(), end, ft, yr))
-        if len(out) > _T_CAP * 40:
-            break
-    return out
+def _t_norm(w: str) -> str:
+    """Singular/plural only (no stems): vehicles -> vehicle, categories -> category."""
+    if len(w) > 3 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
 
 
-def _t_dated_pair_ok(d: str, k: float, yft: str, text: str) -> bool:
-    figs = _t_dated_figs(text)
-    yv, ycls = _val(yft), _t_class(yft)
-    for j, (js, je, jft, jy) in enumerate(figs):
-        if _t_class(jft) != ycls or not figures_in(yft, jft):
-            continue
-        for i, (is_, ie, ift, iy) in enumerate(figs):
-            if i == j or iy is None or iy == -1 or jy == -1 or _t_class(ift) != ycls or ift == jft:
-                continue
-            if jy is not None and not iy < jy:
-                continue
-            if jy is None and not (_T_YR_COMPARE.match(text[je:je + 12]) or re.match(r"\s*(?:$|\.(?=\s|$)|[;)])", text[je:je + 4])):
-                continue   # allow-list: an undated Y only in "Y (2023: X)" or before end of text, '.', ';' or ')' (never ", which ...")
-            lo, hi = (ie, js) if i < j else (je, is_)
-            # only connector words between the two (a third metric noun in between: not one list of a metric)
-            mid = _T_YEARTOK.sub(" ", text[lo:hi])
-            if abs(i - j) > 1 or not _T_CONN.fullmatch(mid or " "):
-                continue
-            xv = _val(ift)
-            if xv is None or xv <= 0:
-                continue
-            if k:
-                r = (yv / xv) if d == "up" else (xv / yv)
-                if abs(r - k) <= 0.12 * k:
-                    return True
-            elif (d == "up" and xv < yv) or (d == "down" and xv > yv):
-                return True
-    return False
+def _t_words(text: str) -> set[str]:
+    return {_t_norm(w) for w in re.findall(r"[a-z]+", text.casefold())}
 
 
-_T_VALCELL = re.compile(r"(?i)\s*[£$€(-]*\s*\d[\d,]*(?:\.\d+)?\s*(?:%|k|m|bn|b|mn|million|billion|thousand)?\s*\)?\s*")
 _T_GENERIC = frozenset("""total totals number numbers no count counts amount amounts value values figure figures overall all annual average the and of in to for at by on a an
 council councils our we was were is are has have had with from than that this per rate level levels metric measure item year years rose fell increased decreased grew dropped
 declined reduced doubled halved tripled up down""".split()) | _T_UP | _T_DOWN | frozenset(_T_RATIO)
 
 
 def _t_content(text: str) -> set[str]:
-    """Content-word stems (first 5 letters) of a table label or claim: generic table words and trend verbs dropped."""
-    return {w[:5] for w in re.findall(r"[a-z][a-z0-9]{2,}", text.casefold()) if w not in _T_GENERIC and not re.fullmatch(r"(?:19|20)\d\d", w)}
+    """Whole content words (singular/plural folded) of a table label or claim: generic table words, trend verbs and years dropped."""
+    return {_t_norm(w) for w in re.findall(r"[a-z][a-z0-9]+", text.casefold()) if w not in _T_GENERIC and not re.fullmatch(r"(?:19|20)\d\d", w) and _t_norm(w) not in _T_GENERIC}
 
 
-_T_ROWSPLIT = re.compile(r"\n+|(?<=[^|\s])\s*\|\s*\|")
+def _t_dated_pair_ok(d: str, k: float, yft: str, text: str, claim: str = "") -> bool:
+    """T-304 r4 scope cut. Only "Y (YYYY: X)": year strictly before the current year, the whole sentence holds nothing but figures, years, function words and
+    the claim's own content words (an allow-list), and no qualifier/footnote marker follows in the passage."""
+    yv, ycls = _val(yft), _t_class(yft)
+    ctoks = _t_content(claim)
+    cur = _t_cur_year()
+    if not ctoks:
+        return False
+    for m in _T_PAIR.finditer(text):
+        yr = int(m.group(2))
+        if yr >= cur or _t_class(m.group(1)) != ycls or not figures_in(yft, m.group(1)):
+            continue
+        xms = list(_NUM.finditer(m.group(3)))
+        if len(xms) != 1:
+            continue
+        xft = _fig_text(m.group(3), xms[0])
+        if m.group(3).strip() != xft.strip() or _t_class(xft) != ycls or xft == m.group(1).strip():
+            continue
+        # the sentence holding the pair: allow-list its words
+        cuts = [c for c in _T_SENTSPLIT.finditer(text, 0, m.start())]
+        s0 = cuts[-1].end() if cuts else 0
+        c2 = _T_SENTSPLIT.search(text, m.end())
+        s1 = c2.start() if c2 else len(text)
+        sent = text[s0:m.start()] + " " + text[m.end():s1]
+        sent = _NUM.sub(" ", sent)
+        sent = re.sub(r"(?:19|20)\d\d", " ", sent)
+        words = _t_words(sent)
+        if any(w not in _T_FUNC and _t_norm(w) not in ctoks and w not in ctoks for w in words):
+            continue
+        if not any(w in ctoks for w in words):
+            continue
+        rest = text[m.end():]
+        if _T_NONACT.search(rest) or _T_MARK.search(rest) or _T_MARK.search(text[s0:m.end()]) or _T_NONACT.search(text[s0:m.end()]):
+            continue
+        xv = _val(xft)
+        if xv is None or xv <= 0:
+            continue
+        if k:
+            r = (yv / xv) if d == "up" else (xv / yv)
+            if abs(r - k) <= 0.12 * k:
+                return True
+        elif (d == "up" and xv < yv) or (d == "down" and xv > yv):
+            return True
+    return False
+
+
+_T_HDR = re.compile(r"(?i)\s*\**\s*(?:fy\s?)?(" + _T_YR + r")\s*\**\s*")
+_T_VALCELL = re.compile(r"(?i)\s*[£$€(-]*\s*\d[\d,]*(?:\.\d+)?\s*(?:%|k|m|bn|b|mn|million|billion|thousand)?\s*\)?\s*")
+_T_ROWSPLIT = re.compile(r"\n|(?<=[^|\s])[ \t]*\|[ \t]*\|")
 
 
 def _t_table_pair_ok(d: str, k: float, yft: str, text: str, claim: str = "") -> bool:
-    """Year-column table: a data row whose cells under header years a < b show X (year a) and Y (year b)."""
+    """T-304 r4 scope cut: year-column table, strict allow-list. Every header year <= the current year; a blank or non-table line ends the table; the row label's
+    content words equal the claim's (whole words, singular/plural only); no qualifier word or footnote marker in the table, its label, or the line right after it."""
     yv, ycls = _val(yft), _t_class(yft)
+    ctoks = _t_content(claim)
+    if not ctoks:
+        return False
+    cur = _t_cur_year()
+    lines = _T_ROWSPLIT.split(text)
+    # group into tables: runs of lines with a pipe; the next line after a run is the table's trailer
+    i = 0
+    while i < len(lines):
+        if "|" not in lines[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(lines) and "|" in lines[j]:
+            j += 1
+        table = lines[i:j]
+        trailer = next((ln for ln in lines[j:j + 2] if ln.strip()), "") if j < len(lines) else ""
+        i = j
+        tt = "\n".join(table)
+        if _T_NONACT.search(tt) or re.search(r"[*†‡]", tt):
+            continue
+        if trailer and "|" not in trailer and (re.search(r"(?<!\d)" + _T_YR + r"(?!\d)", trailer) or _T_NONACT.search(trailer) or _T_MARK.search(trailer)):
+            continue
+        if _t_table_rows_ok(d, k, yft, yv, ycls, table, ctoks, cur):
+            return True
+    return False
+
+
+def _t_table_rows_ok(d, k, yft, yv, ycls, table, ctoks, cur) -> bool:
     hdr: dict[int, int] = {}
     hlen = 0
     seen_data = False
-    ctoks = _t_content(claim)
-    for line in _T_ROWSPLIT.split(text):
-        if "|" not in line:
-            hdr = {}
-            continue
+    for line in table:
         if re.fullmatch(r"[\s|:\-]*", line):
             if seen_data:
-                hdr, seen_data = {}, False   # a separator after data rows opens a new table
+                hdr, seen_data = {}, False
             continue
         row = _row_cell_texts(line)
         yrs = {c: int(m.group(1)) for c, cell in enumerate(row) if (m := _T_HDR.fullmatch(cell))}
-        if len(yrs) >= 2 and sum(1 for cell in row if any(ch.isdigit() for ch in cell)) == len(yrs):
-            hdr, hlen, seen_data = yrs, len(row), False   # only a header whose figure cells are all years carries years; it replaces any earlier header
+        if len(yrs) >= 2 and all(c in yrs for c in range(1, len(row))):
+            if max(yrs.values()) > cur or len(set(yrs.values())) != len(yrs):
+                hdr, seen_data = {}, False
+                continue
+            hdr, hlen, seen_data = yrs, len(row), False
             continue
         if not any(_T_VALCELL.fullmatch(cell) for cell in row[1:]):
-            hdr, seen_data = {}, False   # allow-list: a row of labels (no money/percent/count cell) is a new header row: reset the year header
+            hdr, seen_data = {}, False
             continue
         if not hdr:
             continue
         seen_data = True
-        if _T_NONACT.search(line):
-            continue   # a budget/forecast/estimate row label or cell: not an actual
-        label = _t_content(row[0]) if row else set()
-        if not label or not label <= ctoks:
-            continue   # the row's label content words (generic words dropped) must all be in the claim, and there must be one
-        sh = 1 if (len(row) - hlen == 1 and min(hdr) == 0) else 0   # an empty first header cell lost when rows were flattened (not a trailing extra cell)
+        label_txt = row[0] if row else ""
+        if re.search(r"[^A-Za-z\s'&/-]", label_txt) or _T_MARK.search(label_txt):
+            continue
+        label = _t_content(label_txt)
+        if not label or label != ctoks:
+            continue
+        sh = 1 if (len(row) - hlen == 1 and min(hdr) == 0) else 0
+        if len(row) != hlen + sh:
+            continue
         vals = {}
         for c in hdr:
-            if c + sh < len(row):
-                nm = _NUM.search(row[c + sh])
-                if nm and not (re.fullmatch(_T_YR, nm.group(0).rstrip(",")) and not nm.group(1) and not nm.group(3)):
-                    vals[c] = _fig_text(row[c + sh], nm)
+            cell = row[c + sh]
+            nm = _NUM.search(cell)
+            if nm and _T_VALCELL.fullmatch(cell) and not (re.fullmatch(_T_YR, nm.group(0).rstrip(",")) and not nm.group(1) and not nm.group(3)):
+                vals[c] = _fig_text(cell, nm)
         for cy, yt in vals.items():
             if _t_class(yt) != ycls or not figures_in(yft, yt):
                 continue
@@ -3416,7 +3436,7 @@ def _trend_unbacked(span: str, quote: str, scope) -> bool:
             continue
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
-        if not (_t_pair_backs(d, k, yft, qc) or _t_dated_pair_ok(d, k, yft, src) or _t_table_pair_ok(d, k, yft, src, fs)):
+        if not (_t_pair_backs(d, k, yft, qc) or _t_dated_pair_ok(d, k, yft, src, fs) or _t_table_pair_ok(d, k, yft, src, fs)):
             return True
     return False
 
