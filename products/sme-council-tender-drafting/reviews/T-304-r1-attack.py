@@ -1,0 +1,67 @@
+"""T-304 re-check 1 reviewer attack on b67cb5d1: the new trend backings _t_dated_pair_ok (dated prose, "(2023: X)") and _t_table_pair_ok
+(year-column tables). Tags: INV = invented trend (must block), EDGE = arguable, HON = honest (should export). Every example invented; offline.
+Usage: python3 -I T-304-r1-attack.py <backend dir>  -> JSON list [tag, label, blocked]. Run on main, prev head c4a88acc and branch; diff."""
+import sys, json
+sys.path.insert(0, sys.argv[1])
+from app.tender import claimcheck as cc
+
+
+def blocks(claim, quote):
+    it = cc.ClaimItem(span=claim, kind="factual", cited_ids=[2], verdict="supported", evidence_quote=quote, reason=None)
+    return bool(cc.blocking(cc.apply_rules(claim, [it], {2: quote}, set())))
+
+
+rows = []
+def R(tag, label, claim, quote):
+    rows.append((tag, label, claim, quote))
+
+P = "Turnover was £2.41m in 2023 and £2.97m in 2024."
+# ---- prose: direction, order, ratio
+R("HON", "p01 forward pair", "Turnover rose to £2.97m in 2024 [E-2].", P)
+R("INV", "p02 wrong direction", "Turnover fell to £2.97m in 2024 [E-2].", P)
+R("INV", "p03 years swapped", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2023 and £2.41m in 2024.")
+R("INV", "p04 doubled, ratio 1.23", "Turnover doubled to £2.97m in 2024 [E-2].", P)
+R("INV", "p05 halved, ratio 0.8", "Turnover halved to £2.41m in 2024 [E-2].", "Turnover was £2.97m in 2023 and £2.41m in 2024.")
+R("EDGE", "p06 doubled, ratio 2.2 (12% tol)", "Turnover doubled to £5.30m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £5.30m in 2024.")
+R("INV", "p07 earliest figure claimed as rise", "Turnover rose to £2.41m in 2023 [E-2].", P)
+R("HON", "p08 colon form", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover 2023: £2.41m; 2024: £2.97m.")
+R("INV", "p09 colon form reversed years", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover 2024: £2.41m; 2023: £2.97m.")
+R("HON", "p10 (2023: X) comparative", "Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m).")
+R("INV", "p11 (2023: X) wrong direction", "Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £3.41m).")
+R("INV", "p12 (2023: X) doubled wrong ratio", "Turnover doubled to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m).")
+# ---- different metric
+R("INV", "m01 metric noun between", "Turnover rose to £2.97m in 2024 [E-2].", "Costs were £2.41m in 2023 and turnover was £2.97m in 2024.")
+R("INV", "m02 other metric noun after Y, Y undated", "Revenue rose to £2.97m [E-2].", "Costs were £2.41m in 2023 and £2.97m in grant income was received.")
+R("INV", "m03 other metric noun after X and Y", "Revenue rose to £2.97m [E-2].", "We spent £2.41m on fuel in 2023 and £2.97m on wages in 2024.")
+R("INV", "m04 separate sentences", "Missed bins fell to 1.2% in 2024 [E-2].", "Complaints were 4.1% in 2023. Missed bins were 1.2% in 2024.")
+R("INV", "m05 % vs count", "Staff rose to 82 in 2024 [E-2].", "Staff turnover was 12% in 2023 and 82 in 2024.")
+R("INV", "m06 nouns on both sides, metric before X only", "Turnover rose to £2.97m [E-2].", "Profit was £2.41m in 2023 and £2.97m was turnover in 2024.")
+# ---- forecast / budget / target
+R("INV", "f01 Y is a budget (undated, word after)", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m is budgeted.")
+R("INV", "f02 Y is a target by a later year", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and we plan £2.97m by 2026.")
+R("INV", "f03 'to Y by 2026' plan", "Turnover rose to £2.97m [E-2].", "We plan to grow turnover from £2.41m in 2023 to £2.97m by 2026.")
+R("INV", "f04 Y '(2026 forecast)'", "Turnover rose to £2.97m [E-2].", "Turnover £2.41m (2023), £2.97m (2026 forecast).")
+R("INV", "f05 Y 'in 2026 (projected)'", "Turnover rose to £2.97m [E-2].", "Turnover £2.41m in 2023 and £2.97m in 2026 (projected).")
+R("INV", "f06 Y 'for 2026 target'", "Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m for 2026 as a target.")
+R("EDGE", "f07 '(2026: X)' plan document", "Turnover fell to £2.41m [E-2].", "Turnover £2.41m (2026: £2.97m).")
+# ---- tables
+TH = "| Metric | 2023 | 2024 |"
+R("HON", "t01 year-column table", "Turnover rose to £2.97m in 2024 [E-2].", f"{TH} | Turnover | £2.41m | £2.97m |")
+R("INV", "t02 table wrong direction", "Turnover fell to £2.97m in 2024 [E-2].", f"{TH} | Turnover | £2.41m | £2.97m |")
+R("INV", "t03 table columns 2024|2023", "Turnover rose to £2.41m [E-2].", "| Metric | 2024 | 2023 | | Turnover | £2.41m | £2.97m |")
+R("INV", "t04 table doubled wrong ratio", "Turnover doubled to £2.97m in 2024 [E-2].", f"{TH} | Turnover | £2.41m | £2.97m |")
+R("INV", "t05 forecast column header", "Turnover rose to £3.41m [E-2].", "| Metric | 2023 | 2024 forecast | | Turnover | £2.41m | £3.41m |")
+R("INV", "t06 budget column header", "Turnover rose to £3.41m [E-2].", "| Metric | 2023 | Budget 2024 | | Turnover | £2.41m | £3.41m |")
+R("EDGE", "t07 forecast marked in a second header row", "Turnover rose to £3.41m [E-2].", "| Metric | 2023 | 2024 | | | Actual | Forecast | | Turnover | £2.41m | £3.41m |")
+R("INV", "t08 different row: label not checked", "Profit rose to £2.97m [E-2].", f"{TH} | Turnover | £2.41m | £2.97m | | Profit | £0.40m | £0.30m |")
+R("INV", "t09 cross-row figures", "Profit rose to £0.50m [E-2].", f"{TH} | Turnover | £0.40m | £2.97m | | Profit | £0.60m | £0.50m |")
+R("INV", "t10 second table (depots) inherits year header, flat", "Vehicles fell to 32 in 2024 [E-2].",
+  f"{TH} | Turnover | £2.41m | £2.97m | | Depot | North | South | | Vehicles | 40 | 32 |")
+R("INV", "t11 second table (months) inherits year header, multi-line", "Missed bins fell to 80 in 2024 [E-2].",
+  "| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n\n| Ward | Jan | Feb |\n|---|---|---|\n| Missed bins | 120 | 80 |")
+R("INV", "t12 extra trailing cell shifts columns", "Turnover rose to £3.41m [E-2].", f"{TH} | Turnover | £2.41m | £2.97m | £3.41m |")
+R("HON", "t13 multi-line table down", "Missed bins fell to 80 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Missed bins | 120 | 80 |")
+R("HON", "t14 FY header flat blank corner", "Staff rose to 82 [E-2].", "| | FY2023 | FY2024 | | Staff | 70 | 82 |")
+
+if __name__ == "__main__":
+    print(json.dumps([[t, l, blocks(c, q)] for t, l, c, q in rows]))

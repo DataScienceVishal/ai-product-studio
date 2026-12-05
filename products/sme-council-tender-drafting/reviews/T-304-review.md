@@ -47,3 +47,41 @@ The problem is the honest side. The trend rule says the two-figure backing works
 
 ## What must change to PASS
 Fix C1, C2 and C3, with the honest rows above as tests and their wrong-direction or wrong-ratio twins as blocking tests. Rerun: there must still be 0 invented rows that block on main and export on the branch (my 118 INV rows and the 187 T-293e rows). Write down how many rows are newly blocked on the honest grid, and include year-column tables and prose pairs with years in that grid. The suite must be green.
+
+## Re-check 1 (code b67cb5d1, head 0e411320): CHANGES
+
+**Scope.** The r1 diff adds `_t_dated_pair_ok` and `_t_table_pair_ok` as extra `or` backings in `_trend_unbacked` (claimcheck.py line 3368). C1, C2 and C3 are fixed: dated prose pairs, "(2023: X)" comparatives and year-column tables now export, and wrong-direction, swapped-year and wrong-ratio twins still block.
+
+**Attack.** `reviews/T-304-r1-attack.py` has 39 rows (27 INV, 3 EDGE, 9 HON) and runs on main, the previous head c4a88acc, and the branch.
+- Invented rows that block on main and export on the branch: **0**. Main has no trend rule, so it exports all 39 rows. The bar is met, but it is vacuous for this change.
+- The useful question is whether any invented pairing now exports through the new backings. Invented rows that block on c4a88acc and export on the branch: **10 of 27**. The 17 other INV rows still block, apart from m04 and f03, which also export on main and prev.
+- Honest recoveries: 6 of 9 HON rows went from block to export. The other 3 (p08) already exported, and no honest row blocks.
+- `reviews/T-293e-attack.py`: not re-run. The builder reports 0 differences.
+
+**Suite.** `pytest -q -n 8 -o addopts=""` on tree 0e411320 (code identical to b67cb5d1) gives **9954 passed, 0 failed, 2 skipped, 50 xfailed** (506 s).
+
+### Critical (new export paths for invented trends; not regressions against main, but they undo T-304 blocks)
+- **R1-C1. Forecast, projected and target figures pair as the "current" figure.** f04 "£2.41m (2023), £2.97m (2026 forecast)", f05 "... £2.97m in 2026 (projected)" and f06 "... £2.97m for 2026 as a target" all back "Turnover rose to £2.97m". The cause is that `_T_YR_AFTER_P` (line 3253) dates the figure 2026 and ignores the forecast word that follows. **Fix:** if forecast|projected|projection|target|budget(ed)|plan(ned)|estimate(d)|expected appears within the bracket or clause after the year, or right after the figure, treat that figure as undatable or skip it.
+- **R1-C2. An undated Y is accepted after any trailing words.** The rule `if jy is not None and not iy < jy` (line 3290) lets an undated Y pair with any dated X. That opens three leaks:
+  - f01 "£2.41m in 2023 and £2.97m is budgeted"
+  - m02 "Costs were £2.41m in 2023 and £2.97m in grant income was received"
+  - m06 "Profit was £2.41m in 2023 and £2.97m was turnover in 2024"
+
+  **Fix:** accept an undated Y only in the comparative shape "Y (YYYY: X)", or when Y is followed by end of text, `.`, `,`, `;` or `)`. Never accept it when a word follows Y.
+- **R1-C3. Table rows are not matched to the claim's metric, and stale headers carry over.**
+  - t08: "Profit rose to £2.97m" is backed by the *Turnover* row.
+  - t10 (flattened) and t11 (multi-line, blank line between tables): a second table whose header has no digits ("| Depot | North | South |", "| Ward | Jan | Feb |") inherits the first table's year header. "Vehicles fell to 32 in 2024" and "Missed bins fell to 80 in 2024" then pair a North/South or Jan/Feb split as 2023/2024.
+  - t12: a data row with one extra trailing cell (`sh`, line 3328) shifts every column by one, so 2023 to 2024 reads as £2.97m to £3.41m.
+
+  **Fix:**
+  - Reset `hdr` on any row with no digits that follows a data row, and on a `|---|` separator that follows a data row.
+  - Apply `sh` only when the header's first cell was empty.
+  - Require the row's label cell to share a content word with the claim span. `_trend_unbacked` has `fs`, so pass it in.
+
+### Follow-ups (not blockers)
+- m04 "Complaints were 4.1% in 2023. Missed bins were 1.2% in 2024." vs "Missed bins fell to 1.2% in 2024" exports on main, prev and branch. This is the known S2 label gap.
+- f03 "We plan to grow turnover from £2.41m in 2023 to £2.97m by 2026" vs "Turnover rose to £2.97m" exports on main, prev and branch, through the existing `_t_pair_backs` / quote-wording route. A plan is being read as a past trend.
+- EDGE: p06 "doubled" at ratio 2.2 passes the 12% tolerance (inherited from `_t_pair_backs`); f07 "£2.41m (2026: £2.97m)" in a plan document reads 2026 as the prior year; t07 marks the forecast in a second header row.
+
+### What must change to PASS
+Fix R1-C1 to R1-C3. Add the 10 flipped rows (m02, m06, f01, f04, f05, f06, t08, t10, t11, t12) as blocking tests. Keep the 6 recovered HON rows exporting. Re-run `reviews/T-304-r1-attack.py` on c4a88acc and the branch: 0 INV rows may go from block to export. Keep the suite green.
