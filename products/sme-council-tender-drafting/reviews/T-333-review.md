@@ -92,3 +92,32 @@ Flips: 3 INV rows went from export to block, 1 HON row went from export to block
 
 ### Suggestion (non-blocking)
 - New honest over-block L16: the claim `Turnover was £3.82m, up from £3.41m the previous year` against the quote `Turnover was £3.82m in 2026, up from £3.41m in 2025.` exports on main and blocks on the branch. A two-year unit holding years k-1 and k, with X next to k-1 and Y next to k, could count as support.
+
+## Re-check 2 (branch at eb5b407b; diff aee93009..eb5b407b)
+
+**Verdict: PASS**
+
+### Evidence
+- `tests/test_tender_claimcheck_t333.py`: **40 passed in 3.46 s**.
+- Own 46-row probe (scratchpad `rc2/probe.py`, full `apply_rules` route), run on origin/main (`f66fb45e`), the previous head (`aee93009`) and this head (`eb5b407b`): **0 block-to-export flips** against either baseline.
+- **C02 now BLOCKS** (export on main and on aee93009). C03, C04, B01, B02 still block. H03, H07 still export.
+- Adversarial C02 variants that went from export to block: other X years (2019), FY2021, 2020/21, NBSP before the year, NBSP inside the figure, `**bold**` figures, bold around "£3.41m in 2021", "(2021)", "during 2021", "for 2021", ", in 2021", "[E-2]" in the quote, em dash, colon with no full stop, bracketed clause, "the year before" and "last year" cues (R01-R10, R13, R16, R22, R23, R28-R30).
+- Claims with two years, a wrong direction, or an explicit wrong X year (R17-R21, R24, R25, R31): block on all three trees.
+- Honest neighbours: H20 ("up from £3.41m in 2025" against the same quote) and H22 (quote with no year on X) export on every tree.
+
+### The new rule
+- `_unit_year_dates` only looks at a `_YEAR_AFTER` match within 24 characters after the X figure. The unit support then has to match the year the claim gives X, or the claim's single current year minus one.
+- It holds no product strings. It is additive: it only adds a `continue` before a `return True`, so it can only tighten. A claim with no year of its own fails closed.
+
+### Low follow-ups (not merge blockers; all pre-existing, same result on main)
+1. These rows still export on main, aee93009 and eb5b407b. The year is not straight after X, so `_unit_year_dates` misses it.
+   - R11: "up from £3.41m in the year to March 2021"
+   - R12: "up from £3.41m back in 2021"
+   - R27: "In 2021 turnover was £3.41m and it later reached £3.82m" (the year comes before X)
+   - Consider treating any one-year unit as dating X when it holds no figure other than X and Y.
+2. R32: the claim gives £3.82m/£3.41m and the quote gives "£3,820,000, up from £3,410,000 in 2021". It exports on all trees, which looks like the figure-format equivalence path skipping the prior-comparison check. Worth a look.
+3. Honest over-blocks, which block on main too:
+   - H24, which the brief named: "£3.82m in 2022, up from £3.41m the previous year" against "£3.82m in 2022, up from £3.41m in 2021". It exports on main and blocks on both branch heads, so this is a branch over-block carried from round 1, not from round 2.
+   - H21/H26: a claim dated 2026 with "previous year" against "up from £3.41m in 2025".
+   - H23: an explicit "in 2025" claim with a 2026 current year.
+   - These fail closed, so they are safe, but they will annoy honest users. Track them as one follow-up.
