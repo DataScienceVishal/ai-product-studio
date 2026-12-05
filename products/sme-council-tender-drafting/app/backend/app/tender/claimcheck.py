@@ -1012,6 +1012,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
     pool = passages if passages is not None else [evidence]
     if _fy_row_conflict(span, quote):
         return False   # T-299 M1: a figure of another FY row, claimed for this FY
+    if _year_cell_conflict(span, quote):
+        return False   # T-304 B: the figure sits only in rows whose year cell is not exactly the claim's year
     if _year_row_conflict(span, quote):
         return False   # T-317c: the same for bare years ("2025" row vs "2026" row) and "2024 to 2025"
     if _prior_cmp_conflict(span, quote):
@@ -2860,6 +2862,47 @@ def _ytoy(s: str) -> str:
 def _year_keys(text: str, loose: bool = False) -> set[str]:
     """Distinct years of `text` as keys: a financial year as "2025/26", a bare year as "2025" (strict `_years` reading)."""
     return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))), loose)}
+
+
+def _year_cell_conflict(span: str, quote: str) -> bool:
+    """T-304 B (tightening only): a claim with exactly one bare year, a quote that has a table row whose year cell is exactly that year, and a claim
+    figure that the quote holds ONLY in other table rows whose cells do not hold exactly that year ("Forecast", "Prior year", "2024 budget",
+    "2024 (H1)", "25", a second yearless table): the figure is not the year's. A claim whose quote has no exact-year row is left to the other rules."""
+    sk = _year_keys(strip_marks(span))
+    if len(sk) != 1 or "/" in next(iter(sk)) or "|" not in quote:
+        return False
+    y = next(iter(sk))
+    exact = re.compile(r"(?i)^(?:fy\s?)?" + y + r"$|^(?:the\s+)?(?:(?:financial|fiscal)\s+)?year\s+(?:to|ended|ending)\b[^|]*\b" + y + r"$")
+    s = _DATE.sub(" ", _strip_years(_ytoy(_fy_end_canon(strip_marks(span)))))
+    figs = [_fig_text(s, m) for m in _NUM.finditer(s)][:_COVER_FIG_CAP]
+    if not figs:
+        return False
+    units: list[tuple[bool, list, set]] = []
+    any_exact = False
+    labelled = False
+    for i, part in enumerate(_YR_UNIT.split(_fy_end_canon(quote))):
+        if i % 2:
+            continue
+        u = part.strip()
+        if not any(c.isdigit() for c in u):
+            continue
+        cells = _row_cell_texts(u) if "|" in u else []
+        has = any(exact.match(c) for c in cells)
+        qn, qc = fact_tokens(_strip_years(_ytoy(u)))
+        if qn or qc:   # a header row ("| Metric | 2023 | 2024 |") holds no figure and proves nothing
+            any_exact = any_exact or has
+            labelled = labelled or (not has and any(y in _year_keys(c, loose=True) for c in cells))   # "2024 (H1)", "2024 budget"
+        if (qn or qc) and len(units) < _CELL_CAP:
+            units.append((has, qn, qc) if cells else (True, qn, qc))   # prose units are not judged here
+    if not (any_exact or labelled):
+        return False
+    for ft in figs:
+        sn, sc = fact_tokens(ft)
+        held = [h for h, qn, qc in units
+                if all(any(d == qd and (not p or p == qp) and (not pc or pc == qpc) for qp, qd, qpc in qn) for p, d, pc in sn) and sc <= qc]
+        if held and not any(held):
+            return True
+    return False
 
 
 def _year_row_conflict(span: str, quote: str) -> bool:

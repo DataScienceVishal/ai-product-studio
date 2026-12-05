@@ -112,3 +112,34 @@ def test_long_input_is_linear():
     blocks(claim, ROW)
     blocks("Turnover rose to £2.97m in 2024 [E-2].", "| " + " | ".join(f"{2000 + i % 40} | £{i}.5m" for i in range(3000)) + " |")
     assert time.time() - t < 10
+
+
+# --- 5. item B: a bare-year claim binds only to a row whose year cell is exactly that year --------------------------------------------------
+R24 = "| 2024 | £2.97m | 82 |"
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover was £3.82m in 2024 [E-2].", R24 + " | Forecast | £3.82m | 97 |"),                       # r2-01
+    ("Turnover was £3.41m in 2024 [E-2].", R24 + " | Prior year | £3.41m | 91 |"),                    # r2-02
+    ("We employed 40 staff in 2024 [E-2].", "| 2024 | £2.97m | | Region | Staff | |---|---| | North | 82 | | South | 40 |"),   # r2-05
+    ("Turnover was £3.41m in 2024 [E-2].", "| 2024 | £2.97m | 82 | | 25 | £3.41m | 91 |"),            # r2-11
+    ("Turnover was £1.50m in 2024 [E-2].", "| 2024 (H1) | £1.50m | 40 |"),                            # r3-19
+    ("Turnover was £3.50m in 2024 [E-2].", "| 2024 budget | £3.50m | 85 |"),                          # r3-20
+    ("Turnover was £1.50m in 2024 [E-2].", R24 + " | 2024 (H1) | £1.50m | 40 |"),
+    ("Turnover was £3.50m in 2024 [E-2].", R24 + " | 2024 budget | £3.50m | 85 |"),
+])
+def test_bare_year_binds_to_exact_year_row(claim, quote):
+    assert blocks(claim, quote)
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover was £2.97m in 2024 [E-2].", R24),
+    ("Turnover was £2.97m in 2024 [E-2].", R24 + " | 2025 | £3.41m | 91 |"),
+    ("We employed 82 staff in 2024 [E-2].", R24),
+    ("Turnover was £2.97m in 2024 [E-2].", "| FY2024 | £2.97m | 82 |"),
+    ("Turnover was £2.97m in 2024 [E-2].", "| Year to 31 March 2024 | £2.97m |"),
+    ("Turnover was £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m |"),
+    ("Turnover was £2.97m in 2024 [E-2].", "| Year | Turnover | | 2023 | £2.41m | | 2024 | £2.97m |"),
+])
+def test_bare_year_honest_rows_export(claim, quote):
+    assert not blocks(claim, quote)
