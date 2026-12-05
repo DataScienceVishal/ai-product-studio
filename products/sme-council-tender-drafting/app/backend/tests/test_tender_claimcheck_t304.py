@@ -356,16 +356,11 @@ LOST_R4 |= {
     ("Turnover rose to £2.97m [E-2].", "Turnover was £2.97m (2023: £2.41m)."),
     ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
     ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m). Profit was stable."),
-    ("Turnover rose to £2.97m in 2024 [E-2].", YT), ("Turnover rose to £2.97m in 2024 [E-2].", YT_FLAT),
+    ("Turnover rose to £2.97m in 2024 [E-2].", YT_FLAT),
     ("Turnover rose to £2.97m in 2024 [E-2].", YT_BLANK), ("Turnover rose to £2.97m in 2024 [E-2].", YT_FY),
     ("Staff numbers rose to 82 in 2024 [E-2].", YT), ("Staff numbers rose to 82 in 2024 [E-2].", YT_FY),
-    ("Turnover fell to £2.97m in 2024 [E-2].", YT_DOWN), ("Staff numbers fell to 82 in 2024 [E-2].", YT_DOWN),
-    ("Missed bins fell to 80 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Missed bins | 120 | 80 |"),
-    ("Staff rose to 82 [E-2].", "| | FY2023 | FY2024 | | Staff | 70 | 82 |"),
-    ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n| Turnover | £2.41m | £2.97m |"),
+    ("Staff numbers fell to 82 in 2024 [E-2].", YT_DOWN),
     ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 | | Total turnover | £2.41m | £2.97m |"),
-    ("Vehicles fell to 32 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Vehicles | 40 | 32 |"),
-    ("Vehicles fell to 32 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Vehicle | 40 | 32 |"),
 }
 
 

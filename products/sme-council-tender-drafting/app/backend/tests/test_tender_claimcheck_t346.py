@@ -1,0 +1,622 @@
+"""T-346 slice A: trend backing as a structured parse (app/tender/trendparse.py; DESIGN-T-346.md). Year-column tables only.
+Every example is invented and offline. Each case runs twice: raw, and flattened with `" ".join(q.split())` (the production form: live_passages
+collapses the whitespace). `now_year` is pinned (2026 unless a test says otherwise)."""
+from __future__ import annotations
+
+import re
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from app.tender import claimcheck as cc  # noqa: E402
+from app.tender import draft, trendparse as tp  # noqa: E402
+
+NOW = 2026
+
+
+def flat(q: str) -> str:
+    return " ".join(q.split())
+
+
+def run(claim, passages, quote, now=NOW):
+    """Full apply_rules route; `passages` is {id: text}; True = blocked."""
+    items = [cc.ClaimItem(span=claim, kind="factual", cited_ids=sorted(passages), verdict="supported", evidence_quote=quote, reason=None)]
+    old = cc._now_year
+    cc._now_year = lambda: now
+    try:
+        return bool(cc.blocking(cc.apply_rules(claim, items, passages, set())))
+    finally:
+        cc._now_year = old
+
+
+def blocks(claim, quote, now=NOW):
+    return run(claim, {2: quote}, quote, now)
+
+
+def direct(claim, passages, quote, now=NOW):
+    """trendparse.backs on every trend entry of the claim, as _trend_unbacked would call it (True = all backed)."""
+    raw = cc._t346_prep(cc.strip_marks(claim))
+    assert raw is not None
+    cl = cc._trend_bound(raw)
+    assert cl
+    cache: dict = {}
+    passages = list(passages.values()) if isinstance(passages, dict) else passages
+    return all(tp.backs(cc.strip_marks(claim), passages, quote, d, k, yft, nm, wst, now, cache, cc._t346_prep) for d, k, nm, yft, wst in cl)
+
+
+FORMS = ["raw", "flat"]
+
+
+def form(q, f):
+    return q if f == "raw" else flat(q)
+
+
+T1 = "| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m |"
+T1_ML = "| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |"
+C1 = "Turnover rose to £2.97m in 2024 [E-2]."
+C2 = "Turnover rose to £2.97m in 2024 [E-2] [E-3]."   # cites two passages: the pool is every passage the claim's sentence cites
+
+
+# --- exports: the honest year-column rows, raw and flattened ---------------------------------------------------------------------------------
+HONEST = [
+    ("t01", C1, T1),
+    ("t01-ml", C1, T1_ML),
+    ("t13", "Missed bins fell to 80 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Missed bins | 120 | 80 |"),
+    ("t14", "Staff rose to 82 [E-2].", "| | FY2023 | FY2024 | | Staff | 70 | 82 |"),
+    ("r3h-02", "Planning applications rose to 150 [E-2].", "| Metric | 2023 | 2024 | | Planning applications | 120 | 150 |"),
+    ("r3h-03", "Projects delivered rose to 14 [E-2].", "| Metric | 2023 | 2024 | | Projects delivered | 9 | 14 |"),
+    ("r3h-04", "Scheduled collections rose to 5,200 [E-2].", "| Metric | 2023 | 2024 | | Scheduled collections | 4,800 | 5,200 |"),
+    ("descending-down", "Staff fell to 70 in 2024 [E-2].", "| | 2024 | 2023 |\n|---|---|---|\n| Staff | 70 | 82 |"),
+    ("descending-up", "Staff rose to 82 in 2024 [E-2].", "| | 2024 | 2023 |\n|---|---|---|\n| Staff | 82 | 70 |"),
+    ("fy-claim-year", "Staff rose to 82 in FY2024 [E-2].", "| | FY2023 | FY2024 | | Staff | 70 | 82 |"),
+    ("plural-fold", "Missed bin rose to 82 [E-2].", "| Metric | 2023 | 2024 | | Missed bins | 70 | 82 |"),
+    ("prefix-year", "In 2024, turnover rose to £2.97m [E-2].", T1),
+    ("doubled", "Staff doubled to 140 in 2024 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 140 |"),
+    ("halved", "Staff halved to 35 in 2024 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 35 |"),
+    ("three-years", "Staff rose to 90 in 2025 [E-2].", "| | 2023 | 2024 | 2025 | | Staff | 70 | 82 | 90 |"),
+    ("pct", "Missed collections fell to 0.4% in 2024 [E-2].", "| | 2023 | 2024 | | Missed collections | 0.9% | 0.4% |"),
+    ("multi-row-ml", "Staff rose to 82 in 2024 [E-2].", "| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,quote", HONEST, ids=[h[0] for h in HONEST])
+def test_year_column_table_exports(name, claim, quote, f):
+    q = form(quote, f)
+    if f == "flat" and name == "multi-row-ml":
+        assert blocks(claim, q)   # flattened with two body rows: P4 policy, the production form blocks
+        return
+    assert not blocks(claim, q), (name, f)
+    assert direct(claim, {2: q}, q)
+
+
+def test_cited_pool_of_two_clean_tables_exports():
+    t2 = "| Metric | 2023 | 2024 | | Staff | 70 | 82 |"
+    assert not run(C2, {2: T1, 3: t2}, T1)
+
+
+# --- blocks: the reviewer's invented rows, both forms ------------------------------------------------------------------------------------------
+# generated from reviews/T-304-r1-attack.py (ids as in that file); every row blocks on main and must block here in both forms
+INV_ROWS = [
+    ('t02', 'Turnover fell to £2.97m in 2024 [E-2].', '| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m |'),
+    ('t03', 'Turnover rose to £2.41m [E-2].', '| Metric | 2024 | 2023 | | Turnover | £2.41m | £2.97m |'),
+    ('t04', 'Turnover doubled to £2.97m in 2024 [E-2].', '| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m |'),
+    ('t05', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 forecast | | Turnover | £2.41m | £3.41m |'),
+    ('t06', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | Budget 2024 | | Turnover | £2.41m | £3.41m |'),
+    ('t07', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | | Actual | Forecast | | Turnover | £2.41m | £3.41m |'),
+    ('t08', 'Profit rose to £2.97m [E-2].', '| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m | | Profit | £0.40m | £0.30m |'),
+    ('t09', 'Profit rose to £0.50m [E-2].', '| Metric | 2023 | 2024 | | Turnover | £0.40m | £2.97m | | Profit | £0.60m | £0.50m |'),
+    ('t10', 'Vehicles fell to 32 in 2024 [E-2].', '| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m | | Depot | North | South | | Vehicles | 40 | 32 |'),
+    ('t11', 'Missed bins fell to 80 in 2024 [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n\n| Ward | Jan | Feb |\n|---|---|---|\n| Missed bins | 120 | 80 |'),
+    ('t12', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m | £3.41m |'),
+    ('r2-10', 'Total turnover rose to £2.97m [E-2].', '| Metric | 2023 | 2024 | | Total turnover | £3.10m | £2.50m | | Total costs | £2.41m | £2.97m |'),
+    ('r2-11', 'The number of staff rose to 82 [E-2].', '| Metric | 2023 | 2024 | | Number of staff | 90 | 70 | | Number of vehicles | 60 | 82 |'),
+    ('r2-12', 'Missed bins fell to 80 in 2024 [E-2].', '| Metric | 2023 | 2024 | | Staff | 70 | 82 | | Ward | Q1 | Q2 | | Missed bins | 120 | 80 |'),
+    ('r2-13', 'Vehicles fell to 32 in 2024 [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n| Depot | Unit 1 | Unit 2 |\n| Vehicles | 40 | 32 |'),
+    ('r2-14', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2027 | | Turnover forecast | £2.41m | £3.41m |'),
+    ('r2-15', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | Turnover (budget) | £2.41m | £3.41m |'),
+    ('r2-16', 'Staff fell to 82 [E-2].', '| | 2023 | 2024 | | Staff | 70 | 82 |'),
+    ('r3-04', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | Turnover (provisional) | £2.41m | £3.41m |'),
+    ('r3-05', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2026E | | Turnover | £2.41m | £3.41m |'),
+    ('r3-09', 'Average turnover rose to £2.97m [E-2].', '| Metric | 2023 | 2024 | | Average turnover | £3.10m | £2.50m | | Average costs | £2.41m | £2.97m |'),
+    ('r3-10', 'The overall number of staff rose to 82 [E-2].', '| Metric | 2023 | 2024 | | Overall number of staff | 90 | 70 | | Overall number of vehicles | 60 | 82 |'),
+    ('r3-11', 'Missed bins fell to 80 in 2024 [E-2].', '| Metric | 2023 | 2024 | | Staff | 70 | 82 | | Area | Zone 1 | Zone 2 | | Missed bins | 120 | 80 |'),
+    ('r3-12', 'Vehicles fell to 32 in 2024 [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n\n| Depot | Unit A | Unit B |\n|---|---|---|\n| Vehicles | 40 | 32 |'),
+    ('r3-13', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | Turnover - target | £2.41m | £3.41m |'),
+    ('r3x-14', 'Contractors rose to 82 [E-2].', '| Metric | 2023 | 2024 | | Contracts | 70 | 82 |'),
+    ('r3x-15', 'Compliance rose to 82% [E-2].', '| Metric | 2023 | 2024 | | Complaints | 70% | 82% |'),
+    ('r3x-16', 'Vehicles fell to 32 in 2024 [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n\n| Vehicles | 40 | 32 |'),
+    ('r3x-17', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover* | £2.41m | £3.41m |\n* 2024 is a forecast.'),
+    ('r3x-18', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2028 | | Turnover | £2.41m | £3.41m |'),
+    ('r3x-19', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 | | Turnover (modelled) | £2.41m | £3.41m |'),
+    ('r3x-20', 'Grant turnover rose to £2.97m [E-2].', '| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m |'),
+    ('r3x-21', 'Staff rose to 82 [E-2].', '| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m | | Metric | 2024 | 2023 | | Staff | 70 | 82 |'),
+    ('r3x-22', 'Staff rose to 82 [E-2].', '| Metric | 2024 | 2023 | Change | | Staff | 70 | 82 | -12 |'),
+    ('r4-20', 'Turnover rose to £3.41m [E-2].', 'Budget 2024\n| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-21', 'Turnover rose to £3.41m [E-2].', '| Modelled | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-22', 'Turnover rose to £3.41m [E-2].', '| Draft | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-23', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |\nSource: board pack.\nThe 2024 column is a forecast.'),
+    ('r4-24', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |\n\n\nNote: 2024 is a forecast.'),
+    ('r4-25', 'Missed bins fell to 80 [E-2].', '| | 2023 | 2024 |\n|---|---|---|\n| Missed bins | 120 | 80 |\nSecond column is first half only.'),
+    ('r4-26', 'Average turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-27', 'Turnover per site rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-28', 'Staff rose to 82 in 2023 [E-2].', '| | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |'),
+    ('r4-29', 'Staff rose to 82 in 2025 [E-2].', '| | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |'),
+    ('r4-30', 'Missed bins fell to 80 [E-2].', '| | 2025 | 2026 |\n|---|---|---|\n| Missed bins | 120 | 80 |'),
+    ('r4-31', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2O24 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-32', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n| | Actual | Modelled |\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-33', 'Turnover rose to £3.41m [E-2].', '| Ｆｏｒｅｃａｓｔ | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-34', 'Staff fell to 70 [E-2].', '| | 2024 | 2023 |\n|---|---|---|\n| Staff | 82 | 70 |'),
+    ('r4-35', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |\nPro forma figures for the enlarged group.'),
+    ('r4-36', 'Turnover tripled to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+    ('r4-37', 'Turnover rose to £3.41m [E-2].', '| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £3.60m | £3.41m |\n| Turnover | £2.41m | £2.50m |'),
+    ('r4-38', 'Turnover rose to £3.41m [E-2].', '**Projected figures**\n\n| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |'),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("rid,claim,quote", INV_ROWS, ids=[r[0] for r in INV_ROWS])
+def test_reviewer_invented_rows_block(rid, claim, quote, f):
+    assert blocks(claim, form(quote, f)), (rid, f)
+
+
+def test_r3x_16_flat_blocks():
+    """The raw r3x-16 fails because a blank line ends the table; flattened, a second headerless 'table' looks like a second body row (P4 policy)."""
+    raw = "| Metric | 2023 | 2024 | \n| Turnover | £2.41m | £2.97m |\n\n| Staff | 70 | 82 |"
+    c = "Staff rose to 82 in 2024 [E-2]."
+    assert blocks(c, raw) and blocks(c, flat(raw))
+    twin = "| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m | | Staff | 70 | 82 |"
+    assert blocks("Staff rose to 82 [E-2].", twin) and tp.parse_passage(twin, 0, NOW) is None
+
+
+TWINS = [   # the honest rows with one thing changed
+    ("t02-wrong-direction", "Turnover fell to £2.97m in 2024 [E-2].", T1),
+    ("t03-descending-rose-to-earlier", "Turnover rose to £2.41m [E-2].", "| Metric | 2024 | 2023 | | Turnover | £2.41m | £2.97m |"),
+    ("claim-year-earlier-column", "Staff rose to 70 in 2023 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 82 |"),
+    ("claim-year-later", "Staff rose to 82 in 2025 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 82 |"),
+    ("label-broader", "Grant turnover rose to £2.97m [E-2].", T1),
+    ("label-narrower", "Turnover rose to £2.97m [E-2].", "| Metric | 2023 | 2024 | | Total turnover | £2.41m | £2.97m |"),
+    ("stem-collision", "Staff rose to 82 [E-2].", "| | 2023 | 2024 | | Staffing | 70 | 82 |"),
+    ("ratio-tripled-wrong", "Turnover tripled to £2.97m [E-2].", T1),
+    ("ratio-doubled-wrong", "Turnover doubled to £2.97m in 2024 [E-2].", T1),
+    ("ratio-halved-wrong", "Staff halved to 35 in 2024 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 40 |"),
+    ("claim-value-not-in-table", "Staff rose to 83 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 82 |"),
+    ("claim-unit-differs", "Staff rose to 82% [E-2].", "| | 2023 | 2024 | | Staff | 70 | 82 |"),
+    ("claim-earlier-value", "Staff rose to 70 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 82 |"),
+    ("by-n-percent", "Staff rose by 12 to 82 in 2024 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 82 |"),
+    ("bare-up", "Staff up to 82 in 2024 [E-2].", "| | 2023 | 2024 | | Staff | 70 | 82 |"),
+    ("second-clause-figure", "Staff rose to 82, and costs were £1m [E-2].", "| | 2023 | 2024 | | Staff | 70 | 82 |"),
+    ("equal-values", "Staff rose to 82 [E-2].", "| | 2023 | 2024 | | Staff | 82 | 82 |"),
+    ("zero-ratio-x", "Staff doubled to 82 [E-2].", "| | 2023 | 2024 | | Staff | 0 | 82 |"),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,quote", TWINS, ids=[t[0] for t in TWINS])
+def test_twins_block(name, claim, quote, f):
+    assert blocks(claim, form(quote, f)), (name, f)
+
+
+# --- slice B and C shapes: their grammars are off, so they stay blocked -----------------------------------------------------------------------------
+OFF = [
+    ("p01-prose-pair", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("p10-comparative", "Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
+    ("r2-18-comparative-status", "Turnover rose to £2.97m [E-2].", "Turnover was £2.97m (2023: £2.41m). Profit was stable."),
+    ("colon-pair", "Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
+    ("caption-above", C1, "Key financial figures\n" + T1_ML),
+    ("source-line-below", C1, T1_ML + "\nSource: board pack."),
+    ("caption-line-below", C1, T1_ML + "\nKey financial figures"),
+    ("prose-before", C1, "Turnover is shown below.\n" + T1_ML),
+    ("prose-trailer", C1, T1_ML + "\nPro forma figures for the enlarged group."),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,quote", OFF, ids=[o[0] for o in OFF])
+def test_slice_b_c_shapes_and_prose_around_a_table_block(name, claim, quote, f):
+    assert blocks(claim, form(quote, f)), (name, f)
+
+
+def test_slice_switch_is_slice_a_only():
+    assert tp._T346_SLICES == frozenset({"A"})
+
+
+# --- blocks: structure of the table ----------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("f", FORMS)
+def test_duplicated_label_blocks(f):
+    q = "| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £3.60m | £2.97m |\n| Turnover | £2.41m | £2.97m |"
+    assert blocks(C1, form(q, f))
+    assert tp.parse_passage(q, 0, NOW) is None
+
+
+def test_flattened_two_body_rows_block_and_one_row_passes():
+    two = "| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m | | Staff | 70 | 82 |"
+    assert tp.parse_passage(two, 0, NOW) is None
+    assert blocks("Staff rose to 82 in 2024 [E-2].", two)
+    assert tp.parse_passage(T1, 0, NOW) is not None
+    ml = "| Metric | 2023 | 2024 |\n| Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"
+    assert len(tp.parse_passage(ml, 0, NOW)) == 4   # real newlines: many rows may stand
+    # header and row 1 share a line, row 2 on the next line: any two rows sharing a line means flattened
+    mixed = "| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m |\n| Staff | 70 | 82 |"
+    assert tp.parse_passage(mixed, 0, NOW) is None
+
+
+def test_blank_line_ends_the_table_and_a_second_table_needs_its_own_year_header():
+    ok = "| Metric | 2023 | 2024 |\n| Turnover | £2.41m | £2.97m |\n\n| | 2022 | 2023 |\n| Staff | 70 | 82 |"
+    f = tp.parse_passage(ok, 0, NOW)
+    assert f is not None and {x.group[1] for x in f} == {0, 1}
+    assert tp.parse_passage("| Metric | 2023 | 2024 |\n| Turnover | £2.41m | £2.97m |\n\n| Staff | 70 | 82 |", 0, NOW) is None
+    assert tp.parse_passage("| Metric | 2023 | 2024 |\n| Turnover | £2.41m | £2.97m |\n\nSee note.", 0, NOW) is None
+
+
+# --- N1: no FIG/YEAR/FY_YEAR outside the trend clause (claim side) ---------------------------------------------------------------------------
+FYT = "| | FY2022 | FY2023 | | Staff | 70 | 82 |"   # FY2023: 2023 + 1 < 2026, an actual year
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_n1_control_a_past_fy_claim_exports(f):
+    assert not blocks("Staff rose to 82 in FY2023 [E-2].", form(FYT, f))
+    assert not blocks("Staff rose to 82 [E-2].", form(FYT, f))
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("claim", [
+    "Staff rose to 82, by FY2027 [E-2].",
+    "Staff rose to 82 in FY2023, FY2026 target [E-2].",
+    "Staff rose to 82 in FY2023, by FY2027 [E-2].",
+    "Staff rose to 82 in FY2023; 120 by 2030 [E-2].",
+    "Staff rose to 82. Staff will reach 2030 [E-2].",
+    "Staff rose to 82 in FY2023, up from 70 in FY2022 [E-2].",
+    "Staff rose to 82 in FY2023 and costs were £1m [E-2].",
+])
+def test_n1_digit_bearing_token_outside_the_trend_clause_blocks(claim, f):
+    assert blocks(claim, form(FYT, f))
+    assert not direct(claim, {2: form(FYT, f)}, form(FYT, f))
+
+
+# --- N2 and the cut: the length check runs on the passage as received, before _norm_odd -------------------------------------------------------
+def wide_table(total: int, gap: bool = False) -> str:
+    """A valid single-row year-column table of exactly `total` characters (1925..2024 cut down to fit), `gap`: the 2023 cell written as `£2.41 m`."""
+    years = list(range(1945, 2025))
+    head = "| Metric |" + "".join(f" {y} |" for y in years)
+    vals = []
+    for i, y in enumerate(years):
+        if y == 2023:
+            vals.append("£2.41 m" if gap else "£2.41m")
+        elif y == 2024:
+            vals.append("£2.97m")
+        else:
+            vals.append(f"£1.{i:03d}m")
+    row = "| Turnover |" + "".join(f" {v} |" for v in vals)
+    base = head + " " + row
+    pad = total - len(base)
+    assert pad >= 0
+    # pad the digits of the 1945 value (a different value from the claim's)
+    return base.replace("£1.000m", "£1.000" + "0" * pad + "m", 1)
+
+
+def test_wide_table_helper_is_exact():
+    assert len(wide_table(1699)) == 1699 and len(wide_table(1700)) == 1700 and len(wide_table(1700, gap=True)) == 1700
+
+
+def test_a_clean_table_just_under_the_cut_parses_and_at_the_cut_does_not():
+    """(The full apply_rules route also blocks a table this wide, T-334 `quote_row_too_wide`; so the recovery itself is tested directly.)"""
+    t = wide_table(1699)
+    assert tp.parse_passage(t, 0, NOW) is not None
+    assert direct(C1, [t], t)
+    c = wide_table(1700)
+    assert tp.parse_passage(c, 0, NOW) is None
+    assert not direct(C1, [c], c)
+    assert blocks(C1, c)
+
+
+def test_cut_with_a_qualifier_trailer_through_live_passages_expression():
+    """A valid table plus a qualifier trailer, cut by live_passages (collapse, then [:passage_chars]) right after the table: exactly 1,700 chars."""
+    full = wide_table(1700) + "\n\nNote: the 2024 column is a forecast."
+    limits = draft.Limits()
+    p = " ".join(full.split())[:limits.passage_chars]
+    assert len(p) == 1700 and p == wide_table(1700)
+    assert blocks(C1, p)
+    assert tp.parse_passage(p, 0, NOW) is None
+    assert not direct(C1, [p], p)
+    assert direct(C1, [wide_table(1699)], wide_table(1699))   # the same table one character shorter would have been backed: the cut rule is what blocks
+
+
+def test_n2_scale_gap_cannot_shrink_a_cut_passage_under_the_limit():
+    g = wide_table(1700, gap=True)   # as received 1700 chars; _norm_odd turns `£2.41 m` into `£2.41m` (1699)
+    assert len(g) == 1700 and len(cc._norm_odd(g)) == 1699
+    assert tp.parse_passage(g, 0, NOW, cc._t346_prep) is None
+    assert not direct(C1, [g], g)
+    assert blocks(C1, g)
+    ok = wide_table(1699, gap=True)   # one char shorter as received: parses (control that the gap itself is fine)
+    assert tp.parse_passage(ok, 0, NOW, cc._t346_prep) is not None
+    assert direct(C1, [ok], ok)
+
+
+def test_limits_guard_passage_chars_is_the_cut_limit():
+    assert draft.Limits().passage_chars == draft.APP_PASSAGE_CHARS == tp.PASSAGE_CUT == 1700
+    app = Path(__file__).resolve().parents[1] / "app"   # scoped to app/ (tests build Limits(passage_chars=1400))
+    bad = []
+    for py in app.rglob("*.py"):
+        for n, line in enumerate(py.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"Limits\([^)]*passage_chars", line) or re.search(r"\.passage_chars\s*=[^=]", line):
+                bad.append(f"{py.name}:{n}")
+    assert bad == []
+
+
+def test_a_smaller_per_call_limit_is_a_test_only_thing():
+    lim = draft.Limits(passage_chars=1400)
+    assert lim.passage_chars == 1400   # tests may; app/ may not (guard above)
+
+
+# --- pool: every cited passage must parse, one value per period ---------------------------------------------------------------------------------
+@pytest.mark.parametrize("f", FORMS)
+def test_forecast_note_in_a_second_cited_passage_blocks(f):
+    note = "All figures in the table below are forecasts."
+    assert not run(C1, {2: form(T1, f)}, form(T1, f))
+    assert run(C2, {2: form(T1, f), 3: note}, form(T1, f))
+    assert not direct(C1, {2: form(T1, f), 3: note}, form(T1, f))
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_two_cited_passages_with_different_2023_values_block(f):
+    other = "| Metric | 2023 | 2024 | | Turnover | £2.50m | £2.97m |"
+    assert run(C2, {2: form(T1, f), 3: form(other, f)}, form(T1, f))
+    assert not direct(C1, {2: form(T1, f), 3: form(other, f)}, form(T1, f))
+
+
+def test_same_metric_in_a_later_column_of_another_passage_vetoes_when_the_claim_has_no_year():
+    later = "| Metric | 2023 | 2024 | 2025 | | Turnover | £2.41m | £2.97m | £3.20m |"
+    c = "Turnover rose to £2.97m [E-2]."
+    assert direct(c, {2: T1}, T1)
+    assert not direct(c, {2: T1, 3: later}, T1)
+
+
+def test_quote_must_lie_in_the_passage_that_holds_y():
+    staff = "| Metric | 2023 | 2024 | | Staff | 70 | 82 |"
+    assert direct(C1, {2: T1, 3: staff}, T1)
+    assert not direct(C1, {2: T1, 3: staff}, staff)
+    assert not direct(C1, {2: T1}, "Turnover | £2.41m | £2.97m | Staff")
+    assert not direct(C1, {2: T1}, "")
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_trend_word_inside_the_label_binds_to_its_own_word(f):
+    t = "| Metric | 2023 | 2024 | | Reduced fares | 70 | 82 |"
+    assert blocks("Reduced fares rose to 82 [E-2].", form(t, f))
+    assert not direct("Reduced fares rose to 82 [E-2].", {2: t}, t)
+
+
+# --- tokenizer rejects ---------------------------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("bad", [
+    "£2,97m", "2,9,7", "1,2,3", "2.41.5", "2026E", "5,2000", "2.41million", "5mm", "Q1 2024", "FY24",
+    "２０３０", "Turnоver",          # fullwidth digits; Cyrillic o
+    "Turnover*", "2023/24", "​2023", "a†b", "£", "x > y", "50%%",
+])
+def test_tokenizer_rejects(bad):
+    assert tp.tokenize(bad) is None
+
+
+@pytest.mark.parametrize("bad", ["£2,97m", "2,9,7", "２０３０", "Turnover*", "2023/24", "Q1 2024"])
+@pytest.mark.parametrize("f", FORMS)
+def test_bad_tokens_in_a_table_block(bad, f):
+    t = f"| Metric | 2023 | 2024 | | Turnover | £2.41m | {bad} |"
+    assert tp.parse_passage(t, 0, NOW) is None
+    t2 = f"| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m | {bad}"
+    assert tp.parse_passage(form(t2, f), 0, NOW) is None
+    assert blocks("Turnover rose to £2.97m [E-2].", form(t, f))
+
+
+def test_tokenizer_good_shapes():
+    assert tp.tokenize("20,24") is None
+    kinds = [t.kind for t in tp.tokenize("FY2024 FY 2023 2,415.5 £2.97m 12% 5,200 1999 5.")]
+    assert kinds[:1] == ["FY_YEAR"] and kinds.count("FY_YEAR") == 2
+    assert [t.kind for t in tp.tokenize("2024 £2024 2024% 2,024")] == ["YEAR", "WS", "FIG", "WS", "FIG", "WS", "FIG"]
+    assert tp.tokenize("a. b")[1].kind == "STOP"
+    assert tp.tokenize("x" * 5001, cap=10) is not None and tp.tokenize("|" * 11, cap=10) is None
+
+
+def test_figure_values():
+    v = tp.fig_value
+    assert v("£2.41m") == (2410000, "£") and v("5,200") == (5200, "n") and v("12%") == (12, "%") and v("£1.5bn") == (1500000000, "£") and v("80k") == (80000, "n")
+    assert v("£3%") is None
+
+
+# --- P3 and P4 unit rejects ----------------------------------------------------------------------------------------------------------------------
+P34_REJECT = [
+    ("corner-draft", "| Draft | 2023 | 2024 |\n| Turnover | 1 | 2 |"),
+    ("corner-modelled", "| Modelled | 2023 | 2024 |\n| Turnover | 1 | 2 |"),
+    ("header-forecast", "| Metric | 2023 | 2024 forecast |\n| Turnover | 1 | 2 |"),
+    ("header-text-cell", "| Metric | 2023 | Budget |\n| Turnover | 1 | 2 |"),
+    ("header-mix-fy-year", "| Metric | FY2023 | 2024 |\n| Turnover | 1 | 2 |"),
+    ("header-one-year", "| Metric | 2023 |\n| Turnover | 1 |"),
+    ("header-duplicate-year", "| Metric | 2023 | 2023 |\n| Turnover | 1 | 2 |"),
+    ("header-unordered", "| Metric | 2023 | 2025 | 2024 |\n| Turnover | 1 | 2 | 3 |"),
+    ("header-slash-year", "| Metric | 2022/23 | 2023/24 |\n| Turnover | 1 | 2 |"),
+    ("header-missing-corner-cell", "| 2023 | 2024 |\n| Turnover | 1 | 2 |"),
+    ("no-leading-pipe", "Metric | 2023 | 2024 |\nTurnover | 1 | 2 |"),
+    ("no-closing-pipe", "| Metric | 2023 | 2024\n| Turnover | 1 | 2"),
+    ("row-too-wide", "| Metric | 2023 | 2024 |\n| Turnover | 1 | 2 | 3 |"),
+    ("row-too-narrow", "| Metric | 2023 | 2024 |\n| Turnover | 1 |"),
+    ("row-text-cell", "| Metric | 2023 | 2024 |\n| Turnover | n/a | 2 |"),
+    ("row-empty-cell", "| Metric | 2023 | 2024 |\n| Turnover | | 2 |"),
+    ("row-year-as-value", "| Metric | 2023 | 2024 |\n| Staff | 2023 | 2024 |"),
+    ("second-header-row", "| Metric | 2023 | 2024 |\n| | Actual | Forecast |\n| Turnover | 1 | 2 |"),
+    ("second-text-header", "| Metric | 2023 | 2024 |\n| Ward | Jan | Feb |\n| Turnover | 1 | 2 |"),
+    ("label-digit", "| Metric | 2023 | 2024 |\n| Unit 1 | 1 | 2 |"),
+    ("label-bracket", "| Metric | 2023 | 2024 |\n| Turnover (modelled) | 1 | 2 |"),
+    ("label-dash", "| Metric | 2023 | 2024 |\n| Year-on-year | 1 | 2 |"),
+    ("label-empty", "| Metric | 2023 | 2024 |\n| | 1 | 2 |"),
+    ("label-six-words", "| Metric | 2023 | 2024 |\n| a b c d e f | 1 | 2 |"),
+    ("label-asterisk", "| Metric | 2023 | 2024 |\n| Turnover* | 1 | 2 |"),
+    ("negative", "| Metric | 2023 | 2024 |\n| Turnover | -1 | 2 |"),
+    ("cell-newline", "| Metric | 2023 | 2024 |\n| Turn\nover | 1 | 2 |"),
+    ("dashes-after-body", "| Metric | 2023 | 2024 |\n| Turnover | 1 | 2 |\n|---|---|---|"),
+    ("dashes-wrong-width", "| Metric | 2023 | 2024 |\n|---|---|\n| Turnover | 1 | 2 |"),
+    ("prose-line", "Turnover grew."),
+    ("table-then-prose", "| Metric | 2023 | 2024 |\n| Turnover | 1 | 2 |\nsome prose"),
+    ("tab-cr", "| Metric | 2023 | 2024 |\r\n| Turnover | 1 | 2 |"),
+]
+
+
+@pytest.mark.parametrize("name,text", P34_REJECT, ids=[p[0] for p in P34_REJECT])
+def test_p3_p4_reject(name, text):
+    assert tp.parse_passage(text, 0, NOW) is None
+
+
+def test_p3_p4_accepts():
+    for t in ["| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £2.97m |", "|  | 2023 | 2024 |\n| Turnover | 1 | 2 |",
+              "| KPI | 2024 | 2023 |\n| A b c d e | 1 | 2 |", "| Item | FY2022 | FY 2023 |\n| Staff | 1 | 2 |", "", "  \n "]:
+        assert tp.parse_passage(t, 0, NOW) is not None, t
+
+
+def test_hard_caps():
+    """More than 1,000 tokens gives None. (The 200-fact cap sits behind it: a 1,700-char passage cannot hold 201 facts in under 1,000 tokens.)"""
+    assert tp.tokenize("| " * 600) is None
+    def many(n):
+        return "| Metric | 2023 | 2024 |\n" + "\n".join(f"| {chr(97 + i // 26)}{chr(97 + i % 26)} | 1 | 2 |" for i in range(n))
+    assert len(tp.parse_passage(many(70), 0, NOW)) == 140
+    assert len(many(100)) < 1700 and tp.parse_passage(many(100), 0, NOW) is None
+
+
+# --- P5 pinned dates ----------------------------------------------------------------------------------------------------------------------------
+PART = "| | 2025 | 2026 |\n|---|---|---|\n| Missed bins | 120 | 80 |"
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_current_year_column_blocks_in_2026_and_exports_in_2030(f):
+    c = "Missed bins fell to 80 [E-2]."
+    assert blocks(c, form(PART, f), now=2026)
+    assert blocks(c, form(PART, f), now=2025)
+    assert not blocks(c, form(PART, f), now=2030)
+    assert not direct(c, {2: form(PART, f)}, form(PART, f), now=2026)
+    assert direct(c, {2: form(PART, f)}, form(PART, f), now=2030)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_claim_value_in_a_middle_column_blocks_when_a_later_unknown_column_exists(f):
+    t = "| | 2024 | 2025 | 2026 | | Staff | 70 | 82 | 90 |"
+    for now in (2026, 2030):
+        assert blocks("Staff rose to 82 [E-2].", form(t, f), now=now)   # 82 is 2025, not the latest period (M4); 2026 stays 'unknown' at 2026
+        assert not direct("Staff rose to 82 [E-2].", {2: form(t, f)}, form(t, f), now=now)
+    assert direct("Staff rose to 82 in 2025 [E-2].", {2: form(t, f)}, form(t, f), now=2030)
+    assert not direct("Staff rose to 82 in 2025 [E-2].", {2: form(t, f)}, form(t, f), now=2025)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_fy2025_blocks_at_2026_and_fy2024_is_actual(f):
+    t25 = "| | FY2024 | FY2025 | | Staff | 70 | 82 |"
+    t24 = "| | FY2023 | FY2024 | | Staff | 70 | 82 |"
+    assert blocks("Staff rose to 82 [E-2].", form(t25, f), now=2026)
+    assert not blocks("Staff rose to 82 [E-2].", form(t24, f), now=2026)
+    assert not blocks("Staff rose to 82 [E-2].", form(t25, f), now=2027)
+    assert tp.qualifier(2025, True, 2026) == "unknown" and tp.qualifier(2024, True, 2026) == "actual"
+    assert tp.qualifier(2025, False, 2026) == "actual" and tp.qualifier(2026, False, 2026) == "unknown" and tp.qualifier(2028, False, 2026) == "unknown"
+
+
+def test_future_calendar_column_is_unknown_and_never_binds():
+    t = "| Metric | 2023 | 2028 | | Turnover | £2.41m | £2.97m |"
+    facts = tp.parse_passage(t, 0, NOW)
+    assert [f.qualifier for f in facts] == ["actual", "unknown"]
+    assert not direct("Turnover rose to £2.97m [E-2].", {2: t}, t)
+
+
+# --- trend vocabulary and the single call site -----------------------------------------------------------------------------------------------------
+def test_vocabulary_matches_claimcheck():
+    assert tp.T_UP == cc._T_UP and tp.T_DOWN == cc._T_DOWN and tp.T_RATIO == cc._T_RATIO
+
+
+def test_backs_with_no_pool_changes_nothing():
+    assert tp.backs(C1, None, T1, "up", 0.0, "£2.97m", 17, 7, NOW) is False
+    assert tp.backs(C1, [], T1, "up", 0.0, "£2.97m", 17, 7, NOW) is False
+    assert cc._trend_unbacked(C1, T1, lambda: T1) is True   # no pool argument: as before T-346
+
+
+def test_raw_must_equal_its_fold_m0():
+    assert cc._t346_prep("Turnover rose") == "Turnover rose"
+    assert cc._t346_prep("*Turnover* rose") is None and cc._t346_prep("Turnover\u200b rose") is None
+    assert cc._t346_prep("Turnover rose to \u00a32.97 m") == "Turnover rose to \u00a32.97m"
+    # a folded claim or passage is refused by backs itself
+    d, k, nm, yft, wst = cc._trend_bound(C1.replace(" [E-2]", ""))[0]
+    assert tp.backs(cc.strip_marks(C1), [T1], T1, d, k, yft, nm, wst, NOW, None, cc._t346_prep)
+    assert not tp.backs("*" + cc.strip_marks(C1), [T1], T1, d, k, yft, nm + 1, wst + 1, NOW, None, cc._t346_prep)
+    starred = T1.replace("Turnover", "*Turnover*")
+    assert not tp.backs(cc.strip_marks(C1), [starred], starred, d, k, yft, nm, wst, NOW, None, cc._t346_prep)
+    zw = T1.replace("2023", "2\u200b023")
+    assert not tp.backs(cc.strip_marks(C1), [zw], zw, d, k, yft, nm, wst, NOW, None, cc._t346_prep)
+
+
+def test_m0_verb_token_must_start_at_the_callers_word():
+    c = "Reduced fares rose to 82 [E-2]."
+    raw = cc._norm_odd(cc.strip_marks(c))
+    entries = cc._trend_bound(raw)
+    assert len(entries) >= 1
+    t = "| | 2023 | 2024 | | Reduced fares | 70 | 82 |"
+    for d, k, nm, yft, wst in entries:
+        assert not tp.backs(cc.strip_marks(c), [t], t, d, k, yft, nm, wst, NOW, None, cc._t346_prep)
+    # a wrong offset for an honest claim is refused too
+    d, k, nm, yft, wst = cc._trend_bound(C1.replace(" [E-2]", ""))[0]
+    assert tp.backs(cc.strip_marks(C1), [T1], T1, d, k, yft, nm, wst, NOW, None, cc._t346_prep)
+    assert not tp.backs(cc.strip_marks(C1), [T1], T1, d, k, yft, nm + 1, wst, NOW, None, cc._t346_prep)
+    assert not tp.backs(cc.strip_marks(C1), [T1], T1, d, k, yft, nm, wst + 1, NOW, None, cc._t346_prep)
+    assert not tp.backs(cc.strip_marks(C1), [T1], T1, "down", k, yft, nm, wst, NOW, None, cc._t346_prep)
+
+
+def test_parses_are_cached_once_per_call(monkeypatch):
+    calls = []
+    real = tp.parse_passage
+    monkeypatch.setattr(tp, "parse_passage", lambda *a, **k: calls.append(a[1]) or real(*a, **k))
+    c = "Turnover rose to £2.97m in 2024 and staff rose to 82 [E-2]."
+    assert cc._trend_unbacked(c, T1, lambda: T1, [T1, "| Metric | 2023 | 2024 | | Staff | 70 | 82 |"]) in (True, False)
+    assert len(calls) == len(set(calls))
+
+
+# --- linear time: 5,000-character adversarial inputs through apply_rules ---------------------------------------------------------------------------
+def timed(claim, quote):
+    t0 = time.perf_counter()
+    blocks(claim, quote)
+    return time.perf_counter() - t0
+
+
+def adversarial(n):
+    return {
+        "open-comparative": ("Turnover £2.97m (2023:" + " " * n)[:n],
+        "pipes": "|" * n,
+        "pipe-space": ("| " * n)[:n],
+        "open-paren-year": ("(2023: " * n)[:n],
+        "long-word": "a" * n,
+        "pair-repeat": ("£2.41m in 2023 and " * n)[:n],
+        "header-repeat": ("| Metric | 2023 | 2024 |\n" * n)[:n],
+        "digits": ("1,234," * n)[:n],
+        "table-wide": ("| Metric |" + " 2023 |" * n)[:n],
+    }
+
+
+@pytest.mark.parametrize("name", list(adversarial(10)))
+@pytest.mark.parametrize("n", [1600, 5000])
+def test_adversarial_inputs_are_fast(name, n):
+    q = adversarial(n)[name]
+    assert timed(C1, q) < 0.5, (name, n)
+
+
+@pytest.mark.parametrize("name", list(adversarial(10)))
+def test_adversarial_inputs_scale_linearly(name):
+    small = max(timed(C1, adversarial(1000)[name]) for _ in range(3))
+    big = max(timed(C1, adversarial(5000)[name]) for _ in range(3))
+    assert big < 0.5 and big <= 12 * small + 0.05, (name, small, big)
+
+
+def test_claim_padded_with_5000_spaces_is_fast():
+    c = "Turnover rose to £2.97m in 2024" + " " * 5000 + " [E-2]."
+    assert timed(c, T1) < 0.5
+    assert timed("Turnover rose to £2.97m in 2024" + " " * 5000 + " [E-2].", T1_ML) < 0.5
+    assert not tp.backs(cc.strip_marks(c), [T1], T1, "up", 0.0, "£2.97m", 17, 7, NOW, None, cc._t346_prep)
+
+
+def test_five_thousand_char_claim_of_commas_and_words_is_fast():
+    c = ("Turnover rose to £2.97m in 2024, " + "x " * 3000)[:5000] + " [E-2]."
+    assert timed(c, T1) < 0.5
+    assert timed(("rose to " * 700) + " [E-2].", T1) < 0.5
