@@ -140,11 +140,23 @@ def test_apply_rules_30kb_adversarial_span_is_fast(unit):
 
 
 def test_apply_rules_time_grows_linearly():
-    """Quadratic growth would make 4x the text take ~16x as long; the bound leaves room for a noisy machine."""
+    """Quadratic growth would make 4x the text take ~16x as long; the bound leaves room for a noisy machine.
+
+    T-356: it failed once under `-n 8` load (big 0.292 s vs 9 x 0.030 s). Small and big runs now interleave, so a load burst hits
+    both sizes alike, each takes its best of 4, and the bound is 12x (still well under the 16x of quadratic growth); a ratio
+    over the bound is re-measured once before failing, so only growth that repeats fails."""
+    def ratio(unit: str) -> tuple[float, float]:
+        small, big = [], []
+        for _ in range(4):
+            small.append(_apply(unit, 8_000)[0])
+            big.append(_apply(unit, 32_000)[0])
+        return min(small), min(big)
+
     for unit in ("2025 ", "2025 / "):
-        small = min(_apply(unit, 8_000)[0] for _ in range(2))
-        big = min(_apply(unit, 32_000)[0] for _ in range(2))
-        assert big <= 9 * max(small, 0.02), (unit, small, big)
+        small, big = ratio(unit)
+        if big > 12 * max(small, 0.02):
+            small, big = ratio(unit)
+        assert big <= 12 * max(small, 0.02), (unit, small, big)
 
 
 @pytest.mark.parametrize("unit", ["2025 ", "2025 / ", "12 vans, ", "up 5 ", "a: 3 "])

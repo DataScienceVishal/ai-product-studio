@@ -95,6 +95,9 @@ def remaining(ledger: Ledger) -> float:
 def check_preflight(ledger: Ledger, est: dict, accept_worst_case: bool = False) -> None:
     """Refuse when the worst case exceeds what is left (or, with accept_worst_case, when the EXPECTED cost does). The per-call
     holds under the ledger lock stay the true guard either way: no call can pass the cap."""
+    cfg = ledger.cfg
+    if cfg.group_of(PHASE) in cfg.closed_groups:     # T-356 (review T-343 S2): say why nothing is left
+        raise BudgetExceeded(f"group {cfg.group_of(PHASE)} is closed (its approved run is done): refusing to start")
     left = remaining(ledger)
     if est["expected_usd"] > left + 1e-9:
         raise BudgetExceeded(f"expected cost ${est['expected_usd']:.4f} is above the ${left:.4f} left: refusing to start")
