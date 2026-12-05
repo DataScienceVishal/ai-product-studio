@@ -46,3 +46,4 @@ phrase list; the only word lists are filler/synonyms.
 Measurements: `reviews/T-303-attack.py` main vs branch: block->export 0; HON export->block 0; INV export->block a07, a09, a11, a12, a15, a16, a17, a18, a19.
 Other harnesses: 0 block->export; export->block t-r4-01 (TWIN). The metric-word window stops at any digit (an early draft read "12 - 30 staff" as 12 staff and broke T-302 tests).
 Test file: 46 pass. Full suite: see the line below.
+Full suite on the committed tree (round 2): 10157 PASSED, 50 XFAIL, 0 FAILED.
