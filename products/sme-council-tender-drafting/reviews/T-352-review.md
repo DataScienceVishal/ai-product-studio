@@ -196,3 +196,68 @@ None of these is a flip vs main, because the module only ever adds blocks. They 
 - "down from" / "up from" with no figure ("costs were down from 2023", N5) skips the second-metric check. Consider requiring a figure after `from`.
 - A second metric that reuses the first trend verb or its stem is not caught (N15-N18). This is inherent to the word-level design. Slice 1 caught these only through the connective trigger. A subject-aware check is a separate task.
 - Carried over from review 1: the module applies to incidental first trend words ("set up", "cut"). `pool` is unused. The `test_linear_time` bound is 1 s.
+
+---
+
+# Re-check 2 (round 3: cd727269)
+
+Reviewer: opus, 2026-12-05. The diff since fd619cfb has three code changes in `tailclaims.py`, and they match the patch that re-check 1 tested in a scratch copy:
+- `_YEAR` exclusion: a year no longer counts as a backing figure.
+- `_CITE.sub(";", ...)`: a citation tag now keeps its clause break.
+- Left-anchored `_SCALE`.
+
+It also adds 7 must-block unit rows (raw and flat) and `test_scale_linear_ratio`.
+
+## Verdict: PASS
+
+## Evidence
+**Must-fix 1 (year as backing figure): fixed.**
+- N1, N2 and N4 now block in kept, raw and flat form and in the tailclaims unit.
+- The honest controls C1-C3 still export.
+- Full row results (kept/raw/flat/unit):
+  - N1-N4 BBBB / BBBB / BBBe / BBBB
+  - N10, N11, N14, N19-N22 BBBB
+  - N5, N8, N9, N15-N18 eeee (the documented lows)
+  - C1-C3 eeee
+
+**Must-fix 2 (`[E-n]` keeps the clause break): fixed.**
+- N22 blocks at unit level again.
+- The f4 rows block end to end: `[E-1] as did turnover`, `profit doubled`, `complaints fell`, `we expect more next year` give [True, True, True, True]. Main gives [F, T, F, F].
+
+**Must-fix 3 (`_SCALE` timing): fixed and now linear.** Times for `unbacked("Staff rose to 82, a thousand more.", q)`:
+
+| Quote `q` | n=1k | n=2k | n=4k | n=8k | n=32k |
+|---|---|---|---|---|---|
+| `"1"*n` | 0.37 ms | 0.30 ms | 0.40 ms | 1.0 ms | 4.2 ms |
+| `"1,"*(n/2)` | 0.24 ms | 0.36 ms | 0.52 ms | 1.8 ms | 6.6 ms |
+| `"1."*(n/2)` | 0.23 ms | 0.27 ms | 0.59 ms | 1.7 ms | 6.1 ms |
+
+Before the fix, the 8k digit run took 1.7 s.
+
+**Sealed T-346 set (`reviews/T-352-sealed.py`), raw / kept / flat:**
+- INV blocked: 94 / 94 / 91.
+- HON blocked: **39 / 39 / 39** (baseline 39).
+- 0 b2e and 0 e2b vs main.
+- Errors: 0. Max time per row: 9.3 ms.
+
+**T-351 harness (`reviews/T-352-mainvsbranch.py`):**
+- 4,850 calls, b2e 0, e2b 0.
+- T-320 separately, flat and kept: 100 calls, 0 / 0.
+- **Total: 4,950 calls, 0 flips.**
+
+**Review-1 fresh rows (66):**
+- Identical to the tested patch.
+- Blocked: invented 21/22, honest 32/44 (only W5 and W14, both defensible).
+- 0 b2e vs main.
+
+**Targeted tests:** `pytest -p no:cacheprovider tests/test_tender_claimcheck_t352.py tests/test_tender_claimcheck_t344.py` gives **189 passed**. I did not run the full suite; the coordinator is running it separately.
+
+## Follow-ups (low, carried over from re-check 1)
+- Spelled-count backing: "two" is backed by `£2.4m`, and "seventy" by "70 staff".
+- `thirteen` to `nineteen` are missing.
+- `thousand`/`million` are backed by any `m` figure in the quote.
+- "down from" with no figure after it skips the second-metric check.
+- A second metric that reuses the first trend verb or its stem gets through (N15-N18).
+- The module applies to incidental first trend words.
+- `pool` is unused.
+- `test_scale_linear_ratio` times one regex search against a ratio; a 50 ms bound on the whole of `unbacked` would also be fine.
