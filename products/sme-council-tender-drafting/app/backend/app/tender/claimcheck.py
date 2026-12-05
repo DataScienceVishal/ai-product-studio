@@ -1000,6 +1000,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return False   # T-299 M1: a figure of another FY row, claimed for this FY
     if _year_row_conflict(span, quote):
         return False   # T-317c: the same for bare years ("2025" row vs "2026" row) and "2024 to 2025"
+    if _prior_cmp_conflict(span, quote):
+        return False   # T-333: a year-on-year comparison ("up from X the year before") that the quote's rows do not back
     if _ONE_TO_ONE.search(span) and any(not _ONE_TO_ONE.fullmatch(r) for r in _ratios(" ".join(pool) + " " + evidence)):
         return False   # "1:1 supervision" against "1:4 ratio": the phrase must not hide an altered ratio
     cache: list[str] = []
@@ -2839,9 +2841,9 @@ def _ytoy(s: str) -> str:
     return _YTOY.sub(lambda m: f"{m.group(1)}/{m.group(2)[-2:]}" if int(m.group(2)) == int(m.group(1)) + 1 else m.group(0), s)
 
 
-def _year_keys(text: str) -> set[str]:
+def _year_keys(text: str, loose: bool = False) -> set[str]:
     """Distinct years of `text` as keys: a financial year as "2025/26", a bare year as "2025" (strict `_years` reading)."""
-    return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))))}
+    return {f"{m.group(1)}/{m.group(2)[-2:]}" if m.group(2) else m.group(1) for m in _years(_fy_canon(_ytoy(_fy_end_canon(text))), loose)}
 
 
 def _year_row_conflict(span: str, quote: str) -> bool:
@@ -2876,6 +2878,197 @@ def _year_row_conflict(span: str, quote: str) -> bool:
                 and sc <= units[n][2]]
         if held and all(k and not (k & sk) for k in held):
             return True
+    return False
+
+
+# T-333 (tightening only; closes the T-317d prior-year leaks that already export on main). A claim that compares a figure with an earlier
+# one ("up from X the year before", "down from X in 2025", "rose from X to Y") is backed only when the quote shows X in the row immediately
+# before the row of the current figure Y, in the same column, and the direction word agrees with the two values and is not negated. Never
+# adds an export path: it only returns True (= block) and is called after the existing year rules. No new allowance of any kind.
+_WS_ODD = re.compile(r"[       ]")
+_SCALE_GAP = re.compile(r"(?i)(\d)\s+(m|k|bn|million|billion)\b")
+_UP = frozenset("up rose risen rising rise increase increased increasing grew grown growth higher more gain gained".split())
+_DOWN = frozenset("down fell fallen falling fall decrease decreased decreasing dropped drop declined decline reduced reduction lower less".split())
+_PRIOR_CUE = re.compile(r"(?i)^\W{0,3}(?:(?:in|from|during)\s+)?(?:the\s+|a\s+)?(?:year\s+before|previous\s+year|prior\s+year|preceding\s+year|last\s+year|year\s+earlier|earlier\s+year)")
+_FAR_CUE = re.compile(r"(?i)^\W{0,3}(?:(?:in|from)\s+)?(?:(?:the\s+)?(?:year|years)\s+before\s+last|(?:two|three|four|five|\d+)\s+years?\b|(?:the\s+)?year\s+before\s+that)")
+_CMP = re.compile(r"(?i)\b([a-z]+)\b(?P<mid>[^.;!?\d£]{0,25}?)\b(?P<conn>from|on|than|against|versus|compared\s+(?:with|to))\s+(?=£?\d)")
+_REL_YEAR = re.compile(r"(?i)\byears?\s+(?:before|prior\s+to|preceding|earlier\s+than|after)\s+(?:fy\s?)?(?:19|20)\d\d")
+_YEAR_AFTER = re.compile(r"(?i)^\W{0,3}(?:in|during|for|of)?\s*(?:fy\s?)?(?:19|20)\d\d")
+_CMP_NEG = re.compile(r"(?i)\b(?:not|never|no|nor|hardly|barely|n't|without|isn't|wasn't|didn't|doesn't)\b")
+_SCALE_V = {"": 1, "k": 1e3, "m": 1e6, "million": 1e6, "bn": 1e9, "billion": 1e9}
+_VAL = re.compile(r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(million|billion|bn|m|k)?")
+
+
+def _norm_odd(t: str) -> str:
+    return _SCALE_GAP.sub(r"\1\2", _WS_ODD.sub(" ", t))
+
+
+def _val(ft: str) -> float | None:
+    m = _VAL.search(ft)
+    if not m:
+        return None
+    try:
+        return float(m.group(1).replace(",", "")) * _SCALE_V[(m.group(2) or "").lower()]
+    except (ValueError, KeyError):
+        return None
+
+
+def _row_cell_texts(u: str) -> list[str]:
+    """Cells of a flattened row with EMPTY cells kept, so a blank cell cannot shift a column (a 2025 grant column against 2026 turnover)."""
+    return [c.strip() for c in u.strip().strip("|").split("|")]
+
+
+def _prior_year_start(keys: set[str]) -> int | None:
+    ys = {int(k[:4]) for k in keys}
+    return next(iter(ys)) if len(ys) == 1 else None
+
+
+def _prior_cmp_conflict(span: str, quote: str) -> bool:
+    """True (block) when the claim's year-on-year comparison is not backed row-by-row. See the T-333 note above. Linear: one scan of the
+    claim for comparison cues (each cue looks at the clause only), one split of the quote, figures capped at `_COVER_FIG_CAP`."""
+    sp = _norm_odd(strip_marks(span))
+    cues: list[tuple[re.Match, str | None, bool]] = []   # (the X figure match, direction 'up'/'down'/None, X is a "from" figure)
+    for m in _CMP.finditer(sp):
+        w = m.group(1).lower()
+        d = "up" if w in _UP else "down" if w in _DOWN else None
+        # the word before "from" is the direction word, or the cue is a plain "from X <prior-year phrase>"
+        nm = _NUM.match(sp, m.end())
+        if nm:
+            cues.append((nm, d if (d or w in ("from", "on", "than")) else None, m.group("conn").lower() == "from"))
+        if len(cues) > _COVER_FIG_CAP:
+            break
+    for nm in _NUM.finditer(sp):   # a prior-year phrase straight after a figure is a comparison cue even without "from"
+        if len(cues) > _COVER_FIG_CAP:
+            break
+        if _PRIOR_CUE.match(sp[_scale_at(nm, sp).end() if _scale_at(nm, sp) else nm.end():]) and all(c[0].start() != nm.start() for c in cues):
+            cues.append((nm, None, True))
+    if not cues:
+        return False
+    if _REL_YEAR.search(sp):
+        return True   # "the year before 2026 was £3.82m, up from £3.41m": the year label is shifted, so the figure pair is unreadable
+    cues = cues[:_COVER_FIG_CAP]
+    qcells = _quote_cells(quote)   # once; every cue looks its figures up in it
+    seen: set[str] = set()
+    for nm, d, frm in cues:
+        ft = _fig_text(sp, nm)
+        end = nm.start() + len(ft)
+        tail = sp[end:end + 40]
+        if _FAR_CUE.match(tail):
+            return True   # "two years before", "the year before last": not the adjacent row
+        if ft in seen and _PRIOR_CUE.match(tail):
+            return True   # the same prior figure claimed twice: the second one is not tied to a row
+        if _PRIOR_CUE.match(tail):
+            seen.add(ft)
+        # the direction word: nearest word before the "from"; negation within the three words before it
+        lead = sp[max(0, nm.start() - 45):nm.start()]
+        words = re.findall(r"[A-Za-z']+", lead)
+        dw = [w.lower() for w in words if w.lower() in _UP or w.lower() in _DOWN]
+        d = d or ("up" if dw and dw[-1] in _UP else "down" if dw and dw[-1] in _DOWN else None)
+        if d and _CMP_NEG.search(" ".join(words[-4:])):
+            return True
+        # the current figure Y: the nearest figure before X outside any year token, else the one after "to"
+        pre = _strip_years(sp[:nm.start()])
+        ys = [m for m in _NUM.finditer(pre)]
+        cm = None
+        cft = None
+        if ys:
+            cft = _fig_text(pre, ys[-1])
+        else:
+            after = _strip_years(sp[end:])
+            am = re.match(r"\s*(?:(?:in|during|for)\s+)?(?:fy\s?)?to\s+(?=£?\d)", after)   # "from X in 2025 to Y": the dating phrase may sit before "to"
+            if am:
+                n2 = _NUM.match(after, am.end())
+                if n2:
+                    cft = _fig_text(after, n2)
+        if cft is None:
+            continue
+        xv, cv = _val(ft), _val(cft)
+        if d and xv is not None and cv is not None and ((d == "up" and not xv < cv) or (d == "down" and not xv > cv)):
+            return True   # direction word disagrees with the two values (or the values are equal)
+        dated = bool(_PRIOR_CUE.match(tail) or (frm and _YEAR_AFTER.match(tail)))
+        xm = _YEAR_AFTER.match(tail) if frm else None
+        xk = _year_keys(xm.group(0), loose=True) if xm else set()
+        xyear = _prior_year_start(xk) if xk else None   # the year the claim itself gives X ("up from £3.41m in 2025")
+        ck = {k for k in _year_keys(sp, loose=True) if k not in xk}
+        cyear = _prior_year_start(ck) if ck else None   # the claim's own (current) year, when it names exactly one
+        if dated and not _adjacent_rows(ft, cft, qcells, True, xyear, cyear, len(xk) > 1):   # only a claim that dates X ("the year before", "in 2025") needs the row; "from 4.1% to 1.2%" and "lower than X" get the direction check only
+            return True
+    return False
+
+
+_CELL_CAP = 2000   # T-333: a quote with more cells than this is not read (the comparison then blocks: fail closed)
+
+
+def _quote_cells(quote: str) -> tuple[list[tuple[int | None, int, int, set, set]], dict[str, list[int]]] | None:
+    """The quote's digit-bearing cells once: (year start or None / -1 for several years, column, unit number, fact tokens), indexed by digits."""
+    parts = _YR_UNIT.split(_norm_odd(_fy_end_canon(quote)))
+    cells: list[tuple[int | None, int, int, set, set]] = []
+    index: dict[str, list[int]] = {}
+    units: dict[int, str] = {}
+    strict: set[int] = set()
+    for i in range(0, len(parts), 2):
+        u = ("| " if i and parts[i - 1].lstrip().startswith("|") else "") + parts[i].lstrip()
+        if not any(c.isdigit() for c in u):
+            continue
+        keys = _year_keys(u, loose=True)   # T-333 review: the quote side is read loosely ("In 2025 turnover ..."), as `_years` itself advises
+        yr = (-1 if len(keys) > 1 else _prior_year_start(keys)) if keys else None
+        units[i] = u
+        if keys and _year_keys(u) == keys:
+            strict.add(i)   # every year of the unit passes the strict reading (a real year, not "Ref 2019" or "Founded 2024")
+        row = _row_cell_texts(u) if "|" in u else [u]
+        for col, c in enumerate(row):
+            cs = _strip_years(c)
+            if not any(ch.isdigit() for ch in cs):
+                continue
+            qn, qc = fact_tokens(cs)
+            if not (qn or qc):
+                continue
+            cells.append((yr, col if len(row) > 1 else 0, len(row) if len(row) > 1 else 1, qn, qc, i))   # type: ignore[arg-type]
+            for d in {t[1] for t in qn}:
+                index.setdefault(d, []).append(len(cells) - 1)
+            if len(cells) > _CELL_CAP:
+                return None
+    return cells, index, units, strict   # type: ignore[return-value]
+
+
+def _holders(ft: str, cells, index) -> list:
+    sn, sc = fact_tokens(ft)
+    cand = index.get(min(t[1] for t in sn), []) if sn else range(len(cells))
+    return [cells[n] for n in cand
+            if all(any(d == qd and (not p or p == qp) and (not pc or pc == qpc) for qp, qd, qpc in cells[n][3]) for p, d, pc in sn)
+            and sc <= cells[n][4]]
+
+
+def _unit_year_dates(u: str, ft: str) -> bool:
+    """True when a year in the unit comes straight after the figure `ft` ("up from £3.41m in 2021"): the year dates that figure."""
+    return any(_YEAR_AFTER.match(u[m.end():m.end() + 24]) for m in re.finditer(re.escape(ft), u))
+
+
+def _adjacent_rows(xft: str, cft: str, qc, dated: bool = False, xyear: int | None = None, cyear: int | None = None, xmulti: bool = False) -> bool:
+    """X and Y sit in the quote as: one sentence of at most one year holding both (the quote states the pair itself), or X in the row of year
+    k-1 and Y in the row of year k, in the same column. A table row holding both (a band cell in the current row), a unit of several years,
+    or rows without a year give no support."""
+    if qc is None:
+        return False
+    cells, index, units, strict = qc
+    xs, ys = _holders(xft, cells, index), _holders(cft, cells, index)
+    for xy, xc, xw, _, _, xu in xs[:200]:
+        for yy, yc, yw, _, _, yu in ys[:200]:
+            if xu == yu:
+                if xy != -1 and xw == 1 and yw == 1 and not (dated and xy is None):   # T-333 review: a dated X needs the unit's own year (loose reading)
+                    # T-333 round 2: a one-year unit whose only year dates X is the earlier figure's year: it must be the year the claim gives X,
+                    # or one before the claim's own year; a claim with no year cannot be checked against it
+                    if dated and xy is not None and _unit_year_dates(units.get(xu, ""), xft) and not (
+                            xy == xyear if xyear is not None else (cyear is not None and xy == cyear - 1)):
+                        continue
+                    return True
+            elif xy is not None and yy is not None and xy >= 0 and yy >= 0 and yy - xy == 1 and xc == yc:
+                # T-333 round 3: the rows' years must be the years the claim gives X and itself; a range or list of years for X gives no support
+                if dated and xyear is None and cyear is None and not (xu in strict and yu in strict):
+                    continue   # T-333 round 4: an undated claim ("the year before") needs strict years on both rows, not "Ref 2019" / "Since 2025" labels
+                if dated and (xmulti or (xyear is not None and xy != xyear) or (cyear is not None and yy != cyear)):
+                    continue
+                return True
     return False
 
 
