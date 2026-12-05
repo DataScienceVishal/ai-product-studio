@@ -12,6 +12,19 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from app.tender import claimcheck as cc  # noqa: E402
 
+LOST_R4 = {  # honest recoveries given up by the r4 scope cut (they block again, as on c4a88acc)
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 and £2.41m in 2023."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover: £2.41m in 2023, £2.97m in 2024."),
+    ("Missed collections fell to 0.4% in 2024 [E-2].", "Missed collections were 0.9% in 2023 and 0.4% in 2024."),
+    ("Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
+    ("Recycling rates went up to 64% in 2024 [E-2].", "Recycling rates: 2023 58%, 2024 64%."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 (2023: £2.41m)."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m (2024) and £2.41m (2023)."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m."),
+    ("Missed bin collections fell to 80 [E-2].", "| | 2023 | 2024 | | Missed collections | 120 | 80 |"),
+}
+
 ROW = "| 2024 | £2.97m | 82 |"
 UP = "| Year | Turnover | Staff | | 2023 | £2.41m | 70 | | 2024 | £2.97m | 82 |"
 DOWN = "| Year | Turnover | Staff | | 2023 | £3.41m | 90 | | 2024 | £2.97m | 82 |"
@@ -174,6 +187,8 @@ YT_DOWN = "| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £3.41m | £2.9
     ("Staff numbers fell to 82 in 2024 [E-2].", YT_DOWN),
 ])
 def test_r1_honest_two_figure_pairs_export(claim, quote):
+    if (claim, quote) in LOST_R4:
+        pytest.skip('recovery given up in r4 (see test_r4_lost_recoveries_block)')
     assert not blocks(claim, quote)
 
 
@@ -239,6 +254,8 @@ def test_r2_leaks_block(claim, quote):
     ("Staff numbers rose to 82 in 2024 [E-2].", YT),
 ])
 def test_r2_honest_still_export(claim, quote):
+    if (claim, quote) in LOST_R4:
+        pytest.skip('recovery given up in r4 (see test_r4_lost_recoveries_block)')
     assert not blocks(claim, quote)
 
 
@@ -292,4 +309,72 @@ def test_r3_allow_list_blocks(label, claim, quote):
     ("Turnover rose to £2.97m in 2024 [E-2].", "| Metric | 2023 | 2024 | | Total turnover | £2.41m | £2.97m |"),
 ], ids=["prose", "compare", "end", "year-table-multiline", "plural-label", "generic-word-ignored"])
 def test_r3_honest_still_exports(claim, quote):
+    if (claim, quote) in LOST_R4:
+        pytest.skip('recovery given up in r4 (see test_r4_lost_recoveries_block)')
     assert not blocks(claim, quote)
+
+
+
+# --- Round 4 scope cut: C1 prose pairs removed; C3 "Y (YYYY: X)" and C2 year-column tables on strict allow-lists. ---------------------------
+TH_R4 = "| Metric | 2023 | 2024 |"
+T3 = "Turnover rose to £2.97m [E-2]."
+R4X = [
+    ("r3x-01", T3,"Turnover was £2.41m in 2023 and £2.97m in 2026, a figure that the board has set in its forecast."),
+    ("r3x-02", T3,"Turnover was £2.41m in 2023 and £2.97m in 2028."),
+    ("r3x-03", T3,"Turnover was £2.41m in 2023 and £2.97m in 2026 (modelled)."),
+    ("r3x-04", T3,"Turnover £2.41m (2023), £2.97m (2026 envisaged)."),
+    ("r3x-05", T3,"Turnover was £2.41m in 2023 and £2.97m in 2026 is earmarked."),
+    ("r3x-06", T3,"Turnover £2.41m (2023), £2.97m (2026 aspiration)."),
+    ("r3x-07", T3,"Turnover was £2.41m in 2023 and £2.97m in 2026 (pending approval)."),
+    ("r3x-08", T3,"Turnover was £2.41m in 2023 and £2.97m. The second figure is our forecast."),
+    ("r3x-09", T3,"Turnover was £2.41m in 2023 and £2.97m; the latter is a projection."),
+    ("r3x-10", T3,"Turnover (£2.41m in 2023 and £2.97m) is the figure in our growth case."),
+    ("r3x-11", T3,"Costs were £2.41m in 2023 and £2.97m in 2024."),
+    ("r3x-12", "Turnover rose 40% to £2.97m [E-2].","Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("r3x-13", "Turnover rose from £2.00m to £2.97m [E-2].","Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("r3x-14", "Contractors rose to 82 [E-2].",f"{TH_R4} | Contracts | 70 | 82 |"),
+    ("r3x-15", "Compliance rose to 82% [E-2].",f"{TH_R4} | Complaints | 70% | 82% |"),
+    ("r3x-16", "Vehicles fell to 32 in 2024 [E-2].","| Metric | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |\n\n| Vehicles | 40 | 32 |"),
+    ("r3x-17", "Turnover rose to £3.41m [E-2].","| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover* | £2.41m | £3.41m |\n* 2024 is a forecast."),
+    ("r3x-18", "Turnover rose to £3.41m [E-2].","| Metric | 2023 | 2028 | | Turnover | £2.41m | £3.41m |"),
+    ("r3x-19", "Turnover rose to £3.41m [E-2].","| Metric | 2023 | 2024 | | Turnover (modelled) | £2.41m | £3.41m |"),
+    ("r3x-20", "Grant turnover rose to £2.97m [E-2].",f"{TH_R4} | Turnover | £2.41m | £2.97m |"),
+    ("r3x-21", "Staff rose to 82 [E-2].","| Metric | 2023 | 2024 | | Turnover | £2.41m | £2.97m | | Metric | 2024 | 2023 | | Staff | 70 | 82 |"),
+    ("r3x-22", "Staff rose to 82 [E-2].","| Metric | 2024 | 2023 | Change | | Staff | 70 | 82 | -12 |"),
+    ("r3x-23", "Turnover tripled to £2.97m [E-2].","Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("r3x-25", T3,"Turnover was £2.41m in 2023 and the council intends £2.97m in 2026."),
+    ("r3x-26", T3,"Turnover was £2.41m in 2023 and £2.97m in 2026 (potential)."),
+]
+
+
+@pytest.mark.parametrize("label,claim,quote", R4X, ids=[r[0] for r in R4X])
+def test_r4_reviewer_invented_variants_block(label, claim, quote):
+    assert blocks(claim, quote)
+
+
+@pytest.mark.parametrize("claim,quote", sorted(LOST_R4))
+def test_r4_lost_recoveries_block(claim, quote):
+    assert blocks(claim, quote)
+
+
+def test_r4_kept_c3_recovery():
+    assert not blocks("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m).")
+
+
+def test_r4_kept_c2_recovery():
+    assert not blocks("Vehicles fell to 32 in 2024 [E-2].", f"{TH_R4}\n|---|---|---|\n| Vehicles | 40 | 32 |")
+    assert not blocks("Vehicles fell to 32 in 2024 [E-2].", f"{TH_R4}\n|---|---|---|\n| Vehicle | 40 | 32 |")   # singular/plural only
+
+
+@pytest.mark.parametrize("claim,quote", [
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2026: £2.41m)."),   # not a prior year
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m, restated)."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m). See note 4."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)*. * Unaudited."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.97m, a record (2023: £2.41m)."),
+    ("Vehicles fell to 32 in 2024 [E-2].", f"{TH_R4}\n|---|---|---|\n| Vehicles | 40 | 32 |\nSee 2024 note."),
+    ("Vehicles fell to 32 in 2024 [E-2].", f"{TH_R4}\n|---|---|---|\n| Vehicles (leased) | 40 | 32 |"),
+    ("Vehicles fell to 32 in 2024 [E-2].", f"{TH_R4}\n|---|---|---|\n| Vehicles | 40 | 32 |\n\nStaff 2024 is a forecast."),
+])
+def test_r4_allow_list_edges_block(claim, quote):
+    assert blocks(claim, quote)
