@@ -176,3 +176,120 @@ The other 8 fresh rows still block. These include a wrong "tripled", a stale hea
 5. Re-run this script against c4a88acc. The bar is 0 INV rows going from block to export. HON rows may block after the scope cut, and that is expected.
 
 **Verdict: CHANGES.**
+
+## Re-check 4 (code 6672766a/7fec2121, head b5f9b5e2): CHANGES
+
+**What I re-ran, and what I got.**
+- Full suite on the exact branch tree: `bash scripts/test-env.sh`, then `/usr/bin/python3 -m pytest -q -n 4 -o addopts=""`. Result: **10038 passed, 0 failed, 14 skipped, 50 xfailed** (474 s). Matches the builder's numbers.
+- T-293e harness (`reviews/T-293e-attack.py`, 187 rows): the output on main and on the branch is byte-identical, so **0 diffs**.
+- Attack script before my additions (107 rows): **0 INV rows go from block to export** against c4a88acc. On HON rows, p10, t01, t13, t14 and r2-18 export.
+- Dead code: none. C1 is really gone. `_t_pair_backs` is the older c4a88acc path, not C1.
+
+**Fresh variants.** I added 38 new rows to `T-304-r1-attack.py` (r4-01..38; 37 INV, 1 EDGE), so it now has 145 rows. All of them target the two recoveries that remain.
+- Against **main**: 0 INV rows go from block to export. That result is trivial, because main has no trend rule and exports all 37.
+- Against **c4a88acc** (the trend rule without recoveries, which is the bar every earlier re-check used): **26 of the 37 INV rows block on c4a88acc and export on the branch.** The bar is not met.
+
+**C3 "Y (YYYY: X)" flips (16).**
+- **The sentence allow-list lets future wording and dates through.**
+  - `_T_FUNC` contains "to", "be", "has" and "for", and the check strips every year, not only the pair year. Every one of these exports for "Turnover rose to £2.97m":
+    - r4-01 "Turnover is to be £2.97m (2023: £2.41m)."
+    - r4-02 "has to be"
+    - r4-03 "Turnover for 2030 is £2.97m (2023: ...)"
+    - r4-05 "... by 2030."
+    - r4-15 "Turnover from 2028 is ..."
+    - r4-14 the same with a fullwidth "２０３０"
+  - r4-04 "Turnover in 2022 was £2.97m (2023: £2.41m)." exports as a rise, but Y is dated *before* X, so turnover fell.
+- **Text before and after the sentence is checked only against the closed deny-lists `_T_NONACT` and `_T_MARK`.** The allow-list covers only the sentence itself.
+  - Text after the sentence:
+    - r4-06 "The £2.97m is a modelled figure."
+    - r4-07 "These figures are aspirational."
+    - r4-08 "(a) ... (a) Pro forma, if the merger completes."
+  - A heading line before the sentence is never read:
+    - r4-09 "2027 plan\n"
+    - r4-10 "Sales budget for next year:\n"
+    - r4-17 "> **Forecast**\n"
+- **The claim side is too loose.**
+  - The claim only has to *contain* the quote's words:
+    - r4-12 "Turnover per site rose to £2.97m" is backed by "Turnover £2.97m (2023: ...)".
+  - `_T_GENERIC` drops "average", so:
+    - r4-11 "Average turnover rose to £2.97m" is backed by a total.
+  - The claim year is not compared with the pair:
+    - r4-13 "Turnover rose to £2.97m in 2023" is backed by "£2.97m (2023: £2.41m)". In that quote, 2023 is X's year.
+
+**C2 year-column table flips (10).**
+- **A heading or caption above the table is never read.**
+  - r4-20 "Budget 2024\n| ... |"
+  - r4-38 "**Projected figures**\n\n| ... |"
+- **The corner header cell is only deny-listed.**
+  - r4-21 "| Modelled | 2023 | 2024 |"
+  - r4-22 "| Draft | 2023 | 2024 |"
+- **The trailer is only the next non-blank line among the two after the table.**
+  - r4-23: a qualifier on the 2nd line after the table ("Source: board pack.\nThe 2024 column is a forecast.").
+  - r4-24: three newlines and then "Note: 2024 is a forecast." `lines[j:j+2]` are both empty, so the trailer is "".
+- **A trailer with no year, qualifier or marker word passes.**
+  - r4-25 "Second column is first half only." is read as "Missed bins fell to 80".
+  - r4-35 "Pro forma figures for the enlarged group."
+- **The generic-word drop lets the label match.**
+  - r4-26 "Average turnover" equals the label "Turnover".
+- **The claim year is not compared with the column.**
+  - r4-28 "Staff rose to 82 in 2023", where 82 is the 2024 column.
+
+**These still block correctly:**
+- r4-16 swapped figures
+- r4-18 "in our model"
+- r4-19, r4-29 later claim year
+- r4-27 C2 "per site"
+- r4-31 homoglyph "2O24" header
+- r4-32 "Actual | Modelled" second header
+- r4-33 fullwidth "Forecast" corner
+- r4-34 descending years with the wrong direction
+- r4-36 wrong "tripled"
+- r4-37 duplicated label
+
+r4-30 (EDGE, a current-year column that may be a part year) exports on the branch.
+
+**Critical: catastrophic backtracking in `_T_PAIR`.**
+- **Location:** `claimcheck.py`, the `_T_PAIR` definition (in the T-304 block, next to `_T_FUNC`).
+- **The pattern:** `\s*:\s*([^()]*?)\s*\)`. Three adjacent quantifiers can all match whitespace, so on a whitespace run with no closing `)` the regex runs in roughly cubic time.
+- **Measured through the public `apply_rules` path,** with the quote "Turnover £2.97m (2023:" followed by N spaces (or NBSP, or " \n") and no ")":
+
+  | Spaces (N) | Branch | main and c4a88acc |
+  |---|---|---|
+  | 500 | 0.4 s | – |
+  | 1000 | 2.7 s | – |
+  | 2000 | **19 s** | **0.01 s** |
+
+  The regex alone takes 1.4 s at N=1000.
+- **Why it matters:** PDF and Word text extraction often produces long whitespace runs, and evidence passages come from uploaded documents. One draft check can therefore hang a worker.
+- **Existing test:** `test_long_input_is_linear` does not cover this shape.
+- **Fix:** bound the group and anchor it on non-space characters, for example `\(\s*((?:19|20)\d\d)\s*:\s*([^()\s][^()]{0,40}?)\s*\)` (or strip the group after a bounded `[^()]{0,60}`). Add a linear-time test with 5000 spaces.
+
+**Root cause.** This is the fourth round in which fresh variants of the remaining shapes break through: 11/16, then 18/26, now 26/37. The allow-list covers the sentence or the table rows. Everything around them (headings, captions, corner cells, trailers, the claim's own extra words and its year) is still deny-listed or not read at all.
+
+**To pass (recommended): finish the scope cut.**
+1. Remove the C3 and C2 recoveries as well, and ship c4a88acc's trend rule plus `_year_cell_conflict`. That is strictly tighter than main, has 0 INV flips by construction, and removes the `_T_PAIR` backtracking.
+2. Keep the LOST_R4 tests and add the honest recoveries (p10, t01, t13, t14, r2-18) as expected blocks, with a follow-up task to design trend backing properly. That design would be a structured parse of the passage, not regexes. The fail-closed cost is that honest trend claims show as "needs a source", which a writer can fix by citing the figures without a trend verb.
+
+**If you keep C2/C3 instead,** all of the following are needed.
+- For C3:
+  - the passage must have no year other than the pair year;
+  - Y must be undated or dated after X but not later than the current year;
+  - every word in the whole passage, not only the sentence, must pass the allow-list, and that includes any heading line before it;
+  - drop "to", "be", "for", "by" and "from" from `_T_FUNC`;
+  - the claim's content words must *equal* the sentence's content words, and "average", "per" and "rate" must not be treated as generic;
+  - a claim year, if present, must equal Y's year (Y has no year, so block);
+  - fix the regex.
+- For C2:
+  - every non-table line of the passage must pass an allow-list, or the table must be the whole passage;
+  - the corner cell must be empty or one of Metric, Measure, Item, Year or £m;
+  - the claim year, if present, must equal the Y column's year;
+  - "average" must not be generic.
+- Then fresh variants again.
+
+**Low follow-ups (not blockers):**
+- `_t_dated_pair_ok` now handles only "(YYYY: X)", so rename it `_t_comparative_ok`.
+- The `claim: str = ""` defaults on both helpers are unused; with them, a missing claim silently means no recovery.
+
+**Verdict: CHANGES.**
+- Top issue: 26 fresh invented variants block on c4a88acc and export on the branch.
+- Second issue: `_T_PAIR` catastrophic backtracking, 19 s on a 2000-space quote.

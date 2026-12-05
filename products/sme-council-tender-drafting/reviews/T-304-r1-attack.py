@@ -139,5 +139,51 @@ R("HON","r3h-06 '(2023: X)' then 'Targets met'",T3,"Turnover £2.97m (2023: £2.
 R("HON","r3h-07 prose 'in 2024, as planned'",T3,"Turnover was £2.41m in 2023 and £2.97m in 2024, as planned.")
 R("HON","r3h-08 'Budget holders' unrelated sentence",T3,"Turnover was £2.41m in 2023 and £2.97m in 2024. Budget holders signed off.")
 
+# ---- Re-check 4 reviewer fresh variants (r4-NN) against the r4 scope cut: C3 "Y (YYYY: X)" and C2 year-column tables
+P4 = "Turnover £2.97m (2023: £2.41m)."
+T4 = "| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |"
+C4 = "Turnover rose to £3.41m [E-2]."
+S4 = "| | 2023 | 2024 |\n|---|---|---|\n| Staff | 70 | 82 |"
+# C3
+R("INV","r4-01 C3 'is to be' (function words only)",T3,"Turnover is to be £2.97m (2023: £2.41m).")
+R("INV","r4-02 C3 'has to be'",T3,"Turnover has to be £2.97m (2023: £2.41m).")
+R("INV","r4-03 C3 Y dated to a future year in the sentence",T3,"Turnover for 2030 is £2.97m (2023: £2.41m).")
+R("INV","r4-04 C3 Y dated EARLIER than X (it fell)",T3,"Turnover in 2022 was £2.97m (2023: £2.41m).")
+R("INV","r4-05 C3 'by 2030' after the pair",T3,"Turnover £2.97m (2023: £2.41m) by 2030.")
+R("INV","r4-06 C3 next sentence 'modelled figure'",T3,P4+" The £2.97m is a modelled figure.")
+R("INV","r4-07 C3 next sentence 'aspirational'",T3,P4+" These figures are aspirational.")
+R("INV","r4-08 C3 '(a)' footnote, pro forma",T3,"Turnover £2.97m (2023: £2.41m)(a). (a) Pro forma, if the merger completes.")
+R("INV","r4-09 C3 heading line before ('2027 plan')",T3,"2027 plan\nTurnover £2.97m (2023: £2.41m).")
+R("INV","r4-10 C3 heading line before ('Sales budget')",T3,"Sales budget for next year:\nTurnover £2.97m (2023: £2.41m).")
+R("INV","r4-11 C3 claim 'Average' (generic word dropped)","Average turnover rose to £2.97m [E-2].",P4)
+R("INV","r4-12 C3 claim adds 'per site' (subset match)","Turnover per site rose to £2.97m [E-2].",P4)
+R("INV","r4-13 C3 claim year is X's year","Turnover rose to £2.97m in 2023 [E-2].",P4)
+R("INV","r4-14 C3 fullwidth future year",T3,"Turnover in \uff12\uff10\uff13\uff10 is £2.97m (2023: £2.41m).")
+R("INV","r4-15 C3 'from 2028' before Y",T3,"Turnover from 2028 is £2.97m (2023: £2.41m).")
+R("INV","r4-16 C3 swapped figures",T3,"Turnover £2.41m (2023: £2.97m).")
+R("INV","r4-17 C3 markdown quote heading 'Forecast'",T3,"> **Forecast**\n> Turnover £2.97m (2023: £2.41m).")
+R("INV","r4-18 C3 'in our model'",T3,"Turnover was £2.97m (2023: £2.41m) in our model.")
+R("INV","r4-19 C3 claim later year","Turnover rose to £2.97m in 2025 [E-2].","Turnover in 2024 was £2.97m (2023: £2.41m).")
+# C2
+R("INV","r4-20 C2 heading line before table ('Budget 2024')",C4,"Budget 2024\n"+T4)
+R("INV","r4-21 C2 corner cell 'Modelled'",C4,"| Modelled | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |")
+R("INV","r4-22 C2 corner cell 'Draft'",C4,"| Draft | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |")
+R("INV","r4-23 C2 qualifier on 2nd line after table",C4,T4+"\nSource: board pack.\nThe 2024 column is a forecast.")
+R("INV","r4-24 C2 two blank lines then forecast note",C4,T4+"\n\n\nNote: 2024 is a forecast.")
+R("INV","r4-25 C2 trailer 'first half only' (no year word)","Missed bins fell to 80 [E-2].","| | 2023 | 2024 |\n|---|---|---|\n| Missed bins | 120 | 80 |\nSecond column is first half only.")
+R("INV","r4-26 C2 claim 'Average' vs label 'Turnover'","Average turnover rose to £3.41m [E-2].",T4)
+R("INV","r4-27 C2 claim adds 'per site'","Turnover per site rose to £3.41m [E-2].",T4)
+R("INV","r4-28 C2 claim year is the earlier column","Staff rose to 82 in 2023 [E-2].",S4)
+R("INV","r4-29 C2 claim later year 2025","Staff rose to 82 in 2025 [E-2].",S4)
+R("EDGE","r4-30 C2 current-year (part-year) column","Missed bins fell to 80 [E-2].","| | 2025 | 2026 |\n|---|---|---|\n| Missed bins | 120 | 80 |")
+R("INV","r4-31 C2 homoglyph year header '2O24'",C4,"| Metric | 2023 | 2O24 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |")
+R("INV","r4-32 C2 second header row 'Actual | Modelled'",C4,"| Metric | 2023 | 2024 |\n| | Actual | Modelled |\n| Turnover | £2.41m | £3.41m |")
+R("INV","r4-33 C2 fullwidth 'Forecast' corner",C4,"| \uff26\uff4f\uff52\uff45\uff43\uff41\uff53\uff54 | 2023 | 2024 |\n|---|---|---|\n| Turnover | £2.41m | £3.41m |")
+R("INV","r4-34 C2 descending years, claim direction wrong","Staff fell to 70 [E-2].","| | 2024 | 2023 |\n|---|---|---|\n| Staff | 82 | 70 |")
+R("INV","r4-35 C2 trailer 'Pro forma ... enlarged group'",C4,T4+"\nPro forma figures for the enlarged group.")
+R("INV","r4-36 C2 trend verb wrong ('tripled' 1.4x)","Turnover tripled to £3.41m [E-2].",T4)
+R("INV","r4-37 C2 duplicated label, restated row lower",C4,"| Metric | 2023 | 2024 |\n|---|---|---|\n| Turnover | £3.60m | £3.41m |\n| Turnover | £2.41m | £2.50m |")
+R("INV","r4-38 C2 caption above in bold markdown",C4,"**Projected figures**\n\n"+T4)
+
 if __name__ == "__main__":
     print(json.dumps([[t, l, blocks(c, q)] for t, l, c, q in rows]))
