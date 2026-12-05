@@ -38,5 +38,5 @@ Files: `app/backend/app/tender/trendclaims.py`, one call site in `claimcheck._fi
 - Fix 5: call site runs `trendclaims.unbacked` on the span and on `_fold_text(span)`; either True blocks. Block-only.
 - Fix 7: F1-F22 (F7 as three Unicode forms) as blocking tests, raw and flat; honest twins H1-H10 must export (multi-row twins flat are skipped: a flattened multi-row table is unread and blocks, fail closed).
 - S1: "year on year" as the only series word over exactly two consecutive named years, both points shown and moving the claimed way, now exports (tests added; wrong way, unnamed years, or an extra series word still block).
-Results: t350 file 154 passed, 4 skipped; t350 + t346 + t304: 777 passed, 27 skipped, 0 failed. Harness (`reviews/T-351-compare.py`, 2,475 calls): block->export 0, export->block 0. Full suite: see NEXT-T-350.md.
+Results: t350 file 154 passed, 4 skipped; t350 + t346 + t304: 777 passed, 27 skipped, 0 failed. Harness (`reviews/T-351-compare.py`, 2,475 calls): block->export 0, export->block 0. Full suite: NOT completed (see NEXT-T-350.md).
 Known: S2 (polarity list) not done. Flat multi-row honest tables still block (as before).
