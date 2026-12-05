@@ -12,6 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from app.tender import claimcheck as cc  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _pin_year(monkeypatch):
+    monkeypatch.setattr(cc, "_now_year", lambda: 2026)
+
+
 def blocks(claim, quote):
     it = cc.ClaimItem(span=claim, kind="factual", cited_ids=[2], verdict="supported", evidence_quote=quote, reason=None)
     return bool(cc.blocking(cc.apply_rules(claim, [it], {2: quote}, set())))
@@ -67,3 +72,46 @@ def test_pair_route_needs_same_metric_label():
     assert not cc._t_pair_backs("up", 0.0, "£2.97m", q, ["profit"])
     q2 = cc._quote_cells("Costs 2023: £2.41m; Turnover 2024: £2.97m.")
     assert not cc._t_pair_backs("up", 0.0, "£2.97m", q2, ["turnover"])
+
+
+# round 2: reviewer's fresh invented variants (all must block)
+R2_BLOCK = [
+    ("Repairs completed rose to 820 in 2024 [E-2].", "Repairs reported were 610 in 2023. Repairs completed were 820 in 2024."),
+    ("Response time fell to 3.1 days in 2024 [E-2].", "Resolution time was 4.2 days in 2023. Response time was 3.1 days in 2024."),
+    ("Waste tonnage fell to 3,100 in 2024 [E-2].", "Recycled tonnage was 4,000 in 2023. Waste tonnage was 3,100 in 2024."),
+    ("Collections rose to 5,400 in 2024 [E-2].", "Missed collections - 4,000 (2023). Collections - 5,400 (2024)."),
+    ("Recycling rose to 60% [E-2].", "Recycling should reach 60% in 2027 from 45% in 2023."),
+    ("Sites rose to 14 [E-2].", "Sites: 9 in 2023, rising to 14 by 2027 under our growth strategy."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and could reach £2.97m in 2027."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover target: £2.41m (2023). Turnover: £2.97m (2024)."),
+]
+
+
+@pytest.mark.parametrize("claim,quote", R2_BLOCK)
+def test_r2_variants_block(claim, quote):
+    assert blocks(claim, quote)
+
+
+# round 2: honest council rows whose metric label holds a future-sounding noun, and a past "by <year>"
+R2_HON = [
+    ("Planning applications decided rose to 1,200 in 2024 [E-2].", "Planning applications decided rose from 950 in 2023 to 1,200 in 2024."),
+    ("Planning applications decided rose to 1,200 in 2024 [E-2].", "Planning applications decided 2023: 950; 2024: 1,200."),
+    ("Scheduled collections rose to 5,400 in 2024 [E-2].", "Scheduled collections 2023: 4,000; 2024: 5,400."),
+    ("Project pipeline value rose to £3.1m in 2024 [E-2].", "Project pipeline value 2023: £2.2m; 2024: £3.1m."),
+    ("Targets met rose to 18 in 2024 [E-2].", "Targets met 2023: 12; 2024: 18."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover: £2.41m in 2023; £2.97m by 2024."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover 2023: £2.41m; 2024: £2.97m (by 2024 year end)."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover of £2.41m in 2023 rose to £2.97m by 2024."),
+]
+
+
+@pytest.mark.parametrize("claim,quote", R2_HON)
+def test_r2_honest_rows_export(claim, quote):
+    assert not blocks(claim, quote)
+
+
+def test_by_year_follows_clock(monkeypatch):
+    claim, quote = "Turnover rose to £2.97m [E-2].", "Turnover: £2.41m in 2023; £2.97m by 2024."
+    assert not blocks(claim, quote)
+    monkeypatch.setattr(cc, "_now_year", lambda: 2024)
+    assert blocks(claim, quote)
