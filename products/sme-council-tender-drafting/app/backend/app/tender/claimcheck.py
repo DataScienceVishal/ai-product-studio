@@ -2958,12 +2958,39 @@ def _prior_year_start(keys: set[str]) -> int | None:
     return next(iter(ys)) if len(ys) == 1 else None
 
 
+# T-344: look-alike letters (Cyrillic/Greek) folded to Latin, for the cue scan only
+_HOMOGLYPH = str.maketrans({
+    "а": "a", "в": "b", "с": "c", "е": "e", "н": "h", "к": "k", "м": "m", "о": "o", "р": "p", "т": "t", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s",
+    "ԁ": "d", "ɡ": "g", "ӏ": "l", "ո": "n", "ԛ": "q", "ԝ": "w",
+    "А": "A", "В": "B", "С": "C", "Е": "E", "Н": "H", "К": "K", "М": "M", "О": "O", "Р": "P", "Т": "T", "У": "Y", "Х": "X", "І": "I", "Ј": "J", "Ѕ": "S",
+    "α": "a", "ο": "o", "ρ": "p", "ν": "v", "υ": "u", "ι": "i", "κ": "k", "τ": "t", "χ": "x", "γ": "y",
+    "Α": "A", "Β": "B", "Ε": "E", "Η": "H", "Ι": "I", "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P", "Τ": "T", "Υ": "Y", "Χ": "X", "Ζ": "Z",
+})
+_EMPHASIS = re.compile(r"[*_`~]+")
+
+
+def _fold_text(t: str) -> str:
+    """T-344: the text as the cue scan should read it: NFKC, no format characters (zero-width and the like, category Cf), look-alike letters as Latin,
+    no markdown emphasis. Used only to find MORE blocks; never to export what the raw reading blocks."""
+    t = unicodedata.normalize("NFKC", t)
+    t = "".join(c for c in t if unicodedata.category(c) != "Cf")
+    return _EMPHASIS.sub("", t.translate(_HOMOGLYPH))
+
+
 def _prior_cmp_conflict(span: str, quote: str) -> bool:
     """T-338: the T-333 rule read as on main, plus (only when a two-digit FY such as "FY24" is present) once more with it read as a year. The
-    second reading can only add a block, so nothing that blocks on main can export."""
-    if _prior_cmp_conflict1(span, quote, False):
-        return True
-    return (_norm_odd(span, True) != _norm_odd(span) or _norm_odd(quote, True) != _norm_odd(quote)) and _prior_cmp_conflict1(span, quote, True)
+    second reading can only add a block, so nothing that blocks on main can export. T-344: and once more on the folded text (`_fold_text`), with
+    and without the FY reading, when folding changes the claim or the quote; every extra reading is an OR, so again only blocks are added."""
+    texts = [(span, quote)]
+    fs, fq = _fold_text(span), _fold_text(quote)
+    if fs != span or fq != quote:
+        texts.append((fs, fq))
+    for sp, q in texts:
+        if _prior_cmp_conflict1(sp, q, False):
+            return True
+        if (_norm_odd(sp, True) != _norm_odd(sp) or _norm_odd(q, True) != _norm_odd(q)) and _prior_cmp_conflict1(sp, q, True):
+            return True
+    return False
 
 
 def _prior_cmp_conflict1(span: str, quote: str, fy2: bool) -> bool:
@@ -3026,6 +3053,16 @@ def _prior_cmp_conflict1(span: str, quote: str, fy2: bool) -> bool:
                 if n2:
                     cft = _fig_text(after, n2)
         if cft is None:
+            # T-344: no figure straight after "to" ("(FY2024) to", "fiscal 2024 to", "to reach £X"): the first figure after a "to" of the same clause
+            # serves the DIRECTION check only (same unit as X); the year-row check below needs a clean Y and is still skipped
+            if d:
+                am2 = _TO_FIG.search(_strip_years(sp[end:])[:160])
+                if am2:
+                    f2 = am2.group("f")
+                    xv2, cv2 = _val(ft), _val(f2)
+                    if (("£" in ft) == ("£" in f2) and ("%" in ft) == ("%" in f2) and xv2 is not None and cv2 is not None
+                            and ((d == "up" and not xv2 < cv2) or (d == "down" and not xv2 > cv2))):
+                        return True
             continue
         xv, cv = _val(ft), _val(cft)
         if d and xv is not None and cv is not None and ((d == "up" and not xv < cv) or (d == "down" and not xv > cv)):
@@ -3041,6 +3078,7 @@ def _prior_cmp_conflict1(span: str, quote: str, fy2: bool) -> bool:
     return False
 
 
+_TO_FIG = re.compile(r"(?i)^[^;!?]*?\bto\s+(?:(?:reach|around|about|approximately|approx\.?|nearly|almost|over|some|just|a\s+(?:total|record)\s+of)\s+)*(?P<f>£?\d[\d,]*(?:\.\d+)?%?\s?(?:million|billion|bn|m|k)?)")   # T-344
 _CELL_CAP = 2000   # T-333: a quote with more cells than this is not read (the comparison then blocks: fail closed)
 
 
