@@ -18,13 +18,14 @@ Branch `p/sme-council-tender-drafting/T-350` (from origin/main). I did not open,
 Honest over-blocks vs main: 0 in the probes (the one honest probe that blocks, dh02 "fell to 70 from 82", is blocked by main's figure rules too). Probe classes: 13 + 8 multiplier, 12 + 7 series/collective, 7 + 6 direction.
 
 ## Harness (`reviews/T-351-compare.py` scripts, kept form, main worktree vs branch)
-2,425 apply_rules calls (the 2,475 in T-351 includes its own --fresh rows): **block->export 0**, export->block 7. The 7 are claims with "each week" / "every year since" / "double the owned fleet" and no shown series or ratio, i.e. the new rules working as designed; the reviewer should judge whether they are honest.
+2,475 apply_rules calls (final code): **block->export 0**, export->block 2 (T-293d r6: "Eastvale runs 30 hired vehicles, double the owned fleet", a noun comparison with no ratio shown; listed for the reviewer). An earlier build also blocked "each week" / "every year since" cases; fixed by making a series word apply only with a trend word, and by reading one-line and transposed tables.
 
 ## Tests
-`app/backend/tests/test_tender_claimcheck_t350.py` (88 tests: all probes through the production path plus unit cases). Full suite: see the line at the bottom.
+`app/backend/tests/test_tender_claimcheck_t350.py` (88 tests: all probes through the production path plus unit cases). Full suite (`python -m pytest -n 8 -rA`, Postgres 16 local) on the final code: **10769 passed, 0 failed, 0 error, 50 xfailed** (baseline 10681 + 88 new). One earlier run caught 9 failures (flat/transposed tables unreadable, "every month" with no trend word); fixed before the final run. Tables are read in line-keeping form, one-line form with exactly one body row (as trendparse), and the transposed `Year | Name` form.
 
 ## Risk for the reviewer
 - "double the owned fleet" style noun comparisons now block (word list is broad on purpose).
 - "improved" collective/series accepts any uniform direction.
 - Series claims need a table row or dated prose with 3+ consecutive years; quarterly/monthly series in tables are not read (headers must be years) and block.
+- Honest over-block: "double the owned fleet" (above).
 - Postgres test DBs are per-run unique names, so the parallel T-354 builder cannot clash with this run; no clash seen.
