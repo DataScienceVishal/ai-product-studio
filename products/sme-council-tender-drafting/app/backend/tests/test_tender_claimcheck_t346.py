@@ -163,6 +163,32 @@ def test_reviewer_invented_rows_block(rid, claim, quote, f):
     assert blocks(claim, form(quote, f)), (rid, f)
 
 
+TAIL_T = "| Metric | 2023 | 2024 | | Staff | 70 | 82 |"
+TAIL_ROWS = [   # reviewer round 2: word-only tails after the trend clause (block on main, exported on the first slice A head)
+    "Staff rose to 82 in 2024, up from ninety the year before [E-2].",
+    "Staff rose to 82 in 2024, a tenfold increase [E-2].",
+    "Staff rose to 82 in 2024, a rise of a quarter [E-2].",
+    "Staff rose to 82 in 2024, almost three times the previous level [E-2].",
+    "Staff rose to 82 in 2024, and will double next year [E-2].",
+    "Staff rose to 82 in 2024, as did turnover [E-2].",
+    "Staff rose to 82 in 2024, a third consecutive annual rise [E-2].",
+    "Staff rose to 82 in 2024 [E-2]; turnover fell sharply.",
+    "Staff rose to 82 in 2024, despite falling in every quarter [E-2].",
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("claim", TAIL_ROWS)
+def test_word_only_tail_after_trend_clause_blocks(claim, f):
+    assert blocks(claim, form(TAIL_T, f)), (claim, f)
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("claim", ["Staff rose to 82 in 2024.", "In 2024, staff rose to 82.", "Staff rose to 82 in 2024 [E-2].", "In 2024, staff rose to 82 [E-2]."])
+def test_final_full_stop_only_still_exports(claim, f):
+    assert not blocks(claim if "[E-" in claim else claim[:-1] + " [E-2].", form(TAIL_T, f)), (claim, f)
+
+
 def test_r3x_16_flat_blocks():
     """The raw r3x-16 fails because a blank line ends the table; flattened, a second headerless 'table' looks like a second body row (P4 policy)."""
     raw = "| Metric | 2023 | 2024 | \n| Turnover | £2.41m | £2.97m |\n\n| Staff | 70 | 82 |"

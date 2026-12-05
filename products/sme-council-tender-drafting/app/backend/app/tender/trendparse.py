@@ -354,6 +354,9 @@ def _parse_claim(raw: str, d: str, k: float, yft: str, nm: int, wst: int) -> _Cl
         q += 2
     if q != len(c):
         return None
+    rest = t[e:]   # nothing may follow the trend clause except one final full stop (word-only tails carry invented figures or magnitudes)
+    if rest and not (len(rest) == 1 and rest[0].kind == "STOP"):
+        return None
     if prefix_year is not None:
         if year is not None and year != prefix_year:
             return None
