@@ -13,3 +13,11 @@ Studio Lead decision: preserving newlines in `live_passages` is a separate follo
 
 ## Status 2026-12-05 13:00Z (builder): slice A BUILT on this branch
 See `T-346-build.md`. Public attack scripts: 0 INV/EDGE block->export raw and flat (6 HON recovered). Full suite 10494 passed, 0 failed. Remaining: reviewer code review, sealed `eval/probes/T-346/` run raw and flattened vs main, merge on PASS. Slices B (P6, P8, P9) and C (P7) not started.
+
+## Round 2 (from run 11a0, 13:15Z): reviewer CHANGES on slice A (reviews/T-346-review.md)
+Sealed set: 0 flips either form (but 0 blind HON recovered, so recall evidence is only the curated rows). One required fix:
+1. `trendparse._parse_claim` (~355-364): words after the trend clause are never checked. After the clause allow only one final STOP:
+   `rest = t[e:]; if rest and not (len(rest) == 1 and rest[0].kind == "STOP"): return None`.
+   Add the reviewer's 9 fresh tail rows (review item list: "up from ninety the year before", "a tenfold increase", "a rise of a quarter", "almost three times the previous level", "will double next year", "as did turnover", "; turnover fell sharply", +2) as blocking tests, raw and flat. Keep "Staff rose to 82 in 2024." and "In 2024, staff rose to 82." exporting.
+2. Then: t346 + t304 files, FULL suite on the exact head, reviewer re-check 1 (sealed set again raw+flat), rebase on main, full suite on the merged tree, merge.
+Also fix T-346-build.md: 7 rows left LOST_R4, not 6.
