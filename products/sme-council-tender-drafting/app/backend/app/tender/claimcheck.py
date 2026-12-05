@@ -3950,7 +3950,8 @@ PURPOSE_PHRASE_RULE = True   # T-326 rule 3b extension; set False to restore the
 # ---- T-339: added content. A model-`supported` claim that adds a coordinated word, a narrowed-away qualifier or an absolute that the
 # cited quote's own row or sentence does not carry. Additive and fail-safe: it can only turn `supported` into `unsupported` (the signer attests).
 ADDED_CONTENT_RULE = True   # T-339; set False to restore the pre-T-339 verdicts
-_AC_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]{1,40}|,")
+_AC_WORD = re.compile(r"[A-Za-z][A-Za-z'\u2019-]{1,40}|\d[\d.,%]{0,20}|,")
+_AC_OBJ_NEXT = frozenset("the a an our their its with to out in on at for from by of this these those your his her them it us".split())
 _AC_CONJ = frozenset(("and", "or"))
 _AC_GENERIC = frozenset((
     "we our staff team company ensure ensures ensured provide provides provided providing support supports supported use uses used using make makes "
@@ -4065,11 +4066,14 @@ def added_content_missing(span: str, scope: str, evidence: str = "") -> list[str
             j -= 1
             if j >= 0 and toks[j] != ",":
                 break
-        if not lefts or not usable(right):
+        if not lefts or right >= len(toks) or not usable(right):
             continue
         # `X and Y` coordinates single words only when neither side is the head of a longer phrase we cannot see: require the
         # token after the right word not to be a hyphen/apostrophe continuation (already one token) -- nothing more to check
         cj = [k for k in lefts] + [right]
+        nxt = low[right + 1] if right + 1 < len(low) else ""
+        if nxt in _AC_OBJ_NEXT or nxt[:1].isdigit():
+            continue   # the right word takes an object ("vehicles and employs 30 staff", "allows and begins with"): a verb, so a clause join
         kinds = {("ed" if _AC_ED.search(low[k]) else "n" if _AC_NOUNISH.search(low[k]) and not low[k].endswith(("ss", "us", "is")) else "x") for k in cj}
         if len(kinds) != 1 or "x" in kinds:
             continue   # mixed or verb-like conjuncts ("staffing and carry out", "recorded and acknowledged"): a clause join, not a list of one kind
