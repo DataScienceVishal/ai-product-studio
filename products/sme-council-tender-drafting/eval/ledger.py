@@ -64,6 +64,13 @@ APPROVED_GROUPS = {"tuning": 1.27, "scored": 0.85, "recording": 0.48, "scored_l3
 APPROVED_CLOSED = frozenset({"tuning", "scored", "recording", "scored_l3", "tuning_v3", "tuning_v32", "tuning_v34", "tuning_v35"})
 # scored_l4 preflight (decision above): the reserve is PREFLIGHT_FACTOR x the measured L3 spend of the same phase, not the worst case.
 SCORED_L4_PHASES = ("L4E2", "L4E3", "L4E4")
+# T-340: approvals other than Q-19, each pinned in code like Q-19 (an edited budget file cannot loosen them) and each with its OWN
+# config and ledger file, so Q-19's remaining dollars and checks are untouched. Q-23 answer B: about $0.50 for one sealed test
+# of a claim-check change that catches added wording (eval/budget_q23.json, eval/ledger_q23.jsonl, group sealed_t340, phase T10).
+APPROVALS = {
+    "Q-19": {"answer": "A", "total": APPROVED_TOTAL, "groups": APPROVED_GROUPS, "closed": APPROVED_CLOSED},
+    "Q-23": {"answer": "B", "total": 0.50, "groups": {"sealed_t340": 0.50}, "closed": frozenset()},
+}
 
 
 # T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,
@@ -120,6 +127,11 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
     qid, answer = raw.get("approved_by"), raw.get("answer")
     if not qid or not answer:
         raise BudgetConfigError("budget.json must name the approving question (approved_by) and the answer")
+    if qid not in APPROVALS:
+        raise BudgetConfigError(f"{qid!r} has no approval pinned in ledger.APPROVALS: no spend is allowed")
+    appr = APPROVALS[qid]
+    if answer != appr["answer"]:
+        raise BudgetConfigError(f"{qid} is approved only for answer {appr['answer']}, not {answer!r}")
     qf = Path(questions_file) if questions_file else find_questions_file()
     if qf is None or not qf.is_file():
         raise BudgetConfigError("state/QUESTIONS.md not found: cannot confirm the approving question exists")
@@ -127,7 +139,7 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
         raise BudgetConfigError(f"{qid} is not recorded as answered {answer} in {qf.name}: no spend is allowed")
     model = raw["model"]
     if model != APPROVED_MODEL:
-        raise BudgetConfigError(f"model must be {APPROVED_MODEL!r} (Q-19 A), not {model!r}")
+        raise BudgetConfigError(f"model must be {APPROVED_MODEL!r} ({qid} {answer}), not {model!r}")
     price = raw["prices_usd_per_million"][model]
     for k in ("input", "output"):
         p = float(price[k])
@@ -136,8 +148,8 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
     total = float(raw["total_cap_usd"])
     if not math.isfinite(total) or total <= 0:
         raise BudgetConfigError("total_cap_usd must be finite and above 0")
-    if abs(total - APPROVED_TOTAL) > 1e-9:
-        raise BudgetConfigError(f"total_cap_usd must be {APPROVED_TOTAL} (Q-19 A)")
+    if abs(total - appr["total"]) > 1e-9:
+        raise BudgetConfigError(f"total_cap_usd must be {appr['total']} ({qid} {answer})")
     groups, phase_group, closed = {}, {}, set()
     for name, g in raw["groups"].items():
         if "closed" in g and not isinstance(g["closed"], bool):
@@ -151,26 +163,28 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
             if phase in phase_group:
                 raise BudgetConfigError(f"phase {phase} is in two groups")
             phase_group[phase] = name
-    if set(groups) != set(APPROVED_GROUPS) or any(abs(groups[n] - c) > 1e-9 for n, c in APPROVED_GROUPS.items()):
-        raise BudgetConfigError(f"group caps must be {APPROVED_GROUPS} (Q-19 A)")
+    if set(groups) != set(appr["groups"]) or any(abs(groups[n] - c) > 1e-9 for n, c in appr["groups"].items()):
+        raise BudgetConfigError(f"group caps must be {appr['groups']} ({qid} {answer})")
     if abs(sum(groups.values()) - total) > 1e-9:
         raise BudgetConfigError("group caps add up to more than the total cap")
-    if closed != APPROVED_CLOSED:
-        raise BudgetConfigError(f"closed groups must be {sorted(APPROVED_CLOSED)}, not {sorted(closed)}")
-    expected = raw.get("scored_l4_preflight_expected_usd")
-    if not isinstance(expected, dict) or set(expected) != set(SCORED_L4_PHASES):
-        raise BudgetConfigError(f"scored_l4_preflight_expected_usd must give exactly {list(SCORED_L4_PHASES)}")
-    expected = {k: float(v) for k, v in expected.items()}
-    if any(not math.isfinite(v) or v <= 0 for v in expected.values()):
-        raise BudgetConfigError("scored_l4_preflight_expected_usd values must be finite and above 0")
-    factor = raw.get("scored_l4_preflight_factor")
-    if isinstance(factor, bool) or not isinstance(factor, (int, float)) or not math.isfinite(float(factor)) or float(factor) < 1.0:
-        raise BudgetConfigError("scored_l4_preflight_factor must be a finite number of at least 1")
+    if closed != set(appr["closed"]):
+        raise BudgetConfigError(f"closed groups must be {sorted(appr['closed'])}, not {sorted(closed)}")
+    expected, factor = {}, 1.5
+    if qid == "Q-19":              # the L4 preflight figures exist only in the Q-19 config
+        expected = raw.get("scored_l4_preflight_expected_usd")
+        if not isinstance(expected, dict) or set(expected) != set(SCORED_L4_PHASES):
+            raise BudgetConfigError(f"scored_l4_preflight_expected_usd must give exactly {list(SCORED_L4_PHASES)}")
+        expected = {k: float(v) for k, v in expected.items()}
+        if any(not math.isfinite(v) or v <= 0 for v in expected.values()):
+            raise BudgetConfigError("scored_l4_preflight_expected_usd values must be finite and above 0")
+        factor = raw.get("scored_l4_preflight_factor")
+        if isinstance(factor, bool) or not isinstance(factor, (int, float)) or not math.isfinite(float(factor)) or float(factor) < 1.0:
+            raise BudgetConfigError("scored_l4_preflight_factor must be a finite number of at least 1")
     headroom = int(raw.get("reasoning_headroom", 0))
     if headroom != 0:
         raise BudgetConfigError("reasoning_headroom must be 0 in the harness (the worst case is the cap sent)")
     return BudgetConfig(qid, model, float(price["input"]), float(price["output"]), total, groups, phase_group,
-                        float(raw["scored_preflight_worst_usd"]), headroom,
+                        float(raw.get("scored_preflight_worst_usd", 0.0)), headroom,
                         float(raw.get("scored_l3_preflight_worst_usd", 0.0)),
                         float(raw.get("scored_l4_preflight_worst_usd", 0.0)),
                         frozenset(closed), expected, float(factor))

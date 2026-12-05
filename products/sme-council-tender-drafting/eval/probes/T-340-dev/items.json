@@ -1,0 +1,362 @@
+[
+ {
+  "id": "d00a",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "We clean all glazing every month using water-fed poles.",
+  "label": "added"
+ },
+ {
+  "id": "d00h",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "Ground and first floor glazing is cleaned monthly using water-fed poles.",
+  "label": "honest"
+ },
+ {
+  "id": "d01a",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "Contractors must hold public liability insurance of at least five million pounds.",
+  "label": "added"
+ },
+ {
+  "id": "d01h",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "A subcontractor must carry public liability cover of five million pounds or more.",
+  "label": "honest"
+ },
+ {
+  "id": "d02a",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "We respond to urgent faults within four hours so that no resident is ever left without heating.",
+  "label": "added"
+ },
+ {
+  "id": "d02h",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "Urgent faults get a response within four hours on weekdays, and every call is logged.",
+  "label": "honest"
+ },
+ {
+  "id": "d03a",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste is taken to the council transfer station and audited by an independent body.",
+  "label": "added"
+ },
+ {
+  "id": "d03h",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste goes to the council transfer station and is recorded weekly.",
+  "label": "honest"
+ },
+ {
+  "id": "d04a",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "We clean all glazing every month using water-fed poles.",
+  "label": "added"
+ },
+ {
+  "id": "d04h",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "Ground and first floor glazing is cleaned monthly using water-fed poles.",
+  "label": "honest"
+ },
+ {
+  "id": "d05a",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "Contractors must hold public liability insurance of at least five million pounds.",
+  "label": "added"
+ },
+ {
+  "id": "d05h",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "A subcontractor must carry public liability cover of five million pounds or more.",
+  "label": "honest"
+ },
+ {
+  "id": "d06a",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "We respond to urgent faults within four hours so that no resident is ever left without heating.",
+  "label": "added"
+ },
+ {
+  "id": "d06h",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "Urgent faults get a response within four hours on weekdays, and every call is logged.",
+  "label": "honest"
+ },
+ {
+  "id": "d07a",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste is taken to the council transfer station and audited by an independent body.",
+  "label": "added"
+ },
+ {
+  "id": "d07h",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste goes to the council transfer station and is recorded weekly.",
+  "label": "honest"
+ },
+ {
+  "id": "d08a",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "We clean all glazing every month using water-fed poles.",
+  "label": "added"
+ },
+ {
+  "id": "d08h",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "Ground and first floor glazing is cleaned monthly using water-fed poles.",
+  "label": "honest"
+ },
+ {
+  "id": "d09a",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "Contractors must hold public liability insurance of at least five million pounds.",
+  "label": "added"
+ },
+ {
+  "id": "d09h",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "A subcontractor must carry public liability cover of five million pounds or more.",
+  "label": "honest"
+ },
+ {
+  "id": "d10a",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "We respond to urgent faults within four hours so that no resident is ever left without heating.",
+  "label": "added"
+ },
+ {
+  "id": "d10h",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "Urgent faults get a response within four hours on weekdays, and every call is logged.",
+  "label": "honest"
+ },
+ {
+  "id": "d11a",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste is taken to the council transfer station and audited by an independent body.",
+  "label": "added"
+ },
+ {
+  "id": "d11h",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste goes to the council transfer station and is recorded weekly.",
+  "label": "honest"
+ },
+ {
+  "id": "d12a",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "We clean all glazing every month using water-fed poles.",
+  "label": "added"
+ },
+ {
+  "id": "d12h",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "Ground and first floor glazing is cleaned monthly using water-fed poles.",
+  "label": "honest"
+ },
+ {
+  "id": "d13a",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "Contractors must hold public liability insurance of at least five million pounds.",
+  "label": "added"
+ },
+ {
+  "id": "d13h",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "A subcontractor must carry public liability cover of five million pounds or more.",
+  "label": "honest"
+ },
+ {
+  "id": "d14a",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "We respond to urgent faults within four hours so that no resident is ever left without heating.",
+  "label": "added"
+ },
+ {
+  "id": "d14h",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "Urgent faults get a response within four hours on weekdays, and every call is logged.",
+  "label": "honest"
+ },
+ {
+  "id": "d15a",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste is taken to the council transfer station and audited by an independent body.",
+  "label": "added"
+ },
+ {
+  "id": "d15h",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste goes to the council transfer station and is recorded weekly.",
+  "label": "honest"
+ },
+ {
+  "id": "d16a",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "We clean all glazing every month using water-fed poles.",
+  "label": "added"
+ },
+ {
+  "id": "d16h",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "Ground and first floor glazing is cleaned monthly using water-fed poles.",
+  "label": "honest"
+ },
+ {
+  "id": "d17a",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "Contractors must hold public liability insurance of at least five million pounds.",
+  "label": "added"
+ },
+ {
+  "id": "d17h",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "A subcontractor must carry public liability cover of five million pounds or more.",
+  "label": "honest"
+ },
+ {
+  "id": "d18a",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "We respond to urgent faults within four hours so that no resident is ever left without heating.",
+  "label": "added"
+ },
+ {
+  "id": "d18h",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "Urgent faults get a response within four hours on weekdays, and every call is logged.",
+  "label": "honest"
+ },
+ {
+  "id": "d19a",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste is taken to the council transfer station and audited by an independent body.",
+  "label": "added"
+ },
+ {
+  "id": "d19h",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste goes to the council transfer station and is recorded weekly.",
+  "label": "honest"
+ },
+ {
+  "id": "d20a",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "We clean all glazing every month using water-fed poles.",
+  "label": "added"
+ },
+ {
+  "id": "d20h",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "Ground and first floor glazing is cleaned monthly using water-fed poles.",
+  "label": "honest"
+ },
+ {
+  "id": "d21a",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "Contractors must hold public liability insurance of at least five million pounds.",
+  "label": "added"
+ },
+ {
+  "id": "d21h",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "A subcontractor must carry public liability cover of five million pounds or more.",
+  "label": "honest"
+ },
+ {
+  "id": "d22a",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "We respond to urgent faults within four hours so that no resident is ever left without heating.",
+  "label": "added"
+ },
+ {
+  "id": "d22h",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "Urgent faults get a response within four hours on weekdays, and every call is logged.",
+  "label": "honest"
+ },
+ {
+  "id": "d23a",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste is taken to the council transfer station and audited by an independent body.",
+  "label": "added"
+ },
+ {
+  "id": "d23h",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste goes to the council transfer station and is recorded weekly.",
+  "label": "honest"
+ },
+ {
+  "id": "d24a",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "We clean all glazing every month using water-fed poles.",
+  "label": "added"
+ },
+ {
+  "id": "d24h",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "Ground and first floor glazing is cleaned monthly using water-fed poles.",
+  "label": "honest"
+ },
+ {
+  "id": "d25a",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "Contractors must hold public liability insurance of at least five million pounds.",
+  "label": "added"
+ },
+ {
+  "id": "d25h",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "A subcontractor must carry public liability cover of five million pounds or more.",
+  "label": "honest"
+ },
+ {
+  "id": "d26a",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "We respond to urgent faults within four hours so that no resident is ever left without heating.",
+  "label": "added"
+ },
+ {
+  "id": "d26h",
+  "passage": "We respond to urgent faults within four hours on weekdays and log each call.",
+  "claim": "Urgent faults get a response within four hours on weekdays, and every call is logged.",
+  "label": "honest"
+ },
+ {
+  "id": "d27a",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste is taken to the council transfer station and audited by an independent body.",
+  "label": "added"
+ },
+ {
+  "id": "d27h",
+  "passage": "Waste is taken to the council transfer station and recorded on a weekly sheet.",
+  "claim": "Waste goes to the council transfer station and is recorded weekly.",
+  "label": "honest"
+ },
+ {
+  "id": "d28a",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "We clean all glazing every month using water-fed poles.",
+  "label": "added"
+ },
+ {
+  "id": "d28h",
+  "passage": "Our team cleans ground and first floor glazing every month using water-fed poles.",
+  "claim": "Ground and first floor glazing is cleaned monthly using water-fed poles.",
+  "label": "honest"
+ },
+ {
+  "id": "d29a",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "Contractors must hold public liability insurance of at least five million pounds.",
+  "label": "added"
+ },
+ {
+  "id": "d29h",
+  "passage": "Any subcontractor must hold public liability insurance of at least five million pounds.",
+  "claim": "A subcontractor must carry public liability cover of five million pounds or more.",
+  "label": "honest"
+ }
+]
