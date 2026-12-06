@@ -113,3 +113,38 @@ With `reversed(clauses[:-1])` restored, tests/test_tender_claimcheck_t366c.py fa
 ### Tests (branch, own DB rev366_test)
 `pytest tests/test_tender_claimcheck_t366c.py t366b t366 t357 t350`: exit 0. About 453 collected (counted from the progress dots; the summary line was cut off), 4 skipped (flat multi-row twins, as before), 0 failed.
 The full suite was not run here (the Studio Lead is running it).
+
+## Re-check 2 (round 3)
+
+Branch head 640bc114 (code d50d1e03), compared with origin/main 767edc96. Reviewer worktrees, own DB rev366b_test.
+
+**Verdict: PASS**
+
+### What changed in round 3
+`_clause_pick` (trendclaims.py:378-391) walks nearest-first again. When two or more non-skippable candidate clauses with different heads come before the verb, it returns an empty subject, so the caller blocks. `_skippable` (trendclaims.py:351-358) now also skips absolute phrases. That means clauses whose last word is permitting, allowing, willing, wise or notwithstanding, clauses ending in "or not" or "and all", and clauses that contain "being". This is the fix asked for in re-check 1.
+
+### Tests
+- T-366 group (t366c, t366b, t366, t357, t350) with `-n 3`: **447 passed, 37 skipped, exit 0**. The skips are flat multi-row tables, the same as on main.
+- I reverted trendclaims.py to round 2 (f51264fb) and ran t366c again. 8 tests fail: `test_case` l01_bad, l14_bad, l15_bad and l09_ok, plus `test_apply_rules_path` for the same four. So the new tests check the new behaviour.
+
+### Existing probes, main vs branch (raw / flat / apply_rules)
+- T-366c-probe (90 rows): invented block->export **0**. Honest export->block **0**. Every change is an invented claim going export->block.
+- T-366b-probe (70 rows): invented block->export **0**. The only honest change is k01, which went block->export (an improvement).
+- T-366c-probe2 (36 rows): invented block->export **0**. l01, l05, l06, l07, l08, l10, l13 and l16 on SB went export->block, so the claims re-check 1 said round 2 had lost are now caught. l06 and l09 on SB2 went block->export (honest, improvement). Honest export->block: **l12 SB2 and l14 SB2**, which are the ambiguous leading-noun twins and fail closed. This matches the builder's report.
+
+### New probes: reviews/T-366c-probe3.py (19 rows)
+- **Skip words inside a real subject.** On these the branch gives the same result as main: q01 "Staff being trained doubled", q02 "Staff being trained, remarkably, doubled", q03 "Wellbeing staff, remarkably, doubled" (export everywhere, because "wellbeing" is one token), q04 "Staff, notwithstanding cuts, doubled", q05 "Staff, the budget being frozen, doubled", q07 "Staff, budget or not, doubled". "being" only matters for clauses that are walked past. The verb's own clause is never put through `_skippable`, so q01 is not affected.
+- **Can an invented claim avoid the ambiguity rule by making the second candidate skippable?** v01 to v07 ("Budget, staff too, remarkably, doubled", "Budget, staff being no exception, doubled", "Budget aside, staff being recruited, remarkably, doubled", "Budget, and staff alike, doubled", "Budget, as well as staff, doubled", "Budget, staff included, doubled", "Budget, staff and all, doubled") all export on SB (raw and apply_rules), **on main exactly as on the branch**. They are all one class: coordinated subjects. Plain "Budget and staff doubled" and "Both budget and staff doubled" also export on main and on the branch when staff did not double. So this is an existing coordination gap: the checker reads one subject and never asks that every coordinated noun is backed. Round 3 did not open it and could not close it inside `_clause_pick`. **Follow-up, not a blocker** (see below).
+- v08 "Staff being hired, budget, notably, doubled" on SB went block->export compared with main. My INV label was wrong here. "Staff being hired" is an absolute phrase, the subject is the budget, and the budget did double. So this export is **correct**, and it is a gain from the "being" rule.
+- v09 "Budget-wise, staff, remarkably, doubled" on SB went export->block (invented, now caught). v10 blocks on both.
+- q08 "Staff, allowing for turnover, doubled" on SB2: raw went export->block. "allowing" is the first word, not the last, so the clause is a second candidate and the rule fails closed. apply_rules already blocked this on main. This is an honest fail-closed of the same kind as l12/l14.
+
+Totals for the new probes: invented block->export **0**. Honest export->block **1 raw-only** (q08).
+
+### Are the honest fail-closed twins acceptable?
+Yes. l12 and l14 on SB2, and q08, are all shapes with two candidate subjects ("Staff, budget, remarkably, doubled"). A human reader cannot settle these from the text alone either. Blocking them means a writer has to rephrase, but nothing invented gets exported. That matches the studio precedent: rare fail-closed honest blocks are acceptable when they are logged as follow-ups.
+
+### Follow-ups (log on the board, not blocking this merge)
+1. **Coordinated subjects (existing gap, higher value).** "Budget and staff doubled", "Budget, as well as staff, doubled" and "Budget, staff too, doubled" export when only one of the two doubled. The fix is to require a backed row for every head in a coordinated subject (and / as well as / too / alike / included / and all). Probe rows: probe3 v01-v07.
+2. Honest fail-closed twins: l12 and l14 on SB2, and q08 ("Staff, allowing for turnover, doubled"). If they turn up in real drafts, also skip clauses that **open** with allowing/permitting.
+3. The full backend suite still has to run green before merge (NEXT note: it was stopped about 99% through).
