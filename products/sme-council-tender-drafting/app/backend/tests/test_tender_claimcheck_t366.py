@@ -41,3 +41,8 @@ def test_five_times_within_band_still_backed():
 @pytest.mark.parametrize("k,r,ok", [("3.4", "3.58", False), ("3.4", "3.4", True), ("4", "4.2", True), ("3", "3.17", True), ("3", "3.5", False)])
 def test_ratio_ok_band(k, r, ok):
     assert tc._ratio_ok(Decimal(100), Decimal(r) * 100, Decimal(k)) is ok
+
+
+def test_factor_4_0_written_decimal_keeps_strict_band():
+    assert blocked("Callouts rose by a factor of 4.0, from 100 in 2020 to 420 in 2024", 420)
+    assert not blocked("Callouts rose by a factor of 4.0, from 100 in 2020 to 400 in 2024", 400)

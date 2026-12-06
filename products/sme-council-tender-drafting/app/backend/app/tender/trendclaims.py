@@ -100,7 +100,7 @@ def _ratio_ok(small: Decimal, big: Decimal, k: Decimal, at_least: bool = False) 
     if at_least:
         return r >= k   # "more than doubled": any ratio of at least k, no upper cap
     # T-366: the wider band is for whole-number multipliers k=3..10 only; a decimal factor (3.4) keeps the strict tolerance
-    wide = 3 <= k <= 10 and k == k.to_integral_value()
+    wide = 3 <= k <= 10 and k == k.to_integral_value() and k.as_tuple().exponent >= 0   # T-366b: '4.0' is written as a decimal factor
     return abs(r - k) <= (TOL_K3 if wide else TOL) * k
 
 
@@ -293,24 +293,98 @@ def _content(text: str) -> set[str]:
     return {_stem(w) for w in re.findall(r"[a-z]+", text.casefold()) if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS}
 
 
+_PREP = frozenset("for of in on at by per with within across among between from to into over under during against about after before following since despite via through towards toward amid and or but while whereas than as thanks due owing".split())
+_VERBS = _UP | _DOWN | _UP2 | _DOWN2 | _NEUTRAL | frozenset("stood stands stand remained remain remains reached reach reaches totalled totaled came went saw seen got get gets became become".split())
+_BRACKETS = re.compile(r"\([^()]{0,200}\)|\[[^\[\]]{0,200}\]|[()\[\]]")
+
+
+def _heads(text: str) -> set[str]:
+    """T-366b: head nouns of a noun phrase: English is head-final, so the head is the last content word of a segment; segments are cut at commas,
+    prepositions and conjunctions. Only the first and the last content segment count (the subject head, or the head after a leading adjunct), so a
+    word further out in a modifier ("Thanks to budget growth staff ...", "Staff (budget) ...") never becomes the subject."""
+    t = _BRACKETS.sub(" ", text.casefold())
+    segs = []
+    for part in t.split(","):
+        cur: list[str] = []
+        for w in re.findall(r"[a-z]+", part):
+            if w in _PREP:
+                segs.append(cur)
+                cur = []
+            else:
+                cur.append(w)
+        segs.append(cur)
+    cs = [[_stem(w) for w in sg if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS and w not in _VERBS] for sg in segs]
+    cs = [c for c in cs if c]
+    if not cs:
+        return set()
+    return set(cs[0][-2:]) | set(cs[-1][-2:])   # head plus its one modifier ("call volumes" ~ "Calls")
+
+
+def _clause_heads(head: str) -> set[str]:
+    """T-366b r2: the subject lives in the last comma clause that has content (the words right before the verb). A clause that opens with a
+    preposition or conjunction is an adjunct plus subject ("After budget growth in 2022 staff numbers"): only the head of its last segment counts.
+    A verb set off by commas ("Staff, like the budget, doubled") has no clause of its own: the sentence-initial clause is the subject."""
+    clauses = head.split(",")
+    last = clauses[-1]
+    if not _heads(last):
+        last = clauses[0]
+        if not _heads(last):
+            return _heads(head)
+    ws = re.findall(r"[a-z]+", _BRACKETS.sub(" ", last.casefold()))
+    if ws and ws[0] in _PREP:
+        segs: list[list[str]] = [[]]
+        for w in ws:
+            if w in _PREP:
+                segs.append([])
+            else:
+                segs[-1].append(w)
+        cs = [[_stem(w) for w in sg if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS and w not in _VERBS] for sg in segs]
+        cs = [c for c in cs if c]
+        if cs:
+            return set(cs[-1][-2:])
+    return _heads(last)
+
+
+def _label_heads(label: str) -> set[str]:
+    """Row label: the words before the first preposition or bracket ("Budget £k for staff" is about budget); "Number of crews" (nothing before 'of') is about crews."""
+    t = _BRACKETS.sub(" ", label.casefold())
+    words = re.findall(r"[a-z]+", t)
+    pre: list[str] = []
+    for w in words:
+        if w in _PREP:
+            break
+        pre.append(w)
+    c = _content(" ".join(pre))
+    return c if c else _content(t)
+
+
+def _after_heads(rest: str) -> set[str]:
+    after = re.split(r"[.;:!?,]", rest)[0]
+    after = re.sub(r"(?i)^\s*(?:as\s+)?(?:many|much|high|large|big|great|more|the|that|those|its|their|our|this|last)\b", "", after)
+    return _heads(after[:120])
+
+
 def _subject(span: str, d: str, k: Decimal) -> set[str]:
-    """T-357: content tokens of the claim subject = the words of the clause before the multiplier verb ("Crew numbers" in "Crew numbers doubled").
-    A multiplier phrase that is not a verb ("twice as many crews ...", "3 times the ...") has no fixed subject side: every content word of the sentence."""
+    """T-357/T-366b: the claim subject = head noun(s) of the words before the multiplier phrase ("Crew numbers" in "Crew numbers doubled"); if nothing
+    precedes it ("There were twice as many crews ..."), the noun phrase right after it. No subject -> empty (the caller fails closed)."""
     s = span[:CAP]
     for rx, dd, kk in _MUL:
         if dd == d and Decimal(kk) == k:
             m = rx.search(s)
-            if m and re.fullmatch(r"(?i)(?:re)?doubl(?:ed|ing)|halv(?:ed|ing)|tripl(?:ed|ing)|trebl(?:ed|ing)|quadrupl(?:ed|ing)|quintupl(?:ed|ing)", m.group(0)):
+            if m:
                 head = re.split(r"[.;:!?]", s[:m.start()])[-1]
-                clause = head.split(",")[-1]
-                c = _content(clause[-120:])
-                return c if c else _content(head[-160:])
-            break
-    return _content(s)
+                if re.fullmatch(r"(?i)(?:re)?doubl(?:ed|ing)|halv(?:ed|ing)|tripl(?:ed|ing)|trebl(?:ed|ing)|quadrupl(?:ed|ing)|quintupl(?:ed|ing)", m.group(0)):
+                    return _clause_heads(head[-200:])   # verb form: the subject is what precedes it
+                return _clause_heads(head[-200:]) | _after_heads(s[m.end():])   # "twice as many X": the measured noun may follow
+    m = _NUMTIMES.search(s) or _NUMFACTOR.search(s)
+    if m:
+        head = re.split(r"[.;:!?]", s[:m.start()])[-1]
+        return _clause_heads(head[-200:]) | _after_heads(s[m.end():])
+    return _heads(s)
 
 
 def _row_matches(label: str, subj: set[str]) -> bool:
-    return bool(subj & _content(label))
+    return bool(subj & _label_heads(label))
 
 
 def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
@@ -334,8 +408,8 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
                 if subj:
                     if not _row_matches(_label, subj):
                         continue
-                elif len(t.rows) != 1:
-                    continue
+                elif len(t.rows) != 1 or _label_heads(_label):
+                    continue   # T-366b: no subject ("Totals doubled") stands only on a lone row whose own label is generic ("Total")
                 pts = [(vals[i], t.years[i]) for i in range(len(vals)) if vals[i] is not None]
                 if _pair_ok(pts, [_val(x)[1] if _val(x) else "n" for x in raw if _FIGRE.fullmatch(x)], d, k, spanfigs, raw, yrs, atl, anc):
                     return True
