@@ -12,6 +12,6 @@ Done (branch p/sme-council-tender-drafting/T-366b):
 Behaviour change to review: 'Staff costs doubled' no longer matches a row labelled just 'Staff' (head 'cost' not in the label); 'Staff in the depots doubled' matches on first or last head only. Fail closed.
 Flat (whitespace-collapsed) multi-row tables are still not read (as on main), so honest multi-row twins are skipped in flat form.
 
-Test counts: see the commit message / final report from the run.
+Tests: -k "trend or claimcheck or t357 or t350 or t366" ran to 100% with no F or E (the pytest summary line was cut off by the timeout wrapper, so no exact count); t350+t357+t366+t366b alone: 360 dots, 9 flat-multirow skips, 0 failures. Re-run for exact counts.
 
 Next: reviewer gate with fresh probes, T-351 harness main vs branch, full suite on the exact tree, then merge.
