@@ -199,6 +199,7 @@ describe("App with prices off (billing_enabled false, T-185)", () => {
     expect(document.body.textContent).not.toMatch(/\bplan\b|bill you|payment provider/i);
     expect(document.body.textContent).toMatch(/tender and evidence documents you upload/);
     expect(document.body.textContent).toMatch(/up to 90 days for the audit trail/);
+    expect(document.body.textContent).toMatch(/attests a sentence[^.]*account email, the sentence and the source note/);  // T-314 Sec N2
     expect(document.body.textContent).toMatch(/Backups hold deleted data for up to 7 days/); // T-265 S5
     cleanup();
     window.history.replaceState({}, "", "/");
