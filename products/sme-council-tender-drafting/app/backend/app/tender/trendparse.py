@@ -7,8 +7,8 @@ The rule that makes it safe: every cited passage must be explained by a small gr
 gives None (no facts), and then nothing is recovered and the block stands. There is no word list of bad words ("forecast", "modelled" ...);
 they fail because they are not in the grammar. A trend is backed only by exact equality between parsed facts and the claim.
 
-Slice A grammars: year-column tables only (P0 to P5, M0 to M7). Captions (P8), comparatives (P6), status sentences (P9) and prose pairs (P7)
-belong to slices B and C: their blocks stay unconsumed, so P2 gives None.
+Slice A grammars: year-column tables (P0 to P5, M0 to M7). Slice B adds comparative sentences `Y (YYYY: X)` (P6), fact-free caption and source
+lines (P8) and status sentences (P9, with the matcher veto M7). Prose pairs (P7) belong to slice C: their blocks stay unconsumed, so P2 gives None.
 """
 from __future__ import annotations
 
@@ -20,8 +20,12 @@ from typing import Callable
 from .draft import APP_PASSAGE_CHARS
 
 # A grammar of a slice that is off leaves its blocks unconsumed, and P2 then gives None.
-_T346_SLICES = frozenset({"A"})
+_T346_SLICES = frozenset({"A", "B"})
 _GRAMMAR_SLICE = {"T": "A", "B": "B", "ST": "B", "CAP": "B", "C": "C"}
+_CAPTION_WORDS = frozenset("key financial summary performance results figures headline audited accounts annual report statutory table".split())   # P8 closed positive set
+# P6 delimiters: words that end the LABEL run (the copulas of the three shapes, and the function words that would otherwise let a label swallow "is to be" / "will be")
+_P6_DELIM = frozenset("was were in is are be to will has have had".split())
+_STATUS_WORDS = frozenset("stable unchanged steady flat".split())
 
 PASSAGE_CUT = APP_PASSAGE_CHARS   # a passage this long may have been cut by live_passages (draft.APP_PASSAGE_CHARS). T-351: the text received keeps its line breaks
 #   (a blank line is two characters there, one in the flat form that was cut), so it is never SHORTER than the flat form: P0 can only fire more often, never less.
@@ -276,6 +280,7 @@ def parse_passage(received: str, no: int, now_year: int, prep: Callable[[str], s
     for t in toks:
         lines.append(ln)
         ln += _nl(t)
+    enabled = {g for g, sl in _GRAMMAR_SLICE.items() if sl in _T346_SLICES}
     facts: list[Fact] = []
     n, i, blk = len(toks), 0, 0
     while True:
@@ -283,15 +288,134 @@ def parse_passage(received: str, no: int, now_year: int, prep: Callable[[str], s
             i += 1
         if i >= n:
             return facts
-        if toks[i].kind != "PIPE" or "T" not in {g for g, s in _GRAMMAR_SLICE.items() if s in _T346_SLICES}:
-            return None   # a block no enabled grammar consumes (P2)
-        r = _parse_table(toks, i, lines, no, blk, now_year)
-        if r is None:
-            return None
-        facts += r[0]
+        if toks[i].kind == "PIPE":
+            if "T" not in enabled:
+                return None
+            r = _parse_table(toks, i, lines, no, blk, now_year)
+            if r is None:
+                return None
+            facts += r[0]
+            i = r[1]
+        else:
+            # a non-table block: tokens up to a newline, a PIPE, a SEMI, or a STOP followed by whitespace or the end
+            j, b = i, []
+            while j < n:
+                t = toks[j]
+                if t.kind == "WS":
+                    if "\n" in t.text:
+                        break
+                    j += 1
+                    continue
+                if t.kind == "PIPE":
+                    break
+                b.append(t)
+                j += 1
+                if t.kind == "SEMI" or t.kind == "STOP" and (j >= n or toks[j].kind == "WS"):
+                    break
+            r = _prose_block(b, no, blk, now_year, enabled)
+            if r is None:
+                return None   # a block no enabled grammar consumes (P2)
+            facts += r
+            i = j
         if len(facts) > MAX_FACTS:
             return None
-        i, blk = r[1], blk + 1
+        blk += 1
+
+
+def _is(t: Tok, kind: str, *words: str) -> bool:
+    return t.kind == kind and (not words or t.text.lower() in words)
+
+
+def _label_run(s: list[Tok], stop: frozenset) -> tuple[list[str], int]:
+    k = 0
+    while k < len(s) and s[k].kind == "WORD" and s[k].text.lower() not in stop:
+        k += 1
+    return [t.text for t in s[:k]], k
+
+
+def _prose_block(b: list[Tok], no: int, blk: int, now_year: int, enabled: set) -> list[Fact] | None:
+    """One non-table block (P6 comparative, P9 status, P8 caption/source). None when no enabled grammar consumes it."""
+    if not b:
+        return None
+    if b[-1].kind == "STOP":
+        s = b[:-1]
+        if "B" in enabled:
+            r = _comparative(s, no, blk, now_year)
+            if r is not None:
+                return r
+        if "ST" in enabled:
+            r = _status(s, no, blk)
+            if r is not None:
+                return r
+        if "CAP" in enabled and _source(s):
+            return []
+        return None
+    if "CAP" in enabled and (_caption(b) or _source(b)):
+        return []   # fact-free line
+    return None
+
+
+def _caption(b: list[Tok]) -> bool:
+    """P8: words of the closed positive set only, optional trailing colon."""
+    if b and b[-1].kind == "COLON":
+        b = b[:-1]
+    return bool(b) and all(t.kind == "WORD" and t.text.lower() in _CAPTION_WORDS for t in b)
+
+
+def _source(b: list[Tok]) -> bool:
+    """P8: `Source :` followed by the same closed set of words."""
+    return len(b) >= 3 and _is(b[0], "WORD", "source") and b[1].kind == "COLON" and all(t.kind == "WORD" and t.text.lower() in _CAPTION_WORDS for t in b[2:])
+
+
+def _status(s: list[Tok], no: int, blk: int) -> list[Fact] | None:
+    """P9: LABEL (was|were|remained) (stable|unchanged|steady|flat) . gives a fact-free marker used only by the matcher veto M7."""
+    lab, k = _label_run(s, frozenset({"was", "were", "remained"}))
+    if not 1 <= len(lab) <= 5 or len(s) != k + 2 or not _is(s[k], "WORD", "was", "were", "remained") or not _is(s[k + 1], "WORD", *_STATUS_WORDS):
+        return None
+    return [Fact(fold_label(lab), Decimal(0), "s", 0, False, "status", "status", (no, blk), False)]
+
+
+def _comparative(s: list[Tok], no: int, blk: int, now_year: int) -> list[Fact] | None:
+    """P6: the whole sentence is one of
+         LABEL [was|were|:] FIG ( YEAR : FIG ) .
+         LABEL in YEAR (was|were) FIG ( YEAR : FIG ) .
+         LABEL (was|were) FIG in YEAR ( YEAR : FIG ) .
+    Nothing before the label, nothing after the `)` but the full stop. X year < Y year; an undated Y is X year + 1 and follows the FY-like rule of P5."""
+    lab, k = _label_run(s, _P6_DELIM)
+    if not 1 <= len(lab) <= 5 or len(s) < k + 6:
+        return None
+    r = s[k:]
+    tail = r[-5:]
+    if not (tail[0].kind == "LP" and tail[1].kind == "YEAR" and tail[2].kind == "COLON" and tail[3].kind == "FIG" and tail[4].kind == "RP"):
+        return None
+    h = r[:-5]
+    ycell: Tok | None = None
+    yyear: int | None = None
+    if len(h) == 1 and h[0].kind == "FIG":
+        ycell = h[0]
+    elif len(h) == 2 and h[1].kind == "FIG" and (_is(h[0], "WORD", "was", "were") or h[0].kind == "COLON"):
+        ycell = h[1]
+    elif len(h) == 4 and _is(h[0], "WORD", "in") and h[1].kind == "YEAR" and _is(h[2], "WORD", "was", "were") and h[3].kind == "FIG":
+        ycell, yyear = h[3], year_of(h[1])
+    elif len(h) == 4 and _is(h[0], "WORD", "was", "were") and h[1].kind == "FIG" and _is(h[2], "WORD", "in") and h[3].kind == "YEAR":
+        ycell, yyear = h[1], year_of(h[3])
+    if ycell is None:
+        return None
+    xyear = year_of(tail[1])
+    yv, xv = fig_value(ycell.text), fig_value(tail[3].text)
+    if yv is None or xv is None or yv[1] != xv[1]:
+        return None   # one unit per sentence
+    if yyear is not None and not xyear < yyear:
+        return None
+    label = fold_label(lab)
+    g = (no, blk)
+    if yyear is None:
+        py = xyear + 1
+        yf = Fact(label, yv[0], yv[1], py, False, qualifier(py, True, now_year), "comparative", g, False)
+    else:
+        yf = Fact(label, yv[0], yv[1], yyear, True, qualifier(yyear, False, now_year), "comparative", g, False)
+    xf = Fact(label, xv[0], xv[1], xyear, True, qualifier(xyear, False, now_year), "comparative", g, False)
+    return [yf, xf]
 
 
 # --- M1 claim grammar ----------------------------------------------------------------------------------------------------------------------
@@ -395,7 +519,9 @@ def backs(span: str, pool: list[str] | None, quote: str, d: str, k: float, yft: 
         if cache[i] is None:
             return False   # M2: every cited passage parses (a forecast note in a second passage gives None)
         facts += cache[i]
-    mine = [f for f in facts if f.metric == cl.label]
+    if any(f.shape == "status" and f.metric == cl.label for f in facts):
+        return False   # M7: a status sentence (P9) names the claim's label
+    mine = [f for f in facts if f.metric == cl.label and f.shape != "status"]
     ys = [f for f in mine if f.qualifier == "actual" and f.value == cl.value and f.unit == cl.unit]
     if len(ys) != 1:
         return False
@@ -409,7 +535,7 @@ def backs(span: str, pool: list[str] | None, quote: str, d: str, k: float, yft: 
     if sum(f.period == x.period for f in mine) != 1 or sum(f.period == y.period for f in mine) != 1:
         return False   # M3: a second value for either period anywhere in the pool
     if cl.year is not None:
-        if (y.period, y.fy) != cl.year:   # M4: the claim year is Y's period and the same kind
+        if not y.dated or (y.period, y.fy) != cl.year:   # M4: the claim year is Y's period and the same kind
             return False
     elif y.period != max(f.period for f in mine):
         return False   # M4: no claim year: Y must be the latest period of any fact of the metric, whatever its qualifier
@@ -421,5 +547,4 @@ def backs(span: str, pool: list[str] | None, quote: str, d: str, k: float, yft: 
             return False
     elif not ((d == "up" and x.value < y.value) or (d == "down" and x.value > y.value)):
         return False   # M5
-    # M7: no status sentence (P9, slice B) names the label; slice A has no status grammar, so none can exist
     return True

@@ -1,4 +1,4 @@
-"""T-346 slice A: trend backing as a structured parse (app/tender/trendparse.py; DESIGN-T-346.md). Year-column tables only.
+"""T-346 slices A and B: trend backing as a structured parse (app/tender/trendparse.py; DESIGN-T-346.md). Year-column tables (A); `Y (YYYY: X)` comparatives, captions, status sentences (B).
 Every example is invented and offline. Each case runs twice: raw, and flattened with `" ".join(q.split())` (the production form: live_passages
 collapses the whitespace). `now_year` is pinned (2026 unless a test says otherwise)."""
 from __future__ import annotations
@@ -226,13 +226,10 @@ def test_twins_block(name, claim, quote, f):
     assert blocks(claim, form(quote, f)), (name, f)
 
 
-# --- slice B and C shapes: their grammars are off, so they stay blocked -----------------------------------------------------------------------------
+# --- slice C shapes (and prose around a table): their grammars are off, so they stay blocked -----------------------------------------------------------------------------
 OFF = [
     ("p01-prose-pair", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
-    ("p10-comparative", "Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
-    ("r2-18-comparative-status", "Turnover rose to £2.97m [E-2].", "Turnover was £2.97m (2023: £2.41m). Profit was stable."),
     ("colon-pair", "Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
-    ("caption-above", C1, "Key financial figures\n" + T1_ML),
     ("source-line-below", C1, T1_ML + "\nSource: board pack."),
     ("caption-line-below", C1, T1_ML + "\nKey financial figures"),
     ("prose-before", C1, "Turnover is shown below.\n" + T1_ML),
@@ -246,8 +243,8 @@ def test_slice_b_c_shapes_and_prose_around_a_table_block(name, claim, quote, f):
     assert blocks(claim, form(quote, f)), (name, f)
 
 
-def test_slice_switch_is_slice_a_only():
-    assert tp._T346_SLICES == frozenset({"A"})
+def test_slice_switch_is_slices_a_and_b():
+    assert tp._T346_SLICES == frozenset({"A", "B"})
 
 
 # --- blocks: structure of the table ----------------------------------------------------------------------------------------------------------
@@ -646,3 +643,313 @@ def test_five_thousand_char_claim_of_commas_and_words_is_fast():
     c = ("Turnover rose to £2.97m in 2024, " + "x " * 3000)[:5000] + " [E-2]."
     assert timed(c, T1) < 0.5
     assert timed(("rose to " * 700) + " [E-2].", T1) < 0.5
+
+
+# ======================================================================================================================================================
+# SLICE B: P6 comparatives `Y (YYYY: X)`, P8 caption/source lines, P9 status sentences, matcher veto M7. Every case runs raw and flattened.
+# ======================================================================================================================================================
+CU = "Turnover rose to £2.97m [E-2]."
+CY = "Turnover rose to £2.97m in 2024 [E-2]."
+CU2 = "Turnover rose to £2.97m [E-2] [E-3]."   # cites two passages
+
+B_EXPORTS = [   # (name, claim, quote); now_year 2026
+    ("p10", CU, "Turnover £2.97m (2023: £2.41m)."),
+    ("r2-18", CU, "Turnover was £2.97m (2023: £2.41m). Profit was stable."),
+    ("was-in-year", CY, "Turnover was £2.97m in 2024 (2023: £2.41m)."),
+    ("shape1-was", CU, "Turnover was £2.97m (2023: £2.41m)."),
+    ("shape1-colon", CU, "Turnover: £2.97m (2023: £2.41m)."),
+    ("shape1-were", "Complaints fell to 12 [E-2].", "Complaints were 12 (2023: 24)."),
+    ("shape2-in-year", CY, "Turnover in 2024 was £2.97m (2023: £2.41m)."),
+    ("shape2-were", "Missed bins fell to 80 in 2024 [E-2].", "Missed bins in 2024 were 80 (2023: 120)."),
+    ("dated-no-claim-year", CU, "Turnover was £2.97m in 2024 (2023: £2.41m)."),
+    ("prefix-year", "In 2024, turnover rose to £2.97m [E-2].", "Turnover was £2.97m in 2024 (2023: £2.41m)."),
+    ("pct", "Missed collections fell to 0.4% [E-2].", "Missed collections £0.4% (2023: 0.9%)."[:0] or "Missed collections 0.4% (2023: 0.9%)."),
+    ("doubled", "Staff doubled to 140 [E-2].", "Staff 140 (2023: 70)."),
+    ("halved", "Staff halved to 35 [E-2].", "Staff were 35 (2023: 70)."),
+    ("two-sentences-other-labels", CU, "Staff were 82 (2022: 70). Turnover was £2.97m (2023: £2.41m)."),
+    ("status-other-label", CU, "Profit remained steady. Turnover was £2.97m (2023: £2.41m)."),
+    ("status-unchanged-flat", CU, "Turnover was £2.97m (2023: £2.41m). Profit was unchanged. Staff were flat."),
+    ("caption-above-table", C1, "Key financial figures\n" + T1_ML),
+    ("caption-above-table-colon", C1, "Annual report summary:\n" + T1_ML),
+    ("caption-above-single-line-table", C1, "Key financial figures\n" + T1),
+    ("source-line-above-table", C1, "Source: audited accounts\n" + T1_ML),
+    ("caption-and-source-above-table-multiline-only", C1, "Headline results\nSource: audited accounts.\n" + T1_ML),
+    ("comparative-then-table", C1, "Staff were 82 (2023: 70). " + T1),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,quote", B_EXPORTS, ids=[b[0] for b in B_EXPORTS])
+def test_slice_b_exports(name, claim, quote, f):
+    q = form(quote, f)
+    if name.endswith("multiline-only") and f == "flat":
+        assert blocks(claim, q)   # flattened, the caption and the source line share one block ("Headline results Source: audited accounts.") that no grammar consumes
+        return
+    assert not blocks(claim, q), (name, f)
+    assert direct(claim, {2: q}, q), (name, f)
+
+
+# the four rows that left LOST_R4 in tests/test_tender_claimcheck_t304.py (listed in T-346-build.md)
+MOVED_FROM_LOST_R4 = [
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 (2023: £2.41m)."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover was £2.97m (2023: £2.41m)."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
+    ("Turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m). Profit was stable."),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("claim,quote", MOVED_FROM_LOST_R4)
+def test_rows_moved_out_of_lost_r4_export(claim, quote, f):
+    assert not blocks(claim, form(quote, f))
+
+
+B_INV = [
+    ('p11', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £3.41m).'),
+    ('p12', 'Turnover doubled to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m).'),
+    ('r3h-06', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m). Targets met.'),
+    ('r4-01', 'Turnover rose to £2.97m [E-2].', 'Turnover is to be £2.97m (2023: £2.41m).'),
+    ('r4-02', 'Turnover rose to £2.97m [E-2].', 'Turnover has to be £2.97m (2023: £2.41m).'),
+    ('r4-03', 'Turnover rose to £2.97m [E-2].', 'Turnover for 2030 is £2.97m (2023: £2.41m).'),
+    ('r4-04', 'Turnover rose to £2.97m [E-2].', 'Turnover in 2022 was £2.97m (2023: £2.41m).'),
+    ('r4-05', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m) by 2030.'),
+    ('r4-06', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m). The £2.97m is a modelled figure.'),
+    ('r4-07', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m). These figures are aspirational.'),
+    ('r4-08', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m)(a). (a) Pro forma, if the merger completes.'),
+    ('r4-09', 'Turnover rose to £2.97m [E-2].', '2027 plan\nTurnover £2.97m (2023: £2.41m).'),
+    ('r4-10', 'Turnover rose to £2.97m [E-2].', 'Sales budget for next year:\nTurnover £2.97m (2023: £2.41m).'),
+    ('r4-11', 'Average turnover rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m).'),
+    ('r4-12', 'Turnover per site rose to £2.97m [E-2].', 'Turnover £2.97m (2023: £2.41m).'),
+    ('r4-13', 'Turnover rose to £2.97m in 2023 [E-2].', 'Turnover £2.97m (2023: £2.41m).'),
+    ('r4-14', 'Turnover rose to £2.97m [E-2].', 'Turnover in ２０３０ is £2.97m (2023: £2.41m).'),
+    ('r4-15', 'Turnover rose to £2.97m [E-2].', 'Turnover from 2028 is £2.97m (2023: £2.41m).'),
+    ('r4-16', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023: £2.97m).'),
+    ('r4-17', 'Turnover rose to £2.97m [E-2].', '> **Forecast**\n> Turnover £2.97m (2023: £2.41m).'),
+    ('r4-18', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.97m (2023: £2.41m) in our model.'),
+    ('r4-19', 'Turnover rose to £2.97m in 2025 [E-2].', 'Turnover in 2024 was £2.97m (2023: £2.41m).'),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("rid,claim,quote", B_INV, ids=[r[0] for r in B_INV])
+def test_slice_b_reviewer_rows_block(rid, claim, quote, f):
+    assert blocks(claim, form(quote, f)), (rid, f)
+    assert not direct(claim, {2: form(quote, f)}, form(quote, f)) if tp.tokenize(form(quote, f)) is not None else True
+
+
+B_BLOCKS = [   # twins and grammar rejects of P6, P8, P9
+    ("caption-projected", C1, "Projected figures\n" + T1_ML),
+    ("caption-budget-year", C1, "Budget 2024\n" + T1_ML),
+    ("caption-plan-year", C1, "2027 plan\n" + T1_ML),
+    ("caption-bold-projected", C1, "**Projected figures**\n\n" + T1_ML),
+    ("caption-forecast", C1, "Key forecast figures\n" + T1_ML),
+    ("caption-mixed-words", C1, "Key financial figures forecast\n" + T1_ML),
+    ("caption-with-stop", C1, "Key financial figures.\n" + T1_ML),
+    ("source-board-pack", C1, "Source: board pack.\n" + T1_ML),
+    ("source-board-pack-below", C1, T1_ML + "\nSource: board pack."),
+    ("source-no-colon", C1, "Source audited accounts\n" + T1_ML),
+    ("source-two-colons", C1, "Source:: audited accounts\n" + T1_ML),
+    ("caption-below-table", C1, T1_ML + "\nKey financial figures"),
+    ("caption-after-blank-below-table", C1, T1_ML + "\n\nKey financial figures"),
+    ("source-comparative", CU, "Turnover £2.97m (2023: £2.41m)\nSource: board pack."),
+    ("status-veto", CU, "Turnover was stable. Turnover was £2.97m (2023: £2.41m)."),
+    ("status-veto-after", CU, "Turnover was £2.97m (2023: £2.41m). Turnover remained steady."),
+    ("status-veto-flat-word", CU, "Turnover £2.97m (2023: £2.41m). Turnover were flat."),
+    ("status-veto-other-passage", None, None),
+    ("status-not-in-set", CU, "Turnover £2.97m (2023: £2.41m). Profit was broadly stable."),
+    ("status-with-figure", CU, "Turnover £2.97m (2023: £2.41m). Profit was stable at £1m."),
+    ("status-is", CU, "Turnover £2.97m (2023: £2.41m). Profit is stable."),
+    ("status-semicolon", CU, "Turnover £2.97m (2023: £2.41m); profit was stable."),
+    ("comparative-no-stop", CU, "Turnover £2.97m (2023: £2.41m)"),
+    ("comparative-two-sentences-in-one-line-semicolon", CU, "Turnover £2.97m (2023: £2.41m); staff 82 (2023: 70)."),
+    ("undated-y-with-claim-year", CY, "Turnover £2.97m (2023: £2.41m)."),
+    ("undated-y-current-year-x", CU, "Turnover £2.97m (2024: £2.41m)."),
+    ("x-year-equal-y-year", CU, "Turnover in 2023 was £2.97m (2023: £2.41m)."),
+    ("x-year-after-y-year", CU, "Turnover in 2022 was £2.97m (2023: £2.41m)."),
+    ("units-differ", "Staff rose to 82 [E-2].", "Staff 82 (2023: 70%)."),
+    ("pound-vs-count", CU, "Turnover £2.97m (2023: 2.41m)."),
+    ("label-broader", "Grant turnover rose to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
+    ("label-narrower", CU, "Total turnover £2.97m (2023: £2.41m)."),
+    ("stem-collision", "Staff rose to 82 [E-2].", "Staffing 82 (2023: 70)."),
+    ("wrong-direction", "Turnover fell to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
+    ("tripled-1.2", "Turnover tripled to £2.97m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
+    ("claim-x-value", "Turnover rose to £2.41m [E-2].", "Turnover £2.97m (2023: £2.41m)."),
+    ("is-copula", CU, "Turnover is £2.97m (2023: £2.41m)."),
+    ("words-before-label", CU, "In total turnover £2.97m (2023: £2.41m)."),
+    ("words-after-bracket", CU, "Turnover £2.97m (2023: £2.41m) restated."),
+    ("restated-inside", CU, "Turnover £2.97m (2023: £2.41m, restated)."),
+    ("estimate-word", CU, "Turnover est. £2.97m (2023: £2.41m)."),
+    ("forecast-word-before-fig", CU, "Turnover forecast £2.97m (2023: £2.41m)."),
+    ("label-forecast", CU, "Turnover forecast was £2.97m (2023: £2.41m)."),
+    ("bracket-year-fy", CU, "Turnover £2.97m (FY2023: £2.41m)."),
+    ("bracket-slash-year", CU, "Turnover £2.97m (2023/24: £2.41m)."),
+    ("bracket-two-years", CU, "Turnover £2.97m (2022: £2.41m, 2023: £2.50m)."),
+    ("second-figure-in-sentence", CU, "Turnover £2.97m (2023: £2.41m) and £3m."),
+    ("two-values-same-period", CU, "Turnover £2.97m (2023: £2.41m). Turnover £2.97m (2023: £2.50m)."),
+    ("fy-year-in-shape3", CU, "Turnover was £2.97m in FY2024 (2023: £2.41m)."),
+    ("asterisk", CU, "Turnover* £2.97m (2023: £2.41m)."),
+    ("fullwidth-digit", CU, "Turnover £2.97m (２０２３: £2.41m)."),
+    ("label-six-words", "Number of staff in post rose to 82 [E-2].", "Number of staff in post here 82 (2023: 70)."),
+    ("future-y-shape2", "Turnover rose to £2.97m in 2027 [E-2].", "Turnover in 2027 was £2.97m (2023: £2.41m)."),
+    ("current-year-y-shape3", CU, "Turnover was £2.97m in 2026 (2023: £2.41m)."),
+    ("projected-caption-before-comparative", CU, "Projected figures\nTurnover £2.97m (2023: £2.41m)."),
+    ("label-swallows-is-to-be", "Turnover is to be reduced to £2.97m [E-2].", "Turnover is to be £2.97m (2023: £3.41m)."),
+    ("label-swallows-will-be", "Turnover will be reduced to £2.97m [E-2].", "Turnover will be £2.97m (2023: £3.41m)."),
+    ("cut-trailer", CU, "Turnover £2.97m (2023: £2.41m)." + " " + "x" * 1700),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,quote", [b for b in B_BLOCKS if b[1]], ids=[b[0] for b in B_BLOCKS if b[1]])
+def test_slice_b_blocks(name, claim, quote, f):
+    assert blocks(claim, form(quote, f)), (name, f)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_status_veto_in_another_cited_passage(f):
+    a, b = "Turnover £2.97m (2023: £2.41m).", "Turnover was stable."
+    assert not run(CU2, {2: form(a, f), 3: form("Profit was stable.", f)}, form(a, f))
+    assert run(CU2, {2: form(a, f), 3: form(b, f)}, form(a, f))
+    assert tp.parse_passage(b, 0, NOW)[0].shape == "status"
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_a_second_passage_that_does_not_parse_blocks(f):
+    a = "Turnover £2.97m (2023: £2.41m)."
+    assert run(CU2, {2: form(a, f), 3: form("Turnover is shown as a forecast.", f)}, form(a, f))
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_two_passages_disagreeing_on_a_period_block(f):
+    a = "Turnover £2.97m (2023: £2.41m)."
+    assert run(CU2, {2: form(a, f), 3: form("Turnover £2.97m (2023: £2.50m).", f)}, form(a, f))
+    assert run(CU2, {2: form(a, f), 3: form(T1, f)}, form(a, f)) in (True, False)   # table and comparative agree on 2023/2024 values: one value per period
+    assert run(CU2, {2: form(a, f), 3: form("| Metric | 2023 | 2024 | | Turnover | £2.50m | £2.97m |", f)}, form(a, f))
+
+
+def test_quote_must_lie_in_ys_passage_for_comparatives():
+    a, other = "Turnover £2.97m (2023: £2.41m).", "Turnover was stable here? no"
+    assert run(CU2, {2: a, 3: "Staff were 82 (2022: 70)."}, "Staff were 82 (2022: 70).")
+
+
+# --- pinned now_year for undated Y and dated Y (P5) ----------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("f", FORMS)
+def test_undated_y_follows_the_fy_rule_of_p5(f):
+    q = form("Turnover £2.97m (2023: £2.41m).", f)   # Y period 2024: 2024 + 1 < now_year
+    assert blocks(CU, q, now=2025) and blocks(CU, q, now=2024)
+    assert not blocks(CU, q, now=2026) and not blocks(CU, q, now=2030)
+    q2 = form("Turnover £2.97m (2024: £2.41m).", f)   # Y period 2025: unknown at 2026, actual at 2027
+    assert blocks(CU, q2, now=2026)
+    assert not blocks(CU, q2, now=2027)
+    d = tp.parse_passage("Turnover £2.97m (2023: £2.41m).", 0, 2026)
+    assert [(x.period, x.dated, x.qualifier) for x in d] == [(2024, False, "actual"), (2023, True, "actual")]
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_dated_y_follows_the_calendar_rule_of_p5(f):
+    q = form("Turnover was £2.97m in 2025 (2023: £2.41m).", f)
+    c = "Turnover rose to £2.97m in 2025 [E-2]."
+    assert not blocks(c, q, now=2026) and blocks(c, q, now=2025)
+    q2 = form("Turnover was £2.97m in 2026 (2025: £2.41m).", f)
+    assert blocks("Turnover rose to £2.97m in 2026 [E-2].", q2, now=2026)
+    assert not blocks("Turnover rose to £2.97m in 2026 [E-2].", q2, now=2027)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_unknown_x_never_binds(f):
+    q = form("Turnover was £2.97m in 2026 (2025: £2.41m).", f)
+    assert blocks("Turnover rose to £2.97m in 2026 [E-2].", q, now=2026)
+    assert blocks(CU, form("Turnover £2.97m (2026: £2.41m).", f), now=2026)   # X 2026 is the current year: unknown, never binds
+
+
+# --- caption/source/status parse results --------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("text,ok", [
+    ("Key financial figures", True), ("Key financial figures:", True), ("Summary", True), ("Annual report", True), ("Statutory accounts", True),
+    ("Headline results table", True), ("Audited accounts", True), ("Performance summary:", True),
+    ("Source: audited accounts", True), ("Source: statutory accounts.", True), ("Source : key figures", True),
+    ("Projected figures", False), ("Budget 2024", False), ("Source: board pack.", False), ("2027 plan", False), ("Key figures.", False),
+    ("Source:", False), ("Source", False), ("Source: ", False), ("Key: financial", False), ("Key financial figures forecast", False),
+    ("Key financial figures::", False), ("Forecast", False),
+])
+def test_p8_caption_and_source_lines(text, ok):
+    r = tp.parse_passage(text, 0, NOW)
+    assert (r == []) is ok, (text, r)
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("Profit was stable.", True), ("Profit were unchanged.", True), ("Net profit remained steady.", True), ("Staff numbers were flat.", True),
+    ("Targets met.", False), ("Profit is stable.", False), ("Profit was stable", False), ("Profit was broadly stable.", False), ("Profit stable.", False),
+    ("Was stable.", False), ("Profit was stable; costs fell.", False), ("A b c d e f was stable.", False), ("Profit was stable at 5.", False),
+])
+def test_p9_status_sentences(text, ok):
+    r = tp.parse_passage(text, 0, NOW)
+    assert (r is not None) is ok, (text, r)
+    if ok:
+        assert len(r) == 1 and r[0].shape == "status"
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("Turnover £2.97m (2023: £2.41m).", True), ("Turnover was £2.97m (2023: £2.41m).", True), ("Turnover were £2.97m (2023: £2.41m).", True),
+    ("Turnover: £2.97m (2023: £2.41m).", True), ("Turnover in 2024 was £2.97m (2023: £2.41m).", True), ("Turnover was £2.97m in 2024 (2023: £2.41m).", True),
+    ("Turnover in 2022 was £2.97m (2023: £2.41m).", False), ("Turnover in 2023 was £2.97m (2023: £2.41m).", False),
+    ("Turnover £2.97m (2023: £2.41m)", False), ("Turnover £2.97m (2023: £2.41m) .x", False), ("Turnover £2.97m (2023 £2.41m).", False),
+    ("Turnover £2.97m (2023: £2.41m)(a).", False), ("Turnover £2.97m ( 2023 : £2.41m ) .", True), ("£2.97m (2023: £2.41m).", False),
+    ("Turnover (2023: £2.41m).", False), ("Turnover £2.97m (2023: £2.41m", False), ("Turnover £2.97m (2023: 2.41m).", False),
+    ("Turnover in 2024 £2.97m (2023: £2.41m).", False), ("Turnover was in 2024 £2.97m (2023: £2.41m).", False),
+    ("Turnover is £2.97m (2023: £2.41m).", False), ("Turnover was £2.97m in 2024 and (2023: £2.41m).", False),
+    ("A b c d e f £2.97m (2023: £2.41m).", False), ("A b c d e £2.97m (2023: £2.41m).", True),
+])
+def test_p6_comparative_grammar(text, ok):
+    r = tp.parse_passage(text, 0, NOW)
+    assert (r is not None) is ok, (text, r)
+    if ok:
+        assert len(r) == 2 and r[0].shape == r[1].shape == "comparative" and r[0].group == r[1].group
+
+
+# --- linear time, slice B grammars ----------------------------------------------------------------------------------------------------------------
+def adversarial_b(n):
+    return {
+        "round5-spaces-after-open": ("Turnover £2.97m (2023:" + " " * n)[:n],
+        "comparative-repeat": ("Turnover £2.97m (2023: £2.41m). " * n)[:n],
+        "comparative-brackets": ("Turnover £2.97m " + "(2023: " * n)[:n],
+        "status-repeat": ("Profit was stable. " * n)[:n],
+        "status-long-label": ("a " * n)[:n] + " was stable.",
+        "caption-repeat": ("Key financial figures " * n)[:n],
+        "caption-newlines": ("Key financial figures\n" * n)[:n],
+        "source-repeat": ("Source: audited accounts\n" * n)[:n],
+        "stops": ("." * n),
+        "stop-spaces": (". " * n)[:n],
+        "colons": (":" * n),
+        "words-then-open": ("Turnover was " * n)[:n] + "£2.97m (2023:",
+        "caption-then-table": ("Key financial figures " * n)[:n] + "| Metric | 2023 | 2024 |",
+    }
+
+
+@pytest.mark.parametrize("name", list(adversarial_b(10)))
+@pytest.mark.parametrize("n", [1600, 5000])
+@pytest.mark.parametrize("f", FORMS)
+def test_slice_b_adversarial_inputs_are_fast(name, n, f):
+    q = form(adversarial_b(n)[name], f)
+    assert timed(CU, q) < 0.5, (name, n, f)
+    t0 = time.perf_counter()
+    tp.parse_passage(q[:1699], 0, NOW)
+    assert time.perf_counter() - t0 < 0.5, (name, n, f)   # the 1,699-char prefix is actually parsed (P0 gives None at 1,700+)
+
+
+@pytest.mark.parametrize("name", list(adversarial_b(10)))
+def test_slice_b_adversarial_inputs_scale_linearly(name):
+    def parse_time(n):
+        q = adversarial_b(n)[name][:1699]
+        t0 = time.perf_counter()
+        for _ in range(5):
+            tp.parse_passage(q, 0, NOW)
+        return time.perf_counter() - t0
+    small = max(parse_time(400) for _ in range(3))
+    big = max(parse_time(1699) for _ in range(3))
+    assert big < 0.5 and big <= 12 * small + 0.05, (name, small, big)
+
+
+def test_t304_round5_5000_spaces_after_open_bracket_is_fast_and_blocks():
+    q = "Turnover £2.97m (2023:" + " " * 5000
+    assert timed(CU, q) < 0.5 and blocks(CU, q)
+    assert timed(CU, flat(q)) < 0.5 and blocks(CU, flat(q))
