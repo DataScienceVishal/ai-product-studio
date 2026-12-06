@@ -618,14 +618,15 @@ class AttestIn(BaseModel):
 
 def attest_note(raw: str) -> str:
     """The where-the-fact-comes-from note (T-312): trimmed, at least 12 visible characters, at most 500, at least 3 letters,
-    no control or format characters (categories Cc, Cf, Zl, Zp)."""
+    no control or format characters (categories Cc, Cf, Zl, Zp; Cc covers the C1 range U+0080-U+009F such as NEL and CSI).
+    Combining marks (Mn, Me: accents, variation selectors) are allowed but do not count as visible characters."""
     import unicodedata
     from ..textsafe import _FILLERS, LINE_BAD, is_blank
     note = "" if is_blank(raw) else raw.strip()
     # Cf (zero-width, bidi overrides, BOM), Zl and Zp (line and paragraph separators) could reorder or hide text in the
     # buyer's file or get past the one-line rule; the minimum counts visible characters only.
-    bad = LINE_BAD.search(note) or any(unicodedata.category(ch) in ("Cf", "Zl", "Zp") for ch in note)
-    visible = sum(1 for ch in note if not ch.isspace() and ch not in _FILLERS)
+    bad = LINE_BAD.search(note) or any(unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") for ch in note)
+    visible = sum(1 for ch in note if not ch.isspace() and ch not in _FILLERS and unicodedata.category(ch) not in ("Mn", "Me"))
     if bad or visible < 12 or len(note) > 500 or sum(ch.isalpha() for ch in note) < 3:
         raise AppError(422, "invalid_note", "Say where the fact comes from, in 12 to 500 characters on one line, "
                        "for example: Payroll export Nov 2026.")
@@ -808,8 +809,8 @@ def attest_claim(pack_id: uuid.UUID, claim_id: uuid.UUID, body: AttestIn, reques
     row = ClaimAttestation(tenant_id=me.tenant.id, pack_id=pack_id, claim_id=claim.id, draft_id=draft.id,
                            text_sha256=draft.text_sha256, claim_span=claim.span, signer_user_id=me.user.id, note=note)
     db.add(row)
-    _refresh_pack_status(db, me.tenant.id, pack)
-    try:
+    try:  # S5: the status refresh flushes the new row, so a unique-index clash can surface there as well as at commit
+        _refresh_pack_status(db, me.tenant.id, pack)
         db.commit()
     except IntegrityError:  # a concurrent attest of the same claim hit the partial unique index
         db.rollback()
