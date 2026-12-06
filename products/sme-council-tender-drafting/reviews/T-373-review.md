@@ -111,3 +111,27 @@ git worktree add <scratch>/wt-{main,r1,br} {origin/main,63c3b56f,63080c87}
 python -m pytest -o addopts="" -q tests/test_tender_planclaims_t373.py   # branch file copied onto main and r1
 ```
 Full suite not run (per brief).
+
+## Re-check 2 (round 3, aa49be69)
+
+**Verdict: PASS.**
+
+Round 3 changes only `_NO_END` (`planclaims.py:422`): "No."/"Nos." now joins only when capitalised. The tests change by the R2-9 twin and the flipped split test, and the build note now corrects the superset claim and records J14 as a main residual.
+
+- **All probe scripts, main vs aa49be69, 3 forms** (run.py 41, eq.py 18, r2.py 22, r2e.py 13):
+  - Identical to Re-check 1 except **J1, which is now BBB**, the same as main.
+  - J9 ("vol. 2 no. 342") still blocks.
+  - The only invented flips left are same-sentence residuals whose abbreviation-free equivalents export on main: I9, I11, I16, I17, I23, J2, J6, J7, J14, J15.
+  - Honest results: 20 form fixes, K4 the only (fail-closed) cost, as documented in the build note.
+- **Fresh probes on the capital-only rule** (r3.py):
+  - L1 "met? No. 2016 saw 342 …" is BBB.
+  - L3 "NO." is BBB.
+  - L5 and L6 (honest, "per Minute No. 12") go eBB to eee.
+  - L4 "Minute No. 12, which lists 342 tree planting events from 2015" is Bee. This is the same-sentence residual: L4e without "No." is eee on main.
+  - L2 "got a firm No. 2016 saw 342 …" is Bee. A capitalised "No." ending a sentence before a digit-led sentence is contrived, and L2e is eee on main. I accept it as a residual and do not block on it.
+- **T-351 harness, main vs aa49be69:** 42 pairs, 4,950 calls, **0 block->export, 0 export->block.**
+- **t373 tests (72 cases):**
+  - On 63080c87: 3 fail. These are R2-9 flat, R2-9 chunk_pages and `test_round2_split_rules`, as expected.
+  - On main: 17 fail (honest cases and split unit tests). R2-9 passes there because main blocks it.
+  - On aa49be69: 72 passed.
+- Full suite not run (per brief).
