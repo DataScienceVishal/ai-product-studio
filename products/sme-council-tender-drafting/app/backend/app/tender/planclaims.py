@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
+from . import pipetable as pt
 from . import trendclaims as tc
 
 CAP = 6000
@@ -41,31 +42,12 @@ def _is_sep(line: str) -> bool:
 
 
 def _tables(text: str) -> list[tuple[list[str], list[list[str]], str]]:
-    """(header cells, body rows, caption line before the table) of each pipe table in line-keeping text."""
-    lines = text[:CAP * 2].split("\n")
-    out, i = [], 0
-    while i < len(lines):
-        if lines[i].strip().startswith("|"):
-            j = i
-            blk = []
-            while j < len(lines) and lines[j].strip().startswith("|"):
-                if not _is_sep(lines[j].strip()):
-                    blk.append(_cells(lines[j]))
-                j += 1
-            k = i - 1
-            while k >= 0 and not lines[k].strip():
-                k -= 1
-            cap = lines[k] if k >= 0 and not lines[k].strip().startswith("|") else ""
-            if len(blk) >= 2:
-                out.append((blk[0], blk[1:], cap))
-            i = j
-        else:
-            i += 1
-    return out[:40]
+    """(header cells, body rows, caption) of each pipe table, read by structure (pipetable): the same from line-per-row and flattened text."""
+    return pt.read(text).tables
 
 
 def _prose_lines(text: str) -> list[str]:
-    return [ln for ln in text[:CAP * 2].split("\n") if ln.strip() and not ln.strip().startswith("|")][:300]
+    return pt.read(text).prose
 
 
 def _claim_figs(span: str) -> list[tuple[Decimal, str, int, int]]:
@@ -278,15 +260,14 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bo
     """True: every occurrence of the figure sits in a thousands-stated table / line; False: some occurrence does not; None: figure absent."""
     seen: list[bool] = []
     for p in ev:
-        tbl_lines: set[str] = set()
-        for hdr, rows, cap in _tables(p):
+        rd = pt.read(p)
+        for hdr, rows, cap in rd.tables:
             scoped = bool(_THOUS.search(" ".join(hdr)) or _THOUS.search(cap))
             for row in rows:
                 rscoped = scoped or bool(_THOUS.search(row[0] if row else ""))
                 if word:   # non-pound unit: the marker and the unit word must sit in that cell's own column header or row label (a caption "unless stated" is for money rows)
                     rscoped = False
                 for ci, cell in enumerate(row):
-                    tbl_lines.add(cell)
                     for v, u, _a, _b in tc._figs(cell):
                         if _same((v, u), fig):
                             if word:
@@ -297,16 +278,10 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bo
                                 seen.append(_thous_nonmoney(own) and word in own.casefold())
                             else:
                                 seen.append(rscoped or bool(_THOUS.search(cell)))
-        lines = p[:CAP * 2].split("\n")
-        for i, ln in enumerate(lines):
-            if ln.strip().startswith("|"):
-                continue
+        for ln in rd.prose:
             for v, u, a, b in tc._figs(ln):
                 if _same((v, u), fig):
-                    if word and "|" in ln:
-                        seen.append(False)   # a flattened one-line table cannot say which cell the marker belongs to: no verdict
-                        continue
-                    seen.append(((_thous_nonmoney(ln) if word else bool(_THOUS.search(ln))) and (not word or word in ln.casefold())) or (i > 0 and bool(_THOUS.search(lines[i - 1])) and not lines[i - 1].strip().startswith("|") and False))
+                    seen.append((_thous_nonmoney(ln) if word else bool(_THOUS.search(ln))) and (not word or word in ln.casefold()))
     if not seen:
         return None
     return all(seen)
@@ -333,6 +308,25 @@ def _thousands_dropped(span: str, ev: list[str]) -> bool:
             continue   # per-head amounts are not in the table's unit
         if _in_thousands(ev, (v, u), word) is True:
             return True
+    return False
+
+
+# ---- unreadable pipe runs ---------------------------------------------------------------------------------------------------------------------
+UNREADABLE_REASON = "A table in the cited passage could not be read; check this figure by hand."
+
+
+def unreadable_table(span: str, quote: str, pool: list[str]) -> bool:
+    """True (block) when a figure of the claim appears inside a pipe run that has a separator row but cannot be read (ragged rows, a header of another
+    width, leftover cells). Claims whose figures are not in such a run are unaffected. Never a silent no-verdict: the run is named by the reader."""
+    span = " ".join(span.split())[:tc.CAP]
+    figs = [(v, u) for v, u, _a, _b in tc._figs(span)]
+    if not figs:
+        return False
+    for p in tc._evidence(quote, pool):
+        for run in pt.read(p).unreadable:
+            for v2, u2, _x, _y in tc._figs(run):
+                if any(_same((v2, u2), f) for f in figs):
+                    return True
     return False
 
 
