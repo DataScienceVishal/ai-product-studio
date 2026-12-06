@@ -101,3 +101,51 @@ These are unchanged by construction (default argument, see Scope). The T-361 M1 
 ## Added by this review
 
 - `app/backend/tests/test_tender_planclaims_t362_review.py`: 10 invented cases (all pass) and 5 honest cases (3 pass, R-H1 and R-H2 are strict xfail until C1 is fixed). No product code was changed.
+
+## Re-check 1 (round 2, commit 0f114466): CHANGES
+
+Round 2 adds `_duration_of`, `_prose_states_duration` and family-filtered `_wrong_one`. It fixes C1: R-H1 and R-H2 now export, and the coordinator reports 1021 passed / 3 skipped / 10 xfailed on the targeted files. I did not re-run those files or the full suite; the lead's full suite was running in this worktree. Here I ran 20 new adversarial variants, 4 forms each. "main" means branch code with `keep_duration` forced off, which matches main for class 2. All examples are invented.
+
+### C2. The prose skip re-opens R1 when the passage's narrative restates a table figure for its own year
+
+`_prose_states_duration` (planclaims.py, called from `_wrong_fy_column`) treats **any** prose mention of the same number and unit family as a "standard". It also counts sentences that tie the number to a **different** FY. Council reports often put a commentary line under a KPI table that restates the figure. When they do, the exact R1 shape exports again:
+
+| id | claim | prose in the passage (+ the Voids / complaints table) | main | round 1 | round 2 |
+|---|---|---|---|---|---|
+| X1 | Voids took 33 days in 2019/20. | "Void turnaround rose to 33 days in 2020/21, our slowest year." | export | block | **export** |
+| X3 | Voids took 32 days in 2020/21. | "In 2018/19 voids took 32 days." | export | block | **export** |
+| X9 | Voids took 33 days in 2019/20, against 32 days in 2018/19. | "Void turnaround rose to 33 days in 2020/21." | export | block | **export** |
+| X10 | Complaints were answered in 12 working days in 2021/22. | "Our standard is 10 working days; in 2020/21 we took 12 working days." | export | block | **export** |
+| X2 | Voids took 33 days in 2019/20. | "Tenants receive 33 days' notice of any inspection." (unrelated, no year) | export | block | export (residual, low) |
+
+The "round 1" column is the round-2 code with `_prose_states_duration` stubbed to return False. All 5 then block, so the prose skip alone causes these exports. None of them is a regression against main. But they leave R1 open in the passages most likely to carry it.
+
+**Fix.** Pass the claimed year into `_prose_states_duration`. Count a prose sentence as a standard only when it names **no** FY or year, or names only the claimed FY. Split the line into sentences on `.!?;`, then skip any sentence where `_fy_keys(sent) - {claimed}` is non-empty or `tc._YEAR` finds a year. I tried this as a scratch monkeypatch (not committed). X1, X3, X9 and X10 then block in all 4 forms. Everything below keeps its round-2 result:
+- every honest case exports: R-H1..R-H5, T-362 H1..H5, Y4, Y5, Y6, Y7, Y9, Y10;
+- every invented case blocks: T-362 I1..I5, R-I1..R-I10, X4..X8.
+
+X2 (an unrelated "33 days' notice" with no year) stays exempt. I accept that as a rare coincidence. Please add X1, X3 and X10 as regression tests.
+
+### Other probes on round 2 (all 4 forms agree)
+
+| id | kind | claim (passage) | main | round 2 | note |
+|---|---|---|---|---|---|
+| X4 | inv | within 4 hrs in 2021/22 (table "Response time (hrs)" 4 / 3) | block | block | "hrs" is not in `_SKIPFIG_UNIT`, so it is a plain figure, bound as on main |
+| X5 | inv | within 4 hours in 2021/22 (same "hrs" table) | export | block | `_DUR_FAMILY` maps "hrs" to hour in the row label: good |
+| X6, X7 | inv | 12 business / calendar days in 2021/22 | block | block | plain figures, as on main |
+| X8 | inv | Void turnaround was 31 days in 2020/21 (header "KPI (days unless stated)") | block | block | |
+| Y4 | hon | ...within 4 hours (prose "within 4 hrs") | export | export | the family match works across hrs and hours |
+| Y5 | hon | ...within 12 working days (prose standard; 12 sits in 2020/21) | export | export | |
+| Y6, Y7, Y9, Y10 | hon | right column; "over 12 months"; working-days comparison | export | export | |
+| Y1, Y2 | hon | ...inspected within 5 days (header "KPI (days unless stated)", Inspections or Homes inspected row has 5 in 2019/20) | block | block | blocked on main already. On round 2, class 2 also fires, because a family match in **any** header (the first-column title) lets an unrelated count row bind (L4) |
+| Y3 | hon | ...within 4 hrs (prose "within 4 hrs") | block | block | already on main: "hrs" is a plain figure, so the prose skip never applies (L5) |
+| Y8 | hon | ...within a 4-week window | block | block | already on main, not class 2 |
+
+**No honest regressions against main:** none of the 10 honest probes exports on main and blocks on round 2. Combined with C1's cases (R-H1..R-H5) and T-362 H1..H5, all honest twins keep their main result or improve.
+
+### Low follow-ups
+
+- **L4.** `_wrong_one` accepts a family match in **any** header cell (`any(_dur_family(h) == fam for h in hdr)`). A first-column title like "KPI (days unless stated)" lets every row bind, including count rows. Prefer the matched column's header or the row label, or treat "unless stated" as weak.
+- **L5.** `_SKIPFIG_UNIT` and `_DUR_AFTER` disagree: "hrs", "calendar days" and "business days" are durations to `_DUR_AFTER`, but `_duration_of` gates on `_SKIPFIG_UNIT`, so they are plain figures. That gives no prose skip and no family filter (Y3 blocks while Y4 exports). Use one regex for both. L1 (hyphenated "28-day") still stands.
+
+**Verdict for Re-check 1: CHANGES.** C1 is fixed. The one remaining item is C2: restrict the prose skip to sentences with no other FY or year.
