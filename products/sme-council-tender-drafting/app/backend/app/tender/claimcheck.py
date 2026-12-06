@@ -3355,7 +3355,7 @@ def _t_future(unit: str, figs: list[str], metric: list[str] | None = None) -> bo
     return False
 
 
-def _t_metric_bound(unit: str, xft: str, metric: list[str]) -> bool:
+def _t_metric_bound(unit: str, xft: str, metric: list[str], lead_only: bool = False) -> bool:
     """True when the clause of the earlier figure `xft` names the claim's metric or is a bare continuation (no content words of its own). Unlocatable: False."""
     i = unit.find(xft)
     if i < 0:
@@ -3364,6 +3364,8 @@ def _t_metric_bound(unit: str, xft: str, metric: list[str]) -> bool:
     a = cuts[-1] if cuts else 0
     m2 = _T_CLAUSE.search(unit, i + len(xft))
     cl = unit[a:(m2.start() if m2 else len(unit))]
+    if lead_only:
+        cl = unit[a:i]   # T-368: the later figure's label is what precedes it; trailing notes ("(by 2024 year end)") are not read
     ws = _t_words(cl, _T_FILL)
     if not ws:
         return True
@@ -3444,7 +3446,7 @@ def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = Non
                         if _t_future(rx, [xft], metric) or _t_future(ry, [yft], metric) or not _t_metric_bound(rx, xft, metric):
                             continue
                     # T-368: the later figure's own clause must name the claim's metric too ("Profit was £2.97m in 2024" is not turnover)
-                    if not _t_metric_bound(raw if same else units.get(yu, ""), yft, metric):
+                    if not _t_metric_bound(raw if same else units.get(yu, ""), yft, metric, True):
                         continue
                     if not same and _t_gap_cell(cells, units, xy, yy, metric):
                         continue
