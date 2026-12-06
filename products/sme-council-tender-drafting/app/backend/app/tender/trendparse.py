@@ -8,7 +8,7 @@ gives None (no facts), and then nothing is recovered and the block stands. There
 they fail because they are not in the grammar. A trend is backed only by exact equality between parsed facts and the claim.
 
 Slice A grammars: year-column tables (P0 to P5, M0 to M7). Slice B adds comparative sentences `Y (YYYY: X)` (P6), fact-free caption and source
-lines (P8) and status sentences (P9, with the matcher veto M7). Prose pairs (P7) belong to slice C: their blocks stay unconsumed, so P2 gives None.
+lines (P8) and status sentences (P9, with the matcher veto M7). Slice C adds prose clauses (P7: C1 to C6); with the slice off their blocks stay unconsumed and P2 gives None.
 """
 from __future__ import annotations
 
@@ -20,11 +20,14 @@ from typing import Callable
 from .draft import APP_PASSAGE_CHARS
 
 # A grammar of a slice that is off leaves its blocks unconsumed, and P2 then gives None.
-_T346_SLICES = frozenset({"A", "B"})
+_T346_SLICES = frozenset({"A", "B", "C"})
 _GRAMMAR_SLICE = {"T": "A", "B": "B", "ST": "B", "CAP": "B", "C": "C"}
 _CAPTION_WORDS = frozenset("key financial summary performance results figures headline audited accounts annual report statutory table".split())   # P8 closed positive set
 # P6 delimiters: words that end the LABEL run (the copulas of the three shapes, and the function words that would otherwise let a label swallow "is to be" / "will be")
 _P6_DELIM = frozenset("was were in is are be to will has have had".split())
+# P7 label stop: the P6 delimiters plus the words that open the copula / list / verb positions of the C shapes, so a label can never absorb one of them
+_P7_DELIM = _P6_DELIM | frozenset("and at stood totalled".split())
+_P7_WE_VERBS = ("employed", "had", "operated", "collected", "recorded", "completed")
 _STATUS_WORDS = frozenset("stable unchanged steady flat".split())
 
 PASSAGE_CUT = APP_PASSAGE_CHARS   # a passage this long may have been cut by live_passages (draft.APP_PASSAGE_CHARS). T-351: the text received keeps its line breaks
@@ -347,12 +350,107 @@ def _prose_block(b: list[Tok], no: int, blk: int, now_year: int, enabled: set) -
             r = _status(s, no, blk)
             if r is not None:
                 return r
+        if "C" in enabled:
+            r = _prose_pair(s, no, blk, now_year)
+            if r is not None:
+                return r
         if "CAP" in enabled and _source(s):
             return []
         return None
     if "CAP" in enabled and (_caption(b) or _source(b)):
         return []   # fact-free line
     return None
+
+
+_KINDS = frozenset({"FIG", "YEAR", "COMMA", "COLON", "LP", "RP"})
+
+
+def _shape(r: list[Tok], pat: tuple) -> list[Tok] | None:
+    """Match the whole token list `r` against `pat` (same length, no gaps). An item is a token kind (upper case), a lower-case word, or a tuple of
+    alternatives. Returns the FIG and YEAR tokens in order, or None."""
+    if len(r) != len(pat):
+        return None
+    cap: list[Tok] = []
+    for t, it in zip(r, pat):
+        for a in (it if isinstance(it, tuple) else (it,)):
+            if (t.kind == a) if a in _KINDS else (t.kind == "WORD" and t.text.lower() == a):
+                if t.kind in ("FIG", "YEAR"):
+                    cap.append(t)
+                break
+        else:
+            return None
+    return cap
+
+
+def _prose_pair(s: list[Tok], no: int, blk: int, now_year: int) -> list[Fact] | None:
+    """P7: the whole sentence (full stop removed) is one of the C shapes; any unplaced token gives None. COP = was|were|stood at|totalled.
+      C1 LABEL COP FIG in YEAR (and|,) FIG in YEAR        C2 LABEL : FIG in YEAR , FIG in YEAR     C3 LABEL : YEAR FIG , YEAR FIG
+      C4 LABEL COP FIG in YEAR  |  In YEAR LABEL COP FIG   (single fact)      C5 LABEL : FIG ( YEAR )   (single fact)
+      C6 We (employed|had|operated|collected|recorded|completed) FIG LABEL in YEAR and FIG in YEAR
+    Both figures of a pair are dated; one unit per sentence; two different years. Pairs of two facts share a group (the sentence), so the matcher
+    can only pair figures stated in one sentence."""
+    if not s:
+        return None
+    pairs: list[tuple[Tok, Tok]] | None = None
+    lab: list[str] = []
+    if _is(s[0], "WORD", "we"):   # C6
+        if len(s) < 9 or not _is(s[1], "WORD", *_P7_WE_VERBS) or s[2].kind != "FIG":
+            return None
+        lab, k = _label_run(s[3:], _P7_DELIM)
+        k += 3
+        c = _shape(s[k:], ("in", "YEAR", "and", "FIG", "in", "YEAR"))
+        if not 1 <= len(lab) <= 5 or c is None:
+            return None
+        pairs = [(s[2], c[0]), (c[1], c[2])]
+    elif _is(s[0], "WORD", "in"):   # C4 second form: In YEAR LABEL COP FIG
+        if len(s) < 5 or s[1].kind != "YEAR":
+            return None
+        lab, k = _label_run(s[2:], _P7_DELIM)
+        k += 2
+        r = s[k:]
+        if not 1 <= len(lab) <= 5:
+            return None
+        if len(r) == 3 and _is(r[0], "WORD", "stood") and _is(r[1], "WORD", "at") and r[2].kind == "FIG":
+            f = r[2]
+        elif len(r) == 2 and _is(r[0], "WORD", "was", "were", "totalled") and r[1].kind == "FIG":
+            f = r[1]
+        else:
+            return None
+        pairs = [(f, s[1])]
+    else:
+        lab, k = _label_run(s, _P7_DELIM)
+        if not 1 <= len(lab) <= 5 or k >= len(s):
+            return None
+        r = s[k:]
+        if r[0].kind == "COLON":
+            r = r[1:]
+            for pat, order in ((("FIG", "in", "YEAR", "COMMA", "FIG", "in", "YEAR"), "FY"), (("YEAR", "FIG", "COMMA", "YEAR", "FIG"), "YF"), (("FIG", "LP", "YEAR", "RP"), "FY")):
+                c = _shape(r, pat)
+                if c is not None:
+                    pairs = [(c[i], c[i + 1]) if order == "FY" else (c[i + 1], c[i]) for i in range(0, len(c), 2)]
+                    break
+        else:
+            if len(r) >= 2 and _is(r[0], "WORD", "was", "were", "totalled"):
+                r = r[1:]
+            elif len(r) >= 3 and _is(r[0], "WORD", "stood") and _is(r[1], "WORD", "at"):
+                r = r[2:]
+            else:
+                return None
+            for pat in (("FIG", "in", "YEAR", ("and", "COMMA"), "FIG", "in", "YEAR"), ("FIG", "in", "YEAR")):
+                c = _shape(r, pat)
+                if c is not None:
+                    pairs = [(c[i], c[i + 1]) for i in range(0, len(c), 2)]
+                    break
+    if pairs is None:
+        return None
+    vals = [fig_value(f.text) for f, _ in pairs]
+    if any(v is None for v in vals) or len({v[1] for v in vals}) != 1:
+        return None   # one unit per sentence
+    years = [year_of(y) for _, y in pairs]
+    if len(set(years)) != len(years):
+        return None
+    label = fold_label(lab)
+    return [Fact(label, v[0], v[1], y, True, qualifier(y, False, now_year), "prose_clause", (no, blk), False) for v, y in zip(vals, years)]
 
 
 def _caption(b: list[Tok]) -> bool:
