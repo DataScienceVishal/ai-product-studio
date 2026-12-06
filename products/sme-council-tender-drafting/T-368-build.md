@@ -21,6 +21,14 @@ Retiring the path would need P6-P9 to cover every honest T-304/T-347 row (prose 
 None in the final code. One flip appeared in the first full run (`test_tender_claimcheck_t347.py::test_r2_honest_rows_export`, "Turnover 2023: £2.41m; 2024: £2.97m (by 2024 year end).") because the trailing note was read as a foreign label; fixed with `lead_only`. T-304, T-346, T-347 files re-run after: 1407 passed, 13 skipped. LOST_R4 skips unchanged. Residual fail-closed risk: an honest 3+-year-gap pair whose middle-year unit is bare or unparseable now blocks (rare). Sealed set not opened.
 
 ## Full suite
-See the line appended below (run on the code head).
+Round 1 line below; round 2 suite line is in the Round 2 section.
 
 Full suite (`pytest -n 8 -o addopts=""` in app/backend, Postgres 16 local) on code commit 8c1c7a7c2a1f078c3391c6eb7e2f096e247e0feb (only this note added after): **12281 passed, 32 skipped, 30 xfailed, 0 failed** (574 s).
+
+## Round 2 (review CHANGES, C1 to C3), code commit d05f40bb
+- C1: `mw` in `_trend_unbacked` now comes from the trend own clause (`_T_CLAUSE.split(sentence)[-1]`, whole sentence only as a fallback when that clause has no content word). "..., and 2024 turnover rose" gives `[turnover]`.
+- C2: `_t_metric_bound` (earlier and later figure) returns False when the label (clause text up to the figure) holds a content word that is not a metric stem, filler, trend verb, or a word the claim itself uses (`cw`; so "Restated 2023 turnover was ..." backing a claim that says it stays honest). Structural, no word list. The old previous-word-qualifier rule also skips words the claim uses.
+- C3: `_t_gap_veto` no longer fails open. It (a) runs `_t_gap_cell` over the cells of EVERY pool passage, (b) uses trendparse facts of the claim label (or the claim metric stems when the claim is outside the T-346 grammar, such as the sealed `. [E-n].` form), (c) when a passage does not parse and the pool holds a table, refuses any pair with a year gap. Chosen over refusing every gap pair, which flipped honest h05/h08/h14/h15 in the sealed mark form.
+- Tests (80 in the T-368 file now): v01, v06, v21, v25, x01, x06 (raw and flat), v23 and v26 in production and sealed mark forms, h09 and honest twins, other-metric and earlier-year second-passage controls.
+- Reviewer variants (variants.json, variants2.json; raw/flat; production and sealed marks): every INV row blocks; every HON row exports except h10, which also blocks on main (pre-existing). t304, t346, t347, t368 files green. Sealed eval/probes/T-346 not opened.
+- Full suite on code commit d05f40bbda0724945d2b00174319d61896c8700e (`pytest -n 8 -o addopts=""`, Postgres 16 local): **12317 passed, 32 skipped, 30 xfailed, 0 failed** (541 s).
