@@ -272,8 +272,9 @@ SHAPES = {   # name -> passage builder (note) ; every one holds the real last ro
 }
 
 
-# pre-existing on main (no separator for the last table: wrong-column claims export on main too, review re-check 1/3): not a regression
-PRE_EXISTING = {"prose_header_sep3", "two_tables_second_nosep"}
+# T-361: these two exported wrong-column claims on main (no separator for the last table). The unreadable-run rule now blocks them, so the strict
+# xfail became an XPASS; they are ordinary blocking shapes now.
+PRE_EXISTING: set[str] = set()
 
 
 @pytest.mark.parametrize("note", MARKERS)
