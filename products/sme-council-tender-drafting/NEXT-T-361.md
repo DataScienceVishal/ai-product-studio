@@ -18,4 +18,4 @@ Changes (app/backend/app/tender/pipetable.py, planclaims.py, claimcheck.py comme
 - S1: unreadable_table does not block a figure also in a prose line / readable table cell / caption. S2: flat caption starts after last sentence break in the window. S4/S5 comments done.
 - Tests: tests/test_tender_planclaims_t361_r2.py (H1,H2,H3,H4,H7,H10,H15 honest; I1-I8 invented; raw/flat/chunked/formfeed; H1/H7/H15 flat may fail closed); t361 reader tests updated (line-form short row -> table, flat stays unreadable).
 Risk to review: flat "wide header" uses a 3-word heuristic (_wide_gap); H1/H7 honest flat ragged still blocks (inherently ambiguous).
-Suite counts and final sha: see the commit that follows this section.
+Suite (full backend, -n 3, local Postgres): 11789 passed, 28 skipped, 30 xfailed, 0 failed (code tree f40be71a minus this note). Code commit: see git log.
