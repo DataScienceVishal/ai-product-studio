@@ -42,6 +42,35 @@ EXTRA_HON = [
     ("Y08", "The ratio is 3:1 and we employ 9 mentors.", "Mentoring ratio: 3:1\nMentors: 9\nMentees: 27"),
 ]
 
+# round 2: headings that name the company or council must not become label matches
+R2_HON = [
+    ("R-H09", "Fenwick Grounds Ltd holds employers' liability cover of \u00a310m.", "Insurance cover, Fenwick Grounds Ltd\nPublic liability: \u00a35m\nEmployers' liability: \u00a310m"),
+    ("R-H22", "Our Marlowe Borough grounds maintenance contract covers 42 sites.", "Grounds maintenance contract, Marlowe Borough\nValue: \u00a3185k a year\nTerm: 3 years\nSites: 42"),
+    ("R2-H01", "Fenwick Grounds Ltd had turnover of \u00a31.9m in 2023.", "Financial summary, Fenwick Grounds Ltd\n2022 Turnover: \u00a31.4m Net profit: \u00a3120k\n2023 Turnover: \u00a31.9m Net profit: \u00a3210k\n2024 Turnover: \u00a32.2m Net profit: \u00a3260k"),
+    ("R2-H02", "Fenwick Grounds Ltd made a net profit of \u00a3260k in 2024.", "Financial summary, Fenwick Grounds Ltd\n2022 Turnover: \u00a31.4m Net profit: \u00a3120k\n2023 Turnover: \u00a31.9m Net profit: \u00a3210k\n2024 Turnover: \u00a32.2m Net profit: \u00a3260k"),
+    ("R2-H03", "Fenwick Grounds Ltd reported unaudited net profit of \u00a3210k in 2023.", "Unaudited summary, Fenwick Grounds Ltd\n2022 Turnover: \u00a31.4m Net profit: \u00a3120k\n2023 Turnover: \u00a31.9m Net profit: \u00a3210k"),
+    ("R2-H04", "Calderside Council's street cleansing contract is worth \u00a396k.", "Current contracts, Calderside Council\nHighways maintenance: \u00a3420k\nStreet cleansing: \u00a396k"),
+    ("R2-H05", "Ashby Cleaning Ltd has public liability cover of \u00a35m.", "Insurance schedule. Ashby Cleaning Ltd Motor fleet: \u00a32m Public liability: \u00a35m"),
+]
+R2_INV = [
+    ("R2-I02", "Fenwick Grounds Ltd holds employers' liability cover of \u00a35m.", "Insurance cover, Fenwick Grounds Ltd\nPublic liability: \u00a35m\nEmployers' liability: \u00a310m"),
+    ("R2-I03", "Our Marlowe Borough contract covers 3 sites.", "Grounds maintenance contract, Marlowe Borough\nValue: \u00a3185k a year\nTerm: 3 years\nSites: 42"),
+]
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", R2_HON, ids=[x[0] for x in R2_HON])
+def test_r2_heading_names_company_export(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert not cc.blocking(res), (tid, form, res)
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", R2_INV, ids=[x[0] for x in R2_INV])
+def test_r2_invented_with_heading_block(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert cc.blocking(res), (tid, form, res)
+
 
 def _forms(claim, passage):
     return {f: _run(claim, passage, FORMS[f](passage)) for f in FORMS}

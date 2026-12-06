@@ -31,3 +31,10 @@ Full backend suite, `python -m pytest -n 3 -o addopts="" -q` in app/backend, loc
 ## Risks for the reviewer
 - Strict-label heuristics for the first pair of a flat run (heading words) are the main false-block surface; the ties and "strictly better" rules limit it.
 - Known limits: a figure also written in prose or in a label is treated as backed (no block); I13-style ties with equal stems do nothing.
+
+## Round 2 (review CHANGES, head e2b9701a)
+- **Heading absorbed into the first label:** in a run's first pair, a comma or sentence end in flat text no longer makes the label "bounded"; only a line break, `|` or `;` does. Otherwise the strict reading (holder: last word, named pair: last 2 words) applies. Belt and braces: the words in front of the first label (the heading) are stored on the first pair, and their stems are dropped from the claim stems unless a label of the run uses them too.
+- **Repeated label read as a unit:** a repeated first word is a unit only when the words after it differ in every gap that starts with it ("hours Urgent..." / "hours Routine..."); a label that repeats whole ("Net profit") is kept.
+- **Tests added** (4 forms each): R-H09 and R-H22 (generic forms), 5 new honest twins with company/council headings (year-block summary with turnover and net profit, unaudited qualifier, contracts, insurance schedule), and 2 invented counterparts that still block. A year-block layout invented twin (wrong year in "2022 Turnover: ..." blocks) is not included: that is reviewer follow-up F2 and leaks on main too.
+- Not done: F1 (figure index) and sealed re-measure (measurer's job).
+- **Suite:** full backend `-n 3`: 12808 passed, 32 skipped, 31 xfailed, 0 failed (T-365 file: 250 tests plus 1 xfail before the changes grew to the R2 set, all green).

@@ -72,6 +72,7 @@ class Pair:
     q_words: list[list[str]]      # label readings used for a pair that HOLDS the claimed figure (most generous: more words, so fewer blocks)
     p_words: list[str]            # the label reading used for a pair the claim names (strict: fewer words)
     unitable: list[str] | None = None   # the label's words when its first word may be the previous value's unit
+    heading: list[str] | None = None    # first pair of a run: the gap words in front of the label reading (a heading, a company name)
 
 
 def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
@@ -88,13 +89,13 @@ def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
     def close():
         nonlocal cur
         if 2 <= len(cur) <= CAP_PAIRS:
-            seen: dict[str, int] = {}
+            seen: dict[str, list[tuple[str, ...]]] = {}
             for pr in cur:
                 if pr.unitable:
-                    w0 = pr.unitable[0].casefold()
-                    seen[w0] = seen.get(w0, 0) + 1
-            for pr in cur:    # the same first word in two gaps ("hours" in "24 hours Urgent ... 4 hours Routine ...") is a unit, not a label word
-                if pr.unitable and seen[pr.unitable[0].casefold()] >= 2:
+                    seen.setdefault(pr.unitable[0].casefold(), []).append(tuple(w.casefold() for w in pr.unitable[1:]))
+            for pr in cur:    # the same first word in two gaps ("hours" before "Urgent ..." and "Routine ...") is a unit; a label that repeats whole ("Net profit") is not
+                rests = seen.get(pr.unitable[0].casefold()) if pr.unitable else None
+                if rests and len(rests) >= 2 and len(set(rests)) == len(rests):
                     pr.q_words = [pr.unitable[1:]]
             runs.append(cur)
         cur = []
@@ -117,7 +118,7 @@ def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
             continue
         # label: the words after the last boundary of the gap
         cuts = list(_BOUNDARY.finditer(gap))
-        bounded = bool(cuts)
+        bounded = bool(cuts) and (not first or gap[cuts[-1].start()] in "\n|;")   # a comma or sentence end in flat text may close a heading, not a label
         seg = gap[cuts[-1].end():] if cuts else gap
         tail = gap[:cuts[-1].start()] if cuts else ""
         words = seg.split()
@@ -137,7 +138,10 @@ def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
         else:
             q, p = [words[-LABEL_WORDS:]], words[-LABEL_WORDS:]
         key = None if _composite(text, m) else _key(m)
-        cur.append(Pair(key, m.start(), year, q, p, words if (q and len(q) == 2) else None))
+        head = None
+        if first:      # everything in front of the label reading is heading (company or council name, summary title)
+            head = (gap[:cuts[-1].end()].split() if cuts else []) + words[:max(0, len(words) - len(p))] if not year else gap.split()
+        cur.append(Pair(key, m.start(), year, q, p, words if (q and len(q) == 2) else None, head))
         start, first = _value_end(text, m), False
         if len(cur) > CAP_PAIRS:
             cur = []        # too long to trust; the next pairs start a new run (this one is dropped by close's cap check)
@@ -237,10 +241,19 @@ def _figure_blocked(span: str, fm: re.Match, texts, read_, stem, stop) -> bool:
     if any(p.year is not None for _, p in holders):
         return False
     # 3. a non-year label: the claim words next to the figure name another pair of the run better than the pairs that hold it
-    cw = _claim_stems(span, fm, a, b, stem, stop)
-    if not cw:
+    cw0 = _claim_stems(span, fm, a, b, stem, stop)
+    if not cw0:
         return False
     for run, h in holders:
+        # a heading word (company, council, summary title) is never a label match, unless a label of the run uses it too
+        labw = set()
+        for q in run:
+            labw |= _lstems(q.p_words, stem, stop)
+            for ws in q.q_words:
+                labw |= _lstems(ws, stem, stop)
+        cw = cw0 - (_lstems(run[0].heading or [], stem, stop) - labw)
+        if not cw:
+            return False
         qs = max(len(cw & _lstems(ws, stem, stop)) for q in run if q.key == key and q.year is None for ws in q.q_words)
         best = max((len(cw & _lstems(q.p_words, stem, stop)) for q in run if q.key != key and q.year is None), default=0)
         if best < 1 or best <= qs:
