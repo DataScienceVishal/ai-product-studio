@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN } from "./tender";
+import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -846,6 +846,22 @@ describe("attestation of unsupported claims (T-312 slice 2)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
     expect(await screen.findByRole("button", { name: "Attest" })).toBeTruthy();
     expect(calls(m, `DELETE /api/packs/${PID}/attestations/${AID}`)).toBe(1);
+  });
+
+  it("isolates the claim span with <bdi> so a bidi override cannot reorder the rest of the line (T-314 Sec N1)", async () => {
+    at(`/coverage?id=${PID}`);
+    const rlo = "We hold \u202eISO 9001\u202c certification.";
+    serve(tbl(cov({ attestable: [item({ span: rlo, attestation_id: AID })], attestations: [att({ span: rlo })] })));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    const spans = await screen.findAllByTestId("att-span");
+    expect(spans.length).toBeGreaterThan(0);
+    for (const el of spans) { expect(el.tagName).toBe("BDI"); expect(el.textContent).toBe(rlo); }
+  });
+
+  it("warning names the account email, and the earlier-attested hint does not say it 'counts again' (T-314 Sec N2, S2)", () => {
+    expect(ATTEST_WARNING).toMatch(/account email/);
+    expect(ATTEST_WARNING).not.toMatch(/Your name/);
+    expect(PREVIOUSLY_ATTESTED).not.toMatch(/counts again/);
   });
 
   it("renders note, claim span and signer strictly as text", async () => {

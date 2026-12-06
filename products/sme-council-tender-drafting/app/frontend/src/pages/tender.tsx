@@ -707,7 +707,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
                     const v = verdictOf(c.verdict);
                     return (
                       <tr key={c.seq} data-verdict={c.verdict} className={`border-b border-slate-200 align-top ${c.verdict === "supported" ? "" : c.verdict === "unchecked" || c.verdict === "opinion" ? "bg-amber-50" : "bg-red-50"}`}>
-                        <td className="py-2 pr-3">{c.span}</td>
+                        <td className="py-2 pr-3"><bdi>{c.span}</bdi></td>
                         <td className="pr-3"><Badge tone={v.tone}>{v.label}</Badge></td>
                         <td className="pr-3">{c.cited_ids.map((n) => `E-${n}`).join(", ")}{c.evidence_quote && <q className="block text-slate-600">{c.evidence_quote}</q>}</td>
                         <td>{c.reason}</td>
@@ -746,8 +746,8 @@ export function attestNoteProblem(raw: string): string | null {
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(note) || visible < 12 || note.length > 500 || letters < 3) return ATTEST_NOTE_HELP;
   return null;
 }
-export const ATTEST_WARNING = "Attesting says you know this sentence is true although the evidence does not show it. Your name and this note go into the exported Word file. Editing the answer or running the check again cancels the attestation.";
-export const PREVIOUSLY_ATTESTED = "Previously attested. It counts again only because the text has not changed since. Check the note still holds before you sign off.";
+export const ATTEST_WARNING = "Attesting says you know this sentence is true although the evidence does not show it. Your account email, this sentence and your note go into the exported Word file. Editing the answer or running the check again cancels the attestation.";
+export const PREVIOUSLY_ATTESTED = "Attested earlier. Check the note still holds before you sign off.";
 
 /** Owner-only attestation of unsupported claims. Everything from the server is rendered as text (React escaping only). */
 function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string; c: Coverage; owner: boolean; locked: boolean; reload: () => void }) {
@@ -807,7 +807,7 @@ function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string
           const a = it.attestation_id ? byId.get(it.attestation_id) : undefined;
           return (
             <li key={it.claim_id} data-testid={`attestable-${it.claim_id}`}>
-              <Link to={`/draft?id=${it.requirement_id}`}>{it.ref || `Q${it.seq}`}</Link>: <span data-testid="att-span">{it.span}</span>
+              <Link to={`/draft?id=${it.requirement_id}`}>{it.ref || `Q${it.seq}`}</Link>: <bdi data-testid="att-span">{it.span}</bdi>
               {a ? attView(a) : owner && !locked && open !== it.claim_id && <div className="mt-2"><Button type="button" variant="secondary" onClick={() => { setOpen(it.claim_id); setText(""); setProblem(null); }}>Attest</Button></div>}
               {!a && owner && open === it.claim_id && (
                 <form onSubmit={(e) => submit(e, it)} className="mt-2 space-y-2 rounded-md border border-slate-300 p-3">
@@ -824,7 +824,7 @@ function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string
         })}
         {orphans.map((a) => (
           <li key={a.id} data-testid={`attestation-orphan-${a.id}`}>
-            <span data-testid="att-span">{a.span}</span>{attView(a)}
+            <bdi data-testid="att-span">{a.span}</bdi>{attView(a)}
             {problem?.claim === a.claim_id && <div className="mt-2"><Alert>{problem.msg}</Alert></div>}
           </li>
         ))}
@@ -929,7 +929,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
         <Card title="Opinion sentences, not evidence-checked">
           <p className="mb-2 text-sm text-slate-700">These sentences state an opinion with no checkable fact, so the checker did not test them against your evidence. You confirm them when you sign off.</p>
           <ul className="list-disc pl-5 text-sm" data-testid="opinion-list">
-            {(c.opinions ?? []).map((o, i) => <li key={i}><Link to={`/draft?id=${o.requirement_id}`}>{o.ref || `Q${o.seq}`}</Link>: {o.span}</li>)}
+            {(c.opinions ?? []).map((o, i) => <li key={i}><Link to={`/draft?id=${o.requirement_id}`}>{o.ref || `Q${o.seq}`}</Link>: <bdi>{o.span}</bdi></li>)}
           </ul>
         </Card>
       )}

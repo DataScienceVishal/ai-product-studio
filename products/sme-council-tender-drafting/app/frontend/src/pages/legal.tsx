@@ -16,6 +16,9 @@ export function Privacy() {
       <div className="space-y-3 text-slate-700">
         <p><strong>What we keep.</strong> Your company name, the email addresses and roles of your team, a scrambled
           (hashed) form of each password, the documents and drafts you create, {isBillingEnabled() && "your plan, "}and how many AI tokens you use.</p>
+        <p><strong>What goes into an exported file.</strong> When an owner signs off a pack, the exported Word file names the
+          reviewer and shows the signing account's email address. When an owner attests a sentence the check could not back,
+          the file also shows that owner's account email, the sentence and the source note they typed, so the buyer can see who vouched for it.</p>
         <p><strong>Why.</strong> To run the service you signed up for, to secure your account{isBillingEnabled() ? ", and to bill you" : ""}.</p>
         <p><strong>Who processes it.</strong> Our hosting provider (Microsoft Azure; for now our servers and database are in Microsoft's France Central region, in the EU), Microsoft's Azure OpenAI
           service, which receives the text of the tender and evidence documents you upload (these may name your staff) and your notes so it can extract requirements, draft answers and check them{isBillingEnabled() && ", and our payment provider once payments are switched on"}. Each processes data under its own
