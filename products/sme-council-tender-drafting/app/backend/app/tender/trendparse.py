@@ -391,6 +391,7 @@ def _prose_pair(s: list[Tok], no: int, blk: int, now_year: int) -> list[Fact] | 
     can only pair figures stated in one sentence."""
     if not s:
         return None
+    # single facts (C4/C5) exist so the passage parses and so the matcher can count their period (M3 uniqueness and the intervening-year check)
     pairs: list[tuple[Tok, Tok]] | None = None
     lab: list[str] = []
     if _is(s[0], "WORD", "we"):   # C6
@@ -630,6 +631,8 @@ def backs(span: str, pool: list[str] | None, quote: str, d: str, k: float, yft: 
     if not xs:
         return False
     x = max(xs, key=lambda f: f.period)
+    if any(x.period < f.period < y.period for f in mine):
+        return False   # M3 (round 2): a fact of the metric for a year between X and Y, from any group, passage or qualifier, means X is not Y's predecessor
     if sum(f.period == x.period for f in mine) != 1 or sum(f.period == y.period for f in mine) != 1:
         return False   # M3: a second value for either period anywhere in the pool
     if cl.year is not None:

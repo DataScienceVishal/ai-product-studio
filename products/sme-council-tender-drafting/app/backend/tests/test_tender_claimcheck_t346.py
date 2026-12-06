@@ -1292,3 +1292,55 @@ def test_slice_c_adversarial_inputs_scale_linearly(name):
     assert t(1600) < 0.2
     t1, t5 = t(1600), t(1600 * 3)
     assert t5 < max(0.02, t1 * 12), (name, t1, t5)
+
+
+# ======================================================================================================================================================
+# Slice C round 2: an intervening-year fact anywhere in the pool vetoes (M3)
+# ======================================================================================================================================================
+G = "Turnover was £2.41m in 2022 and £2.97m in 2024."
+T_GAP = "| Metric | 2022 | 2024 | | Turnover | £2.41m | £2.97m |"
+T_GAP2 = "| Metric | 2021 | 2023 | | Turnover | £3.10m | £3.50m |"
+GAP_BLOCKS = [   # (name, claim, {id: passage}); passage 2 holds Y's pair
+    ("v20-c1-second-sentence", PX, {2: G + " Turnover was £3.50m in 2023."}),
+    ("v21-c4-in-year", PX, {2: G + " In 2023 turnover was £3.50m."}),
+    ("v21b-c5", PX, {2: G + " Turnover: £3.50m (2023)."}),
+    ("v22-second-passage", "Turnover rose to £2.97m in 2024 [E-2] [E-3].", {2: G, 3: "Turnover: £3.50m (2023)."}),
+    ("c1-two-pairs", PX, {2: G + " Turnover was £3.10m in 2021 and £3.50m in 2023."}),
+    ("c2-no-claim-year", CU, {2: G + " In 2023 turnover was £3.50m."}),
+    ("c3-c6", "Staff rose to 82 in 2024 [E-2].", {2: "We employed 70 staff in 2022 and 82 in 2024. Staff were 95 in 2023."}),
+    ("c4-c3", PX, {2: "Turnover: 2022 £2.41m, 2024 £2.97m. Turnover: £3.50m (2023)."}),
+    ("middle-lower-too", PX, {2: G + " Turnover was £2.00m in 2023."}),
+    ("middle-unknown-fact", PX, {2: "Turnover was £2.41m in 2022 and £2.97m in 2024. Turnover: 2023 £3.50m, 2027 £4.00m."}),
+    ("slice-a-two-tables", PX, {2: T_GAP + "\n\n" + T_GAP2}),
+    ("slice-a-two-tables-two-passages", "Turnover rose to £2.97m in 2024 [E-2] [E-3].", {2: T_GAP, 3: T_GAP2}),
+    ("slice-b-two-comparatives", PX, {2: "Turnover was £2.97m in 2024 (2022: £2.41m). Turnover was £3.50m in 2023 (2021: £3.10m)."}),
+    ("slice-b-and-c", PX, {2: "Turnover was £2.97m in 2024 (2022: £2.41m). Turnover was £3.50m in 2023."}),
+    ("table-and-prose", PX, {2: T_GAP + "\nTurnover was £3.50m in 2023."}),
+    ("table-and-prose-c", PX, {2: "Turnover was £3.50m in 2023.\n" + T_GAP}),
+    ("down-claim", "Turnover fell to £2.41m in 2024 [E-2].", {2: "Turnover was £2.97m in 2022 and £2.41m in 2024. Turnover was £2.00m in 2023."}),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,ps", GAP_BLOCKS, ids=[g[0] for g in GAP_BLOCKS])
+def test_intervening_year_fact_anywhere_in_the_pool_blocks(name, claim, ps, f):
+    ps = {k: form(v, f) for k, v in ps.items()}
+    quote = ps[2]
+    assert not direct(claim, ps, quote), (name, f)
+    # direct: only the trendparse recovery path is asserted (older regex paths on main may export some of these)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_gap_pair_alone_and_with_later_lower_year_still_export(f):
+    assert not blocks(PX, form(G, f))
+    # older regex paths decide the full route; the parse itself must back these
+    q = form(G + " Turnover was £2.00m in 2025.", f)
+    assert direct(PX, {2: q}, q)
+    q = form(G + " Turnover was £2.50m in 2021.", f)
+    assert direct(PX, {2: q}, q)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_intervening_year_full_route_twin_blocks(f):
+    q = form(G + " Turnover was £3.50m in 2023.", f)
+    assert blocks(PX, q)
