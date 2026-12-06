@@ -72,3 +72,44 @@ python3 -I reviews/T-366b-probe.py <backend>   # both backends: 10 diffs, all fi
 python3 -I reviews/T-351-compare.py <backend> --child <script> kept <out.json>   # 21 scripts x 2: 2475 calls, 0/0
 cd app/backend && python3 -m pytest -q tests/test_tender_claimcheck_t366c.py tests/test_tender_claimcheck_t366b.py tests/test_tender_claimcheck_t366.py tests/test_tender_claimcheck_t357.py tests/test_tender_claimcheck_t350.py
 ```
+
+## Re-check 1 (round 2) - head 19bb664c
+
+**Verdict: CHANGES.** The r08 family is fixed, and the new tests are good. But going left to right opens 2 new invented block->export cases versus main, in production (apply_rules). It also re-opens 8 cases that round 1 had closed.
+
+### 1. r08 aside family: fixed
+`reviews/T-366c-probe.py`, branch vs main vs round 1 (6fb1fa89):
+- r08, r08b, r08c, r08d, r08e, r08f, r08g and r08h: all **block / block / block** (raw / flat / apply) on the branch. Round 1 exported 7 of them in raw and 6 in apply.
+- Honest twin s16 (SB2) exports again (raw and apply), as on main.
+- T-366c probe (90 rows): INV block->export vs main **0/0/0**, HON export->block vs main **0/0/0**. INV exported in apply: main 28, round 1 19, branch 13.
+- T-366b probe (70 rows): 0 INV block->export, 0 HON export->block. INV exported in apply: main 7, branch 0.
+
+### 2. Left to right opens a new hole (must fix)
+New probe `reviews/T-366c-probe2.py`: 18 leading-noun sentences, each run on SB (budget doubled, staff did not) and SB2 (staff doubled, budget did not), so 36 rows. Compared on main, round 1 and the branch.
+
+New invented block->export versus main (raw and apply; flat blocks everywhere because flat multi-row is not read):
+| Probe | Table | main | round 1 | branch |
+|---|---|---|---|---|
+| l14 "Budget, staff - remarkably - doubled between 2021 and 2023" | SB | block | block | **export** |
+| l15 "Despite cuts, budget, staff, remarkably, doubled between 2021 and 2023" | SB | block | block | **export** |
+
+Both are invented under any reading. If "staff" is the subject, staff did not double. If "budget, staff" is a list, both had to double. The cause is `_clause_pick` (trendclaims.py:381). It now takes the **first** non-skippable clause with heads, so it picks "budget" and checks the claim against the budget row. Main and round 1 picked "staff".
+
+The same change re-opens invented exports that round 1 had closed (back to main's level, so not below the bar, but a lost gain): l01 "Budget, staff, remarkably, doubled", l05, l06, l07, l08, l10, l13 and l16 on SB. That is 8 rows that went block (round 1) -> export (branch) in raw and apply. Their SB2 twins went export -> block. That is safe, but it means the honest reading is lost too.
+
+Honest export->block regressions versus main: 1 (l14 SB2). Rows that changed versus main: 3 of 36 (l14 SB, l14 SB2, l15 SB). The rest are as on main.
+
+The real problem is ambiguity. "X, Y, <adverb>, doubled" has two candidate subject clauses, and neither direction is right for every sentence. r08 needs the first clause; l01 and l15 need the nearest.
+
+**Fix:**
+1. Restore the nearest-first (reversed) walk.
+2. Make absolute constructions skippable in `_skippable` instead: a clause ending in permitting, allowing, willing, wise, notwithstanding, "or not" or "and all", or containing "being". This keeps r08-r08g blocked and s16 exporting.
+3. Then fail closed on any remaining ambiguity. If more than one non-skippable clause with heads stands before the verb and their heads differ, a backed row must exist for **every** candidate. The simpler option is to return an empty subject so the caller blocks.
+4. Add l01, l14 and l15 (SB, must-block) and r08b, r08f (must-block) as tests, raw and apply.
+
+### 3. Tests fail with the fix reverted: yes
+With `reversed(clauses[:-1])` restored, tests/test_tender_claimcheck_t366c.py fails exactly 4 tests: r08b_bad, s16_ok, r08f_bad and s16f_ok.
+
+### Tests (branch, own DB rev366_test)
+`pytest tests/test_tender_claimcheck_t366c.py t366b t366 t357 t350`: exit 0. About 453 collected (counted from the progress dots; the summary line was cut off), 4 skipped (flat multi-row twins, as before), 0 failed.
+The full suite was not run here (the Studio Lead is running it).
