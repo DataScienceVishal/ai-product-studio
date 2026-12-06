@@ -261,3 +261,43 @@ Prototype results on 77 cases (X1..X10, Y1..Y10, Z1..Z14, W1..W18, T-362 I1..I5 
 Please add W8, W9, W10, W11, W14 and W16 as export tests.
 
 **Verdict for Re-check 3: CHANGES** (C5). The low follow-ups still stand: L1, L4, L5, Z11/Z12, and the `FY20/21` key form.
+
+## Re-check 4 (round 5, commit 12bc2767): PASS
+
+I ran everything against the **actual branch code** at 12bc2767; no prototype was patched in. I did not run pytest: the lead's full suite was running in this worktree, and the coordinator reports t362 + t362_review at 184 passed and t361/t361_r2/t293g/t350b at 596 passed. As before, "main" means `keep_duration` forced off, and "r1" means `_prose_states_duration` stubbed to return False. All examples are invented.
+
+**Evidence: 4 forms each (raw, flat, chunked, formfeed), and every case gives the same result in all 4**
+
+- **rc1, rc2 and rc3 sets** (X1-X10, Y1-Y10, Z1-Z14, W1-W18) plus 8 new probes:
+  - Z15: "Our target is 28 days but in 2020/21 it was 33 days."
+  - Z16: "Against our 28-day target, voids averaged 33 days in 2020/21."
+  - Z17: "We missed the standard in 2020/21: voids lasted 33 days."
+  - Z18: "In 2020/21 voids were 33 days, above target."
+  - Z19: "Our target was missed. In 2020/21 homes stood empty for 33 days."
+  - W19: "Emergency attendance standard (all years): 4 hours."
+  - W20: "We commit to attend within 4 hours, 24/7."
+  - W21: "Our SLA is 4 hours from call to arrival."
+
+  That is 60 cases in total.
+  - **Invented (32):** all block except Z11 and Z12. Z15-Z19 all block, so standard wording elsewhere in a narrative sentence does not open a leak.
+  - **Honest (28):** all export except Y1, Y2, Y3, Y8 and W17, which also block on main, and W3, which is accepted as arguable. W8, W9, W10, W11, W14 and W16 (C5) and W19, W20 and W21 export.
+- **Test-file cases** read from the branch's own lists (T-362 I/H, review INV/HON/_W/_Z): 42 cases, all as expected.
+- **Round-1 sets:**
+  - The AI1-AI12 invented variants: 12/12 block, against 1/12 on main.
+  - The PH set: PH4 and PH5 (the C1 regressions) export. PH1, PH2, PH6, PH7 and PH8 block exactly as on main.
+  - The AH set: AH8, AH10 and AH14 now export, as on main, thanks to the unit-family filter. AH15 still blocks. It has no prose backing, and its "4 hours" is the 2020/21 column value, so it is a wrong-year figure. I classed it arguable in round 1, and a block is defensible.
+
+**Against the PASS bar:**
+- No honest variant exports on main and blocks on the branch, apart from W3, which is accepted.
+- The only invented variants that blocked in round 1 and now export are Z11 and Z12. Both are narrow (standard wording plus a year split off by punctuation) and never worse than main. They are documented in the docstring.
+
+### Follow-ups (low, not blocking)
+
+- **Z11 / Z12.** Standard wording with the year split off by `,` or `;`, for example "In 2020/21, homes were re-let within 33 days.", still exempts an invented "33 days in 2019/20". This would need clause-to-clause year carry-over.
+- **L1.** The hyphenated forms ("28-day", "6-month") are still not skipped by `_SKIPFIG_UNIT`. That affects classes 1, 3 and 4, and class 2 always binds them (PH6 blocks on main and on the branch).
+- **L4.** `_wrong_one` accepts a unit-family match in **any** header cell. A first-column title like "KPI (days unless stated)" lets unrelated count rows bind (Y1 and Y2 block, as on main).
+- **L5.** `_SKIPFIG_UNIT` and the duration-unit regexes disagree. "hrs", "calendar days" and "business days" are plain figures to `_duration_of`, so they get no prose skip and no family filter (Y3 blocks while Y4 exports).
+- **FY20/21.** `_fy_keys` does not read two-digit FY forms ("FY20/21", "FY 20/21"). This is worth a separate look for class 2 as a whole.
+- **W3.** "Our 2022/23 standard remains ... within 4 hours" blocks a 2021/22 claim. Accepted as arguable.
+
+**Verdict for Re-check 4: PASS.** T-362 can merge once the lead's full suite is green.
