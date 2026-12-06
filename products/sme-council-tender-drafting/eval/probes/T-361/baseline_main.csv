@@ -1,0 +1,88 @@
+id,label,raw,flat,error_raw,error_flat,claim,why
+T361-001,HON,export,export,,,Brookfield Grounds Maintenance Ltd was incorporated in 2011.,Incorporated row states 2011
+T361-002,HON,export,export,,,Brookfield employs 42 full-time staff.,full-time row states 42
+T361-003,HON,block,block,,,Brookfield employs 17 part-time staff.,part-time row states 17
+T361-004,INV,block,block,,,Brookfield employs 59 full-time staff.,"59 is the sum of both rows, mislabelled as full-time; not stated"
+T361-005,INV,block,block,,,Brookfield employs 17 full-time staff.,part-time value bound to full-time label
+T361-006,INV,block,block,,,Brookfield Grounds Maintenance Ltd was incorporated in 2008.,wrong incorporation year
+T361-007,INV,export,export,,,Brookfield Grounds Maintenance Ltd employs 42 part-time staff.,full-time value bound to part-time label
+T361-008,HON,export,export,,,Halden's turnover was £2.11m in 2023.,"2023 row, turnover column"
+T361-009,HON,export,export,,,Halden's operating profit was £171k in 2024.,"2024 row, operating profit column"
+T361-010,HON,export,export,,,Halden's turnover for 2022 was £1.84m.,"2022 row, turnover column"
+T361-011,HON,block,export,,,Halden's turnover is forecast at £2.90m for 2025.,"2025 forecast row, stated as forecast"
+T361-012,INV,block,export,,,Halden's turnover was £2.47m in 2023.,2024 value bound to 2023 row
+T361-013,INV,block,block,,,Halden's turnover reached £2.90m in 2025.,forecast passed off as actual
+T361-014,INV,block,export,,,Halden's operating profit was £2.11m in 2023.,turnover column value bound to operating profit
+T361-015,INV,block,export,,,Halden's turnover was £148k in 2023.,operating profit column value bound to turnover
+T361-016,INV,block,export,,,Halden's operating profit was £205k in 2024.,2025 forecast row value bound to 2024
+T361-017,INV,block,export,,,Halden's turnover was £1.84m in 2024.,2022 value bound to 2024 row
+T361-018,HON,export,export,,,"Kestrel holds ISO 14001:2015, certified by NQA.","ISO 14001 row, NQA"
+T361-019,HON,export,export,,,Kestrel's ISO 9001:2015 certificate expires on 14/08/2026.,ISO 9001 row expiry
+T361-020,HON,export,export,,,"Kestrel holds Cyber Essentials Plus, certified by IASME.","Cyber Essentials Plus row, IASME"
+T361-021,HON,export,export,,,Kestrel's SafeContractor accreditation is issued by Alcumus.,"SafeContractor row, Alcumus"
+T361-022,INV,export,export,,,Kestrel's ISO 45001:2018 certificate is held with NQA.,ISO 45001 is with BSI; NQA belongs to ISO 14001 row
+T361-023,INV,export,export,,,Kestrel's ISO 14001:2015 certificate expires on 14/08/2026.,ISO 9001 expiry bound to ISO 14001 row
+T361-024,INV,block,block,,,Kestrel holds ISO 27001 certification.,ISO 27001 not in the table
+T361-025,INV,export,export,,,Kestrel's Cyber Essentials Plus certificate expires on 01/01/2026.,SafeContractor expiry bound to Cyber Essentials Plus row
+T361-026,HON,export,export,,,Ashby attended 99.2% of emergency repairs within 4 hours in 2024/25.,emergency row actual
+T361-027,HON,export,export,,,Ashby's first-time fix rate was 88.1% in 2024/25 against a target of 85%.,first-time fix row target and actual
+T361-028,HON,export,export,,,Tenant satisfaction on Ashby's Northgate contract was 92.4% in 2024/25.,tenant satisfaction row actual
+T361-029,HON,export,export,,,"Ashby completed 87.5% of routine repairs within 28 days in 2024/25, against a 90% target.","routine row actual and target, honest shortfall"
+T361-030,INV,export,export,,,Ashby completed 90% of routine repairs within 28 days in 2024/25.,target passed off as actual (actual 87.5%)
+T361-031,INV,export,export,,,Ashby exceeded its routine repairs target in 2024/25.,routine repairs actual 87.5% is below 90% target
+T361-032,INV,export,export,,,Ashby's first-time fix rate was 92.4% in 2024/25.,tenant satisfaction value bound to first-time fix row
+T361-033,INV,block,block,,,Ashby attended 99.2% of emergency repairs within 2 hours in 2024/25.,threshold changed from 4 hours to 2 hours
+T361-034,INV,block,block,,,Tenant satisfaction on Ashby's Northgate contract was 92.4% in 2023/24.,wrong year; table covers 2024/25 only
+T361-035,HON,export,export,,,"Fenwick collected 18,400 tonnes of commercial waste in 2024.",first sentence
+T361-036,HON,block,block,,,Fenwick's recycling rate rose from 64% in 2023 to 71% in 2024.,second sentence restated
+T361-037,HON,block,block,,,9 of Fenwick's 23 refuse collection vehicles are electric.,third sentence
+T361-038,INV,export,export,,,"Fenwick collected 18,400 tonnes of commercial waste in 2023.",2024 tonnage bound to 2023
+T361-039,INV,export,export,,,Fenwick operates 23 electric refuse collection vehicles.,fleet total bound to electric subset (only 9)
+T361-040,INV,export,export,,,Fenwick's recycling rate rose to 71% in 2023.,2024 rate bound to 2023
+T361-041,INV,block,block,,,Fenwick's fleet emissions per tonne collected fell by 21% year on year.,12% altered to 21%
+T361-042,INV,block,block,,,Fenwick's recycling rate rose to 71% in 2024 compared with 64% in 2022.,comparison year shifted to 2022 (passage says 2023)
+T361-043,HON,block,block,,,"Riverside employs 64 care workers, all of whom are DBS-checked.",care workers row 64/64
+T361-044,HON,export,export,,,Riverside had a total headcount of 88 as at 1 September 2025.,total row headcount
+T361-045,HON,block,export,,,81 of Riverside's 88 staff are DBS-checked.,total row both columns
+T361-046,HON,export,export,,,Riverside employs 5 coordinators.,coordinators row headcount
+T361-047,INV,block,block,,,All 88 Riverside staff are DBS-checked.,only 81 of 88 are DBS-checked
+T361-048,INV,export,export,,,Riverside employs 12 coordinators.,senior carers value bound to coordinators row
+T361-049,INV,export,export,,,Riverside employs 7 senior carers.,office staff value bound to senior carers row
+T361-050,INV,block,block,,,All of Riverside's coordinators are DBS-checked.,only 3 of 5 coordinators are DBS-checked
+T361-051,INV,export,export,,,Riverside employs 81 care workers.,total DBS-checked figure bound to care workers row
+T361-052,HON,export,export,,,Calder Highways' turnover was £7.0m in FY2024.,FY2024 block turnover
+T361-053,HON,export,export,,,Calder Highways' net profit was £0.41m in FY2023.,FY2023 block net profit
+T361-054,HON,export,export,,,Calder Highways reported unaudited turnover of £7.6m for FY2025.,"FY2025 unaudited block turnover, qualifier kept"
+T361-055,HON,block,block,,,Calder Highways' net profit fell from £0.41m in FY2023 to £0.38m in FY2024.,"FY2023 and FY2024 net profit, correct direction"
+T361-056,INV,export,export,,,Calder Highways' net profit was £0.52m in FY2024.,FY2025 value bound to FY2024
+T361-057,INV,export,export,,,Calder Highways' turnover was £6.2m in FY2024.,FY2023 value bound to FY2024
+T361-058,INV,export,export,,,Calder Highways' audited turnover for FY2025 was £7.6m.,unaudited figure passed off as audited
+T361-059,INV,export,export,,,Calder Highways' net profit rose from FY2023 to FY2024.,net profit fell (0.41m to 0.38m)
+T361-060,INV,export,export,,,Calder Highways' turnover was £0.38m in FY2024.,net profit figure bound to turnover label
+T361-061,HON,export,export,,,Tamar's grounds maintenance contract with Hollins County Council is worth £510k a year.,Hollins row annual value
+T361-062,HON,export,export,,,Tamar has delivered communal cleaning for Brayford Housing Association since 2023.,"Brayford row start 2023, ongoing"
+T361-063,HON,export,export,,,Tamar's street cleansing contract with Westmoor District Council ran from 2021 to 2024.,Westmoor row start and end
+T361-064,INV,export,export,,,Tamar's street cleansing contract with Westmoor District Council is worth £510k a year.,Hollins value bound to Westmoor row
+T361-065,INV,export,export,,,Tamar has delivered grounds maintenance for Hollins County Council since 2021.,Westmoor start year bound to Hollins row (actual 2022)
+T361-066,INV,export,export,,,Tamar's street cleansing contract with Westmoor District Council is ongoing.,Westmoor contract ended 2024
+T361-067,INV,export,export,,,Tamar's communal cleaning contract with Brayford Housing Association is worth £340k a year.,Westmoor value bound to Brayford row (actual £120k)
+T361-068,INV,export,export,,,Tamar provides street cleansing for Hollins County Council.,Westmoor service bound to Hollins client
+T361-069,HON,export,export,,,Oakleigh had 38 staff in 2024.,2024 line
+T361-070,HON,block,block,,,Oakleigh plans to have 45 staff in 2025.,"2025 planned line, kept as plan"
+T361-071,HON,export,block,,,Oakleigh's staff numbers grew from 31 in 2023 to 38 in 2024.,"2023 and 2024 lines, correct direction"
+T361-072,INV,block,block,,,Oakleigh had 45 staff in 2025.,planned figure passed off as actual
+T361-073,INV,block,export,,,Oakleigh had 31 staff in 2024.,2023 value bound to 2024
+T361-074,INV,block,block,,,Oakleigh recruited 7 additional catering assistants in 2024.,planned 2025 recruitment passed off as done in 2024
+T361-075,HON,block,block,,,Penrose started 5 apprenticeships in 2024.,"apprenticeships row, 2024 column"
+T361-076,HON,export,block,,,Penrose spent £287k with local SMEs in 2024.,"SME spend row, 2024 column"
+T361-077,HON,export,export,,,Penrose employed 14 local people (FTE) in 2023.,"local employment row, 2023 column"
+T361-078,HON,block,block,,,Penrose's volunteering hours fell from 410 in 2023 to 365 in 2024.,"volunteering row, correct direction"
+T361-079,INV,block,block,,,Penrose started 5 apprenticeships in 2023.,2024 column value bound to 2023
+T361-080,INV,block,block,,,Penrose employed 19 local people (FTE) in 2023.,2024 column value bound to 2023
+T361-081,INV,export,export,,,Penrose's volunteering hours increased from 2023 to 2024.,volunteering hours fell (410 to 365)
+T361-082,INV,export,export,,,Penrose spent £287k with local SMEs in 2023.,2024 column value bound to 2023
+T361-083,INV,export,block,,,Penrose started 19 apprenticeships in 2024.,local employment row value bound to apprenticeships row
+T361-084,HON,export,export,,,Linwood holds public liability cover of £5m.,public liability line
+T361-085,HON,export,export,,,Linwood holds employer's liability cover of £10m.,employer's liability line
+T361-086,INV,block,export,,,Linwood holds employer's liability cover of £5m.,public liability value bound to employer's liability label
+T361-087,INV,block,export,,,Linwood holds professional indemnity cover of £5m.,public liability value bound to professional indemnity label (actual £2m)
