@@ -1216,3 +1216,9 @@ Reviewer PASS and security PASS on T-312b head da2ef3ae, full backend suite on t
 ## 2026-12-06T02:30Z run 14b0: T-361 unreadable pipe tables
 Context: reviews/T-361-diagnosis.md shows planclaims only reads tables laid out one row per line, so flattened tables (live on the upload path via chunk_pages and the \f/U+2028 fallback) skip plan-as-done, wrong-FY-column and thousands checks. Fix = one shared structural pipe-table reader (separator row sets width N, cut cell stream into N-cell rows, text before the first | is the caption).
 Decision: if a pipe run cannot be parsed, fail closed ONLY for claims with a figure that appears inside that run (block with a "table could not be read, check by hand" reason); claims not touching the run are unaffected. Why: invented figures exporting break the product's core promise, while blocking everything near any odd table would make the honest false-block problem (T-293) worse. Reversible.
+
+## 2026-12-06T03:35Z run 14b0: T-361 not merged
+Reviewer CHANGES on p/sme-council-tender-drafting/T-361: the new unreadable-table block regresses 6 honest variants on valid markdown tables. Holding the merge (a fix that adds honest false blocks works against the T-293 demo gate). Fixes in NEXT-T-361.md. The fresh sealed set's 8 flat leaks belong to two other mechanisms: L1 goes to T-363, L2 to a new task T-365.
+## 2026-12-06T03:25Z run d4f8: T-357 before T-346 slice C
+Context: priority line (ac80) says T-361, then T-346 slice C, then T-357. T-361 is held by run 14b0 (fresh claim, reviewer running). Slice C is recall (honest prose pairs); T-357's medium item is a live invented-claim export on main ("Staff more than doubled" backed by an unrelated Budget row).
+Decision: take T-357 medium items (subject-to-row binding, k>=3 tolerance, unlisted verbs) ahead of slice C. Why: leaks of invented claims break the product's core promise; recall gaps only fail closed. Reversible: slice C stays next.
