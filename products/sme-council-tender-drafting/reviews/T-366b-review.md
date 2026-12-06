@@ -65,3 +65,48 @@ python3 -I reviews/T-366b-probe.py <backend>        # each backend, diffed (coun
 python3 -I reviews/T-351-compare.py <backend> --child <script> kept <out.json>   # 21 scripts x 2 backends: 2475 calls, 0/0 flips
 pytest -q -p no:cacheprovider tests/test_tender_claimcheck_t366b.py tests/test_tender_claimcheck_t366.py   # branch: 0 F; main copy: 9 F
 ```
+
+---
+
+## Re-check 1 (round 2, head 488d3969)
+
+### Verdict: PASS
+
+### What changed
+Round 2 adds a new `_clause_heads()` function, which now does the subject binding for the verb, 'twice as many' and 'N times'/'factor' forms. It reads the subject from the last comma clause that has content. If that clause opens with a `_PREP` word, only the head of its last segment counts. When the verb is set off by commas, the subject comes from the sentence-initial clause. The duplicate `became` is gone, and there are 8 new `adj_*` tests (4 must-block, 4 honest twins), each in raw and flat form. The change is structural and has no phrase lists. That fixes critical issue 1.
+
+### Evidence
+1. **Probes.** I added 22 new cases to `reviews/T-366b-probe.py`: 13 invented (j01 to j13) and 9 honest (k01 to k09). They cover:
+   - prepositional and conjunction openers ('while', 'since', 'during'), two stacked adjuncts, and a factor or 'twice as many' after an adjunct;
+   - the comma-isolated-verb fallback, including attempts to abuse it: a prepositional opener before the isolated subject (j01), 'as with the budget' (j02), a budget opener before an isolated staff subject (j03), and a fallback clause cut off by a 300-character preamble (j10);
+   - a dash parenthetical, an 'in line with' phrase and a relative clause naming the other row.
+
+   I ran the full 70-case set on main 159ad4fc and branch 488d3969:
+
+   | | raw unbacked | flat unbacked | apply_rules (production) |
+   |---|---|---|---|
+   | INV block->export | **0** | **0** | **0** |
+   | INV export->block (fixes) | 11 | 1 | 11 |
+   | HON export->block | 1 | 0 | 1 |
+   | HON block->export | 0 | 0 | 0 |
+
+   - All 7 round-1 regressions (i01 to i05, i21, i22) now match main again.
+   - The fallback now also closes main's i06 'Staff, like the budget,', i07 'not budget', j02 'as with the budget' and j11 'Since the budget uplift'.
+   - The one honest export->block is k01, "Since 2021 staff in the depots doubled between 2021 and 2023". The prepositional-opener rule keeps only the last segment, {depot}, so the Staff row no longer binds. This fails closed, and I accept it. The comma form k08 "Over two years, staff in the depots doubled" still exports, so a writer can reword. Worth recording in DECISIONS.
+2. **T-351 harness, main vs 488d3969:** 21 scripts, **2,475 calls, 0 block->export, 0 export->block.**
+3. **New tests.**
+   - On the branch: `test_tender_claimcheck_t366b.py` and `test_tender_claimcheck_t366.py` run with 0 F and 10 skips, all flat multi-row honest twins as documented.
+   - On main: the t366b file fails 9 tests. Of the new `adj_*` cases, only `adj_after_bad[raw]` fails on main. That is expected: main already blocked despite/with/unlike, because those were regressions from round 1. Those three are regression guards for this branch's own heuristic, which is the right use for them.
+
+### Still open (exist on main too, not blocking; propose a follow-up task)
+These export on both main and branch:
+- j03 "Budget aside, staff, remarkably, doubled"
+- j04 dash parenthetical "Staff numbers - like the budget - doubled"
+- j05 "in line with budget"
+- j06 relative clause "that the budget paid for"
+- i11 and i24 ('twice as many' with another row named after or before the phrase)
+- i18 ('Agency staff' row satisfying 'Staff numbers')
+
+j01 and j07 export in raw `unbacked` on both, and the production path blocks them.
+
+Commands: same as above. `git -C <scratch>/rev366b checkout --detach 488d3969`; `T-366b-probe.py` on both backends; T-351 `--child <script> kept` for the 21 scripts on the branch, compared with the earlier main logs; the t366b test file copied into the main worktree and removed afterwards.
