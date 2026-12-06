@@ -223,3 +223,10 @@ def test_unreadable_never_a_silent_empty():
 def test_no_deny_word_lists_added():
     src = Path(pt.__file__).read_text()
     assert "frozenset" not in src
+
+
+def test_flat_header_after_prose_with_pipes_is_read():
+    txt = "**Ref:** HF-1 | **Owner:** Quality manager. Headcount 102. | Course | Applies to | Done | |---|---|---|\n| Induction | All 102 | 100% |\n| COSHH | Grounds | 97% |"
+    for t in (txt, _flat(txt)):
+        r = pt.read(t)
+        assert r.unreadable == [] and r.tables[0][0] == ["Course", "Applies to", "Done"] and len(r.tables[0][1]) == 2

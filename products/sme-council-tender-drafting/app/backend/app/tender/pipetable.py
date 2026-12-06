@@ -92,8 +92,10 @@ def read(text: str) -> Read:
         header_ok = hi >= 0 and hi > prev_end_idx and not t[pipes[si - 1] + 1:pipes[si]].strip()
         if header_ok:
             header_ok = not any(_BREAK.search(gap(k)) for k in range(hi, si - 1))
-        if header_ok and hi - 1 > prev_end_idx and not _BREAK.search(gap(hi - 1)):
-            header_ok = False   # a cell sits left of the header's first pipe on the same line: the header is wider than the separator
+        if header_ok and hi - 1 > prev_end_idx and not _BREAK.search(gap(hi - 1)) and _BREAK.search(t[pipes[si - 1] + 1:pipes[si]]):
+            # line form (the header's own line ends before the separator): a cell sits left of its first pipe on that same line, so the header
+            # is wider than the separator. In a flattened passage text before the header may hold pipes of its own prose, so it is not judged.
+            header_ok = False
         start_idx = hi if header_ok else si
         # chain: pipes reachable from the separator's last pipe through cell-like gaps (whitespace anywhere, or text without a line break)
         j = sep_last

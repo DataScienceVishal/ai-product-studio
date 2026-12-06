@@ -279,9 +279,12 @@ def _in_thousands(ev: list[str], fig: tuple[Decimal, str], word: str = "") -> bo
                             else:
                                 seen.append(rscoped or bool(_THOUS.search(cell)))
         for ln in rd.prose:
+            verdict: list[bool] = []   # one marker test per line, not per figure (a long line with many figures would be quadratic)
             for v, u, a, b in tc._figs(ln):
                 if _same((v, u), fig):
-                    seen.append((_thous_nonmoney(ln) if word else bool(_THOUS.search(ln))) and (not word or word in ln.casefold()))
+                    if not verdict:
+                        verdict.append((_thous_nonmoney(ln) if word else bool(_THOUS.search(ln))) and (not word or word in ln.casefold()))
+                    seen.append(verdict[0])
     if not seen:
         return None
     return all(seen)
@@ -322,7 +325,8 @@ def unreadable_table(span: str, quote: str, pool: list[str]) -> bool:
     figs = [(v, u) for v, u, _a, _b in tc._figs(span)]
     if not figs:
         return False
-    for p in tc._evidence(quote, pool):
+    bad = [p for p in pool if pt.read(p).unreadable]   # cheap and cached: the quote is only matched against passages that hold an unreadable run
+    for p in tc._evidence(quote, bad) if bad else []:
         for run in pt.read(p).unreadable:
             for v2, u2, _x, _y in tc._figs(run):
                 if any(_same((v2, u2), f) for f in figs):
