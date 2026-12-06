@@ -172,30 +172,38 @@ def _duration_of(span: str, f: tuple) -> str:
     return _dur_family(m.group(1)) if m else ""
 
 
-_STD_BEFORE = re.compile(r"(?i)\b(?:within|under|no\s+more\s+than|not\s+more\s+than|no\s+longer\s+than|less\s+than|up\s+to|max(?:imum)?(?:\s+of)?|"
-                         r"standard\s+(?:is|of|was)|target\s+(?:is|of|was)|at\s+most)\s*(?:a\s+)?$")
-_CLAUSE_CUT = re.compile(r"[.;,()]")
+_STD_ANY = re.compile(r"(?i)\b(?:within|under|no\s+(?:more|later|longer)\s+than|not\s+more\s+than|less\s+than|or\s+(?:less|fewer|sooner)|up\s+to|at\s+most|"
+                      r"max(?:imum)?|standards?|targets?|aim\w*|must|commit\w*|pledge\w*|promise\w*|guarantee\w*|sla)\b")
+_MEAS_BEFORE = re.compile(r"(?i)\b(?:took|take[ns]?|averag\w*|rose|fell|increased|decreased|reached|stood|totall?ed|improved|slipped|dropped|climbed)"
+                          r"\s+(?:\w+\s+){0,2}$")
+_DUR_AFTER_H = re.compile(r"(?i)^\s*-?\s*(?:working\s+|calendar\s+|business\s+)?(days?|hours?|hrs?|weeks?|months?|years?)\b")   # also "4-hour"
+_SINCE_FY = re.compile(r"(?i)\b(?:since|from)\s+(?:FY\s?)?" + _FYK.pattern)
 
 
 def _prose_states_duration(ev: list[str], fig: tuple, fam: str, y: str) -> bool:
-    """The evidence prose states this number with this duration unit as a service standard ("within 5 days", "no more than 10 working days"),
-    in a clause that names no other financial year: backed there, not a column figure. A narrative figure ("voids took 33 days") is never a
-    standard, and "In 2020/21 we answered within 12 days" does not back a 2021/22 claim (T-362 re-checks 1-2, C2-C4)."""
+    """The evidence prose states this number with this duration unit as a service standard: the sentence has standard wording ("within",
+    "maximum", "target", "or less", "must", ...), no measuring verb sits just before the number ("voids took 33 days" is an outturn), and the
+    clause holding the number names no other financial year ("since/from <FY>" says when a standard began, not which year it measures).
+    Then the claim's duration is backed as a standard, not a column figure (T-362 re-checks 1-3, C2-C5). Known residual (low): a year split
+    off by a comma ("In 2020/21, homes were re-let within 33 days.") still counts as a standard."""
     for p in ev:
         for ln in _prose_lines(p):
-            for v, u, a, b in tc._figs(ln):
-                if not _same((v, u), (fig[0], fig[1])):
-                    continue
-                m = _DUR_AFTER.match(ln[b:b + 24])
-                if not m or _dur_family(m.group(1)) != fam or not _STD_BEFORE.search(ln[max(0, a - 40):a]):
-                    continue
-                cuts = [c.end() for c in _CLAUSE_CUT.finditer(ln, 0, a)]
-                start = cuts[-1] if cuts else 0
-                nxt = _CLAUSE_CUT.search(ln, b)
-                clause = ln[start:nxt.start() if nxt else len(ln)]
-                if _fy_keys(clause) - {y}:
-                    continue
-                return True
+            for sent in re.split(r"(?<=[.!?])\s+(?=[A-Z])", ln):
+                for v, u, a, b in tc._figs(sent):
+                    if not _same((v, u), (fig[0], fig[1])):
+                        continue
+                    m = _DUR_AFTER_H.match(sent[b:b + 24])
+                    if not m or _dur_family(m.group(1)) != fam:
+                        continue
+                    if not _STD_ANY.search(sent) or _MEAS_BEFORE.search(sent[max(0, a - 30):a]):
+                        continue
+                    cuts = [c.end() for c in re.finditer(r"[;,()]", sent[:a])]
+                    st = cuts[-1] if cuts else 0
+                    nx = re.search(r"[;,()]", sent[b:])
+                    clause = _SINCE_FY.sub(" ", sent[st:b + nx.start() if nx else len(sent)])
+                    if _fy_keys(clause) - {y}:
+                        continue
+                    return True
     return False
 
 

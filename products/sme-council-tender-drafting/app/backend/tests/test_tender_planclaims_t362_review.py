@@ -80,6 +80,13 @@ _W = [
     ("W5", _CALL, "Emergencies are attended within 4 hours (standard set in 2019/20).\n\n" + TH4),
     ("W6", _CALL, "We met our standard; emergencies are attended within 4 hours.\n\n" + TH4),
     ("W7", _CALL, "Emergencies are attended within 4 hours, a standard unchanged since 2020/21.\n\n" + TH4),
+    # re-check 3 C5: standard wording away from the number, hyphenated unit, "since <FY>"
+    ("W8", _CALL, "Our 4-hour emergency standard applies to all call-outs.\n\n" + TH4),
+    ("W9", _CALL, "We set a maximum response time of 4 hours for emergencies.\n\n" + TH4),
+    ("W10", _CALL, "Emergencies are attended in 4 hours or less.\n\n" + TH4),
+    ("W11", _CALL, "Emergency response target: 4 hours.\n\n" + TH4),
+    ("W14", _CALL, "Emergencies must be attended no later than 4 hours after the call.\n\n" + TH4),
+    ("W16", _CALL, "Since 2019/20 we attend all emergencies within 4 hours.\n\n" + TH4),
 ]
 _Z = [
     ("Z1", "Voids took 33 days in 2019/20.", "Performance slipped in 2020/21. Voids took 33 days on average.\n\n" + TV),
