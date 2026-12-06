@@ -20,3 +20,19 @@ Nothing under `eval/probes/T-346/` or `T-361/` was opened.
 - Other open follow-ups from T-350 re-check 4 (G6, G7, G8, unit-word from-to, low items) not touched.
 
 ## Tests
+- New file `test_tender_claimcheck_t357.py`: 65 tests (items 1-3, raw and flattened forms, adversarial timing test of ~5,000 chars), all pass.
+- Existing `test_tender_claimcheck_t3*.py` files (t346, t350, t350b, t352 ...): all passed on the code change (run with `-n 4`, before the t357 file was added; the
+  tail of that run was cut off so there is no count).
+- **Full backend suite (`python -m pytest -q -n 4`, needs Postgres; the claimcheck files make it take well over an hour on 4 cores): NOT finished within this session.**
+  At the last look it was 57% through: 6,795 passed, 45 xfailed, 0 failed, 0 errors. The reviewer should re-run it to completion.
+
+## Harness (block->export flips vs main)
+`reviews/T-351-compare.py` compares flat against kept form inside one tree, so it cannot show flips against main. I ran its child mode for every one of its
+attack scripts on both `origin/main` and this branch (kept form, same call interception) and compared per call:
+**2,475 apply_rules calls: block->export 0, export->block 0.**
+
+## Risky for the reviewer
+- `_subject` for verb multipliers uses the clause after the last comma before the verb; if it holds no content word it falls back to the whole sentence head. A claim whose
+  subject word is also a generic word in `_SUBJ_STOP` (e.g. "Rates doubled") has no content subject, so multi-row tables block.
+- `_SUBJ_STOP` contains "number(s)/total/rate/level/figure/count/amount": a row labelled only "Numbers" matches nothing and so blocks for any content subject.
+- TOL_K3 widens only the k>=3 export window (6%); it is the one place an export path is added.
