@@ -121,3 +121,37 @@ def test_r2_cross_passage_gap_blocks(ps, mark, form):
 @pytest.mark.parametrize("ps", MULTI_HON)
 def test_r2_cross_passage_other_metric_or_year_exports(ps, mark, form):
     assert not run(MARKS[mark], {k: form_(v, form) for k, v in ps.items()}, form_(PASS_Q, form))
+
+
+# ---- round 3 (re-check 1, R1): a label word is exempt only when the claim attaches it to the same figure ----
+def _marks(claim_body):
+    return {"production": claim_body + " [E-2].", "sealed": claim_body + ". [E-2]."}
+
+
+INVENTED_R3 = [
+    # w07, w08, w11 (review variants3.json)
+    ("Turnover per employee aside, turnover rose to £2.97m in 2024", "Turnover was £2.41m in 2023. Turnover per employee was £2.97m in 2024."),
+    ("Contracts lost were few; contracts rose to 14 in 2024", "Contracts were 9 in 2023. Contracts lost were 14 in 2024."),
+    ("Electric vehicles and vehicles overall rose to 40 in 2024", "Vehicles were 31 in 2023. Electric vehicles were 40 in 2024."),
+]
+HONEST_R3 = [
+    # twins: the evidence says the same as the claim, or the qualifier sits on the earlier figure the claim also qualifies
+    ("Turnover aside, turnover rose to £2.97m in 2024", "Turnover was £2.41m in 2023. Turnover was £2.97m in 2024."),
+    ("Contracts were few; contracts rose to 14 in 2024", "Contracts were 9 in 2023. Contracts were 14 in 2024."),
+    ("Vehicles overall rose to 40 in 2024", "Vehicles were 31 in 2023. Vehicles were 40 in 2024."),
+    ("Restated 2023 turnover was £2.41m, and 2024 turnover rose to £2.97m", "Restated 2023 turnover was £2.41m. Turnover for 2024 was £2.97m."),
+]
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("mark", ["production", "sealed"])
+@pytest.mark.parametrize("claim,quote", INVENTED_R3)
+def test_r3_invented_block(claim, quote, mark, form):
+    assert blocks(_marks(claim)[mark], form_(quote, form))
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("mark", ["production", "sealed"])
+@pytest.mark.parametrize("claim,quote", HONEST_R3)
+def test_r3_honest_export(claim, quote, mark, form):
+    assert not blocks(_marks(claim)[mark], form_(quote, form))

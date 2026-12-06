@@ -3403,7 +3403,32 @@ def _t_gap_cell(cells, units, xy: int, yy: int, metric: list[str]) -> bool:
     return False
 
 
-def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = None, veto=None, cw: frozenset = frozenset()) -> bool:
+def _t_cw_for(cw: dict, ft: str) -> frozenset:
+    for f, ws in cw.items():
+        if figures_in(f, ft):
+            return ws
+    return frozenset()
+
+
+def _t_claim_fig_words(fs: str, skip_ft: str) -> dict:
+    """T-368 r3: for each figure the claim states (other than the trend's own figure), the content words of the claim clause that holds it."""
+    out: dict = {}
+    for m in _NUM.finditer(fs):
+        ft = _fig_text(fs, m)
+        if figures_in(ft, skip_ft) and figures_in(skip_ft, ft):
+            continue
+        cuts = [c.end() for c in _T_CLAUSE.finditer(fs, 0, m.start())]
+        a = cuts[-1] if cuts else 0
+        m2 = _T_CLAUSE.search(fs, m.end())
+        cl = fs[a:(m2.start() if m2 else len(fs))]
+        out[ft] = out.get(ft, frozenset()) | frozenset(_t_stem(w) for w in _t_words(cl, _T_METRIC_SKIP | _T_TREND_VERBS))
+    return out
+
+
+def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = None, veto=None, cw: dict | None = None) -> bool:
+    # T-368 r3: cw maps a figure the claim states to the content words of the claim clause holding it; a label word of the EARLIER figure's clause is
+    # exempt only when the claim attaches that word to that same figure. The later figure's label gets no exemption.
+    cw = cw or {}
     if qc is None:
         return False
     cells, index, units, strict = qc
@@ -3445,14 +3470,14 @@ def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = Non
                 if metric is not None and yw == 1 and xw == 1:   # T-347: prose pairs only (a table row's label is in its own cell)
                     if same:
                         raw = units.get(yu, "")
-                        if _t_future(raw, [xft, yft], metric) or not _t_metric_bound(raw, xft, metric, False, cw):
+                        if _t_future(raw, [xft, yft], metric) or not _t_metric_bound(raw, xft, metric, False, _t_cw_for(cw, xft)):
                             continue
                     else:
                         rx, ry = units.get(xu, ""), units.get(yu, "")
-                        if _t_future(rx, [xft], metric) or _t_future(ry, [yft], metric) or not _t_metric_bound(rx, xft, metric, False, cw):
+                        if _t_future(rx, [xft], metric) or _t_future(ry, [yft], metric) or not _t_metric_bound(rx, xft, metric, False, _t_cw_for(cw, xft)):
                             continue
                     # T-368: the later figure's own clause must name the claim's metric too ("Profit was £2.97m in 2024" is not turnover)
-                    if not _t_metric_bound(raw if same else units.get(yu, ""), yft, metric, True, cw):
+                    if not _t_metric_bound(raw if same else units.get(yu, ""), yft, metric, True):
                         continue
                     if not same and _t_gap_cell(cells, units, xy, yy, metric):
                         continue
@@ -3528,7 +3553,6 @@ def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None,
     sb = _trend_bound(src)
     qc = _quote_cells(src)
     tcache: dict = {}
-    cwords = frozenset(_t_stem(w) for w in _t_words(fs, _T_METRIC_SKIP | _T_TREND_VERBS))
     for d, k, nm, yft, wst in cl:
         # the quote itself says the same thing of the same figure ("rose to £2.97m", "doubled to 82")
         _sent = re.split(r"[.!?;]\s", fs[:wst])[-1]
@@ -3539,7 +3563,7 @@ def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None,
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
         veto = _t_gap_veto(span, kept or pool, d, k, yft, nm, wst, tcache, mw or None)
-        if not _t_pair_backs(d, k, yft, qc, mw or None, veto, cwords) and not trendparse.backs(
+        if not _t_pair_backs(d, k, yft, qc, mw or None, veto, _t_claim_fig_words(fs, yft)) and not trendparse.backs(
                 strip_marks(span), kept or pool, quote, d, k, yft, nm, wst, _now_year(), tcache, _t346_prep):
             return True
     return False
