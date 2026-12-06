@@ -3410,18 +3410,31 @@ def _t_cw_for(cw: dict, ft: str) -> frozenset:
     return frozenset()
 
 
+# T-368 r4: reporting-basis qualifiers. A label word of the EARLIER evidence figure is exempt only when it is one of these AND the claim attaches it to
+# that same figure ("Restated 2023 turnover was 2.41m" backed by "Restated 2023 turnover was 2.41m"). Why a list: "Electric vehicles were 31 in 2023, and
+# vehicles rose to 40" (invented: electric is a sub-category) has exactly the structure of the honest "Restated 2023 turnover was 2.41m, and 2024 turnover
+# rose to 2.97m", so no structural rule separates them; only the word's meaning does. Words here say HOW a figure was reported, never WHAT it counts.
+_T_BASIS = frozenset("""restated audited unaudited adjusted underlying reported revised provisional final statutory preliminary draft published certified verified
+estimated""".split())
+
+
 def _t_claim_fig_words(fs: str, skip_ft: str) -> dict:
-    """T-368 r3: for each figure the claim states (other than the trend's own figure), the content words of the claim clause that holds it."""
+    """T-368 r3/r4: for each figure the claim states (other than the trend's own figure), the reporting-basis words of the claim clause that holds it.
+    A figure stated in several clauses keeps only the words common to all of them. Clause cuts are computed once (bisect), so the cost is linear."""
+    ms = list(_T_CLAUSE.finditer(fs))
+    ends = [m.end() for m in ms]
+    starts = [m.start() for m in ms]
     out: dict = {}
     for m in _NUM.finditer(fs):
         ft = _fig_text(fs, m)
         if figures_in(ft, skip_ft) and figures_in(skip_ft, ft):
             continue
-        cuts = [c.end() for c in _T_CLAUSE.finditer(fs, 0, m.start())]
-        a = cuts[-1] if cuts else 0
-        m2 = _T_CLAUSE.search(fs, m.end())
-        cl = fs[a:(m2.start() if m2 else len(fs))]
-        out[ft] = out.get(ft, frozenset()) | frozenset(_t_stem(w) for w in _t_words(cl, _T_METRIC_SKIP | _T_TREND_VERBS))
+        i = bisect.bisect_right(ends, m.start())
+        a = ends[i - 1] if i else 0
+        j = bisect.bisect_left(starts, m.end())
+        cl = fs[a:(starts[j] if j < len(starts) else len(fs))]
+        ws = frozenset(_t_stem(w) for w in _t_words(cl, _T_METRIC_SKIP | _T_TREND_VERBS)) & _T_BASIS
+        out[ft] = (out[ft] & ws) if ft in out else ws
     return out
 
 

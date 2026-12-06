@@ -155,3 +155,43 @@ def test_r3_invented_block(claim, quote, mark, form):
 @pytest.mark.parametrize("claim,quote", HONEST_R3)
 def test_r3_honest_export(claim, quote, mark, form):
     assert not blocks(_marks(claim)[mark], form_(quote, form))
+
+
+# ---- round 4 (re-check 2): same figure in several clauses, and the basis-qualifier list ----
+INVENTED_R4 = [
+    ("Staff costs were 60 in 2023 and staff were 60 too, and staff rose to 82 in 2024", "Staff costs were 60 in 2023. Staff were 82 in 2024."),  # f11
+    ("Electric vehicles were 31 in 2023 while vehicles rose to 40 in 2024", "Electric vehicles were 31 in 2023. Vehicles were 40 in 2024."),  # f14
+    ("Electric vehicles were 31 in 2023, and vehicles rose to 40 in 2024", "Electric vehicles were 31 in 2023. Vehicles were 40 in 2024."),  # f05
+    ("Contracts lost were 9 in 2023, and contracts rose to 14 in 2024", "Contracts lost were 9 in 2023. Contracts were 14 in 2024."),  # f12
+    ("Turnover per employee was \u00a32.41m in 2023; turnover was also \u00a32.41m and rose to \u00a32.97m in 2024",
+     "Turnover per employee was \u00a32.41m in 2023. Turnover was \u00a32.97m in 2024."),  # f02
+]
+HONEST_R4 = [
+    ("Audited 2023 turnover was \u00a32.41m; 2024 turnover rose to \u00a32.97m", "Audited 2023 turnover was \u00a32.41m. Turnover for 2024 was \u00a32.97m."),  # k01
+    ("Staff were 60 in 2023 and staff were 60 too, and staff rose to 82 in 2024", "Staff were 60 in 2023. Staff were 82 in 2024."),
+    ("Vehicles were 31 in 2023, and vehicles rose to 40 in 2024", "Vehicles were 31 in 2023. Vehicles were 40 in 2024."),
+]
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("mark", ["production", "sealed"])
+@pytest.mark.parametrize("claim,quote", INVENTED_R4)
+def test_r4_invented_block(claim, quote, mark, form):
+    assert blocks(_marks(claim)[mark], form_(quote, form))
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("mark", ["production", "sealed"])
+@pytest.mark.parametrize("claim,quote", HONEST_R4)
+def test_r4_honest_export(claim, quote, mark, form):
+    assert not blocks(_marks(claim)[mark], form_(quote, form))
+
+
+def test_r4_claim_fig_words_linear():
+    import time
+    from app.tender import claimcheck as cc
+    claim = ", ".join(f"unit {i} was {i + 3} in 2023" for i in range(800)) + ", and turnover rose to \u00a32.97m in 2024"
+    t = time.time()
+    d = cc._t_claim_fig_words(claim, "\u00a32.97m")
+    assert time.time() - t < 1.0
+    assert len(d) > 100
