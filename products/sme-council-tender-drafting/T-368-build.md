@@ -32,3 +32,10 @@ Full suite (`pytest -n 8 -o addopts=""` in app/backend, Postgres 16 local) on co
 - Tests (80 in the T-368 file now): v01, v06, v21, v25, x01, x06 (raw and flat), v23 and v26 in production and sealed mark forms, h09 and honest twins, other-metric and earlier-year second-passage controls.
 - Reviewer variants (variants.json, variants2.json; raw/flat; production and sealed marks): every INV row blocks; every HON row exports except h10, which also blocks on main (pre-existing). t304, t346, t347, t368 files green. Sealed eval/probes/T-346 not opened.
 - Full suite on code commit d05f40bbda0724945d2b00174319d61896c8700e (`pytest -n 8 -o addopts=""`, Postgres 16 local): **12317 passed, 32 skipped, 30 xfailed, 0 failed** (541 s).
+
+## Round 3 (re-check 1 R1), code commit e2e82159
+- Cause: `cwords` was every content word of the claim, applied to both figures' labels. Now `_t_claim_fig_words` maps each figure the claim states (other than the trend's own figure) to the content words of the claim clause holding it; `_t_pair_backs` takes that map and `_t_cw_for(cw, xft)` exempts a label word of the EARLIER evidence figure only when the claim attaches that word to that same figure ("Restated 2023 turnover was 2.41m"). The later figure's label (`lead_only` call) gets no exemption beyond the trend clause's own metric words. Generic, no word list.
+- Tests (T-368 file, 108 now): w07, w08, w11 as block tests (raw/flat x production `[E-2].` / sealed `. [E-2].` marks) and 4 honest twins incl. the h09 form. w08 fixed too (no xfail).
+- Targeted t368+t346+t304+t347: 1515 passed, 13 skipped, 0 failed.
+- Full suite (`pytest -n 8 -o addopts=""`, Postgres 16 local) on e2e82159: **12345 passed, 32 skipped, 30 xfailed, 0 failed** (487 s).
+- Sealed set and reviewer variants not re-run by the builder; reviewer re-check 2 pending.
