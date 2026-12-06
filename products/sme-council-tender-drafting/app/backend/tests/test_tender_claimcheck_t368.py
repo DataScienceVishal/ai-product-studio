@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_tender_claimcheck_t346 import blocks, flat  # noqa: E402
+from test_tender_claimcheck_t346 import blocks, flat, run  # noqa: E402
 
 T = "Turnover rose to £2.97m in 2024 [E-2]."
 
@@ -56,3 +56,68 @@ def test_invented_twins_block(claim, quote, form):
 @pytest.mark.parametrize("claim,quote", HONEST)
 def test_honest_controls_export(claim, quote, form):
     assert not blocks(claim, quote if form == "raw" else flat(quote))
+
+
+# ---- round 2 (review C1-C3) ----
+S_ = "Staff rose to 82 in 2024 [E-2]."
+C_ = "Contracts rose to 14 in 2024 [E-2]."
+INVENTED_R2 = [
+    # C2: a label with extra content words is another metric (later figure, earlier figure, colon, semicolon forms)
+    (S_, "Staff were 60 in 2023. Staff costs were 82 in 2024."),
+    (S_, "Staff: 60 (2023). Staff costs: 82 (2024)."),
+    (S_, "Staff were 60 in 2023; staff costs 82 in 2024."),
+    (C_, "Contracts were 9 in 2023. Contracts lost were 14 in 2024."),
+    (T, "Turnover was £2.41m in 2023. Turnover per employee was £2.97m in 2024."),
+    (S_, "Staff costs were 60 in 2023. Staff were 82 in 2024."),
+]
+HONEST_R2 = [
+    (S_, "Staff were 60 in 2023. Staff were 82 in 2024."),
+    (C_, "Contracts were 9 in 2023. Contracts were 14 in 2024."),
+    (T, "Turnover for 2023 was £2.41m. Turnover for 2024 was £2.97m."),
+    # C1: a qualifier in an earlier clause of the claim is not part of the later clause's metric (review h09)
+    ("Restated 2023 turnover was £2.41m, and 2024 turnover rose to £2.97m [E-2].",
+     "Restated 2023 turnover was £2.41m. Turnover for 2024 was £2.97m."),
+]
+
+
+def form_(q, f):
+    return q if f == "raw" else flat(q)
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("claim,quote", INVENTED_R2)
+def test_r2_invented_block(claim, quote, form):
+    assert blocks(claim, form_(quote, form))
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("claim,quote", HONEST_R2)
+def test_r2_honest_export(claim, quote, form):
+    assert not blocks(claim, form_(quote, form))
+
+
+# C3: the middle year sits in another cited passage, in prose the T-346 grammar does not parse (review v23, v26); both mark forms
+PASS_Q = "Turnover was £2.41m in 2022. Turnover was £2.97m in 2024."
+MULTI_INV = [
+    {2: PASS_Q, 3: "Turnover was £3.50m in 2023. A forecast of £4m is planned for 2027."},
+    {2: PASS_Q, 3: "In 2023 turnover reached £3.50m, a record."},
+]
+MULTI_HON = [
+    {2: PASS_Q, 3: "Profit was £0.40m in 2023."},
+    {2: PASS_Q, 3: "| Metric | 2021 | 2022 |\n|---|---|---|\n| Turnover | £1.90m | £2.41m |"},
+]
+MARKS = {"production": "Turnover rose to £2.97m in 2024 [E-2] [E-3].", "sealed": "Turnover rose to £2.97m in 2024. [E-2] [E-3]."}
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("mark", sorted(MARKS))
+@pytest.mark.parametrize("ps", MULTI_INV)
+def test_r2_cross_passage_gap_blocks(ps, mark, form):
+    assert run(MARKS[mark], {k: form_(v, form) for k, v in ps.items()}, form_(PASS_Q, form))
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("mark", sorted(MARKS))
+@pytest.mark.parametrize("ps", MULTI_HON)
+def test_r2_cross_passage_other_metric_or_year_exports(ps, mark, form):
+    assert not run(MARKS[mark], {k: form_(v, form) for k, v in ps.items()}, form_(PASS_Q, form))

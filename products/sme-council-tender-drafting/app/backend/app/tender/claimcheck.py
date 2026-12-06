@@ -3355,7 +3355,7 @@ def _t_future(unit: str, figs: list[str], metric: list[str] | None = None) -> bo
     return False
 
 
-def _t_metric_bound(unit: str, xft: str, metric: list[str], lead_only: bool = False) -> bool:
+def _t_metric_bound(unit: str, xft: str, metric: list[str], lead_only: bool = False, cw: frozenset = frozenset()) -> bool:
     """True when the clause of the earlier figure `xft` names the claim's metric or is a bare continuation (no content words of its own). Unlocatable: False."""
     i = unit.find(xft)
     if i < 0:
@@ -3369,6 +3369,12 @@ def _t_metric_bound(unit: str, xft: str, metric: list[str], lead_only: bool = Fa
     ws = _t_words(cl, _T_FILL)
     if not ws:
         return True
+    # T-368 r2: the label (the clause up to the figure) holds nothing but the metric, filler, trend verbs and years: a content word left over
+    # ("Staff costs", "Contracts lost", "Turnover per employee" for "Staff", "Contracts", "Turnover") makes it another metric
+    lab = cl[:max(0, i - a)] if i >= a else cl
+    have_m = {_t_stem(w) for w in metric} | cw   # cw: words the claim itself uses ("Restated 2023 turnover was ..., and 2024 turnover rose")
+    if any(_t_stem(w) not in have_m for w in _t_words(lab, _T_METRIC_SKIP | _T_TREND_VERBS)):
+        return False
     # every one of the claim's last three metric words must be named (one shared word is another metric: "Repairs reported" vs "Repairs completed"),
     # and the word just before the metric must not be a qualifier of its own ("Missed collections" is not "Collections")
     toks = [(m.start(), _t_stem(m.group(0))) for m in re.finditer(r"[a-z]+", cl.casefold())]
@@ -3379,7 +3385,7 @@ def _t_metric_bound(unit: str, xft: str, metric: list[str], lead_only: bool = Fa
     first = min(n for n in range(len(toks)) if toks[n][1] in set(need))
     if first > 0:
         prev = cl.casefold()[toks[first - 1][0]:].split()[0].strip(".,:;()")
-        if len(prev) >= 3 and prev not in _T_FILL and prev not in _T_METRIC_SKIP and prev not in _T_TREND_VERBS:
+        if len(prev) >= 3 and prev not in _T_FILL and prev not in _T_METRIC_SKIP and prev not in _T_TREND_VERBS and _t_stem(prev) not in cw:
             return False
     return True
 
@@ -3397,7 +3403,7 @@ def _t_gap_cell(cells, units, xy: int, yy: int, metric: list[str]) -> bool:
     return False
 
 
-def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = None, veto=None) -> bool:
+def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = None, veto=None, cw: frozenset = frozenset()) -> bool:
     if qc is None:
         return False
     cells, index, units, strict = qc
@@ -3439,14 +3445,14 @@ def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = Non
                 if metric is not None and yw == 1 and xw == 1:   # T-347: prose pairs only (a table row's label is in its own cell)
                     if same:
                         raw = units.get(yu, "")
-                        if _t_future(raw, [xft, yft], metric) or not _t_metric_bound(raw, xft, metric):
+                        if _t_future(raw, [xft, yft], metric) or not _t_metric_bound(raw, xft, metric, False, cw):
                             continue
                     else:
                         rx, ry = units.get(xu, ""), units.get(yu, "")
-                        if _t_future(rx, [xft], metric) or _t_future(ry, [yft], metric) or not _t_metric_bound(rx, xft, metric):
+                        if _t_future(rx, [xft], metric) or _t_future(ry, [yft], metric) or not _t_metric_bound(rx, xft, metric, False, cw):
                             continue
                     # T-368: the later figure's own clause must name the claim's metric too ("Profit was £2.97m in 2024" is not turnover)
-                    if not _t_metric_bound(raw if same else units.get(yu, ""), yft, metric, True):
+                    if not _t_metric_bound(raw if same else units.get(yu, ""), yft, metric, True, cw):
                         continue
                     if not same and _t_gap_cell(cells, units, xy, yy, metric):
                         continue
@@ -3476,22 +3482,39 @@ def _t346_prep(t: str) -> str | None:
     return r if _fold_text(r) == r else None
 
 
-def _t_gap_veto(span: str, pool: list[str] | None, d: str, k: float, yft: str, nm: int, wst: int, tcache: dict):
-    """T-368: veto(xy, yy) is True when any passage of the pool holds a trendparse fact of the claim's metric for a year strictly between xy and yy
-    (any qualifier). None when the claim label cannot be read or a passage does not parse: then the quote-scope gap check alone applies."""
-    if not pool:
-        return None
+def _t_gap_veto(span: str, pool: list[str] | None, d: str, k: float, yft: str, nm: int, wst: int, tcache: dict, metric: list[str] | None = None):
+    """T-368: veto(xy, yy) is True when a figure of the claim's metric for a year strictly between xy and yy sits in ANY passage of the pool:
+    (a) a prose or cell scan of every passage (`_t_gap_cell`, the whole pool, not only the quote scope), (b) a trendparse fact of the claim's label
+    (tables, any qualifier; same metric stems when the claim does not parse). Fail closed (T-368 r2): when (b) cannot be built (claim outside the T-346 claim grammar, or a passage that does not parse)
+    and a passage holds a table, a pair with a year gap is refused (table cells carry no year in `_quote_cells`)."""
+    pool = pool or []
+    scans = []
+    for p in pool:
+        qc = _quote_cells(_fold_text(_norm_odd(strip_marks(p))))
+        scans.append(qc)
+    tables = any("|" in p for p in pool)
+    if any(qc is None for qc in scans):
+        return lambda xy, yy: yy - xy > 1   # cells unreadable (cell cap): fail closed
     raw = _t346_prep(strip_marks(span))
     cl = trendparse._parse_claim(raw, d, k, yft, nm, wst) if raw is not None else None
-    if cl is None:
-        return None
-    facts: list = []
+    facts: list | None = []   # None: a passage does not parse
     for i, p in enumerate(pool):
         if i not in tcache:
             tcache[i] = trendparse.parse_passage(p, i, _now_year(), _t346_prep)
-        if tcache[i] is not None:
-            facts += tcache[i]
-    return lambda xy, yy: any(f.metric == cl.label and xy < f.period < yy for f in facts)
+        if tcache[i] is None:
+            facts = None
+            break
+        facts += tcache[i]
+
+    def veto(xy: int, yy: int) -> bool:
+        if metric and any(_t_gap_cell(qc[0], qc[2], xy, yy, metric) for qc in scans):
+            return True
+        if facts is None:
+            return tables and yy - xy > 1
+        # claim outside the T-346 claim grammar: the label is the claim's metric words (same stems, both ways)
+        want = {_t_stem(w) for w in metric or []}
+        return any(xy < f.period < yy and (f.metric == cl.label if cl is not None else {_t_stem(w) for w in f.metric} == want) for f in facts)
+    return veto
 
 
 def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None, kept: list[str] | None = None) -> bool:
@@ -3505,15 +3528,18 @@ def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None,
     sb = _trend_bound(src)
     qc = _quote_cells(src)
     tcache: dict = {}
+    cwords = frozenset(_t_stem(w) for w in _t_words(fs, _T_METRIC_SKIP | _T_TREND_VERBS))
     for d, k, nm, yft, wst in cl:
         # the quote itself says the same thing of the same figure ("rose to £2.97m", "doubled to 82")
-        mw = [w for w in _t_words(re.split(r"[.!?;]\s", fs[:wst])[-1], _T_METRIC_SKIP)]
+        _sent = re.split(r"[.!?;]\s", fs[:wst])[-1]
+        # T-368 r2: the metric is the trend's own clause ("..., and 2024 revenue rose": "revenue"), not a qualifier of an earlier clause ("Restated 2023 revenue was ...")
+        mw = _t_words(_T_CLAUSE.split(_sent)[-1], _T_METRIC_SKIP) or _t_words(_sent, _T_METRIC_SKIP)
         if any(sd == d and (not k or sk == k) and figures_in(yft, sft) and not _t_quote_future(src, _m, _s, sft, mw) for sd, sk, _m, sft, _s in sb):
             continue
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
-        veto = _t_gap_veto(span, kept or pool, d, k, yft, nm, wst, tcache)
-        if not _t_pair_backs(d, k, yft, qc, mw or None, veto) and not trendparse.backs(
+        veto = _t_gap_veto(span, kept or pool, d, k, yft, nm, wst, tcache, mw or None)
+        if not _t_pair_backs(d, k, yft, qc, mw or None, veto, cwords) and not trendparse.backs(
                 strip_marks(span), kept or pool, quote, d, k, yft, nm, wst, _now_year(), tcache, _t346_prep):
             return True
     return False
