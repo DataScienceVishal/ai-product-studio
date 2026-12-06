@@ -141,7 +141,8 @@ def quote_ok(quote: str, page_text: str) -> bool:
 _LIMIT = re.compile(r"(?:maximum(?: of)?|max\.?|no more than|not exceed(?:ing)?|up to|limit(?:ed)?\s+(?:to|of))\s+(\d[\d,]*)\s+words", re.I)
 _PAGE_LIMIT = re.compile(r"(?:maximum(?: of)?|max\.?|no more than|not exceed(?:ing)?|up to|limit(?:ed)?\s+(?:to|of))\s+(\d+)\s+"
                          r"(?:sides? of A4|pages?(?: of A4)?)", re.I)
-_NEXT_QUESTION = re.compile(r"\n\s*(?:q(?:uestion)?\s*)?\d+(?:\.\d+)*\s*[.):]", re.I)  # the next numbered question starts a new window
+# The next numbered question starts a new window; so does the next pipe-table row (a DOCX table is stored one row per line, T-363).
+_NEXT_QUESTION = re.compile(r"\n\s*(?:q(?:uestion)?\s*)?\d+(?:\.\d+)*\s*[.):]|\n[ \t]*\|", re.I)
 
 
 _HEADING_LOOKBACK = 300
