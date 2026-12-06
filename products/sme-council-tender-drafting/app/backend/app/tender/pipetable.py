@@ -75,6 +75,13 @@ def _cells_of_line(line: str) -> list[str]:
     return [_norm(c) for c in parts]
 
 
+def _trimmed_len(line: str) -> int:
+    c = _cells_of_line(line)
+    while c and c[-1] == "":
+        c.pop()
+    return len(c)
+
+
 def _wide_gap(g: str) -> bool:
     """A short cell-like text (at most 3 words, no sentence end) just left of a header's first pipe: a header cell the separator does not have."""
     w = g.split()
@@ -122,6 +129,8 @@ def read(text: str) -> Read:
             hdr.pop()
         w = len(hdr)          # a header wider than the separator keeps its own width: every column has its label
         bad = w < n
+        if w > n and not all(_trimmed_len(lines[r]) > n for r in range(i + 1, j)):
+            bad = True    # T-367 F2: a wider header unless EVERY body row (trailing empty cells trimmed) is wider than the separator: the alignment is ambiguous
         rows = []
         for r in range(i + 1, j):
             cells = _cells_of_line(lines[r])
