@@ -172,20 +172,30 @@ def _duration_of(span: str, f: tuple) -> str:
     return _dur_family(m.group(1)) if m else ""
 
 
+_STD_BEFORE = re.compile(r"(?i)\b(?:within|under|no\s+more\s+than|not\s+more\s+than|no\s+longer\s+than|less\s+than|up\s+to|max(?:imum)?(?:\s+of)?|"
+                         r"standard\s+(?:is|of|was)|target\s+(?:is|of|was)|at\s+most)\s*(?:a\s+)?$")
+_CLAUSE_CUT = re.compile(r"[.;,()]")
+
+
 def _prose_states_duration(ev: list[str], fig: tuple, fam: str, y: str) -> bool:
-    """The evidence prose states this number with this duration unit ("within 5 days") in a sentence or clause that ties it to no other year:
-    a stated standard, not a column figure. "rose to 33 days in 2020/21" does not back a 2019/20 claim (T-362 re-check 1, C2)."""
+    """The evidence prose states this number with this duration unit as a service standard ("within 5 days", "no more than 10 working days"),
+    in a clause that names no other financial year: backed there, not a column figure. A narrative figure ("voids took 33 days") is never a
+    standard, and "In 2020/21 we answered within 12 days" does not back a 2021/22 claim (T-362 re-checks 1-2, C2-C4)."""
     for p in ev:
         for ln in _prose_lines(p):
-            for sent in re.split(r"(?<=[.!?;])\s+", ln):
-                yrs = _fy_keys(sent)
-                if (yrs - {y}) or tc._YEAR.findall(_FYK.sub(" ", sent)):
+            for v, u, a, b in tc._figs(ln):
+                if not _same((v, u), (fig[0], fig[1])):
                     continue
-                for v, u, _a, b in tc._figs(sent):
-                    if _same((v, u), (fig[0], fig[1])):
-                        m = _DUR_AFTER.match(sent[b:b + 24])
-                        if m and _dur_family(m.group(1)) == fam:
-                            return True
+                m = _DUR_AFTER.match(ln[b:b + 24])
+                if not m or _dur_family(m.group(1)) != fam or not _STD_BEFORE.search(ln[max(0, a - 40):a]):
+                    continue
+                cuts = [c.end() for c in _CLAUSE_CUT.finditer(ln, 0, a)]
+                start = cuts[-1] if cuts else 0
+                nxt = _CLAUSE_CUT.search(ln, b)
+                clause = ln[start:nxt.start() if nxt else len(ln)]
+                if _fy_keys(clause) - {y}:
+                    continue
+                return True
     return False
 
 

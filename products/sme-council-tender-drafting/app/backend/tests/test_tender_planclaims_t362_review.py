@@ -66,3 +66,39 @@ _C2 = [
 def test_c2_other_year_prose_does_not_exempt(tid, claim, passage, form):
     res = _run(claim, passage, FORMS[form](passage))
     assert cc.blocking(res), (tid, form, res)
+
+
+# Re-check 2 C3/C4: only standard wording ("within", "no more than", ...) before the number makes a prose duration a standard; a clause naming
+# another FY never does. W* honest standards must export; Z* narrative or other-year prose must not exempt an invented claim.
+TH4 = "| Measure | 2020/21 | 2021/22 |\n|---|---|---|\n| Response time (hours) | 4 | 3 |\n| Call-outs | 120 | 131 |"
+TR = "| KPI | 2019/20 | 2020/21 |\n|---|---|---|\n| Voids (days) | 29 | 33 |\n| Repair time (days) | 7 | 5 |"
+_CALL = "We handled 131 call-outs in 2021/22, attending emergencies within 4 hours."
+_W = [
+    ("W1", _CALL, "Since 2018 emergencies have been attended within 4 hours.\n\n" + TH4),
+    ("W2", _CALL, "From April 2021, emergencies are attended within 4 hours.\n\n" + TH4),
+    ("W4", _CALL, "In 2021/22 emergencies were attended within 4 hours.\n\n" + TH4),
+    ("W5", _CALL, "Emergencies are attended within 4 hours (standard set in 2019/20).\n\n" + TH4),
+    ("W6", _CALL, "We met our standard; emergencies are attended within 4 hours.\n\n" + TH4),
+    ("W7", _CALL, "Emergencies are attended within 4 hours, a standard unchanged since 2020/21.\n\n" + TH4),
+]
+_Z = [
+    ("Z1", "Voids took 33 days in 2019/20.", "Performance slipped in 2020/21. Voids took 33 days on average.\n\n" + TV),
+    ("Z2", "Repairs took 5 days in 2019/20.", "In 2020/21 voids took 33 days; repairs took 5 days.\n\n" + TR),
+    ("Z3", "Voids took 33 days in 2019/20.", "In 2020/21, i.e. our worst year, voids took 33 days.\n\n" + TV),
+    ("Z5", "Voids took 33 days in 2019/20.", "Last year voids rose to 33 days.\n\n" + TV),
+    ("Z9", "Complaints were answered in 12 working days in 2021/22.", "In 2020/21 we answered complaints within 12 working days.\n\n" + TWD),
+]
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", _W, ids=[c[0] for c in _W])
+def test_c3_prose_standard_exports(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert not cc.blocking(res), (tid, form, res)
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", _Z, ids=[c[0] for c in _Z])
+def test_c4_narrative_prose_does_not_exempt(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert cc.blocking(res), (tid, form, res)
