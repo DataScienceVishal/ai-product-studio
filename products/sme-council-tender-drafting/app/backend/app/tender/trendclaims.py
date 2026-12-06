@@ -298,13 +298,37 @@ _VERBS = _UP | _DOWN | _UP2 | _DOWN2 | _NEUTRAL | frozenset("stood stands stand 
 _BRACKETS = re.compile(r"\([^()]{0,200}\)|\[[^\[\]]{0,200}\]|[()\[\]]")
 
 
+_DASH = re.compile(r"\s[-\u2013\u2014]+\s|[\u2013\u2014]+|--+")
+_TIMEADJ = re.compile(r"(?i)\b(?:" + "|".join(sorted(_PREP - {"and", "or", "but", "while", "whereas", "than", "as"}, key=len, reverse=True)) + r")\s+(?:the\s+)?(?:(?:financial|calendar)\s+)?(?:year\s+)?(?:FY\s?)?(?:19|20)\d\d\b")
+_REL = re.compile(r"(?i)\b(?:that|which|who|whom|whose)\b")
+_OPEN = _PREP | frozenset("that which who whom whose where when whereas although though if unless like unlike not except plus minus versus vs including excluding notwithstanding regardless".split())
+_TRAIL = frozenset("aside excepted included excluded too also apart".split())   # "Budget aside,", "the budget too,": a set-off adjunct
+_AUX = frozenset("was were is are be been being has have had do does did will would can could may might must shall should".split()) | _VERBS
+
+
+def _cut_rel(clause: str) -> str:
+    """T-366c: a relative clause ("staff numbers that the budget paid for") modifies the noun before it; its words are never the subject."""
+    m = _REL.search(clause)
+    if m and _heads(clause[:m.start()]):
+        return clause[:m.start()]
+    return clause
+
+
+def _norm_head(head: str) -> list[str]:
+    """T-366c: dashes set off a parenthetical exactly as commas do; 'since 2021' style time adjuncts are not subject words."""
+    h = _TIMEADJ.sub(" ", _DASH.sub(",", head))
+    return [_cut_rel(c) for c in h.split(",")]
+
+
 def _heads(text: str) -> set[str]:
     """T-366b: head nouns of a noun phrase: English is head-final, so the head is the last content word of a segment; segments are cut at commas,
-    prepositions and conjunctions. Only the first and the last content segment count (the subject head, or the head after a leading adjunct), so a
-    word further out in a modifier ("Thanks to budget growth staff ...", "Staff (budget) ...") never becomes the subject."""
+    prepositions and conjunctions. T-366c: only the first content segment and the prepositional phrase directly after it count ("Staff in the
+    depots", "Calls to the helpline"); a chain ("Staff in line with budget") never reaches the third segment, and a word in a modifier or bracket
+    never becomes the subject."""
     t = _BRACKETS.sub(" ", text.casefold())
     segs = []
     for part in t.split(","):
+        part = _cut_rel(part) if _REL.search(part) and part is not text else part
         cur: list[str] = []
         for w in re.findall(r"[a-z]+", part):
             if w in _PREP:
@@ -314,23 +338,24 @@ def _heads(text: str) -> set[str]:
                 cur.append(w)
         segs.append(cur)
     cs = [[_stem(w) for w in sg if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS and w not in _VERBS] for sg in segs]
-    cs = [c for c in cs if c]
-    if not cs:
+    idx = [i for i, c in enumerate(cs) if c]
+    if not idx:
         return set()
-    return set(cs[0][-2:]) | set(cs[-1][-2:])   # head plus its one modifier ("call volumes" ~ "Calls")
+    i = idx[0]
+    out = set(cs[i][-2:])   # head plus its one modifier ("call volumes" ~ "Calls")
+    if i + 1 < len(cs):
+        out |= set(cs[i + 1][-2:])
+    return out
 
 
-def _clause_heads(head: str) -> set[str]:
-    """T-366b r2: the subject lives in the last comma clause that has content (the words right before the verb). A clause that opens with a
-    preposition or conjunction is an adjunct plus subject ("After budget growth in 2022 staff numbers"): only the head of its last segment counts.
-    A verb set off by commas ("Staff, like the budget, doubled") has no clause of its own: the sentence-initial clause is the subject."""
-    clauses = head.split(",")
-    last = clauses[-1]
-    if not _heads(last):
-        last = clauses[0]
-        if not _heads(last):
-            return _heads(head)
-    ws = re.findall(r"[a-z]+", _BRACKETS.sub(" ", last.casefold()))
+def _skippable(clause: str) -> bool:
+    ws = re.findall(r"[a-z]+", clause.casefold())
+    return bool(ws) and (ws[0] in _OPEN or ws[-1] in _TRAIL or (len(ws) == 1 and ws[0].endswith("ly")))
+
+
+def _opener_head(clause: str) -> set[str] | None:
+    """A clause opening with a preposition is an adjunct plus subject ("After budget growth in 2022 staff numbers"): only the head of its last segment."""
+    ws = re.findall(r"[a-z]+", _BRACKETS.sub(" ", clause.casefold()))
     if ws and ws[0] in _PREP:
         segs: list[list[str]] = [[]]
         for w in ws:
@@ -342,11 +367,38 @@ def _clause_heads(head: str) -> set[str]:
         cs = [c for c in cs if c]
         if cs:
             return set(cs[-1][-2:])
-    return _heads(last)
+    return None
 
 
-def _label_heads(label: str) -> set[str]:
-    """Row label: the words before the first preposition or bracket ("Budget £k for staff" is about budget); "Number of crews" (nothing before 'of') is about crews."""
+def _clause_pick(head: str, fallback: bool = True) -> tuple[set[str], set[str]]:
+    """T-366b r2 / T-366c: the subject lives in the comma clause right before the verb. A verb set off by commas or dashes ("Staff, like the budget,
+    doubled", "Budget aside, staff, remarkably, doubled") has no clause of its own: walk back over adjuncts (clauses opening with a preposition,
+    conjunction or relative pronoun, and lone -ly adverbs) to the nearest subject clause; if none is left, the sentence-initial clause.
+    Returns (head nouns, all content words of the chosen clause)."""
+    clauses = _norm_head(head)
+    pick = clauses[-1] if _heads(clauses[-1]) else None
+    if pick is None and fallback:
+        for c in reversed(clauses[:-1]):
+            if not _skippable(c) and _heads(c):
+                pick = c
+                break
+        if pick is None:
+            pick = clauses[0]
+            if not _heads(pick):
+                return _heads(head), _content(head)
+    if pick is None:
+        return set(), set()
+    op = _opener_head(pick)
+    return (op if op is not None else _heads(pick)), _content(pick)
+
+
+def _clause_heads(head: str) -> set[str]:
+    return _clause_pick(head)[0]
+
+
+def _label_words(label: str) -> list[str]:
+    """Row label, in order: the words before the first preposition or bracket ("Budget £k for staff" is about budget); "Number of crews" (nothing
+    before 'of') is about crews."""
     t = _BRACKETS.sub(" ", label.casefold())
     words = re.findall(r"[a-z]+", t)
     pre: list[str] = []
@@ -354,37 +406,65 @@ def _label_heads(label: str) -> set[str]:
         if w in _PREP:
             break
         pre.append(w)
-    c = _content(" ".join(pre))
-    return c if c else _content(t)
+    c = [_stem(w) for w in pre if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS]
+    return c if c else [_stem(w) for w in words if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS]
 
 
-def _after_heads(rest: str) -> set[str]:
+def _label_heads(label: str) -> set[str]:
+    return set(_label_words(label))
+
+
+def _after_pick(rest: str) -> tuple[set[str], set[str]]:
+    """The noun phrase right after 'twice as many': it ends at the first verb or relative pronoun ("staff were funded from the budget" is about staff)."""
     after = re.split(r"[.;:!?,]", rest)[0]
-    after = re.sub(r"(?i)^\s*(?:as\s+)?(?:many|much|high|large|big|great|more|the|that|those|its|their|our|this|last)\b", "", after)
-    return _heads(after[:120])
+    after = re.sub(r"(?i)^\s*(?:as\s+)?(?:many|much|high|large|big|great|more|the|that|those|its|their|our|this|last)\b", "", after)[:120]
+    for m in re.finditer(r"[A-Za-z]+", after):
+        if m.group(0).casefold() in _AUX or m.group(0).casefold() in ("that", "which", "who", "whom", "whose"):
+            after = after[:m.start()]
+            break
+    return _heads(after), _content(after)
 
 
-def _subject(span: str, d: str, k: Decimal) -> set[str]:
-    """T-357/T-366b: the claim subject = head noun(s) of the words before the multiplier phrase ("Crew numbers" in "Crew numbers doubled"); if nothing
-    precedes it ("There were twice as many crews ..."), the noun phrase right after it. No subject -> empty (the caller fails closed)."""
+def _subject_ex(span: str, d: str, k: Decimal) -> tuple[set[str], set[str]]:
+    """T-357/T-366b/T-366c: the claim subject = head noun(s) of the words before the multiplier phrase ("Crew numbers" in "Crew numbers doubled"),
+    plus the content words of that phrase (for the row-modifier test). With "twice as many" the subject is the clause right before the phrase ("Staff numbers were",
+    "We handled") plus the noun phrase after it; if the clause right before has no content ("..., there were twice as many staff ...") earlier
+    adjuncts never count (no fallback to the sentence-initial clause). No subject -> empty (the caller fails closed)."""
     s = span[:CAP]
+    m = None
+    verb = False
     for rx, dd, kk in _MUL:
         if dd == d and Decimal(kk) == k:
             m = rx.search(s)
             if m:
-                head = re.split(r"[.;:!?]", s[:m.start()])[-1]
-                if re.fullmatch(r"(?i)(?:re)?doubl(?:ed|ing)|halv(?:ed|ing)|tripl(?:ed|ing)|trebl(?:ed|ing)|quadrupl(?:ed|ing)|quintupl(?:ed|ing)", m.group(0)):
-                    return _clause_heads(head[-200:])   # verb form: the subject is what precedes it
-                return _clause_heads(head[-200:]) | _after_heads(s[m.end():])   # "twice as many X": the measured noun may follow
-    m = _NUMTIMES.search(s) or _NUMFACTOR.search(s)
-    if m:
-        head = re.split(r"[.;:!?]", s[:m.start()])[-1]
-        return _clause_heads(head[-200:]) | _after_heads(s[m.end():])
-    return _heads(s)
+                verb = bool(re.fullmatch(r"(?i)(?:re)?doubl(?:ed|ing)|halv(?:ed|ing)|tripl(?:ed|ing)|trebl(?:ed|ing)|quadrupl(?:ed|ing)|quintupl(?:ed|ing)", m.group(0)))
+                break
+    if m is None:
+        m = _NUMTIMES.search(s) or _NUMFACTOR.search(s)
+        if m is None:
+            return _heads(s), _content(s)
+    head = re.split(r"[.;:!?]", s[:m.start()])[-1][-200:]
+    if verb:
+        return _clause_pick(head)
+    bh, bw = _clause_pick(head, fallback=False)
+    ah, aw = _after_pick(s[m.end():])
+    return bh | ah, bw | aw
 
 
-def _row_matches(label: str, subj: set[str]) -> bool:
-    return bool(subj & _label_heads(label))
+def _subject(span: str, d: str, k: Decimal) -> set[str]:
+    return _subject_ex(span, d, k)[0]
+
+
+def _row_matches(label: str, subj: set[str], words: set[str] | None = None) -> bool:
+    """T-366c: the row's head word must be in the subject, and any modifier written BEFORE it in the label ("Agency staff") must also be in the
+    claim's subject phrase: a bare "Staff numbers" claim is not about an "Agency staff" row."""
+    lw = _label_words(label)
+    hit = [i for i, w in enumerate(lw) if w in subj]
+    if not hit:
+        return False
+    if words is None:
+        return True
+    return all(w in words or w in subj for w in lw[:hit[0]])
 
 
 def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
@@ -393,7 +473,7 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
     atl = bool(_ATLEAST.search(span))
     anc = _anchor(span)
     spanfigs = {(v, u) for v, u, _, _ in _figs(span)}
-    subj = _subject(span, d, k)
+    subj, swords = _subject_ex(span, d, k)
     # pairs: (small-side figure, large-side figure, period of each or None) from one table row or one prose sentence
     for p in ev:
         # the passage itself says the same multiplier of the claim's figures
@@ -406,7 +486,7 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
                     continue   # the row must be in the quote
                 # T-357: the row must be about the claim's subject; no content subject (or no shared word) -> only a table with one data row stands (fail closed otherwise)
                 if subj:
-                    if not _row_matches(_label, subj):
+                    if not _row_matches(_label, subj, swords):
                         continue
                 elif len(t.rows) != 1 or _label_heads(_label):
                     continue   # T-366b: no subject ("Totals doubled") stands only on a lone row whose own label is generic ("Total")
