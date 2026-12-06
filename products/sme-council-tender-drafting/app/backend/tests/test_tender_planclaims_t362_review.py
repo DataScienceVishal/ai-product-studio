@@ -49,3 +49,20 @@ def test_review_invented_duration_blocks(tid, claim, passage, form):
 @pytest.mark.parametrize("tid,claim,passage", HON)
 def test_review_honest_duration_exports(tid, claim, passage, form):
     assert not cc.blocking(_run(claim, passage, FORMS[form](passage))), (tid, form)
+
+
+# Re-check 1 C2: a prose sentence that ties the same duration to ANOTHER year is not a standard and must not exempt the claim.
+_C2 = [
+    ("X1", "Voids took 33 days in 2019/20.", "Void turnaround rose to 33 days in 2020/21, our slowest year.\n\n" + TV),
+    ("X3", "Voids took 32 days in 2020/21.", "In 2018/19 voids took 32 days.\n\n" + TV),
+    ("X9", "Voids took 33 days in 2019/20, against 32 days in 2018/19.", "Void turnaround rose to 33 days in 2020/21.\n\n" + TV),
+    ("X10", "Complaints were answered in 12 working days in 2021/22.",
+     "Our standard is 10 working days; in 2020/21 we took 12 working days.\n\n" + TWD),
+]
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", _C2, ids=[c[0] for c in _C2])
+def test_c2_other_year_prose_does_not_exempt(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert cc.blocking(res), (tid, form, res)

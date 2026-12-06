@@ -172,15 +172,20 @@ def _duration_of(span: str, f: tuple) -> str:
     return _dur_family(m.group(1)) if m else ""
 
 
-def _prose_states_duration(ev: list[str], fig: tuple, fam: str) -> bool:
-    """The evidence prose states this number with this duration unit ("within 5 days"): a stated standard, not a column figure."""
+def _prose_states_duration(ev: list[str], fig: tuple, fam: str, y: str) -> bool:
+    """The evidence prose states this number with this duration unit ("within 5 days") in a sentence or clause that ties it to no other year:
+    a stated standard, not a column figure. "rose to 33 days in 2020/21" does not back a 2019/20 claim (T-362 re-check 1, C2)."""
     for p in ev:
         for ln in _prose_lines(p):
-            for v, u, _a, b in tc._figs(ln):
-                if _same((v, u), (fig[0], fig[1])):
-                    m = _DUR_AFTER.match(ln[b:b + 24])
-                    if m and _dur_family(m.group(1)) == fam:
-                        return True
+            for sent in re.split(r"(?<=[.!?;])\s+", ln):
+                yrs = _fy_keys(sent)
+                if (yrs - {y}) or tc._YEAR.findall(_FYK.sub(" ", sent)):
+                    continue
+                for v, u, _a, b in tc._figs(sent):
+                    if _same((v, u), (fig[0], fig[1])):
+                        m = _DUR_AFTER.match(sent[b:b + 24])
+                        if m and _dur_family(m.group(1)) == fam:
+                            return True
     return False
 
 
@@ -203,7 +208,7 @@ def _wrong_fy_column(span: str, ev: list[str]) -> bool:
             if m and _fy_keys(m.group(0)):
                 pairs.append((next(iter(_fy_keys(m.group(0)))), f, fam))
     for y, f, fam in pairs:
-        if fam and _prose_states_duration(ev, f, fam):
+        if fam and _prose_states_duration(ev, f, fam, y):
             continue   # T-362: a duration the prose states as a standard is backed there
         if _wrong_one(y, [f], ev, fam):
             return True
