@@ -210,3 +210,54 @@ Please add W1, W2, W5, W7 (honest) and Z1, Z2, Z3, Z5, Z9 (invented) as tests.
 L1, L4 and L5 are unchanged. X2 is fixed by the cue rule. Z4 (`FY20/21` and other 2-digit FY forms) is handled by the cue rule too, but `_fy_keys` not reading "FY20/21" is worth a separate look for class 2 as a whole.
 
 **Verdict for Re-check 2: CHANGES.** C3 is an honest regression against main (W1, W2, W5, W7). C4 leaves R1 open in common narrative shapes. Both are addressed by making the prose skip depend on standard wording before the figure instead of on whether the sentence names a year.
+
+## Re-check 3 (round 4, commit 7fa9d270): CHANGES
+
+Round 4 requires standard wording right before the number (`_STD_BEFORE`) and drops a prose occurrence if its clause names another FY. I did not run pytest; the lead's full suite was running in this worktree. I re-ran the X, Y, W and Z variants plus 14 new ones, each in 4 forms, on this code. "main" means `keep_duration` forced off; "r1" means `_prose_states_duration` stubbed to return False. All examples are invented.
+
+**Fixed against re-check 2:**
+- W1, W2, W4, W5, W6 and W7 export.
+- X1..X10 and Z1..Z10 all block, including X2 and Z4, which were left open in round 3.
+- Every case from earlier rounds keeps its expected result, apart from W3, which is accepted as arguable.
+
+### C5. Honest regressions against main: standard wordings outside the `_STD_BEFORE` list
+
+The C1 shape (R-H2) still false-blocks when the passage states the standard in any wording the list doesn't cover. In each case the claim is "We handled 131 call-outs in 2021/22, attending emergencies within 4 hours." The table has Response time (hours) 4 / 3.
+
+| id | prose in the passage | main | r1 | r4 |
+|---|---|---|---|---|
+| W8 | "Our 4-hour emergency standard applies to all call-outs." | export | block | **block** |
+| W9 | "We set a maximum response time of 4 hours for emergencies." | export | block | **block** |
+| W10 | "Emergencies are attended in 4 hours or less." | export | block | **block** |
+| W11 | "Emergency response target: 4 hours." | export | block | **block** |
+| W14 | "Emergencies must be attended no later than 4 hours after the call." | export | block | **block** |
+| W16 | "Since 2019/20 we attend all emergencies within 4 hours." | export | block | **block** (the clause veto reads "since 2019/20" as another FY) |
+| W12, W13, W15, W18 | "aim to attend within", "target is to attend within", "within 4 hours of the call (2021/22 contract)", "within 4.0 hours" | export | block | export |
+
+Six common ways to word a standard regress against main, and requiring the cue right before the number is what causes it. The PASS bar is no honest regression against main, so this stays CHANGES.
+
+### Residual leaks against r1 (narrow, acceptable as low)
+
+| id | claim | prose | main | r1 | r4 |
+|---|---|---|---|---|---|
+| Z11 | Voids took 33 days in 2019/20. | "In 2020/21, homes were re-let within 33 days." (a comma cuts the year off) | export | block | export |
+| Z12 | same | "During 2020/21 void times slipped; homes were re-let within 33 days." | export | block | export |
+
+Z13 ("in under 33 days in 2020/21") and Z14 ("Our standard was 12 working days in 2020/21, now 10.") block. The leaks need standard wording **and** a year cut off by punctuation. They are never worse than main, so I accept them as a low follow-up.
+
+### Fix (prototype checked in scratch, no worktree files changed)
+
+Make the cue sentence-level, rule out narrative figures by the verb before the number, and stop the clause veto treating "since / from FY" as a binding year:
+
+1. Split the prose line into sentences on `(?<=[.!?])\s+(?=[A-Z])`. A sentence is a standard sentence when it contains `within | under | no (more|later|longer) than | not more than | less than | or (less|fewer|sooner) | up to | at most | max(imum) | standard(s) | target(s) | aim* | must | commit* | pledge* | promise* | guarantee* | SLA`.
+2. Reject the occurrence when a measured verb (`took | take(n|s) | averag* | rose | fell | increased | decreased | reached | stood | total(l)ed | improved | slipped | dropped | climbed`), followed by up to 2 words, comes right before the number. Do **not** include `was` / `were`, because "were attended within 4 hours" is a standard (W4).
+3. Let the unit match accept a hyphen (`^\s*-?\s*(?:working |calendar |business )?(days?|hours?|hrs?|...)`) so "4-hour standard" counts.
+4. Clause veto as now (cut at `; , ( )`), but first remove `since|from (FY)? <FY>` from the clause.
+
+Prototype results on 77 cases (X1..X10, Y1..Y10, Z1..Z14, W1..W18, T-362 I1..I5 and H1..H5, R-I1..R-I10, R-H1..R-H5), each in 4 forms:
+- every invented case blocks except Z11 and Z12, the residual above;
+- every honest case exports except Y1, Y2, Y3, Y8 and W17, which block on main too, and W3, which is accepted.
+
+Please add W8, W9, W10, W11, W14 and W16 as export tests.
+
+**Verdict for Re-check 3: CHANGES** (C5). The low follow-ups still stand: L1, L4, L5, Z11/Z12, and the `FY20/21` key form.
