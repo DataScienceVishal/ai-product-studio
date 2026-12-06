@@ -1,6 +1,6 @@
 """T-362 review (adversarial): duration figures and the wrong-FY-column check. Every example is invented.
 Invented (R-I*) must block in every form. Honest (R-H*) must export: the duration is a service standard stated in the passage prose and
-only coincides with a cell in another FY column. R-H1 and R-H2 block on the T-362 branch (they export on main): xfail(strict) until fixed."""
+only coincides with a cell in another FY column. R-H1 and R-H2 block on the T-362 branch (they export on main); fixed in round 2 (prose-stated standard skipped, unit-family row binding)."""
 from __future__ import annotations
 
 import pytest
@@ -30,10 +30,9 @@ INV = [
     ("R-I9", "Voids took 32 days during 2020/21.", TV),
     ("R-I10", "Voids averaged 33 days for FY 2019/20.", TV),
 ]
-_REG = pytest.mark.xfail(strict=True, reason="T-362 regression: prose-stated duration standard bound to a coincident cell in another FY column")
 HON = [
-    pytest.param("R-H1", "In 2020/21 voids averaged 29 days and every home was inspected within 5 days.", TVP, marks=_REG, id="R-H1"),
-    pytest.param("R-H2", "We handled 131 call-outs in 2021/22, attending emergencies within 4 hours.", THP, marks=_REG, id="R-H2"),
+    pytest.param("R-H1", "In 2020/21 voids averaged 29 days and every home was inspected within 5 days.", TVP, id="R-H1"),
+    pytest.param("R-H2", "We handled 131 call-outs in 2021/22, attending emergencies within 4 hours.", THP, id="R-H2"),
     pytest.param("R-H3", "Voids took 29 days in 2020/21, against our standard of 28 days.", TVP, id="R-H3"),
     pytest.param("R-H4", "Voids took 29 days in 2020/21 and 31 days in 2019/20; homes are inspected within 5 days.", TVP, id="R-H4"),
     pytest.param("R-H5", "Average tenancy was 5 years in 2021/22.", TY, id="R-H5"),
