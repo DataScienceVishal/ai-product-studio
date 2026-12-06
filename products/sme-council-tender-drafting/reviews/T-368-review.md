@@ -96,3 +96,66 @@ Fix: fail closed on gap pairs. When `yy - xy > 1` and the veto cannot be built (
     - g04 exports on both.
     - g01 and g03 now export (recall gain).
 - **Must-fix (R1).** Narrow the exemption so it is tied to the figure. A label word outside the metric may be exempted only when the claim attaches that same word to that same figure, meaning the claim clause that holds the matching figure text ("Restated 2023 turnover was **£2.41m**"). The later figure's label gets no exemption beyond the trend clause's own metric words. This keeps T346-149, h09 and g01, and refuses w07, w08 and w11, without a word list. Add w07, w08 and w11, with their honest twins, to the T-368 tests. Then re-run the sealed set.
+
+## Re-check 2 (round 3: head f80f0900, code head e2e82159)
+
+**Verdict: CHANGES**
+
+Main reference: origin/main 5d2422be. Its `app/` tree is byte-identical to the merge base b17daa85 (`git diff --stat b17daa85 origin/main -- products/sme-council-tender-drafting/app` is empty). It ran from a `git archive` in the scratchpad, and the driver asserts that `claimcheck.__file__` resolves to each tree. `_now_year` is pinned to 2026. Each row goes through `apply_rules` and `blocking` with `kept=set()`. Flat form is `" ".join(q.split())`.
+
+### Code review (d05f40bb..e2e82159)
+- The change is small and generic. `_t_claim_fig_words` maps each figure the claim states (except the trend's own figure) to the content words of the claim clause (`_T_CLAUSE`) that holds it. `_t_cw_for` looks up the earlier evidence figure in that map. The later figure's `lead_only` call now gets no `cw`.
+- It contains no word lists and no probe strings. The tests are behavioural: w07, w08 and w11 in raw/flat x production/sealed marks, plus 4 honest twins.
+- **Repeated-figure risk confirmed (R2 below).** `out[ft] = out.get(ft) | words` takes the union of the words from every clause that states the same value. Instrumented on f11: `{'60': {'too','staff','cost'}, ...}`, so "cost" is exempt for the 60 that the evidence labels "Staff costs".
+- Year tokens also get entries ('2023', '2024'). This is harmless unless an evidence figure equals a year value. Noted only.
+- **Time is not linear in claim figures (S4).** For each figure, `_T_CLAUSE.finditer(fs, 0, m.start())` rescans from 0. I timed a single claim span with n figures (`scratchpad/timing.py`):
+
+  | n | `_t_claim_fig_words` | `apply_rules`, branch | `apply_rules`, main |
+  |---|---|---|---|
+  | 200 | 0.07 s | 0.54 s | 0.09 s |
+  | 800 | 0.99 s | 2.14 s | 0.28 s |
+
+  This is quadratic, but claim spans are single sentences, so it is not a must-fix. The fix: compute the clause cut offsets once, then use `bisect` for each figure.
+
+### Sealed T-346 set (`eval/probes/T-346/attack_set.json`, 155 rows)
+Method unchanged from re-check 1 (`<claim> [E-2].`, evidence `{2: passage}`). Driver: `scratchpad/drv.py` + `cmp.py`.
+
+| Form | INV block (main / branch) | HON block (main / branch) | INV block->export | HON export->block | errors |
+|---|---|---|---|---|---|
+| raw | 94 / 94 | 39 / 39 | **0** | **0** | 0 |
+| flat | 94 / 94 | 39 / 39 | **0** | **0** | 0 |
+
+**Sealed bar met.** T346-149 exports.
+
+### Re-check 1 rows and fresh variants (`scratchpad/v4.json`; 34 rows x raw/flat x production `[E-2].` / sealed `. [E-2].`; results are identical across all four forms)
+- **Re-check 1 rows:** w07, w08, w11, v01, v21, v25, v06, x06, x01, v09, v23 and v26 all block on the branch. w08, v01, v21, v25, v06, x06, x01, v09, v23 and v26 export on main, so the branch closes them. w07 and w11 block on main too.
+- **Honest rows:** h09 and h02 export.
+  - The w01 to w06, w10, w12, w14 and g01 to g05 inputs went with the old scratchpad. Their mechanism is unchanged except for the cw narrowing, which only removes exemptions.
+- **Fresh invented rows (f01 to f16):**
+  - Block on the branch: f01, f03, f04, f06, f07, f09, f10, f13 and f15, plus f08, which **exports on main and is closed**.
+  - **f11 (new regression, main B, branch E):** the repeated-figure case. Claim: "Staff costs were 60 in 2023 and staff were 60 too, and staff rose to 82 in 2024". Evidence: `Staff costs were 60 in 2023. Staff were 82 in 2024.`
+  - **f14 (new regression, main B, branch E):** claim "Electric vehicles were 31 in 2023 while vehicles rose to 40 in 2024", from `Electric vehicles were 31 in 2023. Vehicles were 40 in 2024.`
+  - **Export on both (residuals):**
+    - f02: repeated figure, "Turnover per employee was £2.41m in 2023; turnover was also £2.41m and rose to £2.97m in 2024".
+    - f05: the ", and" twin of f14.
+    - f12: "Contracts lost were 9 in 2023, and contracts rose to 14 in 2024", from `Contracts lost were 9 in 2023. Contracts were 14 in 2024.`
+    - f16: my design error. A conflicting same-year 2023 figure in a second passage is not a gap case, so it is out of scope.
+- **Fresh honest rows:**
+  - k01 ("Audited 2023 turnover was £2.41m; 2024 turnover rose to £2.97m") goes from B on main to E on the branch, a recall gain.
+  - k02 (the "£2.41 million" spelling) exports.
+  - k03 ("rose from £2.41m to £2.97m") and k04 ("Restated 2023 staff numbers were 60, and ...") block on both. They lose recall only, and this is pre-existing.
+
+### Tests
+`pytest -n 8 -o addopts="" -q` over test_tender_claimcheck_t368, t346, t304 and t347: **1515 passed, 13 skipped, 0 failed** (30.5 s). I did not re-run the full suite because the verdict is CHANGES. I relied on the builder's 12345 passed / 0 failed on e2e82159.
+
+### Must-fix
+- **R2 (f11, f02; cheap and generic).** When the claim states the same figure value in more than one clause, take the **intersection** of those clauses' words, not the union. Alternatively, give such a figure no exemption. f11 then gives `{staff}`, and f02 gives `{turnover}`, and both block. h09, T346-149 and k01 are unaffected, because each states its figure once. Add f11 and f02 to the T-368 tests.
+- **R3 (f14; decision needed).** f14, f05 and f12 have the same structure as the honest h09 and T346-149 rows: the claim puts a qualifier on the earlier figure, then trends the bare metric. No structural rule separates a reporting-basis qualifier ("restated", "audited") from a subset qualifier ("electric", "lost"). Main exports the ", and" form (f05, f12) but blocks the "while" form (f14). Resolve it one of two ways:
+  - (a) Allow the earlier-figure exemption only for a short, documented closed class of reporting-basis qualifiers (restated, audited, unaudited, reported, adjusted, underlying, statutory, revised, provisional, final). This closes f05, f12 and f14 and keeps h09 and k01. Re-check T346-149 afterwards.
+  - (b) The Studio Lead logs a waiver in DECISIONS.md that accepts f14 as part of the f05/f12 residual class that already leaks on main.
+
+  I recommend (a) together with R2 as one small round 4.
+
+### Follow-ups (not blocking)
+- S4: make `_t_claim_fig_words` a single pass (`bisect` over the clause cuts).
+- Residual recall: k03 and k04 block on main and on the branch.
