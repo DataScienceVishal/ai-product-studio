@@ -117,13 +117,16 @@ def _occurrences(ev: list[str], fig: tuple[Decimal, str], toks: set[str] | None 
     toks = toks or set()
     for p in ev:
         for hdr, rows, cap in _tables(p):
+            hdr_txt = " ".join(hdr) + " " + cap
             for row in rows:
+                near: bool | None = None   # once per row, on the first matching cell
                 for ci, cell in enumerate(row):
                     for v, u, _a, _b in tc._figs(cell):
                         if _same((v, u), fig):
                             h = hdr[ci] if ci < len(hdr) else ""
                             lab = row[0] if ci else ""
-                            near = _holds_period(" ".join(hdr) + " " + " ".join(row) + " " + cap, toks)
+                            if near is None:
+                                near = _holds_period(hdr_txt + " " + " ".join(row), toks)
                             mark = len(kinds)
                             hp, ha = bool(_PLAN.search(h)), bool(_ACTUAL.search(h))
                             lp, la = bool(_PLAN.search(lab)), bool(_ACTUAL.search(lab))
@@ -407,14 +410,15 @@ UNREADABLE_REASON = "A table in the cited passage could not be read; check this 
 
 
 def _backed_elsewhere(f: tuple, ev: list[str], toks: set[str]) -> bool:
-    """The figure is also stated in a prose line of the evidence that holds the claim's period token (T-367 F1: an unrelated count, a caption or a cell of
+    """The figure is also stated in a prose line of the evidence whose sentence also holds the claim's period token (T-367 F1: an unrelated count, a caption or a cell of
     another table does not back it). A claim with no period token is backed by a prose line holding the figure, as before."""
     for p in ev:
         for ln in pt.read(p).prose:
-            if toks and not _holds_period(ln, toks):
-                continue
-            if any(_same((v, u), f) for v, u, _x, _y in tc._figs(ln)):
-                return True
+            for sent in re.split(r"(?<=[.!?])\s+", ln):   # sentence scope, as _occurrences: a flat passage is one line
+                if toks and not _holds_period(sent, toks):
+                    continue
+                if any(_same((v, u), f) for v, u, _x, _y in tc._figs(sent)):
+                    return True
     return False
 
 

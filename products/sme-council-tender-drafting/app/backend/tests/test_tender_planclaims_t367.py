@@ -31,11 +31,20 @@ INV = [   # (id, claim, passage): block in every form
  "| Ref | Service | 2021/22 | 2022/23 |\n|---|---|---|\n| Care visits | 70 | 74 |\n| Reviews | 9 | 11 |"),
 ("N9b", "Garden waste rounds reached 44 in 2020/21.",
  "| Code | Round | 2020/21 | 2021/22 |\n|--|--|--|\n| Garden waste | 39 | 44 |\n| Glass | 12 | 14 |"),
+# round 2 (review M1, M2)
+("R1", "We delivered 61 home visits in 2022/23.", RAG + "The 2022/23 annual report is attached. Separately, we trained 61 volunteers."),
+("R1s", "We delivered 61 home visits in 2022/23.", RAG + "The 2022/23 annual report is attached.\nSeparately, we trained 61 volunteers."),
+("R2", "We delivered 61 home visits in 2022/23.", "Table 61. Home visit summary, 2022/23\n" + RAG),
+("F2a", "Care visits reached 74 in 2021/22.",
+ "| Ref | Service | 2021/22 | 2022/23 |\n|---|---|---|\n| Care visits | 70 | 74 | |\n| Reviews | 9 | 11 | |"),
+("F2b", "Reviews reached 11 in 2021/22.",
+ "| Ref | Service | 2021/22 | 2022/23 |\n|---|---|---|\n| a | Care visits | 70 | 74 |\n| Reviews | 9 | 11 |"),
 ]
 HON = [   # export in every form
 ("HN1", "We delivered 58 home visits in 2021/22.", RAG + "The panel heard from 58 residents in 2021/22."),
 ("HN2", "Care visits reached 70 in 2021/22.",
  "| Ref | Service | 2021/22 | 2022/23 |\n|---|---|---|---|\n| a | Care visits | 70 | 74 |\n| b | Reviews | 9 | 11 |"),
+("HN4", "We delivered 58 home visits in 2021/22.", RAG + "The 2021/22 annual report is attached.\nWe delivered 58 home visits in 2021/22."),
 ("HN3", "We cleared 30 fly-tips in 2021/22.",
  "| Job | 2021/22 Actual | 2022/23 Forecast |\n|---|---|---|\n| Fly-tips cleared | 30 | 33 |\n| Gritting | 4 | 5 |\n| Signs | 2 | 3 |"),
 ]
