@@ -153,3 +153,10 @@ and `Turnover: £2.41m 2023, £2.97m 2024.`; P7 does not back them (tests `test_
 **12199 passed, 8 skipped, 30 xfailed, 0 failed, 0 test errors** (the `ERROR` lines in the output are captured log records from `app.ai`, not test errors; `grep '^ERROR tests'` is 0).
 The 30 xfail lines are the same 30 as on origin/main (checked on the 10 files that use xfail; the "50" in the slice A/B notes was a miscount). Skips 8 (was 28): 20 fewer `LOST_R4` skips, now exports. The t346 file has 1074 passing items.
 Not run by the builder: the sealed `eval/probes/T-346/`.
+
+## Slice C round 2 (reviewer CHANGES C1: intervening year)
+- Fix: `backs()` M3 now returns False when `any(x.period < f.period < y.period for f in mine)`, `mine` = every fact of the metric in the pool (any group, passage, qualifier). Closes the same hole for tables (slice A) and comparatives (slice B). S1 comment added in `_prose_pair`.
+- Tests: `GAP_BLOCKS` (17 twins, raw and flat, asserted on `trendparse.backs`): the reviewer's v20, v21, v22, c1 to c4, plus C5, a lower middle year, an unknown-qualifier middle year, two single-row tables (one passage, two passages), two comparatives, comparative plus C4, table plus prose in both orders, and a down claim. The full-route twin blocks; the gap pair alone and with a later or earlier-than-X year still back.
+  Some of these also export on main through the older T-304 paths, so the direct (trendparse) assertion is the one that matters.
+- Attack scripts vs origin/main, raw and flat: unchanged from round 1 (0 INV/EDGE block->export, 0 export->block, 0 errors; HON recovered p01, r2-17, the T-347-variants p01 twin). No HON lost.
+- Full suite on code head `3496d535`: 12237 passed, 8 skipped, 30 xfailed, 0 failed, 0 test errors.
