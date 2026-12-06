@@ -77,8 +77,9 @@ def test_honest_twin_exports(name, sentence, pairs, passage):
 
 
 def test_helpers_are_block_only_and_narrow():
-    assert cc._fy_unscoped("In 2025/26 we completed 5", "completed 5", "Last year we completed 5")
-    assert not cc._fy_unscoped("In 2025/26 we completed 5", "In 2025/2026 we completed 5", "")
-    assert not cc._fy_unscoped("we completed 5", "completed 5", "")   # no FY in the span: nothing to scope
+    assert cc._fy_unscoped("In 2025/26 we completed 5", "completed 5", lambda: "Last year we completed 5", ["Our 2025/26 plan sets targets."])
+    assert not cc._fy_unscoped("In 2025/26 we completed 5", "In 2025/2026 we completed 5", lambda: "", [])
+    assert not cc._fy_unscoped("In 2025/26 we completed 5", "completed 5", lambda: "", ["Financial year 2025/26. Year to 31 March 2026."])   # a heading dates the passage
+    assert not cc._fy_unscoped("we completed 5", "completed 5", lambda: 1 / 0, [])   # no FY in the span: scope never computed
     assert cc._date_subject_unbacked("Our insurance is valid", "3 September 2027", ISO)
     assert not cc._date_subject_unbacked("Valid", "3 September 2027", ISO)   # no subject word: asserts no item

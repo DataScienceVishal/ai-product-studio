@@ -1016,11 +1016,27 @@ _DATE_CUE_WORDS = frozenset("valid validity expire expires expired expiry expiri
                             "currently runs run running ends end ending held holds hold date dated".split())
 
 
-def _fy_unscoped(span: str, quote: str, scope: str) -> bool:
+_FY_HEADING_WORDS = frozenset("reporting financial fiscal year period fy to ended ending the for accounts figures data all march".split())
+
+
+def _fy_heading_only(key: str, pool: list[str]) -> bool:
+    """A passage sentence that is only a year label ("Reporting year 2025/26", "Financial year 2025/26. Year to 31 March 2026") dates the whole passage."""
+    for p in pool:
+        for seg in re.split(r"[.;\n]|\|\s*\|", _fy_end_canon(p)):
+            if key in _fys(seg) and not {w for w in re.findall(r"[^\W\d_]+", _blank_fy(seg).casefold()) if w not in _FY_HEADING_WORDS}:
+                return True
+    return False
+
+
+def _fy_unscoped(span: str, quote: str, scope, pool: list[str]) -> bool:
     """T-301b (slice 2 a, b): a financial year the claim span names must be stated in the quote or in the table row / sentence of the quote, never
-    only in another sentence of the same cited passage (a plan's "2025/26" lent to a figure of "last year"). Block-only."""
+    only in another sentence of the same cited passage (a plan's "2025/26" lent to a figure of "last year"). A passage sentence that is only a
+    year label ("Reporting year 2025/26.") dates the passage and still counts. `scope` is a function, called only when the span holds an FY. Block-only."""
     mine = _fys(strip_marks(span))
-    return bool(mine) and not (mine <= (_fys(quote) | _fys(scope)))
+    if not mine:
+        return False
+    have = _fys(quote) | _fys(scope())
+    return any(k not in have and not _fy_heading_only(k, pool) for k in mine)
 
 
 def _t301b_words(text: str) -> set[str]:
@@ -1050,13 +1066,17 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
         for i, cl in enumerate(clauses):
             if not any(key(m) == k for m in _DATE.finditer(cl)):
                 continue
-            have, j = _t301b_words(_DATE.sub(" ", cl)), i
-            while not have and j > 0:
+            nums_w = set(re.findall(r"\d{3,}", _DATE.sub(" ", subject)))
+            own = _t301b_words(_DATE.sub(" ", cl))
+            j, txt = i, _DATE.sub(" ", cl)
+            while True:   # a clause of validity words only ("valid to 3 September 2027") takes the clauses before it, up to the previous date
+                have, nums_h = _t301b_words(txt), set(re.findall(r"\d{3,}", txt))
+                if have & want and not (nums_w and nums_h and not nums_w & nums_h):   # "ISO 9001" is not "ISO 14001"
+                    return False
+                if own or j == 0 or _DATE.search(clauses[j - 1]):
+                    break
                 j -= 1
-                have = _t301b_words(clauses[j])
-            nums_w, nums_h = set(re.findall(r"\d{3,}", subject)), set(re.findall(r"\d{3,}", _DATE.sub(" ", cl)))
-            if have & want and not (nums_w and nums_h and not nums_w & nums_h):   # "ISO 9001" is not "ISO 14001"
-                return False
+                txt = clauses[j] + " " + txt
     return found
 
 
@@ -1084,7 +1104,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
-    if _fy_unscoped(span, quote, scope_of()):
+    if _fy_unscoped(span, quote, scope_of, pool):
         return False   # T-301b a, b
     if any(_date_subject_unbacked(span, m.group(0), quote + " \n " + scope_of()) for m in _DATE.finditer(_numeric_dates(_fy_end_canon(strip_marks(span))))):
         return False   # T-301b e
