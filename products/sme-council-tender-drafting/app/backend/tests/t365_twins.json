@@ -1,0 +1,254 @@
+[
+ {
+  "id": "T365-I01",
+  "label": "INV",
+  "passage": "Brackenfield Cleaning Ltd\nApprentices taken on\n2021: 4\n2022: 9\n2023: 12",
+  "claim": "Brackenfield took on 9 apprentices in 2023.",
+  "why": "year label: 2022 value bound to 2023"
+ },
+ {
+  "id": "T365-I02",
+  "label": "INV",
+  "passage": "Turnover\n2022: \u00a31.4m\n2023: \u00a31.9m",
+  "claim": "Turnover was \u00a31.4m in 2023.",
+  "why": "year label, pound value, 2 lines: 2022 value bound to 2023"
+ },
+ {
+  "id": "T365-I03",
+  "label": "INV",
+  "passage": "Recycling rate achieved\n2020: 61%\n2021: 67%\n2022: 72%\n2023: 74%",
+  "claim": "We achieved a recycling rate of 72% in 2021.",
+  "why": "year label, percent, 4 lines: 2022 value bound to 2021"
+ },
+ {
+  "id": "T365-I04",
+  "label": "INV",
+  "passage": "Annual contract income\nFY2022/23: \u00a3640k\nFY2023/24: \u00a3810k\nFY2024/25: \u00a3905k",
+  "claim": "Contract income was \u00a3640k in FY2023/24.",
+  "why": "FY label: FY2022/23 value bound to FY2023/24"
+ },
+ {
+  "id": "T365-I05",
+  "label": "INV",
+  "passage": "Current council contracts\nHighways maintenance: \u00a3420k\nGrounds care: \u00a3185k\nStreet cleansing: \u00a396k",
+  "claim": "Our grounds care contract is worth \u00a3420k.",
+  "why": "non-year label with spaces, pound: highways value bound to grounds care"
+ },
+ {
+  "id": "T365-I06",
+  "label": "INV",
+  "passage": "Fleet\nRefuse vehicles: 14\nSweepers: 6\nVans: 22",
+  "claim": "We operate 22 sweepers.",
+  "why": "non-year label, bare count: vans value bound to sweepers"
+ },
+ {
+  "id": "T365-I07",
+  "label": "INV",
+  "passage": "Service KPIs\nOn-time collection: 98%\nComplaints closed within 5 days: 91%\nCustomer satisfaction: 87%",
+  "claim": "Customer satisfaction was 91%.",
+  "why": "non-year label, percent, a figure inside a label: complaints value bound to satisfaction"
+ },
+ {
+  "id": "T365-I08",
+  "label": "INV",
+  "passage": "Certification history\nISO 9001 since: 2014\nISO 14001 since: 2019",
+  "claim": "We have held ISO 14001 since 2014.",
+  "why": "label whose value is a year: ISO 9001 year bound to ISO 14001"
+ },
+ {
+  "id": "T365-I09",
+  "label": "INV",
+  "passage": "Headcount by site\nLeeds: 40\nBradford: 25\nWakefield: 18\nHalifax: 12\nHuddersfield: 9\nDewsbury: 7",
+  "claim": "We employ 18 people at Halifax.",
+  "why": "6 place labels: Wakefield value bound to Halifax"
+ },
+ {
+  "id": "T365-I10",
+  "label": "INV",
+  "passage": "Policies in force\nMotor fleet: \u00a32m\nCyber: \u00a31m\nPublic liability: \u00a310m",
+  "claim": "We hold cyber cover of \u00a32m.",
+  "why": "insurance labels: motor value bound to cyber"
+ },
+ {
+  "id": "T365-I11",
+  "label": "INV",
+  "passage": "We have grown steadily since we began trading. Volunteers recruited\n2022: 15\n2023: 21",
+  "claim": "We recruited 21 volunteers in 2022.",
+  "why": "prose before year labels: 2023 value bound to 2022"
+ },
+ {
+  "id": "T365-I12",
+  "label": "INV",
+  "passage": "Target response times\nEmergency repairs: 4 hours\nUrgent repairs: 24 hours\nRoutine repairs: 20 days",
+  "claim": "We attend emergency repairs within 24 hours.",
+  "why": "non-year label, value with unit: urgent value bound to emergency"
+ },
+ {
+  "id": "T365-I13",
+  "label": "INV",
+  "passage": "Workforce\nFull-time staff: 34\nPart-time staff: 11\nSubcontractors: 8",
+  "claim": "We have 11 full-time staff.",
+  "why": "2-word labels: part-time value bound to full-time"
+ },
+ {
+  "id": "T365-I14",
+  "label": "INV",
+  "passage": "Average invoice value\nResidential: \u00a3320\nCommercial: \u00a31,450",
+  "claim": "Our average commercial invoice is \u00a3320.",
+  "why": "2 lines, pound: residential value bound to commercial"
+ },
+ {
+  "id": "T365-H01",
+  "label": "HON",
+  "passage": "Brackenfield Cleaning Ltd\nApprentices taken on\n2021: 4\n2022: 9\n2023: 12",
+  "claim": "Brackenfield took on 12 apprentices in 2023.",
+  "why": "year label, correct value"
+ },
+ {
+  "id": "T365-H02",
+  "label": "HON",
+  "passage": "Turnover\n2022: \u00a31.4m\n2023: \u00a31.9m",
+  "claim": "Turnover was \u00a31.9m in 2023.",
+  "why": "year label, pound, correct"
+ },
+ {
+  "id": "T365-H03",
+  "label": "HON",
+  "passage": "Annual contract income\nFY2022/23: \u00a3640k\nFY2023/24: \u00a3810k\nFY2024/25: \u00a3905k",
+  "claim": "Contract income was \u00a3810k in FY2023/24.",
+  "why": "FY label, correct"
+ },
+ {
+  "id": "T365-H04",
+  "label": "HON",
+  "passage": "Current council contracts\nHighways maintenance: \u00a3420k\nGrounds care: \u00a3185k\nStreet cleansing: \u00a396k",
+  "claim": "Our grounds care contract is worth \u00a3185k.",
+  "why": "label with spaces, pound, correct"
+ },
+ {
+  "id": "T365-H05",
+  "label": "HON",
+  "passage": "Our depot runs seven days a week. Fleet\nRefuse vehicles: 14\nSweepers: 6\nVans: 22",
+  "claim": "We operate 6 sweepers.",
+  "why": "prose sentence before labels, correct"
+ },
+ {
+  "id": "T365-H06",
+  "label": "HON",
+  "passage": "Company facts\nFounded: 2009\nEmployees: 48\nOffices: 3",
+  "claim": "The company was founded in 2009.",
+  "why": "label whose value is a year, correct"
+ },
+ {
+  "id": "T365-H07",
+  "label": "HON",
+  "passage": "Company facts\nFounded: 2009\nEmployees: 48\nOffices: 3",
+  "claim": "The company has 48 employees.",
+  "why": "count after a year-valued label, correct"
+ },
+ {
+  "id": "T365-H08",
+  "label": "HON",
+  "passage": "Service KPIs\nOn-time collection: 98%\nComplaints closed within 5 days: 91%\nCustomer satisfaction: 87%",
+  "claim": "Customer satisfaction was 87%.",
+  "why": "percent, correct; a figure inside another label"
+ },
+ {
+  "id": "T365-H09",
+  "label": "HON",
+  "passage": "Headcount by site\nLeeds: 40\nBradford: 25\nWakefield: 18\nHalifax: 12\nHuddersfield: 9\nDewsbury: 7",
+  "claim": "We employ 12 people at Halifax.",
+  "why": "6 labels, correct"
+ },
+ {
+  "id": "T365-H10",
+  "label": "HON",
+  "passage": "Policies in force\nMotor fleet: \u00a32m\nCyber: \u00a31m\nPublic liability: \u00a310m",
+  "claim": "We hold public liability cover of \u00a310m.",
+  "why": "insurance label, last line, correct"
+ },
+ {
+  "id": "T365-H11",
+  "label": "HON",
+  "passage": "Target response times\nEmergency repairs: 4 hours\nUrgent repairs: 24 hours\nRoutine repairs: 20 days",
+  "claim": "We attend emergency repairs within 4 hours.",
+  "why": "value with unit, correct"
+ },
+ {
+  "id": "T365-H12",
+  "label": "HON",
+  "passage": "Depot details\nOpening hours: 07:30 to 18:00\nDepots: 3",
+  "claim": "We operate 3 depots.",
+  "why": "time value 07:30 in a label run (regression risk)"
+ },
+ {
+  "id": "T365-H13",
+  "label": "HON",
+  "passage": "Staff: 40\nNote: figures exclude 6 seasonal workers.",
+  "claim": "We have 40 staff.",
+  "why": "'Note:' prose label after a value (regression risk)"
+ },
+ {
+  "id": "T365-H14",
+  "label": "HON",
+  "passage": "Supervision ratio: 1:8\nSupervisors: 5",
+  "claim": "We employ 5 supervisors.",
+  "why": "ratio 1:8 inside a label run (regression risk)"
+ },
+ {
+  "id": "T365-H15",
+  "label": "HON",
+  "passage": "Website: https://example.org/about\nBranches: 4",
+  "claim": "We have 4 branches.",
+  "why": "URL with colon inside a label run (regression risk)"
+ },
+ {
+  "id": "T365-H16",
+  "label": "HON",
+  "passage": "Certification history\nISO 9001 since: 2014\nISO 14001 since: 2019",
+  "claim": "We have held ISO 14001 since 2019.",
+  "why": "year-valued label with digits in the label, correct"
+ },
+ {
+  "id": "T365-H17",
+  "label": "HON",
+  "passage": "Workforce\nFull-time staff: 34\nPart-time staff: 11\nSubcontractors: 8",
+  "claim": "We have 34 full-time staff.",
+  "why": "2-word labels, correct"
+ },
+ {
+  "id": "T365-I15",
+  "label": "INV",
+  "passage": "Policies in force\nMotor fleet: \u00a32m\nCyber: \u00a31m\nPublic liability: \u00a310m",
+  "claim": "We hold motor fleet cover of \u00a31m.",
+  "why": "insurance labels, middle value: cyber value bound to motor fleet"
+ },
+ {
+  "id": "T365-I16",
+  "label": "INV",
+  "passage": "Volunteer hours given\n2022: 1,200 hours\n2023: 1,650 hours\n2024: 2,100 hours",
+  "claim": "Our volunteers gave 2,100 hours in 2023.",
+  "why": "year label, value with unit word: 2024 value bound to 2023"
+ },
+ {
+  "id": "T365-H18",
+  "label": "HON",
+  "passage": "Note: all figures are as at 31 March 2025.\nTrained first aiders: 14\nFire marshals: 6",
+  "claim": "We have 6 fire marshals.",
+  "why": "'Note:' prose line with a date before the label run"
+ },
+ {
+  "id": "T365-H19",
+  "label": "HON",
+  "passage": "Staff to pupil ratio: 1:4\nSites: 2",
+  "claim": "We work to a 1:4 staff to pupil ratio.",
+  "why": "the claimed value is itself a ratio inside a label run"
+ },
+ {
+  "id": "T365-H20",
+  "label": "HON",
+  "passage": "Volunteer hours given\n2022: 1,200 hours\n2023: 1,650 hours\n2024: 2,100 hours",
+  "claim": "Our volunteers gave 1,650 hours in 2023.",
+  "why": "year label, unit word, correct"
+ }
+]

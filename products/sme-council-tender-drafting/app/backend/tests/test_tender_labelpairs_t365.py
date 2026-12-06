@@ -1,0 +1,122 @@
+"""T-365: the `Label: value` pair reader (app/tender/labelpairs.py), block-only. Every example is invented. Offline.
+The 36 generic twins of reviews/T-365-diagnosis.md (16 INV, 20 HON, tests/t365_twins.json) plus 8 invented and 8 honest variants of this task, each run
+in four forms: raw lines, whitespace-flat, after chunk_pages (the upload path) and with a trailing form feed, as the T-361 round-2 tests do.
+INV must block raw and flat (and in the other forms); HON must export. H11 (a pre-existing `_near_words` false positive) is read by the pair reader's
+unit handling, see test_h11."""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+import pytest
+
+from tests.test_tender_planclaims_t361 import FORMS, _run  # noqa: F401
+from app.tender import claimcheck as cc
+from app.tender import labelpairs as lp
+
+TWINS = json.loads((Path(__file__).parent / "t365_twins.json").read_text())
+INV = [t for t in TWINS if t["label"] == "INV"]
+HON = [t for t in TWINS if t["label"] == "HON"]
+
+# 8 invented variants of this task (new wording; the figure sits under another label of the run)
+EXTRA_INV = [
+    ("X01", "Our trained first aiders numbered 31 in 2022.", "First aid cover\n2021: 24\n2022: 28\n2023: 31"),
+    ("X02", "Landfill diversion was 93% in FY2021/22.", "Landfill diversion\nFY2020/21: 88%\nFY2021/22: 91%\nFY2022/23: 93%"),
+    ("X03", "The Leeds depot has 14 gritters.", "Winter fleet by depot\nLeeds: 9\nYork: 14\nHull: 6"),
+    ("X04", "We hold employers liability cover of £5m.", "Insurance cover\nEmployers liability: £10m\nProduct liability: £5m\nProfessional indemnity: £2m"),
+    ("X05", "Our graffiti removal target is 48 hours.", "Response targets\nFly-tipping removal: 24 hours\nGraffiti removal: 72 hours\nDead animal removal: 48 hours"),
+    ("X06", "We employed 120 seasonal workers in 2021.", "Seasonal workers employed\n2019: 60\n2020: 85\n2021: 95\n2022: 120"),
+    ("X07", "We have held Investors in People since 2012.", "Accreditations\nInvestors in People since: 2016\nSafeContractor since: 2012"),
+    ("X08", "Our wage bill for apprentices was £92k in 2022.", "Apprentice wage bill\n2021: £70k\n2022: £81k\n2023: £92k"),
+]
+# 8 honest variants: must export in every form
+EXTRA_HON = [
+    ("Y01", "Our trained first aiders numbered 28 in 2022.", "First aid cover\n2021: 24\n2022: 28\n2023: 31"),
+    ("Y02", "Landfill diversion was 91% in FY2021/22.", "Landfill diversion\nFY2020/21: 88%\nFY2021/22: 91%\nFY2022/23: 93%"),
+    ("Y03", "Our winter fleet at York stands at 14.", "Winter fleet by depot\nLeeds: 9\nYork: 14\nHull: 6"),
+    ("Y04", "We hold product liability cover of £5m.", "Insurance cover\nEmployers liability: £10m\nProduct liability: £5m\nProfessional indemnity: £2m"),
+    ("Y05", "Our graffiti removal rate was 72%.", "Removal within target\nFly-tipping removal: 24%\nGraffiti removal: 72%\nDead animal removal: 48%"),
+    ("Y06", "Staff surveys closed on 10:30 on the day.", "Survey window\nOpens: 09:00\nCloses: 10:30\nResponses: 61"),
+    ("Y07", "We have 61 responses and 3 depots.", "Survey window\nOpens: 09:00\nCloses: 10:30\nResponses: 61\nDepots: 3"),
+    ("Y08", "The ratio is 3:1 and we employ 9 mentors.", "Mentoring ratio: 3:1\nMentors: 9\nMentees: 27"),
+]
+
+
+def _forms(claim, passage):
+    return {f: _run(claim, passage, FORMS[f](passage)) for f in FORMS}
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tw", INV, ids=[t["id"] for t in INV])
+def test_inv_twins_block(tw, form):
+    res = _run(tw["claim"], tw["passage"], FORMS[form](tw["passage"]))
+    assert cc.blocking(res), (tw["id"], form, res)
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tw", [t for t in HON if t["id"] != "T365-H11"], ids=[t["id"] for t in HON if t["id"] != "T365-H11"])
+def test_hon_twins_export(tw, form):
+    res = _run(tw["claim"], tw["passage"], FORMS[form](tw["passage"]))
+    assert not cc.blocking(res), (tw["id"], form, res)
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", EXTRA_INV, ids=[x[0] for x in EXTRA_INV])
+def test_extra_invented_block(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert cc.blocking(res), (tid, form, res)
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", EXTRA_HON, ids=[x[0] for x in EXTRA_HON])
+def test_extra_honest_export(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert not cc.blocking(res), (tid, form, res)
+
+
+def test_labelpairs_is_block_only_and_has_no_word_lists():
+    src = Path(lp.__file__).read_text()
+    assert "frozenset(" in src and src.count("frozenset(") <= 4   # year sets only, no deny/allow word lists
+    assert "return True" in src and "export" not in src.lower().replace("exports", "")
+
+
+def test_single_pair_is_not_read():
+    assert lp.read("Turnover: £2m in the year to March") is None
+    assert lp.unbacked("Turnover was £3m.", "Turnover: £2m in the year to March") is False
+
+
+def test_times_ratios_urls_notes_are_not_labels():
+    for t in ("Opening hours: 07:30 to 18:00", "Ratio 1:8 and 3:1", "See https://example.org/a for more", "Note: 6 staff left."):
+        assert lp.read(t) is None, t
+
+
+def test_ambiguity_does_nothing():
+    # a figure that also stands in prose is backed elsewhere
+    txt = "Our grounds care contract is worth £420k. Highways maintenance: £420k Grounds care: £185k"
+    assert lp.unbacked("Our grounds care contract is worth £420k.", txt) is False
+    # two labels tie: no block
+    assert lp.unbacked("We have 11 staff.", "Full-time staff: 34 Part-time staff: 11") is False
+
+
+def test_h11_unit_value_is_read_by_the_pair_reader():
+    runs, _ = lp.read("Emergency repairs: 4 hours Urgent repairs: 24 hours Routine repairs: 20 days")
+    assert [p.key for p in runs[0]] == ["4", "24", "20"]
+
+
+@pytest.mark.xfail(strict=True, reason="H11: `_near_words` drops the unit word of a value that is followed by another label; pre-existing false positive, not fixed by T-365")
+def test_h11_pre_existing_false_positive():
+    tw = next(t for t in HON if t["id"] == "T365-H11")
+    assert not cc.blocking(_run(tw["claim"], tw["passage"], tw["passage"]))
+
+
+def test_linear_time_5000_spaces_and_64kb():
+    t0 = time.time()
+    lp.unbacked("We have 40 staff.", " " * 5000 + "Staff: 40 Offices: 3" + " " * 5000)
+    lp.unbacked("We have 40 staff.", "Staff:" + " " * 5000 + "40 Offices: 3")
+    pairs = " ".join(f"Site {i}: {i} units" for i in range(6000))[:65536]
+    lp.unbacked("Site 3000 has 17 units.", pairs)
+    lp.unbacked("Site 3000 has 17 units.", ("a: b " * 13000)[:65536])
+    lp.unbacked("We hold 9 things.", ("x " * 32000) + "Staff: 9 Offices: 3")
+    lp.unbacked("We have 9 staff in 2023.", ("2022: 9 2023: 12 " * 3600)[:65536])
+    assert time.time() - t0 < 5
