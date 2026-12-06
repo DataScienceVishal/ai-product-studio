@@ -122,3 +122,64 @@ newline followed by `|` as the end of a question's own block. Re-run `test_tende
 2. C2: no table split mid-row or separated from its header by `chunk_pages`. Add tests with a long lead and a 40+ row table.
 3. C3: extraction windows stop at the next question row in pipe tables. Add an S01 2.3 regression test.
 4. Re-run the full suite and the honest-twin sets (t361, t362, t363). Report the honest-export counts on the merged, long and long-lead fixtures, main vs branch.
+
+---
+
+# Re-check 1 (round 2: code b748e327, NEXT note ad7f0211)
+
+Run in a fresh worktree of `origin/p/sme-council-tender-drafting/T-363` at `ad7f0211` (not the shared clone). I re-ran the round-1 probes unchanged,
+except that the chunk_pages input now passes the parser's page dicts whole, so the new `tables` flag reaches chunk_pages as it does on the upload path
+(`routes/tender.py:240`, `chunk_pages(parsed.pages)`).
+
+## Verdict: PASS
+
+C1, C2 and C3 are fixed. The new tests and my probes found no honest-claim regressions.
+
+## Evidence
+
+**Related tests:** `pytest -q -n 8 -o addopts=""` on the 30 test files that mention docx / parse_worker / upload / chunk_pages / pipetable /
+trendclaims / extract / evidence-map, plus `test_tender_planclaims_t362*.py`: **2234 passed, 15 skipped, 1 xfailed, 0 failed** (74 s). The builder's full suite on b748e327:
+12828 pass, 0 fail.
+
+**C1, merged cells and gridBefore** (main vs branch, same .docx bytes, parse -> chunk_pages -> apply_rules):
+
+| Case | Honest exported, main / branch | Invented blocked, main / branch |
+|---|---|---|
+| A: merged `n/a` body cell | 2/2 / 2/2 (round 1: 0/2) | 0/1 / 1/1 |
+| B: full-width title row (now a caption line) | 2/2 / 2/2 (round 1: 0/2) | 0/1 / 1/1 |
+| F: two-level group header | 1/1 / 1/1 (round 1: 0/1) | 0/1 / 0/1 (the years are in a body row, so the rules do not fire: fail open, same as main) |
+| gridBefore=2 row (`\|  \|  \| 610 \| 640 \|`) | 1/1 / 1/1 (round 1: 0/1) | 0/1 / 1/1 |
+| **Total** | **6/6 / 6/6** | **0/4 / 3/4** |
+
+Case G (merged trailing cell) blocks all three claims on both main and the branch, for a reason unrelated to the parser. The table now reads (`tables=1`).
+
+**C2, chunking:** no table is cut mid-row or separated from its header, and every passage reads:
+- 44 rows: 2 passages, tables (4 cols, 34 rows) + (4, 10). 60 rows: (4, 34) + (4, 26).
+- 400 rows: 13 passages, each a readable 34-row table, with the header repeated through `split_table` and then `_table_groups`.
+- 110-word lead + 32 rows: `[lead]`, `[header + 32 rows]`; the header is no longer a heading unit.
+
+Honest row-quote claims: 60 rows, 5/5 exported on main and 5/5 on the branch (round 1: 2/5). Long lead + 32 rows, 2/2 and 2/2 (round 1: 0/2).
+
+Plan-as-delivered twins on long tables with unique labels (branch): 50 rows, honest 10/10 exported and invented 7/10 blocked; long lead + 32 rows, 7/7 and 6/7.
+The 4 misses are rows whose plan figure (90, 95, 100) also appears as an outturn figure in another row of the same passage. The same claims block on a 2-row table,
+so this is planclaims' figure-anywhere design, not the parser. On main the plan rule never fires on DOCX tables (round 1: 0/3 in the builder's E2E).
+
+**C3, extraction:** `check_item` on the held-out key items (8 packs with keys, 219 items, 189 found by quote in both versions): flags main 4 / branch **4**
+(round 1: 5). `stated_word_limit` differs on **0** items, and S01 2.3 is back to `stated=None` with no flag. The other 4 demo packs
+(S04, S08, S11, S12) have no key file, so their parse was only compared on piece counts: unchanged on all 12 packs, characters +2 to 3%.
+
+**The `tables` flag** is set only by `parse_worker._flag_tables`, called only from `parse_docx`. The kind is sniffed server-side from the bytes (`ingest.sniff`),
+and `parse_txt`/`parse_pdf` build their page dicts themselves, so an upload cannot inject the key:
+- a .txt holding a pipe table: `kind=txt`, flag `[None, None, None]`;
+- a .txt starting with `{"text":"x","tables":true}`: same, and chunking is identical to main.
+
+**md/txt chunking unchanged:** I ran main's `chunking.py` and the branch's on all 33 `demo-data/evidence` .md/.txt files, both on the raw text and through
+`ingest.parse_upload`. Results were **66/66 identical** (heading, text, pages). The sealed evidence-map and eval tests are in the 2234 green tests above.
+
+**Quote probes** (10 model-style short quotes): the same verdict on main and the branch.
+
+## Follow-ups (not blocking, for the board)
+1. `_flag_tables` flags any DOCX page with a line starting with `|`, including a typed paragraph such as "| Note". That line is then kept whole instead of being heading-checked. Harmless, but it could be keyed on table origin instead.
+2. Two-level headers (case F) are read with the years in a body row, so the rules do not fire (fail open). This is a possible future reader improvement.
+3. Known since round 1: `|` becomes `/` in cells, nested-table text is dropped, and the planclaims vocabulary and repeated-figure gaps (the "44 day care places" claim, plus the figure-overlap misses above).
+4. Before merging, run the full suite on the exact merged tree, as NEXT-T-363 says.
