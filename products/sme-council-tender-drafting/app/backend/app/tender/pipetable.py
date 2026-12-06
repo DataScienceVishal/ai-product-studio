@@ -122,6 +122,8 @@ def read(text: str) -> Read:
             hdr.pop()
         w = len(hdr)          # a header wider than the separator keeps its own width: every column has its label
         bad = w < n
+        if w > n and not any(len(_cells_of_line(lines[r])) > n for r in range(i + 1, j)):
+            bad = True    # T-367 F2: a wider header and no body row wider than the separator: an extra leading or trailing label cannot be told apart
         rows = []
         for r in range(i + 1, j):
             cells = _cells_of_line(lines[r])
