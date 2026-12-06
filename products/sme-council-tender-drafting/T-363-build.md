@@ -30,3 +30,10 @@ The 2 failures are `test_tender_claimcheck_t321.py::test_apply_rules_30kb_span_l
 - Tables over 10,000 chars are split per row by `split_long`, losing header grouping.
 - Nested tables, and cells that contain tables, are still read as flat text through `cell.text`.
 - `/` replaces `|` in cell text, so a figure like `1|2` reads as `1/2`.
+
+## Review round 1 (C1-C3) fixes
+- C1 `parse_worker.table_markdown`: full grid width kept (merged cell text once then empty cells; `gridBefore`/`gridAfter` padded; rows padded to the widest); a first row that is one non-empty cell over the whole table is a caption line above the table.
+- C2 `chunking.chunk_pages`: on pages flagged `tables: true` by the DOCX parser, `|`-led lines are never headings and a table is one atomic unit (never cut mid-row); a table over 400 words is split between rows with header and separator repeated. `parse_worker.split_table` does the same for tables over 10,000 chars. The flag keeps text and markdown chunking identical, which the sealed `evidence_map.json` hashes pin (the first version of the fix, unflagged, broke `test_evidence_map_matches_app_chunker`).
+- C3 `extract._NEXT_QUESTION`: a newline followed by `|` ends a question's window, so S01 2.3 no longer picks up row 2.4's "100 words" (test fails without the fix, passes with it).
+- Tests: 20 in `test_tender_docx_tables_t363.py` (merged-cell test rewritten to keep grid width; new: gridBefore/After, merged cells e2e, long lead, 70-row table, 400-row worker split, S01 2.3).
+- Full suite on the final code commit, `pytest -n 4 -q -o addopts=""`: **12828 passed, 32 skipped, 31 xfailed, 0 failed** (231 s). (At `-n 8` the t321/t329/t287 wall-clock tests flake under load; they pass at `-n 4`.)
