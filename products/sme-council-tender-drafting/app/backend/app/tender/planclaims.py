@@ -409,16 +409,46 @@ def _thousands_dropped(span: str, ev: list[str]) -> bool:
 UNREADABLE_REASON = "A table in the cited passage could not be read; check this figure by hand."
 
 
-def _backed_elsewhere(f: tuple, ev: list[str], toks: set[str]) -> bool:
+_ABBR_END = re.compile(r"(?i)(?:^|[\s(\[])(?:approx|appx|i\.e|e\.g|ie|eg|cf|c|ca|circa|est|avg|incl|excl|no|nos|p|pp|para|paras|fig|figs|ref|refs|sec|vol|ch|vs|v|"
+                       r"jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.$")
+
+
+def _sentences(ln: str) -> list[list[str]]:
+    """Sentences of a prose line, each as its naive pieces (split at [.!?] + space). A piece ending in a known abbreviation ("approx.", "i.e.", "p.")
+    does not end the sentence (T-373 C1), so the next piece joins it."""
+    out: list[list[str]] = []
+    for piece in re.split(r"(?<=[.!?])\s+", ln):
+        if out and _ABBR_END.search(out[-1][-1]):
+            out[-1].append(piece)
+        else:
+            out.append([piece])
+    return out
+
+
+def _noun_in_claim(piece: str, b: int, words: set[str]) -> bool:
+    """The word right after a figure (ending at piece[b]) shares its first 4 letters with a word of the claim."""
+    m = re.match(r"\s*([A-Za-z]{4,})", piece[b:b + 40])
+    return bool(m) and m.group(1).casefold()[:4] in words
+
+
+def _backed_elsewhere(f: tuple, ev: list[str], toks: set[str], span: str = "") -> bool:
     """The figure is also stated in a prose line of the evidence whose sentence also holds the claim's period token (T-367 F1: an unrelated count, a caption or a cell of
-    another table does not back it). A claim with no period token is backed by a prose line holding the figure, as before."""
+    another table does not back it). A claim with no period token is backed by a prose line holding the figure, as before. A sentence is not cut at an
+    abbreviation (T-373 C1); when the period and the figure sit on different sides of such a cut, the noun after the figure must also be a claim word, so an
+    unrelated "approx. 450 tonnes" next to the period does not back "450 repairs"."""
+    words = {w.casefold()[:4] for w in re.findall(r"[A-Za-z]{4,}", span)}
     for p in ev:
         for ln in pt.read(p).prose:
-            for sent in re.split(r"(?<=[.!?])\s+", ln):   # sentence scope, as _occurrences: a flat passage is one line
+            for pieces in _sentences(ln):   # sentence scope, as _occurrences: a flat passage is one line
+                sent = " ".join(pieces)
                 if toks and not _holds_period(sent, toks):
                     continue
-                if any(_same((v, u), f) for v, u, _x, _y in tc._figs(sent)):
-                    return True
+                for piece in pieces:
+                    for v, u, _x, b in tc._figs(piece):
+                        if not _same((v, u), f):
+                            continue
+                        if not toks or _holds_period(piece, toks) or _noun_in_claim(piece, b, words):
+                            return True
     return False
 
 
@@ -442,7 +472,7 @@ def unreadable_table(span: str, quote: str, pool: list[str]) -> bool:
                 for f in figs:
                     if _same((v2, u2), f):
                         if f not in backed:
-                            backed[f] = _backed_elsewhere(f, ev, toks)
+                            backed[f] = _backed_elsewhere(f, ev, toks, span)
                         if not backed[f]:
                             return True
     return False
