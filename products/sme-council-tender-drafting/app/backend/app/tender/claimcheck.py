@@ -1054,7 +1054,8 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
             while not have and j > 0:
                 j -= 1
                 have = _t301b_words(clauses[j])
-            if have & want:
+            nums_w, nums_h = set(re.findall(r"\d{3,}", subject)), set(re.findall(r"\d{3,}", _DATE.sub(" ", cl)))
+            if have & want and not (nums_w and nums_h and not nums_w & nums_h):   # "ISO 9001" is not "ISO 14001"
                 return False
     return found
 
