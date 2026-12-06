@@ -24,3 +24,10 @@ Verify (needs Postgres: pg_ctlcluster 16 main start; role studio/studio):
   python3 -I reviews/T-366b-probe.py app/backend   (run on main and branch, diff the JSON)
 
 Round 2 note: `_heads` `part is not text` left as is: `text` is never the casefolded string, so the test is always true (harmless); not changed to avoid behaviour drift.
+
+## Round 3 (reviewer's required fix)
+- `_clause_pick` walk is nearest-first again (`reversed(clauses[:-1])`), as in round 1.
+- `_skippable` now also skips absolute phrases: clauses ending in permitting / allowing / willing / wise / notwithstanding / "or not" / "and all", or containing "being". r08..r08h all block (raw/flat/apply); honest s16/s16f export.
+- Ambiguity fails closed: if two or more non-skippable candidate subject clauses with DIFFERENT head sets stand before the verb ("Budget, staff, remarkably, doubled", "Budget, staff - remarkably - doubled", "Despite cuts, budget, staff, remarkably, doubled"), `_clause_pick` returns an empty subject and the caller blocks. Honest twins of that shape (e.g. l12 / l14 on a table where staff really doubled) therefore block too; this is deliberate.
+- Tests: new must-blocks l01, l14, l15 (SB), r08g/or-not/and-all/notwithstanding, plus a fail-closed twin and l09_ok, raw and flat in `test_case`, and a new `test_apply_rules_path` through `claimcheck.apply_rules`. With the fix reverted to round 2 the new l01/l14/l15 (raw + apply) and l09_ok fail.
+- Probes vs main (origin/main 2e315fa5): T-366c-probe 90 rows, INV block->export 0, honest export->block 0; T-366b-probe 70 rows, 0 / 0; T-366c-probe2 36 rows, invented block->export 0. probe2 export->block vs main: 20 raw+apply entries on 10 rows; the SB ones are the leading-noun claims where staff did not double (correctly blocked now), the honest ones are l12 SB2 and l14 SB2 (ambiguity, fail closed).

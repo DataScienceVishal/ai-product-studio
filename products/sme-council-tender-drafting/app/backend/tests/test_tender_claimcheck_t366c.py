@@ -63,6 +63,15 @@ CASES = [
     ("s16_ok", "Staff, budget permitting, doubled" + Y, SB2, False),
     ("r08f_bad", "Staff, the budget being tight, doubled" + Y, SB, True),
     ("s16f_ok", "Staff, the budget being tight, doubled" + Y, SB2, False),
+    ("r08g_bad", "Staff, budget allowing, doubled" + Y, SB, True),
+    ("r08_ornot_bad", "Staff, budget or not, doubled" + Y, SB, True),
+    ("r08_andall_bad", "Staff, cuts and all, doubled" + Y, SB, True),
+    ("r08_notw_bad", "Staff, budget cuts notwithstanding, doubled" + Y, SB, True),
+    ("l01_bad", "Budget, staff, remarkably, doubled" + Y, SB, True),
+    ("l14_bad", "Budget, staff - remarkably - doubled" + Y, SB, True),
+    ("l15_bad", "Despite cuts, budget, staff, remarkably, doubled" + Y, SB, True),
+    ("l01_sb2_failclosed", "Budget, staff, remarkably, doubled" + Y, SB2, True),   # ambiguity: blocked even when staff did double
+    ("l09_ok", "Budget cuts notwithstanding, staff, remarkably, doubled" + Y, SB2, False),
     ("k01_ok", "Since 2021 staff in the depots doubled" + Y, SB2, False),
     ("k01_bad", "Since 2021 staff in the depots doubled" + Y, SB, True),
     ("k01_bad2", "Since 2021 budget growth staff numbers doubled" + Y, SB, True),
@@ -85,3 +94,19 @@ def test_helpers_linear():
     tc._after_pick("was " * 5000)
     tc._row_matches("x " * 5000, {"x"}, {"x"})
     assert time.time() - t < 2
+
+
+def _apply_blocked(claim, passage):
+    from app.tender import claimcheck as cc
+    flat = " ".join(passage.split())
+    draft = claim + " [E-2]."
+    it = cc.ClaimItem(span=draft, kind="factual", cited_ids=[2], verdict="supported", evidence_quote=flat, reason=None)
+    k = {2: cc.keep_lines(passage, 1700)}
+    res = cc.apply_rules(draft, [it], {n: cc.flat_passage(t) for n, t in k.items()}, set(), k)
+    return bool(cc.blocking(res))
+
+
+@pytest.mark.parametrize("c", [c for c in CASES if c[0].split("_")[0] in ("l01", "l14", "l15", "r08b", "r08f", "s16", "s16f", "r08g", "r08") or c[0].startswith(("r08", "l0"))],
+                         ids=lambda c: c[0])
+def test_apply_rules_path(c):
+    assert _apply_blocked(c[1], c[2]) is c[3]

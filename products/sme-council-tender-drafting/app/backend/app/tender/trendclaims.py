@@ -302,7 +302,7 @@ _DASH = re.compile(r"\s[-\u2013\u2014]+\s|[\u2013\u2014]+|--+")
 _TIMEADJ = re.compile(r"(?i)\b(?:" + "|".join(sorted(_PREP - {"and", "or", "but", "while", "whereas", "than", "as"}, key=len, reverse=True)) + r")\s+(?:the\s+)?(?:(?:financial|calendar)\s+)?(?:year\s+)?(?:FY\s?)?(?:19|20)\d\d\b")
 _REL = re.compile(r"(?i)\b(?:that|which|who|whom|whose)\b")
 _OPEN = _PREP | frozenset("that which who whom whose where when whereas although though if unless like unlike not except plus minus versus vs including excluding notwithstanding regardless".split())
-_TRAIL = frozenset("aside excepted included excluded too also apart".split())   # "Budget aside,", "the budget too,": a set-off adjunct
+_TRAIL = frozenset("aside excepted included excluded too also apart permitting allowing willing wise notwithstanding".split())   # "Budget aside,", "the budget too,": a set-off adjunct
 _AUX = frozenset("was were is are be been being has have had do does did will would can could may might must shall should".split()) | _VERBS
 
 
@@ -350,7 +350,12 @@ def _heads(text: str) -> set[str]:
 
 def _skippable(clause: str) -> bool:
     ws = re.findall(r"[a-z]+", clause.casefold())
-    return bool(ws) and (ws[0] in _OPEN or ws[-1] in _TRAIL or (len(ws) == 1 and ws[0].endswith("ly")))
+    if not ws:
+        return False
+    if ws[0] in _OPEN or ws[-1] in _TRAIL or "being" in ws or (len(ws) == 1 and ws[0].endswith("ly")):
+        return True
+    # T-366c r3: absolute phrases ("budget or not", "cuts and all")
+    return len(ws) >= 2 and (ws[-2:] == ["or", "not"] or ws[-2:] == ["and", "all"])
 
 
 def _opener_head(clause: str) -> set[str] | None:
@@ -372,16 +377,18 @@ def _opener_head(clause: str) -> set[str] | None:
 
 def _clause_pick(head: str, fallback: bool = True) -> tuple[set[str], set[str]]:
     """T-366b r2 / T-366c: the subject lives in the comma clause right before the verb. A verb set off by commas or dashes ("Staff, like the budget,
-    doubled", "Budget aside, staff, remarkably, doubled") has no clause of its own: walk over adjuncts left to right (clauses opening with a preposition,
+    doubled", "Budget aside, staff, remarkably, doubled") has no clause of its own: walk over adjuncts nearest-first (clauses opening with a preposition,
     conjunction or relative pronoun, and lone -ly adverbs) to the nearest subject clause; if none is left, the sentence-initial clause.
     Returns (head nouns, all content words of the chosen clause)."""
     clauses = _norm_head(head)
     pick = clauses[-1] if _heads(clauses[-1]) else None
     if pick is None and fallback:
-        for c in clauses[:-1]:   # left to right: a mid-sentence absolute ("budget permitting") is never the subject
-            if not _skippable(c) and _heads(c):
-                pick = c
-                break
+        cands = [c for c in reversed(clauses[:-1]) if not _skippable(c) and _heads(c)]   # nearest first
+        if cands:
+            # T-366c r3: two or more candidate subjects with different heads ("Budget, staff, remarkably, doubled") are ambiguous: fail closed
+            if len({frozenset(_heads(c)) for c in cands}) > 1:
+                return set(), set()
+            pick = cands[0]
         if pick is None:
             pick = clauses[0]
             if not _heads(pick):
