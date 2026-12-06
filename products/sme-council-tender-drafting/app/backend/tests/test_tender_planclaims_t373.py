@@ -77,6 +77,7 @@ INV2 = [
 ("R2-5", C2, RAG2 + "The 2023/24 scheme was approved in Jan. 342 tree planting events are planned."),
 ("R2-6", C2, RAG2 + "See the 2023/24 cabinet report No. 342 Tree Strategy."),
 ("R2-7", C2, RAG2 + "The 2023/24 review is on p. 342 Tree Planting Review."),
+("R2-9", C2, RAG2 + "The 2023/24 plan was rejected; the answer was no. 2016 saw 342 tree planting events."),
 ("R2-8", C2, RAG2 + "In 2023/24 we logged " + ", ".join(str(1000 + i) for i in range(205)) + " and approx. 342 tree planting events."),
 ]
 HON2 = [
@@ -102,7 +103,8 @@ def test_round2_honest_exports(tid, claim, passage, form):
 def test_round2_split_rules():
     j = lambda t: [" ".join(x) for x in pc._sentences(t)]  # noqa: E731
     assert len(j("Schedule C. 342 events.")) == 2
-    assert len(j("The answer is no. 342 events.")) == 1   # joins, but a figure after No. never backs
+    assert len(j("The answer is no. 342 events.")) == 2   # lower-case "no." ends a sentence (re-check R-1)
+    assert len(j("Report No. 342 events.")) == 1          # joins, but a figure after No. never backs
     assert len(j("The answer is no. Then more.")) == 2
     assert len(j("Approved in Jan. 342 events.")) == 2
     assert len(j("We ran c. 342 events.")) == 1

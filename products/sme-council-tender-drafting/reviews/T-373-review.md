@@ -67,3 +67,47 @@ git worktree add <scratch>/wt-main origin/main ; git worktree add <scratch>/wt-b
 python -m pytest -o addopts="" -q tests/test_tender_planclaims_t373.py   # on main (file copied in) and branch
 ```
 I did not run the full suite (per brief).
+
+## Re-check 1 (round 2, 63080c87)
+
+**Verdict: CHANGES.** One narrow item remains, with a one-line fix. Everything else holds.
+
+Setup: separate worktrees for `origin/main` (7c89196a; no app changes since the base), round 1 (63c3b56f) and round 2 (63080c87). Same runner, same pinned clock.
+
+### Round-1 probes (27 invented, 14 honest, raw/flat/chunk_pages), main vs round 2
+- Invented: **C1-C4 are all closed.** I1-I8, I10, I10f, I15, I18, I19, I22, I24, I25 and I26 are BBB again (as on main).
+- 5 invented cases still flip in flat/chunk_pages: I9, I11, I16, I17 and I23. All five are the same-sentence residual: the abbreviation-free equivalents (I9e, I11e, I16e, I17e, I23e) export on main. Accepted, as in round 1.
+- Honest: unchanged from round 1. H1-H6, H8, H9, H11 and H14 are eee (20 form fixes). H7 and H10 are eee controls. H12 and H13 still block (fail-closed).
+- Perf: 140k-280k-character inputs take 0.013-0.023 s.
+
+### Fresh attacks on the round-2 rules (22 probes: J1-J14 attacks plus J15-J20 plan-kind probes, against main / round 1 / round 2)
+- **R-1 (open). A lowercase "no." that ends a sentence joins the next sentence when that sentence starts with a digit.** This is the C2 class again (`planclaims.py:422` `_NO_END` is `(?i)`):
+  `J1` claim "We ran 342 tree planting events in 2023/24." with prose "The 2023/24 plan was rejected; the answer was no. 2016 saw 342 tree planting events."
+  Results: main **BBB**, round 2 **Bee**. The year is not a figure, so the `_REF_END` skip does not fire. 342 is not at the start of its piece, so the noun route backs it.
+  Fix: make `_NO_END` case-sensitive: `re.compile(r"(?:^|[\s(\[])Nos?\.$")`. The reference form is written "No."; a sentence-final answer is "no.".
+  I prototyped this in scratch. J1 goes to BBB, all 41 round-1 probes and J2-J20/K1-K8 are unchanged, and t361 + t367 + t373 give 240 passed, 1 failed. The one failure is `test_round2_split_rules`, which asserts that "The answer is no. 342 events." joins; that expectation would flip to 2 pieces. Add J1 as an INV twin.
+- Same-class residuals: they flip on round 2, but the abbreviation-free equivalent exports on main.
+  - J2 "p. 12 para 342 tree planting notes" (J2e "page 12 para 342" is eee on main).
+  - J6 "we plan, i.e. we budget for, approx. 342". The comma cuts the clause; J6e is eee on main.
+  - J7 "target (est.) is approx. 342". The "." inside "(est.)" is a clause stop in `_kind_before_after`; J7e "target (est.) is 342" is eee on main.
+  - J14 and J15 "The 2023/24 target was approx./c. 342 …". Main's plan-kind read misses "target was"; J14e and J14f are eee on main. This main residual is worth its own ticket.
+- Holding (BBB on round 2): J3 (Nos. 341 and 342), J4 (pp. 12 and 342), J5 (cf. Ch. 9), J9 (vol. 2 no. 342), J10, J11, J12 (et al.), J13. J16-J20 (target is / aim for / will hold / expect / budget allows + approx.) are BBB, so the masked-dot kind read works.
+- **Honest cost (minor, fail-closed):** K4 is eee on main and **eBB** on round 2. It has 205 figures, then "approx.", then the backing sentence "In 2022/23 we held 318 …". `_figs` now runs once over the joined sentence, so its 200-figure cap swallows the backing figure. The build note's "strict superset of main" is no longer literally true. Say so in the note; it is acceptable. K1-K3 and K5-K8 (plan words before the abbreviation in actual sentences) all stay eee, so there are no honest regressions from the masked kind read.
+
+### T-351 harness, main vs round 2
+21 scripts x {kept, flat}: **42 pairs, 4,950 calls, 0 block->export, 0 export->block.**
+
+### t373 tests (round-2 file, 69 cases)
+- On main: 17 failed. These are the honest A1-A4/A6 and H2-1/H2-2 cases in flat and chunk_pages, plus 3 split unit tests. **The INV2 twins R2-1..R2-8 pass on main, which is correct: main blocks them.**
+- On 63c3b56f: 15 failed. 14 are INV2 twins (R2-1, -2, -3, -5, -6, -7, -8 in flat and chunk_pages) and 1 is `test_round2_split_rules`. R2-4 passes on round 1 because the "?" already separates the period, so it does not guard anything. Consider swapping it for J1.
+- On round 2: 69 passed.
+- Note: INV2 reuses my round-1 wording and domain almost verbatim, which is fine because these probes are not sealed. Re-checks should still use fresh probes.
+
+### Commands
+```
+git worktree add <scratch>/wt-{main,r1,br} {origin/main,63c3b56f,63080c87}
+.venv/bin/python -I <scratch>/probe/{run,eq,r2,r2e}.py <backend>
+(cd <backend> && python -I reviews/T-351-compare.py <backend> --child <script> {kept,flat} out.json)   # 42 pairs
+python -m pytest -o addopts="" -q tests/test_tender_planclaims_t373.py   # branch file copied onto main and r1
+```
+Full suite not run (per brief).

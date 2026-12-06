@@ -15,3 +15,8 @@
 - C3: a figure directly after No./Nos./p./pp./para./fig./ref./sec./vol./ch. never backs in `_backed_elsewhere`.
 - C4: figures are read once over the joined sentence (one 200-figure cap per sentence, as main) and mapped back to pieces by offset.
 - Tests: 8 new INV twins (R2-1..R2-8 = reviewer I-classes C1-C4, own wording) + 2 honest + split-rule unit test, 3 forms each. t361/t361_r2/t367/t373: 301 passed.
+
+## Round 3 (re-check 1 R-1)
+- `_NO_END` is case-sensitive ("No."/"Nos." only); lower-case "no." ends a sentence. New INV twin R2-9 (reviewer J1 class); split-rule test flipped.
+- Correction to the round-1 claim: acceptance is no longer a strict superset of main's. With more than 200 figures in one joined sentence before the backing figure, the per-sentence cap (C4) hides it and the claim blocks (fail-closed, reviewer K4).
+- Known residual (not this task): main's plan/actual reading misses "The 2023/24 target was 342" (reviewer J14), same on main.

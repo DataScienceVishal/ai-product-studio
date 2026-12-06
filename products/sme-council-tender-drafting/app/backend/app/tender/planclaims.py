@@ -417,9 +417,9 @@ UNREADABLE_REASON = "A table in the cited passage could not be read; check this 
 
 
 # abbreviations that do not end a sentence (T-373 C1). Single letters only in lower case ("Schedule C." ends one); no month names ("approved in
-# Jan." can end one); "No."/"Nos." only before a digit ("the answer is no." ends one).
+# Jan." can end one); "No."/"Nos." only capitalised and before a digit ("the answer is no." ends one).
 _ABBR_END = re.compile(r"(?:^|[\s(\[])(?:(?i:approx|appx|i\.e|e\.g|cf|ca|circa|est|avg|incl|excl|pp|para|paras|fig|figs|ref|refs|sec|vol|vs)|c|p|v|ie|eg)\.$")
-_NO_END = re.compile(r"(?i)(?:^|[\s(\[])nos?\.$")
+_NO_END = re.compile(r"(?:^|[\s(\[])Nos?\.$")   # capital only: a lower-case "no." ends a sentence (re-check R-1)
 # after these a figure is a reference (page, report or section number), never a count (review C3)
 _REF_END = re.compile(r"(?:^|[\s(\[])(?:(?i:nos?|pp|para|paras|fig|figs|ref|refs|sec|vol|ch)|p)\.$")
 
