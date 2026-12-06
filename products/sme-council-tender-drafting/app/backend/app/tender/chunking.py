@@ -54,21 +54,53 @@ def _split_long(text: str) -> list[str]:
     return out
 
 
+def _table_groups(rows: list[str]) -> list[str]:
+    """A pipe table (rows one per line) as units of whole rows, each at most MAX_WORDS words; a continuation repeats the header and separator."""
+    if len(" ".join(rows).split()) <= MAX_WORDS:
+        return ["\n".join(rows)]
+    sep = 2 if len(rows) > 1 and re.fullmatch(r"[\s|:\-]+", rows[1]) else 0
+    head, body = rows[:sep] if sep else [], rows[sep:]
+    hw = len(" ".join(head).split())
+    out, cur, n = [], [], hw
+    for r in body:
+        w = len(r.split())
+        if cur and n + w > MAX_WORDS:
+            out.append("\n".join(head + cur)); cur, n = [], hw
+        cur.append(r); n += w
+    if cur:
+        out.append("\n".join(head + cur))
+    return out
+
+
 def chunk_pages(pages: list[dict]) -> list[Passage]:
     """pages: [{"text", "headings"}] in page order, page numbers 1-based by position."""
     # units: (page_no, kind, text) with kind "h" or "p"
     units: list[tuple[int, str, str]] = []
     for page_no, page in enumerate(pages, start=1):
         explicit = {h.strip() for h in page.get("headings", [])}
+        keep_tables = bool(page.get("tables"))  # set by the DOCX parser (T-363); text and markdown chunk as before
         for block in re.split(r"\n\s*\n", page["text"]):
-            lines, para = [ln.strip() for ln in block.split("\n") if ln.strip()], []
+            lines, para, tbl = [ln.strip() for ln in block.split("\n") if ln.strip()], [], []
+
+            def end_table() -> None:
+                nonlocal tbl
+                if tbl:  # a pipe table is never a heading and never cut mid-row (T-363)
+                    units.extend((page_no, "t", g) for g in _table_groups(tbl))
+                    tbl = []
             for line in lines:
+                if keep_tables and line.startswith("|"):
+                    if para:
+                        units.append((page_no, "p", " ".join(para))); para = []
+                    tbl.append(line)
+                    continue
+                end_table()
                 if line in explicit or looks_like_heading(line):
                     if para:
                         units.append((page_no, "p", " ".join(para))); para = []
                     units.append((page_no, "h", line))
                 else:
                     para.append(line)
+            end_table()
             if para:
                 units.append((page_no, "p", " ".join(para)))
 
@@ -91,7 +123,7 @@ def chunk_pages(pages: list[dict]) -> list[Passage]:
             cur.append(text)  # the heading line stays in the passage text (it is searchable)
             p_to = page_no
             continue
-        for piece in _split_long(text):
+        for piece in ([text] if kind == "t" else _split_long(text)):
             n = len(piece.split())
             if cur and words + n > MAX_WORDS:
                 flush()

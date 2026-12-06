@@ -82,9 +82,28 @@ def split_long(text: str) -> list[str]:
     return out or [text[:SPLIT_CHARS]]
 
 
+def split_table(text: str) -> list[str]:
+    """A pipe table over SPLIT_CHARS as several tables of whole rows, each repeating the header and separator (a row is never cut here
+    unless it alone is over the limit)."""
+    if len(text) <= SPLIT_CHARS:
+        return [text]
+    rows = text.split("\n")
+    sep = 2 if len(rows) > 1 and re.fullmatch(r"[\s|:\-]+", rows[1]) else 0
+    head, body = rows[:sep], rows[sep:]
+    hl = sum(len(r) + 1 for r in head)
+    out, cur, n = [], [], hl
+    for r in body:
+        if cur and n + len(r) + 1 > SPLIT_CHARS:
+            out.append("\n".join(head + cur)); cur, n = [], hl
+        cur.append(r); n += len(r) + 1
+    if cur:
+        out.append("\n".join(head + cur))
+    return [piece for t in out for piece in split_long(t)]
+
+
 def blocks(paragraphs: list[tuple[str, bool]]) -> list[dict]:
     """Group (text, is_heading) paragraphs into blocks of about BLOCK_WORDS words."""
-    paragraphs = [(piece, h) for t, h in paragraphs for piece in split_long(t)]
+    paragraphs = [(piece, h) for t, h in paragraphs for piece in (split_table(t) if t.startswith("|") else split_long(t))]
     pages, cur, words, heads = [], [], 0, []
     for text, is_head in paragraphs:
         n = len(text.split())
@@ -190,6 +209,56 @@ def _has(body: bytes, *needles: str) -> bool:
     return False
 
 
+def _cell_text(text: str) -> str:
+    """One cell as one line of a pipe table: newlines and tabs become spaces, a literal `|` becomes `/` (the readers split on every `|`)."""
+    return " ".join(clean(text).replace("|", "/").split())
+
+
+def table_markdown(table) -> str:
+    """A DOCX table as GFM pipe rows, one table per string (rows joined by single newlines so it stays one block):
+    `| h1 | h2 |`, a `| --- | --- |` separator after the first row when there are 2+ rows, then body rows. Every row keeps the full grid
+    width, so columns stay aligned: empty cells stay empty; a horizontally merged cell (python-docx repeats one cell object across its
+    span, compared by `_tc` identity) is written once and followed by empty cells for the rest of its span; rows that start late or end early
+    (`gridBefore` / `gridAfter`) are padded. A first row that is one non-empty cell spanning the whole table is a caption line above the
+    table, not a header. A row with no text is skipped. A one-row table has no separator."""
+    rows: list[list[str]] = []
+    for row in table.rows:
+        cells, prev = [], None
+        for c in row.cells:
+            if prev is not None and c._tc is prev:
+                cells.append("")  # the rest of a merged span
+                continue
+            prev = c._tc
+            cells.append(_cell_text(c.text))
+        try:
+            before, after = int(row.grid_cols_before or 0), int(row.grid_cols_after or 0)
+        except Exception:
+            before = after = 0
+        cells = [""] * before + cells + [""] * after
+        if any(cells):
+            rows.append(cells)
+    if not rows:
+        return ""
+    width = max(len(r) for r in rows)
+    rows = [r + [""] * (width - len(r)) for r in rows]
+    caption = ""
+    if width > 1 and len(rows) > 1 and rows[0][0] and not any(rows[0][1:]):
+        caption, rows = rows[0][0], rows[1:]
+    lines = ["| " + " | ".join(r) + " |" for r in rows]
+    if len(rows) >= 2:
+        lines.insert(1, "| " + " | ".join(["---"] * width) + " |")
+    return "\n".join(([caption] if caption else []) + lines)
+
+
+def _flag_tables(pages: list[dict]) -> list[dict]:
+    """Mark a page holding a DOCX pipe table so chunk_pages keeps the table whole (never a heading, split only between rows). Text and markdown
+    uploads carry no flag and chunk exactly as before (the sealed evidence map pins that)."""
+    for page in pages:
+        if any(ln.startswith("|") for ln in page["text"].split("\n")):
+            page["tables"] = True
+    return pages
+
+
 def parse_docx(stream) -> tuple[str, list[dict]]:
     check_zip(stream)
     stream.seek(0)
@@ -222,11 +291,9 @@ def parse_docx(stream) -> tuple[str, list[dict]]:
                 pages.append([])
         elif child.tag == qn("w:tbl"):
             from docx.table import Table
-            for row in Table(child, document).rows:
-                cells = [clean(c.text).strip() for c in row.cells]
-                line = " | ".join(c for c in cells if c)
-                if line:
-                    pages[-1].append((line, False))
+            md = table_markdown(Table(child, document))
+            if md:
+                pages[-1].append((md, False))
     if saw_break:
         out = []
         for page in pages:
@@ -242,8 +309,8 @@ def parse_docx(stream) -> tuple[str, list[dict]]:
             else:
                 out.append({"text": joined, "headings": [t for t, h in page if h],
                             "q": max(1, -(-n // CHARS_PER_PAGE))})
-        return "docx_break", out
-    return "docx_block", blocks(pages[0])
+        return "docx_break", _flag_tables(out)
+    return "docx_block", _flag_tables(blocks(pages[0]))
 
 
 def main(argv: list[str], stream=None) -> int:
