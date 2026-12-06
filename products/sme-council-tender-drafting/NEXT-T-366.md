@@ -4,6 +4,6 @@ Done: `trendclaims._ratio_ok` applies the 6% TOL_K3 band only to whole-number mu
 
 Note: a numeric-digit integer factor ("by a factor of 4") still gets the wide band; only decimals went strict. Existing rule also blocks a multiplier claim that cites no figure of its own (tests use figure-bearing phrasing).
 
-Tests: see commit report for the `-k "trend or claimcheck or t357 or t350 or t366" -n 3` result.
+Tests: full suite on 8cd9bdec (run f9de, -n 3): 11799 pass, 28 skip, 30 xfail, 0 fail, exit 0. Reviewer PASS (reviews/T-366-review.md).
 
-Still needed: full suite on the exact tree, then reviewer gate. Remaining medium items of T-366: not started.
+Part 1 MERGED. Remaining medium items of T-366: not started.
