@@ -90,3 +90,26 @@ The older T-304 claimcheck paths (not `trendparse`) do export the three forms th
 - `Turnover was £2.41m in 2022. Turnover was £3.50m in 2023. Turnover was £2.97m in 2024.` backs "rose to £2.97m in 2024". This is the intervening-year leak in the old two-sentence path.
 
 These twins blocked: a higher earlier value, forecast/target/budget/planned/`will be`/`is expected to be` wording, `Staff costs` as the first sentence, and the wrong-direction colon form. Recommend a separate task: the T-304 two-sentence and semicolon paths should require the second figure's sentence to name the claim's metric, and should apply the intervening-year check. Alternatively, retire those paths in favour of the T-346 grammar once slice C has merged.
+
+## Re-check 1 (round 2: head 1a712f3c, code head 3496d535)
+
+**Verdict: PASS**
+
+- **The change.** In `backs()`, right after `x` is chosen, round 2 adds `if any(x.period < f.period < y.period for f in mine): return False`, checked across every group, passage and qualifier. This is exactly the C1 fix. It only adds a refusal, so it cannot widen anything. It also closes the slice A/B tables and comparatives that already leaked on main. The builder also added the S1 comment.
+- **Sealed set** (155 rows, now_year 2026, branch vs origin/main 70e1bf1a):
+  - raw: INV 94/94 block on both, HON 39/39 block on both, 0 flips either way, 0 errors.
+  - flat: identical.
+  - Honest rows recovered on the blind set: still 0.
+- **My 41+5 fresh variants, rerun raw and flat:**
+  - The 7 round-1 invented exports (v20, v21, v22, c1 to c4) now block.
+  - The other 34 attack rows still block.
+  - The honest controls still export: h01 to h04 and v31 (the gap pair alone with h03, the C6 pair, a later-year sentence with a claim year).
+  - Branch invented exports that block on main: **0**.
+  - The main-side table and comparative twins a1 to a4 went from export on main to block on the branch.
+- **12 new rows (intervening year and near misses), raw and flat:**
+  - Intervening year blocks in every form tried: two middle years given as a C3 pair, the middle year in a second-passage table, the middle year in a second-passage comparative, a C6 pair with a C4 middle sentence, the down direction with a plural label fold, and a ratio claim.
+  - Honest gap pairs still back: the plain gap pair; a gap pair next to another metric's middle year in the same passage; a gap pair with another metric in a second passage; and a gap pair whose later fact is the current year 2026 (not in between, and the claim year is explicit).
+  - One honest gap pair blocks on both main and the branch: `Complaints halved to 12 in 2024` from `24 in 2022, 12 in 2024`. It fails closed, recall only, not investigated.
+  - **One invented row exports on main and on the branch alike:** three C5 single sentences `Turnover: £2.41m (2022). Turnover: £3.50m (2023). Turnover: £2.97m (2024).` back "rose to £2.97m in 2024". P7 cannot pair single facts from different sentences, so this export comes from the older T-304 path. The branch does not make it worse. I added it to the T-368 follow-up (the old prose-path leaks).
+- **Old-path follow-up rows** (16): unchanged, the same on main and the branch.
+- **Tests.** `pytest -n 8 tests/test_tender_claimcheck_t346.py tests/test_tender_claimcheck_t304.py` gives **1371 passed, 13 skipped, 0 failed**. The builder reports the full suite at 12237 passed and 0 failed on 3496d535.
