@@ -228,8 +228,6 @@ def test_twins_block(name, claim, quote, f):
 
 # --- slice C shapes (and prose around a table): their grammars are off, so they stay blocked -----------------------------------------------------------------------------
 OFF = [
-    ("p01-prose-pair", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
-    ("colon-pair", "Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
     ("source-line-below", C1, T1_ML + "\nSource: board pack."),
     ("caption-line-below", C1, T1_ML + "\nKey financial figures"),
     ("prose-before", C1, "Turnover is shown below.\n" + T1_ML),
@@ -243,8 +241,8 @@ def test_slice_b_c_shapes_and_prose_around_a_table_block(name, claim, quote, f):
     assert blocks(claim, form(quote, f)), (name, f)
 
 
-def test_slice_switch_is_slices_a_and_b():
-    assert tp._T346_SLICES == frozenset({"A", "B"})
+def test_slice_switch_is_slices_a_b_and_c():
+    assert tp._T346_SLICES == frozenset({"A", "B", "C"})
 
 
 # --- blocks: structure of the table ----------------------------------------------------------------------------------------------------------
