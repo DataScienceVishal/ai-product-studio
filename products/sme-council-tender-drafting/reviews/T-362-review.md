@@ -149,3 +149,64 @@ X2 (an unrelated "33 days' notice" with no year) stays exempt. I accept that as 
 - **L5.** `_SKIPFIG_UNIT` and `_DUR_AFTER` disagree: "hrs", "calendar days" and "business days" are durations to `_DUR_AFTER`, but `_duration_of` gates on `_SKIPFIG_UNIT`, so they are plain figures. That gives no prose skip and no family filter (Y3 blocks while Y4 exports). Use one regex for both. L1 (hyphenated "28-day") still stands.
 
 **Verdict for Re-check 1: CHANGES.** C1 is fixed. The one remaining item is C2: restrict the prose skip to sentences with no other FY or year.
+
+## Re-check 2 (round 3, commit 854184d0): CHANGES
+
+Round 3 passes the claimed year into `_prose_states_duration`. It splits prose on `.!?;` and drops any sentence that names another FY or a plain year. X1, X3, X9 and X10 now block, as intended. Y4, Y5, R-H1..R-H5 and T-362 H1..H5 still export. The coordinator reports the targeted files at 1037 passed / 3 skipped / 10 xfailed. I did not run any pytest files: the lead's full suite was running in this worktree. I re-ran the X and Y variants and 15 new ones (Z, W), each in 4 forms, on this code. "main" means `keep_duration` forced off. "r1" means `_prose_states_duration` stubbed to return False, which is round 1's behaviour. All examples are invented.
+
+### C3. The year filter adds honest false blocks against main
+
+A sentence that states a service standard is now ignored whenever it mentions any other year, even when the year has nothing to do with the figure. In each case the claim is "We handled 131 call-outs in 2021/22, attending emergencies within 4 hours." The table has Response time (hours) 4 / 3.
+
+| id | prose in the passage | main | r1 | r3 |
+|---|---|---|---|---|
+| W1 | "Since 2018 emergencies have been attended within 4 hours." | export | block | **block** |
+| W2 | "From April 2021, emergencies are attended within 4 hours." | export | block | **block** |
+| W3 | "Our 2022/23 standard remains attendance within 4 hours." | export | block | **block** (arguable) |
+| W5 | "Emergencies are attended within 4 hours (standard set in 2019/20)." | export | block | **block** |
+| W7 | "Emergencies are attended within 4 hours, a standard unchanged since 2020/21." | export | block | **block** |
+| W4 | "In 2021/22 emergencies were attended within 4 hours." | export | block | export |
+| W6 | "We met our standard; emergencies are attended within 4 hours." | export | block | export |
+
+"Since 2018" and "from April 2021" are ordinary ways to state a standard, and W1, W2, W5 and W7 are clean honest regressions against main. That is the T-293 problem this gate is guarding.
+
+### C4. The sentence split still leaves the R1 shape open
+
+The year in a narrative often sits in an earlier sentence or clause, or isn't in a form `_fy_keys` reads:
+
+| id | claim | prose | main | r1 | r3 |
+|---|---|---|---|---|---|
+| Z1 | Voids took 33 days in 2019/20. | "Performance slipped in 2020/21. Voids took 33 days on average." | export | block | **export** |
+| Z2 | Repairs took 5 days in 2019/20. | "In 2020/21 voids took 33 days; repairs took 5 days." (the `;` split drops the year) | export | block | **export** |
+| Z8 | Repairs took 5 days in 2019/20. | "2020/21 results: voids 33 days; repairs 5 days." | export | block | **export** |
+| Z3 | Voids took 33 days in 2019/20. | "In 2020/21, i.e. our worst year, voids took 33 days." (splits at "i.e.") | export | block | **export** |
+| Z4 | Voids took 33 days in 2019/20. | "Voids rose to 33 days in FY20/21." (no key for "FY20/21") | export | block | **export** |
+| Z5 | Voids took 33 days in 2019/20. | "Last year voids rose to 33 days." | export | block | **export** |
+| Z6, Z7 | same | "in 2020-21" / "in the year to March 2021" | export | block | block |
+| X2 | same | "33 days' notice" (unrelated, no year) | export | block | export |
+
+None of these is a regression against main, but each leaves R1 open in an ordinary narrative pattern.
+
+### Root cause and fix
+
+Whether a sentence names a year is the wrong test for "this prose states a standard". C3 and C4 pull in opposite directions under any year-presence rule. What tells them apart is the **wording right before the figure**: a standard says "within / under / no more than / up to / at most / maximum (of) / standard is / target of" N units, while a measured figure says "took / rose to / averaged / was" N units. Proposed rule for `_prose_states_duration`:
+
+1. The prose occurrence must have such a cue in the ~40 characters before the number, on the same line.
+2. Reject it when the **clause** holding the figure names an FY other than `y`. The clause ends at `.` `;` `,` `(` before the figure and at `.` `;` `,` `(` `)` after it. Drop the sentence-level plain-year test, so "Since 2018 ..." and "From April 2021, ..." still back the claim.
+
+I tested this in two scratch prototypes, with no file in the worktree changed:
+
+- **Cue only (rule 1):**
+  - All of these export: R-H1..R-H5, T-362 H1..H5, Y4, Y5, Y6, Y7, Y9, Y10, W1..W7.
+  - All of these block: I1..I5, R-I1..R-I10, X1..X10 (X2 included), Z1..Z8.
+  - Y1, Y2, Y3 and Y8 still block, but they block on main too.
+  - One leak remains: Z9, "In 2020/21 we answered complaints within 12 working days." backing an invented "12 working days in 2021/22". It blocks on r3 and exports on cue only.
+- **Cue + clause filter (rules 1 and 2):** Z9 and Z10 now block, and all of the above stay the same except W3 and W5. W3 ("Our 2022/23 standard ...") is arguable. W5 needs `(` added to the clause-end set after the figure; my prototype left it out.
+
+Please add W1, W2, W5, W7 (honest) and Z1, Z2, Z3, Z5, Z9 (invented) as tests.
+
+### Low follow-ups
+
+L1, L4 and L5 are unchanged. X2 is fixed by the cue rule. Z4 (`FY20/21` and other 2-digit FY forms) is handled by the cue rule too, but `_fy_keys` not reading "FY20/21" is worth a separate look for class 2 as a whole.
+
+**Verdict for Re-check 2: CHANGES.** C3 is an honest regression against main (W1, W2, W5, W7). C4 leaves R1 open in common narrative shapes. Both are addressed by making the prose skip depend on standard wording before the figure instead of on whether the sentence names a year.
