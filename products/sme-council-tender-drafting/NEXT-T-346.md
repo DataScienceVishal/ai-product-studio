@@ -24,3 +24,6 @@ Also fix T-346-build.md: 7 rows left LOST_R4, not 6.
 
 ## Status 2026-12-05 (builder, round 2): item 1 DONE on this branch
 Tail check added, 9 reviewer rows + export guards as tests, LOST_R4 count corrected to 7 in T-346-build.md ("Round 2 build"). Public attack scripts 0 INV/EDGE block->export raw and flat (6 HON recovered). Full suite 10520 passed, 0 failed. Remaining: reviewer re-check (sealed set raw+flat), rebase on main, full suite on merged tree, merge.
+
+## Status (builder, slice B): BUILT on branch `p/sme-council-tender-drafting/T-346B` (P6, P8, P9, M7; `_T346_SLICES = {"A","B"}`)
+See `T-346-build.md` "Slice B build". Public attack scripts raw+flat: 0 INV/EDGE block->export, 0 export->block (HON recovered: p10, r2-18). Four rows left LOST_R4. Remaining: reviewer code review incl. the `_P6_DELIM` tightening, sealed `eval/probes/T-346/` raw+flat vs main, full-suite on merged tree, merge. Slice C (P7 prose pairs) not started.
