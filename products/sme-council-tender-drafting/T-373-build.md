@@ -8,3 +8,10 @@
 **Tests:** `tests/test_tender_planclaims_t373.py`, 38 cases (6 honest x 3 forms, 6 invented x 3 forms, 2 unit). On main: 12 fail (10 honest flat/chunk over-blocks + 2 unit tests for the new helper). On branch: 38 pass.
 
 **Not done (still on T-373):** S5 placeholder last cell ('-'/'n/a') width, round-1 S2, S3, F3.
+
+## Round 2 (reviewer CHANGES C1-C4, reviews/T-373-review.md)
+- C1: `_occurrences` uses `_sentences` too. The plan/actual kind is read over the joined sentence with the abbreviation dot masked (not a clause stop), so "we plan to hold approx. 342" is a plan. The period binding for `rel` stays per naive piece (main behaviour), so joining never makes an unrelated figure count as a period-bound occurrence (an earlier attempt that bound per joined sentence made B1-B3 raw export).
+- C2: single letters c/p/v and ie/eg match lower case only; month names dropped; "No."/"Nos." join only before a digit.
+- C3: a figure directly after No./Nos./p./pp./para./fig./ref./sec./vol./ch. never backs in `_backed_elsewhere`.
+- C4: figures are read once over the joined sentence (one 200-figure cap per sentence, as main) and mapped back to pieces by offset.
+- Tests: 8 new INV twins (R2-1..R2-8 = reviewer I-classes C1-C4, own wording) + 2 honest + split-rule unit test, 3 forms each. t361/t361_r2/t367/t373: 301 passed.

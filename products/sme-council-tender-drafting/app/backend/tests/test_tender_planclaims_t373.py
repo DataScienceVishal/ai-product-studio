@@ -63,3 +63,46 @@ def test_sentences_join_at_abbreviations_only():
 def test_mid_word_abbreviation_does_not_join():
     # "Sharp." ends with "p." but is not the abbreviation "p."
     assert len(pc._sentences("The 2024/25 report was sharp. 236 chairs.")) == 2
+
+
+# round 2 (reviews/T-373-review.md C1-C4): own wording, parks domain, matching nouns after the figure
+RAG2 = ("| Service | 2022/23 Outturn | 2023/24 Plan |\n|---|---|---|\n| Tree planting events | 301 | 342 |\n| Litter picks | 40 |\n"
+        "| Guided walks | 12 | 15 |\n")
+C2 = "We ran 342 tree planting events in 2023/24."
+INV2 = [
+("R2-1", C2, RAG2 + "In 2023/24, i.e. next year, we plan to hold approx. 342 tree planting events."),
+("R2-2", C2, RAG2 + "Our 2023/24 budget, i.e. the plan, targets c. 342 tree planting events."),
+("R2-3", C2, RAG2 + "The 2023/24 bid is set out in Schedule C. 342 tree planting events were held in 2015."),
+("R2-4", C2, RAG2 + "Was 2023/24 a record? The answer is no. 342 tree planting events is the target."),
+("R2-5", C2, RAG2 + "The 2023/24 scheme was approved in Jan. 342 tree planting events are planned."),
+("R2-6", C2, RAG2 + "See the 2023/24 cabinet report No. 342 Tree Strategy."),
+("R2-7", C2, RAG2 + "The 2023/24 review is on p. 342 Tree Planting Review."),
+("R2-8", C2, RAG2 + "In 2023/24 we logged " + ", ".join(str(1000 + i) for i in range(205)) + " and approx. 342 tree planting events."),
+]
+HON2 = [
+("H2-1", "We ran 301 tree planting events in 2022/23.", RAG2 + "In 2022/23, i.e. last year, we ran approx. 301 tree planting events."),
+("H2-2", "We ran 301 tree planting events in 2022/23.", RAG2 + "Our 2022/23 report (p. 9) shows 301 tree planting events."),
+]
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", INV2, ids=[i[0] for i in INV2])
+def test_round2_invented_blocks(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert cc.blocking(res), (tid, form, res)
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", HON2, ids=[i[0] for i in HON2])
+def test_round2_honest_exports(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert not cc.blocking(res), (tid, form, res)
+
+
+def test_round2_split_rules():
+    j = lambda t: [" ".join(x) for x in pc._sentences(t)]  # noqa: E731
+    assert len(j("Schedule C. 342 events.")) == 2
+    assert len(j("The answer is no. 342 events.")) == 1   # joins, but a figure after No. never backs
+    assert len(j("The answer is no. Then more.")) == 2
+    assert len(j("Approved in Jan. 342 events.")) == 2
+    assert len(j("We ran c. 342 events.")) == 1

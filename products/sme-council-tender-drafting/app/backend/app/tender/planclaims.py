@@ -139,11 +139,18 @@ def _occurrences(ev: list[str], fig: tuple[Decimal, str], toks: set[str] | None 
                             if near:
                                 rel.append(kinds[mark])
         for ln in _prose_lines(p):
-            for sent in re.split(r"(?<=[.!?])\s+", ln):
+            for pieces in _sentences(ln):   # T-373: the kind is read over the abbreviation-joined sentence ("we plan to hold approx. 342" is a plan),
+                sent = " ".join(pieces)     # the period binding stays per naive piece as before, so joining never makes an unrelated figure count
+                starts, o = [], 0
+                for piece in pieces:
+                    starts.append(o)
+                    o += len(piece) + 1
+                masked = " ".join(x[:-1] + " " for x in pieces[:-1]) + (" " if len(pieces) > 1 else "") + pieces[-1]   # the abbreviation dot is no clause stop
                 for v, u, a, b in tc._figs(sent):
                     if _same((v, u), fig):
-                        kinds.append(_kind_before_after(sent, a, b))
-                        if _holds_period(sent, toks):
+                        kinds.append(_kind_before_after(masked, a, b))
+                        i = max(k for k, st in enumerate(starts) if st <= a)
+                        if _holds_period(pieces[i], toks):
                             rel.append(kinds[-1])
     return rel or kinds
 
@@ -409,8 +416,16 @@ def _thousands_dropped(span: str, ev: list[str]) -> bool:
 UNREADABLE_REASON = "A table in the cited passage could not be read; check this figure by hand."
 
 
-_ABBR_END = re.compile(r"(?i)(?:^|[\s(\[])(?:approx|appx|i\.e|e\.g|ie|eg|cf|c|ca|circa|est|avg|incl|excl|no|nos|p|pp|para|paras|fig|figs|ref|refs|sec|vol|ch|vs|v|"
-                       r"jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.$")
+# abbreviations that do not end a sentence (T-373 C1). Single letters only in lower case ("Schedule C." ends one); no month names ("approved in
+# Jan." can end one); "No."/"Nos." only before a digit ("the answer is no." ends one).
+_ABBR_END = re.compile(r"(?:^|[\s(\[])(?:(?i:approx|appx|i\.e|e\.g|cf|ca|circa|est|avg|incl|excl|pp|para|paras|fig|figs|ref|refs|sec|vol|vs)|c|p|v|ie|eg)\.$")
+_NO_END = re.compile(r"(?i)(?:^|[\s(\[])nos?\.$")
+# after these a figure is a reference (page, report or section number), never a count (review C3)
+_REF_END = re.compile(r"(?:^|[\s(\[])(?:(?i:nos?|pp|para|paras|fig|figs|ref|refs|sec|vol|ch)|p)\.$")
+
+
+def _joins(prev: str, nxt: str) -> bool:
+    return bool(_ABBR_END.search(prev) or (_NO_END.search(prev) and nxt[:1].isdigit()))
 
 
 def _sentences(ln: str) -> list[list[str]]:
@@ -418,16 +433,16 @@ def _sentences(ln: str) -> list[list[str]]:
     does not end the sentence (T-373 C1), so the next piece joins it."""
     out: list[list[str]] = []
     for piece in re.split(r"(?<=[.!?])\s+", ln):
-        if out and _ABBR_END.search(out[-1][-1]):
+        if out and _joins(out[-1][-1], piece):
             out[-1].append(piece)
         else:
             out.append([piece])
     return out
 
 
-def _noun_in_claim(piece: str, b: int, words: set[str]) -> bool:
-    """The word right after a figure (ending at piece[b]) shares its first 4 letters with a word of the claim."""
-    m = re.match(r"\s*([A-Za-z]{4,})", piece[b:b + 40])
+def _noun_in_claim(text: str, b: int, words: set[str]) -> bool:
+    """The word right after a figure (ending at text[b]) shares its first 4 letters with a word of the claim."""
+    m = re.match(r"\s*([A-Za-z]{4,})", text[b:b + 40])
     return bool(m) and m.group(1).casefold()[:4] in words
 
 
@@ -435,7 +450,7 @@ def _backed_elsewhere(f: tuple, ev: list[str], toks: set[str], span: str = "") -
     """The figure is also stated in a prose line of the evidence whose sentence also holds the claim's period token (T-367 F1: an unrelated count, a caption or a cell of
     another table does not back it). A claim with no period token is backed by a prose line holding the figure, as before. A sentence is not cut at an
     abbreviation (T-373 C1); when the period and the figure sit on different sides of such a cut, the noun after the figure must also be a claim word, so an
-    unrelated "approx. 450 tonnes" next to the period does not back "450 repairs"."""
+    unrelated "approx. 450 tonnes" next to the period does not back "450 repairs", and a figure right after "No."/"p."/"Ref." (a reference) never backs."""
     words = {w.casefold()[:4] for w in re.findall(r"[A-Za-z]{4,}", span)}
     for p in ev:
         for ln in pt.read(p).prose:
@@ -443,12 +458,20 @@ def _backed_elsewhere(f: tuple, ev: list[str], toks: set[str], span: str = "") -
                 sent = " ".join(pieces)
                 if toks and not _holds_period(sent, toks):
                     continue
+                starts, o = [], 0
                 for piece in pieces:
-                    for v, u, _x, b in tc._figs(piece):
-                        if not _same((v, u), f):
-                            continue
-                        if not toks or _holds_period(piece, toks) or _noun_in_claim(piece, b, words):
-                            return True
+                    starts.append(o)
+                    o += len(piece) + 1
+                for v, u, a, b in tc._figs(sent):   # one figure cap per sentence, as main (review C4)
+                    if not _same((v, u), f):
+                        continue
+                    if not toks:
+                        return True
+                    i = max(k for k, st in enumerate(starts) if st <= a)
+                    if i and a == starts[i] and _REF_END.search(pieces[i - 1]):
+                        continue
+                    if _holds_period(pieces[i], toks) or _noun_in_claim(sent, b, words):
+                        return True
     return False
 
 
