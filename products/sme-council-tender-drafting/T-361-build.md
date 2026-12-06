@@ -27,3 +27,7 @@ leave-alone tests. All 23 twins print OK in all four forms with the diagnosis ru
 - Flat caption is the last 200 chars before the header, so a thousands marker within 200 chars before a flat table scopes it (line form: previous line only, as before).
 - Left (not in this slice): DOCX `a | b | c` grammar (no leading pipe, dropped empty cells); R1 duration-figure skip in `_claim_figs`; chunk_pages keeping table line breaks;
   moving trendclaims `_flat_table` and `_ROW_SPLIT` onto the reader.
+
+## Suite
+Full backend suite on the exact tree (`python -m pytest -n 3`, Postgres 16 local, pytest-xdist + hypothesis installed): 11662 passed, 28 skipped, 30 xfailed, 0 failed, exit 0.
+One test file edited: `test_tender_claimcheck_t293g.py` had two strict-xfail "pre-existing on main" shapes (last table without a separator row) that now block through the unreadable rule (20 XPASS), so I removed the xfail marks.
