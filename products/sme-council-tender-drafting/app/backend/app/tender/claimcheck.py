@@ -38,7 +38,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from . import cite as _cite
-from . import planclaims, tailclaims, trendclaims, trendparse
+from . import labelpairs, planclaims, tailclaims, trendclaims, trendparse
 from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _ETC_END, _ETC_TITLE, _GAP  # noqa: F401
 from .llm import TaskSpec
 from .extract import norm
@@ -1047,6 +1047,11 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return False
     # T-352: ratio / forecast / spelled-figure / second-metric tail after a trend clause that the quote does not use. Block-only.
     if tailclaims.unbacked(span, quote, _tpool) or tailclaims.unbacked(_fold_text(span), quote, _tpool):
+        return False
+    # T-365: a figure that a `Label: value` run of the evidence binds to another label (a year label, a cover, a site) than the one the claim names.
+    # Block-only; reads the flat quote, the flat passages and the line-keeping passages, as written and with the claim folded.
+    _lp_pool = list(pool) + [t for t in _tpool if t not in pool]
+    if labelpairs.unbacked(span, quote, _lp_pool, _stem, _STOP_STEMS) or labelpairs.unbacked(_fold_text(span), quote, _lp_pool, _stem, _STOP_STEMS):
         return False
     if figures_in(span, quote):
         return _counts_ok(span, quote, " | ".join(pool), "\n".join(pool))
