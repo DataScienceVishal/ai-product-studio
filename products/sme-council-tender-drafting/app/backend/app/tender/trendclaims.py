@@ -99,7 +99,9 @@ def _ratio_ok(small: Decimal, big: Decimal, k: Decimal, at_least: bool = False) 
     r = big / small
     if at_least:
         return r >= k   # "more than doubled": any ratio of at least k, no upper cap
-    return abs(r - k) <= (TOL_K3 if k >= 3 else TOL) * k
+    # T-366: the wider band is for whole-number multipliers k=3..10 only; a decimal factor (3.4) keeps the strict tolerance
+    wide = 3 <= k <= 10 and k == k.to_integral_value()
+    return abs(r - k) <= (TOL_K3 if wide else TOL) * k
 
 
 _ATLEAST = re.compile(r"(?i)\b(?:more\s+than|over|at\s+least|upwards?\s+of|exceeded)\s+(?:(?:re)?(?:doubl|tripl|trebl|quadrupl|quintupl)(?:ed|ing)|halv(?:ed|ing)|twice|double|half|(?:[a-z]+[\s-]?fold)|(?:[a-z]+|\d+(?:\.\d+)?)\s+times)\b")
