@@ -68,3 +68,31 @@ Fix: fail closed on gap pairs. When `yy - xy > 1` and the veto cannot be built (
 ## Tests
 
 `pytest -n 8 -o addopts="" tests/test_tender_claimcheck_t368.py tests/test_tender_claimcheck_t346.py tests/test_tender_claimcheck_t304.py tests/test_tender_claimcheck_t347.py` on the branch: **1451 passed, 13 skipped, 0 failed** (32.6 s). I took the full suite (12281 passed) from the build note and did not re-run it.
+
+## Re-check 1 (round 2: head c20495cd, code head d05f40bb)
+
+**Verdict: CHANGES**
+
+- **Sealed set** (155 rows, now_year 2026, sealed method unchanged, vs origin/main 126a2f7b; its product code is byte-identical to b17daa85, `git diff` empty):
+  - raw: INV 94/94 block on both, HON 39/39 block on both, 0 flips either way, 0 errors.
+  - flat: identical.
+  - T346-149 exports again. **Sealed bar met.**
+- **My 48 variants** (raw and flat, production `[E-n].` and sealed `. [E-n].` forms): every INV row blocks. Every HON row exports except h10, which also blocks on main.
+  - C1, C2 and C3 are closed as written (v01, v06, v21, v25, x01, x06, v23, v26, v09 to v11 in both forms, h09).
+- **Targeted tests:** `pytest -n 8 -o addopts=""` over the t368, t346, t304 and t347 files gives **1487 passed, 13 skipped, 0 failed**.
+- **Timing:** the scaling probe (100 to 800 sentences) takes 0.07 to 0.35 s, against 0.06 to 0.27 s on main. That is linear, and the bounded extra cost comes from the pool-wide gap scan.
+- **Claim-words exemption probe** (`variants3.json`: 14 INV and 5 HON rows; raw and flat in both mark forms; the results are identical across all four):
+  - **2 invented rows go from block on main to export on the branch (new regressions):**
+    - **w07**: "Turnover per employee aside, turnover rose to £2.97m in 2024." is backed by `Turnover was £2.41m in 2023. Turnover per employee was £2.97m in 2024.`
+    - **w11**: "Electric vehicles and vehicles overall rose to 40 in 2024." is backed by `Vehicles were 31 in 2023. Electric vehicles were 40 in 2024.`
+  - **1 invented row exports on both (not closed):**
+    - **w08**: "Contracts lost were few; contracts rose to 14 in 2024." is backed by `Contracts were 9 in 2023. Contracts lost were 14 in 2024.`
+  - **Cause.** `cwords` (`_trend_unbacked`) is every content word anywhere in the claim. So a second label that the claim merely mentions ("per employee", "electric", "lost") is accepted as the qualifier of either figure. The new `_T_CLAUSE` split of `mw` (it splits on "and") narrows the metric to the last conjunct. That removes the main-side refusal, which came from requiring the last three words.
+  - Blocked as intended on the branch:
+    - w01 to w06, w10, w12, w14 (other metric under a coordinated, contrasted or "ahead of" claim).
+    - w09 and w13 (both export on main, so the branch closes them).
+  - Honest controls:
+    - g02 and g05 block on both (recall only, pre-existing).
+    - g04 exports on both.
+    - g01 and g03 now export (recall gain).
+- **Must-fix (R1).** Narrow the exemption so it is tied to the figure. A label word outside the metric may be exempted only when the claim attaches that same word to that same figure, meaning the claim clause that holds the matching figure text ("Restated 2023 turnover was **£2.41m**"). The later figure's label gets no exemption beyond the trend clause's own metric words. This keeps T346-149, h09 and g01, and refuses w07, w08 and w11, without a word list. Add w07, w08 and w11, with their honest twins, to the T-368 tests. Then re-run the sealed set.
