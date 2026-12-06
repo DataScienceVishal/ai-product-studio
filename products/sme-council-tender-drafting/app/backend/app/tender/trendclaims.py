@@ -294,13 +294,14 @@ def _content(text: str) -> set[str]:
 
 
 _PREP = frozenset("for of in on at by per with within across among between from to into over under during against about after before following since despite via through towards toward amid and or but while whereas than as thanks due owing".split())
+_VERBS = _UP | _DOWN | _UP2 | _DOWN2 | _NEUTRAL | frozenset("stood stands stand remained remain remains reached reach reaches totalled totaled came went saw seen got get gets became become became".split())
 _BRACKETS = re.compile(r"\([^()]{0,200}\)|\[[^\[\]]{0,200}\]|[()\[\]]")
 
 
 def _heads(text: str) -> set[str]:
     """T-366b: head nouns of a noun phrase: English is head-final, so the head is the last content word of a segment; segments are cut at commas,
     prepositions and conjunctions. Only the first and the last content segment count (the subject head, or the head after a leading adjunct), so a
-    word in a modifier ("Thanks to budget growth staff ...", "Staff (budget) ...") never becomes the subject."""
+    word further out in a modifier ("Thanks to budget growth staff ...", "Staff (budget) ...") never becomes the subject."""
     t = _BRACKETS.sub(" ", text.casefold())
     segs = []
     for part in t.split(","):
@@ -312,11 +313,11 @@ def _heads(text: str) -> set[str]:
             else:
                 cur.append(w)
         segs.append(cur)
-    cs = [[_stem(w) for w in sg if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS] for sg in segs]
+    cs = [[_stem(w) for w in sg if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS and w not in _VERBS] for sg in segs]
     cs = [c for c in cs if c]
     if not cs:
         return set()
-    return {cs[0][-1], cs[-1][-1]}
+    return set(cs[0][-2:]) | set(cs[-1][-2:])   # head plus its one modifier ("call volumes" ~ "Calls")
 
 
 def _label_heads(label: str) -> set[str]:
@@ -332,6 +333,12 @@ def _label_heads(label: str) -> set[str]:
     return c if c else _content(t)
 
 
+def _after_heads(rest: str) -> set[str]:
+    after = re.split(r"[.;:!?,]", rest)[0]
+    after = re.sub(r"(?i)^\s*(?:as\s+)?(?:many|much|high|large|big|great|more|the|that|those|its|their|our|this|last)\b", "", after)
+    return _heads(after[:120])
+
+
 def _subject(span: str, d: str, k: Decimal) -> set[str]:
     """T-357/T-366b: the claim subject = head noun(s) of the words before the multiplier phrase ("Crew numbers" in "Crew numbers doubled"); if nothing
     precedes it ("There were twice as many crews ..."), the noun phrase right after it. No subject -> empty (the caller fails closed)."""
@@ -341,17 +348,13 @@ def _subject(span: str, d: str, k: Decimal) -> set[str]:
             m = rx.search(s)
             if m:
                 head = re.split(r"[.;:!?]", s[:m.start()])[-1]
-                h = _heads(head[-200:])
-                if h:
-                    return h
-                after = re.split(r"[.;:!?,]", s[m.end():])[0]
-                after = re.sub(r"(?i)^\s*(?:as\s+)?(?:many|much|high|large|big|great|more|the|that|those|its|their|our|this|last)\b", "", after)
-                return _heads(after[:120])
-            break
+                if re.fullmatch(r"(?i)(?:re)?doubl(?:ed|ing)|halv(?:ed|ing)|tripl(?:ed|ing)|trebl(?:ed|ing)|quadrupl(?:ed|ing)|quintupl(?:ed|ing)", m.group(0)):
+                    return _heads(head[-200:])   # verb form: the subject is what precedes it
+                return _heads(head[-200:]) | _after_heads(s[m.end():])   # "twice as many X": the measured noun may follow
     m = _NUMTIMES.search(s) or _NUMFACTOR.search(s)
     if m:
         head = re.split(r"[.;:!?]", s[:m.start()])[-1]
-        return _heads(head[-200:]) or _heads(re.split(r"[.;:!?,]", s[m.end():])[0][:120])
+        return _heads(head[-200:]) | _after_heads(s[m.end():])
     return _heads(s)
 
 
