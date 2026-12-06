@@ -294,7 +294,7 @@ def _content(text: str) -> set[str]:
 
 
 _PREP = frozenset("for of in on at by per with within across among between from to into over under during against about after before following since despite via through towards toward amid and or but while whereas than as thanks due owing".split())
-_VERBS = _UP | _DOWN | _UP2 | _DOWN2 | _NEUTRAL | frozenset("stood stands stand remained remain remains reached reach reaches totalled totaled came went saw seen got get gets became become became".split())
+_VERBS = _UP | _DOWN | _UP2 | _DOWN2 | _NEUTRAL | frozenset("stood stands stand remained remain remains reached reach reaches totalled totaled came went saw seen got get gets became become".split())
 _BRACKETS = re.compile(r"\([^()]{0,200}\)|\[[^\[\]]{0,200}\]|[()\[\]]")
 
 
@@ -318,6 +318,31 @@ def _heads(text: str) -> set[str]:
     if not cs:
         return set()
     return set(cs[0][-2:]) | set(cs[-1][-2:])   # head plus its one modifier ("call volumes" ~ "Calls")
+
+
+def _clause_heads(head: str) -> set[str]:
+    """T-366b r2: the subject lives in the last comma clause that has content (the words right before the verb). A clause that opens with a
+    preposition or conjunction is an adjunct plus subject ("After budget growth in 2022 staff numbers"): only the head of its last segment counts.
+    A verb set off by commas ("Staff, like the budget, doubled") has no clause of its own: the sentence-initial clause is the subject."""
+    clauses = head.split(",")
+    last = clauses[-1]
+    if not _heads(last):
+        last = clauses[0]
+        if not _heads(last):
+            return _heads(head)
+    ws = re.findall(r"[a-z]+", _BRACKETS.sub(" ", last.casefold()))
+    if ws and ws[0] in _PREP:
+        segs: list[list[str]] = [[]]
+        for w in ws:
+            if w in _PREP:
+                segs.append([])
+            else:
+                segs[-1].append(w)
+        cs = [[_stem(w) for w in sg if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS and w not in _VERBS] for sg in segs]
+        cs = [c for c in cs if c]
+        if cs:
+            return set(cs[-1][-2:])
+    return _heads(last)
 
 
 def _label_heads(label: str) -> set[str]:
@@ -349,12 +374,12 @@ def _subject(span: str, d: str, k: Decimal) -> set[str]:
             if m:
                 head = re.split(r"[.;:!?]", s[:m.start()])[-1]
                 if re.fullmatch(r"(?i)(?:re)?doubl(?:ed|ing)|halv(?:ed|ing)|tripl(?:ed|ing)|trebl(?:ed|ing)|quadrupl(?:ed|ing)|quintupl(?:ed|ing)", m.group(0)):
-                    return _heads(head[-200:])   # verb form: the subject is what precedes it
-                return _heads(head[-200:]) | _after_heads(s[m.end():])   # "twice as many X": the measured noun may follow
+                    return _clause_heads(head[-200:])   # verb form: the subject is what precedes it
+                return _clause_heads(head[-200:]) | _after_heads(s[m.end():])   # "twice as many X": the measured noun may follow
     m = _NUMTIMES.search(s) or _NUMFACTOR.search(s)
     if m:
         head = re.split(r"[.;:!?]", s[:m.start()])[-1]
-        return _heads(head[-200:]) | _after_heads(s[m.end():])
+        return _clause_heads(head[-200:]) | _after_heads(s[m.end():])
     return _heads(s)
 
 

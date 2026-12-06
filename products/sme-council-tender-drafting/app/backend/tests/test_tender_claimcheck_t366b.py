@@ -37,6 +37,14 @@ CASES = [
     ("label_ok2", "Staff numbers doubled between 2021 and 2023", TL2.replace("20 | 40", "20 | 40"), False),
     ("empty_bad", "Totals doubled between 2021 and 2023", T1, True),
     ("empty_ok", "Totals doubled between 2021 and 2023", T1T, False),
+    ("adj_despite_bad", "Despite budget pressure, staff numbers doubled between 2021 and 2023", TB, True),
+    ("adj_despite_ok", "Despite staffing pressure, budget doubled between 2021 and 2023", TB, False),
+    ("adj_with_bad", "With budget support, staffing doubled between 2021 and 2023", TB, True),
+    ("adj_with_ok", "With staff support, budget doubled between 2021 and 2023", TB, False),
+    ("adj_unlike_bad", "Unlike costs, waiting times halved between 2021 and 2023", "| Measure | 2021 | 2023 |\n|---|---|---|\n| Waiting times | 10 | 8 |\n| Costs | 20 | 10 |\n", True),
+    ("adj_unlike_ok", "Unlike staff, costs halved between 2021 and 2023", "| Measure | 2021 | 2023 |\n|---|---|---|\n| Staff | 10 | 8 |\n| Costs | 20 | 10 |\n", False),
+    ("adj_after_bad", "After budget growth in 2022 staff numbers doubled between 2021 and 2023", TB, True),
+    ("adj_after_ok", "After staff growth in 2022 budget doubled between 2021 and 2023", TB, False),
 ]
 
 
