@@ -159,3 +159,60 @@ Method unchanged from re-check 1 (`<claim> [E-2].`, evidence `{2: passage}`). Dr
 ### Follow-ups (not blocking)
 - S4: make `_t_claim_fig_words` a single pass (`bisect` over the clause cuts).
 - Residual recall: k03 and k04 block on main and on the branch.
+
+## Re-check 3 (round 4: head 7bb6d1a8, code head 1eff1feb)
+
+**Verdict: PASS**
+
+Method is the same as in re-check 2. Main is origin/main 5d2422be (product app is identical to b17daa85), run from the scratchpad `git archive`. `_now_year` is 2026, and each row runs through `apply_rules` + `blocking`.
+
+Setup note: after `checkout -B ... FETCH_HEAD`, this worktree's index and files still held the e23bf75c content. I restored the product folder from HEAD with `git checkout HEAD -- products/sme-council-tender-drafting` and confirmed that `_T_BASIS` was present before running anything.
+
+### Code review (e2e82159..1eff1feb)
+- **R2 is fixed.** A figure stated in several claim clauses now keeps only the words common to all of those clauses. Instrumented on f11, `60` maps to the empty set.
+- **R3 (a) is fixed.** The earlier-figure exemption is now limited to the words in `_T_BASIS`, intersected with the words in the claim clause that holds that figure. The later figure still gets no exemption.
+- **The `_T_BASIS` list is sensible.** It has 16 words: restated, audited, unaudited, adjusted, underlying, reported, revised, provisional, final, statutory, preliminary, draft, published, certified, verified, estimated.
+  - None of them names a different counted thing. They all describe how a figure was reported or prepared.
+  - `adjusted`, `underlying` and `estimated` do change what a figure means. They are exempt only when the claim attaches that same word to that same figure, so the claim discloses the basis.
+  - `_t_stem` leaves every listed word unchanged, so the intersection with the stemmed claim words works.
+  - The comment explains why a word list is needed, with the f14 vs h09 pair.
+- **S4 is fixed.** Clause cuts are computed once and looked up with `bisect`. On my timing probe at 50, 200 and 800 figures, `_t_claim_fig_words` now takes 0.002, 0.007 and 0.027 s (it was 0.99 s at 800), so it is linear.
+  - `apply_rules` at 800 figures takes 1.03 s, against 0.28 s on main. The rest of that gap is the round-2 pool-wide gap scan already accepted in re-check 1, and it only appears at unrealistic claim sizes.
+
+### Sealed T-346 set (155 rows)
+| Form | INV block (main / branch) | HON block (main / branch) | INV block->export | HON export->block | errors |
+|---|---|---|---|---|---|
+| raw | 94 / 94 | 39 / 39 | **0** | **0** | 0 |
+| flat | 94 / 94 | 39 / 39 | **0** | **0** | 0 |
+
+T346-149 still exports.
+
+### Variants (raw/flat x production/sealed marks; all four forms agree)
+**v4.json (34 rows):**
+- Every invented row blocks on the branch except f16. f16 exports on both and was already marked out of scope (a conflicting same-year figure, not a gap).
+- The re-check 2 must-fix rows f11 and f14 now block. f02, f05 and f12 were residuals that export on main; they also block now.
+- Honest rows: h02, h09, k01 and k02 export. k03 and k04 block on both, a pre-existing recall loss.
+
+**v5.json (13 fresh rows, using the listed qualifiers adversarially):**
+- **All 11 invented rows block on the branch**:
+  - q01 "Audited staff were 60 in 2023 while staff rose to 82", from `Audited staff costs were 60...`
+  - q02 restated electric vehicles
+  - q03 audited turnover per employee as the later figure
+  - q04 final contracts lost
+  - q05 restated qualifier in a figureless clause
+  - q06 estimated 2025 used as the earlier figure
+  - q07 restated earlier label the claim never states
+  - q08 audited profit vs turnover
+  - q09 repeated audited figure, evidence "group turnover"
+  - q10 verified parking complaints
+  - q11 draft turnover as the later figure
+- q03 and q11 export on main, so the branch closes them.
+- Honest rows r01 (unaudited, a gain: B on main, E on the branch) and r02 (restated recycling rate) export.
+
+### Tests
+`pytest -n 8 -o addopts="" -q` over t368, t346, t304 and t347: **1548 passed, 13 skipped, 0 failed** (31.7 s). I did not re-run the full suite and relied on the builder's 12378 passed / 0 failed on 1eff1feb.
+
+### Follow-ups (not blocking)
+- f16: a conflicting same-year figure in a second cited passage is not checked by the pair path. Exports on main too.
+- k03 ("rose from X to Y") and k04 (restated count) are honest rows that block on both main and the branch, so this is recall loss only.
+- Treat any new `_T_BASIS` word as a gate change. It needs reviewer sign-off and a sealed-set run.
