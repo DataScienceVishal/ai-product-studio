@@ -39,3 +39,11 @@ Full suite (`pytest -n 8 -o addopts=""` in app/backend, Postgres 16 local) on co
 - Targeted t368+t346+t304+t347: 1515 passed, 13 skipped, 0 failed.
 - Full suite (`pytest -n 8 -o addopts=""`, Postgres 16 local) on e2e82159: **12345 passed, 32 skipped, 30 xfailed, 0 failed** (487 s).
 - Sealed set and reviewer variants not re-run by the builder; reviewer re-check 2 pending.
+
+## Round 4 (re-check 2 R2, R3, S4), code commit 1eff1feb
+- R2: `_t_claim_fig_words` keeps only the words common to every clause that states the same figure value (f11, f02 now block).
+- R3 (option a, Studio Lead): the earlier-figure exemption applies only to the module-level `_T_BASIS` list (restated, audited, unaudited, adjusted, underlying, reported, revised, provisional, final, statutory, preliminary, draft, published, certified, verified, estimated). Comment in code: f14/f05/f12 have the same structure as honest h09/T346-149, so only the word's meaning can separate them. f14, f05, f12 block; h09, h02, k01, T346-149 export.
+- S4: clause cuts computed once, looked up with `bisect` (linear). Timing test at 800 figures (< 1 s; was 0.99 s, now milliseconds).
+- Tests: f11, f14, f05, f12, f02 block (raw/flat x both mark forms) plus honest twins (k01, plain staff/vehicles repeated-figure forms) in the T-368 file. Reviewer v4.json via drv.py: all f01-f15 block, h02/h09/k01/k02 export (f16 out of scope; k03/k04 pre-existing recall blocks on main).
+- Targeted t368+t346+t304+t347: 1548 passed, 13 skipped, 0 failed.
+- Full suite on 1eff1feb: **12378 passed, 32 skipped, 30 xfailed, 0 failed** (487 s).
