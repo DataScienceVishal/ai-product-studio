@@ -40,3 +40,11 @@ Exact final code tree, `python -m pytest -n 3 -o addopts="" -q`, local Postgres:
 - A claim with no period token still takes any prose line with the figure as backing (a captioned unrelated count can back a period-less claim).
 - Honest claim whose backing prose sentence omits the period, next to a plan-column figure, now blocks (fail closed).
 - Line-form wide header with narrow rows (honest extra trailing label, rows omit it) now unreadable.
+
+## Round 2 (review at reviews/T-367-review.md, head 861dd490)
+- M1 `planclaims.py _backed_elsewhere`: prose is split into sentences (same split as `_occurrences`); the figure and the claim's period token must sit in the same sentence. Fixes the flat and chunk_pages holes (R1, R1s, R2).
+- M2 `pipetable.py` pass A: trailing empty cells are trimmed (`_trimmed_len`) and EVERY body row must be wider than the separator, else the run is unreadable (F2a, F2b).
+- S1 `_occurrences`: the period check is done once per row (header and caption text joined once per table). 900-column row, 10 figures: 0.005 s (review measured 2.56 s).
+- New twins (own wording, raw / flat / chunk_pages): R1, R1s, R2, F2a, F2b invented; HN4 honest. 8 of the 15 new cases failed before the code change (flat and chunk for R1, R1s, R2; raw for F2a, F2b). All pass now: 51 of 51 in the t367 file.
+- Sealed sets, round 2 vs main: T-361 INV 25/21, HON 10/10; T-346 INV 94 block, HON 39 block / 22 export. Row-level diff 0 in both sets.
+- Suite on the exact code tree: 12879 passed, 32 skipped, 31 xfailed, 0 failed (761 s).
