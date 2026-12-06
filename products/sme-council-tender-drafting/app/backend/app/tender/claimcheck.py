@@ -4494,6 +4494,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
                 verdict, reason, by = "unsupported", "A cited passage says the organisation does not hold what the claim asserts.", "rule"  # 3
             elif negating_cell(span, quote, [passages[n] for n in cited]):
                 verdict, reason, by = "unsupported", "The quoted table row says the organisation does not hold what the claim asserts.", "rule"  # 3 (T-287)
+            # T-361: the folded span (NFKC, no zero-width, look-alikes as Latin, no emphasis) is checked too, so a disguised figure cannot dodge the run match
             elif (planclaims.unreadable_table(span, quote, [_kept_of(kept, passages, n) for n in cited])
                   or planclaims.unreadable_table(_fold_text(span), quote, [_kept_of(kept, passages, n) for n in cited])):
                 verdict, reason, by = "unsupported", planclaims.UNREADABLE_REASON, "rule"   # T-361

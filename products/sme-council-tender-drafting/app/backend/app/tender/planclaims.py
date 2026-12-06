@@ -318,19 +318,38 @@ def _thousands_dropped(span: str, ev: list[str]) -> bool:
 UNREADABLE_REASON = "A table in the cited passage could not be read; check this figure by hand."
 
 
+def _backed_elsewhere(f: tuple, ev: list[str]) -> bool:
+    """The figure is also stated in a prose line or a readable table cell of the evidence: it is not hidden in the unreadable run alone."""
+    for p in ev:
+        r = pt.read(p)
+        for ln in r.prose:
+            if any(_same((v, u), f) for v, u, _x, _y in tc._figs(ln)):
+                return True
+        for _h, rows, cap in r.tables:
+            for cell in [c for row in rows for c in row] + [cap]:
+                if any(_same((v, u), f) for v, u, _x, _y in tc._figs(cell)):
+                    return True
+    return False
+
+
 def unreadable_table(span: str, quote: str, pool: list[str]) -> bool:
-    """True (block) when a figure of the claim appears inside a pipe run that has a separator row but cannot be read (ragged rows, a header of another
-    width, leftover cells). Claims whose figures are not in such a run are unaffected. Never a silent no-verdict: the run is named by the reader."""
+    """True (block) when a figure of the claim appears inside a pipe run that has a separator row but cannot be read (ragged flat rows, a flat header of
+    another width, leftover cells) and nowhere else in the evidence (T-361 r2: a figure also backed by a prose line or a readable table is not blocked).
+    Claims whose figures are not in such a run are unaffected. Never a silent no-verdict: the run is named by the reader."""
     span = " ".join(span.split())[:tc.CAP]
     figs = [(v, u) for v, u, _a, _b in tc._figs(span)]
     if not figs:
         return False
     bad = [p for p in pool if pt.read(p).unreadable]   # cheap and cached: the quote is only matched against passages that hold an unreadable run
-    for p in tc._evidence(quote, bad) if bad else []:
+    if not bad:
+        return False
+    ev = tc._evidence(quote, pool)
+    for p in tc._evidence(quote, bad):
         for run in pt.read(p).unreadable:
             for v2, u2, _x, _y in tc._figs(run):
-                if any(_same((v2, u2), f) for f in figs):
-                    return True
+                for f in figs:
+                    if _same((v2, u2), f) and not _backed_elsewhere(f, ev):
+                        return True
     return False
 
 

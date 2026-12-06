@@ -13,7 +13,7 @@ Grammar:   caption?  HEADER  SEP  BODY*  trailer?
 
 LINE FORM (header, separator and rows each on their own line, rows led by a pipe) is read per line, as GFM does: a short row is padded, extra trailing
 EMPTY cells are dropped, `\\|` is an escaped pipe, a row needs no final pipe. FLAT form has no row boundaries, so the cell stream is cut every N cells.
-A run that has a separator row but cannot be read (header narrower or wider than SEP, a row with a non-empty extra cell, a flat run whose cell count is
+A run that has a separator row but cannot be read (header narrower than SEP, or in a flat run wider, a row with a non-empty extra cell, a flat run whose cell count is
 not a multiple of N, a cell broken over lines, pipes left over after the last whole row) is returned in `Read.unreadable`: never silently dropped. A pipe-led block of 2+ lines with no separator
 row is read line by line as before (header = first line). Pure, linear time (one pass over the pipes, every gap looked at a constant number of
 times), input capped at CAP characters.
@@ -120,15 +120,16 @@ def read(text: str) -> Read:
         hdr = _cells_of_line(hl)
         while len(hdr) > n and hdr[-1] == "":
             hdr.pop()
-        bad = len(hdr) != n
+        w = len(hdr)          # a header wider than the separator keeps its own width: every column has its label
+        bad = w < n
         rows = []
         for r in range(i + 1, j):
             cells = _cells_of_line(lines[r])
-            if len(cells) > n:
-                if any(cells[n:]):
+            if len(cells) > w:
+                if any(cells[w:]):
                     bad = True        # a longer row with a non-empty extra cell: which column is it?
-                cells = cells[:n]
-            rows.append(cells + [""] * (n - len(cells)))
+                cells = cells[:w]
+            rows.append(cells + [""] * (w - len(cells)))
         a, b = lead(i - 1), off[j - 1] + len(lines[j - 1])
         if bad:
             found.append((a, "u", t[a:b]))

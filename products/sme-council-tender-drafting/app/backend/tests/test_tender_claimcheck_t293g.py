@@ -272,8 +272,10 @@ SHAPES = {   # name -> passage builder (note) ; every one holds the real last ro
 }
 
 
-# T-361: these two exported wrong-column claims on main (no separator for the last table). The unreadable-run rule now blocks them, so the strict
-# xfail became an XPASS; they are ordinary blocking shapes now.
+# T-361: these two exported wrong-column claims on main (no separator for the last table). They now block through the UNREADABLE-run reason
+# (planclaims.UNREADABLE_REASON), NOT through a correct column reading: in `prose_header_sep3` the honest twin ("The Depot has 14 staff") blocks too.
+# That is fail-closed on a genuinely ambiguous flat shape. If a later change reads these shapes properly they may export honest twins again:
+# revisit the expectations then, do not just relax them.
 PRE_EXISTING: set[str] = set()
 
 

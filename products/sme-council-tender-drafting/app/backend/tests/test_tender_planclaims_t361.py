@@ -165,10 +165,15 @@ def test_reader_flat_header_wider_than_separator_is_unreadable():
 
 
 def test_reader_header_width_differs_from_separator():
-    r = pt.read("| A | B | C | D |\n|---|---|---|\n| 1 | 2 | 3 |")
+    # line form: every row boundary is known, so a header wider than the separator keeps its own width (every column labelled)
+    (h, rows, _c), = pt.read("| A | B | C | D |\n|---|---|---|\n| 1 | 2 | 3 |").tables
+    assert h == ["A", "B", "C", "D"] and rows == [["1", "2", "3", ""]]
+    r = pt.read("| A | B |\n|---|---|---|\n| 1 | 2 |")   # narrower: not readable
     assert r.tables == [] and len(r.unreadable) == 1
-    r = pt.read(_flat("| A | B |\n|---|---|---|\n| 1 | 2 | 3 |"))
-    assert r.tables == [] and len(r.unreadable) == 1
+    # flat: the left edge of the header is unknown, so never guess an alignment (never the last N cells)
+    for txt in ("| A | B | C | D | |---|---|---| | 1 | 2 | 3 | 4 |", "| A | B | |---|---|---| | 1 | 2 | 3 |"):
+        r = pt.read(txt)
+        assert r.tables == [] and len(r.unreadable) == 1, txt
 
 
 def test_reader_trailer_is_not_part_of_the_table():
