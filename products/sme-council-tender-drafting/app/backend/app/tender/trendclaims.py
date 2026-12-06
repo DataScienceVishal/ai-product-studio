@@ -100,7 +100,7 @@ def _ratio_ok(small: Decimal, big: Decimal, k: Decimal, at_least: bool = False) 
     if at_least:
         return r >= k   # "more than doubled": any ratio of at least k, no upper cap
     # T-366: the wider band is for whole-number multipliers k=3..10 only; a decimal factor (3.4) keeps the strict tolerance
-    wide = 3 <= k <= 10 and k == k.to_integral_value()
+    wide = 3 <= k <= 10 and k == k.to_integral_value() and k.as_tuple().exponent >= 0   # T-366b: '4.0' is written as a decimal factor
     return abs(r - k) <= (TOL_K3 if wide else TOL) * k
 
 
