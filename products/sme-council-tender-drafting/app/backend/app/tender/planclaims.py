@@ -50,10 +50,12 @@ def _prose_lines(text: str) -> list[str]:
     return pt.read(text).prose
 
 
-def _claim_figs(span: str) -> list[tuple[Decimal, str, int, int]]:
+def _claim_figs(span: str, keep_duration: bool = False) -> list[tuple[Decimal, str, int, int]]:
+    """Figures a claim states. keep_duration=True keeps counts followed by a duration unit ("33 days"): the wrong-FY-column check binds them to the
+    claimed year like any other figure (T-362); the other classes skip them, since "in 5 days" there is a time limit, not the claimed measure."""
     out = []
     for v, u, a, b in tc._figs(span):
-        if _SKIPFIG_UNIT.match(span[b:b + 12]) and u == "n":
+        if not keep_duration and _SKIPFIG_UNIT.match(span[b:b + 12]) and u == "n":
             continue   # "in 5 days" is a duration, not the claimed measure
         if re.match(r"\s*(?:/|-|to)\s*\d", span[b:b + 6]):
             continue
@@ -150,25 +152,89 @@ def _fy_keys(s: str) -> set[str]:
     return out
 
 
+_DUR_FAMILY = (("day", re.compile(r"(?i)\bdays?\b")), ("hour", re.compile(r"(?i)\b(?:hours?|hrs?)\b")),
+               ("week", re.compile(r"(?i)\bweeks?\b")), ("month", re.compile(r"(?i)\bmonths?\b")), ("year", re.compile(r"(?i)\byears?\b")))
+_DUR_AFTER = re.compile(r"(?i)^\s*(?:working\s+|calendar\s+|business\s+)?(days?|hours?|hrs?|weeks?|months?|years?)\b")
+
+
+def _dur_family(word: str) -> str:
+    for fam, rx in _DUR_FAMILY:
+        if rx.search(word):
+            return fam
+    return ""
+
+
+def _duration_of(span: str, f: tuple) -> str:
+    """Unit family ('day', 'hour', ...) of a count the default _claim_figs skips as a duration, else ''."""
+    if f[1] != "n" or not _SKIPFIG_UNIT.match(span[f[3]:f[3] + 12]):
+        return ""
+    m = _DUR_AFTER.match(span[f[3]:f[3] + 24])
+    return _dur_family(m.group(1)) if m else ""
+
+
+_STD_ANY = re.compile(r"(?i)\b(?:within|under|no\s+(?:more|later|longer)\s+than|not\s+more\s+than|less\s+than|or\s+(?:less|fewer|sooner)|up\s+to|at\s+most|"
+                      r"max(?:imum)?|standards?|targets?|aim\w*|must|commit\w*|pledge\w*|promise\w*|guarantee\w*|sla)\b")
+_MEAS_BEFORE = re.compile(r"(?i)\b(?:took|take[ns]?|averag\w*|rose|fell|increased|decreased|reached|stood|totall?ed|improved|slipped|dropped|climbed)"
+                          r"\s+(?:\w+\s+){0,2}$")
+_DUR_AFTER_H = re.compile(r"(?i)^\s*-?\s*(?:working\s+|calendar\s+|business\s+)?(days?|hours?|hrs?|weeks?|months?|years?)\b")   # also "4-hour"
+_SINCE_FY = re.compile(r"(?i)\b(?:since|from)\s+(?:FY\s?)?" + _FYK.pattern)
+
+
+def _prose_states_duration(ev: list[str], fig: tuple, fam: str, y: str) -> bool:
+    """The evidence prose states this number with this duration unit as a service standard: the sentence has standard wording ("within",
+    "maximum", "target", "or less", "must", ...), no measuring verb sits just before the number ("voids took 33 days" is an outturn), and the
+    clause holding the number names no other financial year ("since/from <FY>" says when a standard began, not which year it measures).
+    Then the claim's duration is backed as a standard, not a column figure (T-362 re-checks 1-3, C2-C5). Known residual (low): a year split
+    off by a comma ("In 2020/21, homes were re-let within 33 days.") still counts as a standard."""
+    for p in ev:
+        for ln in _prose_lines(p):
+            for sent in re.split(r"(?<=[.!?])\s+(?=[A-Z])", ln):
+                for v, u, a, b in tc._figs(sent):
+                    if not _same((v, u), (fig[0], fig[1])):
+                        continue
+                    m = _DUR_AFTER_H.match(sent[b:b + 24])
+                    if not m or _dur_family(m.group(1)) != fam:
+                        continue
+                    if not _STD_ANY.search(sent) or _MEAS_BEFORE.search(sent[max(0, a - 30):a]):
+                        continue
+                    cuts = [c.end() for c in re.finditer(r"[;,()]", sent[:a])]
+                    st = cuts[-1] if cuts else 0
+                    nx = re.search(r"[;,()]", sent[b:])
+                    clause = _SINCE_FY.sub(" ", sent[st:b + nx.start() if nx else len(sent)])
+                    if _fy_keys(clause) - {y}:
+                        continue
+                    return True
+    return False
+
+
 def _wrong_fy_column(span: str, ev: list[str]) -> bool:
     ck = _fy_keys(span)
     if not ck or len(set(tc._YEAR.findall(_FYK.sub(" ", span)))) > 0:
         return False
     if len(ck) == 1 and not _CMP.search(span):
-        pairs = [(next(iter(ck)), f) for f in _claim_figs(_FYK.sub(" ", span))]
+        s0 = _FYK.sub(" ", span)
+        pairs = [(next(iter(ck)), f, _duration_of(s0, f)) for f in _claim_figs(s0, keep_duration=True)]
     else:   # several years or a comparison: only a figure directly followed by "in/for/(FY" is bound
         pairs = []
-        for f in _claim_figs(span):
-            m = re.match(r"\s?(?:[A-Za-z]+\s){0,3}?(?:in|for|during)?\s?\(?(?:FY\s?)?" + _FYK.pattern, span[f[3]:f[3] + 48])
+        for f in _claim_figs(span, keep_duration=True):
+            fam = _duration_of(span, f)
+            tail0 = span[f[3]:f[3] + 72]
+            if fam:   # step over the duration unit itself ("33 days in 2019/20")
+                dm = _DUR_AFTER.match(tail0)
+                tail0 = tail0[dm.end():] if dm else tail0
+            m = re.match(r"\s?(?:[A-Za-z]+\s){0,3}?(?:in|for|during)?\s?\(?(?:FY\s?)?" + _FYK.pattern, tail0[:48])
             if m and _fy_keys(m.group(0)):
-                pairs.append((next(iter(_fy_keys(m.group(0)))), f))
-    for y, f in pairs:
-        if _wrong_one(y, [f], ev):
+                pairs.append((next(iter(_fy_keys(m.group(0)))), f, fam))
+    for y, f, fam in pairs:
+        if fam and _prose_states_duration(ev, f, fam, y):
+            continue   # T-362: a duration the prose states as a standard is backed there
+        if _wrong_one(y, [f], ev, fam):
             return True
     return False
 
 
-def _wrong_one(y: str, figs: list, ev: list[str]) -> bool:
+def _wrong_one(y: str, figs: list, ev: list[str], fam: str = "") -> bool:
+    """fam: the claim figure is a duration of this unit family (T-362); only rows whose label, or columns whose header, name that family count."""
     for p in ev:
         for hdr, rows, _cap in _tables(p):
             keys = [_fy_keys(h) for h in hdr]
@@ -177,6 +243,8 @@ def _wrong_one(y: str, figs: list, ev: list[str]) -> bool:
             for v, u, _a, _b in figs:
                 in_y = other = False
                 for row in rows:
+                    if fam and _dur_family(row[0] if row else "") != fam and not any(_dur_family(h) == fam for h in hdr):
+                        continue
                     for ci, cell in enumerate(row):
                         if ci == 0 or ci >= len(keys) or not keys[ci]:
                             continue
