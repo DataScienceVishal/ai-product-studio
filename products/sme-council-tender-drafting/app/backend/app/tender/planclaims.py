@@ -99,9 +99,22 @@ def _kind_before_after(s: str, a: int, b: int) -> str:
     return "actual" if _ACTUAL.search(post0) else ""
 
 
-def _occurrences(ev: list[str], fig: tuple[Decimal, str]) -> list[str]:
-    """Kind ('plan' / 'actual' / '') of every occurrence of the figure in the evidence passages."""
+def _period_toks(span: str) -> set[str]:
+    """The period tokens of a claim: its financial years ("2022/23") and its plain years."""
+    return _fy_keys(span) | set(tc._YEAR.findall(_FYK.sub(" ", span)))
+
+
+def _holds_period(text: str, toks: set[str]) -> bool:
+    return bool(toks) and bool((_fy_keys(text) & toks) or (set(tc._YEAR.findall(_FYK.sub(" ", text))) & toks))
+
+
+def _occurrences(ev: list[str], fig: tuple[Decimal, str], toks: set[str] | None = None) -> list[str]:
+    """Kind ('plan' / 'actual' / '') of every occurrence of the figure in the evidence passages. With period tokens (T-367 F1) the occurrences in a
+    table row (header, row or caption) or a sentence that holds one of them are the ones that count; the others (an unrelated count, a "Table 12."
+    caption, a cell of another table) only count when no occurrence holds the period, so they can neither exempt nor hide a plan figure."""
     kinds: list[str] = []
+    rel: list[str] = []
+    toks = toks or set()
     for p in ev:
         for hdr, rows, cap in _tables(p):
             for row in rows:
@@ -110,6 +123,8 @@ def _occurrences(ev: list[str], fig: tuple[Decimal, str]) -> list[str]:
                         if _same((v, u), fig):
                             h = hdr[ci] if ci < len(hdr) else ""
                             lab = row[0] if ci else ""
+                            near = _holds_period(" ".join(hdr) + " " + " ".join(row) + " " + cap, toks)
+                            mark = len(kinds)
                             hp, ha = bool(_PLAN.search(h)), bool(_ACTUAL.search(h))
                             lp, la = bool(_PLAN.search(lab)), bool(_ACTUAL.search(lab))
                             if ci and (hp ^ ha):
@@ -118,12 +133,16 @@ def _occurrences(ev: list[str], fig: tuple[Decimal, str]) -> list[str]:
                                 kinds.append("plan" if lp else "actual")
                             else:
                                 kinds.append("")
+                            if near:
+                                rel.append(kinds[mark])
         for ln in _prose_lines(p):
             for sent in re.split(r"(?<=[.!?])\s+", ln):
                 for v, u, a, b in tc._figs(sent):
                     if _same((v, u), fig):
                         kinds.append(_kind_before_after(sent, a, b))
-    return kinds
+                        if _holds_period(sent, toks):
+                            rel.append(kinds[-1])
+    return rel or kinds
 
 
 def _plan_as_done(span: str, ev: list[str]) -> bool:
@@ -131,8 +150,9 @@ def _plan_as_done(span: str, ev: list[str]) -> bool:
         return False
     if not any(m.group(0).casefold() not in _NOT_PAST_ED for m in _CLAIM_PAST.finditer(span)):
         return False
+    toks = _period_toks(span)
     for v, u, _a, _b in _claim_figs(span):
-        k = _occurrences(ev, (v, u))
+        k = _occurrences(ev, (v, u), toks)
         if k and all(x == "plan" for x in k):
             return True
     return False
@@ -386,17 +406,15 @@ def _thousands_dropped(span: str, ev: list[str]) -> bool:
 UNREADABLE_REASON = "A table in the cited passage could not be read; check this figure by hand."
 
 
-def _backed_elsewhere(f: tuple, ev: list[str]) -> bool:
-    """The figure is also stated in a prose line or a readable table cell of the evidence: it is not hidden in the unreadable run alone."""
+def _backed_elsewhere(f: tuple, ev: list[str], toks: set[str]) -> bool:
+    """The figure is also stated in a prose line of the evidence that holds the claim's period token (T-367 F1: an unrelated count, a caption or a cell of
+    another table does not back it). A claim with no period token is backed by a prose line holding the figure, as before."""
     for p in ev:
-        r = pt.read(p)
-        for ln in r.prose:
+        for ln in pt.read(p).prose:
+            if toks and not _holds_period(ln, toks):
+                continue
             if any(_same((v, u), f) for v, u, _x, _y in tc._figs(ln)):
                 return True
-        for _h, rows, cap in r.tables:
-            for cell in [c for row in rows for c in row] + [cap]:
-                if any(_same((v, u), f) for v, u, _x, _y in tc._figs(cell)):
-                    return True
     return False
 
 
@@ -412,12 +430,17 @@ def unreadable_table(span: str, quote: str, pool: list[str]) -> bool:
     if not bad:
         return False
     ev = tc._evidence(quote, pool)
+    toks = _period_toks(span)
+    backed: dict[tuple, bool] = {}   # one evidence scan per claim figure (T-367 F4)
     for p in tc._evidence(quote, bad):
         for run in pt.read(p).unreadable:
             for v2, u2, _x, _y in tc._figs(run):
                 for f in figs:
-                    if _same((v2, u2), f) and not _backed_elsewhere(f, ev):
-                        return True
+                    if _same((v2, u2), f):
+                        if f not in backed:
+                            backed[f] = _backed_elsewhere(f, ev, toks)
+                        if not backed[f]:
+                            return True
     return False
 
 
