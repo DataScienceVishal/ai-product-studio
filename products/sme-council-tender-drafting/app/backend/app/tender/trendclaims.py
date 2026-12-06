@@ -18,6 +18,7 @@ from decimal import Decimal, InvalidOperation
 
 CAP = 6000          # characters of any one passage or span read
 TOL = Decimal("0.02")   # relative tolerance on a claimed ratio: doubled = [1.96, 2.04]
+TOL_K3 = Decimal("0.06")   # T-357: relative tolerance for k >= 3 (quadrupled over 4.2x = 5% off is honest rounding; 3.5x for tripled is 17% off and blocks)
 _WORDN = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
 
 _FIG = r"(?<![\d,.])£?(?:\d{1,3}(?:,\d{3}){1,5}|\d{1,15})(?:\.\d{1,10})?(?:bn|m|k)?%?"
@@ -39,6 +40,9 @@ _NUMFACTOR = re.compile(r"(?i)\bby\s+a\s+factor\s+of\s+(\d+(?:\.\d+)?)\b")
 _NUMTIMES = re.compile(r"(?i)\b(\d+(?:\.\d+)?)\s*(?:times|x)\s+(?:as|the|more|higher|larger|greater)\b")
 _UP = frozenset("rise grow climb jump surge soar increase rose risen rises grew grown grows climbed climbs jumped surged soared increased increases rising growing climbing increasing higher greater up expand expands expanded expanding widen widens widened widening lengthen lengthens lengthened lengthening leapt leaped rocketed enlarged enlarge".split())
 _DOWN = frozenset("fall drop decline decrease reduce shrink fell fallen falls dropped drops declined declines decreased decreases reduced reduces falling dropping declining decreasing reducing lower fewer shrank shrinking shrinks shrunk dip dips dipped dipping slip slips slipped slipping ease eases eased easing shorten shortens shortened shortening narrow narrows narrowed narrowing sank sunk slump slumped plunge plunged tumble tumbled slid down cut".split())
+# T-357: verbs that only the from-to check reads (used when the listed _UP/_DOWN words give no direction, so they can only add blocks)
+_UP2 = frozenset("spiked spike spikes spiking".split())
+_DOWN2 = frozenset("plummeted plummet plummets plummeting contracted trimmed trim trims trimming lowered lowers lowering tailed slashed halved".split())
 _NEUTRAL = frozenset("improve improved improving improves improvement better".split())   # direction depends on the metric: any ONE uniform direction
 _SERIES = re.compile(r"(?i)\b(?:every|each)\s+(?:single\s+)?(?:financial\s+|calendar\s+)?(?:year|quarter|month|term|period|week)\b|\byear[\s-]+(?:on|after|over)[\s-]+year\b|\byear[\s-]+by[\s-]+year\b|\bannually\b|\buninterrupted(?:ly)?\b|\bunbroken\b|\b(?:steadily|consistently|continuously|successive(?:ly)?|consecutive(?:ly)?|without\s+exception)\b")
 _MEMBER = r"(?:site|depot|branch|location|office|school|centre|center|region|team|contract|ward|property|store|venue|service)s?"
@@ -95,7 +99,7 @@ def _ratio_ok(small: Decimal, big: Decimal, k: Decimal, at_least: bool = False) 
     r = big / small
     if at_least:
         return r >= k   # "more than doubled": any ratio of at least k, no upper cap
-    return abs(r - k) <= TOL * k
+    return abs(r - k) <= (TOL_K3 if k >= 3 else TOL) * k
 
 
 _ATLEAST = re.compile(r"(?i)\b(?:more\s+than|over|at\s+least|upwards?\s+of|exceeded)\s+(?:(?:re)?(?:doubl|tripl|trebl|quadrupl|quintupl)(?:ed|ing)|halv(?:ed|ing)|twice|double|half|(?:[a-z]+[\s-]?fold)|(?:[a-z]+|\d+(?:\.\d+)?)\s+times)\b")
@@ -267,12 +271,53 @@ def _anchor(span: str):
     return None
 
 
+_SUBJ_STOP = _STOP | frozenset(
+    "has have had been being be more than over at least about around roughly nearly almost just also then again now which that this these those it its their "
+    "number numbers total totals rate rates level levels figure figures count counts amount amounts overall average annual per between since during within across "
+    "up down by as many much times time twice double double half our out into from there here who what some any each every all both only still have".split())
+
+
+def _stem(w: str) -> str:
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 3 and w.endswith("es") and w[-3] in "sxz":
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
+
+
+def _content(text: str) -> set[str]:
+    return {_stem(w) for w in re.findall(r"[a-z]+", text.casefold()) if len(w) >= 3 and w not in _SUBJ_STOP and w not in _MONTHS}
+
+
+def _subject(span: str, d: str, k: Decimal) -> set[str]:
+    """T-357: content tokens of the claim subject = the words of the clause before the multiplier verb ("Crew numbers" in "Crew numbers doubled").
+    A multiplier phrase that is not a verb ("twice as many crews ...", "3 times the ...") has no fixed subject side: every content word of the sentence."""
+    s = span[:CAP]
+    for rx, dd, kk in _MUL:
+        if dd == d and Decimal(kk) == k:
+            m = rx.search(s)
+            if m and re.fullmatch(r"(?i)(?:re)?doubl(?:ed|ing)|halv(?:ed|ing)|tripl(?:ed|ing)|trebl(?:ed|ing)|quadrupl(?:ed|ing)|quintupl(?:ed|ing)", m.group(0)):
+                head = re.split(r"[.;:!?]", s[:m.start()])[-1]
+                clause = head.split(",")[-1]
+                c = _content(clause[-120:])
+                return c if c else _content(head[-160:])
+            break
+    return _content(s)
+
+
+def _row_matches(label: str, subj: set[str]) -> bool:
+    return bool(subj & _content(label))
+
+
 def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
     qt = _toks(quote)
     yrs = sorted({int(y) for y in _YEAR.findall(span)})
     atl = bool(_ATLEAST.search(span))
     anc = _anchor(span)
     spanfigs = {(v, u) for v, u, _, _ in _figs(span)}
+    subj = _subject(span, d, k)
     # pairs: (small-side figure, large-side figure, period of each or None) from one table row or one prose sentence
     for p in ev:
         # the passage itself says the same multiplier of the claim's figures
@@ -283,6 +328,12 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
             for _label, vals, raw in t.rows:
                 if not set(_toks(_label + " " + " ".join(raw)).split()) <= set(qt.split()):
                     continue   # the row must be in the quote
+                # T-357: the row must be about the claim's subject; no content subject (or no shared word) -> only a table with one data row stands (fail closed otherwise)
+                if subj:
+                    if not _row_matches(_label, subj):
+                        continue
+                elif len(t.rows) != 1:
+                    continue
                 pts = [(vals[i], t.years[i]) for i in range(len(vals)) if vals[i] is not None]
                 if _pair_ok(pts, [_val(x)[1] if _val(x) else "n" for x in raw if _FIGRE.fullmatch(x)], d, k, spanfigs, raw, yrs, atl, anc):
                     return True
@@ -445,10 +496,12 @@ def _fromto(text: str) -> list[tuple[str, Decimal, Decimal, str, str]]:
         for m in rx.finditer(text[:CAP]):
             ws = set(re.findall(r"[a-z]+", m.group("v").casefold()))
             d = "up" if ws & _UP else "down" if ws & _DOWN else None
+            if d is None and bool(ws & _UP2) != bool(ws & _DOWN2):
+                d = "up" if ws & _UP2 else "down"
             x, y = _figu_val(m.group("x")), _figu_val(m.group("y"))
             if _is_year_tok(m.group("x").split()[0]) or _is_year_tok(m.group("y").split()[0]):
                 continue
-            if d and x and y and x[1] == y[1] and not (ws & _UP and ws & _DOWN):
+            if d and x and y and x[1] == y[1] and not (ws & _UP and ws & _DOWN) and not (ws & _UP2 and ws & _DOWN2):
                 out.append((d, x[0], y[0], m.group("x"), m.group("y")))
     return out[:8]
 

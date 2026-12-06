@@ -1219,3 +1219,6 @@ Decision: if a pipe run cannot be parsed, fail closed ONLY for claims with a fig
 
 ## 2026-12-06T03:35Z run 14b0: T-361 not merged
 Reviewer CHANGES on p/sme-council-tender-drafting/T-361: the new unreadable-table block regresses 6 honest variants on valid markdown tables. Holding the merge (a fix that adds honest false blocks works against the T-293 demo gate). Fixes in NEXT-T-361.md. The fresh sealed set's 8 flat leaks belong to two other mechanisms: L1 goes to T-363, L2 to a new task T-365.
+## 2026-12-06T03:25Z run d4f8: T-357 before T-346 slice C
+Context: priority line (ac80) says T-361, then T-346 slice C, then T-357. T-361 is held by run 14b0 (fresh claim, reviewer running). Slice C is recall (honest prose pairs); T-357's medium item is a live invented-claim export on main ("Staff more than doubled" backed by an unrelated Budget row).
+Decision: take T-357 medium items (subject-to-row binding, k>=3 tolerance, unlisted verbs) ahead of slice C. Why: leaks of invented claims break the product's core promise; recall gaps only fail closed. Reversible: slice C stays next.
