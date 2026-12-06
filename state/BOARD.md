@@ -7,6 +7,8 @@ Status is one of todo, doing, review, blocked, done. Move done items older than 
 
 **Priority (desk a42d, 2026-12-01T15:04Z; updated run a0fc 18:15Z: T-262 done, T-293 first; reversible, see DECISIONS):** until the tender demo gate has a fresh scored run, pick T-293 (was T-262 parts 2-3) and the freeze and scored rerun they lead to (T-229; inside the approved Q-19 $6 eval cap, about $1.47 left) before the low leftovers T-283, T-288 and T-289. Low findings from reviewing a low follow-up go into T-289, not a new task; one that lets an invented claim through on a realistic draft may still be raised to medium and taken.
 
+**Priority update (run ac80, 2026-12-06T01:22Z; reversible):** T-346 slice B merged (17bfc9ea). Next: T-361 (3 invented sealed rows exporting flat on main), then T-346 slice C, then T-357/T-358; T-359 lows after.
+
 **Priority update (run ede3, 2026-12-05T23:25Z; reversible):** T-352 merged (66dbae8d). Next: T-346 slice B, then T-357/T-358; T-359 lows after.
 
 **Priority update (run a5ec, 2026-12-05T21:42Z; reversible):** T-350 slice 2 merged (5c1b1d71). Next: T-352 (prose tails), then T-346 slice B; T-357/T-358 after.
