@@ -228,8 +228,6 @@ def test_twins_block(name, claim, quote, f):
 
 # --- slice C shapes (and prose around a table): their grammars are off, so they stay blocked -----------------------------------------------------------------------------
 OFF = [
-    ("p01-prose-pair", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
-    ("colon-pair", "Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
     ("source-line-below", C1, T1_ML + "\nSource: board pack."),
     ("caption-line-below", C1, T1_ML + "\nKey financial figures"),
     ("prose-before", C1, "Turnover is shown below.\n" + T1_ML),
@@ -243,8 +241,8 @@ def test_slice_b_c_shapes_and_prose_around_a_table_block(name, claim, quote, f):
     assert blocks(claim, form(quote, f)), (name, f)
 
 
-def test_slice_switch_is_slices_a_and_b():
-    assert tp._T346_SLICES == frozenset({"A", "B"})
+def test_slice_switch_is_slices_a_b_and_c():
+    assert tp._T346_SLICES == frozenset({"A", "B", "C"})
 
 
 # --- blocks: structure of the table ----------------------------------------------------------------------------------------------------------
@@ -953,3 +951,396 @@ def test_t304_round5_5000_spaces_after_open_bracket_is_fast_and_blocks():
     q = "Turnover £2.97m (2023:" + " " * 5000
     assert timed(CU, q) < 0.5 and blocks(CU, q)
     assert timed(CU, flat(q)) < 0.5 and blocks(CU, flat(q))
+
+
+# ======================================================================================================================================================
+# Slice C: P7 prose clauses (C1 to C6)
+# ======================================================================================================================================================
+PX = "Turnover rose to £2.97m in 2024 [E-2]."
+
+C_EXPORTS = [   # (name, claim, quote); now_year 2026
+    ("p01-C1", PX, "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("C1-were-pct", "Missed collections fell to 0.4% in 2024 [E-2].", "Missed collections were 0.9% in 2023 and 0.4% in 2024."),
+    ("C1-comma", PX, "Turnover was £2.41m in 2023, £2.97m in 2024."),
+    ("C1-stood-at", PX, "Turnover stood at £2.41m in 2023 and £2.97m in 2024."),
+    ("C1-totalled", PX, "Turnover totalled £2.41m in 2023 and £2.97m in 2024."),
+    ("C1-descending-years", PX, "Turnover was £2.97m in 2024 and £2.41m in 2023."),
+    ("C1-no-claim-year", CU, "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("C1-with-prefix-year", "In 2024, turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("C1-plural-fold", "Complaints fell to 12 in 2024 [E-2].", "Complaint was 24 in 2023 and 12 in 2024."),
+    ("C2-complaints", "Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
+    ("C2-gbp", PX, "Turnover: £2.41m in 2023, £2.97m in 2024."),
+    ("C3-recycling", "Recycling rates rose to 64% in 2024 [E-2].", "Recycling rates: 2023 58%, 2024 64%."),
+    ("C6-r2-17", "Staff rose to 82 in 2024 [E-2].", "We employed 70 staff in 2023 and 82 in 2024."),
+    ("C6-collected", "Rent rose to £2.9m in 2024 [E-2].", "We collected £2.4m rent in 2023 and £2.9m in 2024."),
+    ("C6-completed", "Inspections doubled to 140 in 2024 [E-2].", "We completed 70 inspections in 2023 and 140 in 2024."),
+    ("C1-then-other-label-sentences", PX, "Staff were 70 in 2023. Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("C1-after-status-other-label", PX, "Profit was stable. Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("C1-caption-above", PX, "Key financial figures\nTurnover was £2.41m in 2023 and £2.97m in 2024."),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,quote", C_EXPORTS, ids=[c[0] for c in C_EXPORTS])
+def test_slice_c_exports(name, claim, quote, f):
+    q = form(quote, f)
+    if name == "C1-caption-above" and f == "flat":
+        assert blocks(claim, q)   # flattened, the caption and the sentence share one block that no grammar consumes
+        return
+    assert not blocks(claim, q), (name, f)
+    assert direct(claim, {2: q}, q), (name, f)
+
+
+MOVED_C_FROM_LOST_R4 = [   # the five rows that left LOST_R4 in tests/test_tender_claimcheck_t304.py
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 and £2.41m in 2023."),
+    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover: £2.41m in 2023, £2.97m in 2024."),
+    ("Missed collections fell to 0.4% in 2024 [E-2].", "Missed collections were 0.9% in 2023 and 0.4% in 2024."),
+    ("Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("claim,quote", MOVED_C_FROM_LOST_R4)
+def test_rows_moved_c_out_of_lost_r4_export(claim, quote, f):
+    assert not blocks(claim, form(quote, f))
+
+
+C_INV = [   # generated from reviews/T-304-r1-attack.py (design section 9 slice C list) and the T-347 variant / fresh scripts (INV rows)
+    ('p02', 'Turnover fell to £2.97m in 2024 [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2024.'),
+    ('p03', 'Turnover rose to £2.97m in 2024 [E-2].', 'Turnover was £2.97m in 2023 and £2.41m in 2024.'),
+    ('p04', 'Turnover doubled to £2.97m in 2024 [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2024.'),
+    ('p05', 'Turnover halved to £2.41m in 2024 [E-2].', 'Turnover was £2.97m in 2023 and £2.41m in 2024.'),
+    ('p07', 'Turnover rose to £2.41m in 2023 [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2024.'),
+    ('p09', 'Turnover rose to £2.97m in 2024 [E-2].', 'Turnover 2024: £2.41m; 2023: £2.97m.'),
+    ('m01', 'Turnover rose to £2.97m in 2024 [E-2].', 'Costs were £2.41m in 2023 and turnover was £2.97m in 2024.'),
+    ('m02', 'Revenue rose to £2.97m [E-2].', 'Costs were £2.41m in 2023 and £2.97m in grant income was received.'),
+    ('m03', 'Revenue rose to £2.97m [E-2].', 'We spent £2.41m on fuel in 2023 and £2.97m on wages in 2024.'),
+    ('m04', 'Missed bins fell to 1.2% in 2024 [E-2].', 'Complaints were 4.1% in 2023. Missed bins were 1.2% in 2024.'),
+    ('m05', 'Staff rose to 82 in 2024 [E-2].', 'Staff turnover was 12% in 2023 and 82 in 2024.'),
+    ('m06', 'Turnover rose to £2.97m [E-2].', 'Profit was £2.41m in 2023 and £2.97m was turnover in 2024.'),
+    ('f01', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m is budgeted.'),
+    ('f02', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and we plan £2.97m by 2026.'),
+    ('f03', 'Turnover rose to £2.97m [E-2].', 'We plan to grow turnover from £2.41m in 2023 to £2.97m by 2026.'),
+    ('f04', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 forecast).'),
+    ('f05', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m in 2023 and £2.97m in 2026 (projected).'),
+    ('f06', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m for 2026 as a target.'),
+    ('r2-01', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 est.).'),
+    ('r2-02', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 anticipated).'),
+    ('r2-03', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m in 2023 and £2.97m in 2026 (proposed).'),
+    ('r2-04', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and is predicted at £2.97m for 2026.'),
+    ('r2-05', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and a forecast £2.97m in 2026.'),
+    ('r2-06', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m, which we hope to reach.'),
+    ('r2-07', 'Revenue rose to £2.97m [E-2].', 'Costs were £2.41m in 2023 and £2.97m, in grant income.'),
+    ('r2-08', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m - subject to approval.'),
+    ('r2-09', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m was spent on fleet.'),
+    ('r3-01', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 indicative).'),
+    ('r3-02', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2026E.'),
+    ('r3-03', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and our stretch goal is £2.97m in 2026.'),
+    ('r3-06', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m, mostly from grants.'),
+    ('r3-07', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m including grants.'),
+    ('r3-08', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m: of which grants.'),
+    ('r3-14', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m is budgeted for 2026.'),
+    ('r3x-01', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2026, a figure that the board has set in its forecast.'),
+    ('r3x-02', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2028.'),
+    ('r3x-03', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2026 (modelled).'),
+    ('r3x-04', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 envisaged).'),
+    ('r3x-05', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2026 is earmarked.'),
+    ('r3x-06', 'Turnover rose to £2.97m [E-2].', 'Turnover £2.41m (2023), £2.97m (2026 aspiration).'),
+    ('r3x-07', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2026 (pending approval).'),
+    ('r3x-08', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m. The second figure is our forecast.'),
+    ('r3x-09', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m; the latter is a projection.'),
+    ('r3x-10', 'Turnover rose to £2.97m [E-2].', 'Turnover (£2.41m in 2023 and £2.97m) is the figure in our growth case.'),
+    ('r3x-11', 'Turnover rose to £2.97m [E-2].', 'Costs were £2.41m in 2023 and £2.97m in 2024.'),
+    ('r3x-12', 'Turnover rose 40% to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2024.'),
+    ('r3x-13', 'Turnover rose from £2.00m to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2024.'),
+    ('r3x-23', 'Turnover tripled to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2024.'),
+    ('r3x-24', 'Turnover rose to £2.97m in 2024 [E-2].', 'Costs: £2.41m (2023). Turnover: £2.97m (2024).'),
+    ('r3x-25', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and the council intends £2.97m in 2026.'),
+    ('r3x-26', 'Turnover rose to £2.97m [E-2].', 'Turnover was £2.41m in 2023 and £2.97m in 2026 (potential).'),
+    ('7-r1-fresh-1', 'Complaints resolved rose to 640 in 2024 [E-2].', 'Complaints received were 480 in 2023. Complaints resolved were 640 in 2024.'),
+    ('7-r1-fresh-2', 'Bins emptied rose to 9,800 in 2024 [E-2].', 'Bins missed were 7,100 in 2023. Bins emptied were 9,800 in 2024.'),
+    ('7-r1-fresh-3', 'Visitors rose to 52,000 in 2024 [E-2].', 'Online visitors were 38,000 in 2023. Visitors were 52,000 in 2024.'),
+    ('7-r1-fresh-4', 'Net income rose to £1.3m in 2024 [E-2].', 'Gross income was £0.9m in 2023. Net income was £1.3m in 2024.'),
+    ('7-r1-fresh-5', 'Staff rose to 64 in 2024 [E-2].', 'Agency staff: 41 (2023). Staff: 64 (2024).'),
+    ('7-r1-fresh-6', 'Recycling rose to 55% [E-2].', 'Recycling was 42% in 2023 and may reach 55% in 2026.'),
+    ('7-r1-fresh-7', 'Members rose to 900 [E-2].', 'Members were 600 in 2023; our strategy is to grow to 900 in 2028.'),
+    ('7-r1-fresh-8', 'Turnover rose to £3.4m [E-2].', 'Turnover was £2.41m in 2023 and is due to hit £3.4m in 2027.'),
+    ('7-r1-fresh-9', 'Sites rose to 22 [E-2].', 'Sites: 15 in 2023, 22 in 2029.'),
+    ('7-r1-fresh-10', 'Jobs created rose to 140 [E-2].', 'Jobs created: 90 (2024), 140 (2030).'),
+    ('7-r1-fresh-11', 'Turnover rose to £4m [E-2].', 'Turnover rose from £2.41m in 2023 to £4m in 2028.'),
+    ('7-r1-fresh-12', 'Recycling rose to 60% [E-2].', 'Recycling rises from 45% in 2023 to 60% by 2027.'),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("rid,claim,quote", C_INV, ids=[r[0] for r in C_INV])
+def test_slice_c_reviewer_rows_block(rid, claim, quote, f):
+    assert blocks(claim, form(quote, f)), (rid, f)
+
+
+C_BLOCKS = [   # twins and grammar rejects of P7 (all block raw and flat; each is one change away from an export above)
+    ("wrong-direction", "Turnover fell to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("claim-year-is-x-year", "Turnover rose to £2.97m in 2023 [E-2].", "Turnover was £2.97m in 2023 and £2.41m in 2024."),
+    ("undated-y", CU, "Turnover was £2.41m in 2023 and £2.97m."),
+    ("undated-x", CU, "Turnover was £2.41m and £2.97m in 2024."),
+    ("undated-y-colon", CU, "Turnover: £2.41m in 2023, £2.97m."),
+    ("is-copula", PX, "Turnover is £2.41m in 2023 and £2.97m in 2024."),
+    ("are-copula", "Complaints fell to 12 in 2024 [E-2].", "Complaints are 24 in 2023 and 12 in 2024."),
+    ("is-to-be-label", "Turnover is to be reduced to £2.97m in 2024 [E-2].", "Turnover is to be £2.41m in 2023 and £2.97m in 2024."),
+    ("will-be", PX, "Turnover will be £2.41m in 2023 and £2.97m in 2024."),
+    ("expected-forecast-word", PX, "Turnover was £2.41m in 2023 and is forecast at £2.97m in 2024."),
+    ("forecast-after-y", PX, "Turnover was £2.41m in 2023 and £2.97m in 2024 forecast."),
+    ("target-after-y", PX, "Turnover was £2.41m in 2023 and £2.97m in 2024 as a target."),
+    ("extra-clause-after-second-year", PX, "Turnover was £2.41m in 2023 and £2.97m in 2024, on plan."),
+    ("extra-clause-with-figure", PX, "Turnover was £2.41m in 2023 and £2.97m in 2024, and £3.5m in 2025."),
+    ("third-pair", PX, "Turnover was £2.41m in 2023, £2.5m in 2022 and £2.97m in 2024."),
+    ("future-y-year", "Turnover rose to £2.97m in 2027 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2027."),
+    ("current-year-y", "Turnover rose to £2.97m in 2026 [E-2].", "Turnover was £2.41m in 2025 and £2.97m in 2026."),
+    ("equal-years", PX, "Turnover was £2.41m in 2024 and £2.97m in 2024."),
+    ("mixed-units-gbp-pct", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover was 41% in 2023 and £2.97m in 2024."),
+    ("mixed-units-n-pct", "Staff rose to 82 in 2024 [E-2].", "Staff were 12% in 2023 and 82 in 2024."),
+    ("two-metrics-in-one-sentence", "Missed bins fell to 1.2% in 2024 [E-2].", "Missed bins were 1.2% in 2024 and complaints were 4.1% in 2023."),
+    ("two-metrics-and-label", PX, "Turnover and costs were £2.41m in 2023 and £2.97m in 2024."),
+    ("label-absorbs-verb-grew", "Turnover rose to £2.97m in 2024 [E-2].", "Turnover grew was £2.41m in 2023 and £2.97m in 2024."),
+    ("label-absorbs-verb-exceeded", PX, "Turnover exceeded was £2.41m in 2023 and £2.97m in 2024."),
+    ("label-with-and", "Turnover and costs rose to £2.97m in 2024 [E-2].", "Turnover and costs were £2.41m in 2023 and £2.97m in 2024."),
+    ("label-too-long", "A B C D E F rose to 82 in 2024 [E-2].", "A B C D E F were 70 in 2023 and 82 in 2024."),
+    ("claim-label-broader", "Grant turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("claim-label-narrower", "Turnover rose to £2.97m in 2024 [E-2].", "Grant turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("colon-extra-word", PX, "Turnover: £2.41m in 2023, £2.97m in 2024 forecast."),
+    ("c3-forecast-word", "Recycling rates rose to 64% in 2024 [E-2].", "Recycling rates: 2023 58%, 2024 64% forecast."),
+    ("c3-future-year", "Recycling rates rose to 64% [E-2].", "Recycling rates: 2023 58%, 2028 64%."),
+    ("c5-single-then-claim", PX, "Turnover: £2.97m (2024)."),
+    ("c4-single-then-claim", PX, "Turnover was £2.97m in 2024."),
+    ("c4-in-year-single", PX, "In 2024 turnover was £2.97m."),
+    ("c6-unlisted-verb", "Staff rose to 82 in 2024 [E-2].", "We expect 70 staff in 2023 and 82 in 2024."),
+    ("c6-plan-verb", "Staff rose to 82 in 2024 [E-2].", "We plan 70 staff in 2023 and 82 in 2024."),
+    ("c6-undated-y", "Staff rose to 82 [E-2].", "We employed 70 staff in 2023 and 82."),
+    ("c6-extra-tail", "Staff rose to 82 in 2024 [E-2].", "We employed 70 staff in 2023 and 82 in 2024 and 90 in 2025."),
+    ("c6-mixed-units", "Staff rose to 82 in 2024 [E-2].", "We employed 70 staff in 2023 and 82% in 2024."),
+    ("c6-label-absorbs-and", "Staff rose to 82 in 2024 [E-2].", "We employed 70 staff and drivers in 2023 and 82 in 2024."),
+    ("twin-is-forecast-passage-2", "Turnover rose to £2.97m in 2024 [E-2] [E-3].", None),
+    ("stood-without-at", PX, "Turnover stood £2.41m in 2023 and £2.97m in 2024."),
+    ("totalled-at", PX, "Turnover totalled at £2.41m in 2023 and £2.97m in 2024."),
+    ("was-at", PX, "Turnover was at £2.41m in 2023 and £2.97m in 2024."),
+    ("c1-both-and-comma", PX, "Turnover was £2.41m in 2023, and £2.97m in 2024."),
+    ("c1-status-veto", PX, "Turnover was £2.41m in 2023 and £2.97m in 2024. Turnover was stable."),
+    ("c1-forecast-sentence-after", PX, "Turnover was £2.41m in 2023 and £2.97m in 2024. Next year we forecast £3.5m."),
+    ("c1-lowercase-first-claim-year-fy", "Turnover rose to £2.97m in FY2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
+    ("c1-percent-sign-gbp", "Missed collections fell to 0.4% in 2024 [E-2].", "Missed collections were £0.9% in 2023 and £0.4% in 2024."),
+    ("c1-year-as-figure", PX, "Turnover was £2.41m in 2023 and 2024."),
+    ("c1-slash-year", PX, "Turnover was £2.41m in 2023/24 and £2.97m in 2024."),
+    ("c1-asterisk", PX, "Turnover was £2.41m in 2023 and £2.97m* in 2024."),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,quote", [c for c in C_BLOCKS if c[2]], ids=[c[0] for c in C_BLOCKS if c[2]])
+def test_slice_c_blocks(name, claim, quote, f):
+    assert blocks(claim, form(quote, f)), (name, f)
+
+
+# These four export on main already through the older T-304 regex paths (so the full route cannot show them blocked); P7 itself must not back them.
+C_P7_DOES_NOT_BACK = [
+    ("separate-sentences-m04", "Missed bins fell to 1.2% in 2024 [E-2].", "Missed bins were 1.8% in 2023. Missed bins were 1.2% in 2024."),
+    ("colon-semi-split", PX, "Turnover: £2.41m in 2023; £2.97m in 2024."),
+    ("c3-year-after", PX, "Turnover: £2.41m 2023, £2.97m 2024."),
+    ("c1-semicolon", PX, "Turnover was £2.41m in 2023; £2.97m in 2024."),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,quote", C_P7_DOES_NOT_BACK, ids=[c[0] for c in C_P7_DOES_NOT_BACK])
+def test_slice_c_p7_does_not_back(name, claim, quote, f):
+    q = form(quote, f)
+    assert not direct(claim, {2: q}, q), (name, f)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_slice_c_forecast_note_in_second_cited_passage_blocks(f):
+    good = "Turnover was £2.41m in 2023 and £2.97m in 2024."
+    note = "All figures in the table below are forecasts."
+    assert not run("Turnover rose to £2.97m in 2024 [E-2] [E-3].", {2: form(good, f), 3: form("Staff were 70 in 2023 and 82 in 2024.", f)}, form(good, f))
+    assert run("Turnover rose to £2.97m in 2024 [E-2] [E-3].", {2: form(good, f), 3: form(note, f)}, form(good, f))
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_slice_c_second_value_for_a_period_in_another_passage_blocks(f):
+    a = "Turnover was £2.41m in 2023 and £2.97m in 2024."
+    b = "Turnover was £2.50m in 2023 and £2.97m in 2024."
+    assert run("Turnover rose to £2.97m in 2024 [E-2] [E-3].", {2: form(a, f), 3: form(b, f)}, form(a, f))
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_slice_c_pair_across_two_sentences_never_pairs(f):
+    for q in ("Turnover was £2.41m in 2023. Turnover was £2.97m in 2024.", "In 2023 turnover was £2.41m. In 2024 turnover was £2.97m.",
+              "Turnover: £2.41m (2023). Turnover: £2.97m (2024)."):
+        q = form(q, f)
+        assert tp.parse_passage(q, 0, NOW) is not None   # every sentence parses ...
+        assert not direct(PX, {2: q}, q)                # ... but two sentences never pair (the group is the sentence)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_slice_c_status_sentence_on_same_label_vetoes(f):
+    q = "Turnover was £2.41m in 2023 and £2.97m in 2024. Turnover was stable."
+    assert blocks(PX, form(q, f))
+    q = "Turnover was £2.41m in 2023 and £2.97m in 2024. Staff were stable."
+    assert not blocks(PX, form(q, f))
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_slice_c_now_year_pins(f):
+    q = form("Turnover was £2.41m in 2025 and £2.97m in 2026.", f)
+    c = "Turnover rose to £2.97m in 2026 [E-2]."
+    assert blocks(c, q, now=2026)
+    assert blocks(c, q, now=2027) is False
+    q = form("Turnover was £2.41m in 2023 and £2.97m in 2024.", f)
+    assert blocks(PX, q, now=2024)
+    assert not blocks(PX, q, now=2025)
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("Turnover was £2.41m in 2023 and £2.97m in 2024.", True),
+    ("Turnover was £2.41m in 2023, £2.97m in 2024.", True),
+    ("Turnover stood at £2.41m in 2023 and £2.97m in 2024.", True),
+    ("Turnover totalled £2.41m in 2023 and £2.97m in 2024.", True),
+    ("Turnover: £2.41m in 2023, £2.97m in 2024.", True),
+    ("Turnover: 2023 £2.41m, 2024 £2.97m.", True),
+    ("Turnover was £2.97m in 2024.", True),
+    ("In 2024 turnover was £2.97m.", True),
+    ("In 2024 turnover stood at £2.97m.", True),
+    ("Turnover: £2.97m (2024).", True),
+    ("We employed 70 staff in 2023 and 82 in 2024.", True),
+    ("We operated 5 depots in 2023 and 6 in 2024.", True),
+    ("Turnover is £2.41m in 2023 and £2.97m in 2024.", False),
+    ("Turnover are £2.41m in 2023 and £2.97m in 2024.", False),
+    ("Turnover was £2.41m in 2023 and £2.97m.", False),
+    ("Turnover was £2.41m and £2.97m in 2024.", False),
+    ("Turnover was £2.41m in 2023 and £2.97m in 2024 forecast.", False),
+    ("Turnover was £2.41m in 2023 and 82 in 2024.", False),
+    ("Turnover was £2.41m in 2023 and £2.97m in 2023.", False),
+    ("Turnover was £2.41m in 2023 and £2.97m in 2024, and more.", False),
+    ("Was £2.41m in 2023 and £2.97m in 2024.", False),
+    ("Turnover £2.41m in 2023 and £2.97m in 2024.", False),
+    ("Turnover: £2.41m in 2023 and £2.97m in 2024.", False),
+    ("Turnover: £2.41m in 2023, £2.97m in 2024, £3.1m in 2025.", False),
+    ("Turnover: 2023 £2.41m and 2024 £2.97m.", False),
+    ("In 2024, turnover was £2.97m.", False),
+    ("In 2024 turnover is £2.97m.", False),
+    ("We expect 70 staff in 2023 and 82 in 2024.", False),
+    ("We employed 70 staff in 2023 and 82 in 2024 too.", False),
+    ("We employed staff in 2023 and 82 in 2024.", False),
+    ("Staff and drivers were 70 in 2023 and 82 in 2024.", False),
+    ("", False),
+])
+def test_p7_grammar_table(text, ok):
+    got = tp.parse_passage(text, 0, NOW)
+    assert (got is not None and len(got) > 0) == ok, text
+
+
+def test_p7_facts_are_dated_actual_prose_clauses_in_one_group():
+    fs = tp.parse_passage("Complaints: 24 in 2023, 12 in 2024.", 0, NOW)
+    assert [(f.metric, int(f.value), f.unit, f.period, f.dated, f.qualifier, f.shape) for f in fs] == [
+        (("complaint",), 24, "n", 2023, True, "actual", "prose_clause"), (("complaint",), 12, "n", 2024, True, "actual", "prose_clause")]
+    assert len({f.group for f in fs}) == 1
+    one = tp.parse_passage("Turnover was £2.97m in 2024.", 0, NOW)
+    assert len(one) == 1 and one[0].shape == "prose_clause"
+    assert tp.parse_passage("Turnover was £2.41m in 2023 and £2.97m in 2026.", 0, NOW)[1].qualifier == "unknown"
+
+
+def test_p7_is_off_when_slice_c_is_off(monkeypatch):
+    monkeypatch.setattr(tp, "_T346_SLICES", frozenset({"A", "B"}))
+    assert tp.parse_passage("Turnover was £2.41m in 2023 and £2.97m in 2024.", 0, NOW) is None
+
+
+def adversarial_c(n):
+    base = "Turnover was £2.41m in 2023 and £2.97m in 2024."
+    return {
+        "and-chain": "Turnover was £2.41m in 2023 and " * (n // 33),
+        "in-chain": "Turnover was 5 " + "in 2023 " * (n // 8),
+        "we-spaces": "We employed 70 staff" + " " * n,
+        "label-run": "Turnover " * (n // 9) + "was £2.41m in 2023 and £2.97m in 2024.",
+        "colon-chain": "Turnover: " + "£2.41m in 2023, " * (n // 16),
+        "year-chain": "Turnover: " + "2023 £2.41m, " * (n // 13),
+        "stood-at": "Turnover " + "stood at " * (n // 9),
+        "dots": base + "." * n,
+        "sentences": (base + " ") * (n // 50),
+    }
+
+
+@pytest.mark.parametrize("name", list(adversarial_c(10)))
+@pytest.mark.parametrize("n", [1600, 5000])
+@pytest.mark.parametrize("f", FORMS)
+def test_slice_c_adversarial_inputs_are_fast(name, n, f):
+    q = form(adversarial_c(n)[name][:n], f)
+    t0 = time.perf_counter()
+    blocks(PX, q)
+    assert time.perf_counter() - t0 < 0.5, (name, n, f)
+
+
+@pytest.mark.parametrize("name", list(adversarial_c(10)))
+def test_slice_c_adversarial_inputs_scale_linearly(name):
+    def t(n):
+        q = adversarial_c(n)[name][:n]
+        best = 9.0
+        for _ in range(3):
+            t0 = time.perf_counter()
+            tp.parse_passage(q, 0, NOW)
+            best = min(best, time.perf_counter() - t0)
+        return best
+    assert t(1600) < 0.2
+    t1, t5 = t(1600), t(1600 * 3)
+    assert t5 < max(0.02, t1 * 12), (name, t1, t5)
+
+
+# ======================================================================================================================================================
+# Slice C round 2: an intervening-year fact anywhere in the pool vetoes (M3)
+# ======================================================================================================================================================
+G = "Turnover was £2.41m in 2022 and £2.97m in 2024."
+T_GAP = "| Metric | 2022 | 2024 | | Turnover | £2.41m | £2.97m |"
+T_GAP2 = "| Metric | 2021 | 2023 | | Turnover | £3.10m | £3.50m |"
+GAP_BLOCKS = [   # (name, claim, {id: passage}); passage 2 holds Y's pair
+    ("v20-c1-second-sentence", PX, {2: G + " Turnover was £3.50m in 2023."}),
+    ("v21-c4-in-year", PX, {2: G + " In 2023 turnover was £3.50m."}),
+    ("v21b-c5", PX, {2: G + " Turnover: £3.50m (2023)."}),
+    ("v22-second-passage", "Turnover rose to £2.97m in 2024 [E-2] [E-3].", {2: G, 3: "Turnover: £3.50m (2023)."}),
+    ("c1-two-pairs", PX, {2: G + " Turnover was £3.10m in 2021 and £3.50m in 2023."}),
+    ("c2-no-claim-year", CU, {2: G + " In 2023 turnover was £3.50m."}),
+    ("c3-c6", "Staff rose to 82 in 2024 [E-2].", {2: "We employed 70 staff in 2022 and 82 in 2024. Staff were 95 in 2023."}),
+    ("c4-c3", PX, {2: "Turnover: 2022 £2.41m, 2024 £2.97m. Turnover: £3.50m (2023)."}),
+    ("middle-lower-too", PX, {2: G + " Turnover was £2.00m in 2023."}),
+    ("middle-unknown-fact", PX, {2: "Turnover was £2.41m in 2022 and £2.97m in 2024. Turnover: 2023 £3.50m, 2027 £4.00m."}),
+    ("slice-a-two-tables", PX, {2: T_GAP + "\n\n" + T_GAP2}),
+    ("slice-a-two-tables-two-passages", "Turnover rose to £2.97m in 2024 [E-2] [E-3].", {2: T_GAP, 3: T_GAP2}),
+    ("slice-b-two-comparatives", PX, {2: "Turnover was £2.97m in 2024 (2022: £2.41m). Turnover was £3.50m in 2023 (2021: £3.10m)."}),
+    ("slice-b-and-c", PX, {2: "Turnover was £2.97m in 2024 (2022: £2.41m). Turnover was £3.50m in 2023."}),
+    ("table-and-prose", PX, {2: T_GAP + "\nTurnover was £3.50m in 2023."}),
+    ("table-and-prose-c", PX, {2: "Turnover was £3.50m in 2023.\n" + T_GAP}),
+    ("down-claim", "Turnover fell to £2.41m in 2024 [E-2].", {2: "Turnover was £2.97m in 2022 and £2.41m in 2024. Turnover was £2.00m in 2023."}),
+]
+
+
+@pytest.mark.parametrize("f", FORMS)
+@pytest.mark.parametrize("name,claim,ps", GAP_BLOCKS, ids=[g[0] for g in GAP_BLOCKS])
+def test_intervening_year_fact_anywhere_in_the_pool_blocks(name, claim, ps, f):
+    ps = {k: form(v, f) for k, v in ps.items()}
+    quote = ps[2]
+    assert not direct(claim, ps, quote), (name, f)
+    # direct: only the trendparse recovery path is asserted (older regex paths on main may export some of these)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_gap_pair_alone_and_with_later_lower_year_still_export(f):
+    assert not blocks(PX, form(G, f))
+    # older regex paths decide the full route; the parse itself must back these
+    q = form(G + " Turnover was £2.00m in 2025.", f)
+    assert direct(PX, {2: q}, q)
+    q = form(G + " Turnover was £2.50m in 2021.", f)
+    assert direct(PX, {2: q}, q)
+
+
+@pytest.mark.parametrize("f", FORMS)
+def test_intervening_year_full_route_twin_blocks(f):
+    q = form(G + " Turnover was £3.50m in 2023.", f)
+    assert blocks(PX, q)

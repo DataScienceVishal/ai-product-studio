@@ -100,3 +100,63 @@ Slice B section: 22 export cases (p10, r2-18, `was ... in 2024 (2023: X)`, the t
 
 ### Full suite (slice B)
 `python -m pytest -n 8 -rA -q` in `app/backend` (Postgres 16 local, venv with requirements.txt and requirements-dev.txt in the scratchpad) on code head `50a8d099` (only this note changed after): counted from the `-rA` listing, **11507 passed, 28 skipped (the `LOST_R4` and other recorded skips), 50 xfailed (existing recorded), 0 failed, 0 error**. The pytest final summary line was swallowed by `-q`, so the totals are counts of the PASSED/SKIPPED/XFAIL lines. Not run by the builder: the sealed `eval/probes/T-346/`.
+
+## Slice C build (branch `p/sme-council-tender-drafting/T-346C`, from origin/main with slices A and B merged)
+I did not open `eval/probes/T-346/`. `_T346_SLICES = frozenset({"A", "B", "C"})`.
+
+### What changed (`app/backend/app/tender/trendparse.py`; still pure, linear, `re.ASCII`, no deny words)
+- `_prose_pair` (P7) is tried after P6 and P9 on every sentence block. The whole sentence must be one shape, token for token, or it returns None (and by P2 the passage gives None):
+  C1 `LABEL COP FIG in YEAR (and|,) FIG in YEAR`, C2 `LABEL : FIG in YEAR , FIG in YEAR`, C3 `LABEL : YEAR FIG , YEAR FIG`, C4 `LABEL COP FIG in YEAR` and `In YEAR LABEL COP FIG` (one fact),
+  C5 `LABEL : FIG ( YEAR )` (one fact), C6 `We (employed|had|operated|collected|recorded|completed) FIG LABEL in YEAR and FIG in YEAR`. COP = was|were|stood at|totalled (not is/are).
+  A small matcher `_shape` compares the token list to a pattern of the same length (no gaps, no leftovers).
+- Label run: `_P7_DELIM = _P6_DELIM | {and, at, stood, totalled}` (the `_P6_DELIM` lesson applied: a label stops at is/are/be/to/will/has/have/had/was/were/in and at the copula and list words, so "X is to be",
+  "will be", "stood at" cannot be absorbed into a label; a label with "and" does not parse, which fails closed). 1 to 5 words.
+- Pairs: both figures dated (YEAR token each), one unit per sentence, two different years. The two facts of a pair share the group (passage, sentence); single facts (C4/C5) make one fact, and since
+  groups are per sentence they can never pair with a fact of another sentence (M3 X rule), only veto by counting a period (M3 uniqueness). Facts: `shape="prose_clause"`, calendar P5 rule.
+- Matcher unchanged. Year order is not forced in the grammar (descending prose is honest: "£2.97m in 2024 and £2.41m in 2023"); M3/M4 bind by period and the claim year, so a swapped-years source ("2.97m in 2023 and 2.41m in 2024")
+  cannot back "rose to £2.97m in 2024" (checked, p03).
+
+### Design deviations (all stricter or neutral)
+- None that widen. Two notes: (1) C4/C5 can never produce a pair by themselves (design: "a pair can only come from two facts with the same group"); they exist so a passage holding such a sentence still parses (no None) and so its figures count against M3 uniqueness.
+  (2) `In YEAR , LABEL ...` with a comma after the year is NOT accepted (design has no comma); only `In YEAR LABEL COP FIG`.
+
+### LOST_R4 rows moved to expected exports (tests/test_tender_claimcheck_t304.py), now `MOVED_C_FROM_LOST_R4` in the t346 file (raw and flat); reviewer: confirm row by row
+1. `Turnover rose to £2.97m in 2024` / `Turnover was £2.41m in 2023 and £2.97m in 2024.` (p01)
+2. same claim / `Turnover was £2.97m in 2024 and £2.41m in 2023.` (descending years, honest)
+3. same claim / `Turnover: £2.41m in 2023, £2.97m in 2024.` (C2)
+4. `Missed collections fell to 0.4% in 2024` / `Missed collections were 0.9% in 2023 and 0.4% in 2024.`
+5. `Complaints halved to 12 in 2024` / `Complaints: 24 in 2023, 12 in 2024.`
+Still in LOST_R4 (still block): "Recycling rates went up to 64%" (bare "went up" is not a recoverable trend clause; the same source with "rose to" exports, C3 test), `Turnover was £2.97m (2024) and £2.41m (2023).`, the undated prose pair, and the flattened multi-row table.
+
+### Attack scripts, branch vs main (main = origin/main with A and B; every row raw and flattened `" ".join(q.split())` on passages and quote, `now_year` 2026; driver in the session scratchpad)
+| Script | Rows | block->export raw / flat | export->block |
+|---|---|---|---|
+| T-304-r1-attack | 145 | 2 / 2, both HON: p01, r2-17 (0 INV, 0 EDGE) | 0 |
+| T-293e-attack | 187 | 0 / 0 | 0 |
+| T-347-variants | 35 | 1 / 1, HON: `Turnover was £2.41m in 2023 and £2.97m in 2024.` (0 INV) | 0 |
+| T-347-r1-fresh | 22 | 0 / 0 | 0 |
+| T-303-attack | 68 | 0 / 0 | 0 |
+HON recovered: p01, r2-17, and the T-347-variants p01-twin. Still blocked honest rows: p08 (colon-semicolon form, not a P7 shape), r2-19, r3h-01/05/06/07/08 and the other T-347 variants (`rose from X to Y`, `(2023)` bracket forms, "from ... in 2023").
+Pre-existing, not from P7 (identical on main, found while writing twin tests): the older T-304 paths already export `Turnover was £2.41m in 2023. Turnover was £2.97m in 2024.` (two sentences), `Turnover was £2.41m in 2023; £2.97m in 2024.`
+and `Turnover: £2.41m 2023, £2.97m 2024.`; P7 does not back them (tests `test_slice_c_p7_does_not_back`). Flag for the reviewer / a separate task, like the T346-030/-033/-068 note in the slice B review.
+
+### Tests (tests/test_tender_claimcheck_t346.py, "Slice C" section)
+- 18 export cases (p01, C1 with were/comma/stood at/totalled/descending years/no claim year/prefix year/plural fold, C2, C3 recycling, C6 r2-17/collected/completed, other-label sentences before, caption above), raw and flat; the 5 moved rows.
+- 63 reviewer/invented rows (DESIGN section 9 slice C list generated from reviews/T-304-r1-attack.py: p02-p05, p07, p09, m01-m06, f01-f06, r2-01..09, r3-01..03/06..08/14, r3x-01..13/23..26, plus the INV rows of T-347-variants and T-347-r1-fresh), raw and flat.
+- 50 twin / grammar blocks of my own (forecast/target wording, undated X or Y, is/are copula, "is to be" label, will be, extra clause after the second year, third pair, future and current year Y, equal years, mixed units (3 forms),
+  two metrics in one sentence, label absorbing verbs, label with "and", 6-word label, broader/narrower claim label, unlisted We-verbs, stood without at, semicolon splits, status veto, FY claim year against calendar prose, `*`, slash year), raw and flat.
+- pool tests (forecast note in a second passage, second value for a period, two sentences never pair, status veto), `now_year` pins, a P7 grammar table (31 sentences), a facts test, slice-off test, 9 adversarial shapes at 1,600 and 5,000 chars raw and flat under 0.5 s plus linear scaling.
+- `test_slice_switch_is_slices_a_b_and_c`; the two slice-B "OFF" rows (p01, colon pair) were removed from the OFF list because they now export.
+
+### Full suite (slice C)
+`python -m pytest -n 8 -rA -q` in `app/backend` (Postgres 16 local, venv from requirements.txt + requirements-dev.txt + pytest-xdist + psycopg) on code head `aef200ef` (only this note changed after), counted from the `-rA` listing:
+**12199 passed, 8 skipped, 30 xfailed, 0 failed, 0 test errors** (the `ERROR` lines in the output are captured log records from `app.ai`, not test errors; `grep '^ERROR tests'` is 0).
+The 30 xfail lines are the same 30 as on origin/main (checked on the 10 files that use xfail; the "50" in the slice A/B notes was a miscount). Skips 8 (was 28): 20 fewer `LOST_R4` skips, now exports. The t346 file has 1074 passing items.
+Not run by the builder: the sealed `eval/probes/T-346/`.
+
+## Slice C round 2 (reviewer CHANGES C1: intervening year)
+- Fix: `backs()` M3 now returns False when `any(x.period < f.period < y.period for f in mine)`, `mine` = every fact of the metric in the pool (any group, passage, qualifier). Closes the same hole for tables (slice A) and comparatives (slice B). S1 comment added in `_prose_pair`.
+- Tests: `GAP_BLOCKS` (17 twins, raw and flat, asserted on `trendparse.backs`): the reviewer's v20, v21, v22, c1 to c4, plus C5, a lower middle year, an unknown-qualifier middle year, two single-row tables (one passage, two passages), two comparatives, comparative plus C4, table plus prose in both orders, and a down claim. The full-route twin blocks; the gap pair alone and with a later or earlier-than-X year still back.
+  Some of these also export on main through the older T-304 paths, so the direct (trendparse) assertion is the one that matters.
+- Attack scripts vs origin/main, raw and flat: unchanged from round 1 (0 INV/EDGE block->export, 0 export->block, 0 errors; HON recovered p01, r2-17, the T-347-variants p01 twin). No HON lost.
+- Full suite on code head `3496d535`: 12237 passed, 8 skipped, 30 xfailed, 0 failed, 0 test errors.

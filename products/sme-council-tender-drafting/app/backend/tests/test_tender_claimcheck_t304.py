@@ -13,11 +13,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from app.tender import claimcheck as cc  # noqa: E402
 
 LOST_R4 = {  # honest recoveries given up by the r4 scope cut (they block again, as on c4a88acc)
-    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.41m in 2023 and £2.97m in 2024."),
-    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m in 2024 and £2.41m in 2023."),
-    ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover: £2.41m in 2023, £2.97m in 2024."),
-    ("Missed collections fell to 0.4% in 2024 [E-2].", "Missed collections were 0.9% in 2023 and 0.4% in 2024."),
-    ("Complaints halved to 12 in 2024 [E-2].", "Complaints: 24 in 2023, 12 in 2024."),
     ("Recycling rates went up to 64% in 2024 [E-2].", "Recycling rates: 2023 58%, 2024 64%."),
     ("Turnover rose to £2.97m in 2024 [E-2].", "Turnover was £2.97m (2024) and £2.41m (2023)."),
     ("Turnover rose to £2.97m [E-2].", "Turnover was £2.41m in 2023 and £2.97m."),
@@ -351,6 +346,7 @@ def test_r4_reviewer_invented_variants_block(label, claim, quote):
     assert blocks(claim, quote)
 
 # r5: C2/C3 recoveries removed entirely; every honest row that only they recovered now blocks (as on c4a88acc). Moved here from the honest tests.
+# T-346C: five prose-pair rows left LOST_R4 (P7 C1/C2; expected exports in test_tender_claimcheck_t346.py, MOVED_C_FROM_LOST_R4).
 # T-346B: the four (2023: X) comparative rows left LOST_R4 (now expected exports in test_tender_claimcheck_t346.py).
 LOST_R4 |= {
     ("Turnover rose to £2.97m in 2024 [E-2].", YT_FLAT),
