@@ -1011,6 +1011,54 @@ def _direction_conflict(span: str, quote: str, scope: str) -> bool:
     return False
 
 
+# T-301b: two block-only tests for a claim span that carries its own financial year or date.
+_DATE_CUE_WORDS = frozenset("valid validity expire expires expired expiry expiring until till to on by due renewal renew renews renewed current "
+                            "currently runs run running ends end ending held holds hold date dated".split())
+
+
+def _fy_unscoped(span: str, quote: str, scope: str) -> bool:
+    """T-301b (slice 2 a, b): a financial year the claim span names must be stated in the quote or in the table row / sentence of the quote, never
+    only in another sentence of the same cited passage (a plan's "2025/26" lent to a figure of "last year"). Block-only."""
+    mine = _fys(strip_marks(span))
+    return bool(mine) and not (mine <= (_fys(quote) | _fys(scope)))
+
+
+def _t301b_words(text: str) -> set[str]:
+    return {_stem(w) for w in re.findall(r"[^\W\d_]{3,}", text.casefold()) if w not in _DATE_CUE_WORDS and w not in _STOP and _stem(w) not in _STOP_STEMS}
+
+
+def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
+    """T-301b (slice 2 e): the date sits in the quote or its scope, but in the clause of ANOTHER item ("Our insurance is valid to 3 September
+    2027" against "ISO 9001 certificate valid to 3 September 2027"). The clause holding that date (stepping back over clauses that hold only
+    validity words) must share a content word with the claim's own text `subject`. A subject with no content word asserts no item: not blocked.
+    Block-only."""
+    want = _t301b_words(_DATE.sub(" ", subject))
+    if not want:
+        return False
+    key = lambda m: (m.group(1).lstrip("0"), m.group(2)[:3].casefold())  # noqa: E731
+    dm = _DATE.search(_numeric_dates(_fy_end_canon(strip_marks(date_text))))
+    if not dm:
+        return False
+    k = key(dm)
+    hay = _numeric_dates(_fy_end_canon(strip_marks(hay)))
+    found = False
+    for seg in re.split(r"[.;\n]|\|\s*\|", hay):
+        if not any(key(m) == k for m in _DATE.finditer(seg)):
+            continue
+        found = True
+        clauses = re.split(r"(?i),|\b(?:and|but|while|whereas|which)\b", seg)
+        for i, cl in enumerate(clauses):
+            if not any(key(m) == k for m in _DATE.finditer(cl)):
+                continue
+            have, j = _t301b_words(_DATE.sub(" ", cl)), i
+            while not have and j > 0:
+                j -= 1
+                have = _t301b_words(clauses[j])
+            if have & want:
+                return False
+    return found
+
+
 def _figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None, kept: list[str] | None = None) -> bool:
     """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
     conflicts: 94.6 against a claimed 93.1), in the same table row or sentence as the quote (T-235; before: anywhere in the cited
@@ -1035,6 +1083,10 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
+    if _fy_unscoped(span, quote, scope_of()):
+        return False   # T-301b a, b
+    if any(_date_subject_unbacked(span, m.group(0), quote + " \n " + scope_of()) for m in _DATE.finditer(_numeric_dates(_fy_end_canon(strip_marks(span))))):
+        return False   # T-301b e
     if _trend_unbacked(span, quote, scope_of, pool, kept if kept is not None and len(kept) == len(pool) else None):
         return False   # T-304: a trend word on a figure needs two figures of two periods (or the quote's own wording)
     _tpool = kept if kept is not None and len(kept) == len(pool) else pool
@@ -3718,7 +3770,7 @@ def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = ""
 
 
 def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str],
-                   spans: list[str] | None = None) -> list[tuple[int, int]]:
+                   spans: list[str] | None = None, other_item: list | None = None) -> list[tuple[int, int]]:
     """Ranges of draft[a:b] (with their year-label words) that the cited passages back: an FY token that the claim's own quote scope states
     for that FY, and a textual date that `_dates_ok` finds in the quote scope after a validity cue (valid, expires, until, ...)."""
     if not quotes or not pool:
@@ -3759,6 +3811,10 @@ def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], qu
         if any(w not in _DATE_FILL for w in re.findall(r"[^\W\d_]+", gap.casefold())) or len(re.findall(r"[,;.:!?]", gap)) > 1:
             continue
         if not _dates_ok(m.group(0), quote, lambda: scope, pool, " ".join(pool)):
+            continue
+        if _date_subject_unbacked(draft[min(s_ for s_, e in covered if e == max(prev)):max(prev)], m.group(0), quote + " \n " + scope):
+            if other_item is not None:
+                other_item.append(m.group(0))   # T-301b e: the date is in the quote scope, but on another item: the caller blocks the sentence
             continue
         out.append((a + p0, a + m.end()))
     return out
@@ -4703,8 +4759,12 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue  # cited, and the model made a claim about it that is already blocking
         if inside and any(c.verdict == "supported" for c in inside):
             _pool = [passages[n] for n in ids if n in passages and n not in outside_ids]
+            _other_item: list = []
             covered = covered + _label_covers(draft, a, b, covered, [c.evidence_quote for c in inside if c.verdict == "supported" and c.evidence_quote], _pool,
-                                         [c.span for c in inside if c.verdict == "supported" and c.evidence_quote])   # T-293c2
+                                         [c.span for c in inside if c.verdict == "supported" and c.evidence_quote], _other_item)   # T-293c2
+            if _other_item:   # T-301b e: a date that the cited passage gives to another item
+                out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None, "No claim covered the facts in this sentence.", "rule"))
+                continue
             clause = _uncovered_clause(draft, a, b, covered)
             if clause and _clause_backed(clause, ids, passages, outside_ids):
                 # T-293b: the model's claims cover one clause of a compound cited sentence ("employers' liability insurance of
