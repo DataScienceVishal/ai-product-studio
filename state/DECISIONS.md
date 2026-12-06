@@ -1222,3 +1222,5 @@ Reviewer CHANGES on p/sme-council-tender-drafting/T-361: the new unreadable-tabl
 ## 2026-12-06T03:25Z run d4f8: T-357 before T-346 slice C
 Context: priority line (ac80) says T-361, then T-346 slice C, then T-357. T-361 is held by run 14b0 (fresh claim, reviewer running). Slice C is recall (honest prose pairs); T-357's medium item is a live invented-claim export on main ("Staff more than doubled" backed by an unrelated Budget row).
 Decision: take T-357 medium items (subject-to-row binding, k>=3 tolerance, unlisted verbs) ahead of slice C. Why: leaks of invented claims break the product's core promise; recall gaps only fail closed. Reversible: slice C stays next.
+
+- 2026-12-06T04:51Z run 7522: merged T-361 (structural pipe-table reader, round 2) to main d52d21f9 as a fast-forward after reviewer re-check 1 PASS and a green full suite on the identical tree. Honest H1/H7/H15 shapes still fail closed in flat/uploaded form (rows ambiguous when flattened), accepted under the 2026-12-06T02:30Z fail-closed decision. Reviewer follow-ups F1/F2 (pre-existing on main) go to new task T-367 rather than blocking the merge. Reversible (revert the merge range).
