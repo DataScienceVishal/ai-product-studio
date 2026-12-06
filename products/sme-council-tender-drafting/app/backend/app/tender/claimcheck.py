@@ -3382,7 +3382,20 @@ def _t_metric_bound(unit: str, xft: str, metric: list[str]) -> bool:
     return True
 
 
-def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = None) -> bool:
+def _t_gap_cell(cells, units, xy: int, yy: int, metric: list[str]) -> bool:
+    """T-368: a dated figure of the claim's metric for a year strictly between X's and Y's (any unit of the quote scope) means X is not Y's predecessor
+    (the M3 rule of trendparse.backs for the old prose paths). A cell whose figure cannot be located in its unit counts (fail closed)."""
+    for c in cells:
+        if c[0] is None or c[0] <= xy or c[0] >= yy:
+            continue
+        u = units.get(c[5], "")
+        figs = _t_rowfigs(units, c)
+        if not figs or any(f not in u or _t_metric_bound(u, f, metric) for f in figs):
+            return True
+    return False
+
+
+def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = None, veto=None) -> bool:
     if qc is None:
         return False
     cells, index, units, strict = qc
@@ -3430,6 +3443,13 @@ def _t_pair_backs(d: str, k: float, yft: str, qc, metric: list[str] | None = Non
                         rx, ry = units.get(xu, ""), units.get(yu, "")
                         if _t_future(rx, [xft], metric) or _t_future(ry, [yft], metric) or not _t_metric_bound(rx, xft, metric):
                             continue
+                    # T-368: the later figure's own clause must name the claim's metric too ("Profit was £2.97m in 2024" is not turnover)
+                    if not _t_metric_bound(raw if same else units.get(yu, ""), yft, metric):
+                        continue
+                    if not same and _t_gap_cell(cells, units, xy, yy, metric):
+                        continue
+                if not same and veto is not None and veto(xy, yy):
+                    continue
                 if k:
                     r = (yv / xv) if d == "up" else (xv / yv)
                     if abs(r - k) <= 0.12 * k:
@@ -3454,6 +3474,24 @@ def _t346_prep(t: str) -> str | None:
     return r if _fold_text(r) == r else None
 
 
+def _t_gap_veto(span: str, pool: list[str] | None, d: str, k: float, yft: str, nm: int, wst: int, tcache: dict):
+    """T-368: veto(xy, yy) is True when any passage of the pool holds a trendparse fact of the claim's metric for a year strictly between xy and yy
+    (any qualifier). None when the claim label cannot be read or a passage does not parse: then the quote-scope gap check alone applies."""
+    if not pool:
+        return None
+    raw = _t346_prep(strip_marks(span))
+    cl = trendparse._parse_claim(raw, d, k, yft, nm, wst) if raw is not None else None
+    if cl is None:
+        return None
+    facts: list = []
+    for i, p in enumerate(pool):
+        if i not in tcache:
+            tcache[i] = trendparse.parse_passage(p, i, _now_year(), _t346_prep)
+        if tcache[i] is not None:
+            facts += tcache[i]
+    return lambda xy, yy: any(f.metric == cl.label and xy < f.period < yy for f in facts)
+
+
 def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None, kept: list[str] | None = None) -> bool:
     """True (block) when the claim has a trend word bound to a figure and neither two figures of the quote scope nor the quote's own wording back it.
     T-346 slice A: a year-column table that parses completely (trendparse) is a further backing; it can only turn a block into an export."""
@@ -3472,7 +3510,8 @@ def _trend_unbacked(span: str, quote: str, scope, pool: list[str] | None = None,
             continue
         if re.search(r"(?i)\bby\s*(?:around|about|over|nearly|almost|just)?\s*$", fs[max(0, nm - 40):nm]):
             return True   # a size of change ("by 12%") needs the quote to state it with a direction
-        if not _t_pair_backs(d, k, yft, qc, mw or None) and not trendparse.backs(
+        veto = _t_gap_veto(span, kept or pool, d, k, yft, nm, wst, tcache)
+        if not _t_pair_backs(d, k, yft, qc, mw or None, veto) and not trendparse.backs(
                 strip_marks(span), kept or pool, quote, d, k, yft, nm, wst, _now_year(), tcache, _t346_prep):
             return True
     return False
