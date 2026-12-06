@@ -372,13 +372,13 @@ def _opener_head(clause: str) -> set[str] | None:
 
 def _clause_pick(head: str, fallback: bool = True) -> tuple[set[str], set[str]]:
     """T-366b r2 / T-366c: the subject lives in the comma clause right before the verb. A verb set off by commas or dashes ("Staff, like the budget,
-    doubled", "Budget aside, staff, remarkably, doubled") has no clause of its own: walk back over adjuncts (clauses opening with a preposition,
+    doubled", "Budget aside, staff, remarkably, doubled") has no clause of its own: walk over adjuncts left to right (clauses opening with a preposition,
     conjunction or relative pronoun, and lone -ly adverbs) to the nearest subject clause; if none is left, the sentence-initial clause.
     Returns (head nouns, all content words of the chosen clause)."""
     clauses = _norm_head(head)
     pick = clauses[-1] if _heads(clauses[-1]) else None
     if pick is None and fallback:
-        for c in reversed(clauses[:-1]):
+        for c in clauses[:-1]:   # left to right: a mid-sentence absolute ("budget permitting") is never the subject
             if not _skippable(c) and _heads(c):
                 pick = c
                 break

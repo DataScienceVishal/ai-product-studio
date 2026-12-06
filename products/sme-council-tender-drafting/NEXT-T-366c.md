@@ -1,7 +1,7 @@
 # T-366c: what is done and what remains
 
 Done (branch p/sme-council-tender-drafting/T-366c, code in app/backend/app/tender/trendclaims.py):
-- `_clause_pick()`: an isolated verb ("Budget aside, staff, remarkably, doubled") walks back over adjunct clauses (opening with a preposition, conjunction,
+- `_clause_pick()` (round 2: walks LEFT TO RIGHT, first non-adjunct clause with heads, else clause 0; so a mid-sentence absolute like "budget permitting" / "the budget being tight" is never the subject, r08b/r08f + honest twins s16): an isolated verb ("Budget aside, staff, remarkably, doubled") skips adjunct clauses (opening with a preposition, conjunction,
   relative pronoun, like/unlike/not/except..., ending in aside/too, or a lone -ly adverb) to the nearest subject clause (j03; also j01).
 - Dashes (hyphen with spaces, en, em, --) are parentheticals exactly like commas (j04).
 - `_heads()`: only the first content segment plus the PP directly after it count, not a chain: "in line with budget" no longer names budget (j05).
@@ -22,3 +22,5 @@ Remaining / known gaps (all fail-closed or pre-existing, none newly opened):
 Verify (needs Postgres: pg_ctlcluster 16 main start; role studio/studio):
   cd app/backend && python3 -m pytest tests/test_tender_claimcheck_t366c.py tests/test_tender_claimcheck_t366b.py tests/test_tender_claimcheck_t366.py tests/test_tender_claimcheck_t357.py tests/test_tender_claimcheck_t350.py
   python3 -I reviews/T-366b-probe.py app/backend   (run on main and branch, diff the JSON)
+
+Round 2 note: `_heads` `part is not text` left as is: `text` is never the casefolded string, so the test is always true (harmless); not changed to avoid behaviour drift.
