@@ -250,6 +250,15 @@ def table_markdown(table) -> str:
     return "\n".join(([caption] if caption else []) + lines)
 
 
+def _flag_tables(pages: list[dict]) -> list[dict]:
+    """Mark a page holding a DOCX pipe table so chunk_pages keeps the table whole (never a heading, split only between rows). Text and markdown
+    uploads carry no flag and chunk exactly as before (the sealed evidence map pins that)."""
+    for page in pages:
+        if any(ln.startswith("|") for ln in page["text"].split("\n")):
+            page["tables"] = True
+    return pages
+
+
 def parse_docx(stream) -> tuple[str, list[dict]]:
     check_zip(stream)
     stream.seek(0)
@@ -300,8 +309,8 @@ def parse_docx(stream) -> tuple[str, list[dict]]:
             else:
                 out.append({"text": joined, "headings": [t for t, h in page if h],
                             "q": max(1, -(-n // CHARS_PER_PAGE))})
-        return "docx_break", out
-    return "docx_block", blocks(pages[0])
+        return "docx_break", _flag_tables(out)
+    return "docx_block", _flag_tables(blocks(pages[0]))
 
 
 def main(argv: list[str], stream=None) -> int:

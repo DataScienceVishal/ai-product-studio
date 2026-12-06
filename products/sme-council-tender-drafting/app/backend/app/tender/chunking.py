@@ -78,6 +78,7 @@ def chunk_pages(pages: list[dict]) -> list[Passage]:
     units: list[tuple[int, str, str]] = []
     for page_no, page in enumerate(pages, start=1):
         explicit = {h.strip() for h in page.get("headings", [])}
+        keep_tables = bool(page.get("tables"))  # set by the DOCX parser (T-363); text and markdown chunk as before
         for block in re.split(r"\n\s*\n", page["text"]):
             lines, para, tbl = [ln.strip() for ln in block.split("\n") if ln.strip()], [], []
 
@@ -87,7 +88,7 @@ def chunk_pages(pages: list[dict]) -> list[Passage]:
                     units.extend((page_no, "t", g) for g in _table_groups(tbl))
                     tbl = []
             for line in lines:
-                if line.startswith("|"):
+                if keep_tables and line.startswith("|"):
                     if para:
                         units.append((page_no, "p", " ".join(para))); para = []
                     tbl.append(line)
