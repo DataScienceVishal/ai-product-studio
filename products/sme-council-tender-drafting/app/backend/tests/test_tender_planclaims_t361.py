@@ -132,13 +132,36 @@ def test_reader_caption_from_text_before_first_pipe():
     assert cap == "Exhibit 2 - Water"
 
 
-def test_reader_ragged_rows_are_unreadable_not_empty():
+def test_reader_ragged_rows_line_form_vs_flat():
     short = "| A | B | C |\n|---|---|---|\n| x | 1 |\n| y | 3 | 4 |"
     long_ = "| A | B |\n|---|---|\n| x | 1 | 9 |\n| y | 3 |"
-    for txt in (short, _flat(short), long_, _flat(long_)):
+    # line form: GFM pads a short row, so it is a table; flat has no row boundaries, so it stays unreadable
+    (_h, rows, _c), = pt.read(short).tables
+    assert rows == [["x", "1", ""], ["y", "3", "4"]] and pt.read(short).unreadable == []
+    for txt in (_flat(short), long_, _flat(long_)):
         r = pt.read(txt)
         assert r.tables == [] and len(r.unreadable) == 1, txt
-    assert "1" in pt.read(short).unreadable[0]
+    assert "1" in pt.read(long_).unreadable[0]
+    # extra trailing EMPTY cells are dropped in line form
+    (_h, rows, _c), = pt.read("| A | B |\n|---|---|\n| 2019 | 36 | |\n| 2020 | 38 |").tables
+    assert rows == [["2019", "36"], ["2020", "38"]]
+
+
+def test_reader_no_final_pipe_and_escaped_pipe():
+    for txt in ("| a | b\n|---|---\n| 1 | 2\n| 3 | 4", "| a | b |\n|---|---\n| 1 | 2 |\n| 3 | 4 |"):
+        for form in (txt, _flat(txt)):
+            r = pt.read(form)
+            assert r.unreadable == [] and r.tables[0][1] == [["1", "2"], ["3", "4"]], form
+    (_h, rows, _c), = pt.read("| a | b |\n|---|---|\n| x \\| y | 2 |").tables
+    assert rows == [["x | y", "2"]]
+    (_h, rows, _c), = pt.read(_flat("| a | b |\n|---|---|\n| x \\| y | 2 |\n| z | 3 |")).tables
+    assert rows == [["x | y", "2"], ["z", "3"]]
+
+
+def test_reader_flat_header_wider_than_separator_is_unreadable():
+    for txt in ("| FY | Plan | Notes |\n|---|---|\n| 1 | 2 |", "| X | FY | Plan |\n|---|---|\n| 1 | 2 |"):
+        r = pt.read(_flat(txt))
+        assert r.tables == [] and len(r.unreadable) == 1, txt
 
 
 def test_reader_header_width_differs_from_separator():
