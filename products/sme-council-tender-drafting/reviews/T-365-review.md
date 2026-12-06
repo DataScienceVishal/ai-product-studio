@@ -85,3 +85,42 @@ On `labelpairs.unbacked` alone, plus full `apply_rules`:
 - F2. Year-block layouts (a year heading line, then labels) are not bound to their year: R-I15 leaks on main and branch. A candidate for a later task that extends the reader with "year heading -> following pairs".
 - F3. Pre-existing honest false blocks on main: R-H04 (a `Note:` line holding a figure before a run) and R-H05 ("Founded in 2009, we employ N people").
 - F4. H11 strict xfail stays (`_near_words` drops the unit word). As the builder notes, it is pre-existing.
+
+## Re-check 1 (round 2, head `a0206eee`): PASS
+
+What round 2 changed (`labelpairs.py`):
+- In flat text, the first label of a run is "bounded" only by a line break, `|` or `;`.
+- Heading words in front of the first label are stored on that pair, and their stems are dropped from the claim stems unless a label of the run uses them too.
+- A repeated first word counts as a unit only when the words after it differ in every gap that starts with it.
+
+The code reads correctly, and it is still block-only: the hook is unchanged.
+
+**Sealed T-361**, branch vs main `7cb5ce47` (CSVs in reviewer scratch, baseline files untouched):
+
+| | INV raw block | INV flat block | HON raw block | HON flat block | errors |
+|---|---|---|---|---|---|
+| main | 23/49 | 16/49 | 10/38 | 10/38 | 0 |
+| branch | 25/49 | 21/49 | 10/38 | 10/38 | 0 |
+
+- T361-073, -086 and -087 block raw and flat.
+- Other invented gains: T361-007 and T361-060 (raw and flat).
+- T361-056 flat is no longer gained; it exports as on main.
+- **Invented block->export flips: 0. Honest flips: 0** (T361-052/053/054 are back to export).
+
+**T-346:** identical to main (INV 94/94 block, HON 39/22), 0 per-id changes.
+
+**Fresh variants** (my 40 earlier, plus 6 new honest and 3 new invented with company or council headings and colon prose):
+- The 6 new honest rows mix: a comma heading with year blocks; a sentence heading naming the company over an insurance schedule; a council name before a comma; "About us:" prose; "Contact:" prose; and "<Company> Ltd: key facts".
+- All honest rows export raw and flat, except R-H04 and R-H05, which also block on main (pre-existing, F3). R-H09 and R-H22 are fixed.
+- 0 invented block->export flips. New invented blocks vs main: R-I02, I03, I04, I05, I11, I12, I13 and R2-I01. R2-I02 and R2-I03 block on both. R-I15 still leaks on both (F2).
+
+**Linear time** (`unbacked` alone):
+- 5,000 spaces: 0.001 s.
+- 64 KB pair soup: 0.012 s. 64 KB year run: 0.022 s. 64 KB colon spam: 0.018 s.
+- 64 KB heading followed by a run: 0.018 s.
+
+F1 (rescanning the evidence once per claim figure, 10.6 s on a pathological 4,000-character claim) is unchanged and stays a Low follow-up.
+
+**Tests:** `tests/test_tender_labelpairs_t365.py` gives 246 passed, 1 xfailed (strict H11). The builder reports the full suite at 12808 passed, 0 failed.
+
+**Verdict: PASS.** Follow-ups F1 to F4 above remain open and are Low.
