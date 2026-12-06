@@ -190,6 +190,34 @@ def _has(body: bytes, *needles: str) -> bool:
     return False
 
 
+def _cell_text(text: str) -> str:
+    """One cell as one line of a pipe table: newlines and tabs become spaces, a literal `|` becomes `/` (the readers split on every `|`)."""
+    return " ".join(clean(text).replace("|", "/").split())
+
+
+def table_markdown(table) -> str:
+    """A DOCX table as GFM pipe rows, one table per string (rows joined by single newlines so it stays one block):
+    `| h1 | h2 |`, a `| --- | --- |` separator after the first row when there are 2+ rows, then body rows. Empty cells stay empty so columns
+    stay aligned; a horizontally merged cell (python-docx repeats one cell object across its span) is written once; a row with no
+    text is skipped. A one-row table has no separator (it is not a header plus body)."""
+    rows: list[list[str]] = []
+    for row in table.rows:
+        cells, prev = [], None
+        for c in row.cells:
+            if prev is not None and c._tc is prev:
+                continue
+            prev = c._tc
+            cells.append(_cell_text(c.text))
+        if any(cells):
+            rows.append(cells)
+    if not rows:
+        return ""
+    lines = ["| " + " | ".join(r) + " |" for r in rows]
+    if len(rows) >= 2:
+        lines.insert(1, "| " + " | ".join(["---"] * len(rows[0])) + " |")
+    return "\n".join(lines)
+
+
 def parse_docx(stream) -> tuple[str, list[dict]]:
     check_zip(stream)
     stream.seek(0)
@@ -222,11 +250,9 @@ def parse_docx(stream) -> tuple[str, list[dict]]:
                 pages.append([])
         elif child.tag == qn("w:tbl"):
             from docx.table import Table
-            for row in Table(child, document).rows:
-                cells = [clean(c.text).strip() for c in row.cells]
-                line = " | ".join(c for c in cells if c)
-                if line:
-                    pages[-1].append((line, False))
+            md = table_markdown(Table(child, document))
+            if md:
+                pages[-1].append((md, False))
     if saw_break:
         out = []
         for page in pages:
