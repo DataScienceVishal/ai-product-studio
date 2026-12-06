@@ -50,10 +50,12 @@ def _prose_lines(text: str) -> list[str]:
     return pt.read(text).prose
 
 
-def _claim_figs(span: str) -> list[tuple[Decimal, str, int, int]]:
+def _claim_figs(span: str, keep_duration: bool = False) -> list[tuple[Decimal, str, int, int]]:
+    """Figures a claim states. keep_duration=True keeps counts followed by a duration unit ("33 days"): the wrong-FY-column check binds them to the
+    claimed year like any other figure (T-362); the other classes skip them, since "in 5 days" there is a time limit, not the claimed measure."""
     out = []
     for v, u, a, b in tc._figs(span):
-        if _SKIPFIG_UNIT.match(span[b:b + 12]) and u == "n":
+        if not keep_duration and _SKIPFIG_UNIT.match(span[b:b + 12]) and u == "n":
             continue   # "in 5 days" is a duration, not the claimed measure
         if re.match(r"\s*(?:/|-|to)\s*\d", span[b:b + 6]):
             continue
@@ -155,10 +157,10 @@ def _wrong_fy_column(span: str, ev: list[str]) -> bool:
     if not ck or len(set(tc._YEAR.findall(_FYK.sub(" ", span)))) > 0:
         return False
     if len(ck) == 1 and not _CMP.search(span):
-        pairs = [(next(iter(ck)), f) for f in _claim_figs(_FYK.sub(" ", span))]
+        pairs = [(next(iter(ck)), f) for f in _claim_figs(_FYK.sub(" ", span), keep_duration=True)]
     else:   # several years or a comparison: only a figure directly followed by "in/for/(FY" is bound
         pairs = []
-        for f in _claim_figs(span):
+        for f in _claim_figs(span, keep_duration=True):
             m = re.match(r"\s?(?:[A-Za-z]+\s){0,3}?(?:in|for|during)?\s?\(?(?:FY\s?)?" + _FYK.pattern, span[f[3]:f[3] + 48])
             if m and _fy_keys(m.group(0)):
                 pairs.append((next(iter(_fy_keys(m.group(0)))), f))
