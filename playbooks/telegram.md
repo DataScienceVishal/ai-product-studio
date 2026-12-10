@@ -32,6 +32,8 @@ Write each question in `state/QUESTIONS.md` using the format there: one decision
 
 **One digest per slot.** Before writing one, look at the newest `state/runs/*-digest.txt`. If it is less than 3 hours old, this run is not a digest slot (for example an hourly run started with the Desk prompt): pull and handle the inbox, send nothing, and push.
 
+**Claim the slot when Desks overlap.** If another `desk` run file started in the last few minutes (routines switched back on or started by hand together), claim the slot before writing: commit and push a placeholder `state/runs/<run start>-desk-<id>-digest.txt` that says CLAIM, and replace it with the sent text afterwards. Name it with the run's start time, not the slot time, so the 3-hour check counts from when it was really sent. A Desk that finds another run's digest file already on `main` stands down.
+
 Vishal reads these on his phone. Make them short, calm and easy to scan: **12 to 18 lines**, sent with `--html`.
 
 Writing rules:

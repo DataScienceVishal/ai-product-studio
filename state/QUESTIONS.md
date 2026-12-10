@@ -193,10 +193,10 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - If no answer: A after 12 hours (reversible; showing it to anyone is still your call, and nothing is published or sent).
 - Answer: B (Telegram "1B", 2026-12-05T00:22:36Z). The tender demo stays hidden until a checker change catches added wording (scope, purpose, mechanism) on a fresh sealed set. Run d336 opened T-339. Assumed: choosing B approves the ~$0.50 of eval money the option named, for that one sealed test only (see DECISIONS).
 
-## Q-24 (status: sent 2026-12-06T15:00:10Z as 1 by desk a67a; earlier sent 2026-12-06T08:01:17Z as 1 by desk 29df, 2026-12-05T19:30:34Z as 1 by desk cb1a, 2026-12-05T15:01:09Z as 1 by desk 4b83 and 2026-12-05T08:01:23Z as 1 by desk e565; queued by run 6bfe 2026-12-05T03:02Z, T-340/T-341; involves spend, so no default: waits for an explicit answer)
+## Q-24 (status: answered A 2026-12-10T22:48Z by Vishal in chat; sent 2026-12-06T15:00:10Z as 1 by desk a67a; earlier sent 2026-12-06T08:01:17Z as 1 by desk 29df, 2026-12-05T19:30:34Z as 1 by desk cb1a, 2026-12-05T15:01:09Z as 1 by desk 4b83 and 2026-12-05T08:01:23Z as 1 by desk e565; queued by run 6bfe 2026-12-05T03:02Z, T-340/T-341; involves spend, so no default: waits for an explicit answer)
 - Decision: How should the tender demo go on, now that the checker catches added wording in single claims but not yet proven in full drafts?
 - Context: The new prompt (v4) failed its blind test: it caught all 30 claims with added wording but wrongly flagged 5 of 30 honest ones (limit 3). Surprise: the current checker (v2) also caught all 30, with 3 honest flags. So the earlier misses (3 of 11 caught) happen inside long drafts with many claims, not in single sentences. $0.14 of the $0.50 you approved in Q-23 is spent; $0.36 is left.
 - Options: A) Use the remaining ~$0.36 for one more blind test with added wording hidden inside full drafts; pass means the demo is ready to show privately, fail means park it ⭐ B) Park the tender demo now and scout a stronger idea C) Call it ready to show privately now, with the limits read out
 - Recommended: A, because it is the cheapest way to settle the question with direct evidence, and the money is already inside your Q-23 approval.
 - If no answer: nothing more is spent; the studio works on the checker's medium follow-ups and keeps the demo hidden.
-
+- Answer: A (Vishal in chat, 2026-12-10T22:48Z). T-341 runs one blind full-draft test inside the ~$0.36 left of Q-23's $0.50; pass means the demo is ready to show privately, fail means park it (Q-23 C).
