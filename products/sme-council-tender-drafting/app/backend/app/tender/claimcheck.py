@@ -1048,7 +1048,15 @@ _T301B_SPECIFIC = frozenset("chas iso cyber essentials safecontractor constructi
                             "product dbs mot citb gdpr fors rospa sssts achilles exor smas".split())
 
 
-_T301B_LIAB_WORDS = "public employer employers professional product motor fleet vehicle cyber".split()   # T-376 F1: insurance types too
+_T301B_LIAB_WORDS = "public employer employers professional product".split()
+# T-376: insurance types, used as types only when the claim names an insurance (@ins); fleet and vehicle read as motor
+_T301B_INS_TYPES = "motor fleet vehicle cyber".split()
+_T301B_MOTOR_SYN = ("fleet", "vehicle")
+
+
+def _t301b_type_canon(words: set[str]) -> set[str]:
+    syn = {_stem(w) for w in _T301B_MOTOR_SYN}
+    return {_stem("motor") if w in syn else w for w in words}
 
 
 def _t301b_words(text: str) -> set[str]:
@@ -1076,7 +1084,7 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
     if not want:
         return False
     want_groups = set() if _t301b_named(sub) else _t301b_groups(sub)
-    liab = {_stem(w) for w in _T301B_LIAB_WORDS}
+    liab = {_stem(w) for w in _T301B_LIAB_WORDS + (_T301B_INS_TYPES if "@ins" in _t301b_groups(sub) else [])}
     nums_w = set(re.findall(r"\d{3,}", sub))   # (hoisted out of the loop, T-301b S2)
     key = lambda m: (m.group(1).lstrip("0"), m.group(2)[:3].casefold())  # noqa: E731
     dm = _DATE.search(_numeric_dates(_fy_end_canon(strip_marks(date_text))))
@@ -1086,7 +1094,7 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
     hay = _numeric_dates(_fy_end_canon(strip_marks(hay)))
     found = False
     segs = [sg for sg in re.split(r"[.;\n]|\|\s*\|", hay) if any(key(m) == k for m in _DATE.finditer(sg))]
-    seg_liab = _t301b_words(" ".join(segs)) & liab   # a liability type of those sentences that the claim's own type is not among
+    seg_liab = _t301b_type_canon(_t301b_words(" ".join(segs)) & liab)   # a liability type of those sentences that the claim's own type is not among
     for seg in segs:
         found = True
         parts = re.split(r"(?i)(,|\b(?:and|but|while|whereas|which)\b)", seg)
@@ -1099,7 +1107,7 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
             j, txt = i, own_txt
             while True:   # a clause of validity words only ("valid to 3 September 2027") takes the clauses before it, up to the previous date
                 have, nums_h = _t301b_words(txt), set(re.findall(r"\d{3,}", txt))
-                liab_clash = bool(want & liab and seg_liab and not want & seg_liab)   # public is not employers' liability
+                liab_clash = bool(want & liab and seg_liab and not _t301b_type_canon(want & liab) & seg_liab)   # public is not employers' liability
                 if not (nums_w and nums_h and not nums_w & nums_h) and not liab_clash and (have & want or want_groups & _t301b_groups(txt)):   # "ISO 9001" is not "ISO 14001"
                     return False
                 if j == 0 or _DATE.search(clauses[j - 1]) or (own and (_t301b_named(own_txt) or delims[j - 1] != ",")):
