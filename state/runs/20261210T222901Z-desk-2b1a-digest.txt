@@ -1,3 +1,17 @@
-CLAIM: Desk run 20261210T222901Z-desk-2b1a is writing this slot's digest (claimed 2026-12-10T22:30:06Z).
-Any other Desk run: this slot is taken, so do not send a digest; pull and handle the inbox only.
-This file is replaced with the sent digest text.
+🧪 <b>Studio update</b> · Thu 10 Dec, 22:35
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–26 of $80 used
+
+<b>✨ What's new</b>
+• Honest claims whose evidence says “approx.” or “p. 4” pass again
+• Made-up claims hidden behind side remarks now blocked
+
+<b>⚠️ One problem</b>
+• Some made-up years and dates borrowed from nearby text still pass
+
+<b>📌 Also</b>
+• Your A applied: blind test on full drafts, max $0.36
+• Pause over: all scheduled runs back on
+
+<b>🧭 Next</b>
+• Now: final check on a fix for borrowed years and dates
+• Then: that blind test. Pass → show privately; fail → park
