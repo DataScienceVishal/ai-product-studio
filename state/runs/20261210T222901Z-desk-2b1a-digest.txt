@@ -1,0 +1,3 @@
+CLAIM: Desk run 20261210T222901Z-desk-2b1a is writing this slot's digest (claimed 2026-12-10T22:30:06Z).
+Any other Desk run: this slot is taken, so do not send a digest; pull and handle the inbox only.
+This file is replaced with the sent digest text.
