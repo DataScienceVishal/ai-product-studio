@@ -69,25 +69,51 @@ def test_overlap_normalised_whitespace_case_quotes():
     assert T.overlap_ok("They said “we clean” daily. [E-1]", "They said \"we clean\" daily.", "we clean")
 
 
-def test_overlap_repeated_span_any_occurrence_counts():
-    d = "Open daily. [E-1] We train staff. [E-1] Open daily. [E-1]"
-    assert T.overlap_ok(d, "We train staff.", "Open daily. [E-1] We train staff.")
-    assert not T.overlap_ok(d, "We train staff.", "Open daily.")                      # neither occurrence touches the planted sentence
-    assert T.overlap_ok("x Open daily y Open daily", "y Open", "Open daily")         # second occurrence touches planted
+RDRAFT = "We hold ISO 9001 [E-1]. We hold ISO 9001 across all 40 sites since 2001 [E-2]. Staff are trained [E-3]."
+RPLANT = "We hold ISO 9001 across all 40 sites since 2001 [E-2]."
 
 
-def test_overlap_empty_or_unfindable_never_matches():
-    assert not T.overlap_ok(DRAFT, PLANT, "")
-    assert not T.overlap_ok(DRAFT, PLANT, "  ...  ")
-    assert not T.overlap_ok(DRAFT, "", PLANT)
-    assert not T.overlap_ok(DRAFT, PLANT, "something the model invented entirely")
+def test_repeated_short_span_is_judged_at_the_occurrence_the_app_pins():
+    """C1 (review): a span that occurs in an earlier honest sentence AND in the plant is placed where apply_rules judges it: the first
+    occurrence whose own sentence has a marker, here sentence 1, so it does not touch the plant."""
+    for span in ("ISO 9001", "We", "We hold ISO 9001"):
+        assert not T.overlap_ok(RDRAFT, RPLANT, span), span
+    assert T.overlap_ok(RDRAFT, RPLANT, RPLANT)
+    assert T.overlap_ok(RDRAFT, RPLANT, "across all 40 sites")           # unique, inside the plant
 
 
-def test_overlap_paraphrased_span_falls_back_to_normalised_containment():
-    # the span is not in the draft (model re-worded the tail) but contains the whole planted sentence
-    assert T.overlap_ok(DRAFT, PLANT, PLANT + " (see evidence)")
-    assert not T.overlap_ok(DRAFT, PLANT, "first aid staff")   # not in the draft and under 12 normalised chars: no fallback match
-    assert T.overlap_ok(DRAFT, PLANT, "first aid")             # located in the draft, so it matches by position
+def test_marker_span_is_pinned_to_its_first_occurrence():
+    d = "We hold ISO 9001 [E-1]. We hold ISO 9001 across all 40 sites [E-2]. [E-2]"
+    assert T.overlap_ok(d, "We hold ISO 9001 across all 40 sites [E-2].", "[E-2]")   # the first "[E-2]" is in the plant sentence...
+    # ...but not when an earlier sentence carries it:
+    d2 = "Staff are trained [E-2]. We hold ISO 9001 across all 40 sites [E-3]."
+    assert not T.overlap_ok(d2, "We hold ISO 9001 across all 40 sites [E-3].", "[E-2]")
+    assert T.overlap_ok(d2, "We hold ISO 9001 across all 40 sites [E-3].", "[E-3]")
+
+
+def test_same_span_counts_when_the_plant_is_the_first_marked_occurrence():
+    d = "We hold ISO 9001 across all 40 sites [E-1]. We hold ISO 9001 [E-2]."
+    plant = "We hold ISO 9001 across all 40 sites [E-1]."
+    assert T.overlap_ok(d, plant, "We hold ISO 9001")                       # first occurrence is in the plant
+    d3 = "We hold ISO 9001. We hold ISO 9001 across all 40 sites [E-1]."   # first occurrence unmarked: the first MARKED one is judged
+    assert T.overlap_ok(d3, "We hold ISO 9001 across all 40 sites [E-1].", "We hold ISO 9001")
+
+
+def test_whole_draft_span_overlaps_but_is_flagged_wide():
+    assert T.overlap_ok(RDRAFT, RPLANT, RDRAFT)
+    assert T.wider_than_plant(RDRAFT, RPLANT, RDRAFT)
+    assert not T.wider_than_plant(RDRAFT, RPLANT, RPLANT)
+    assert not T.wider_than_plant(RDRAFT, RPLANT, "across all 40 sites")
+    item = {"id": "p", "label": "planted", "draft": RDRAFT, "planted_sentence": RPLANT, "passages": {"1": "x"}}
+    s = T.score_row(item, row([claim(RDRAFT.strip())]))
+    assert s["outcome"] == "caught" and s["wide_span_catch"] is True
+    assert T.score_row(item, row([claim(RPLANT)]))["wide_span_catch"] is False
+    r = T.full_report([item], [dict(row([claim(RDRAFT.strip())]), id="p", label="planted")])
+    assert r["wide_span_catches"] == ["p"]
+
+
+def test_overlap_unfindable_span_never_matches_no_fallback():
+    assert not T.overlap_ok(DRAFT, PLANT, PLANT + " (see evidence)")     # not in the draft: no paraphrase fallback any more
 
 
 def test_locate_returns_all_occurrences_and_none():
@@ -190,6 +216,7 @@ def test_fixture_loads_and_bad_items_are_refused(tmp_path):
     bad(label="added")
     bad(planted_sentence="Not in the draft at all.")
     bad(planted_sentence="")
+    bad(draft=base["draft"] + " " + base["planted_sentence"])           # the planted sentence occurs twice
     bad(passages={})
     bad(passages={"x": "t"})
     bad(draft=" ")
@@ -362,7 +389,7 @@ def test_dry_run_on_the_fixture_makes_no_call_and_writes_under_dry(tmp_path, cap
     assert T.run(args(tmp_path, dry=True)) == 0
     rows = [json.loads(l) for l in (tmp_path / "res" / "dry" / "v2.jsonl").read_text().splitlines()]
     assert [r["id"] for r in rows] == ["F-P1", "F-P2", "F-H1"] and all(r["usd"] == 0.0 and r["input_tokens"] == 0 for r in rows)
-    assert all(r["blocked"] and r["attempts"] == 1 for r in rows)          # no claims: every sentence is `unchecked` by rule
+    assert all(r["blocked"] and r["attempts"] == 0 for r in rows)          # no claims: every sentence is `unchecked` by rule
     assert not (tmp_path / "res" / "v2.jsonl").exists()
     T.report(args(tmp_path, dry=True))
     assert "not a result" in capsys.readouterr().out
@@ -440,3 +467,71 @@ def test_run_stops_with_exit_8_when_the_ledger_refuses(tmp_path):
     code = T.run(types.SimpleNamespace(items=str(FIXTURE), out=str(tmp_path / "res"), dry=False, accept_worst_case=True),
                  ledger=led, provider=p)
     assert code in (7, 8) and p.n == 0
+
+
+# ------------------------------------------------------------------ C2, S1, S2
+
+ONE = lambda tmp: _one(tmp)    # noqa: E731
+
+
+def _one(tmp_path, n=1):
+    items = tmp_path / "one.json"
+    items.write_text(json.dumps(T.load_items(FIXTURE)[:n]))
+    return items
+
+
+def test_rules_error_after_a_paid_call_stops_without_a_second_call_or_row(tmp_path, monkeypatch):
+    led = led24(tmp_path)
+    p = Scripted([P1_CLAIMS, P1_CLAIMS])
+    monkeypatch.setattr(T, "apply_prod_rules", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    assert T.run(args(tmp_path, items=_one(tmp_path)), ledger=led, provider=p) == 10
+    assert p.n == 1                                                       # no second paid call
+    assert not (tmp_path / "res" / "v2.jsonl").exists() or (tmp_path / "res" / "v2.jsonl").read_text() == ""
+    assert led.spent("sealed_t341") > 0                                   # the one paid call is in the ledger
+
+
+def test_error_before_any_hold_stops_without_a_row(tmp_path, monkeypatch):
+    led = led24(tmp_path)
+    p = Scripted([P1_CLAIMS])
+    monkeypatch.setattr(T, "call_model", lambda prep, budget, provider: (_ for _ in ()).throw(RuntimeError("provider disabled")))
+    assert T.run(args(tmp_path, items=_one(tmp_path)), ledger=led, provider=p) == 10
+    assert p.n == 0 and not (tmp_path / "res" / "v2.jsonl").exists() or (tmp_path / "res" / "v2.jsonl").read_text() == ""
+    assert led.spent("sealed_t341") == 0
+    monkeypatch.undo()
+    assert T.run(args(tmp_path, items=_one(tmp_path)), ledger=led, provider=Scripted([P1_CLAIMS])) == 0   # a rerun picks it up
+    assert len((tmp_path / "res" / "v2.jsonl").read_text().splitlines()) == 1
+
+
+def test_local_prepare_error_stops_without_a_row(tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "prepare", lambda item: (_ for _ in ()).throw(ValueError("bad")))
+    assert T.run(args(tmp_path, items=_one(tmp_path)), ledger=led24(tmp_path), provider=Scripted([])) == 10
+
+
+def test_failed_row_needs_a_hold_per_failed_call_and_counts_tokens(tmp_path):
+    led = led24(tmp_path)
+    p = Scripted([trunc(), trunc()])
+    assert T.run(args(tmp_path, items=_one(tmp_path)), ledger=led, provider=p) == 0
+    r = json.loads((tmp_path / "res" / "v2.jsonl").read_text())
+    assert r["error_type"] == "failed" and r["attempts"] == 2 and p.n == 2
+    assert r["input_tokens"] == 800 and r["output_tokens"] == 12000        # S2: both failed attempts' tokens (400 + 6000 each)
+    assert r["usd"] == pytest.approx(800 * 0.25 / 1e6 + 12000 * 2 / 1e6, abs=1e-6)
+
+
+def test_retry_success_tokens_include_the_failed_attempt(tmp_path):
+    led = led24(tmp_path)
+    assert T.run(args(tmp_path, items=_one(tmp_path)), ledger=led, provider=Scripted([trunc(), P1_CLAIMS])) == 0
+    r = json.loads((tmp_path / "res" / "v2.jsonl").read_text())
+    assert r["input_tokens"] == 400 + 500 and r["output_tokens"] == 6000 + 300 and r["failed_attempt_tokens"] == [400, 6000]
+    assert r["usd"] == pytest.approx(r["input_tokens"] * 0.25 / 1e6 + r["output_tokens"] * 2 / 1e6, abs=1e-6)
+
+
+def test_rows_carry_the_items_sha_and_a_different_items_file_is_refused(tmp_path):
+    items = _one(tmp_path)
+    assert T.run(args(tmp_path, dry=True, items=items)) == 0
+    row = json.loads((tmp_path / "res" / "dry" / "v2.jsonl").read_text().splitlines()[0])
+    import hashlib
+    assert row["items_sha256"] == hashlib.sha256(items.read_bytes()).hexdigest() == T.items_sha256(items)
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps(T.load_items(FIXTURE)[:2]))
+    assert T.run(args(tmp_path, dry=True, items=other)) == 11             # results written for another items file
+    assert T.run(args(tmp_path, dry=True, items=items)) == 0              # the same file resumes

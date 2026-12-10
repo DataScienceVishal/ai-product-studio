@@ -63,3 +63,21 @@ could stop the run part-way (exit 8); a rerun resumes.
 - Production-form passages (`keep_lines` plus `kept`) differ from t340's; deliberate.
 - Overlap fallback leniency: any located occurrence of a repeated short span counts.
 - Worst-case preflight needs `--accept-worst-case` for 30 drafts.
+
+
+## Round 2 (review CHANGES: C1, C2, S1, S2, S6)
+- C1: `overlap_ok` now places a claim at the ONE occurrence apply_rules judges (`judged_range`: first occurrence whose own sentence carries a
+  marker, else the first; uses `claimcheck.sentence_spans`, `_occurrences`, `_cite.cited_ids` imported, not copied). The paraphrase
+  fallback is dropped (dead for real claims, as the reviewer showed). A span not found exactly is located by normalised form and judged
+  the same way. `load_items` now refuses a planted sentence that occurs other than exactly once. New diagnostic `wide_span_catches`
+  (a catch only by spans reaching outside the planted sentence, e.g. a whole-draft span). Tests: "ISO 9001", "We", "We hold ISO 9001",
+  "[E-2]" repeated cases (not counted when pinned to an honest sentence, counted when the plant is the first marked occurrence), whole-draft span.
+- C2: the retry loop wraps only the model call (`call_model`); a `_CountingBudget` counts placed holds. A `failed` row is written only if a
+  hold was placed for the failed call. An error with no hold (disabled provider, local bug, `prepare` error) stops the run, exit 10, no row;
+  a rerun retries it. Rules run ONCE after the loop; a rules exception stops with exit 10 and no row, no second paid call (the paid call
+  stays in the ledger; a rerun pays again, noted).
+- S1: every row has `items_sha256`; a results file written for a different items file is refused (exit 11); report prints the sha.
+- S2: failed attempts' tokens (`TaskFailed.task_tokens` / AIUnavailable tokens) are added to the row's tokens and `failed_attempt_tokens`.
+- S6: the driver now uses `claimcheck.apply_rules_guarded`, the function check_draft uses (fails closed on a rules crash or timeout). S5 also done
+  (`call_model` asserts the spec is the app's active one). Dry rows now show attempts 0 (no call).
+- Tests: test_eval_t341_live.py 53 passed; with ledger Q-23, t340 and tender_eval files 335 passed. No live call.

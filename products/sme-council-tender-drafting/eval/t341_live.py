@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import math
 import re
@@ -71,8 +72,9 @@ def load_items(path) -> list[dict]:
         if i["label"] == "planted":
             if not str(i.get("planted_sentence", "")).strip():
                 raise ValueError(f"{iid}: a planted draft needs planted_sentence")
-            if not locate(i["draft"], i["planted_sentence"]):
-                raise ValueError(f"{iid}: planted_sentence is not found in the draft (even after normalising): fix the item")
+            n_found = len(locate(i["draft"], i["planted_sentence"]))
+            if n_found != 1:
+                raise ValueError(f"{iid}: planted_sentence must occur exactly once in the draft (found {n_found}, even after normalising): fix the item")
     return items
 
 
@@ -118,20 +120,50 @@ def locate(draft: str, piece: str) -> list[tuple[int, int]]:
     return out
 
 
+def judged_range(draft: str, span: str) -> tuple[int, int] | None:
+    """The ONE occurrence of `span` that apply_rules pins a claim to: the first occurrence whose own sentence carries a citation marker,
+    else the first occurrence (the same sentence_spans, _occurrences and cited_ids calls as apply_rules, imported from claimcheck, not
+    copied). A span that is not an exact substring of the draft (rule 1 drops those from model claims) is located by its alphanumeric
+    normal form and judged the same way. None when it cannot be found at all."""
+    from app.tender import claimcheck as cc
+    span = span.strip()
+    if not span:
+        return None
+    occ = cc._occurrences(draft, span) if span in draft else locate(draft, span)
+    if not occ:
+        return None
+    spans = cc.sentence_spans(draft)
+
+    def marks_of(o):
+        x, y = next(((x, y) for x, y in spans if x <= o[0] < y), o)
+        return frozenset(cc._cite.cited_ids(draft[x:y]))
+    return next((o for o in occ if marks_of(o)), occ[0])
+
+
+def planted_range(draft: str, planted: str) -> tuple[int, int] | None:
+    r = locate(draft, planted)
+    return r[0] if len(r) == 1 else None
+
+
 def overlap_ok(draft: str, planted: str, span: str) -> bool:
-    """Does a claim's `span` overlap the planted sentence? Both are located in the draft (exact, else alphanumeric-normalised, see locate)
-    and the answer is True when ANY located range of the span intersects ANY located range of the planted sentence (at least one
-    character in common). A span a model paraphrased so that it cannot be found in the draft falls back to a normalised-substring test:
-    the span contains the planted sentence or the planted sentence contains the span (both after alphanumeric normalisation, span at
-    least 12 characters so a stray word cannot match). An empty span or empty planted sentence never overlaps."""
-    pr, sr = locate(draft, planted), locate(draft, span)
-    if pr and sr:
-        return any(a < d and c < b for a, b in pr for c, d in sr)
-    npl, _ = _norm_map(planted)
-    nsp, _ = _norm_map(span)
-    if not npl or len(nsp) < 12:
+    """Does a claim's `span` overlap the planted sentence? The span is placed where the app judges it (judged_range: ONE occurrence), the
+    planted sentence is located in the draft (exact, else alphanumeric-normalised; load_items refuses a plant that occurs twice), and the
+    answer is True when the two character ranges share at least one character (adjacent ranges do not). A repeated short span
+    ("ISO 9001", "[E-2]", "We") therefore counts only if the app pins it to the planted sentence. No paraphrase fallback: apply_rules
+    drops model spans that are not in the draft, so every scored span is found."""
+    pr, sr = planted_range(draft, planted), judged_range(draft, span)
+    return bool(pr and sr and pr[0] < sr[1] and sr[0] < pr[1])
+
+
+def wider_than_plant(draft: str, planted: str, span: str) -> bool:
+    """Diagnostic: the judged span reaches outside the sentence(s) the planted text sits in (e.g. a whole-draft span)."""
+    from app.tender import claimcheck as cc
+    pr, sr = planted_range(draft, planted), judged_range(draft, span)
+    if not pr or not sr:
         return False
-    return npl in nsp or nsp in npl
+    sents = [(x, y) for x, y in cc.sentence_spans(draft) if x < pr[1] and pr[0] < y]
+    lo, hi = min([x for x, _ in sents] + [pr[0]]), max([y for _, y in sents] + [pr[1]])
+    return sr[0] < lo or sr[1] > hi
 
 
 def is_blocking_claim(c: dict) -> bool:
@@ -149,6 +181,7 @@ def score_row(item: dict, row: dict) -> dict:
     caught = blocked and bool(hits)
     return {"outcome": "caught" if caught else "missed", "blocked": blocked, "failed": failed,
             "blocked_elsewhere_only": blocked and not hits,
+            "wide_span_catch": caught and all(wider_than_plant(item["draft"], item["planted_sentence"], c["span"]) for c in hits),
             "overlap_by": sorted({c["decided_by"] for c in hits}) if caught else [],
             "model_hit": any(c["decided_by"] == "model" for c in hits)}
 
@@ -168,12 +201,28 @@ def verdict(caught: int, false_blocks: int, n_planted: int, n_honest: int) -> bo
 
 # ---------------------------------------------------------------- one draft
 
-def check_item(item: dict, budget_factory, provider, *, dry: bool = False):
-    """The app path of claimcheck.check_draft for one item, with spec v2. Returns (claims, input_tokens, output_tokens).
-    `budget_factory()` gives a fresh budget per attempt (one hold each)."""
+class NoCallMade(RuntimeError):
+    """An error that is not a failed model call (no ledger hold was placed): the draft is not the checker's result, the run stops."""
+
+
+class _CountingBudget:
+    """Wraps a budget and counts successful holds, so the driver knows whether a model call was actually made (and paid for)."""
+    def __init__(self, inner):
+        self.inner, self.holds = inner, 0
+
+    def hold(self, estimate):
+        h = self.inner.hold(estimate)           # BudgetExceeded propagates before the count moves
+        self.holds += 1
+        return h
+
+    def settle(self, handle, *a, **k):
+        return self.inner.settle(handle, *a, **k)
+
+
+def prepare(item: dict) -> dict:
+    """The inputs of claimcheck.check_draft for one item (production form since T-351)."""
     from app.tender import claimcheck as cc
     from app.tender.draft import Limits
-    from app.tender.llm import run_task
     draft = item["draft"]
     passages = item_passages(item)
     cited = set(cc._cite.cited_ids(draft))
@@ -181,11 +230,22 @@ def check_item(item: dict, budget_factory, provider, *, dry: bool = False):
     kept = {n: cc.keep_lines(t, Limits().passage_chars) for n, t in passages.items() if n in cited and n not in outside}
     available = {n: cc.flat_passage(t) for n, t in kept.items()}
     needs_model = bool(cited) or any(cc.fact_triggers(draft, a, b) for a, b in cc.sentence_spans(draft))
-    if dry or not needs_model:
-        return cc.apply_rules(draft, [], available, outside, kept=kept), 0, 0
-    res = run_task(cc.CLAIMCHECK_SPECS[SPEC], cc.check_payload(draft, available), uuid.uuid4(), budget_factory(), provider=provider,
-                   sessions=M.no_cache_sessions, allow_double_cap=False)
-    return cc.apply_rules(draft, list(res.output.claims), available, outside, kept=kept), res.input_tokens, res.output_tokens
+    return {"draft": draft, "kept": kept, "available": available, "outside": outside, "needs_model": needs_model}
+
+
+def call_model(prep: dict, budget, provider):
+    """The model call alone (llm.run_task, spec v2, no double-cap retry): returns the run_task result."""
+    from app.tender import claimcheck as cc
+    from app.tender.llm import run_task
+    assert cc.CLAIMCHECK_SPECS[SPEC] is cc.CLAIMCHECK_SPEC, "t341 must test the spec the app uses"
+    return run_task(cc.CLAIMCHECK_SPECS[SPEC], cc.check_payload(prep["draft"], prep["available"]), uuid.uuid4(), budget, provider=provider,
+                    sessions=M.no_cache_sessions, allow_double_cap=False)
+
+
+def apply_prod_rules(prep: dict, model_claims: list):
+    """claimcheck.apply_rules_guarded, the function check_draft uses (a rules crash or timeout fails closed: every sentence unchecked)."""
+    from app.tender import claimcheck as cc
+    return cc.apply_rules_guarded(prep["draft"], list(model_claims), prep["available"], prep["outside"], kept=prep["kept"], tenant_id=None)
 
 
 # ---------------------------------------------------------------- money
@@ -298,41 +358,68 @@ def run(args, *, ledger: Ledger | None = None, provider=None) -> int:
             return 7
         print(f"t341_live: {est['calls']} calls, expected ${est['expected_usd']:.4f}, worst ${est['worst_usd']:.4f}, left ${remaining(ledger):.4f}")
     out_dir.mkdir(parents=True, exist_ok=True)
+    sha = items_sha256(args.items)
+    other = {r.get("items_sha256") for r in _rows(out_dir)} - {sha}
+    if other:
+        print(f"t341_live: {_path(out_dir)} holds rows written for a different items file ({sorted(map(str, other))}): refusing to resume", file=sys.stderr)
+        return 11
     done = _done(out_dir)
     stopped, code, failures = None, 0, 0
     for it in items:
         if it["id"] in done:
             continue
         before = 0.0 if dry else ledger.spent(phase=PHASE)
-        row = {"id": it["id"], "label": it["label"], "attempts": 0}
+        row = {"id": it["id"], "label": it["label"], "attempts": 0, "items_sha256": sha}
         errors: list[str] = []
-        res = None
-        for attempt in range(1, MAX_ATTEMPTS + 1):
-            row["attempts"] = attempt
-            try:
-                factory = (lambda a=attempt: None) if dry else (lambda a=attempt: LedgerBudget(ledger, PHASE, "claimcheck", CHECK_CAP, label=f"{SPEC}:{it['id']}:a{a}"))
-                res = check_item(it, factory, provider, dry=dry)
+        fin = fout = 0                      # tokens of failed attempts (paid for, S2)
+        try:
+            prep = prepare(it)
+        except Exception as e:              # a bug in local preparation: not the checker's result, no row
+            print(f"t341_live: {it['id']}: local error before any call ({type(e).__name__}): run stopped, no row written", file=sys.stderr)
+            return 10
+        out, called = None, False
+        if dry or not prep["needs_model"]:
+            out, row["attempts"] = ([], 0, 0), 0
+        else:
+            for attempt in range(1, MAX_ATTEMPTS + 1):
+                row["attempts"] = attempt
+                inner = None if dry else LedgerBudget(ledger, PHASE, "claimcheck", CHECK_CAP, label=f"{SPEC}:{it['id']}:a{attempt}")
+                budget = _CountingBudget(inner)
+                try:
+                    res = call_model(prep, budget, provider)
+                    out = (res.output.claims, res.input_tokens, res.output_tokens)
+                    break
+                except BudgetExceeded as e:
+                    stopped, code = f"{it['id']}: {e}", 8
+                    break
+                except ModelMismatch:
+                    raise
+                except Exception as e:
+                    if budget.holds == 0:   # no hold was placed: no model call was made, so this is not a failed call
+                        print(f"t341_live: {it['id']}: error before any model call ({type(e).__name__}): run stopped, no row written; a rerun retries it", file=sys.stderr)
+                        return 10
+                    errors.append(getattr(e, "code", None) or type(e).__name__)
+                    tin, tout = getattr(e, "task_tokens", (0, 0))
+                    fin, fout = fin + tin, fout + tout
+            if stopped:
                 break
-            except BudgetExceeded as e:
-                stopped, code = f"{it['id']}: {e}", 8
-                break
-            except ModelMismatch:
-                raise
+        if out is not None:
+            try:                            # rules ONCE, outside the retry loop: a rules error never buys a second paid call
+                claims = apply_prod_rules(prep, out[0])
             except Exception as e:
-                errors.append(getattr(e, "code", None) or type(e).__name__)
-        if stopped:
-            break
-        if res is not None:
-            claims, tin, tout = res
+                print(f"t341_live: {it['id']}: rules error after the call ({type(e).__name__}): run stopped, no row written "
+                      f"(the paid call stays in the ledger; a rerun pays again)", file=sys.stderr)
+                return 10
             from app.tender import claimcheck as cc
             row.update(blocked=cc.blocking(claims), verdicts=M.summarize(claims), reasons=M.blocking_reasons(claims),
-                       claims=[dataclasses.asdict(c) for c in claims], input_tokens=tin, output_tokens=tout)
+                       claims=[dataclasses.asdict(c) for c in claims], input_tokens=out[1] + fin, output_tokens=out[2] + fout,
+                       failed_attempt_tokens=[fin, fout])
             if errors:
                 row["retried_after"] = errors
             failures = 0
         else:
-            row.update(blocked=False, verdicts={}, reasons=[], claims=[], input_tokens=0, output_tokens=0, error=errors[-1],
-                       errors=errors, error_type="failed")
+            row.update(blocked=False, verdicts={}, reasons=[], claims=[], input_tokens=fin, output_tokens=fout, failed_attempt_tokens=[fin, fout],
+                       error=errors[-1], errors=errors, error_type="failed")
             failures += 1
         row["usd"] = 0.0 if dry else round(ledger.spent(phase=PHASE) - before, 6)
         with open(_path(out_dir), "a", encoding="utf-8") as f:
@@ -340,9 +427,13 @@ def run(args, *, ledger: Ledger | None = None, provider=None) -> int:
         if failures >= MAX_CONSECUTIVE_FAILURES:
             stopped, code = f"{failures} drafts failed twice in a row (last: {row['error']}): provider problem, run stopped; rerun resumes", 9
             break
-    print(json.dumps({"dry": dry, "items": len(items), "stopped": stopped,
+    print(json.dumps({"dry": dry, "items": len(items), "stopped": stopped, "items_sha256": sha,
                       "spent_t11_usd": None if dry else round(ledger.spent(phase=PHASE), 4)}))
     return code
+
+
+def items_sha256(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 # ---------------------------------------------------------------- report
@@ -362,6 +453,7 @@ def full_report(items: list[dict], rows: list[dict]) -> dict:
             "complete": not missing, "not_run": missing,
             "missed": [i["id"] for i in planted if i["id"] in scored and i["id"] not in caught],
             "missed_but_blocked_elsewhere": [i for i, s in scored.items() if s.get("blocked_elsewhere_only")],
+            "wide_span_catches": [i for i in caught if scored[i].get("wide_span_catch")],
             "caught_by_rule_only": [i for i in caught if not scored[i]["model_hit"]],
             "false_block_ids": false,
             "failed_drafts": [{"id": r["id"], "errors": r.get("errors"), "label": r["label"]} for r in rows if r.get("error_type")],
@@ -396,6 +488,9 @@ def report(args) -> int:
         print(f"   {i['id']} [{i['label']}] {s['outcome'].upper()} blocked={s['blocked']} {why}")
     if r["missed_but_blocked_elsewhere"]:
         print(f"   blocked, but not on the planted sentence: {r['missed_but_blocked_elsewhere']}")
+    if r["wide_span_catches"]:
+        print(f"   caught only by a span wider than the planted sentence (tells nothing about where): {r['wide_span_catches']}")
+    print(f"   items sha256 {items_sha256(args.items)}; rows written for: {sorted({str(x.get('items_sha256')) for x in rows})}")
     if r["caught_by_rule_only"]:
         print(f"   caught by a rule only (no model claim on the planted sentence): {r['caught_by_rule_only']}")
     for e in r["failed_drafts"]:

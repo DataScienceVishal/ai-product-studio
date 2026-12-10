@@ -10,3 +10,6 @@ Left, in order:
 5. The ONE live run: `python -m eval.t341_live run --items eval/t341/sealed_set.json --out eval/results/t341 --accept-worst-case`
    (needs the live Azure env vars). Then `report`, commit `eval/results/t341/`, record PASS/FAIL per PREREG.
 6. Close the group afterwards: add `sealed_t341` to `APPROVALS["Q-24"]["closed"]` and set `"closed": true` in budget_q24.json.
+
+Round 2 done (C1, C2, S1, S2, S6). Exit codes: 8 ledger refused, 9 two drafts failed twice, 10 error with no model call or a rules error (no row; rerun),
+11 results file belongs to another items file. Re-review the new overlap and run loop before the live run.
