@@ -112,3 +112,47 @@ cannot come back.
   that output.
 - `pytest tests/test_tender_claimcheck_t376.py`: branch 23 passed; proposed fix 23 passed; main 11 failed and 12 passed. As
   instructed, the full suite was not run (the lead is running it).
+
+## Re-check 1 (b1b77697): PASS
+
+**What changed.** The diff from 52f202a6 to b1b77697 in `claimcheck.py` makes the same change as the C1 fix I tested:
+- `_T301B_LIAB_WORDS` is back to main's list.
+- `_T301B_INS_TYPES` is used only when the claim's own groups include `@ins`.
+- `_t301b_type_canon` reads fleet and vehicle as motor. It is applied to `seg_liab` and to `want & liab` in `liab_clash`.
+
+Computing the stems lazily inside the helper is correct, because `_stem` is defined later in the module. The only cost is a tiny
+recomputation on each call. The `HONEST_C1` tests (13 rows) and `test_type_words_only_for_insurance_claims` match the review rows.
+`test_tender_claimcheck_t376.py` gives 37 passed when I run it alone on b1b77697. I did not run the full suite.
+
+**Numbers checked independently.**
+- `T-376-probe.py`: honest 48/66 and invented 8/30 exporting. All 96 rows match my scratch-tested fix row for row.
+- `T-301b-probe-r2.py`: matches the first cut exactly. The only change from main is the 6 motor, vehicle and cyber vs PL invented rows, which now block.
+
+**New probe: `reviews/T-376-probe-r1.py`.** It has 44 rows, all invented by the reviewer. It covers claims with both @ins and @cert
+words, the motor trade vs motor vehicle swap, "vehicles are insured", commercial vehicle insurance, cyber liability vs Cyber
+Essentials, and PL plus fleet mixes.
+
+| Set | Rows | main | first cut (52f202a6) | b1b77697 |
+|---|---|---|---|---|
+| Honest exporting | 20 | 18 | 11 | 18 (0 flips vs main) |
+| Invented exporting | 24 | 17 | 8 | 12 (5 newly blocked, 0 newly exported vs main) |
+
+Compared with main, b1b77697 is never worse on either side: no honest row is newly blocked and no invented row is newly exported.
+Compared with the first cut, it lets 4 invented rows export again. Both of these export on main as well, so they are not regressions
+against main. They are what the first cut caught by over-blocking:
+- `fleet_ins_cert_vs_fors` (whole, own): "Our fleet insurance certificate is valid to 30 Sep 2027" against "FORS Gold accreditation for
+  all our vehicles, valid to 30 Sep 2027". Fleet is read as vehicle, so the types match and the insurance claim takes the FORS date.
+  This is the cross-group gap already logged as follow-up F2.
+- `fleet_pl_vs_motor` (whole, own): "Our fleet's public liability insurance expires ..." against a Motor insurance passage. The claim's
+  "fleet" matches "motor", so the missing "public" is never checked.
+
+Swaps that still export on all three versions:
+- motor trade vs motor vehicle insurance, in both directions. "Trade" is not a type word, and both sides share "motor".
+- cyber insurance vs a Cyber Essentials certificate. This is F2.
+
+**New follow-ups (not blocking):**
+- F4. When the claim names a liability type (public, employers, professional, product), require that liability type to be among the
+  sentence's types. Otherwise a fleet, motor or vehicle word in the same claim can satisfy the check on its own (`fleet_pl_vs_motor`).
+  Suggested rule: compare liability types and insurance types as separate sets, and block if either set clashes.
+- F5. Optionally add "trade" (motor trade) and "road risks" as motor subtypes. Low value. On main they export as well.
+- F2 and F3 from the first review still stand. Fold `fleet_ins_cert_vs_fors` into the F2 tests.
