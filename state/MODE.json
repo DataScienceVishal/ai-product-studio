@@ -1,8 +1,8 @@
 {
-  "mode": "paused",
+  "mode": "normal",
   "reserve_requested_at": null,
   "light_until": null,
-  "paused_until": "2026-12-10T00:00:00Z",
+  "paused_until": null,
   "selling": "locked",
-  "updated_at": "2026-12-06T22:00:02Z"
+  "updated_at": "2026-12-10T22:28:38Z"
 }
