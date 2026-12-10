@@ -77,6 +77,14 @@ APPROVALS = {
     "Q-23": {"answer": "B", "total": 0.50, "groups": {"sealed_t340": 0.50},
               # T-342 (review T-340 L2): Q-23 approved ONE sealed run, which is done, so the group is closed. A T-341 run needs a fresh approval.
               "closed": frozenset({"sealed_t340"}), "ledger": "ledger_q23.jsonl"},
+    # T-341 (Q-24 answer A, 2026-12-10): ONE blind full-draft test (group sealed_t341, phase T11) inside what is left of Q-23's $0.50.
+    # Design: the SAME ledger file as Q-23 (ledger_q23.jsonl), so Q-23's settled spend and this run's spend are summed by the same
+    # code. The total cap is Q-23's $0.50 and Ledger.reserve checks it over EVERY row of the file (all groups), so no hold can take the
+    # two approvals together past $0.50 whatever the sub-caps say. The sub-caps are pinned from the settled figure: sealed_t340 spent
+    # $0.135676 (240 rows, 120 settled holds, none open), so it is closed at $0.136 and sealed_t341 gets the rest, $0.364.
+    # The two caps add up to the total (load_budget_config checks this). A Q-23 config cannot open T11 (phase not in its groups).
+    "Q-24": {"answer": "A", "total": 0.50, "groups": {"sealed_t340": 0.136, "sealed_t341": 0.364},
+              "closed": frozenset({"sealed_t340"}), "ledger": "ledger_q23.jsonl"},
 }
 
 
