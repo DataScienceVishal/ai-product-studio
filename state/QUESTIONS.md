@@ -200,3 +200,10 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Recommended: A, because it is the cheapest way to settle the question with direct evidence, and the money is already inside your Q-23 approval.
 - If no answer: nothing more is spent; the studio works on the checker's medium follow-ups and keeps the demo hidden.
 - Answer: A (Vishal in chat, 2026-12-10T22:48Z). T-341 runs one blind full-draft test inside the ~$0.36 left of Q-23's $0.50; pass means the demo is ready to show privately, fail means park it (Q-23 C).
+
+## Q-25 (status: open; queued by run 2466 2026-12-11T00:03Z, T-341; reversible, default A 12h after first send)
+- Decision: The tender checker passed its full-draft blind test (18/20 caught, 0/10 honest blocked). Mark the tender demo ready to show privately?
+- Context: In Q-24 you said a pass means the demo is ready to show privately. Known limits: it missed 2 of 20 subtle additions (one widened scope, one added 'always'), and rule checks still block some honest sentences in edge cases (open low-priority board items).
+- Options: A) Yes: the studio prepares the private demo pack (brief, demo script, limits sheet) and starts G4 prep ⭐ B) Not yet: one more blind test on longer drafts first (needs a new spend approval) C) Park it and scout
+- Recommended: A, because the pre-registered bar was met with room on both sides and the gaps are written down.
+- If no answer: A after 12 hours (reversible; nothing is shown to anyone without you).
