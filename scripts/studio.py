@@ -6,7 +6,8 @@ Standard library only. All times are UTC, written as 2026-11-23T10:07:00Z.
 Commands
   run-start --kind run|desk      log the start of a run, print its run id
   mode [--now ISO]               apply mode transitions, print the current mode
-  set-mode normal|paused|reserve [--at ISO]
+  set-mode normal|paused|reserve [--at ISO] [--until ISO]
+                                 paused --until: back to NORMAL by itself at that time
   selling lock|unlock
   status                         one-screen summary for digests
 
@@ -41,6 +42,7 @@ DEFAULT_MODE = {
     "mode": "normal",
     "reserve_requested_at": None,
     "light_until": None,
+    "paused_until": None,
     "selling": "locked",
     "updated_at": None,
 }
@@ -125,6 +127,12 @@ def evaluate(state: dict, now: datetime, runs: list[datetime]) -> tuple[dict, li
             state["light_until"] = fmt(light_start + WINDOW)
             notes.append(f"LIGHT until {state['light_until']}")
 
+    if state["mode"] == "paused" and state.get("paused_until"):
+        until = parse(state["paused_until"])
+        if now >= until:
+            state.update(mode="normal", paused_until=None)
+            notes.append(f"pause ended at {fmt(until)}; back to NORMAL (say so in the next digest)")
+
     if state["mode"] == "light":
         until = parse(state.get("light_until"))
         if until is None or now >= until:
@@ -143,6 +151,9 @@ def describe(state: dict) -> str:
                 f"(requested {state.get('reserve_requested_at')}), then LIGHT for five hours")
     elif mode == "light":
         line = f"LIGHT until {state.get('light_until')}: inbox and digests only, no build or research"
+    elif mode == "paused" and state.get("paused_until"):
+        line = (f"PAUSED until {state['paused_until']}: inbox and digests only, then NORMAL by itself "
+                f"(Vishal can send 'resume' sooner)")
     elif mode == "paused":
         line = "PAUSED: inbox and digests only, until Vishal sends 'resume'"
     else:
@@ -182,11 +193,16 @@ def cmd_mode(args) -> None:
 def cmd_set_mode(args) -> None:
     now = now_utc()
     state = load_mode()
+    until = parse(args.until) if args.until else None
+    if until is not None and args.mode != "paused":
+        raise SystemExit("studio.py: --until only goes with paused")
+    if until is not None and until <= now:
+        raise SystemExit(f"studio.py: --until {fmt(until)} is not in the future")
     if args.mode == "reserve":
         at = parse(args.at) if args.at else now
-        state.update(mode="reserve", reserve_requested_at=fmt(at), light_until=None)
+        state.update(mode="reserve", reserve_requested_at=fmt(at), light_until=None, paused_until=None)
     else:
-        state.update(mode=args.mode, reserve_requested_at=None, light_until=None)
+        state.update(mode=args.mode, reserve_requested_at=None, light_until=None, paused_until=fmt(until))
     save_mode(state, now)
     print(describe(state))
     print("MODE.json changed: commit and push it.")
@@ -289,6 +305,7 @@ def main() -> None:
     p = sub.add_parser("set-mode")
     p.add_argument("mode", choices=["normal", "paused", "reserve"])
     p.add_argument("--at", help="when Vishal asked (UTC); use the Telegram message date")
+    p.add_argument("--until", help="paused only: resume NORMAL by itself at this time (UTC)")
     p.set_defaults(func=cmd_set_mode)
 
     p = sub.add_parser("selling")

@@ -18,6 +18,7 @@
 |---|---|
 | `leave some usage for me` | `python3 scripts/studio.py set-mode reserve --at <the message's date>` |
 | `pause` | `python3 scripts/studio.py set-mode paused` |
+| `pause until <date>` (or "pause till ...") | `python3 scripts/studio.py set-mode paused --until <date>T00:00:00Z`: back to NORMAL by itself at midnight UTC on that date; confirm the end date in the reply |
 | `resume` | `python3 scripts/studio.py set-mode normal` |
 | `status` | send the status reply (below) now with `tg.py send --html --text` |
 | `unlock selling` | send a Yes/No button question; on Yes run `python3 scripts/studio.py selling unlock` |
