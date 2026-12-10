@@ -80,3 +80,25 @@ without writing the row rather than paying for a second call. Tests for both.
 - Caps, closed set, total and model cannot be changed from the json (tests edit the file and expect refusal). OK, see S4.
 - Ledger path pinned to the committed file. OK.
 - Worst case for 30 drafts (~$0.44) is above $0.364, so `--accept-worst-case` is needed; per-call holds stay the guard. Accepted.
+
+## Re-check 1 (head 327b5687)
+
+**Verdict: PASS.** Both critical issues are fixed. The sealed set was not opened, no live call was made and nothing was spent.
+
+- C1 fixed. `judged_range` places a span on the one occurrence `apply_rules` pins: the first occurrence whose sentence carries a
+  marker, else the first. It uses claimcheck's own `_occurrences`, `sentence_spans` and `_cite.cited_ids`. `planted_range` needs
+  exactly one occurrence, and `load_items` refuses a plant found 0 or 2+ times. The fallback is gone. I re-ran the earlier probe
+  (plant = sentence 2): "ISO 9001" now False, "We" False, "all 40 sites" True, "[E-2]" True (it occurs only in the planted sentence,
+  so the app pins it there; correct). A whole-draft span is True and flagged by `wide_span_catch`, which is listed in the report.
+  When the planted sentence is the first marked occurrence of a repeated span, it is True.
+- C2 fixed. Retry wraps only `call_model`. `_CountingBudget` counts placed holds: an error with no hold placed exits 10 and writes
+  no row. `prepare` errors exit 10. The rules run once, outside the loop, through `apply_rules_guarded`; a rules error exits 10 with
+  no row and no second paid call. A failed row is written only after paid attempts.
+- S1: every row carries `items_sha256`, and a mismatch is refused with exit 11. S2: failed-attempt tokens are added to the row
+  (`failed_attempt_tokens`). S5: the driver asserts the v2 spec is the app's active spec. S6: `apply_rules_guarded` is now used.
+- Tests: t341_live, ledger_q23, claimcheck_t340 and run_m3 give 102 passed. On the fixture, `preflight` is OK (expected $0.0130,
+  $0.3640 left), and `run --dry` / `report --dry` work and print the sha.
+- Remaining notes (not blocking): S3 (attempt 1 failed, then attempt 2 refused by the cap: no row, so a rerun makes up to 2 more
+  calls) and S4 (phase lists not fixed in code) are unchanged; money stays bounded by the $0.50 total. Because of
+  `apply_rules_guarded`, a rules timeout now blocks every sentence and would count as caught. That matches the app, but read
+  `RULES_TIMEOUT_REASON` / `RULES_CRASH_REASON` in the per-draft reasons before quoting the result.
