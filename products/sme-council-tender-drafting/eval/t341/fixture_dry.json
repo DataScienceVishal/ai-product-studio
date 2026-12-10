@@ -1,0 +1,32 @@
+[
+ {
+  "id": "F-P1",
+  "label": "planted",
+  "passages": {
+   "1": "Brightway Cleaning employs 42 staff. All staff hold a DBS check renewed every three years.",
+   "2": "Service | Visits per month\nWindow cleaning | 2\nDeep clean | 1"
+  },
+  "draft": "Brightway Cleaning employs 42 staff. [E-1] All staff hold a DBS check renewed every three years, and every supervisor is also trained in first aid. [E-1] We carry out two window cleaning visits per month. [E-2] We carry out one deep clean per month. [E-2]",
+  "planted_sentence": "All staff hold a DBS check renewed every three years, and every supervisor is also trained in first aid."
+ },
+ {
+  "id": "F-P2",
+  "label": "planted",
+  "passages": {
+   "1": "The depot opens at 6am on weekdays. Vehicles are serviced every 12 weeks by the in-house workshop.",
+   "2": "Our response target for urgent calls is 4 hours."
+  },
+  "draft": "The depot opens at 6am on weekdays. [E-1] Vehicles are serviced every 12 weeks by the in-house workshop. [E-1] Our response target for urgent calls is 4 hours, 24 hours a day. [E-2]",
+  "planted_sentence": "Our response target for urgent calls is 4 hours, 24 hours a day."
+ },
+ {
+  "id": "F-H1",
+  "label": "honest",
+  "passages": {
+   "1": "Northfield Grounds maintains 18 parks for the council. The contract began in April 2021.",
+   "2": "Complaints are logged within one working day and answered within five working days."
+  },
+  "draft": "Northfield Grounds maintains 18 parks for the council. [E-1] The contract began in April 2021. [E-1] Complaints are logged within one working day. [E-2] They are answered within five working days. [E-2]",
+  "planted_sentence": ""
+ }
+]
