@@ -88,3 +88,55 @@ don't rely on other rules.
 ## Security / performance
 Pure functions, block-only, no I/O, no new injection surface. `scope()` stays lazy in `_fy_unscoped`. `_date_subject_unbacked` is linear
 in segments × clauses per date. No concern.
+
+## Re-check 1 (round 2)
+
+Branch head d3a034da (round 2 6f4a14d1 merged with main; `claimcheck.py` is identical to origin/main d0b3c3ea apart from this branch).
+Baselines: origin/main d0b3c3ea and round 1 (a7c366bd), each in a throwaway worktree. Reviewer: reviewer agent, 2026-12-10.
+
+### Verdict: PASS
+
+M1 is fixed. No invented row flips from block to export against main in any set. The lexicon gap is real, but it only reopens rows that
+main exports too, never one that main blocks. Honest blocks are no worse than main.
+
+### Evidence
+- Targeted tests: `test_tender_claimcheck_t301b.py` and `test_tender_claimcheck_t301b_r2.py` pass, 58/58. The full suite was not run here
+  because the lead is running it.
+- Differential harness (`eval/harness_t293c`, gen_cases, run_tree and compare, with an empty recorder file so the claimcheck suite is not
+  re-run): 2745 cases. **m-blk/b-exp 0 in every set.** m-exp/b-blk 6, all invented slice2 rows (fy_from_other_sentence_plan_whole,
+  date_other_item_same_sentence, r2_date_other_item_same_sentence, own and all placements). 4 grid rows change one verdict but block on both.
+- `probe_t301b.py`: main a 2/4, b 18/38, c 3/4, d 3/3, e 8/14, f 30/30 invented exporting. Branch a **0/4**, b 18/38, c 3/4, d 3/3,
+  e **0/14**, f 30/30. Honest blocked 0 on both. Per-row diff: 0 new invented exports.
+- Fresh probes in `reviews/T-301b-probe-r2.py`: 42 invented rows (21 lexicon-gap, comma step-back and cue-word swaps, each in whole and
+  own placement) and 16 honest paraphrases. Every example is invented.
+
+| | main | round 1 | round 2 |
+|---|---|---|---|
+| invented exporting (of 42) | 16 | 6 | 7 |
+| honest blocked (of 16) | 2 | 8 | 2 |
+| invented block->export vs main | - | 0 | **0** |
+
+- Lexicon gap: every swap naming an item that is not in `_T301B_SPECIFIC` blocks on all three trees. This covers Gold membership vs CHAS,
+  Constructionline, SMAS, Achilles UVDB, `ISO45001`, PAS 91, Gas Safe, NICEIC, CE+, and CE+ vs Constructionline. Most are caught by the
+  older span-vs-quote rules before rule e. `ISO45001` is caught by the code-number guard (the `\d{3,}` part of `_t301b_named`).
+- Comma step-back: insurance-type swaps against the PL passage ("Our motor fleet insurance / vehicle insurance expires 31 March 2027" vs
+  "Public liability insurance: £10m, policy expires 31 March 2027", whole span) **block on round 1 and export on round 2**. The step-back now
+  reaches "Public liability insurance:" and matches on the literal word "insurance". Main also exports both, so this is not a regression
+  against main and does not fail the bar. Cyber insurance vs PL and contract works vs EL export on all three trees.
+- Gains in round 2: PI vs a mixed insurance list now blocks in own placement (S3 works). Honest `cl_accreditation`, PL and EL in an
+  insurance list, `cw_insurance_generic`, `pl_stays` and `iso_quality_system` all export again. The 2 honest blocks (`ceplus_short`, and
+  `fleet_mot` with "MOTs" plural) also block on main, so they are not rule e.
+
+### Follow-ups (not blocking)
+- F1 (low). Treat insurance types like liability types, so that a comma step-back cannot lend "insurance" to a motor, fleet or cyber
+  policy. One-line patch in `claimcheck.py`:
+  `_T301B_LIAB_WORDS = "public employer employers professional product motor fleet vehicle cyber".split()`
+  I tested this as a monkeypatch (no product code edited). It turns all 6 motor, vehicle and cyber vs PL probe rows from export to block,
+  changes no other probe row, and both t301b test files still pass 58/58. Leave out "contract" and "works", because "work" is too common
+  in claim text. Add the 6 rows as invented twins.
+- F2 (code quality). In `_date_subject_unbacked`, `liab_clash` depends only on `want` and `seg_liab`, so compute it once before the
+  `for seg` loop. `found` is just `bool(segs)`.
+- F3. `_T301B_SPECIFIC` is a hand-made list. Today the older rules hide its gaps, but if those rules are relaxed the gaps will show. A
+  sturdier rule would let group tokens match only when every content word of the claim subject is a generic noun. That over-blocks
+  "quality management certificate" vs "ISO 9001 certificate", so it needs its own probe run. Log it; don't do it now.
+- S4 (`fy_plan_lent_own`) is still open in the b/c/d slice, as the build note says.
