@@ -1048,7 +1048,7 @@ _T301B_SPECIFIC = frozenset("chas iso cyber essentials safecontractor constructi
                             "product dbs mot citb gdpr fors rospa sssts achilles exor smas".split())
 
 
-_T301B_LIAB_WORDS = "public employer employers professional product".split()
+_T301B_LIAB_WORDS = "public employer employers professional product motor fleet vehicle cyber".split()   # T-376 F1: insurance types too
 
 
 def _t301b_words(text: str) -> set[str]:
