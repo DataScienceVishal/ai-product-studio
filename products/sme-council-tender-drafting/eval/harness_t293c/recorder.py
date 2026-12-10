@@ -14,7 +14,7 @@ def pytest_configure(config):
     real = cc.apply_rules
     path = os.environ["REC_OUT"]
 
-    def wrapped(draft, model_claims, passages, outside_ids):
+    def wrapped(draft, model_claims, passages, outside_ids, *rest):   # T-301b: apply_rules grew a 5th arg (kept)
         try:
             claims = [{k: getattr(m, k) for k in ("span", "kind", "cited_ids", "verdict", "evidence_quote", "reason")} for m in model_claims]
             rec = json.dumps({"draft": draft, "claims": claims, "passages": {str(k): v for k, v in passages.items()},
@@ -25,6 +25,6 @@ def pytest_configure(config):
                     f.write(rec + "\n")
         except Exception:
             pass
-        return real(draft, model_claims, passages, outside_ids)
+        return real(draft, model_claims, passages, outside_ids, *rest)
 
     cc.apply_rules = wrapped

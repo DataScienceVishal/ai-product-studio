@@ -1011,6 +1011,104 @@ def _direction_conflict(span: str, quote: str, scope: str) -> bool:
     return False
 
 
+# T-301b: two block-only tests for a claim span that carries its own financial year or date.
+_DATE_CUE_WORDS = frozenset("valid validity expire expires expired expiry expiring until till to on by due renewal renew renews renewed current "
+                            "currently runs run running ends end ending held holds hold date dated remain remains remained remaining stay stays "
+                            "still force place".split())
+
+
+_FY_HEADING_WORDS = frozenset("reporting financial fiscal year period fy to ended ending the for accounts figures data all march".split())
+
+
+def _fy_heading_only(key: str, pool: list[str]) -> bool:
+    """A passage sentence that is only a year label ("Reporting year 2025/26", "Financial year 2025/26. Year to 31 March 2026") dates the whole passage."""
+    for p in pool:
+        for seg in re.split(r"[.;\n]|\|\s*\|", _fy_end_canon(p)):
+            if key in _fys(seg) and not {w for w in re.findall(r"[^\W\d_]+", _blank_fy(seg).casefold()) if w not in _FY_HEADING_WORDS}:
+                return True
+    return False
+
+
+def _fy_unscoped(span: str, quote: str, scope, pool: list[str]) -> bool:
+    """T-301b (slice 2 a, b): a financial year the claim span names must be stated in the quote or in the table row / sentence of the quote, never
+    only in another sentence of the same cited passage (a plan's "2025/26" lent to a figure of "last year"). A passage sentence that is only a
+    year label ("Reporting year 2025/26.") dates the passage and still counts. `scope` is a function, called only when the span holds an FY. Block-only."""
+    mine = _fys(strip_marks(span))
+    if not mine:
+        return False
+    have = _fys(quote) | _fys(scope())
+    return any(k not in have and not _fy_heading_only(k, pool) for k in mine)
+
+
+_T301B_GROUPS = {"@cert": "certificate certificates certification accreditation accreditations registration membership accredited certified "
+                          "registered".split(),
+                 "@ins": "insurance insurances cover covered policy policies indemnity insured".split()}
+_T301B_GENERIC = {w: g for g, ws in _T301B_GROUPS.items() for w in ws}
+_T301B_SPECIFIC = frozenset("chas iso cyber essentials safecontractor constructionline ukas liability public employer employers professional "
+                            "product dbs mot citb gdpr fors rospa sssts achilles exor smas".split())
+
+
+_T301B_LIAB_WORDS = "public employer employers professional product".split()
+
+
+def _t301b_words(text: str) -> set[str]:
+    return {_stem(w) for w in re.findall(r"[^\W\d_]{3,}", text.casefold()) if w not in _DATE_CUE_WORDS and w not in _STOP and _stem(w) not in _STOP_STEMS}
+
+
+def _t301b_named(text: str) -> bool:
+    """The text names a specific item (CHAS, ISO, Cyber Essentials, public liability ...) or carries a code (9001)."""
+    return bool(re.search(r"\d{3,}", text)) or any(w in _T301B_SPECIFIC for w in re.findall(r"[^\W\d_]{3,}", text.casefold()))
+
+
+def _t301b_groups(text: str) -> set[str]:
+    return {_T301B_GENERIC[w] for w in re.findall(r"[^\W\d_]{3,}", text.casefold()) if w in _T301B_GENERIC}
+
+
+def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
+    """T-301b (slice 2 e): the date sits in the quote or its scope, but in the clause of ANOTHER item ("Our insurance is valid to 3 September
+    2027" against "ISO 9001 certificate valid to 3 September 2027"). The clause holding that date (stepping back over clauses that hold only
+    validity words, or, across a comma, only a generic item noun) must share a content word with the claim's own text `subject`. Round 2: a
+    generic item noun (certificate, certification, accreditation, registration, membership; insurance, cover, policy, indemnity) matches its
+    group, but only when the claim names no specific item (CHAS, ISO and a code, Cyber Essentials, public or employers' liability ...).
+    A subject with no content word asserts no item: not blocked. Block-only."""
+    sub = _DATE.sub(" ", subject)
+    want = _t301b_words(sub)
+    if not want:
+        return False
+    want_groups = set() if _t301b_named(sub) else _t301b_groups(sub)
+    liab = {_stem(w) for w in _T301B_LIAB_WORDS}
+    nums_w = set(re.findall(r"\d{3,}", sub))   # (hoisted out of the loop, T-301b S2)
+    key = lambda m: (m.group(1).lstrip("0"), m.group(2)[:3].casefold())  # noqa: E731
+    dm = _DATE.search(_numeric_dates(_fy_end_canon(strip_marks(date_text))))
+    if not dm:
+        return False
+    k = key(dm)
+    hay = _numeric_dates(_fy_end_canon(strip_marks(hay)))
+    found = False
+    segs = [sg for sg in re.split(r"[.;\n]|\|\s*\|", hay) if any(key(m) == k for m in _DATE.finditer(sg))]
+    seg_liab = _t301b_words(" ".join(segs)) & liab   # a liability type of those sentences that the claim's own type is not among
+    for seg in segs:
+        found = True
+        parts = re.split(r"(?i)(,|\b(?:and|but|while|whereas|which)\b)", seg)
+        clauses, delims = parts[0::2], parts[1::2]
+        for i, cl in enumerate(clauses):
+            if not any(key(m) == k for m in _DATE.finditer(cl)):
+                continue
+            own_txt = _DATE.sub(" ", cl)
+            own = _t301b_words(own_txt)
+            j, txt = i, own_txt
+            while True:   # a clause of validity words only ("valid to 3 September 2027") takes the clauses before it, up to the previous date
+                have, nums_h = _t301b_words(txt), set(re.findall(r"\d{3,}", txt))
+                liab_clash = bool(want & liab and seg_liab and not want & seg_liab)   # public is not employers' liability
+                if not (nums_w and nums_h and not nums_w & nums_h) and not liab_clash and (have & want or want_groups & _t301b_groups(txt)):   # "ISO 9001" is not "ISO 14001"
+                    return False
+                if j == 0 or _DATE.search(clauses[j - 1]) or (own and (_t301b_named(own_txt) or delims[j - 1] != ",")):
+                    break
+                j -= 1
+                txt = clauses[j] + " " + txt
+    return found
+
+
 def _figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None, kept: list[str] | None = None) -> bool:
     """Every figure and code of the span is in the quote; or, when the quote holds no figure the span lacks (nothing in the quote
     conflicts: 94.6 against a claimed 93.1), in the same table row or sentence as the quote (T-235; before: anywhere in the cited
@@ -1035,6 +1133,10 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return cache[0]
     if not _dates_ok(span, quote, scope_of, pool, evidence):
         return False
+    if _fy_unscoped(span, quote, scope_of, pool):
+        return False   # T-301b a, b
+    if any(_date_subject_unbacked(span, m.group(0), quote + " \n " + scope_of()) for m in _DATE.finditer(_numeric_dates(_fy_end_canon(strip_marks(span))))):
+        return False   # T-301b e
     if _trend_unbacked(span, quote, scope_of, pool, kept if kept is not None and len(kept) == len(pool) else None):
         return False   # T-304: a trend word on a figure needs two figures of two periods (or the quote's own wording)
     _tpool = kept if kept is not None and len(kept) == len(pool) else pool
@@ -3718,7 +3820,7 @@ def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = ""
 
 
 def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str],
-                   spans: list[str] | None = None) -> list[tuple[int, int]]:
+                   spans: list[str] | None = None, other_item: list | None = None) -> list[tuple[int, int]]:
     """Ranges of draft[a:b] (with their year-label words) that the cited passages back: an FY token that the claim's own quote scope states
     for that FY, and a textual date that `_dates_ok` finds in the quote scope after a validity cue (valid, expires, until, ...)."""
     if not quotes or not pool:
@@ -3759,6 +3861,11 @@ def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], qu
         if any(w not in _DATE_FILL for w in re.findall(r"[^\W\d_]+", gap.casefold())) or len(re.findall(r"[,;.:!?]", gap)) > 1:
             continue
         if not _dates_ok(m.group(0), quote, lambda: scope, pool, " ".join(pool)):
+            continue
+        subject_start = min(s_ for s_, e in covered if e == max(prev))
+        if _date_subject_unbacked(draft[subject_start:max(prev)], m.group(0), quote + " \n " + scope):
+            if other_item is not None:
+                other_item.append(m.group(0))   # T-301b e: the date is in the quote scope, but on another item: the caller blocks the sentence
             continue
         out.append((a + p0, a + m.end()))
     return out
@@ -4703,8 +4810,12 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             continue  # cited, and the model made a claim about it that is already blocking
         if inside and any(c.verdict == "supported" for c in inside):
             _pool = [passages[n] for n in ids if n in passages and n not in outside_ids]
+            _other_item: list = []
             covered = covered + _label_covers(draft, a, b, covered, [c.evidence_quote for c in inside if c.verdict == "supported" and c.evidence_quote], _pool,
-                                         [c.span for c in inside if c.verdict == "supported" and c.evidence_quote])   # T-293c2
+                                         [c.span for c in inside if c.verdict == "supported" and c.evidence_quote], _other_item)   # T-293c2
+            if _other_item:   # T-301b e: a date that the cited passage gives to another item
+                out.append(CheckedClaim(sentence, "factual", sorted(ids), "unchecked", None, "No claim covered the facts in this sentence.", "rule"))
+                continue
             clause = _uncovered_clause(draft, a, b, covered)
             if clause and _clause_backed(clause, ids, passages, outside_ids):
                 # T-293b: the model's claims cover one clause of a compound cited sentence ("employers' liability insurance of
