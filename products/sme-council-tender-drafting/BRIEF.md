@@ -39,7 +39,9 @@ Terms are defined at first use. **Claim** = one factual statement in a draft ans
 ```
 Sources: `DESIGN.md` sections 1, 2, 4.5; routes in `app/backend/app/routes/tender.py` (upload, extract, confirm, draft, check, coverage, signoff, attest, export, reopen).
 
-The three AI steps all use the same model: gpt-5-mini through Azure OpenAI's Responses API, reasoning effort "low" (`EVAL.md` Run configuration; `app/backend/app/tender/claimcheck.py` for the check).
+In the diagram, **BM25** is a standard word-matching score that ranks passages by the question's words they contain, giving more weight to rarer words, less extra credit for each repeat, and adjusting for passage length (`app/backend/app/tender/evidence.py` `_bm25`).
+
+The three AI steps all use the same model: gpt-5-mini through Azure OpenAI's Responses API (Azure's newer request format for calling the model, `POST .../openai/v1/responses`, as opposed to the older chat-completions format; `app/backend/app/ai.py`), reasoning effort "low" (`EVAL.md` Run configuration; `app/backend/app/tender/claimcheck.py` for the check).
 
 How a demo starts without any AI (new in T-381):
 
@@ -114,7 +116,7 @@ Each part: what it does, key code, trade-offs, and what the user sees when it fa
 - Failure the user sees: export is refused until flagged sentences are fixed, deleted or attested; the Coverage page lists "Sentences the check could not support" (`gtm/DEMO-SCRIPT.md`). The trade-off of owner attestation is in `ADR/0002-signer-attestation.md`.
 
 ### 4.7 Platform inherited from the starter
-Sign-in, tenant isolation, CSRF, rate limits, per-day AI caps, logging without personal data, health checks and deploy workflow are the starter's, and are explained in the starter's own brief (`products/_starter/BRIEF.md`). The tender build adds composite tenant foreign keys on 12 new tables (`DESIGN.md` section 3; `app/DATA.md` lists all 12). Things that matter for a live demo: the app's trial caps allow roughly one draft-plus-check pair per tenant per day (`DESIGN.md` 4.3 "App-path sizing"); live payments (billing is off for this product, `app/backend/app/config.py` `billing_enabled = False` per `DOD.md` section 2), real email (outbox only) and Azure deployment are not done.
+Sign-in, tenant isolation, CSRF, rate limits, per-day AI caps, logging without personal data, health checks and deploy workflow are the starter's, and are explained in the starter's own brief (`products/_starter/BRIEF.md`). The tender build adds composite tenant foreign keys (a database link that must match both the tenant id and the parent row id, so a row cannot point at another tenant's parent even if the code has a bug; `DESIGN.md` section 3) on 12 new tables (`DESIGN.md` section 3; `app/DATA.md` lists all 12). Things that matter for a live demo: the app's trial caps allow roughly one draft-plus-check pair per tenant per day (`DESIGN.md` 4.3 "App-path sizing"); live payments (billing is off for this product, `app/backend/app/config.py` `billing_enabled = False` per `DOD.md` section 2), real email (outbox only) and Azure deployment are not done.
 
 ### 4.8 Demo seed and "Try with sample data" (new, T-381, merged to main)
 What it is: a way to start a demo with no live AI and no manual set-up, which `DOD.md` listed as the top demo-critical gap.
@@ -189,7 +191,7 @@ Selling is locked, so these are practice answers for a private demo, not a pitch
 | Known-limits reading | limits | `gtm/LIMITS.md` |
 | 6 and 7 Coverage, sign-off, export | gate and Word file | 4.6 |
 
-Add one beat: if asked "has it been tested hiding an added sentence in a whole draft?" use section 4.9. When showing the sample pack, point at the banner and say plainly that the sample results are scripted (section 4.8). Notice: `gtm/DEMO-SCRIPT.md` still says "Until Q-25 is answered or defaults, treat the demo as internal rehearsal" although Q-25 is answered A, and it does not describe the sample-data start; this brief does not edit it.
+Add one beat: if asked "has it been tested hiding an added sentence in a whole draft?" use section 4.9. When showing the sample pack, point at the banner and say plainly that the sample results are scripted (section 4.8). The demo script opens with the owner-only "Try with sample data" start and points buyers to the `/help` FAQ (`gtm/DEMO-SCRIPT.md`, refreshed by T-394).
 
 ## 7. Limits and roadmap
 
