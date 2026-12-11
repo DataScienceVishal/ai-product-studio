@@ -216,3 +216,57 @@ on 7f4fccf7.
 CHANGES. Top issue: C5. One honest row that main exports now blocks: "Fleet insurance with a motor trade insurer, renews ...". The
 deny-list lookahead misses "insurer". Add a same-segment fleet/vehicle guard (or at least "insurers?"), plus the honest test. Nothing
 else blocks the merge. F-a to F-e remain follow-ups.
+
+## Re-check 3 (head c2eddd5e = round 4 bd16515f + clean merge of origin/main 66472a6c)
+
+Round 4 (diff b8612008..bd16515f) adds "insurers?" to the motor-trade lookahead and a new guard, `_T301B_FLEETWORD`
+(`fleets?|vehicles?|vans?`): in `_date_subject_unbacked` a date segment that holds any of those words is no longer read as motor trade
+(claimcheck.py:1065 and :1172). It also adds the honest test `fleet_mt_insurer` (whole; own is skipped because it blocks on main).
+Trees compared: main = origin/main 66472a6c (a worktree under /tmp/claude-0, removed afterwards), branch = c2eddd5e.
+New probe: `reviews/T-376-f2f4-recheck3-probe.py`, with 8 invented and 8 honest cases, whole and own. All rows were invented for this check.
+
+### Probe results (number of rows that export)
+| Probe | invented main / branch | honest main / branch | honest newly blocked vs main | invented newly exported vs main |
+|---|---|---|---|---|
+| T-376-f2f4-review-probe.py | 27 / 11 of 34 | 28 / 28 of 36 | 0 | 0 |
+| T-376-probe.py | 8 / 1 of 30 | 48 / 48 of 66 | 0 | 0 |
+| T-376-probe-r1.py | 12 / 2 of 24 | 18 / 18 of 20 | 0 | 0 |
+| T-301b-probe-r2.py | 1 / 1 of 42 | 14 / 14 of 16 | 0 | 0 |
+| T-376-probe-f2f4.py | 26 / 2 of 44 | 39 / 39 of 40 | 0 | 0 |
+| T-376-f2f4-recheck1-probe.py | 31 / 10 of 40 | 27 / 27 of 40 | 0 | 0 |
+| T-376-f2f4-recheck2-probe.py | 20 / 0 of 20 | 15 / 15 of 20 | 0 (C5 row fixed) | 0 |
+| **T-376-f2f4-recheck3-probe.py (new)** | 14 / 8 of 16 | 9 / 4 of 16 | **5** | 0 |
+
+- The C5 fix works. `fleet_mt_specialist_insurer:whole` exports. The control rows `fleet_vs_mt_roadrisks`, `vehicle_vs_mt_policy` and
+  `fleet_vs_mt_underwriter_policy` still block, whole and own. "Underwriter", "scheme" and "dealer" next to a fleet claim export, because
+  the guard covers them.
+- **C6 (merge bar, 5 rows):** the guard is too broad. It fires whatever the claim says, so a motor-trade claim cited to its **own**
+  motor-trade passage now clashes whenever that passage names vehicles or vans. Motor trade policies routinely do: "customer vehicles",
+  "vehicles on trade plates", "up to 20 vans". The segment loses its motor-trade reading, `want_trade and typed and not any(typed)`
+  (claimcheck.py:1110) then fires, and the honest claim blocks. Main exports all 5:
+  - `mt_policy_vans_same` (whole, own): "Our motor trade policy expires 31 March 2027" vs "Motor trade policy covering up to 20 vans
+    expires 31 March 2027."
+  - `roadrisks_vehicles_same` (whole, own): "Our road risks cover expires ..." vs "Road risks cover for vehicles on trade plates with
+    Aviva expires 31 March 2027."
+  - `mt_roadrisks_vehicles_same:own`.
+  To confirm the cause, I ran the probe on the branch with `_T301B_FLEETWORD` patched to match nothing. All 5 then export.
+  Fix: apply the guard only when the claim is not motor trade. At claimcheck.py:1172, use
+  `_t301b_trade(sg) and (want_trade or not _T301B_FLEETWORD.search(sg))`, with `want_trade = _t301b_trade(sub)` computed once. Then a
+  fleet or vehicle claim keeps the C5 behaviour, and a motor-trade claim keeps the round 3 behaviour. Add `mt_policy_vans_same` and
+  `roadrisks_vehicles_same` as honest tests (whole and own).
+- Known limit, not blocking (main exports all of these too): when the guard does fire, a fleet or vehicle claim exports against a real
+  motor-trade policy whose text names vehicles. Examples: `fleet_vs_mt_customer_vehicles`, `vehicle_vs_mt_vehicles_in_care`,
+  `van_vs_roadrisks_vans` and `fleet_vs_roadrisks_not_fleet`. A tighter rule would apply the guard only when the fleet or vehicle word
+  comes before the motor-trade phrase, or when the fleet or vehicle word is the head of an insurance noun phrase ("fleet insurance",
+  "vehicle policy"). Add this to follow-ups F-a to F-e.
+
+### Tests
+- Targeted: `tests/test_tender_claimcheck_t376*.py` and `tests/test_tender_claimcheck_t301b*.py` from app/backend, `-n 3`: 191 passed,
+  6 skipped, exit 0.
+- I did not run the full suite. The lead is running it on c2eddd5e.
+
+### Verdict
+CHANGES. Top issue: C6. The C5 fleet/vehicle guard runs even when the claim itself is motor trade, so 5 honest motor-trade rows that
+main exports now block (for example "Motor trade policy covering up to 20 vans"). The fix is one line: gate the guard on `not want_trade`.
+Add two honest tests. Everything else meets the bar: 0 honest newly blocked on the seven earlier probes, and 0 invented newly exported vs
+main on all eight.
