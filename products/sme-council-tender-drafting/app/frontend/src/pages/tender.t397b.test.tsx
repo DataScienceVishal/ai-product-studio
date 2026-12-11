@@ -69,8 +69,9 @@ describe("cutText (T-396 nit: grapheme-safe title cut)", () => {
 
 describe("B-8: long unbroken strings wrap instead of widening the page", () => {
   const css = readFileSync(`${process.cwd()}/src/index.css`, "utf8");
-  it("the base layer lets any text wrap (overflow-wrap inherits from body)", () => {
-    expect(css).toMatch(/body\s*\{\s*overflow-wrap:\s*anywhere/);
+  it("the base layer wraps long words but keeps ordinary words whole (review M1)", () => {
+    expect(css).toMatch(/body\s*\{\s*overflow-wrap:\s*break-word/);
+    expect(css).not.toMatch(/body\s*\{\s*overflow-wrap:\s*anywhere/);
   });
   it("pack titles and buyers wrap and can shrink in the list", async () => {
     const title = "T".repeat(190);

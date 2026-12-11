@@ -27,3 +27,8 @@ Branch `p/sme-council-tender-drafting/T-397b` (not merged; no state/ files touch
 - Full 13.5k backend suite and the other e2e scenarios not run here; the alembic/db-setup/pip-audit CI steps not run. No migration was added.
 - Slow-task threshold is a guess (5 min of silence). A genuinely slow single model call (up to 180 s) stays below it.
 - Unverified: the real outage repro of B-5 against a stopped Postgres; covered by simulated failure only.
+
+## Fix for review M1 (run d31a)
+- `app/frontend/src/index.css`: body `overflow-wrap: break-word` (was `anywhere`), so ordinary words in table cells stay whole; the targeted `wrap-anywhere` classes still shrink names, titles and filenames.
+- `tender.t397b.test.tsx`: the CSS test now asserts break-word and that `anywhere` is not on body.
+- vitest 332/332, `tsc -b` clean; `scripts/e2e.sh` (Postgres 16, fake AI): rc=0, 7 x "E2E PASS" incl. "tender layout at 375px". Screenshot regenerated: `reviews/T-397b-coverage-375.png` shows "Answered" and "Confirmed" unsplit.
