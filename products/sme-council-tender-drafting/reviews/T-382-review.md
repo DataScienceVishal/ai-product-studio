@@ -43,3 +43,50 @@ None.
    argument (and fix its default path depth for products/<slug>/app).
 4. README test counts (820 backend, 203 frontend) are stale (13,456 / 290); refresh in a docs pass.
 5. Later: pytest-xdist could cut the backend job well under 10 min if Actions minutes matter.
+
+## Re-check 2 (7e9f7251)
+
+Scope: `git diff 61878af0 7e9f7251`: `test_worker_is_not_dumpable_while_it_reads_the_upload` in
+app/backend/tests/test_tender_ingest.py (lines 1169-1211) and `on.push.paths` in
+.github/workflows/sme-council-tender-drafting-ci.yml (line 12).
+
+### Test change: PASS
+- Still proves T-272 C1. The probe stands in for the worker through the real `ingest.run_worker` spawn path, calls the
+  real `parse_worker.make_undumpable()`, forks a child with the same uid that also calls it, and the parent then
+  tries `open("/proc/<child>/mem")`. When not root, `PermissionError` is required. Root is exempt (CAP_SYS_PTRACE), and
+  the root-independent `PR_GET_DUMPABLE == 0` assertion is still there.
+- Run as root: 2 passed (`-k dumpable`).
+- Run as non-root (`setpriv --reuid=65534 --regid=65534 --clear-groups`, on a copy of the product tree): 2 passed; 20
+  repeated runs all passed, so no flakiness seen.
+- Mutation, run as non-root on the copy: made `make_undumpable()` return early. The test fails on `dumpable == 1`.
+  With that assertion also removed, the new check fails by itself: `assert 'opened' == 'PermissionError'`. So it
+  is not a no-op, and it catches the control being removed. Copy deleted afterwards; the worktree was never edited.
+- Flakiness and process handling: the dumpable flag is per-mm and fork copies it, so the child is undumpable from
+  the moment it exists. The `sleep(0.2)` race cannot cause a false "opened". `finally` always writes the pipe and
+  calls `waitpid(pid)`, so no zombie is left. The child exits with `os._exit(0)`, and if the parent dies it gets EOF
+  on `read`. On CI the runner is non-root and pytest runs without sudo, so the assertion really runs there.
+- Minor (not blocking): the comments "let the child reach make_undumpable()" and the child's own call suggest a race
+  that does not exist; one line saying the flag is inherited across fork would be clearer. In the child, wrap the
+  body in `try/finally: os._exit(...)` so an exception can never fall through into the parent's code path.
+
+### Paths narrowing: CHANGES
+- It does still trigger on the workflow file and on `products/sme-council-tender-drafting/app/**`.
+- But the backend suite depends on product files outside app/ that are not docs:
+  - `products/sme-council-tender-drafting/eval/`: the autouse `_ledger_anywhere` fixture in
+    app/backend/tests/conftest.py:242-245 imports `eval.ledger` for every test. About 30 test modules import
+    eval.score, eval.run, eval.tune_v2, eval.t341_live and the eval/probes/*, harness, replay_data and
+    extraction_known_limits files.
+  - `products/sme-council-tender-drafting/demo-data/`: test_tender_demo_seed.py:16.
+  - `products/sme-council-tender-drafting/reviews/T-350b-fresh.py`: test_tender_claimcheck_t350b.py:176.
+- With 7e9f7251, a push that changes only eval/ (for example ledger.py or score.py) or only demo-data/ gets no CI
+  run, so a regression can reach main with no red signal. That is a loss of coverage compared with 61878af0. (My
+  suggestion 1 above caused this by proposing `app/**` without checking these imports.)
+- Fix (line 12):
+  `paths: ["products/sme-council-tender-drafting/app/**", "products/sme-council-tender-drafting/eval/**",
+  "products/sme-council-tender-drafting/demo-data/**", "products/sme-council-tender-drafting/reviews/*.py",
+  ".github/workflows/sme-council-tender-drafting-ci.yml"]`. Better still, move T-350b-fresh.py under app/backend/tests
+  and drop the reviews clause. Update the line-2 comment to match.
+
+### Verdict: CHANGES
+Only the paths gap is left. The test change is good to merge as it is. Once the paths are widened as above this
+is a PASS, and no re-run of the test analysis is needed.
