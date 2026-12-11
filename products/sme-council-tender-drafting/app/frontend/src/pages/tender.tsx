@@ -440,7 +440,7 @@ function ReqRow({ r, locked, onChanged }: { r: Req; locked: boolean; onChanged: 
       ) : (
         <>
           <p dir="auto" className="mt-2 whitespace-pre-wrap text-slate-900">{r.text}</p>
-          {r.source_quote && <blockquote dir="auto" className="mt-2 border-l-4 border-slate-300 pl-3 text-sm text-slate-600">{r.source_quote}{r.source_page ? ` (${r.source_page_label === "page" ? "page" : "section"} ${r.source_page})` : ""}</blockquote>}
+          {r.source_quote && <blockquote dir="auto" className="mt-2 border-s-4 border-slate-300 ps-3 text-sm text-slate-600">{r.source_quote}{r.source_page ? ` (${r.source_page_label === "page" ? "page" : "section"} ${r.source_page})` : ""}</blockquote>}
         </>
       )}
       {problem && <div className="mt-2"><Alert>{problem}</Alert></div>}
@@ -775,7 +775,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
                   <li key={p.display_no} data-testid={`passage-${p.display_no}`}>
                     <p className="text-sm font-semibold text-slate-800">{p.label} · {p.document}, {p.page_label === "page" ? "page" : "section"} {p.page_from}{p.page_to !== p.page_from ? `-${p.page_to}` : ""}</p>
                     {p.removed ? <Alert>This evidence was removed. Re-check this answer after you fix the citation.</Alert>
-                      : <blockquote dir="auto" className="mt-1 border-l-4 border-blue-200 pl-3 text-sm text-slate-800">{p.text}</blockquote>}
+                      : <blockquote dir="auto" className="mt-1 border-s-4 border-blue-200 ps-3 text-sm text-slate-800">{p.text}</blockquote>}
                   </li>
                 ))}
               </ul>
