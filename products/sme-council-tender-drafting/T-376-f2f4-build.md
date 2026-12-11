@@ -24,3 +24,10 @@ Still exporting (left): `cyber_ins_vs_pl_in_cepl:whole`, `fleet_ins_vs_fors_in_f
 
 ## Tests
 app/backend/tests/test_tender_claimcheck_t376_f2f4.py: invented blocks and honest twins (whole and own placements); the blocking rows fail on main.
+
+## Fix after first full suite
+The first cut keyed F2 on any @ins word, so "The policy was approved on ..." (t245/t246, 8 tests) blocked. F2 now triggers only on
+insurance/insured/indemnity, or policy/cover next to an insurance or liability type. Probe numbers above are after this fix.
+
+## Full suite
+Tested sha e1cc6f2f: `pytest -q -n 3` in app/backend, exit 0, 0 FAILED lines; progress dots 13277 passed, 56 skipped, 31 xfail (the quiet config prints no summary line, counts from the dot rows).
