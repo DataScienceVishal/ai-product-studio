@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
 @layer base {
+  /* B-8: a long unbroken company name, filename or title wraps instead of widening the page. overflow-wrap inherits, so this covers every text node; table cells shrink too because `anywhere` lowers min-content. */
+  body { overflow-wrap: anywhere; }
   :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 }

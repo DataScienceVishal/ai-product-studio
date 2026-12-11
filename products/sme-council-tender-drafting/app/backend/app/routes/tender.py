@@ -338,7 +338,8 @@ def req_out(r: Requirement, modes: dict | None = None) -> dict:
 
 
 def task_out(t: AITask) -> dict:
-    return {"id": str(t.id), "kind": t.kind, "status": t.status, "error_code": t.error_code, "attempts": t.attempts}
+    return {"id": str(t.id), "kind": t.kind, "status": t.status, "error_code": t.error_code, "attempts": t.attempts,
+            "updated_at": t.updated_at.isoformat() if t.updated_at else None}  # last claim or heartbeat: the UI says "taking longer" when it is old (B-5)
 
 
 @router.post("/packs/{pack_id}/extract", status_code=202)

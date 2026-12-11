@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Iterable, Sequence
 
@@ -75,10 +76,32 @@ class GateReq:
     text: str = ""
 
 
+def safe_cut(text: str, n: int) -> str:
+    """The first `n` code points of `text`, backed off so a combining mark, variation selector, zero-width joiner (emoji
+    sequence), emoji modifier or half a flag is never separated from its base (T-397b; stdlib has no grapheme segmenter)."""
+    if len(text) <= n:
+        return text
+    def glued(i: int) -> bool:  # does the character at i belong with the one before it?
+        c, prev = text[i], text[i - 1]
+        if unicodedata.category(c).startswith("M") or c in "\u200d\u200c" or "\ufe00" <= c <= "\ufe0f" or "\U0001f3fb" <= c <= "\U0001f3ff":
+            return True
+        if prev == "\u200d":
+            return True
+        if "\U0001f1e6" <= c <= "\U0001f1ff" and "\U0001f1e6" <= prev <= "\U0001f1ff":  # flags: regional indicators pair up
+            run = 0
+            while i - 1 - run >= 0 and "\U0001f1e6" <= text[i - 1 - run] <= "\U0001f1ff":
+                run += 1
+            return run % 2 == 1
+        return False
+    while n > 0 and glued(n):
+        n -= 1
+    return text[:n]
+
+
 def qlabel(r: GateReq) -> str:
     """How a person names the question in a reason: its number and a short title, never the database id (unless there is nothing else)."""
     words = " ".join(r.text.split())
-    title = (words[:50].rstrip() + "...") if len(words) > 50 else words
+    title = (safe_cut(words, 50).rstrip() + "...") if len(words) > 50 else words
     num = r.ref.strip() or (f"no. {r.seq}" if r.seq else "")
     if num and title:
         return f'{num} ("{title}")'

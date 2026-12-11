@@ -92,6 +92,39 @@ describe("App when signed in", () => {
     expect(logout[1].headers["X-Requested-With"]).toBe("fetch");
   });
 
+  it("a /me reply that lands after sign-out is dropped (T-397b)", async () => {
+    window.history.replaceState({}, "", "/");
+    signedIn();
+    render(<App />);
+    await screen.findByRole("heading", { name: "Tender packs" });
+    let lateMe!: (r: Response) => void;
+    let logoutDone!: (r: Response) => void;
+    fetchMock.mockImplementation((path: string) => {
+      if (path === "/api/auth/me") return new Promise<Response>((res) => { lateMe = res; });   // the focus refetch, still in flight
+      if (path === "/api/auth/logout") return new Promise<Response>((res) => { logoutDone = res; });
+      return Promise.resolve(reply(200, { packs: [] }));
+    });
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    screen.getByRole("button", { name: "Sign out" }).click();
+    await act(async () => { logoutDone(reply(204)); });
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    await act(async () => { lateMe(reply(200, ME)); });   // the old reply arrives now
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/login");
+  });
+
+  it("the first /me reply landing after a session-ended event is dropped (T-397b)", async () => {
+    window.history.replaceState({}, "", "/");
+    let lateMe!: (r: Response) => void;
+    fetchMock.mockImplementation((path: string) => path === "/api/auth/me" ? new Promise<Response>((res) => { lateMe = res; }) : Promise.resolve(reply(200, {})));
+    render(<App />);
+    await act(async () => { window.dispatchEvent(new Event(SESSION_ENDED)); });
+    await act(async () => { lateMe(reply(200, ME)); });
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(window.location.pathname).toBe("/login");
+  });
+
   it("a failed sign-out keeps the session and says so", async () => {
     window.history.replaceState({}, "", "/billing");
     signedIn();

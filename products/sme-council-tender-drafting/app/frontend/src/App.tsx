@@ -172,8 +172,8 @@ function Shell({ me, onSignOut, children }: { me?: Me; onSignOut?: () => void; c
           </>}
           <Link to="/help">Help</Link>
           {me && (
-            <span className="ml-auto flex items-center gap-3 text-sm text-slate-600">
-              {me.tenant.name}
+            <span className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-3 text-sm text-slate-600">
+              <span className="min-w-0 wrap-anywhere" data-testid="tenant-name">{me.tenant.name}</span>
               <button className="rounded-md border border-slate-300 px-3 py-1 hover:bg-slate-100" onClick={onSignOut}>Sign out</button>
             </span>
           )}
