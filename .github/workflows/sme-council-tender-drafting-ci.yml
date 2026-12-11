@@ -5,7 +5,7 @@
 # (T-382 got its green e2e runs on its branch before merge: 48778247520, 48785574560).
 # Left out on purpose: infra/test-deploy-workflow.sh. It text-checks the STARTER's _starter-deploy.yml and
 # _starter-ci.yml (its default path is also wrong from products/<slug>/app) and there is no tender deploy workflow
-# yet, so it would fail or test the wrong product. Add it back with the tender deploy workflow.
+# yet, so it would fail or test the wrong product. T-388 added the tender deploy workflow; its checks are infra/test-tender-deploy.sh (run below).
 name: sme-council-tender-drafting-ci
 
 on:
@@ -192,6 +192,8 @@ jobs:
         run: bash products/sme-council-tender-drafting/app/infra/test-bicep-identities.sh "$RUNNER_TEMP/bicep/shared.json" "$RUNNER_TEMP/bicep/main.json"
       - name: Cost guard on the compiled templates
         run: bash products/sme-council-tender-drafting/app/infra/cost-guard.sh "$RUNNER_TEMP/bicep/shared.json" "$RUNNER_TEMP/bicep/main.json"
+      - name: Tender deploy path checks on the compiled templates (T-388, no Azure)
+        run: bash products/sme-council-tender-drafting/app/infra/test-tender-deploy.sh "$RUNNER_TEMP/bicep/main.json" "$RUNNER_TEMP/bicep/main.parameters.json"
       - name: Script syntax
         working-directory: products/sme-council-tender-drafting/app/infra
         run: |

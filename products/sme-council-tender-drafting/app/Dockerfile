@@ -24,15 +24,16 @@ COPY --from=frontend /build/dist ./static
 
 RUN useradd --create-home --uid 10001 appuser \
     && useradd --no-create-home --shell /usr/sbin/nologin --uid 10002 parser
-# The parse worker (app/tender/parse_worker.py) can run as the separate uid 10002 `parser`, which owns nothing and cannot
-# read the app's /proc/<pid>/environ (T-260, T-248 L4). Code is root-owned and world-readable, so the worker can read it.
-# This needs a process allowed to change uid, so it is off by default and the container still runs as appuser. To turn it
-# on, prefer keeping USER appuser and granting only CAP_SETUID and CAP_SETGID through a small launcher (setpriv or file
-# capabilities on a helper), or a separate worker container; running the whole app as root is the weaker fallback
-# (see SECURITY.md, T-260 and T-267).
-# The worker reads the upload from an inherited descriptor (stdin), so no chown and no CAP_CHOWN are needed. If the uid
-# switch is refused the parse fails closed; it never falls back to the app's uid.
-USER appuser
+# The parse worker (app/tender/parse_worker.py) runs as the separate uid 10002 `parser`, which owns nothing and cannot
+# read the app's /proc/<pid>/environ (T-260, T-248 L4, T-389 L2). Switching uid needs CAP_SETUID and CAP_SETGID, so the
+# entrypoint launch.sh starts as root, drops to appuser with only those two capabilities (ambient, bounding set cut to them)
+# and runs the app from there; the worker clears them again before it reads the upload. The app process is not root, but it keeps CAP_SETUID and CAP_SETGID until the parse broker lands (NEXT-T-388.md). If setpriv or the capabilities are missing, launch.sh exits 127 and the container does not start.
+# The upload reaches the worker through an inherited descriptor (stdin), so no chown and no CAP_CHOWN are needed. If the uid
+# switch is refused the parse fails closed; it never falls back to the app's uid. The deploy (main.bicep) sets
+# PARSE_WORKER_UID=10002; without it the worker shares the app's uid (local runs and tests).
+COPY launch.sh /usr/local/bin/launch.sh
+USER root
+ENTRYPOINT ["/usr/local/bin/launch.sh"]
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"

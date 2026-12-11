@@ -1,14 +1,14 @@
 // Parameters for main.bicep. The deploy workflow exports every value below; the defaults only let
-// `az bicep build-params` compile the file anywhere. A product copying the starter changes appName.
+// `az bicep build-params` compile the file anywhere. This copy belongs to the tender product (T-388): appName tender gives ca-tender, caj-tender-migrate/-purge/-cancels, id-tender-app, id-tender-migrate and database tender.
 using './main.bicep'
 
 // Azure for Students allows new resources only in francecentral, swedencentral, spaincentral, polandcentral and
 // italynorth (ADR 0002, Region). rg-ai-studio is in uksouth, so never rely on resourceGroup().location.
 param location = 'francecentral'
 
-param appName = 'starter'
+param appName = 'tender'
 
-param image = readEnvironmentVariable('IMAGE', 'acrstudioznp96r.azurecr.io/starter:not-set')
+param image = readEnvironmentVariable('IMAGE', 'acrstudioznp96r.azurecr.io/tender:not-set')
 param revisionSuffix = readEnvironmentVariable('REVISION_SUFFIX', 'not-set')
 param liveRevisionName = readEnvironmentVariable('LIVE_REVISION', '')
 
@@ -20,6 +20,12 @@ param aiPricePerMillionTokens = readEnvironmentVariable('AI_PRICE_PER_MILLION_TO
 param billingProvider = readEnvironmentVariable('BILLING_PROVIDER', 'mock')
 param mockCheckoutEnabled = readEnvironmentVariable('MOCK_CHECKOUT_ENABLED', 'false') == 'true'
 param requireEmailVerification = readEnvironmentVariable('REQUIRE_EMAIL_VERIFICATION', 'true') == 'true'
+// Job runner and parse worker (T-388, T-389 L2). Sized for one 0.5 vCPU replica; see the parameter notes in main.bicep.
+param aiWorkerThreads = int(readEnvironmentVariable('AI_WORKER_THREADS', '2'))
+param workerAiTimeoutSeconds = int(readEnvironmentVariable('WORKER_AI_TIMEOUT_SECONDS', '180'))
+param workerAiDeadlineSeconds = int(readEnvironmentVariable('WORKER_AI_DEADLINE_SECONDS', '180'))
+param parseWorkerUid = readEnvironmentVariable('PARSE_WORKER_UID', '10002')
+
 param emailProvider = readEnvironmentVariable('EMAIL_PROVIDER', 'outbox')
 
 // Entra by default (ADR 0003, phase 2): the server refuses password sign-in, so a deploy that forgot DB_AUTH
