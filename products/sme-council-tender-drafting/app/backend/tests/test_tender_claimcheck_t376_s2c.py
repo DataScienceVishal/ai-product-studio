@@ -46,6 +46,24 @@ def test_honest_rows_pass(i):
     assert _exports(_case(*HONEST[i]))
 
 
+@pytest.mark.parametrize("h", ["SLA compliance", "SLA met", "Repairs within required time", "Required outcome achieved", "Commitments met",
+                               "Proposed works completed", "Planned maintenance completed"])
+def test_outcome_headers_pass(h):
+    tbl = f"| Year | {h} |\n| 2025/26 | 90.9% |\n| 2024/25 | 88% |"
+    assert _exports(_case("In 2025/26 completion was 90.9% [E-2].", "2025/26 | 90.9%", "completion was 90.9%", tbl))
+
+
+def test_sla_header_and_target_vs_actual_block():
+    for h in ["SLA", "Target vs actual"]:
+        assert not _exports(_case("In 2025/26 completion was 95% [E-2].", "2025/26 | 95%", "completion was 95%", f"| Year | {h} |\n| 2025/26 | 95% |"))
+
+
+@pytest.mark.parametrize("sent", ["In 2025/26 we hit 90.9%, beating our 85% target.", "The table below shows 2025/26 performance against target."])
+def test_actual_header_skips_sentence_rule(sent):
+    tbl = sent + "\n| Year | Actual |\n| 2025/26 | 90.9% |"
+    assert _exports(_case("In 2025/26 completion was 90.9% [E-2].", "2025/26 | 90.9%", "completion was 90.9%", tbl))
+
+
 def test_unit_helpers():
     f = cc._row_actual_only
     assert f("2025/26 | 90.9%", "2025/26", ["| Year | Actual | | 2025/26 | 90.9% |"])
@@ -53,6 +71,6 @@ def test_unit_helpers():
     assert not f("2025/26 | 95%", "2025/26", ["| Year | Target vs actual | | 2025/26 | 95% |"])
     assert not f("2025/26 | 88%", "2025/26", ["Completion for 2025/26 | 88% was the 2024/25 outturn"])
     assert f("2025/26 | 90.9%", "2025/26", ["| Year | Actual | | 2025/26 | 90.9% |\nThe 2025/26 plan was 95%."])
-    assert not f("2025/26 | 95%", "2025/26", ["| Year | Actual |\n| 2025/26 | 95% |\nThe 2025/26 plan was 95%."])
+    assert not f("2025/26 | 95%", "2025/26", ["| Year | Completion |\n| 2025/26 | 95% |\nThe 2025/26 plan was 95%."])
     assert not f("2025/26 | 95%", "2025/26", ["| Year | Actual |\n| 2024/25 | 88% |\n| Year | Target |\n| 2025/26 | 95% |"])
     assert not f("2025/26 | 95%", "2025/26", ["| Year | Required (SLA) |\n| 2025/26 | 95% |"])

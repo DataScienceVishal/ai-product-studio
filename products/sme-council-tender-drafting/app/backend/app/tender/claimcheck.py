@@ -3883,6 +3883,8 @@ def _two_col_table(row: str, pool: list[str]) -> bool:
 
 _TARGET_WORD = re.compile(r"(?i)\b(?:targets?|targeted|forecast\w*|budget\w*|plan(?:s|ned)?|projected|projections?|estimate[sd]?|estimated|goals?|aims?|aimed|expected|benchmarks?|required|sla|commitments?|ambitions?|anticipated|predicted|proposed)\b")
 _TARGET_SENT = re.compile(r"(?i)\b(?:targets?|targeted|forecasts?|plan(?:s|ned)?)\b")
+_OUTCOME_WORD = re.compile(r"(?i)\b(?:completed|achieved|met|compliance|compliant|delivered|within|done|spent)\b")
+_ACTUAL_WORD = re.compile(r"(?i)\b(?:actuals?|outturn|achieved|completed|delivered)\b")
 _TABLE_REF = re.compile(r"(?i)\b(?:below|above|table|figures?|following|these|shown)\b")
 
 
@@ -3903,19 +3905,22 @@ def _row_actual_only(row: str, key: str, pool: list[str]) -> bool:
         j = i
         while j > 0 and "|" in rows[j - 1]:
             j -= 1
+        act = False
         for x in rows[j:i + 1]:
             if _is_sep(x):
                 continue
             hc = [c.strip() for c in x.strip().strip("|").split("|")]
             if len(hc) != 2:
                 return False
-            if not re.search(r"\d", hc[1]) and _TARGET_WORD.search(hc[1]):
-                return False
+            if not re.fullmatch(r"[\d.,%£m\s]*", hc[1]):
+                if _TARGET_WORD.search(hc[1]) and not _OUTCOME_WORD.search(hc[1]):
+                    return False
+                act = act or bool(_ACTUAL_WORD.search(hc[1]))
         for u in _units(p):
             t = _text(match_tokens(u))
             if "|" in u and r in t and t != r:
                 return False
-            if "|" not in u and key in _fys(u) and _TARGET_SENT.search(u) and (_TABLE_REF.search(u) or (val and val in u)):
+            if not act and "|" not in u and key in _fys(u) and _TARGET_SENT.search(u) and (_TABLE_REF.search(u) or (val and val in u)):
                 return False
     return True
 

@@ -31,3 +31,10 @@ Result: 10356 passed, 59 skipped, 30 xfailed, 0 failed (-n 3).
 - Probe_t301b: a 0/4, b 18/38 (honest 0/6), c 0/4, d 0/3, e 0/14 (honest 0/3), f 0/30.
 - Reviewer rv.py 24 probes x own/whole, branch vs main: 0 honest newly blocked; invented newly blocked i4, i5, i10, i11 (own). Still exporting (gaps): i6 (no FY in sentence), i7, i8 (budget/projected sentences, S3), whole placement (fix 4).
 - Tests: 4 honest rows added (h1, h2, h6, h12) plus helper asserts. `-n 3 -o addopts="" -q` claimcheck+trendclaims: 10360 passed, 59 skipped, 30 xfailed in 179.98s.
+
+## Round 3 (reviewer re-check 1)
+- (a) `_TARGET_WORD` header blocks only without an outcome word (`_OUTCOME_WORD`: completed, achieved, met, compliance, compliant, delivered, within, done, spent); "actual" is not one, so "Target vs actual" still blocks. Honest: SLA compliance, SLA met, Repairs within required time, Required outcome achieved, Commitments met, Proposed works completed, Planned maintenance completed. Invented `| Year | SLA |` blocks.
+- (b) rule (iii) is skipped when a header row says actual/outturn/achieved/completed/delivered (`_ACTUAL_WORD`). Accepted cost: an Actual-headed table plus a sentence stating the row value as a plan now passes.
+- Nit: only purely numeric cells are skipped as headers.
+- Probes branch vs main (rv, rv2, rv3, probe_t301b): 0 honest newly blocked, 0 invented newly exported; probe_t301b c 0/4, d 0/3, others unchanged.
+- Suite claimcheck+trendclaims `-n 3 -o addopts=""`: 10370 passed, 59 skipped, 30 xfailed in 264.90s (an earlier run had 1 failure, my own round-2 assert contradicting (b); fixed).
