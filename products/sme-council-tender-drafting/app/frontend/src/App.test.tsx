@@ -267,3 +267,73 @@ describe("App refetches /me on window focus (T-259)", () => {
     expect(meCalls()).toBe(before);
   });
 });
+
+describe("B-4: a service outage is not a sign-out", () => {
+  const outage = () => screen.findByRole("heading", { name: "We can't reach the service right now" });
+
+  it("shows the outage screen on a 500, keeps the URL, and recovers on Try again", async () => {
+    window.history.replaceState({}, "", "/billing");
+    fetchMock.mockImplementation(async () => reply(500, { error: "internal_error", message: "x" }));
+    render(<App />);
+    expect(await outage()).toBeTruthy();
+    expect(screen.getByText("Your work is safe. Try again in a minute.")).toBeTruthy();
+    expect(window.location.pathname).toBe("/billing");
+    expect(screen.queryByRole("heading", { name: "Sign in" })).toBeNull();
+    signedIn();
+    await act(async () => { screen.getByRole("button", { name: "Try again" }).click(); });
+    expect(await screen.findByText("Acme")).toBeTruthy();
+    expect(await screen.findByText("Your plan")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "We can't reach the service right now" })).toBeNull();
+    expect(window.location.pathname).toBe("/billing");
+  });
+
+  it("shows the outage screen on a 503 and retries by itself every 15 s", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      window.history.replaceState({}, "", "/billing");
+      fetchMock.mockImplementation(async () => reply(503, { error: "service_unavailable", message: "down" }));
+      render(<App />);
+      expect(await outage()).toBeTruthy();
+      signedIn();
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_100); });
+      expect(await screen.findByText("Acme")).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("shows the outage screen on a network error", async () => {
+    window.history.replaceState({}, "", "/");
+    fetchMock.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
+    render(<App />);
+    expect(await outage()).toBeTruthy();
+    expect(window.location.pathname).toBe("/");
+  });
+
+  it("still renders public pages during an outage", async () => {
+    window.history.replaceState({}, "", "/privacy");
+    fetchMock.mockImplementation(async () => reply(500, {}));
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: /Privacy notice/i })).toBeTruthy();
+  });
+
+  it("disables the button and says Checking… while a retry is running", async () => {
+    window.history.replaceState({}, "", "/billing");
+    fetchMock.mockImplementation(async () => reply(500, {}));
+    render(<App />);
+    expect(await outage()).toBeTruthy();
+    let release: (r: Response) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => { release = resolve; }));
+    await act(async () => { screen.getByRole("button", { name: "Try again" }).click(); });
+    const busy = screen.getByRole("button", { name: "Checking…" }) as HTMLButtonElement;
+    expect(busy.disabled).toBe(true);
+    await act(async () => { release(reply(500, {})); });
+    expect((await screen.findByRole("button", { name: "Try again" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("a 401 still goes to /login", async () => {
+    window.history.replaceState({}, "", "/billing");
+    signedOut();
+    render(<App />);
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+  });
+});

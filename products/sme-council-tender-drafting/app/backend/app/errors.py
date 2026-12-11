@@ -1,12 +1,18 @@
 """One error shape for the whole API: {"error": code, "message": friendly text, "request_id": id}."""
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .logs import request_id_var
+
+log = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -15,6 +21,16 @@ class AppError(Exception):
     def __init__(self, status: int, code: str, message: str, headers: dict[str, str] | None = None):
         super().__init__(message)
         self.status, self.code, self.message, self.headers = status, code, message, headers
+
+
+def is_connection_failure(exc: DBAPIError) -> bool:
+    """Only failures to reach the database: dropped or refused connections, shutdown, too many connections."""
+    if exc.connection_invalidated:
+        return True
+    state = getattr(exc.orig, "sqlstate", None)
+    if state is None:
+        return isinstance(exc, OperationalError)  # no SQLSTATE: it failed before the server answered (connect)
+    return state.startswith("08") or state in ("57P01", "57P02", "57P03", "53300")
 
 
 def body(code: str, message: str) -> dict:
@@ -49,3 +65,22 @@ def install(app: FastAPI) -> None:
             fields.append({"field": ".".join(str(p) for p in loc[1:]), "problem": e.get("msg", "")})
         payload = body("invalid_input", "Some fields need fixing.") | {"fields": fields}
         return JSONResponse(payload, status_code=422)
+
+    async def _db_unavailable(_: Request, exc: Exception):
+        # B-4: a database outage is "try again shortly", not a generic 500 (the page would treat it as signed out).
+        # Log the type and SQLSTATE only, never the exception text.
+        log.error("database unavailable", extra={"error_type": type(exc).__name__,
+                                                 "sqlstate": getattr(getattr(exc, "orig", None), "sqlstate", None)})
+        return JSONResponse(
+            body("service_unavailable", "We can't reach our database right now. Please try again in a minute."),
+            status_code=503, headers={"Retry-After": "30"})
+
+    @app.exception_handler(DBAPIError)
+    async def _dbapi(request: Request, exc: DBAPIError):
+        if is_connection_failure(exc):
+            return await _db_unavailable(request, exc)
+        raise exc  # timeouts, deadlocks, serialization failures: a 500 with its traceback, as before
+
+    @app.exception_handler(PoolTimeout)
+    async def _pool_timeout(request: Request, exc: PoolTimeout):
+        return await _db_unavailable(request, exc)
