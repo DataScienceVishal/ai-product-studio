@@ -31,3 +31,22 @@ insurance/insured/indemnity, or policy/cover next to an insurance or liability t
 
 ## Full suite
 Tested sha e1cc6f2f: `pytest -q -n 3` in app/backend, exit 0, 0 FAILED lines; progress dots 13277 passed, 56 skipped, 31 xfail (the quiet config prints no summary line, counts from the dot rows).
+
+## Round 2 (reviewer C1-C3, S5)
+Code: claimcheck.py, 4f480fcf. Offline.
+- C1: `_t301b_trade` is now a phrase regex on raw text (`motor trade(r|rs)`, `traders' combined/road risks`, `road risk(s)`), applied to the claim subject and to each same-date segment. A bare "trade" ("trade association", "trade body", "trade credit") no longer counts.
+- C2: the F4 liability-vs-insurance clash still runs on the union of the same-date segments. The F5 motor-trade branches are per segment: a vehicle/fleet claim is blocked only when some segment is motor trade and every segment carrying a motor/fleet/vehicle type is motor trade; a motor-trade claim is blocked only when it has motor-typed segments and none is motor trade.
+- C3: `_T301B_INS_CLAUSE` gains insurer(s), underwriter(s), underwritten, premium, broker. Table rows: `_t301b_hdr_ins(quote, pool)` finds the `|` block holding the quote row and reads its first (header) row; if that holds an insurance-clause word the F2 clause test passes (`hdr_ins` argument of `_date_subject_unbacked`, both callers). Also an in-function header flag for newline-split hay.
+- S5: the F5 comment now sits above `_T301B_TRADE`.
+- Known limits: flattened tables (`| |` with no newline) do not get the header; a header holding "Policy" lends insurance to any row under it. The `:own` placements of fleet_ins_table, cyber_ins_table, fleet_ins_noins_word block on main too (claim head holds no date) and are skipped like cyber_ce_cert:own. S1-S4 not done (follow-ups).
+- Tests (test_tender_claimcheck_t376_f2f4.py): honest rows fleet_ins_trade_assoc, vehicle_ins_mt_mv, trade_ins_mt_mv, fleet_ins_table, cyber_ins_table, fleet_ins_noins_word; invented control cyber_ins_cert_table (header without insurance word still blocks).
+
+| Probe (exporting, main -> round 2) | invented | honest | honest newly blocked vs main | invented newly exported vs a3546c55 |
+|---|---|---|---|---|
+| T-376-probe.py | 8 -> 1 /30 | 48 -> 48 /66 | 0 | 0 |
+| T-376-probe-r1.py | 12 -> 2 /24 | 18 -> 18 /20 | 0 | 0 |
+| T-301b-probe-r2.py | 1 -> 1 /42 | 14 -> 14 /16 | 0 | 0 |
+| T-376-probe-f2f4.py | 26 -> 2 /44 | 39 -> 39 /40 | 0 | 0 |
+| reviews/T-376-f2f4-review-probe.py | 27 -> 11 /34 | 28 -> 28 /36 (a3546c55: 21) | 0 (a3546c55 blocked 7 of the honest rows main exports) | 0 |
+
+Full suite on 4f480fcf: `pytest -q -n 3` in app/backend, exit 0, 0 FAILED; progress dots 13282 passed, 59 skipped, 31 xfail (quiet config prints no summary line).
