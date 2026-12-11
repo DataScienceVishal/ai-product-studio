@@ -143,3 +143,27 @@ VERDICT: CHANGES
 
 Scratch scripts: /tmp/claude-0/-home-user-ai-product-studio/037558ee-0cac-5d62-bde6-a8f1fef6d97e/scratchpad/{rv.py,rv2.py,rv3.py,patch2.py}
 (`python -I patch2.py <backend> <script> <args...>` runs any of the probes with the proposed fix).
+
+## Re-check 2 (c97847e5)
+
+**Port.** The diff vs 8eccdb58 adds `_OUTCOME_WORD` and `_ACTUAL_WORD`. Both match my `patch2.py` OUT/ACT lists exactly. The header rule is
+`_TARGET_WORD and not _OUTCOME_WORD`. Rule (iii) is skipped when any header row of the block matches `_ACTUAL_WORD`. The numeric-cell nit is
+done: `re.fullmatch(r"[\d.,%£m\s]*", cell)` replaces the `\d` test.
+
+**Probes, branch vs /home/user/wt-main:**
+- `probe_t301b.py`: a 0/4, b 18/38, c 0/4, d 0/3, e 0/14, f 0/30 invented exporting; honest 0/6 and 0/3 blocked.
+- `rv2.py` (rv.py probes plus all `gen_t301.R` rows, own and whole): 0 honest newly blocked, 0 invented newly exported. The same 10 invented rows
+  are newly blocked (a_target_two_col, a_target_hdr_word, a_spacer_col, d_prose_says_target, d_forecast_note, d_wrong_year_prose_row, i4, i5, i10, i11).
+- `rv3.py`: all 9 round-2 honest regressions export again. ii_sla_hdr and ii_val_in_sent are newly blocked.
+- Fresh `rv4.py`, 8 probes: 0 differences vs main.
+  - The Outturn header plus "Our 2025/26 plan is in the table below.", the "Visits delivered on time" header and a table with an `n/a` row all export on both trees.
+  - The builder's accepted cost is confirmed: an Actual header plus "Our 2025/26 plan was 95%." with the row at 95% **exports on main too**. It is a
+    contradictory source, not a regression.
+  - A "Target met" header and a Completed header plus a "figures shown are forecasts" sentence also export on both trees. These are pre-existing
+    gaps for fix 4 or later, not regressions.
+- `tests/test_tender_claimcheck_t376_s2c.py`: 25 passed (`-n 0`). Full suite not run by me (running elsewhere).
+
+**Bar:** 0 honest newly blocked vs main beyond the intended "Target vs actual" fail-closed header, 0 invented newly exported, no perf concern, and the
+change is confined to `_row_actual_only`. Code is correct and minimal.
+
+VERDICT: PASS (merge only after the running full suite at `-n 3` is green on c97847e5).
