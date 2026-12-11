@@ -63,3 +63,42 @@ The prefix lets one letter plus an apostrophe in, and `match_tokens` keeps the w
 ## Tests
 
 See the run note at the end (the backend tests need Postgres because of the autouse fixture in conftest; run against a throwaway local Postgres 16).
+
+## Re-check 1 (commit d04fda75): PASS
+
+**C1 is resolved.** `_CAPS_RUN` (line 114) now accepts the optional `[A-Z]['’]` prefix on each word, so "Sarah O'Brien" is checked as one run.
+
+**Probes on d04fda75** (claim against evidence, result of `names_missing`):
+
+| Claim | Evidence | Result |
+|---|---|---|
+| Sarah O'Brien | Sarah Jones and Tom O'Brien | `["Sarah O'Brien"]` (blocked) |
+| Dr O'Brien | Dr Smith and Tom O'Brien | `["Dr O'Brien"]` |
+| Supplier Mary D'Arcy | Mary Smith and Joe D'Arcy | blocked |
+| O'Brien Smith | Tom O'Brien and Jane Smith | blocked |
+| O'Brien Smith | same text | `[]` |
+| straight `'` / curly `’`, mixed between claim and evidence | same name | `[]` |
+| O'Neill | evidence names O'Brien | blocked |
+| O'Brien | evidence has Brien | blocked |
+| X'Smith | evidence has Smith | blocked |
+| Smith | evidence has X'Smith | blocked |
+| I'VE / I'LL / "I'VE SEEN IT" | same text | `[]` (fewer false blocks than base) |
+
+- Through the export-path helpers: `_uncovered_invented` returns True for the two-people case and False for the honest case. `fact_triggers` now reports "Sarah O'Brien" and "D’Arcy Ltd" as triggers, which it did not before.
+
+**Other `_CAPS_RUN` call sites only fail closed.**
+- The new regex accepts everything the old one did, plus an optional prefix.
+- Fuzz check: 200,000 random strings built from capitals, `'`, `’`, spaces, newlines and name pieces. In 0 cases did the old regex's matched characters fall outside the new one's, and in 0 cases did `.search` match under the old regex but not the new one.
+- What that means for each call site:
+  - `fact_triggers` (~2994): the same triggers or more.
+  - Opinion rules (~4596, ~4685): `not _CAPS_RUN.search` refuses in the same cases or more.
+  - `facts` (~4851): True in the same cases or more.
+  - `_uncovered_invented` (~4021): when a trigger overlaps the missing text, the name check now runs on the whole name ("O'Brien Smith") instead of a fragment ("Brien Smith"). An invented run is still flagged (probes above). Only the honest apostrophe run stops being flagged, which is the point of the task.
+- None of these changes makes an export easier to pass.
+
+**Tests:** `tests/test_tender_claimcheck_t382.py` 10 passed, 0 failed, against local Postgres 16 (UTF8) at 127.0.0.1:5432. I did not run the full `test_tender_claimcheck*.py` suite myself; the coordinator's run covers it.
+
+**Still open, not blocking:**
+- S1: a possessive on the evidence side ("O'Brien's", "Tesco's") still blocks an honest claim. Same behaviour as on base.
+- S2: names with accented letters (L'Oréal) are not extracted. Same as base; this fails open.
+- S3: the e2e appendix-header change is outside this task's scope.
