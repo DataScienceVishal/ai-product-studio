@@ -5,10 +5,14 @@ import json
 import logging
 import os
 import re
+import array
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from dataclasses import dataclass
 
 log = logging.getLogger("app.tender.ingest")
@@ -103,10 +107,11 @@ def configure(parse_workers: int) -> None:
 
 
 def worker_ids() -> tuple[int, int] | None:
-    """The uid and gid to run the parse worker as (PARSE_WORKER_UID, optional PARSE_WORKER_GID), or None to keep the
-    app's own. Setting it needs a process that may change uid (root, or CAP_SETUID and CAP_SETGID; nothing else, because the worker
-    reads the upload from an inherited descriptor and no file is chowned); if the switch is
-    refused the parse fails closed (`parse_failed`) rather than running as the app user."""
+    """The uid and gid the parse worker must run as (PARSE_WORKER_UID, optional PARSE_WORKER_GID), or None for no check.
+    In the deployed container the parse broker (parse_broker.py, started by launch.sh as that uid with no capabilities)
+    starts the worker and this is the EXPECTED uid: a worker that reports another uid has its parse refused. Without
+    PARSE_BROKER_SOCKET (direct mode: local runs and tests) the app itself switches uid in Popen, which needs root or
+    CAP_SETUID and CAP_SETGID; if the switch is refused the parse fails closed (`parse_failed`) rather than running as the app user."""
     raw = os.environ.get("PARSE_WORKER_UID", "").strip()
     if not raw:
         return None
@@ -169,14 +174,18 @@ def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_
     try:
         with _open_input(data) as fh:
             ids = worker_ids()
+            broker = os.environ.get("PARSE_BROKER_SOCKET", "").strip()
             try:
-                out = _run(["-I", WORKER, kind, str(max_pages), str(max_page_chars), str(max_file_chars)], "/", ids, fh)
-            except subprocess.TimeoutExpired:
+                if broker:  # never falls back to running the worker in this process's uid
+                    out = _run_via_broker(broker, kind, fh, max_pages, max_page_chars, max_file_chars)
+                else:
+                    out = _run(["-I", WORKER, kind, str(max_pages), str(max_page_chars), str(max_file_chars)], "/", ids, fh)
+            except (subprocess.TimeoutExpired, TimeoutError):
                 log.warning("parse worker timed out")
                 return {"ok": False, "code": "parse_failed"}
             except (OSError, ValueError):  # ValueError: an invalid uid or gid in the configuration (see worker_ids)
-                log.exception("parse worker could not start (a uid or gid that is not valid, or CAP_SETUID and "
-                              "CAP_SETGID are missing); the parse fails closed. See SECURITY.md")
+                log.exception("parse worker could not start (the parse broker is unreachable, or a uid or gid that is not "
+                              "valid, or CAP_SETUID and CAP_SETGID are missing); the parse fails closed. See SECURITY.md")
                 return {"ok": False, "code": "parse_failed"}
     except OSError:
         log.exception("could not create the private input file for the parse worker")
@@ -192,6 +201,38 @@ def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_
     if not _log_worker_process(result.pop("_proc", None), ids):
         return {"ok": False, "code": "parse_failed"}
     return result
+
+
+def _recv_exact(sock: socket.socket, n: int, deadline: float) -> bytes:
+    buf = b""
+    while len(buf) < n:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("parse broker reply timed out")
+        sock.settimeout(left)
+        chunk = sock.recv(min(1024 * 1024, n - len(buf)))
+        if not chunk:
+            raise OSError("parse broker closed the connection")
+        buf += chunk
+    return buf
+
+
+def _run_via_broker(path: str, kind: str, fh, max_pages: int, max_page_chars: int, max_file_chars: int) -> bytes | None:
+    """Ask the parse broker to parse the upload: a small JSON header plus the read-only descriptor (SCM_RIGHTS), never a
+    path. Returns the worker's stdout; raises OSError or TimeoutError when the broker is down, slow or closes early."""
+    deadline = time.monotonic() + WALL_TIMEOUT_SECONDS + 15
+    header = json.dumps({"kind": kind, "max_pages": max_pages, "max_page_chars": max_page_chars,
+                         "max_file_chars": max_file_chars}).encode()
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(10)
+        sock.connect(path)
+        sock.sendmsg([struct.pack(">I", len(header)) + header],
+                     [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fh.fileno()]))])
+        (n,) = struct.unpack(">I", _recv_exact(sock, 4, deadline))
+        if n > MAX_WORKER_OUTPUT:
+            log.warning("parse broker reply over the limit")
+            return None
+        return _recv_exact(sock, n, deadline)
 
 
 def _run(args: list[str], cwd: str, ids: tuple[int, int] | None = None, stdin=subprocess.DEVNULL) -> bytes | None:

@@ -55,11 +55,12 @@ def make_undumpable() -> None:
 
 
 def drop_privileges() -> None:
-    """Give up every Linux capability and forbid gaining any (T-388, T-389 L2). The deployed launcher (app/launch.sh) keeps
-    CAP_SETUID and CAP_SETGID as ambient capabilities so the app can start this worker under the `parser` uid; they pass to
-    the worker on exec, and a worker that kept CAP_SETUID could simply become the app's uid again. So: clear the ambient set,
-    zero the effective, permitted and inheritable sets (capset), set no_new_privs. A refusal raises and the parse fails
-    closed. Linux only; elsewhere it does nothing."""
+    """Give up every Linux capability and forbid gaining any (T-388, T-389 L2, T-403). The deployed worker is started by the
+    parse broker (parse_broker.py), which holds no capabilities, so in the container this is a harmless no-op that sets
+    no_new_privs. It stays as defence in depth for direct mode (no broker), where the app may pass CAP_SETUID and CAP_SETGID
+    on exec and a worker that kept them could become the app's uid again: clear the ambient set, zero the effective,
+    permitted and inheritable sets (capset), set no_new_privs. A refusal raises and the parse fails closed. Linux only;
+    elsewhere it does nothing."""
     if not sys.platform.startswith("linux"):
         return
     import ctypes

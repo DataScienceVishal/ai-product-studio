@@ -1,0 +1,214 @@
+"""Parse broker (T-403, security gate L1). A long-lived process that runs as the `parser` uid (10002) with NO Linux
+capabilities (app/launch.sh starts it) and starts one short-lived parse worker per request, so the app process never needs
+CAP_SETUID or CAP_SETGID. Standard library only; run by absolute path with `python -I`:
+
+    python -I parse_broker.py <socket-path> <allowed-peer-uid>
+
+Protocol, one request per connection on a unix stream socket:
+  request  one sendmsg: 4-byte big-endian length N, then N bytes of JSON {"kind","max_pages","max_page_chars","max_file_chars"},
+           with exactly ONE file descriptor attached (SCM_RIGHTS): the read-only, already-open upload. No path is ever sent.
+  reply    4-byte big-endian length, then that many bytes: the worker's stdout (one JSON object) or, for any failure,
+           {"ok": false, "code": "parse_failed"}.
+The broker serves only SO_PEERCRED uid == <allowed-peer-uid>, validates every field strictly, bounds concurrent workers and
+connections, puts a timeout on every socket read, and enforces the worker's wall-clock and output limits itself. A hostile or
+broken peer gets a refusal or a closed socket; it cannot crash or hang the broker."""
+from __future__ import annotations
+
+import array
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import threading
+
+WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "parse_worker.py")
+MAX_HEADER = 512
+KINDS = ("pdf", "docx", "txt")
+LIMITS = {"max_pages": (1, 1000), "max_page_chars": (1, 1_000_000), "max_file_chars": (1, 20_000_000)}
+RECV_TIMEOUT = 5.0  # seconds for each read from a peer
+WALL_TIMEOUT = 45  # same as ingest.WALL_TIMEOUT_SECONDS
+MAX_OUTPUT = 40 * 1024 * 1024  # same as ingest.MAX_WORKER_OUTPUT
+MAX_WORKERS = 4  # concurrent workers (each may use 512 MiB); the app's own slot count is lower
+MAX_CONNECTIONS = 16
+FAILED = json.dumps({"ok": False, "code": "parse_failed"}).encode()
+_MAX_FDS = 4  # room to receive (and close) extra descriptors a hostile peer attaches
+
+
+def _frame(payload: bytes) -> bytes:
+    return struct.pack(">I", len(payload)) + payload
+
+
+def read_request(conn: socket.socket) -> tuple[dict, int] | None:
+    """(validated header, upload fd) or None. Closes every descriptor it does not return."""
+    fds: list[int] = []
+    try:
+        data, anc, flags, _ = conn.recvmsg(4 + MAX_HEADER, socket.CMSG_SPACE(_MAX_FDS * 4))
+        for level, kind, payload in anc:
+            if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+                arr = array.array("i")
+                arr.frombytes(payload[: len(payload) - (len(payload) % arr.itemsize)])
+                fds.extend(arr)
+        if flags & (socket.MSG_CTRUNC | socket.MSG_TRUNC) or len(fds) != 1 or len(data) < 4:
+            return None
+        (n,) = struct.unpack(">I", data[:4])
+        if n == 0 or n > MAX_HEADER:
+            return None
+        body = data[4:]
+        while len(body) < n:  # a stream may deliver the body in pieces; the descriptor came with the first
+            more = conn.recv(n - len(body))
+            if not more:
+                return None
+            body += more
+        if len(body) != n:
+            return None
+        header = _validate(json.loads(body))
+        if header is None:
+            return None
+        fd, fds = fds[0], []
+        return header, fd
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError):  # includes socket.timeout
+        return None
+    finally:
+        for fd in fds:
+            os.close(fd)
+
+
+def _validate(h) -> dict | None:
+    if not isinstance(h, dict) or set(h) != {"kind", "max_pages", "max_page_chars", "max_file_chars"}:
+        return None
+    if h["kind"] not in KINDS:
+        return None
+    for key, (lo, hi) in LIMITS.items():
+        v = h[key]
+        if not isinstance(v, int) or isinstance(v, bool) or not lo <= v <= hi:
+            return None
+    return h
+
+
+def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_output: int) -> bytes | None:
+    """Run one worker (env empty, stdin the upload) and return its stdout, or None on failure, timeout or oversize output."""
+    args = [sys.executable, "-I", worker, header["kind"], str(header["max_pages"]), str(header["max_page_chars"]),
+            str(header["max_file_chars"])]
+    proc = subprocess.Popen(args, env={}, cwd="/", stdin=fd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            close_fds=True, start_new_session=True)
+    timer = threading.Timer(wall_timeout, proc.kill)
+    timer.start()
+    chunks: list[bytes] = []
+    size = 0
+    try:
+        while True:
+            chunk = proc.stdout.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > max_output:
+                return None
+            chunks.append(chunk)
+        proc.wait()
+    finally:
+        timer.cancel()
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        proc.stdout.close()
+    if proc.returncode != 0:  # includes the kill at the wall clock
+        return None
+    return b"".join(chunks)
+
+
+class Broker:
+    def __init__(self, path: str, allowed_uid: int, *, worker: str = WORKER, wall_timeout: float = WALL_TIMEOUT,
+                 max_output: int = MAX_OUTPUT, max_workers: int = MAX_WORKERS, max_connections: int = MAX_CONNECTIONS):
+        self.path, self.allowed_uid, self.worker = path, allowed_uid, worker
+        self.wall_timeout, self.max_output = wall_timeout, max_output
+        self._workers = threading.BoundedSemaphore(max_workers)
+        self._conns = threading.BoundedSemaphore(max_connections)
+        self._stop = threading.Event()
+        old = os.umask(0o117)  # socket mode 0660: owner and the directory's group (the app's gid, setgid directory)
+        try:
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
+            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.sock.bind(path)
+        finally:
+            os.umask(old)
+        self.sock.listen(16)
+
+    def serve_forever(self) -> None:
+        while not self._stop.is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                if self._stop.is_set():
+                    return
+                continue
+            if not self._conns.acquire(blocking=False):
+                conn.close()
+                continue
+            threading.Thread(target=self._handle_guarded, args=(conn,), daemon=True).start()
+
+    def close(self) -> None:
+        self._stop.set()
+        try:
+            self.sock.close()
+        finally:
+            try:
+                os.unlink(self.path)
+            except OSError:
+                pass
+
+    def _handle_guarded(self, conn: socket.socket) -> None:
+        try:
+            with conn:
+                conn.settimeout(RECV_TIMEOUT)
+                self.handle(conn)
+        except Exception:  # a peer can never take the broker down
+            pass
+        finally:
+            self._conns.release()
+
+    def handle(self, conn: socket.socket) -> None:
+        creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+        _pid, uid, _gid = struct.unpack("3i", creds)
+        if uid != self.allowed_uid:
+            return  # not the app: no reply, no work
+        req = read_request(conn)
+        if req is None:
+            self._reply(conn, FAILED)
+            return
+        header, fd = req
+        out = None
+        try:
+            if self._workers.acquire(blocking=False):
+                try:
+                    out = run_worker(header, fd, worker=self.worker, wall_timeout=self.wall_timeout, max_output=self.max_output)
+                except OSError:
+                    out = None
+                finally:
+                    self._workers.release()
+        finally:
+            os.close(fd)
+        self._reply(conn, out if out is not None else FAILED)
+
+    @staticmethod
+    def _reply(conn: socket.socket, payload: bytes) -> None:
+        try:
+            conn.settimeout(30)  # a peer that does not read its reply is dropped
+            conn.sendall(_frame(payload))
+        except OSError:
+            pass
+
+
+def main(argv: list[str]) -> int:
+    broker = Broker(argv[1], int(argv[2]))
+    print("parse broker listening", flush=True)
+    broker.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
