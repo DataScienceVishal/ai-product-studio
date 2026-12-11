@@ -97,3 +97,20 @@ installed into the job's interpreter, and it is out of scope here.)
   `yaml.safe_load` only.
 
 Verdict: CHANGES
+
+## Re-check 1 (ff78ba9d)
+
+- **C-1 is resolved.** Commit ff78ba9d changes only the workflow (5+/2-). The PyYAML step now pulls the
+  `pyyaml==6.0.4` line and its 76 hashes out of `app/backend/requirements.txt`, prints the extracted file to
+  the log, and installs it with `--no-deps --require-hashes`. This brings the step in line with the repo's other
+  installs, keeps a single source for the version, and passes the extracted file to pip without editing it.
+  If pyyaml were ever removed from requirements.txt, the extracted file would be empty and the import would fail
+  loudly in the infra job, not silently.
+- **Branch CI run 48863750976 on ff78ba9d finished with conclusion success.** Jobs: backend success,
+  frontend success, image success, infra success. In infra, "Successfully installed pyyaml-6.0.4",
+  test-tender-deploy.sh reported "43 passed, 0 failed" (on main it was 42 passed, 1 failed), and the
+  deploy-role check reported 67 passed. e2e was skipped, as designed: it runs only on `workflow_dispatch`
+  or on a push to main.
+- S-1 to S-3 have been filed as a follow-up by the coordinator. They do not block this branch.
+
+Verdict: PASS
