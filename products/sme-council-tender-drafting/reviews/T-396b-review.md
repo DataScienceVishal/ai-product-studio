@@ -27,3 +27,34 @@ Mostly right. The frontend now treats only a 401 as signed out. Any other failur
 - The Try again button gives no feedback while a retry is running. Disable it, or show "Checking…".
 - The backend copy is DB-specific ("can't reach our database"). If you take option (b) above, use a neutral message such as "The service is busy".
 - `test_auth_me_with_database_down_is_503_not_401` patches `db.scalar`. Fine as a unit test. An outage-level check (bad DSN or disposed engine) would also cover the connect path, which gives `OperationalError` with `connection_invalidated` False.
+
+## Re-check 1 (54666adb)
+
+**Verdict: PASS**
+
+The tree at `54666adb` was clean: empty `git status` and empty `git diff HEAD`. I did not run the full backend suite; the coordinator is running it.
+
+### Evidence
+- `test_t396b_db_outage.py` + `test_team.py` (system python3, local Postgres): **35 passed**. This includes both `test_a_non_deadlock_operational_error_is_not_swallowed_as_409` cases, which failed in the first review.
+- Frontend `npm test`: 8 files, **307 passed**. `npm run build`: built. `check_built_html.py`: ok, with no inline script, style or handler.
+
+### Critical issue 1: resolved
+- `errors.py` `is_connection_failure` returns 503 only in these cases:
+  - `connection_invalidated`
+  - SQLSTATE `08*`, `57P01`-`57P03` or `53300`
+  - an `OperationalError` with no SQLSTATE (a connect failure)
+- A pool `TimeoutError` (which is not a `DBAPIError`) also gives 503 through its own handler.
+- Everything else re-raises to the logged 500. That includes `57014`, `55P03`, `40P01` and `40001`, and `test_sqlstate_classes` covers it.
+- The log now records the SQLSTATE and the type, and still never the exception text. The response body has no DB text (`test_operational_error_is_503_without_leaking_text`).
+
+### Suggestions: resolved
+- `signedOutAt` generation counter:
+  - `refresh` drops replies and errors that started before a sign-out.
+  - `signOut` and the `SESSION_ENDED` handler bump the counter and clear `outage`.
+- The poll now runs only while `me === undefined && outage`.
+- The Try again button is disabled and says "Checking…" while a retry runs. A test covers it.
+
+### Remaining nits (not blocking)
+- No frontend test proves that a `/me` reply which lands after sign-out is dropped. A one-test addition would lock that in.
+- `signOut` bumps `signedOutAt` only after the logout POST resolves. A `/me` request that starts during the POST and returns 200 before it lands is accepted, and is then overwritten by `setMe(null)`. Harmless; noted for completeness.
+- The 503 copy is still DB-specific ("can't reach our database"). Now that only real connection failures get it, that is accurate.
