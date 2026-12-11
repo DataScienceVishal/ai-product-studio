@@ -1,5 +1,5 @@
 # CI for the tender product (products/sme-council-tender-drafting/app), modelled on _starter-ci.yml.
-# Runs on every push that touches the product or this file (a pull request shows the push's results, so there's
+# Runs on every push that touches the product's app/ folder or this file (doc-only commits skip the 35-min suite) (a pull request shows the push's results, so there's
 # no separate pull_request trigger). The browser end-to-end test runs on pushes to main, on manual runs and on
 # the T-382 branch (to get one green run before merge; remove that branch pattern after merge).
 # Left out on purpose: infra/test-deploy-workflow.sh. It text-checks the STARTER's _starter-deploy.yml and
@@ -9,7 +9,7 @@ name: sme-council-tender-drafting-ci
 
 on:
   push:
-    paths: ["products/sme-council-tender-drafting/**", ".github/workflows/sme-council-tender-drafting-ci.yml"]
+    paths: ["products/sme-council-tender-drafting/app/**", ".github/workflows/sme-council-tender-drafting-ci.yml"]
   workflow_dispatch:
 
 permissions:
