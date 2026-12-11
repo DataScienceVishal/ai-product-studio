@@ -16,6 +16,12 @@ export class ApiError extends Error {
   }
 }
 
+/** One readable message for an error: the field problems (each once) when the server named fields, else its message. */
+export function apiErrorMessage(err: ApiError): string {
+  const problems = [...new Set((err.fields ?? []).map((f) => f.problem.trim()).filter(Boolean))];
+  return problems.length ? problems.join(" ") : err.message;
+}
+
 // The browser's abort comes from the server (GET /api/config, FRONTEND_TIMEOUT_SECONDS), read once at startup, so the
 // startup check that keeps AI_DEADLINE_SECONDS below it guards the real value. Fallback: 30 s. Capped at 600 s: a
 // larger setTimeout overflows 2^31-1 ms and fires at once.

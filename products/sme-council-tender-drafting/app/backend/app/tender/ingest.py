@@ -31,6 +31,8 @@ REFUSALS: dict[str, tuple[int, str]] = {
     "too_many_pages": (422, "That file has too many pages (the limit is 60 per file)."),
     "page_too_dense": (422, "A page in that file has far more text than a normal page, so it was refused. Check it is a normal document."),
     "file_too_dense": (422, "That file has far more text than a normal document of its length, so it was refused."),
+    "no_text": (422, "That file has no readable text. Upload a file with some text in it."),
+    "not_a_pdf": (422, "That file isn't a valid PDF. Check you chose the right file, or save it as a PDF and upload it again."),
     "image_only": (422, "Scanned pages are not supported in this demo. Upload a file with selectable text."),
     "busy": (503, "Another file is being read right now. Please try again in a minute."),
     "tenant_busy": (503, "One of your files is still being read. Please try again in a minute."),
@@ -75,7 +77,9 @@ def sniff(data: bytes, *, allow_text: bool) -> str:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
             raise Refused("unsupported_type")
-        if "\x00" in text or not text.strip():
+        if not text.strip():
+            raise Refused("no_text")  # B-12: whitespace only is a text file with nothing in it, not a wrong type
+        if "\x00" in text:
             raise Refused("unsupported_type")
         return "txt"
     if data[:8192].count(b"\x00") == 0:
@@ -203,9 +207,11 @@ def _run(args: list[str], cwd: str, ids: tuple[int, int] | None = None, stdin=su
     return b"".join(chunks)
 
 
-def parse_upload(data: bytes, *, allow_text: bool, max_pages: int, tenant_id=None,
+def parse_upload(data: bytes, *, allow_text: bool, max_pages: int, tenant_id=None, filename: str | None = None,
                  max_page_chars: int = 20_000, max_file_chars: int = 1_500_000) -> Parsed:
     kind = sniff(data, allow_text=allow_text)
+    if kind != "pdf" and (filename or "").lower().endswith(".pdf"):
+        raise Refused("not_a_pdf")  # B-12: named .pdf but the bytes are not a PDF
     with _tenant_lock:  # one parse per tenant: a refused file still costs the uploader, not the other tenants
         if tenant_id is not None and tenant_id in _tenants_parsing:
             raise Refused("tenant_busy")
@@ -228,7 +234,7 @@ def parse_upload(data: bytes, *, allow_text: bool, max_pages: int, tenant_id=Non
     pages = result["pages"]
     total = sum(len(p["text"].strip()) for p in pages)
     if not pages or total < IMAGE_ONLY_CHARS:
-        raise Refused("image_only")
+        raise Refused("image_only" if kind == "pdf" else "no_text")
     return Parsed(kind=kind, mime=MIME[kind], page_mode=result["page_mode"], pages=pages,
                   quota_pages=_quota(kind, pages, result.get("quota_pages")))
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError, type Me } from "../api";
+import { api, apiErrorMessage, ApiError, type Me } from "../api";
 import { Alert, AuthLayout, Button, Field, Link, navigate, normalise, takeToken } from "../ui";
 
 /** The sign-in and sign-up forms: a signed-in user is sent on from these, so ?next= must never point at one. */
@@ -30,7 +30,7 @@ function useSubmit<T>(action: () => Promise<T>, onDone: (result: T) => void) {
       onDone(await action());
     } catch (err) {
       const e = err as ApiError;
-      setError(e.fields?.length ? e.fields.map((f) => f.problem).join(" ") : e.message);
+      setError(apiErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -50,7 +50,7 @@ export function SignUp({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
     <AuthLayout title="Start your free trial">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert>{error}</Alert>}
-        <Field id="company" label="Company name" value={company} onChange={setCompany} autoComplete="organization" required />
+        <Field id="company" label="Company name" value={company} onChange={setCompany} autoComplete="organization" maxLength={120} required />
         <Field id="email" label="Work email" type="email" value={email} onChange={setEmail} autoComplete="email" required />
         <Field id="password" label="Password" type="password" value={password} onChange={setPassword}
           autoComplete="new-password" hint="At least 10 characters." required />
@@ -71,9 +71,11 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
     () => api<Me>("/api/auth/login", { method: "POST", body: { email, password } }),
     (me) => { onSignedIn(me); navigate(safeNext()); },
   );
+  const ended = new URLSearchParams(window.location.search).get("reason") === "session-ended";
   return (
     <AuthLayout title="Sign in">
       <form onSubmit={submit} className="space-y-4" noValidate>
+        {ended && !error && <Alert kind="info">Your session ended, please sign in again.</Alert>}
         {error && <Alert>{error}</Alert>}
         <Field id="email" label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" required />
         <Field id="password" label="Password" type="password" value={password} onChange={setPassword}

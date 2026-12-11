@@ -65,7 +65,7 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => { // any 401 from the API (expired session, removed member) ends the session here too
-    const ended = () => { signedOutAt.current += 1; setOutage(false); setMe(null); navigate("/login"); };
+    const ended = () => { signedOutAt.current += 1; setOutage(false); setMe(null); navigate("/login?reason=session-ended"); };
     window.addEventListener(SESSION_ENDED, ended);
     return () => window.removeEventListener(SESSION_ENDED, ended);
   }, []);

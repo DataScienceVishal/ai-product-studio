@@ -1,7 +1,7 @@
 // Review screens (S7). Static routes with the id in the query string (/pack?id=...), so the server needs no pattern routes (R7).
 // No price or plan text anywhere on these pages.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, apiDownload, ApiError, type Me } from "../api";
+import { api, apiDownload, apiErrorMessage, ApiError, type Me } from "../api";
 import { Alert, Button, Card, Field, Link, navigate } from "../ui";
 import { VerifyBanner } from "./app";
 
@@ -21,7 +21,7 @@ export type Draft = {
 export type Claim = { seq: number; span: string; kind: string; cited_ids: number[]; verdict: string; evidence_quote: string; reason: string };
 export type Passage = { display_no: number; label: string; document: string; page_from: number; page_to: number; page_label?: string; heading: string | null; removed: boolean; text: string };
 
-export const errorText = (err: unknown) => (err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+export const errorText = (err: unknown) => (err instanceof ApiError ? apiErrorMessage(err) : "Something went wrong. Please try again.");
 /** AI calls: plain-English text for the queue routes' refusals (403 email not verified, 429 per-minute limit). Other errors pass through. */
 export function aiErrorText(err: unknown): string {
   if (err instanceof ApiError) {
@@ -143,11 +143,15 @@ const FAILED_REASON: Record<string, string> = {
   rate_limited: "Too many requests just now. Wait a minute, then run it again.",
 };
 
+/** Codes that mean the model call timed out or could not be reached (the worker stores "internal" for any unexpected error). */
+const SLOW_CODES: ReadonlySet<string> = new Set(["internal", "timeout", "ai_unavailable"]);
+
 /** Plain words for a failed task: known refusal codes get a reason, anything else keeps the generic text. */
 export function failedTaskText(kind: string, code: string | null | undefined): string {
   const step = TASK_LABEL[kind] ?? kind;
   if (code && FAILED_REASON[code]) return `The last step (${step}) did not run. ${FAILED_REASON[code]}`;
-  return `The last step (${step}) did not finish${code ? ` (${code})` : ""}. You can run it again.`;
+  if (code && SLOW_CODES.has(code)) return `The last step (${step}) did not finish: the AI service took too long to answer. You can run it again.`;
+  return `The last step (${step}) did not finish. You can run it again.`; // never show a raw internal code
 }
 
 /** Status of a pack, polled only while something is in progress. `onSettled` runs once when work stops. */
@@ -232,8 +236,8 @@ export function PacksPage() {
       <Card title="Start a new pack">
         <form onSubmit={create} className="space-y-4">
           {problem && <Alert>{problem}</Alert>}
-          <Field id="pack-title" label="Pack title" value={title} onChange={setTitle} required />
-          <Field id="pack-buyer" label="Buyer (council)" value={buyer} onChange={setBuyer} />
+          <Field id="pack-title" label="Pack title" value={title} onChange={setTitle} maxLength={200} required />
+          <Field id="pack-buyer" label="Buyer (council)" value={buyer} onChange={setBuyer} maxLength={200} />
           <div>
             <label htmlFor="pack-file" className="block text-sm font-medium text-slate-800">Tender document (PDF or Word, optional now)</label>
             <input id="pack-file" type="file" accept=".pdf,.docx" className="mt-1 block text-sm"
@@ -285,6 +289,14 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
   const state = p?.status ?? "";
   const hasDocs = (docs.data?.documents.length ?? 0) > 0;
   const questions = (reqs.data?.requirements ?? []).filter((r) => r.kind === "question" && r.status === "confirmed");
+  if (pack.error && !p) { // the pack did not load (not found, or another firm's): no actions to offer, only the error and the way back
+    return (
+      <div className="space-y-6">
+        <Title back={{ to: "/packs", label: "All packs" }}>Tender pack</Title>
+        <Alert>{pack.error}</Alert>
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
       <Title back={{ to: "/packs", label: "All packs" }}>{p?.title ?? "Tender pack"}</Title>
@@ -445,7 +457,10 @@ function ChecklistPageView({ id }: { id: string }) {
       list.reload();
     } catch (err) { setProblem(errorText(err)); }
   };
+  const [confirming, setConfirming] = useState(false);
   const confirmAll = async () => {
+    if (confirming) return; // a double click must send one request
+    setConfirming(true);
     setProblem(null);
     try {
       const res = await api<{ confirmed: number }>(`/api/packs/${id}/confirm`, { method: "POST" });
@@ -453,6 +468,7 @@ function ChecklistPageView({ id }: { id: string }) {
       list.reload();
       await refresh();
     } catch (err) { setProblem(errorText(err)); }
+    setConfirming(false);
   };
   const flagged = rows.filter((r) => r.flags.length > 0).length;
   const lastExtract = status && !isBusy(status) ? status.tasks.find((t) => t.kind === "extract") : undefined;
@@ -477,7 +493,7 @@ function ChecklistPageView({ id }: { id: string }) {
       ) : (
         <ul className="space-y-3">{rows.map((r) => <ReqRow key={`${r.id}-${r.status}-${r.text}`} r={r} locked={locked} onChanged={list.reload} />)}</ul>
       )}
-      {!locked && rows.length > 0 && <Button onClick={confirmAll}>Confirm the checklist</Button>}
+      {!locked && rows.length > 0 && <Button busy={confirming} onClick={confirmAll}>Confirm the checklist</Button>}
       {!locked && (
         <Card title="Add a requirement">
           <form onSubmit={add} className="space-y-3">

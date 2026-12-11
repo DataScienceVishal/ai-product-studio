@@ -103,7 +103,7 @@ describe("pack page and status polling", () => {
     at(`/pack?id=${PID}`);
     serve({ ...base, [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "review" }), tasks: [{ id: "t", kind: "extract", status: "failed", error_code: "ai_failed", attempts: 2 }] } });
     render(<PackPage />);
-    expect((await screen.findByRole("alert")).textContent).toContain("ai_failed");
+    expect((await screen.findByRole("alert")).textContent).not.toContain("ai_failed"); // B-3: no raw codes
     expect(screen.getByRole("button", { name: "Find the requirements" })).toBeTruthy();
   });
 
@@ -627,6 +627,59 @@ describe("coverage and sign-off", () => {
   });
 });
 
+describe("T-397 low bugs from the bug hunt", () => {
+  it("B-3: an internal or timed-out task says the AI took too long, never the code", () => {
+    for (const code of ["internal", "timeout", "ai_unavailable"]) {
+      const text = failedTaskText("draft", code);
+      expect(text).toBe("The last step (Drafting answers) did not finish: the AI service took too long to answer. You can run it again.");
+      expect(text).not.toContain("(internal)");
+    }
+  });
+
+  it("B-6: a too-long title shows the named field problem and the inputs carry maxLength", async () => {
+    serve({ "GET /api/packs": { packs: [] }, "POST /api/packs": () => reply(422, { error: "invalid_input", message: "Some fields need fixing.",
+      fields: [{ field: "title", problem: "Pack title is too long (at most 200 characters)." }] }) });
+    render(<PacksPage />);
+    const title = await screen.findByLabelText("Pack title");
+    expect(title.getAttribute("maxlength")).toBe("200");
+    expect(screen.getByLabelText("Buyer (council)").getAttribute("maxlength")).toBe("200");
+    fireEvent.change(title, { target: { value: "T" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create pack" }));
+    const text = (await screen.findByRole("alert")).textContent ?? "";
+    expect(text).toContain("Pack title is too long (at most 200 characters).");
+    expect(text).not.toContain("Some fields need fixing");
+  });
+
+  it("B-7: a pack that failed to load shows only the error and the way back", async () => {
+    at(`/pack?id=${PID}`);
+    serve({ [`GET /api/packs/${PID}`]: () => reply(404, { error: "not_found", message: "That tender pack doesn't exist." }),
+      [`GET /api/packs/${PID}/documents`]: () => reply(404, { error: "not_found", message: "That tender pack doesn't exist." }),
+      [`GET /api/packs/${PID}/requirements`]: () => reply(404, { error: "not_found", message: "That tender pack doesn't exist." }),
+      [`GET /api/packs/${PID}/status`]: () => reply(404, { error: "not_found", message: "That tender pack doesn't exist." }) });
+    render(<PackPage />);
+    expect((await screen.findByRole("alert")).textContent).toContain("doesn't exist");
+    expect(screen.getByRole("link", { name: /All packs/ })).toBeTruthy();
+    expect(screen.queryByLabelText("Add a tender document")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Review the checklist" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Coverage and sign-off" })).toBeNull();
+  });
+
+  it("B-10: a double click on Confirm the checklist sends one request", async () => {
+    at(`/checklist?id=${PID}`);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const m = serve({ [`GET /api/packs/${PID}/requirements`]: { requirements: [req()] }, [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "review" }), tasks: [] },
+      [`POST /api/packs/${PID}/confirm`]: async () => { await gate; return reply(200, { confirmed: 1, pack: pack({ status: "drafting" }) }); } });
+    render(<ChecklistPage />);
+    const button = await screen.findByRole("button", { name: "Confirm the checklist" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await act(async () => { release(); await gate; });
+    expect(await screen.findByText(/Checklist confirmed/)).toBeTruthy();
+    expect(calls(m, `POST /api/packs/${PID}/confirm`)).toBe(1);
+  });
+});
+
 describe("failedTaskText", () => {
   it("explains refusal codes in plain words", () => {
     expect(failedTaskText("claimcheck", "email_not_verified")).toBe("The last step (Checking claims) did not run. Confirm your email address, then run it again.");
@@ -634,7 +687,7 @@ describe("failedTaskText", () => {
     expect(failedTaskText("extract", "rate_limited")).toContain("Wait a minute");
   });
   it("keeps the generic text for other codes and for none", () => {
-    expect(failedTaskText("draft", "internal")).toBe("The last step (Drafting answers) did not finish (internal). You can run it again.");
+    expect(failedTaskText("draft", "weird_code")).toBe("The last step (Drafting answers) did not finish. You can run it again.");
     expect(failedTaskText("draft", null)).toBe("The last step (Drafting answers) did not finish. You can run it again.");
   });
 });
