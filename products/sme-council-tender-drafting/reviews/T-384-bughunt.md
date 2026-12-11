@@ -35,3 +35,22 @@ Result: 12 findings (0 high, 3 medium, 9 low). No data leak between tenants, no 
 ## Not done / limits
 
 Export of a hunt pack was not exercised: sign-off was refused because ScriptedFakeAI leaves one unsupported claim in the Indic pack, so the .docx header/footer with Hindi/Tamil/Urdu names was not checked (TESTPLAN L4). RTL layout of Urdu text was only viewed in screenshots (L5). No Firefox/Safari. Real-model behaviour on Indic text is untested.
+
+## Checker (reviewer)
+
+Verdict: **PASS** (reviewer, 2026-12-11, commit d1ee1620; docs only, no product code changed, so no test run was needed).
+
+1. Scope. TESTPLAN.md covers every required area: critical paths C1-C10; two tenants T1-T3 (API and browser); AI timeout in the worker F1, DB down mid-task F3/F4; Hindi/Tamil/Urdu uploads L2-L3 (plus L5 RTL gap); 375px mobile U1; double click U2/U3; expired and revoked session U4/U5. Gaps are listed honestly in section 6.
+2. "Covered by" spot-checks (5 of 5 exist and test what is claimed):
+   - `backend/tests/test_tender_ingest.py:374 test_no_cross_tenant_retrieval`: tenant B search returns `[]`, and the ids do not overlap when both tenants hold the same evidence.
+   - `backend/tests/test_tender_ai.py:342 test_lease_extends_per_call_and_a_killed_worker_is_taken_over`: present.
+   - `backend/tests/test_platform.py:30 test_health_reports_database_down`: asserts 503 and `db == "down"`. The plan correctly marks this as "health only".
+   - `backend/tests/test_auth.py:82 test_expired_session_is_rejected`: expires the session, then `/api/auth/me` returns 401.
+   - `frontend/src/pages/tender.test.tsx` checks the disabled/busy state of the action buttons (lines 636-678). `test_tender_export.py:151 test_signoff_takes_the_pack_row_lock` exists. All E2E files named exist in `app/tests/e2e/`.
+3. Findings checked against the code (3 of 3 are real):
+   - B-2: `backend/app/tender/gate.py:155,164` writes `question {r.id}` (a UUID) into the reasons. `frontend/src/pages/tender.tsx:879` `reasonText` only removes the code prefix, so the raw UUID reaches the user.
+   - B-7: `tender.tsx` PackPage shows `{pack.error && <Alert>}` (around line 293) but still renders the upload card and the Next-step links below it. The screenshot `b-sees-a-pack.png` confirms this, and no data is shown.
+   - B-10: `tender.tsx:448-455` `confirmAll` has no busy state, and line 480 `<Button onClick={confirmAll}>` passes no `busy` prop. A double click therefore sends two POSTs.
+4. No secrets, tokens, real emails or personal data in either doc. Screenshots show only the fictional "Tenant B Ltd" and the sample firm. Note: `db-down-ui.png` and `expired1.png` are byte-identical (same md5). That is consistent with B-4 (an outage looks like being signed out), but the same file serves as evidence for both bugs.
+
+Suggestions (non-blocking): turn B-2, B-7 and B-10 into regression tests when they are fixed. Also file B-4 with the session-lookup 500 being treated as 401 as the root cause.
