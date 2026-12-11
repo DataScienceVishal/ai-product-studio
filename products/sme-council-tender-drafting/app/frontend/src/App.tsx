@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, isBillingEnabled, SESSION_ENDED, type Me } from "./api";
 import { Billing, BillingDone, Dashboard, Help, MockCheckout, MockPortal, Settings } from "./pages/app";
 import { Privacy, Terms } from "./pages/legal";
@@ -13,15 +13,32 @@ export default function App() {
   const path = usePath();
   const [me, setMe] = useState<Me | null | undefined>(undefined); // undefined = still loading
 
+  // B-4: only a 401 means "signed out". Any other failure of the session check (5xx, network, timeout) is an
+  // outage: keep the person where they are and offer a retry instead of showing the sign-in form.
+  const [outage, setOutage] = useState(false);
   const refresh = useCallback(async () => {
     try {
       setMe(await api<Me>("/api/auth/me"));
+      setOutage(false);
     } catch (err) {
-      if (!(err instanceof ApiError && err.status === 401)) console.warn("couldn't load the session", err);
-      setMe(null);
+      if (err instanceof ApiError && err.status === 401) { setOutage(false); setMe(null); return; }
+      console.warn("couldn't load the session", err);
+      setMe((prev) => (prev ? prev : undefined)); // a session we already had is kept; otherwise still unknown
+      setOutage(true);
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  const retrying = useRef(false);
+  const tryAgain = useCallback(async () => {
+    if (retrying.current) return;
+    retrying.current = true;
+    try { await refresh(); } finally { retrying.current = false; }
+  }, [refresh]);
+  useEffect(() => { // quiet automatic retry while the outage screen is up
+    if (!outage) return;
+    const timer = setInterval(() => { void tryAgain(); }, 15_000);
+    return () => clearInterval(timer);
+  }, [outage, tryAgain]);
   // Quiet refetch for focus and 403s: keeps the current session on a network blip (only a 401 ends it).
   const refreshQuiet = useCallback(async () => {
     try {
@@ -54,7 +71,13 @@ export default function App() {
     if (me && signInPage) navigate(safeNext(), true); // (honours ?next=) already signed in: the sign-in and sign-up forms have nothing to offer
   }, [me, signInPage]);
 
-  if (me === undefined) return <p className="p-8 text-slate-600">Loading…</p>;
+  if (me === undefined && outage) {
+    if (path === "/privacy" || path === "/terms" || path === "/help") {
+      return <Shell>{path === "/privacy" ? <Privacy /> : path === "/terms" ? <Terms /> : <Help />}</Shell>;
+    }
+    if (!PUBLIC.has(path)) return <Outage onRetry={() => void tryAgain()} />;
+  }
+  if (me === undefined && !outage) return <p className="p-8 text-slate-600">Loading…</p>;
   if (me && signInPage) return null; // one frame only: the effect above replaces the URL, and safeNext() never returns a sign-in page
 
   if (path === "/signup") return <SignUp onSignedIn={setMe} />;
@@ -62,7 +85,7 @@ export default function App() {
   if (path === "/forgot-password") return <ForgotPassword />;
   if (path === "/reset-password") return <ResetPassword />;
   if (path === "/accept-invite") return <AcceptInvite onSignedIn={setMe} />;
-  if (path === "/verify-email") return <VerifyEmail me={me} onVerified={refresh} />;
+  if (path === "/verify-email") return <VerifyEmail me={me ?? null} onVerified={refresh} />;
   if (path === "/privacy" || path === "/terms" || (!me && path === "/help")) {
     return <Shell me={me ?? undefined}>{path === "/privacy" ? <Privacy /> : path === "/terms" ? <Terms /> : <Help />}</Shell>;
   }
@@ -98,6 +121,16 @@ export default function App() {
         : path === "/" ? <Dashboard me={me} />
         : <NotFound />}
     </Shell>
+  );
+}
+
+function Outage({ onRetry }: { onRetry: () => void }) {
+  return (
+    <main className="mx-auto max-w-xl p-8" role="alert">
+      <h1 className="text-2xl font-bold text-slate-900">We can't reach the service right now</h1>
+      <p className="mt-2 text-slate-600">Your work is safe. Try again in a minute.</p>
+      <button type="button" onClick={onRetry} className="mt-4 rounded bg-slate-900 px-4 py-2 font-semibold text-white">Try again</button>
+    </main>
   );
 }
 

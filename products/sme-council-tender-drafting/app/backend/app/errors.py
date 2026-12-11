@@ -1,12 +1,17 @@
 """One error shape for the whole API: {"error": code, "message": friendly text, "request_id": id}."""
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .logs import request_id_var
+
+log = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -49,3 +54,18 @@ def install(app: FastAPI) -> None:
             fields.append({"field": ".".join(str(p) for p in loc[1:]), "problem": e.get("msg", "")})
         payload = body("invalid_input", "Some fields need fixing.") | {"fields": fields}
         return JSONResponse(payload, status_code=422)
+
+    async def _db_unavailable(_: Request, exc: Exception):
+        # B-4: a database outage is "try again shortly", not a generic 500 (the page would treat it as signed out).
+        log.error("database unavailable", extra={"error_type": type(exc).__name__})  # never the exception text
+        return JSONResponse(
+            body("service_unavailable", "We can't reach our database right now. Please try again in a minute."),
+            status_code=503, headers={"Retry-After": "30"})
+
+    app.add_exception_handler(OperationalError, _db_unavailable)
+
+    @app.exception_handler(DBAPIError)
+    async def _dbapi(request: Request, exc: DBAPIError):
+        if exc.connection_invalidated:
+            return await _db_unavailable(request, exc)
+        raise exc  # any other database error stays a 500 (the outer handler logs it)
