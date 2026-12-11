@@ -27,3 +27,4 @@
 271771357 | "1A" = Q-19 answered A ($6 one-off gpt-5-mini cap for tender eval); QUESTIONS, DECISIONS updated | 20261127T202011Z-run-d958
 271771358 | duplicate "1A" (3s after 271771357): no extra action | 20261127T202011Z-run-d958
 271771359 | "1B" = Q-23 answered B (keep tender demo hidden until checker catches added wording on fresh sealed set; ~$0.50 eval cap assumed approved); QUESTIONS, DECISIONS, BOARD updated; T-339 opened and claimed | 20261205T011937Z-run-d336
+271771360 | "1A" = Q-25 answered A (tender demo ready to show privately; G4 prep starts); QUESTIONS, DECISIONS, BOARD updated; T-380 opened and claimed | 20261211T091937Z-run-65bb
