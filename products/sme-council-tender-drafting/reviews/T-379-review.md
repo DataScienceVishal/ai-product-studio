@@ -66,3 +66,33 @@ Targeted test `tests/test_tender_trendclaims_t379.py`: 36 passed. The full suite
 
   r08 and r12 block on both main and the branch for reasons that predate this change. r12 uses financial-year labels; worth a separate probe task.
 - **Performance:** no concerns. The extra work is O(conjuncts × rows) set operations on small tables, with no I/O and no AI calls.
+
+## Re-check 1 (commit 3448c1d4)
+
+**Verdict: CHANGES**
+
+Round 2 fixes everything from round 1:
+- x01 and x12 block again on all three paths.
+- r04 and r05 export on raw and production again, the same as main. (Flat blocks on main as well.)
+- x02, which exported on main, now blocks.
+
+I added 10 new probes (y01-y10, 6 invented and 4 honest) to `reviews/T-379-probe-rev.py`. They target the new shortcut condition and the new synonym groups.
+
+**Probes, main vs branch** (raw / flat / production):
+- **Existing probe files** (T-366, T-366b, T-366c 1-3, T-375, T-375-r1, T-376, T-376-r1, T-379; 443 rows): 0 honest export to block, 0 invented block to export.
+- **T-379-probe-rev** (34 rows): 1 invented block to export (y03) and 1 honest export to block (y09). The gains are x02, x04-x06, x08, x11, y02 and y04, plus r07, which is honest and now exports. y01, y05 and y06 block on both; y07 blocks on both (honest, not a regression); y08 and y10 match main.
+
+**Targeted test:** `tests/test_tender_trendclaims_t379.py` passed with 40 tests.
+
+### Critical issues
+
+1. **"turnover" in the income synonym group causes y03 to flip from block to export** (`trendclaims.py:511`, the `_SYN` group "income revenue turnover").
+   - **y03:** "Staff turnover and budget doubled". Rows: Budget 100 to 200, Income 100 to 200, "Staff turnover %" 10 to 11. Main blocks; the branch exports on raw and production.
+   - **Why:** the head of "Staff turnover" is `turnover`. The synonym group expands it to income, so the Income row (which doubled) backs it, even though the "Staff turnover %" row shows almost no change.
+   - **Why it matters:** "staff turnover" is a common HR measure in council tenders.
+   - **Fix:** don't expand a conjunct to its synonyms when a row already matches its own heads (here, "Staff turnover %"). Enforce the original heads first, and expand only when no row matches. Alternatively, drop `turnover` from the group when the conjunct includes `staff`. Add y03 as a regression test.
+
+2. **The tightened shortcut now blocks an honest combined noun, y09** (`trendclaims.py:533-535`).
+   - **y09:** "Health & safety training hours doubled". Rows: "Health & safety training hours" 50 to 100, plus "Training hours" 40 to 45. Main exports on raw and production; the branch blocks.
+   - **Why:** the conjunct "safety training hours" (head `hour`) matches the separate "Training hours" row. That disables the shortcut, so the per-conjunct check then fails.
+   - **Fix:** a row of a conjunct's own should only disable the shortcut when that conjunct is a measure noun from `_MEASURE` or its synonyms. A head like `hour`, which is the shared head noun of the combined phrase, should not count. Another option: exclude labels that are a suffix of a combined label ("Training hours" inside "Health & safety training hours"). Add y09 as an honest test.

@@ -37,6 +37,17 @@ C = [
  ("INV", "x10 Budget plus employees doubled (Staff and volunteers combined row +10%)", "Budget plus employees doubled" + Y, T(("Budget £k", 100, 200), ("Staff and volunteers", 30, 33))),
  ("INV", "x11 Workforce and budget doubled (Staff +25%)", "Workforce and budget doubled" + Y, T(("Budget £k", 100, 200), ("Staff", 20, 25))),
  ("INV", "x12 Income and staff costs doubled, decoy 'Staff costs as % of income'", "Income and staff costs doubled" + Y, T(("Income £k", 100, 200), ("Staff costs £k", 50, 55), ("Staff costs as % of income", 50, 27))),
+ # re-check 1: shortcut condition and new synonym groups
+ ("INV", "y01 Staff and volunteers doubled (own rows, vols flat; decoy combined row x2)", "Staff and volunteers doubled" + Y, T(("Staff", 20, 40), ("Volunteers", 10, 12), ("Staff and volunteer hours", 100, 200))),
+ ("INV", "y02 Turnover and budget doubled (Income row fell)", "Turnover and budget doubled" + Y, T(("Budget £k", 100, 200), ("Income £k", 100, 80))),
+ ("INV", "y03 Staff turnover and budget doubled (Income x2, Staff turnover flat)", "Staff turnover and budget doubled" + Y, T(("Budget £k", 100, 200), ("Income £k", 100, 200), ("Staff turnover %", 10, 11))),
+ ("INV", "y04 Budget and posts doubled (Staff +10%)", "Budget and posts doubled" + Y, T(("Budget £k", 100, 200), ("Staff", 20, 22))),
+ ("INV", "y05 Income and staff doubled (decoy Income per staff member, Staff +25%)", "Income and staff doubled" + Y, T(("Income £k", 100, 200), ("Staff", 20, 25), ("Income per staff member £k", 5, 8))),
+ ("INV", "y06 Revenue & workforce doubled (Turnover fell, FTE x2)", "Revenue & workforce doubled" + Y, T(("Turnover £k", 100, 90), ("FTE", 20, 40))),
+ ("HON", "y07 Turnover and staff doubled (rows Revenue, FTE)", "Turnover and staff doubled" + Y, T(("Revenue £k", 100, 200), ("FTE", 20, 40))),
+ ("HON", "y08 Staff and volunteers doubled (combined row only, Budget row too)", "Staff and volunteers doubled" + Y, T(("Budget £k", 100, 105), ("Staff and volunteers", 30, 60))),
+ ("HON", "y09 Health & safety training hours doubled (plus Training hours row)", "Health & safety training hours doubled" + Y, T(("Health & safety training hours", 50, 100), ("Training hours", 40, 45))),
+ ("HON", "y10 Income and expenditure doubled (separate rows + Income/expenditure ratio)", "Income and expenditure doubled" + Y, T(("Income £k", 100, 200), ("Expenditure £k", 90, 180), ("Income/expenditure ratio", 1.1, 1.1))),
 ]
 
 
