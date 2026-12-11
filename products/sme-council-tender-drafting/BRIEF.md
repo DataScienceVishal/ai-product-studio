@@ -39,7 +39,7 @@ Terms are defined at first use. **Claim** = one factual statement in a draft ans
 ```
 Sources: `DESIGN.md` sections 1, 2, 4.5; routes in `app/backend/app/routes/tender.py` (upload, extract, confirm, draft, check, coverage, signoff, attest, export, reopen).
 
-In the diagram, **BM25** is a standard word-matching score that ranks passages by how many of the question's rare words they contain, adjusted for passage length (`app/backend/app/tender/evidence.py` `_bm25`).
+In the diagram, **BM25** is a standard word-matching score that ranks passages by the question's words they contain, giving more weight to rarer words, less extra credit for each repeat, and adjusting for passage length (`app/backend/app/tender/evidence.py` `_bm25`).
 
 The three AI steps all use the same model: gpt-5-mini through Azure OpenAI's Responses API (Azure's newer request format for calling the model, `POST .../openai/v1/responses`, as opposed to the older chat-completions format; `app/backend/app/ai.py`), reasoning effort "low" (`EVAL.md` Run configuration; `app/backend/app/tender/claimcheck.py` for the check).
 
