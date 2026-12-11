@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from sqlalchemy import case, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from ..errors import AppError
@@ -21,6 +23,9 @@ from ..tender_models import AITask
 
 log = logging.getLogger("app.tender.runner")
 MAX_ATTEMPTS = 2
+# Waits between tries of the final status write (T-397b, B-5): about 45 s in all, so a short DB outage ends with the task
+# settled instead of sitting at "running" until its lease expires. Tests patch this to ().
+FINAL_WRITE_BACKOFF: tuple[float, ...] = (1, 2, 4, 8, 12, 18)
 
 
 class LeaseLost(Exception):
@@ -109,6 +114,24 @@ def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None,
     return True
 
 
+def _finish_retrying(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int) -> bool:
+    """`_finish` that survives a short database outage. Safe to repeat: the UPDATE is fenced on (attempts, status=running),
+    so a write that did land makes every later try a no-op (rowcount 0), tokens are never added twice and a task is never
+    finished twice. If every try fails the task is left `running` and the lease takeover (attempts cap) still applies."""
+    delays = iter(FINAL_WRITE_BACKOFF)
+    while True:
+        try:
+            return _finish(sessions, task, status, code, tin, tout)
+        except SQLAlchemyError:
+            delay = next(delays, None)
+            if delay is None:
+                log.error("ai task final write failed; the lease will expire and it will be retried",
+                          extra={"task": str(task.id)}, exc_info=True)
+                return False
+            log.warning("ai task final write failed; retrying", extra={"task": str(task.id), "in_seconds": delay})
+            time.sleep(delay)
+
+
 def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handler] | None = None,
             now: datetime | None = None, provider=None) -> bool:
     """Claim and run one task. Returns False when there was nothing to do."""
@@ -117,7 +140,7 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
         return False
     handler = (handlers if handlers is not None else HANDLERS).get(task.kind)
     if handler is None:
-        _finish(sessions, task, "failed", "no_handler", 0, 0)
+        _finish_retrying(sessions, task, "failed", "no_handler", 0, 0)
         return True
     try:
         tin, tout = handler(sessions, task, lambda: extend_lease(sessions, task, lease), provider)
@@ -125,12 +148,12 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
         log.warning("ai task lease lost; another worker owns it", extra={"task": str(task.id)})
     except AppError as error:  # budget refusals, truncation, invalid output: fixed codes, no document text
         tin, tout = error.task_tokens  # a handler may report what it used before it stopped
-        _finish(sessions, task, "failed", error.code[:40], tin, tout)
+        _finish_retrying(sessions, task, "failed", error.code[:40], tin, tout)
     except Exception:
         log.error("ai task crashed", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
-        _finish(sessions, task, "failed", "internal", 0, 0)
+        _finish_retrying(sessions, task, "failed", "internal", 0, 0)
     else:
-        _finish(sessions, task, "done", None, tin, tout)
+        _finish_retrying(sessions, task, "done", None, tin, tout)
     return True
 
 

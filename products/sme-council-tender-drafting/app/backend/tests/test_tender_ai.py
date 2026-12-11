@@ -524,3 +524,66 @@ def test_a_recorded_fixture_with_a_nul_is_cleaned_too(database, tenant, tmp_path
     (tmp_path / "draft" / f"{key}.json").write_text(json.dumps({"output": {"answer": "a\u0000b", "n": 1}}))
     res = run_task(SPEC, {"q": "recnul"}, tenant, MemBudget(), provider=ScriptedFakeAI(tmp_path), sessions=database.sessions)
     assert res.output.answer == "ab"
+
+
+# ---- T-397b (B-5): the final status write survives a short database outage ----
+def _flaky_commit(monkeypatch, fails):
+    """Make the first `fails` runner final writes (the UPDATE of ai_tasks that sets a final status) raise OperationalError."""
+    from sqlalchemy.exc import OperationalError
+    real = runner_mod._finish
+    state = {"calls": 0}
+
+    def flaky(*args, **kwargs):
+        state["calls"] += 1
+        if state["calls"] <= fails:
+            raise OperationalError("UPDATE ai_tasks", {}, Exception("server closed the connection"))
+        return real(*args, **kwargs)
+    monkeypatch.setattr(runner_mod, "_finish", flaky)
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", (0, 0, 0))
+    return state
+
+
+def test_b5_final_write_fails_then_succeeds_task_ends_done_once(database, task_id, monkeypatch):
+    state = _flaky_commit(monkeypatch, 2)
+    handlers = {"draft": lambda sessions, task, heartbeat, provider: (7, 3)}
+    assert runner_mod.run_one(database.sessions, LEASE, handlers)
+    row = _row(database, task_id)
+    assert (row.status, row.attempts, row.input_tokens, row.output_tokens, row.lease_until) == ("done", 1, 7, 3, None)
+    assert state["calls"] == 3
+    assert not runner_mod.run_one(database.sessions, LEASE, handlers)  # nothing left to claim: not finished twice
+
+
+def test_b5_failed_task_final_write_also_retries(database, task_id, monkeypatch):
+    _flaky_commit(monkeypatch, 1)
+    def boom(sessions, task, heartbeat, provider):
+        raise RuntimeError("x")
+    runner_mod.run_one(database.sessions, LEASE, {"draft": boom})
+    row = _row(database, task_id)
+    assert (row.status, row.error_code, row.attempts) == ("failed", "internal", 1)
+
+
+def test_b5_when_every_try_fails_the_task_stays_running_for_lease_takeover(database, task_id, monkeypatch):
+    state = _flaky_commit(monkeypatch, 99)
+    assert runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (1, 1)})  # does not raise
+    assert state["calls"] == 4  # first try + 3 backoff steps
+    row = _row(database, task_id)
+    assert (row.status, row.attempts, row.input_tokens) == ("running", 1, 0)
+
+
+def test_b5_a_write_that_landed_but_looked_failed_adds_tokens_once(database, task_id, monkeypatch):
+    """The first UPDATE commits but the caller sees an error; the retry is fenced by status=running and changes nothing."""
+    from sqlalchemy.exc import OperationalError
+    real = runner_mod._finish
+    calls = []
+
+    def landed_then_error(*args, **kwargs):
+        calls.append(1)
+        out = real(*args, **kwargs)
+        if len(calls) == 1:
+            raise OperationalError("COMMIT", {}, Exception("connection lost after commit"))
+        return out
+    monkeypatch.setattr(runner_mod, "_finish", landed_then_error)
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", (0,))
+    runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (7, 3)})
+    row = _row(database, task_id)
+    assert (row.status, row.input_tokens, row.output_tokens, row.attempts) == ("done", 7, 3, 1)

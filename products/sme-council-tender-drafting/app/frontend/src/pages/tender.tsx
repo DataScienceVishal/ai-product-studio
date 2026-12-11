@@ -8,7 +8,7 @@ import { VerifyBanner } from "./app";
 // ---------- types (the API's shapes) ----------
 export type Pack = { id: string; title: string; buyer: string; status: string; deadline: string | null; created_at: string; sample?: boolean };
 export type Doc = { id: string; kind: string; filename: string; category: string | null; page_count: number; created_at: string };
-export type Task = { id: string; kind: string; status: string; error_code: string | null; attempts: number };
+export type Task = { id: string; kind: string; status: string; error_code: string | null; attempts: number; updated_at?: string | null };
 export type Req = {
   id: string; pack_id: string; seq: number; ref: string; kind: string; text: string; word_limit: number | null; marks: number | null;
   source_page: number | null; source_page_label?: string; source_quote: string | null; quote_verified: boolean; origin: string; status: string; flags: string[];
@@ -89,6 +89,15 @@ export function usePoll(step: () => Promise<boolean>, active: boolean) {
   }, [active]);
 }
 
+/** `text` cut to at most `n` characters as a reader counts them (grapheme clusters: emoji, flags and combining marks stay whole), with "…" when cut. */
+export function cutText(text: string, n: number): string {
+  let parts: string[];
+  const Seg = (Intl as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(s: string): Iterable<{ segment: string }> } }).Segmenter;
+  if (Seg) parts = Array.from(new Seg(undefined, { granularity: "grapheme" }).segment(text), (x) => x.segment);
+  else parts = Array.from(text); // fallback: whole code points, so a surrogate pair is never split
+  return parts.length > n ? parts.slice(0, n).join("") + "…" : text;
+}
+
 export type PackStatus = { pack: Pack; tasks: Task[] };
 export const isBusy = (s: PackStatus | null) =>
   !!s && (["extracting", "checking"].includes(s.pack.status) || s.tasks.some((t) => t.status === "queued" || t.status === "running"));
@@ -111,7 +120,7 @@ function Title({ children, back }: { children: ReactNode; back?: { to: string; l
   return (
     <div className="mb-4">
       {back && <p className="mb-1 text-sm"><Link to={back.to}>{back.label}</Link></p>}
-      <h1 className="text-2xl font-bold text-slate-900">{children}</h1>
+      <h1 className="text-2xl font-bold text-slate-900 wrap-anywhere">{children}</h1>
     </div>
   );
 }
@@ -125,10 +134,31 @@ function NoId({ what }: { what: string }) {
   );
 }
 
+/** A task is claimed or heartbeats at least every few minutes; silence this long means a worker stalled and the lease will lapse (B-5). */
+export const SLOW_TASK_MS = 5 * 60_000;
+export const isSlowTask = (t: Task, now: number) => {
+  const at = t.updated_at ? Date.parse(t.updated_at) : NaN;
+  return Number.isFinite(at) && now - at > SLOW_TASK_MS;
+};
+export const SLOW_TASK_TEXT = "This is taking longer than usual; it will retry automatically.";
+
 function ProgressLine({ status }: { status: PackStatus | null }) {
-  if (!status || !isBusy(status)) return null;
+  const [now, setNow] = useState(() => Date.now());
+  const busy = !!status && isBusy(status);
+  useEffect(() => {
+    if (!busy) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, [busy]);
+  if (!status || !busy) return null;
   const live = status.tasks.find((t) => t.status === "queued" || t.status === "running");
-  return <Alert kind="info">{live ? TASK_LABEL[live.kind] ?? "Working" : STATUS_LABEL[status.pack.status]}… this page updates by itself.</Alert>;
+  return (
+    <Alert kind="info">
+      {live ? TASK_LABEL[live.kind] ?? "Working" : STATUS_LABEL[status.pack.status]}… this page updates by itself.
+      {live && live.status === "running" && isSlowTask(live, now) && <> {SLOW_TASK_TEXT}</>}
+    </Alert>
+  );
 }
 
 function FailedTask({ status }: { status: PackStatus | null }) {
@@ -223,7 +253,7 @@ export function PacksPage() {
           <ul className="divide-y divide-slate-200">
             {data.packs.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div>
+                <div className="min-w-0 wrap-anywhere">
                   <Link to={`/pack?id=${p.id}`}>{p.title}</Link>
                   <p className="text-sm text-slate-600">{p.buyer || "No buyer named"}{p.deadline ? ` · deadline ${new Date(p.deadline).toLocaleDateString("en-GB")}` : ""}</p>
                 </div>
@@ -306,12 +336,12 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
       {problem && <Alert>{problem}</Alert>}
       <ProgressLine status={status} />
       <FailedTask status={status} />
-      {p && <p className="text-slate-700">{p.buyer || "No buyer named"} · <Badge tone="blue">{STATUS_LABEL[state] ?? state}</Badge></p>}
+      {p && <p className="text-slate-700 wrap-anywhere">{p.buyer || "No buyer named"} · <Badge tone="blue">{STATUS_LABEL[state] ?? state}</Badge></p>}
 
       <Card title="Tender documents">
         {docs.data && docs.data.documents.length > 0 ? (
           <ul className="mb-4 list-disc pl-5 text-slate-800">
-            {docs.data.documents.map((d) => <li key={d.id}>{d.filename} <span className="text-sm text-slate-600">({d.page_count} pages)</span></li>)}
+            {docs.data.documents.map((d) => <li key={d.id} className="wrap-anywhere">{d.filename} <span className="text-sm text-slate-600">({d.page_count} pages)</span></li>)}
           </ul>
         ) : <p className="mb-4 text-slate-700">No tender document yet.</p>}
         {!["signed", "exported"].includes(state) && (
@@ -608,7 +638,7 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
           <ul className="divide-y divide-slate-200">
             {data.documents.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <span>{d.filename} <Badge tone="slate">{CATEGORY_LABEL[d.category ?? ""] ?? d.category ?? "Other"}</Badge> <span className="text-sm text-slate-600">{d.page_count} page{d.page_count === 1 ? "" : "s"}</span></span>
+                <span className="min-w-0 wrap-anywhere">{d.filename} <Badge tone="slate">{CATEGORY_LABEL[d.category ?? ""] ?? d.category ?? "Other"}</Badge> <span className="text-sm text-slate-600">{d.page_count} page{d.page_count === 1 ? "" : "s"}</span></span>
                 {confirming === d.id ? (
                   <span className="flex items-center gap-2 text-sm">
                     Remove it? Answers that cite it will need checking again. The text is kept for up to 90 days for the audit trail, and longer while an exported pack cites it.
@@ -977,7 +1007,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
                   <tr key={r.requirement_id} className="border-b border-slate-200 align-top" data-testid={`cov-${r.seq}`}>
                     <td className="py-2 pr-3">
                       {r.kind === "question" ? <Link to={`/draft?id=${r.requirement_id}`}>{r.ref || `Q${r.seq}`}</Link> : <strong>{r.ref || `#${r.seq}`}</strong>}
-                      <span className="block text-slate-600">{r.text.slice(0, 90)}{r.text.length > 90 ? "…" : ""}</span>
+                      <span className="block text-slate-600">{cutText(r.text, 90)}</span>
                     </td>
                     <td className="pr-3">{r.answered === null ? (r.covered ? "Confirmed" : "-") : r.answered ? "Yes" : <Badge tone="amber">No</Badge>}</td>
                     <td className="pr-3">{r.words == null ? "-" : r.word_limit ? <>{r.words} / {r.word_limit} {r.within_limit === false && <Badge tone="red">Over</Badge>}</> : r.words}</td>

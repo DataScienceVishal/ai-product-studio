@@ -680,3 +680,10 @@ def test_equal_ref_kind_check_uses_pass_fail_like_the_write_path():
     assert ex.merge_items([a, b]) == [a]
     stored = {"ref": "3", "text": "ISO 9001 held (Yes/No).", "source_page": 2, "row_kind": "mandatory"}
     assert ex.merge_items([a], existing=[stored]) == []
+
+
+def test_status_tasks_carry_updated_at_for_the_slow_task_message(client, app):  # T-397b (B-5)
+    pid = setup_pack(client)
+    assert client.post(f"/api/packs/{pid}/extract").status_code == 202
+    t = client.get(f"/api/packs/{pid}/status").json()["tasks"][0]
+    assert t["updated_at"] and t["updated_at"].startswith("20")

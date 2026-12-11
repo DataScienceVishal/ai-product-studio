@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
 @layer base {
+  /* B-8: a long unbroken company name, filename or title wraps instead of widening the page. break-word keeps ordinary words whole (review M1); the elements that hold names, titles and filenames use the wrap-anywhere class, which lowers min-content so flex and table cells shrink. */
+  body { overflow-wrap: break-word; }
   :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 }
