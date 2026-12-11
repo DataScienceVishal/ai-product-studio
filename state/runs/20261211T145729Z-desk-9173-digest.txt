@@ -1,0 +1,19 @@
+🧪 <b>Studio update</b> · Fri 11 Dec, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Sellable check done: 14 gaps found, 6 already closed today
+• One-click sample data: fictional firm and tender, no AI cost
+• Automatic tests now run on GitHub; first catch fixed (O'Brien wrongly flagged)
+• Checker blocks 4 more made-up table figures; bigger fix awaits review
+
+<b>⚠️ One problem</b>
+• Sample demo stops before export without live AI; fix queued
+
+<b>🧭 Next</b>
+• Now: fixing 3 small bugs a demo viewer would notice
+• Then: timed first-use test, private landing page, deploy plan
+
+<b>📌 Also</b>
+• Your 1A applied: demo marked ready to show privately
+• Deploy approval question comes once the plan is checked
