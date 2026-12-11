@@ -60,3 +60,28 @@ python3 -m pytest tests/test_tender_parse_broker.py -q      # 36 passed (incl. t
 python3 -m pytest -q                                        # full suite on the final code tree
 ```
 Full suite: 13533 passed, 61 skipped, 31 xfailed, 0 failed (counted from the progress dots, since the repo's `addopts = -q` plus `-q` suppresses the summary line). Only docs and this report changed after that run.
+
+
+## Fix round 1 (review T-403-review.md and security gate T-403-security.md, both CHANGES)
+
+H1: the broker shared uid 10002 with the workers. Now:
+
+```
+launch.sh (root)  mkdir /run/tender-parse (10003:10001, 2750)
+  uid 10003 `parsebroker`: sh loop -> parse_broker.py   caps: setuid+setgid only, no_new_privs, env -i, PR_SET_DUMPABLE 0
+        |  per request: Popen(user=10002, group=10002, extra_groups=[]) -> parse_worker.py (drop_privileges clears the 2 caps)
+  uid 10001 `appuser`: app, no caps. Checks SO_PEERCRED(server) == PARSE_BROKER_UID (10003) before sending the fd.
+  uid 10002 `parser`: workers only. Cannot enter the socket directory; cannot signal, ptrace or pidfd_getfd uid 10003.
+```
+
+Supervision: the restart loop runs as uid 10003 too (it is the same setpriv chain), so uid 10002 cannot kill or replace it; the broker does not supervise itself (simpler, no extra fork logic).
+
+Also fixed: total 10 s header deadline (L1); `busy` reply mapped to 503 (review L-c); MAX_WORKERS 4 to 2 (1 GiB container); broker logs one stderr line per refusal or failure, stderr stays attached (L-a); `TENDER_PARSE_DIR` is validated (production path or `/tmp/tender-launch-*/run`, no `..`) before root's `rm -rf` (L-b); root tests copy the code to a world-readable temp dir, skip cleanly if uid 10001 cannot run python, look for the broker python process rather than the loop and assert the socket exists (L2, L-e). Not done: broker health probe in `/healthz` (L-d, listed as open).
+
+Evidence from the re-run probes (real `launch.sh`, local uids 10001-10003), all asserted by tests in `test_tender_parse_broker.py`:
+- broker: Uid/Gid 10003, Groups empty, CapEff = CapBnd = `00000000000000c0`, NoNewPrivs 1, environ only PATH/PWD/OLDPWD/_.
+- as uid 10002 and 65534: listing `/proc/<broker>/fd`, reading `/proc/<broker>/mem`, connecting to and unlinking `parse.sock` all `PermissionError`.
+- adapted evil worker (copy of the security gate's, run as the real worker spawned by the broker): `kill(0)`, `kill(9)` on the broker, kill of the loop, `/proc/<broker>/{fd,mem,environ}`, listing the socket dir, unlink, connect: all `PermissionError`; `pidfd_getfd` returned -1 for fds 0-7; the socket and broker were still there afterwards.
+- app: all five capability sets 0, NoNewPrivs 1, `setresuid(0,0,0)` refused; parse through the broker ok; worker `cap_eff` `00000000000000c0` before and `0000000000000000` after `drop_privileges`, uid 10002.
+- imposter socket served by another uid: the app sends no descriptor and returns `parse_failed`; unset `PARSE_BROKER_UID` also fails closed.
+- `test-tender-deploy.sh` still cannot run in full here (no az or bicep); its image/launch.sh section was run by extraction and passes.
