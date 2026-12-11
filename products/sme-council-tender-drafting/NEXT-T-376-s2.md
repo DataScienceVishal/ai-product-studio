@@ -74,3 +74,9 @@ Then items d-transposed, c + d-prose, b (see above).
 - Item f: DONE, merged b8d2ba01 (round 2 option (a), reviewer re-check 1 PASS).
 - Fix 2 (d transposed): DONE, merged 55ee2f62 (`_row_in_one_unit`; d 3/3 -> 1/3).
 - Next: fix 3 (c + d_wrong_year_prose_row), then fix 4 (b). Run full suites in a whole-repo `git worktree`, not a product-only `git archive` (eval ledger reads state/QUESTIONS.md).
+
+## Status (run cbee, 2026-12-11T08:12Z)
+- Fix 3 (c + d_wrong_year_prose_row): DONE, merged 21765cc4 (`_row_actual_only` in `_fy_attached` two-cell-row branch; 3 rounds, reviewer re-check 2 PASS, full suite exit 0 on c97847e5). Probe: c 0/4, d 0/3, others unchanged, honest 0.
+- Rules: target-family header blocks only without an outcome word (completed/achieved/met/compliance/within/...; "actual" is not one); prose units with extra words only when piped; target-sentence rule only when it points at the table/figures or holds the row value, and skipped under an Actual/Outturn/Completed header.
+- Gaps (export on main too): "Target met" header; Completed header + "figures shown are forecasts"; budget/projected sentences; target sentence with no FY; Actual header + "plan was <row value>".
+- Next: fix 4 (b, whole placement, 18 rows). Reviewer probe scripts were in a scratchpad (lost); the probe cases are summarised in reviews/T-376-s2c-review.md.
