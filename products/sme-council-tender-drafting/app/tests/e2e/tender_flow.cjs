@@ -159,8 +159,8 @@ print("TABLE:" + " | ".join(" / ".join(r) for r in rows))
     assert.match(body, /\[E-\d+\]/);
     assert.match(body, /Appendix: claims and their sources/);
     assert.ok(Number(/TABLEROWS:(\d+)/.exec(out)[1]) >= 3, "claims appendix needs a header row and one row per claim");
-    assert.match(out, /TABLE:Claim \/ Evidence \/ Document \/ Page \/ Supporting quote/, "appendix header row");
-    assert.match(out, /\[E-\d+\] \/ evidence1\.txt \/ 1 \/ Our safeguarding policy/, "appendix row for the safeguarding claim");
+    assert.match(out, /TABLE:Claim \/ Evidence \/ Document \/ Page or section \/ Supporting quote/, "appendix header row");
+    assert.match(out, /\[E-\d+\] \/ evidence1\.txt \/ section 1 \/ Our safeguarding policy/, "appendix row for the safeguarding claim");
 
     assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
     console.log("E2E PASS: tender core flow (7 steps)");

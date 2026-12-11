@@ -422,7 +422,7 @@ def names_in(span: str) -> list[str]:
             seen.update(words)
     # one-word names and names split by a lowercase word ("Tesco", "University of Bristol"): every other capitalised word
     # that does not start a sentence and is not a stop word is checked on its own
-    for m in re.finditer(r"\b[A-Z][A-Za-z]+\b", s):
+    for m in re.finditer(r"\b(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+\b", s):   # T-382: O'Brien / D'Arcy are one name (match_tokens keeps "o'brien")
         w = m.group(0)
         if w in seen or w.casefold() in _STOP or _starts_unit_at(s, m.start()):
             continue
