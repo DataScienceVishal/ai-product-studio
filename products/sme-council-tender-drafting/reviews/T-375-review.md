@@ -72,3 +72,30 @@ Add the honest h08-h14 cases as tests (export with one row) next to the existing
 1. Separate task: add `together with`, `along with`, `&`, `/` and `not only ... but also` to the coordination markers, and handle "twice as many X and Y" (i05, i06, i08, i09, i11, i16).
 2. Prose-only evidence for coordinated claims is not covered. Track it with the above.
 3. Either correct the build note ("block-only by construction" does not cover the `_OPEN` change; see i12) or keep `allowing`/`permitting` in `_TRAIL` only and handle q08 another way. Low priority.
+
+## Re-check 1 (commit 08efd00e)
+
+**Verdict: PASS**
+
+The fix is the one prototyped in round 1. `_mult_backed` (trendclaims.py:511-517) now enforces a conjunct only when a cited table row matches it. Nine honest compound-noun tests were added (h07-h14, h17).
+
+**Probes, main vs branch** (raw / flat / production `apply_rules`):
+- **Invented block to export: 0** on T-366c-probe (90), probe2 (36), probe3 (19) and T-375-probe (33). The only change is i12, discussed below.
+- **Honest export to block: 0.** All 17 h-probes now give the same result on the branch as on main. h07-h14 and h17 export on every path.
+- **Targeted holes still block on all three paths:** T-366c-probe r01 and r10; probe3 v01, v04, v05, v06 and v07; T-375 i01, i02, i03, i10, i14 and i15.
+- probe2: no changes.
+
+**New adversarial probes** (`reviews/T-375-probe-r1.py`, 8 INV, 1 HON):
+- **n01 to n03 and n08 export on both main and branch.** These claim a head that has no row at all, for example "Budget and headcount doubled" or "Budget and staff doubled" against a table with only a Budget row. This is a known, pre-existing hole and not a regression. Round 1 of this branch blocked them, but that also blocked honest compound nouns ("Staff in sales and marketing"). A conjunct with no row cannot be told apart from a modifier word without semantics.
+- **n05 and n06 export on both main and branch.** These use a synonym for the head ("workforce" or "employees" against a Staff row that rose 25%). Pre-existing.
+- **n04** (three heads, one row) blocks on both.
+- **n07 "Budget and staff numbers doubled"** goes from export to block (a gain).
+- **n09** (honest) gives the same result as on main.
+
+**allowing/permitting (i12/q08): accepted.** On the branch, i12 "Staff, permitting volunteers, doubled" exports on raw and production. Its grammatical subject is Staff, and staff did double (20 to 40), so the exported claim is literally true. q08 is an honest claim and now exports on raw. "Volunteers, allowing for turnover, doubled" (i13) still blocks.
+
+**Tests:** The targeted run (`tests/test_tender_trendclaims*.py tests/test_tender_claimcheck*.py`, serial, from app/backend) exited 0. The progress bar reached 100% with no F or E. The 9 new honest compound tests are included.
+
+**Follow-ups** (new task, not blocking):
+1. A coordinated head that has no row, or only a synonym row (n01-n03, n05, n06, n08). One option: when a conjunct matches no row, check it against the prose of the cited passage, or a small list of known measure nouns (staff, headcount, workforce, employees, volunteers, budget, turnover, revenue).
+2. The round-1 suggestions 1 and 2 still stand: the remaining coordination forms (`together with`, `along with`, `&`, `/`, `not only ... but also`, "twice as many X and Y") and prose-only evidence for coordinated claims.
