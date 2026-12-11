@@ -268,6 +268,31 @@ describe("evidence library", () => {
     expect(await screen.findByText("quality.txt")).toBeTruthy();
     expect(calls(m, "GET /api/evidence/documents")).toBe(2);
   });
+  it("offers sample data on an empty library, calls the endpoint and opens the pack", async () => {
+    const m = serve({ "GET /api/evidence/documents": { documents: [] },
+      "POST /api/sample-data": () => reply(201, { pack_id: PID, evidence_documents: 32 }) });
+    render(<EvidencePage me={makeMe()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try with sample data" }));
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe(`/pack?id=${PID}`));
+    expect(calls(m, "POST /api/sample-data")).toBe(1);
+  });
+  it("shows the server's refusal when the library is not empty, and hides the button for members and filled libraries", async () => {
+    serve({ "GET /api/evidence/documents": { documents: [] },
+      "POST /api/sample-data": () => reply(409, { error: "sample_data_exists", message: "Your evidence library already has documents, so sample data was not loaded." }) });
+    const { unmount } = render(<EvidencePage me={makeMe()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try with sample data" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("already has documents");
+    unmount();
+    serve({ "GET /api/evidence/documents": { documents: [] } });
+    const member = render(<EvidencePage me={makeMe({}, "member")} />);
+    await screen.findByText("Nothing here yet.");
+    expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
+    member.unmount();
+    serve({ "GET /api/evidence/documents": { documents: [doc] } });
+    render(<EvidencePage me={makeMe()} />);
+    await screen.findByText("quality.txt");
+    expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
+  });
   it("needs a file before uploading", async () => {
     serve({ "GET /api/evidence/documents": { documents: [] } });
     render(<EvidencePage />);

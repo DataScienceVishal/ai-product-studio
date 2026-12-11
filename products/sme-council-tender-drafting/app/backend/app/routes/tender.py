@@ -71,6 +71,20 @@ def _ai_slot(request: Request, db: Session, tenant_id: uuid.UUID) -> None:
                        "Wait for one to finish, then try again.", headers={"Retry-After": "30"})
 
 
+@router.post("/sample-data", status_code=201)
+def load_sample_data(request: Request, me: Current = Depends(owner), db: Session = Depends(get_db)):
+    """T-381 "Try with sample data": the fictional Harrowmere evidence library and one pack with recorded results, loaded
+    into the caller's own tenant. Owner only; refused (409) once the tenant has any evidence. Calls no model."""
+    from ..tender import demo_seed
+    _rate(request, me, "sample")
+    request.app.state.limiter.check(f"tender_sample_hour:{me.tenant.id}", 5, 3600.0)
+    try:
+        return demo_seed.load_sample_data(db, request.app.state.settings, me.tenant.id, me.user.id)
+    except demo_seed.SampleDataError as err:
+        status = 409 if err.code == "sample_data_exists" else 503 if err.code in ("busy", "tenant_busy") else 500
+        raise AppError(status, err.code, err.message)
+
+
 @router.post("/packs", status_code=201)
 def create_pack(request: Request, body: PackIn, me: Current = Depends(current), db: Session = Depends(get_db)):
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"packs:{me.tenant.id}"})

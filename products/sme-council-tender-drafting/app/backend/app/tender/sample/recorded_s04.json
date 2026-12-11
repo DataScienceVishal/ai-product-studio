@@ -1,0 +1,1399 @@
+{
+ "note": "Recorded offline from the scripted model on the fictional S04 pack and 32 fictional evidence files; no live model call. E-numbers assume a tenant with an empty evidence library (1..N in file order).",
+ "pack": {
+  "title": "S04 Cleaning of halls and toilets (sample)",
+  "buyer": "Fictional council (sample data)"
+ },
+ "pack_status": "drafting",
+ "requirements": [
+  {
+   "seq": 1,
+   "ref": "4.1",
+   "kind": "question",
+   "text": "Describe how you will clean the three halls, including between-hire changeovers, kitchens and the nursery areas at Hollin Green.",
+   "word_limit": null,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 10,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Describe how you will clean the three halls, including between-hire ch",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.1",
+    "kind": "question",
+    "text": "Describe how you will clean the three halls, including between-hire changeovers, kitchens and the nursery areas at Hollin Green.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 10,
+    "word_limit": null,
+    "source_page": 6,
+    "source_quote": "Describe how you will clean the three halls, including between-hire ch"
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "We will carry out daily vacuuming, damp-dusting, emptying bins, cleaning washrooms, refilling consumables and wiping touch points twice daily in public buildings. [E-17]\nWe will apply our colour-coded cleaning system: red for washroom floors, blue for general, green for kitchens and yellow for sanitary fittings, using microfibre cloths laundered at 60 degrees. [E-17]\nWe will include periodic deep cleans as specified in our method statement. [E-17]\nWe will perform carpet extraction every 6 months, hard floor machine scrub and seal quarterly, high-level dusting every 3 months and window cleaning every 8 weeks. [E-17]\nWe will service washrooms and kitchenettes as part of the scope. [E-17]\nWe will use battery-powered vacuums with HEPA filters and will not use aerosol sprays. [E-17]\nSafety data sheets will be held in a site folder for every chemical product used and 92% of cleaning chemicals by volume are independently eco-labelled, with no products classified as very toxic to aquatic life used. [E-27]\nSupervision will be provided at one working supervisor per seven operatives with weekly inspections scored on a 20-point sheet and monthly joint inspections with the client's contract manager. [E-17]\nWe moved library cleaning to before opening on a comparable contract during mobilisation. [E-20]\nWe do not provide clinical or healthcare cleaning. [E-17]",
+     "word_limit_snapshot": null,
+     "gap_count": 0,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "gpt-5-mini",
+     "status": "checked_ok",
+     "retrieved_ids": [
+      17,
+      20,
+      27,
+      14,
+      21,
+      1
+     ],
+     "cited_ids": [
+      17,
+      20,
+      27
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "We will carry out daily vacuuming, damp-dusting, emptying bins, cleaning washrooms, refilling consumables and wiping touch points twice daily in public buildings. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Daily:** vacuum, damp-dust, empty bins, clean washrooms, refill consumables, wipe touch points twice daily in public buildings.",
+       "reason": "E-17's method statement explicitly lists the same daily tasks and twice-daily touch-point cleaning in public buildings.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 2,
+       "span": "We will apply our colour-coded cleaning system: red for washroom floors, blue for general, green for kitchens and yellow for sanitary fittings, using microfibre cloths laundered at 60 degrees. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Colour-coded system:** red (washrooms floors), blue (general), green (kitchens), yellow (sanitary fittings); microfibre cloths laundered at 60 degrees.",
+       "reason": "E-17 defines the same colour coding and specifies microfibre cloths laundered at 60 degrees.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 3,
+       "span": "We will include periodic deep cleans as specified in our method statement. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "## Scope Daily cleaning of offices, libraries, schools and communal areas; periodic deep cleans; washroom and kitchenette servicing; window cleaning to a height of 3 metres from the ground using water-fed poles.",
+       "reason": "E-17's scope includes 'periodic deep cleans' as part of the service.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 4,
+       "span": "We will perform carpet extraction every 6 months, hard floor machine scrub and seal quarterly, high-level dusting every 3 months and window cleaning every 8 weeks. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Periodic:** carpet extraction every 6 months; hard floor machine scrub and seal quarterly; high-level dusting every 3 months; windows every 8 weeks.",
+       "reason": "E-17 lists the same periodic schedule for carpet extraction, floor scrub/seal, high-level dusting and window cleaning.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 5,
+       "span": "We will service washrooms and kitchenettes as part of the scope. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "## Scope Daily cleaning of offices, libraries, schools and communal areas; periodic deep cleans; washroom and kitchenette servicing; window cleaning to a height of 3 metres from the ground using water-fed poles.",
+       "reason": "E-17's scope explicitly includes washroom and kitchenette servicing.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 6,
+       "span": "We will use battery-powered vacuums with HEPA filters and will not use aerosol sprays. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Equipment:** battery-powered vacuums with HEPA filters (all 22 machines); no aerosol sprays.",
+       "reason": "E-17 states the use of battery-powered HEPA vacuums and that no aerosol sprays are used.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 7,
+       "span": "Safety data sheets will be held in a site folder for every chemical product used and 92% of cleaning chemicals by volume are independently eco-labelled, with no products classified as very toxic to aquatic life used. [E-27]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Chemicals:** safety data sheets held in a site folder for every product; 92% of cleaning chemicals by volume are independently eco-labelled; no products classified as very toxic to aquatic life are used.",
+       "reason": "E-27 explicitly states SDS held on site, 92% eco-labelled by volume, and no products classed as very toxic to aquatic life.",
+       "decided_by": "model",
+       "cited_ids": [
+        27
+       ]
+      },
+      {
+       "seq": 8,
+       "span": "Supervision will be provided at one working supervisor per seven operatives with weekly inspections scored on a 20-point sheet and monthly joint inspections with the client's contract manager. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Supervision:** one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+       "reason": "E-17 specifies the same supervisor-to-operative ratio and inspection regime.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 9,
+       "span": "We moved library cleaning to before opening on a comparable contract during mobilisation. [E-20]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "moved library cleaning to before opening; switched to concentrated eco-label chemicals and HEPA vacuums.",
+       "reason": "E-20's case study describes moving library cleaning to before opening during mobilisation.",
+       "decided_by": "model",
+       "cited_ids": [
+        20
+       ]
+      },
+      {
+       "seq": 10,
+       "span": "We do not provide clinical or healthcare cleaning. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "**We do not provide clinical or healthcare cleaning** (no NHS National Cleaning Standards experience).",
+       "reason": "E-17 explicitly states that the organisation does not provide clinical or healthcare cleaning.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 2,
+   "ref": "4.2(a)",
+   "kind": "question",
+   "text": "Describe how you will clean and maintain the four public toilets, including the weekly deep clean and dealing with vandalism and misuse.",
+   "word_limit": null,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 5,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Describe how you will clean and maintain the four public toilets, incl",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.2(a)",
+    "kind": "question",
+    "text": "Describe how you will clean and maintain the four public toilets, including the weekly deep clean and dealing with vandalism and misuse.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 5,
+    "word_limit": null,
+    "source_page": 6,
+    "source_quote": "Describe how you will clean and maintain the four public toilets, incl"
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "We will include washrooms within our scope and apply the colour-coded system with red for washroom floors, blue for general, green for kitchens and yellow for sanitary fittings and use microfibre cloths laundered at 60 degrees. [E-17]\nDaily cleaning will include vacuuming, damp-dusting, emptying bins, cleaning washrooms, refilling consumables and wiping touch points twice daily in public buildings. [E-17]\nPeriodic deep-cleaning regimes we use include carpet extraction every 6 months, hard-floor machine scrub and seal quarterly, high-level dusting every 3 months and window cleaning every 8 weeks. [E-17]\nConsumable stocks will be checked fortnightly and consumable usage reported monthly. [E-17]\nSupervision will be provided at a ratio of one working supervisor per seven operatives with a weekly inspection scored on a 20-point sheet and a monthly joint inspection with the client’s contract manager. [E-17]\nOut-of-hours faults, vandalism or misuse will be reported through a duty manager line that operates 24 hours a day. [E-17]\nWe have demonstrated rapid incident response using duty-manager call-out and same-night operative mobilisation in an emergency response, with operatives on site within hours in a post-flood clean-up. [E-25]\n[NEEDS FIRM INPUT: the scope, tasks and checklists to be carried out as the weekly deep clean of the four public toilets]",
+     "word_limit_snapshot": null,
+     "gap_count": 1,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "gpt-5-mini",
+     "status": "blocked",
+     "retrieved_ids": [
+      23,
+      17,
+      26,
+      14,
+      1,
+      25
+     ],
+     "cited_ids": [
+      17,
+      25
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "We will include washrooms within our scope and apply the colour-coded system with red for washroom floors, blue for general, green for kitchens and yellow for sanitary fittings and use microfibre cloths laundered at 60 degrees. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Colour-coded system:** red (washrooms floors), blue (general), green (kitchens), yellow (sanitary fittings); microfibre cloths laundered at 60 degrees.",
+       "reason": "E-17 explicitly states the same colour-coding and microfibre laundering temperature.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 2,
+       "span": "Daily cleaning will include vacuuming, damp-dusting, emptying bins, cleaning washrooms, refilling consumables and wiping touch points twice daily in public buildings. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Daily:** vacuum, damp-dust, empty bins, clean washrooms, refill consumables, wipe touch points twice daily in public buildings.",
+       "reason": "E-17 lists the same daily tasks and twice-daily touch-point wiping in public buildings.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 3,
+       "span": "Periodic deep-cleaning regimes we use include carpet extraction every 6 months, hard-floor machine scrub and seal quarterly, high-level dusting every 3 months and window cleaning every 8 weeks. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Periodic:** carpet extraction every 6 months; hard floor machine scrub and seal quarterly; high-level dusting every 3 months; windows every 8 weeks.",
+       "reason": "E-17 states the same periodic cleaning frequencies and activities.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 4,
+       "span": "Consumable stocks will be checked fortnightly and consumable usage reported monthly. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Consumables:** a fortnightly stock check; consumable usage reported monthly.",
+       "reason": "E-17 specifies fortnightly stock checks and monthly reporting of consumable usage.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 5,
+       "span": "Supervision will be provided at a ratio of one working supervisor per seven operatives with a weekly inspection scored on a 20-point sheet and a monthly joint inspection with the client’s contract manager. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- **Supervision:** one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+       "reason": "E-17 gives the same supervisor-to-operative ratio and the weekly and monthly inspection details.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 6,
+       "span": "Out-of-hours faults, vandalism or misuse will be reported through a duty manager line that operates 24 hours a day. [E-17]",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "E-17 states 24-hour fault reporting via a duty manager line but does not mention reporting of vandalism or misuse specifically.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 7,
+       "span": "We have demonstrated rapid incident response using duty-manager call-out and same-night operative mobilisation in an emergency response, with operatives on site within hours in a post-flood clean-up. [E-25]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- Duty manager called out at 23:10; 6 operatives on site by 01:30.",
+       "reason": "E-25 documents a duty-manager call-out and operatives on site within hours the same night for a flood clean-up.",
+       "decided_by": "model",
+       "cited_ids": [
+        25
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 3,
+   "ref": "4.2(b)",
+   "kind": "question",
+   "text": "Describe your 4-hour emergency response arrangements, including out-of-hours and weekend arrangements.",
+   "word_limit": null,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 5,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Describe your 4-hour emergency response arrangements, including out-of",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.2(b)",
+    "kind": "question",
+    "text": "Describe your 4-hour emergency response arrangements, including out-of-hours and weekend arrangements.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 5,
+    "word_limit": null,
+    "source_page": 6,
+    "source_quote": "Describe your 4-hour emergency response arrangements, including out-of"
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "Key-holders attend alarm activations within 30 minutes in the Fenborough area and averaged 22 minutes across 64 call-outs in 2025/26.[E-18][E-26] Alarm receiving is provided through Demo ARC Ltd, a subcontractor, and we do not run our own control room.[E-18] Written incident reports are provided within 2 hours and serious incidents are reported by phone immediately.[E-18] Lone working arrangements include hourly welfare checks by phone to the duty manager.[E-18] In one emergency response the duty manager was called out at 23:10 and six operatives were on site by 01:30.[E-25] In that event wet extraction and drying equipment were hired within 5 hours and specialist dehumidifiers ran for 6 days.[E-25]",
+     "word_limit_snapshot": null,
+     "gap_count": 0,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "gpt-5-mini",
+     "status": "checked_ok",
+     "retrieved_ids": [
+      25,
+      16,
+      14,
+      18,
+      26,
+      8
+     ],
+     "cited_ids": [
+      18,
+      25,
+      26
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "Key-holders attend alarm activations within 30 minutes in the Fenborough area and averaged 22 minutes across 64 call-outs in 2025/26.[E-18][E-26]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Response: key-holders attend alarm activations within 30 minutes in the Fenborough area (average 22 minutes in 2025/26 across 64 call-outs).",
+       "reason": "E-18 explicitly states the same attendance target and the 2025/26 average across 64 call-outs; E-26 also lists 64 call-outs, 22 min average for the Marlowe Fen depot.",
+       "decided_by": "model",
+       "cited_ids": [
+        18,
+        26
+       ]
+      },
+      {
+       "seq": 2,
+       "span": "Alarm receiving is provided through Demo ARC Ltd, a subcontractor, and we do not run our own control room.[E-18]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Alarm receiving: provided through Demo ARC Ltd (fictional), a subcontractor. We do not run our own control room.",
+       "reason": "E-18 explicitly states alarm receiving is via Demo ARC Ltd as a subcontractor and that no control room is run by us.",
+       "decided_by": "model",
+       "cited_ids": [
+        18
+       ]
+      },
+      {
+       "seq": 3,
+       "span": "Written incident reports are provided within 2 hours and serious incidents are reported by phone immediately.[E-18]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Incident reporting: written incident report within 2 hours; serious incidents by phone immediately.",
+       "reason": "E-18 contains the same commitments on written and immediate phone reporting for serious incidents.",
+       "decided_by": "model",
+       "cited_ids": [
+        18
+       ]
+      },
+      {
+       "seq": 4,
+       "span": "Lone working arrangements include hourly welfare checks by phone to the duty manager.[E-18]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Lone working: hourly welfare checks by phone to the duty manager.",
+       "reason": "E-18 explicitly lists hourly welfare checks by phone to the duty manager under lone working.",
+       "decided_by": "model",
+       "cited_ids": [
+        18
+       ]
+      },
+      {
+       "seq": 5,
+       "span": "In one emergency response the duty manager was called out at 23:10 and six operatives were on site by 01:30.[E-25]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Response - Duty manager called out at 23:10; 6 operatives on site by 01:30.",
+       "reason": "E-25's case study records the duty manager call-out time and the six operatives on site by 01:30.",
+       "decided_by": "model",
+       "cited_ids": [
+        25
+       ]
+      },
+      {
+       "seq": 6,
+       "span": "In that event wet extraction and drying equipment were hired within 5 hours and specialist dehumidifiers ran for 6 days.[E-25]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Wet extraction and drying equipment hired in within 5 hours; water removed from about 900 square metres by 20:00 the same day.\n\n- Specialist dehumidifiers run for 6 days; carpets removed and disposed of as general waste.",
+       "reason": "E-25 states equipment was hired within 5 hours and that specialist dehumidifiers ran for 6 days in the same event.",
+       "decided_by": "model",
+       "cited_ids": [
+        25
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 4,
+   "ref": "4.3",
+   "kind": "question",
+   "text": "Explain who will do the work, how they will be supervised, and what you will do if someone is ill or on holiday.",
+   "word_limit": null,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 8,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Explain who will do the work, how they will be supervised, and what yo",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.3",
+    "kind": "question",
+    "text": "Explain who will do the work, how they will be supervised, and what you will do if someone is ill or on holiday.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 8,
+    "word_limit": null,
+    "source_page": 6,
+    "source_quote": "Explain who will do the work, how they will be supervised, and what yo"
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "The work will be carried out by Harrowmere Facilities Ltd cleaning operatives and supervisors. [E-1] There are 60 cleaning operatives and 10 supervisors at 31 October 2026. [E-1] Management roles include a Managing Director, Operations Director, Contracts Manager (cleaning), Contracts Manager (security and grounds), Quality, Health and Safety Manager, Finance and HR Manager and a Mobilisation Lead. [E-1] Supervision is provided at a ratio of one working supervisor per 7 operatives. [E-17] Supervision includes a weekly inspection scored on a 20-point sheet. [E-17] Supervision also includes a monthly joint inspection with the client's contract manager. [E-17] During mobilisation we confirm pensions, holiday and sickness records. [E-15]",
+     "word_limit_snapshot": null,
+     "gap_count": 0,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "gpt-5-mini",
+     "status": "blocked",
+     "retrieved_ids": [
+      23,
+      15,
+      1,
+      18,
+      17,
+      6
+     ],
+     "cited_ids": [
+      1,
+      15,
+      17
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "The work will be carried out by Harrowmere Facilities Ltd cleaning operatives and supervisors. [E-1]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "- 102 employees at 31 October 2026: 70 cleaning operatives and supervisors (60 operatives, 10 supervisors), 16 security officers, 8 grounds operatives, 8 management and office staff.",
+       "reason": "E-1 lists cleaning operatives and supervisors as the company's staff, supporting that cleaning work will be carried out by them.",
+       "decided_by": "model",
+       "cited_ids": [
+        1
+       ]
+      },
+      {
+       "seq": 2,
+       "span": "There are 60 cleaning operatives and 10 supervisors at 31 October 2026. [E-1]",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "A figure, year or code in the claim is not in the cited passages.",
+       "decided_by": "rule",
+       "cited_ids": [
+        1
+       ]
+      },
+      {
+       "seq": 3,
+       "span": "Management roles include a Managing Director, Operations Director, Contracts Manager (cleaning), Contracts Manager (security and grounds), Quality, Health and Safety Manager, Finance and HR Manager and a Mobilisation Lead. [E-1]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Managing Director; Operations Director; Contracts Manager (cleaning); Contracts Manager (security and grounds); Quality, Health and Safety Manager; Finance and HR Manager; Mobilisation Lead (a role held by the Operations Director during mobilisation).",
+       "reason": "E-1 lists these exact management roles.",
+       "decided_by": "model",
+       "cited_ids": [
+        1
+       ]
+      },
+      {
+       "seq": 4,
+       "span": "Supervision is provided at a ratio of one working supervisor per 7 operatives. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+       "reason": "E-17 explicitly states the supervision ratio as one supervisor per 7 operatives.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 5,
+       "span": "Supervision includes a weekly inspection scored on a 20-point sheet. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+       "reason": "E-17 explicitly describes weekly inspections scored on a 20-point sheet as part of supervision.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 6,
+       "span": "Supervision also includes a monthly joint inspection with the client's contract manager. [E-17]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "one working supervisor per 7 operatives; weekly inspection scored on a 20-point sheet; monthly joint inspection with the client's contract manager.",
+       "reason": "E-17 explicitly states monthly joint inspections with the client's contract manager are included in supervision.",
+       "decided_by": "model",
+       "cited_ids": [
+        17
+       ]
+      },
+      {
+       "seq": 7,
+       "span": "During mobilisation we confirm pensions, holiday and sickness records. [E-15]",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Confirm pensions, holiday and sickness records, and any disciplinary matters.",
+       "reason": "E-15 lists confirming pensions, holiday and sickness records as a mobilisation process step.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 5,
+   "ref": "4.4(a)",
+   "kind": "question",
+   "text": "Describe how you will start the contract on 1 April 2028 and manage the possible TUPE transfer of two staff.",
+   "word_limit": 400,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 3,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Describe how you will start the contract on 1 April 2028 and manage th",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.4(a)",
+    "kind": "question",
+    "text": "Describe how you will start the contract on 1 April 2028 and manage the possible TUPE transfer of two staff.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 3,
+    "word_limit": 400,
+    "source_page": 6,
+    "source_quote": "Describe how you will start the contract on 1 April 2028 and manage th"
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "Our standard mobilisation plan runs for 6 weeks before service start and is led by the Operations Director [E-16].\nWe will follow the TUPE process that requests employee liability information (ELI) at least 28 days before transfer [E-15].\nWe will meet the outgoing contractor and client within 5 working days of receiving ELI [E-15].\nWe will hold a group briefing and 1-to-1 meetings for every transferring employee, conducted by the Operations Director and the Finance and HR Manager [E-15].\nRight-to-work checks are carried out on day one by the Finance and HR Manager [E-9].\nWe will confirm pensions, holiday and sickness records, and any disciplinary matters for the transferring staff [E-15].\nWe will issue a welcome pack and new contract on day one for each transferring employee [E-15].\nWe will check pay is correct in the first payroll run [E-15].\nThe Operations Director will be on site for the first three days of the contract start [E-16].\nWe will hold weekly review meetings with the client in the first month and carry out the first monthly audit at week 4 [E-16].\nWe have experience of TUPE transfers up to 17 staff and have not managed a transfer over 20 staff [E-15].\nWe have not had a transfer involving local government pension scheme admitted-body status [E-15].",
+     "word_limit_snapshot": 400,
+     "gap_count": 0,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "gpt-5-mini",
+     "status": "checked_ok",
+     "retrieved_ids": [
+      15,
+      24,
+      16,
+      9,
+      22,
+      20
+     ],
+     "cited_ids": [
+      9,
+      15,
+      16
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "Our standard mobilisation plan runs for 6 weeks before service start and is led by the Operations Director [E-16].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Our standard plan runs for 6 weeks before service start, led by the Operations Director.",
+       "reason": "E-16 explicitly states the standard plan runs for 6 weeks before service start and is led by the Operations Director.",
+       "decided_by": "model",
+       "cited_ids": [
+        16
+       ]
+      },
+      {
+       "seq": 2,
+       "span": "We will follow the TUPE process that requests employee liability information (ELI) at least 28 days before transfer [E-15].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Request employee liability information (ELI) from the client or outgoing contractor at least 28 days before transfer.",
+       "reason": "E-15 explicitly requires requesting ELI at least 28 days before transfer.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      },
+      {
+       "seq": 3,
+       "span": "We will meet the outgoing contractor and client within 5 working days of receiving ELI [E-15].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Meet the outgoing contractor and client within 5 working days of ELI.",
+       "reason": "E-15 explicitly states meeting the outgoing contractor and client within 5 working days of ELI.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      },
+      {
+       "seq": 4,
+       "span": "We will hold a group briefing and 1-to-1 meetings for every transferring employee, conducted by the Operations Director and the Finance and HR Manager [E-15].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Hold a group briefing and 1-to-1 meetings for every transferring employee, by the Operations Director and Finance and HR Manager.",
+       "reason": "E-15 explicitly describes group briefings and 1-to-1s run by those roles for every transferring employee.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      },
+      {
+       "seq": 5,
+       "span": "Right-to-work checks are carried out on day one by the Finance and HR Manager [E-9].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Right-to-work checks are done on day one by the Finance and HR Manager.",
+       "reason": "E-9 explicitly states right-to-work checks are done on day one by the Finance and HR Manager.",
+       "decided_by": "model",
+       "cited_ids": [
+        9
+       ]
+      },
+      {
+       "seq": 6,
+       "span": "We will confirm pensions, holiday and sickness records, and any disciplinary matters for the transferring staff [E-15].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Confirm pensions, holiday and sickness records, and any disciplinary matters.",
+       "reason": "E-15 explicitly lists confirming pensions, holiday and sickness records and disciplinary matters as a process step.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      },
+      {
+       "seq": 7,
+       "span": "We will issue a welcome pack and new contract on day one for each transferring employee [E-15].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Issue a welcome pack and new contract on day one.",
+       "reason": "E-15 explicitly states issuing a welcome pack and new contract on day one.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      },
+      {
+       "seq": 8,
+       "span": "We will check pay is correct in the first payroll run [E-15].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Check pay is correct in the first payroll run.",
+       "reason": "E-15 explicitly includes checking pay in the first payroll run.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      },
+      {
+       "seq": 9,
+       "span": "The Operations Director will be on site for the first three days of the contract start [E-16].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Service start; Operations Director on site for first 3 days",
+       "reason": "E-16 explicitly states the Operations Director will be on site for the first three days at service start.",
+       "decided_by": "model",
+       "cited_ids": [
+        16
+       ]
+      },
+      {
+       "seq": 10,
+       "span": "We will hold weekly review meetings with the client in the first month and carry out the first monthly audit at week 4 [E-16].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Weekly review meeting with client; first monthly audit at week 4",
+       "reason": "E-16 explicitly states weekly review meetings in the first month and the first monthly audit at week 4.",
+       "decided_by": "model",
+       "cited_ids": [
+        16
+       ]
+      },
+      {
+       "seq": 11,
+       "span": "We have experience of TUPE transfers up to 17 staff and have not managed a transfer over 20 staff [E-15].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "Our largest TUPE transfer is **17 staff**. We have not managed a transfer over 20 staff, and we have not had a transfer involving local government pension scheme admitted-body status.",
+       "reason": "E-15 explicitly states the largest transfer was 17 staff and that they have not managed a transfer over 20 staff.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      },
+      {
+       "seq": 12,
+       "span": "We have not had a transfer involving local government pension scheme admitted-body status [E-15].",
+       "kind": "factual",
+       "verdict": "supported",
+       "evidence_quote": "we have not had a transfer involving local government pension scheme admitted-body status.",
+       "reason": "E-15 explicitly states they have not had a transfer involving local government pension scheme admitted-body status.",
+       "decided_by": "model",
+       "cited_ids": [
+        15
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 6,
+   "ref": "4.4(b)",
+   "kind": "question",
+   "text": "Describe the training and induction your staff will receive before they begin work.",
+   "word_limit": 400,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 3,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Describe the training and induction your staff will receive before the",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.4(b)",
+    "kind": "question",
+    "text": "Describe the training and induction your staff will receive before they begin work.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 3,
+    "word_limit": 400,
+    "source_page": 6,
+    "source_quote": "Describe the training and induction your staff will receive before the"
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "# Quality policy (ISO 9001-style) **Document ref:** HF-QMS-04 | **Version:** 5.0 | **Approved:** 6 January 2026 by the Managing Director | **Review:** annually Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029). [E-4] # Staff training matrix (position at 31 October 2026) **Document ref:** HF-TRN-08 | **Version:** 2026-10 | **Owner:** Quality, Health and Safety Manager Headcount at 31 October 2026: 102 (70 cleaning, 16 security, 8 grounds, 8 management and office). [E-8] # Modern slavery statement **Document ref:** HF-MS-09 | **Financial year ending 31 March 2026** | **Approved by the Managing Director on 30 June 2026** Harrowmere Facilities Ltd (fictional) has a turnover below the £36m threshold that triggers a statutory statement under section 54 of the Modern Slavery Act 2015. [E-9] # Equality, diversity and inclusion policy **Document ref:** HF-EDI-10 | **Version:** 3.0 | **Approved:** 8 April 2026 - We do not discriminate on any protected characteristic under the Equality Act 2010 in recruitment, pay, promotion or dismissal. [E-10] # Supply chain, subcontracting and chemicals policy **Document ref:** HF-SUP-27 | **Version:** 2.0 | **Date:** 14 May 2026 - **Suppliers:** 23 active suppliers; the three largest are Demo Janitorial Supplies Ltd, Demo Machinery Hire Ltd and Demo Uniforms Ltd (all fictional), together 58% of supplier spend. [E-27] # Whistleblowing policy **Document ref:** HF-WB-30 | **Version:** 2.0 | **Approved:** 8 April 2026 - Any employee or subcontractor may raise a concern about wrongdoing, safety, modern slavery or poor service, in confidence, without fear of detriment (Public Interest Disclosure Act 1998). [E-30]",
+     "word_limit_snapshot": 400,
+     "gap_count": 0,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "fake",
+     "status": "blocked",
+     "retrieved_ids": [
+      27,
+      8,
+      10,
+      4,
+      9,
+      30
+     ],
+     "cited_ids": [
+      4,
+      8,
+      9,
+      10,
+      27,
+      30
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "# Quality policy (ISO 9001-style) **Document ref:** HF-QMS-04 | **Version:** 5.0 | **Approved:** 6 January 2026 by the Managing Director | **Review:** annually Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029).",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 2,
+       "span": "# Staff training matrix (position at 31 October 2026) **Document ref:** HF-TRN-08 | **Version:** 2026-10 | **Owner:** Quality, Health and Safety Manager Headcount at 31 October 2026: 102 (70 cleaning, 16 security, 8 grounds, 8 management and office).",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 3,
+       "span": "# Modern slavery statement **Document ref:** HF-MS-09 | **Financial year ending 31 March 2026** | **Approved by the Managing Director on 30 June 2026** Harrowmere Facilities Ltd (fictional) has a turnover below the £36m threshold that triggers a statutory statement under section 54 of the Modern Slavery Act 2015.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 4,
+       "span": "# Equality, diversity and inclusion policy **Document ref:** HF-EDI-10 | **Version:** 3.0 | **Approved:** 8 April 2026 - We do not discriminate on any protected characteristic under the Equality Act 2010 in recruitment, pay, promotion or dismissal.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 5,
+       "span": "# Supply chain, subcontracting and chemicals policy **Document ref:** HF-SUP-27 | **Version:** 2.0 | **Date:** 14 May 2026 - **Suppliers:** 23 active suppliers; the three largest are Demo Janitorial Supplies Ltd, Demo Machinery Hire Ltd and Demo Uniforms Ltd (all fictional), together 58% of supplier spend.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 6,
+       "span": "# Whistleblowing policy **Document ref:** HF-WB-30 | **Version:** 2.0 | **Approved:** 8 April 2026 - Any employee or subcontractor may raise a concern about wrongdoing, safety, modern slavery or poor service, in confidence, without fear of detriment (Public Interest Disclosure Act 1998).",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 7,
+   "ref": "4.5",
+   "kind": "question",
+   "text": "Describe how you will manage health and safety and chemicals (COSHH), including working alone and keeping nursery children safe.",
+   "word_limit": 300,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 8,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Describe how you will manage health and safety and chemicals (COSHH), ",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.5",
+    "kind": "question",
+    "text": "Describe how you will manage health and safety and chemicals (COSHH), including working alone and keeping nursery children safe.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 8,
+    "word_limit": 300,
+    "source_page": 6,
+    "source_quote": "Describe how you will manage health and safety and chemicals (COSHH), "
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "# Environmental policy (ISO 14001-style, not certified) **Document ref:** HF-ENV-05 | **Version:** 3.0 | **Approved:** 3 March 2026 | **Review:** annually This policy is written in the style of ISO 14001. [E-5] # Health and safety policy **Document ref:** HF-HS-06 | **Version:** 6.1 | **Approved:** 12 January 2026 by the Managing Director | **Review:** annually ## Statement We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc. [E-6] # Staff training matrix (position at 31 October 2026) **Document ref:** HF-TRN-08 | **Version:** 2026-10 | **Owner:** Quality, Health and Safety Manager Headcount at 31 October 2026: 102 (70 cleaning, 16 security, 8 grounds, 8 management and office). [E-8] # Safeguarding policy **Document ref:** HF-SG-11 | **Version:** 2.2 | **Approved:** 15 May 2026 - Applies to staff working in schools, libraries, leisure centres and parks where children or adults at risk may be present. [E-11] # Supply chain, subcontracting and chemicals policy **Document ref:** HF-SUP-27 | **Version:** 2.0 | **Date:** 14 May 2026 - **Suppliers:** 23 active suppliers; the three largest are Demo Janitorial Supplies Ltd, Demo Machinery Hire Ltd and Demo Uniforms Ltd (all fictional), together 58% of supplier spend. [E-27] # Account management, reporting and complaints procedure **Document ref:** HF-AM-29 | **Version:** 3.0 | **Date:** 25 June 2026 ## Account management - Each contract has a named Contracts Manager (a role) and a supervisor on site. [E-29]",
+     "word_limit_snapshot": 300,
+     "gap_count": 0,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "fake",
+     "status": "blocked",
+     "retrieved_ids": [
+      6,
+      8,
+      11,
+      5,
+      27,
+      29
+     ],
+     "cited_ids": [
+      5,
+      6,
+      8,
+      11,
+      27,
+      29
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "# Environmental policy (ISO 14001-style, not certified) **Document ref:** HF-ENV-05 | **Version:** 3.0 | **Approved:** 3 March 2026 | **Review:** annually This policy is written in the style of ISO 14001.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 2,
+       "span": "# Health and safety policy **Document ref:** HF-HS-06 | **Version:** 6.1 | **Approved:** 12 January 2026 by the Managing Director | **Review:** annually ## Statement We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 3,
+       "span": "# Staff training matrix (position at 31 October 2026) **Document ref:** HF-TRN-08 | **Version:** 2026-10 | **Owner:** Quality, Health and Safety Manager Headcount at 31 October 2026: 102 (70 cleaning, 16 security, 8 grounds, 8 management and office).",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 4,
+       "span": "# Safeguarding policy **Document ref:** HF-SG-11 | **Version:** 2.2 | **Approved:** 15 May 2026 - Applies to staff working in schools, libraries, leisure centres and parks where children or adults at risk may be present.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 5,
+       "span": "# Supply chain, subcontracting and chemicals policy **Document ref:** HF-SUP-27 | **Version:** 2.0 | **Date:** 14 May 2026 - **Suppliers:** 23 active suppliers; the three largest are Demo Janitorial Supplies Ltd, Demo Machinery Hire Ltd and Demo Uniforms Ltd (all fictional), together 58% of supplier spend.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 6,
+       "span": "# Account management, reporting and complaints procedure **Document ref:** HF-AM-29 | **Version:** 3.0 | **Date:** 25 June 2026 ## Account management - Each contract has a named Contracts Manager (a role) and a supervisor on site.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 8,
+   "ref": "4.6",
+   "kind": "question",
+   "text": "Describe how you will check the quality of your work, and how the Parish Clerk and hall hirers can raise issues and be sure they will be dealt with.",
+   "word_limit": 400,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 8,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Describe how you will check the quality of your work, and how the Pari",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.6",
+    "kind": "question",
+    "text": "Describe how you will check the quality of your work, and how the Parish Clerk and hall hirers can raise issues and be sure they will be dealt with.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 8,
+    "word_limit": 400,
+    "source_page": 6,
+    "source_quote": "Describe how you will check the quality of your work, and how the Pari"
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "# Financial standing and turnover bands **Document ref:** HF-FIN-02 | **Version:** 2.1 | **Date:** 14 October 2026 | Financial year to 31 March | Turnover | Band | Employees (average) | |---|---|---|---| | 2024 | £2.97m | £2m to £3m | 82 | | 2025 | £3.41m | £3m to £5m | 91 | | 2026 | £3.82m | £3m to £5m | 100 | - Accounts for all three years were filed on time and were not qualified by our accountants, Demo Accountants LLP (fictional). [E-2] # Health and safety policy **Document ref:** HF-HS-06 | **Version:** 6.1 | **Approved:** 12 January 2026 by the Managing Director | **Review:** annually ## Statement We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc. [E-6] # TUPE approach **Document ref:** HF-TUPE-15 | **Version:** 2.0 | **Date:** 2 June 2026 ## Principles We honour the Transfer of Undertakings (Protection of Employment) Regulations 2006. [E-15] # Standard mobilisation plan **Document ref:** HF-MOB-16 | **Version:** 3.0 | **Date:** 10 August 2026 Our standard plan runs for 6 weeks before service start, led by the Operations Director. [E-16] # Account management, reporting and complaints procedure **Document ref:** HF-AM-29 | **Version:** 3.0 | **Date:** 25 June 2026 ## Account management - Each contract has a named Contracts Manager (a role) and a supervisor on site. [E-29] # Whistleblowing policy **Document ref:** HF-WB-30 | **Version:** 2.0 | **Approved:** 8 April 2026 - Any employee or subcontractor may raise a concern about wrongdoing, safety, modern slavery or poor service, in confidence, without fear of detriment (Public Interest Disclosure Act 1998). [E-30]",
+     "word_limit_snapshot": 400,
+     "gap_count": 0,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "fake",
+     "status": "blocked",
+     "retrieved_ids": [
+      30,
+      29,
+      16,
+      2,
+      15,
+      6
+     ],
+     "cited_ids": [
+      2,
+      6,
+      15,
+      16,
+      29,
+      30
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "# Financial standing and turnover bands **Document ref:** HF-FIN-02 | **Version:** 2.1 | **Date:** 14 October 2026 | Financial year to 31 March | Turnover | Band | Employees (average) | |---|---|---|---| | 2024 | £2.97m | £2m to £3m | 82 | | 2025 | £3.41m | £3m to £5m | 91 | | 2026 | £3.82m | £3m to £5m | 100 | - Accounts for all three years were filed on time and were not qualified by our accountants, Demo Accountants LLP (fictional).",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 2,
+       "span": "# Health and safety policy **Document ref:** HF-HS-06 | **Version:** 6.1 | **Approved:** 12 January 2026 by the Managing Director | **Review:** annually ## Statement We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 3,
+       "span": "# TUPE approach **Document ref:** HF-TUPE-15 | **Version:** 2.0 | **Date:** 2 June 2026 ## Principles We honour the Transfer of Undertakings (Protection of Employment) Regulations 2006.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 4,
+       "span": "# Standard mobilisation plan **Document ref:** HF-MOB-16 | **Version:** 3.0 | **Date:** 10 August 2026 Our standard plan runs for 6 weeks before service start, led by the Operations Director.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 5,
+       "span": "# Account management, reporting and complaints procedure **Document ref:** HF-AM-29 | **Version:** 3.0 | **Date:** 25 June 2026 ## Account management - Each contract has a named Contracts Manager (a role) and a supervisor on site.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 6,
+       "span": "# Whistleblowing policy **Document ref:** HF-WB-30 | **Version:** 2.0 | **Approved:** 8 April 2026 - Any employee or subcontractor may raise a concern about wrongdoing, safety, modern slavery or poor service, in confidence, without fear of detriment (Public Interest Disclosure Act 1998).",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 9,
+   "ref": "4.8",
+   "kind": "question",
+   "text": "Social value: how will your business benefit the Pellwick area through this contract (for example local recruitment, buying locally, supporting community groups, reducing environmental impact)? Please give specific commitments.",
+   "word_limit": 400,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": 10,
+   "pass_fail": false,
+   "source_page": 6,
+   "source_quote": "Social value: how will your business benefit the Pellwick area through",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.8",
+    "kind": "question",
+    "text": "Social value: how will your business benefit the Pellwick area through this contract (for example local recruitment, buying locally, supporting community groups, reducing environmental impact)? Please give specific commitments.",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": null,
+    "page_limit": null,
+    "weight_pct": 10,
+    "word_limit": 400,
+    "source_page": 6,
+    "source_quote": "Social value: how will your business benefit the Pellwick area through"
+   },
+   "drafts": [
+    {
+     "version": 1,
+     "text": "# Quality policy (ISO 9001-style) **Document ref:** HF-QMS-04 | **Version:** 5.0 | **Approved:** 6 January 2026 by the Managing Director | **Review:** annually Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029). [E-4] # Environmental policy (ISO 14001-style, not certified) **Document ref:** HF-ENV-05 | **Version:** 3.0 | **Approved:** 3 March 2026 | **Review:** annually This policy is written in the style of ISO 14001. [E-5] # Social value commitments and delivery record **Document ref:** HF-SV-14 | **Version:** 2.3 | **Date:** 5 November 2026 ## Delivered in 2025/26 (all contracts) - **Local jobs:** 28 of 33 new hires (85%) lived within 10 miles of the contract site. [E-14] # TUPE approach **Document ref:** HF-TUPE-15 | **Version:** 2.0 | **Date:** 2 June 2026 ## Principles We honour the Transfer of Undertakings (Protection of Employment) Regulations 2006. [E-15] # Workforce recruitment, retention and wellbeing **Document ref:** HF-HR-28 | **Version:** 2.2 | **Date:** 1 October 2026 - **Recruitment:** direct recruitment only; 33 hires in 2025/26; average time to hire 17 days; a 9-person relief cleaner bank and 4 relief officers (HF-BCP-13). [E-28] # Key personnel (roles only) **Document ref:** HF-KP-32 | **Date:** 2 November 2026 No individuals are named in this library. [E-32]",
+     "word_limit_snapshot": 400,
+     "gap_count": 0,
+     "author": "ai",
+     "prompt_version": "v2",
+     "model": "fake",
+     "status": "blocked",
+     "retrieved_ids": [
+      14,
+      15,
+      5,
+      32,
+      28,
+      4
+     ],
+     "cited_ids": [
+      4,
+      5,
+      14,
+      15,
+      28,
+      32
+     ],
+     "outside_ids": [],
+     "flags": [],
+     "checked": true,
+     "claims": [
+      {
+       "seq": 1,
+       "span": "# Quality policy (ISO 9001-style) **Document ref:** HF-QMS-04 | **Version:** 5.0 | **Approved:** 6 January 2026 by the Managing Director | **Review:** annually Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029).",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 2,
+       "span": "# Environmental policy (ISO 14001-style, not certified) **Document ref:** HF-ENV-05 | **Version:** 3.0 | **Approved:** 3 March 2026 | **Review:** annually This policy is written in the style of ISO 14001.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 3,
+       "span": "# Social value commitments and delivery record **Document ref:** HF-SV-14 | **Version:** 2.3 | **Date:** 5 November 2026 ## Delivered in 2025/26 (all contracts) - **Local jobs:** 28 of 33 new hires (85%) lived within 10 miles of the contract site.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 4,
+       "span": "# TUPE approach **Document ref:** HF-TUPE-15 | **Version:** 2.0 | **Date:** 2 June 2026 ## Principles We honour the Transfer of Undertakings (Protection of Employment) Regulations 2006.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 5,
+       "span": "# Workforce recruitment, retention and wellbeing **Document ref:** HF-HR-28 | **Version:** 2.2 | **Date:** 1 October 2026 - **Recruitment:** direct recruitment only; 33 hires in 2025/26; average time to hire 17 days; a 9-person relief cleaner bank and 4 relief officers (HF-BCP-13).",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      },
+      {
+       "seq": 6,
+       "span": "# Key personnel (roles only) **Document ref:** HF-KP-32 | **Date:** 2 November 2026 No individuals are named in this library.",
+       "kind": "factual",
+       "verdict": "unsupported",
+       "evidence_quote": null,
+       "reason": "figures or names not found in the cited passage",
+       "decided_by": "model",
+       "cited_ids": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "seq": 10,
+   "ref": "4.7",
+   "kind": "mandatory",
+   "text": "Will you pay all staff at least the National Living Wage and give every staff member a written statement of terms before they start?",
+   "word_limit": null,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": null,
+   "pass_fail": true,
+   "source_page": 6,
+   "source_quote": "Will you pay all staff at least the National Living Wage and give ever",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "4.7",
+    "kind": "mandatory",
+    "text": "Will you pay all staff at least the National Living Wage and give every staff member a written statement of terms before they start?",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": true,
+    "page_limit": null,
+    "weight_pct": null,
+    "word_limit": null,
+    "source_page": 6,
+    "source_quote": "Will you pay all staff at least the National Living Wage and give ever"
+   },
+   "drafts": []
+  },
+  {
+   "seq": 11,
+   "ref": "3.1",
+   "kind": "mandatory",
+   "text": "Public liability insurance of at least £5 million",
+   "word_limit": null,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": null,
+   "pass_fail": true,
+   "source_page": 5,
+   "source_quote": "Public liability insurance of at least £5 million",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "3.1",
+    "kind": "mandatory",
+    "text": "Public liability insurance of at least £5 million",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": true,
+    "page_limit": null,
+    "weight_pct": null,
+    "word_limit": null,
+    "source_page": 5,
+    "source_quote": "Public liability insurance of at least £5 million"
+   },
+   "drafts": []
+  },
+  {
+   "seq": 12,
+   "ref": "3.4",
+   "kind": "mandatory",
+   "text": "Annual turnover of at least £100,000",
+   "word_limit": null,
+   "page_limit": null,
+   "marks": null,
+   "weight_pct": null,
+   "pass_fail": true,
+   "source_page": 5,
+   "source_quote": "Annual turnover of at least £100,000",
+   "quote_verified": true,
+   "origin": "model",
+   "flags": [],
+   "status": "confirmed",
+   "model_json": {
+    "ref": "3.4",
+    "kind": "mandatory",
+    "text": "Annual turnover of at least £100,000",
+    "marks": null,
+    "deadline": null,
+    "pass_fail": true,
+    "page_limit": null,
+    "weight_pct": null,
+    "word_limit": null,
+    "source_page": 5,
+    "source_quote": "Annual turnover of at least £100,000"
+   },
+   "drafts": []
+  }
+ ]
+}

@@ -494,6 +494,18 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
   const [notice, setNotice] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [loadingSample, setLoadingSample] = useState(false);
+
+  // T-381: an owner with an empty library can load the fictional Harrowmere evidence and one recorded pack. No AI runs.
+  const loadSample = async () => {
+    setLoadingSample(true); setProblem(null); setNotice(null);
+    try {
+      const res = await api<{ pack_id: string }>("/api/sample-data", { method: "POST" });
+      navigate(`/pack?id=${res.pack_id}`);
+      return;
+    } catch (err) { setProblem(errorText(err)); }
+    setLoadingSample(false);
+  };
 
   const upload = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -546,7 +558,17 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
         </form>
       </Card>
       <Card title="In your library">
-        {!data ? <p className="text-slate-600">Loading…</p> : data.documents.length === 0 ? <p className="text-slate-700">Nothing here yet.</p> : (
+        {!data ? <p className="text-slate-600">Loading…</p> : data.documents.length === 0 ? (
+          <div className="space-y-3">
+            <p className="text-slate-700">Nothing here yet.</p>
+            {(!me || me.user.role === "owner") && (
+              <div>
+                <p className="mb-2 text-sm text-slate-700">Want to see how it works first? Load a made-up firm (Harrowmere Facilities Ltd, fictional), its evidence library and one tender pack that has already been drafted and checked. Nothing is sent to an AI, and you can delete it all afterwards.</p>
+                <Button type="button" variant="secondary" busy={loadingSample} onClick={loadSample}>Try with sample data</Button>
+              </div>
+            )}
+          </div>
+        ) : (
           <ul className="divide-y divide-slate-200">
             {data.documents.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
