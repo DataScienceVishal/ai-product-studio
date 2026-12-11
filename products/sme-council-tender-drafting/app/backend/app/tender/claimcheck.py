@@ -4518,12 +4518,31 @@ def _opinion_words_ok(span: str) -> bool:
     return True
 
 
+_OPINION_RULE_REFUSE = re.compile(r"\b(?:your|them|their|money)\b|\bdo(?:es)?\b[^.!,]*\bfor\b|\bdo(?:es)? the (?:work|job) (?:right|well)\b", re.I)
+
+
+# T-376 s2 f round 2 (review C1): a standalone "We do the work well." is an honest opinion on the model-labelled path, so the bare clause is refused
+# on the RULE path only (_OPINION_RULE_REFUSE); here only a second clause joined after right/well is refused ("We do the work well and our team ...").
+_OPINION_SHAPE_REFUSE = re.compile(r"\b(?:your|their)\b|\bdo(?:es)?\b[^.!,]*\bfor\b|\bmake (?:the |good |some )?money\b|\bmoney is\b|\bwork to the\b|"
+                                   r"\bdo(?:es)? the (?:work|job) (?:right|well)\b\s*(?:,|and\b)", re.I)
+
+
+def _opinion_shape_ok(text: str) -> bool:
+    """T-376 s2 f: shapes the bag-of-words vocabulary cannot tell from an invented service/money statement. "team" only as a single "our team"."""
+    if _OPINION_SHAPE_REFUSE.search(text):
+        return False
+    n = len(re.findall(r"\bteam\b", text, re.I))
+    return n == 0 or (n == 1 and bool(re.search(r"\bour team\b", text, re.I)))
+
+
 def _rule_opinion_sentence(sentence: str) -> bool:
     """T-293b: the RULES alone say this whole, uncited sentence is a pure opinion: no marker or cite, every word on the allowlist,
     no figure, code, name, absolute or commitment word. Used for sentences no model claim covers."""
     if "[" in sentence or "]" in sentence:
         return False
     plain = strip_marks(sentence)
+    if _OPINION_RULE_REFUSE.search(plain) or not _opinion_shape_ok(plain):
+        return False   # T-376 s2 f: second/third-party, money and "do ... for" bag-of-words passes ("We make money.") fail closed on the RULE path
     return bool(_opinion_words_ok(sentence) and not _COMMIT_CLAUSE.search(plain) and not _CAPS_RUN.search(plain)
                 and fact_tokens(plain) == (set(), set()))
 
@@ -4826,7 +4845,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         elif (c.kind == "opinion" and c.verdict != "contradicted" and not in_sentence and not facts
                 and "[NEEDS FIRM INPUT" not in draft[sx:sy] and "[NEEDS FIRM INPUT" not in span
                 and _words_of(span) == _words_of(draft[sx:sy]) and _words_of(span)
-                and _opinion_words_ok(draft[sx:sy])
+                and _opinion_words_ok(draft[sx:sy]) and _opinion_shape_ok(strip_marks(draft[sx:sy]))
                 and not _COMMIT_CLAUSE.search(strip_marks(span)) and _opinion_words_ok(span)):
             # T-293 (a): whatever the model's verdict (but the model must call it kind="opinion", T-293 review M1). The RULES decide that the sentence is a pure opinion: whole sentence,
             # every word on the allowlist, no figure, code, name or commitment word.
