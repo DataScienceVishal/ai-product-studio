@@ -1170,15 +1170,45 @@ def test_worker_is_not_dumpable_while_it_reads_the_upload(monkeypatch, tmp_path)
     if not sys.platform.startswith("linux"):
         pytest.skip("prctl is Linux only")
     probe = tmp_path / "probe.py"
-    probe.write_text("import sys, json, os, ctypes\nsys.path.insert(0, %r)\n" % os.path.dirname(ingest.WORKER) +
-                     "import parse_worker as pw\npw.make_undumpable()\n"
-                     "sys.stdout.write(json.dumps({'ok': True, 'dumpable': ctypes.CDLL(None).prctl(3, 0, 0, 0, 0), "
-                     "'maps_owner': os.stat('/proc/self').st_uid}))\n")
+    probe.write_text(PROBE_SRC % os.path.dirname(ingest.WORKER))
     monkeypatch.setattr(ingest, "WORKER", str(probe))
     monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
     out = ingest.run_worker("txt", b"x" * 50, 60)
     assert out["ok"] and out["dumpable"] == 0  # PR_GET_DUMPABLE: holds for any uid, root included
-    assert out["maps_owner"] == 0  # /proc/<pid> is root-owned for a non-dumpable process (only informative as non-root)
+    if os.geteuid() != 0:
+        # The real property: a same-uid process (here the probe, an ancestor, so Yama ptrace_scope allows it)
+        # is refused read access to the non-dumpable process's memory. Root (CAP_SYS_PTRACE) can always read.
+        assert out["mem_open"] == "PermissionError"
+
+
+PROBE_SRC = """import sys, json, os, ctypes
+sys.path.insert(0, %r)
+import parse_worker as pw
+pw.make_undumpable()
+dumpable = ctypes.CDLL(None).prctl(3, 0, 0, 0, 0)
+r, w = os.pipe()
+pid = os.fork()
+if pid == 0:  # child: same uid, makes itself undumpable exactly as the worker does, then waits
+    os.close(w)
+    pw.make_undumpable()
+    os.read(r, 1)
+    os._exit(0)
+os.close(r)
+try:
+    import time
+    time.sleep(0.2)  # let the child reach make_undumpable()
+    try:
+        open("/proc/%%d/mem" %% pid, "rb").close()
+        mem_open = "opened"
+    except PermissionError:
+        mem_open = "PermissionError"
+    except OSError as e:
+        mem_open = "OSError:%%s" %% e
+finally:
+    os.write(w, b"x")
+    os.waitpid(pid, 0)
+sys.stdout.write(json.dumps({"ok": True, "dumpable": dumpable, "mem_open": mem_open}))
+"""
 
 
 def test_worker_main_calls_make_undumpable_first_and_fails_closed(monkeypatch, capsys):

@@ -111,7 +111,7 @@ _BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
 _NUM = re.compile(r"(£)?(\d[\d,]*(?:\.\d+)?)(%)?")
 _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3,5}|\bCHAS\b|\bSafe\s?Contractor\b|\bBICSc\b|"
                    r"\bConstructionline\b|\bCyber\s+Essentials(?:\s+Plus)?\b|\bSSIP\b|\bOHSAS\s?\d+|\bPAS\s?\d+")
-_CAPS_RUN = re.compile(r"\b[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)+")
+_CAPS_RUN = re.compile(r"\b(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+(?:\s+(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+)+")   # T-382: O'Brien joins a run
 
 
 def strip_marks(s: str) -> str:
@@ -422,7 +422,7 @@ def names_in(span: str) -> list[str]:
             seen.update(words)
     # one-word names and names split by a lowercase word ("Tesco", "University of Bristol"): every other capitalised word
     # that does not start a sentence and is not a stop word is checked on its own
-    for m in re.finditer(r"\b[A-Z][A-Za-z]+\b", s):
+    for m in re.finditer(r"\b(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+\b", s):   # T-382: O'Brien / D'Arcy are one name (match_tokens keeps "o'brien")
         w = m.group(0)
         if w in seen or w.casefold() in _STOP or _starts_unit_at(s, m.start()):
             continue
