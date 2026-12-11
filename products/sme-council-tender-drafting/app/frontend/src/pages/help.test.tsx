@@ -16,9 +16,24 @@ describe("Help (tender FAQ, T-383)", () => {
     expect(text).toMatch(/Attest this sentence/);
     expect(text).not.toMatch(/£|\bprice\b|per month/i);
   });
+  it("export-blocked answer matches the gate: word limit, re-check, sign-off again (review C1)", () => {
+    render(<Help />);
+    const dd = screen.getByText("Why is my export blocked?").nextElementSibling!.textContent ?? "";
+    expect(dd).toMatch(/word limit/);
+    expect(dd).toMatch(/re-checked/);
+    expect(dd).toMatch(/Check the claims/);
+    expect(dd).toMatch(/sign off again/);
+  });
+  it("says who can do what (owner-only sample data and attest)", () => {
+    render(<Help />);
+    expect(screen.getByText("What does attest do?").nextElementSibling!.textContent).toMatch(/Anyone on the account can fix or delete/);
+    expect(screen.getByText("What is the sample data?").nextElementSibling!.textContent).toMatch(/account owner/);
+    expect(screen.getByText("Which files can I upload?").nextElementSibling!.textContent).toMatch(/60 pages/);
+  });
   it("uses headings and a definition list", () => {
     const { container } = render(<Help />);
     expect(screen.getAllByRole("heading", { level: 3 }).length).toBe(3);
     expect(container.querySelectorAll("dl").length).toBe(3);
+    for (const sec of container.querySelectorAll("section")) expect(document.getElementById(sec.getAttribute("aria-labelledby")!)?.tagName).toBe("H3");
   });
 });

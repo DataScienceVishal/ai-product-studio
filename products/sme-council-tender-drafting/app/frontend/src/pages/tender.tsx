@@ -213,7 +213,7 @@ export function PacksPage() {
               <li>Upload a tender document (PDF or Word with selectable text) in "Start a new pack" below.</li>
               <li>Then add your own evidence in the <Link to="/evidence">Evidence library</Link>. Drafts may only cite what is there.</li>
             </ol>
-            <p className="text-sm text-slate-700">Just looking? The Evidence library has a "Try with sample data" button that loads a made-up firm and one recorded pack. <Link to="/evidence">Go to the Evidence library</Link>.</p>
+            <p className="text-sm text-slate-700">Just looking? The account owner can use the "Try with sample data" button on the Evidence library to load a made-up firm and one recorded pack. <Link to="/evidence">Go to the Evidence library</Link>.</p>
           </div>
         ) : (
           <ul className="divide-y divide-slate-200">

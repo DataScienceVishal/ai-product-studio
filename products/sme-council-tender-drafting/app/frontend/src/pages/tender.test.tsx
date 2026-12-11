@@ -937,6 +937,7 @@ describe("first-run empty states (T-383)", () => {
     expect(box.querySelectorAll("ol > li").length).toBe(2);
     expect(box.textContent).toMatch(/Upload a tender document/);
     expect(box.textContent).toContain("Try with sample data");
+    expect(box.textContent).toMatch(/account owner/);
     expect(within(box).getAllByRole("link", { name: /Evidence library/ })[0].getAttribute("href")).toBe("/evidence");
   });
 
