@@ -1002,7 +1002,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
               {blockers.length > 0 && (
                 <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   <p className="font-semibold">Sign-off is not possible yet:</p>
-                  <ul className="list-disc pl-5">{blockers.map((r) => <li key={r}>{reasonText(r)}</li>)}</ul>
+                  <ul className="list-disc pl-5">{blockers.map((r, i) => <li key={`${i}-${r}`}>{reasonText(r)}</li>)}</ul>
                 </div>
               )}
               <div data-testid="owner-only-signoff"><Alert kind="info">{OWNER_ONLY_SIGNOFF}</Alert></div>
@@ -1012,7 +1012,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
               {blockers.length > 0 && (
                 <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   <p className="font-semibold">Sign-off is not possible yet:</p>
-                  <ul className="list-disc pl-5">{blockers.map((r) => <li key={r}>{reasonText(r)}</li>)}</ul>
+                  <ul className="list-disc pl-5">{blockers.map((r, i) => <li key={`${i}-${r}`}>{reasonText(r)}</li>)}</ul>
                 </div>
               )}
               {problem && <Alert>{problem}</Alert>}
