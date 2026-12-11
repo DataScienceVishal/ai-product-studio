@@ -12,7 +12,7 @@ function Draft() {
 
 /** No deployment type is set in infra/main.bicep (it sets only the endpoint and the deployment name, gpt-5-mini); the design assumption is Global Standard (backend/app/aicost.py:28, app/DATA.md). */
 export const AOAI_DEPLOYMENT_TEXT =
-  "Deployment type: Global Standard (the design default; no other type is configured in our infrastructure files, and the operator confirms it before any real customer data). This means your prompts may be processed in any Azure region worldwide. Stored data stays in the Azure geography of the Azure OpenAI resource, which the operator confirms before any real customer data.";
+  "Deployment type: Global Standard (the design default; no other type is configured in our infrastructure files). This means your prompts may be processed in any Azure region worldwide. Stored data stays in the Azure geography of the Azure OpenAI resource. The operator confirms the deployment type and that geography before any real customer data.";
 
 export function Privacy() {
   return (

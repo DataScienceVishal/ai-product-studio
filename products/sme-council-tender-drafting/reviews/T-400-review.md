@@ -90,3 +90,44 @@ the same question run one after the other. Count, prune and insert happen in one
   `(requirement_id, version)` unique constraint holds.
 - Performance: one COUNT on the indexed `requirement_id` per save. The prune path runs only at the cap, and its queries are
   bounded at about 50 rows.
+
+---
+
+## Re-check 1 (28ed2ebf, 2026-12-11)
+
+**Verdict: CHANGES.** The Medium is closed, but two small edits are needed before merge. They are documentation and an unused import, with no logic involved; a re-check by diff is enough.
+
+The re-check covered the diff since d187ae74. The merge of origin/main (f2d695ff) brings in only the welcome page (`spa.py`, `test_spa.py`, frontend, PNGs), with no overlap with this change. The review fix itself is 28ed2ebf.
+
+### Finding 1 (Medium): CLOSED
+- `enforce_version_cap` now protects only the latest version and versions with a `claim_attestations` row. Nothing is pruned when the pack has an `exports` row.
+- Claim rows on old versions now cascade away with their version. This is safe because:
+  - Export, the gate, coverage, `/claims` and the attestation offer all read the latest draft only.
+  - The evidence-purge rule that reads old drafts' claims applies only to exported packs, and those are excluded.
+- The pack `FOR UPDATE` lock plus the advisory lock still serialise the prune against `store_check`. If a check task's draft was pruned mid-flight, the task finds the row is None and skips it.
+- The 409 message names the actual reason (exported pack, or attestations) and no longer says "reopen the pack".
+- New tests cover these cases:
+  - A claim check after every edit, with cap 4 and 12 edits: every save is 201 and the question never gets stuck.
+  - Attested versions are kept, and the next save is a 409 that mentions attestations.
+  - An exported pack is never pruned.
+- Behaviour checks, in place of the probes from the first review.
+
+### New findings
+6. **Low, must fix before merge: `app/DATA.md:25` is now wrong.** It still says the pruned versions are those "with no claim-check rows or attestation". Since 28ed2ebf, claim-check rows no longer protect a version, and their claim rows are deleted with it. The retention register therefore says more is kept than really is. Change it to: oldest versions without an attestation are deleted, together with their claim-check rows (never the latest, none when the pack has an export record). The `claims` row's "Deleted" column should also add "or when the cap prunes its draft". The T-400-build.md "Prune vs refuse" paragraph is also stale, but the "Review fix" section below it corrects it. That is acceptable.
+7. **Low, must fix before merge: unused import.** `Claim` in `app/tender/draft.py:24` is now unused (ruff F401, new in this commit). The other 5 ruff findings in the file were there before.
+8. **Nit: the wording of the 409 advice.** "Copy your text into another question or ask support to archive old versions" names a support action that has no tooling yet. It is acceptable for now. Add it to the follow-up list, along with Lows 2, 3 and 5 from the first review, which are unchanged. The comment on the PUT line in `test_attested_versions_are_kept_and_cap_then_refuses` reads like a note to self; tidy it.
+
+### Tests
+Run on a throwaway Postgres 16 on port 5437, torn down afterwards: `test_tender_caps_t253.py`, `test_tender_draft*.py` (7 files), `test_tender_export.py`, `test_tender_t312.py`. Result: **491 passed, 0 failed** in 80 s. The builder reported the full suite as 13,484 passed, 61 skipped, 31 xfailed, 0 failed; that was not re-run here.
+
+---
+
+## Re-check 2 (bcf6db5d, 2026-12-11, by diff)
+
+**Verdict: PASS.** T-400 can merge.
+
+- **Diff checked.** origin/main is an ancestor of bcf6db5d, and `git diff origin/main bcf6db5d` touches only the 6 T-400 files (build note, DATA.md, config.py, routes/tender.py, draft.py, test_tender_caps_t253.py). Everything else in `28ed2ebf..bcf6db5d` came in with the origin/main merge beffdd23 (T-388, T-399 and state files). The fix commit itself changes only two things:
+  - **Finding 6 closed.** `app/DATA.md:25` now says the oldest versions are deleted together with their claim-check rows, except the latest and any with an attestation, none when the pack has an export record, and otherwise 409. This matches the code. The `claims` row's "cascade" covers the cap prune.
+  - **Finding 7 closed.** The unused `Claim` import is removed from `app/tender/draft.py:24`.
+- **Full suite.** I spot-checked the builder's logs `/tmp/run400_{0..3}.log`: 3045 + 3550 + 4920 + 1977 = 13,492 passed, 11 + 37 + 10 + 3 = 61 skipped, 6 + 11 + 14 = 31 xfailed, and no failures or errors in any shard. This matches the claimed 13,584. The logs finished at 17:31-17:33, a few minutes before the 17:36 commit. The only change in the commit after them is a doc line and an import removal, so this is acceptable. I did not re-run the suite for this re-check; in re-check 1, my targeted run of the caps, draft, export and t312 files was 491 passed.
+- **Follow-up, not blocking.** Lows 2, 3 and 5 from the first review and nit 8 from re-check 1 should go into a follow-up task.

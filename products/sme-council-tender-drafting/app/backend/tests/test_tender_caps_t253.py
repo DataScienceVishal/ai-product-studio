@@ -424,3 +424,80 @@ def test_exhausted_task_still_fails_with_attempts_exhausted(client, app, db):
     assert runner.claim_next(app.state.db.sessions, timedelta(minutes=5)) is None
     db.refresh(t)
     assert t.status == "failed" and t.error_code == "attempts_exhausted"
+
+
+# ---------- T-400 (security M1): draft saves are rate limited and versions are capped ----------
+def test_draft_save_rate_limit(client, other, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_draft_saves_per_minute", 3)
+    pid, rid = confirmed_pack(client, app)
+    codes = [client.put(f"/api/requirements/{rid}/draft", json={"text": f"v{i}"}).status_code for i in range(3)]
+    assert codes == [201, 201, 201]
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "v4"})
+    assert r.status_code == 429 and r.json()["error"] == "rate_limited" and "Retry-After" in r.headers
+    opid, orid = confirmed_pack(other, app)
+    assert other.put(f"/api/requirements/{orid}/draft", json={"text": "x"}).status_code == 201  # other tenant unaffected
+
+
+def test_draft_default_limits_allow_normal_editing(app):
+    s = app.state.settings
+    assert s.tender_draft_saves_per_minute >= 30 and s.tender_max_draft_versions >= 20
+
+
+def _versions(db, rid):
+    from app.tender_models import Draft
+    return sorted(v for (v,) in db.execute(select(Draft.version).where(Draft.requirement_id == uuid.UUID(rid))))
+
+
+def _claim(db, d):
+    from app.tender_models import Claim
+    db.add(Claim(tenant_id=d.tenant_id, draft_id=d.id, seq=1, span="x", kind="factual", cited_ids=[], verdict="supported"))
+
+
+def _drafts(db, rid):
+    from app.tender_models import Draft
+    return list(db.scalars(select(Draft).where(Draft.requirement_id == uuid.UUID(rid)).order_by(Draft.version)))
+
+
+def test_claim_check_after_every_edit_never_gets_stuck(client, app, db, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 4)
+    monkeypatch.setattr(app.state.settings, "tender_draft_saves_per_minute", 1000)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(12):
+        assert client.put(f"/api/requirements/{rid}/draft", json={"text": f"edit {i}"}).status_code == 201
+        _claim(db, _drafts(db, rid)[-1]); db.commit()    # a claim check after every edit
+    assert len(_drafts(db, rid)) <= 4
+
+
+def test_attested_versions_are_kept_and_cap_then_refuses(client, app, db, monkeypatch):
+    from app.tender_models import ClaimAttestation
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(3):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    ds = _drafts(db, rid)
+    for d in ds[:2]:
+        db.add(ClaimAttestation(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), claim_id=uuid.uuid4(), draft_id=d.id,
+                                text_sha256=d.text_sha256, claim_span="x", note="n"))
+    db.commit()
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})   # prunes the one unattested, non-latest? none left but v3 is latest
+    assert r.status_code == 409 and r.json()["error"] == "too_many_versions" and "attestations" in r.json()["message"]
+    assert [d.version for d in _drafts(db, rid)][:2] == [ds[0].version, ds[1].version]
+
+
+def test_exported_pack_versions_are_never_pruned(client, app, db, monkeypatch):
+    from app.tender_models import ExportRecord, Signoff
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(3):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    d = _drafts(db, rid)[0]
+    so = Signoff(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), reviewer_name="R", statement_version="1", drafts_digest="0" * 64)
+    db.add(so); db.flush()
+    db.add(ExportRecord(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), signoff_id=so.id, docx_sha256="0" * 64)); db.commit()
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})
+    assert r.status_code == 409 and "exported" in r.json()["message"] and len(_drafts(db, rid)) == 3
+
+
+def test_draft_text_size_limit_still_applies(client, app):
+    pid, rid = confirmed_pack(client, app)
+    assert client.put(f"/api/requirements/{rid}/draft", json={"text": "a" * 30001}).status_code == 422

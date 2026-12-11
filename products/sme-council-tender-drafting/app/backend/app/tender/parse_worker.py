@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import os
 import sys
 import unicodedata
 
@@ -51,6 +52,45 @@ def make_undumpable() -> None:
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.prctl(4, 0, 0, 0, 0) != 0:  # PR_SET_DUMPABLE = 4
         raise OSError(ctypes.get_errno(), "prctl(PR_SET_DUMPABLE, 0) refused")
+
+
+def drop_privileges() -> None:
+    """Give up every Linux capability and forbid gaining any (T-388, T-389 L2). The deployed launcher (app/launch.sh) keeps
+    CAP_SETUID and CAP_SETGID as ambient capabilities so the app can start this worker under the `parser` uid; they pass to
+    the worker on exec, and a worker that kept CAP_SETUID could simply become the app's uid again. So: clear the ambient set,
+    zero the effective, permitted and inheritable sets (capset), set no_new_privs. A refusal raises and the parse fails
+    closed. Linux only; elsewhere it does nothing."""
+    if not sys.platform.startswith("linux"):
+        return
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+
+    class Header(ctypes.Structure):
+        _fields_ = [("version", ctypes.c_uint32), ("pid", ctypes.c_int)]
+
+    class Data(ctypes.Structure):
+        _fields_ = [("effective", ctypes.c_uint32), ("permitted", ctypes.c_uint32), ("inheritable", ctypes.c_uint32)]
+
+    if libc.prctl(47, 4, 0, 0, 0) != 0 and ctypes.get_errno() != 22:  # PR_CAP_AMBIENT, CLEAR_ALL (EINVAL: kernel without ambient caps)
+        raise OSError(ctypes.get_errno(), "prctl(PR_CAP_AMBIENT_CLEAR_ALL) refused")
+    header = Header(0x20080522, 0)  # _LINUX_CAPABILITY_VERSION_3
+    data = (Data * 2)()  # all zero
+    if libc.capset(ctypes.byref(header), data) != 0:
+        raise OSError(ctypes.get_errno(), "capset refused")
+    if libc.prctl(38, 1, 0, 0, 0) != 0:  # PR_SET_NO_NEW_PRIVS
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_NO_NEW_PRIVS) refused")
+
+
+def process_info() -> dict:
+    """uid and effective capability mask of this process, for the parent's one-time log line (no secrets, no document data)."""
+    info = {"uid": os.getuid(), "cap_eff": "unknown"}
+    try:
+        for line in open("/proc/self/status"):
+            if line.startswith("CapEff:"):
+                info["cap_eff"] = line.split()[1]
+    except OSError:
+        pass
+    return info
 
 
 def set_limits() -> None:
@@ -316,13 +356,19 @@ def parse_docx(stream) -> tuple[str, list[dict]]:
 def main(argv: list[str], stream=None) -> int:
     """argv: script, kind, max_pages, max_page_chars, max_file_chars. The document is read from `stream` (default: the
     inherited stdin, a seekable file the parent opened and unlinked); the worker is never given a path to it."""
+    started_as = None
     kind, max_pages = argv[1], int(argv[2])
     budget = CharBudget(int(argv[3]) if len(argv) > 3 else MAX_PAGE_CHARS, int(argv[4]) if len(argv) > 4 else MAX_FILE_CHARS)
+    stream_is_stdin = stream is None
     if stream is None:
         stream = sys.stdin.buffer
     set_limits()
     try:
         make_undumpable()  # before the upload is read; a failure is parse_failed below
+        if stream_is_stdin:  # the real worker process only; tests call main() in their own process with a stream
+            started_as = process_info()
+            drop_privileges()
+            started_as["cap_eff_after"] = process_info()["cap_eff"]
         if kind == "pdf":
             mode, pages = parse_pdf(stream, max_pages, budget)
         elif kind == "docx":
@@ -354,6 +400,8 @@ def main(argv: list[str], stream=None) -> int:
         result = {"ok": False, "code": refusal.code}
     except BaseException as exc:  # includes MemoryError at the RLIMIT_AS ceiling; no document text in the message
         result = {"ok": False, "code": "parse_failed", "detail": type(exc).__name__}
+    if started_as is not None:
+        result["_proc"] = started_as  # the parent logs it once and removes it (ingest.run_worker)
     sys.stdout.write(json.dumps(result))
     return 0
 
