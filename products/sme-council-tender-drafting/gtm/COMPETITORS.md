@@ -30,7 +30,7 @@ Also seen in search, not examined (prices are third-party listing claims; checke
 
 ## Where we differ / where they win
 - Export is blocked until every flagged claim is fixed, removed or attested by a named owner. Sentences marked `contradicted` or `unchecked` cannot be attested and must be fixed or removed (LIMITS.md). CleanTender's claim check exists but whether it blocks export is unknown. A design choice, not a proven edge.
-- Every draft claim cites a library item and shows the passage, but the drafter still adds unsupported content in 10 of 100 cited claims (LIMITS.md), which is why the check and the export block exist; the export carries an evidence appendix. CleanTender and Stotles may do similar; not confirmed either way.
+- Every draft claim cites a library item and shows the passage, but the drafter still adds unsupported content in 10 of 100 sampled cited claims (LIMITS.md), which is why the check and the export block exist; the export carries an evidence appendix. CleanTender and Stotles may do similar; not confirmed either way.
 - We publish measured limits (misses, false blocks) in `gtm/LIMITS.md`; we found no such figures on competitor pages. All our figures are on synthetic packs.
 - CleanTender wins on sector depth, live tender feed, fit scoring, compliance profile and being live with customers; we are a demo.
 - Stotles wins on tender discovery, buyer data and bid project management; we do none of that.
