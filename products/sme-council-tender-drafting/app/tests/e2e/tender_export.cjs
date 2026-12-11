@@ -75,8 +75,8 @@ const indic = () => h.runScenario("tender export indic and double click", async 
   assert.equal(docxXml(file2), xml, "repeat export differs");
 });
 
-// L5: does Urdu draft text get dir="auto" or rtl anywhere? The app has no direction handling: record as a GAP, do not add a feature.
-const urdu = () => h.runScenario("tender urdu direction (L5 probe)", async ({ page, step }) => {
+// L5: Urdu draft text must carry dir="auto" so the browser lays it out right-to-left.
+const urdu = () => h.runScenario("tender urdu direction (L5)", async ({ page, step }) => {
   const fx = path.join(h.FIX, "indic");
   await h.signUp(page, "Urdu Grounds Ltd");
   const packId = await h.createConfirmedPack(page, "Urdu pack", path.join(fx, "tender-urdu.docx"), 1);
@@ -85,12 +85,12 @@ const urdu = () => h.runScenario("tender urdu direction (L5 probe)", async ({ pa
   await h.draftAll(page, packId);
   await page.getByRole("link", { name: "Open answer" }).first().click();
   await page.getByText(/ہماری حفاظتی پالیسی/).first().waitFor();
-  step("L5: Urdu draft shown intact; direction attributes recorded");
+  step("L5: Urdu draft shown intact; dir=auto asserted");
   const dirs = await page.evaluate(() => [...document.querySelectorAll("[dir]")].map((e) => e.getAttribute("dir")));
   console.log(`  L5 finding: elements with a dir attribute on the answer page: ${JSON.stringify(dirs)}`);
-  const hasRtl = dirs.some((d) => d === "rtl" || d === "auto");
-  // Pins the CURRENT behaviour (no dir handling, TESTPLAN L5 GAP) so a change is noticed and the plan updated.
-  assert.equal(hasRtl, false, "the app now sets dir on Urdu text: update TESTPLAN L5 and turn this probe into an assertion of rtl");
+  const answerDir = await page.getByText(/ہماری حفاظتی پالیسی/).first().evaluate((e) => e.closest("[dir]")?.getAttribute("dir") ?? null);
+  assert.equal(answerDir, "auto", "Urdu draft text element must have dir=auto");
+  assert.ok(dirs.includes("auto"), "dir=auto missing on the answer page");
 });
 
 // C10: the sample pack. Even after the fake AI redrafts and rechecks all 12 questions, the sample's multi-sentence prose evidence leaves

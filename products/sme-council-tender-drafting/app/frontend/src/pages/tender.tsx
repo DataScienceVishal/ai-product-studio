@@ -376,7 +376,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
           <ol className="space-y-2">
             {questions.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-3">
-                <span className="text-slate-800"><strong>{r.ref || `Q${r.seq}`}</strong> {r.text.slice(0, 160)}{r.text.length > 160 ? "…" : ""}</span>
+                <span className="text-slate-800"><strong>{r.ref || `Q${r.seq}`}</strong> <span dir="auto">{r.text.slice(0, 160)}{r.text.length > 160 ? "…" : ""}</span></span>
                 <Link to={`/draft?id=${r.id}`}>Open answer</Link>
               </li>
             ))}
@@ -439,8 +439,8 @@ function ReqRow({ r, locked, onChanged }: { r: Req; locked: boolean; onChanged: 
         </div>
       ) : (
         <>
-          <p className="mt-2 whitespace-pre-wrap text-slate-900">{r.text}</p>
-          {r.source_quote && <blockquote className="mt-2 border-l-4 border-slate-300 pl-3 text-sm text-slate-600">{r.source_quote}{r.source_page ? ` (${r.source_page_label === "page" ? "page" : "section"} ${r.source_page})` : ""}</blockquote>}
+          <p dir="auto" className="mt-2 whitespace-pre-wrap text-slate-900">{r.text}</p>
+          {r.source_quote && <blockquote dir="auto" className="mt-2 border-s-4 border-slate-300 ps-3 text-sm text-slate-600">{r.source_quote}{r.source_page ? ` (${r.source_page_label === "page" ? "page" : "section"} ${r.source_page})` : ""}</blockquote>}
         </>
       )}
       {problem && <div className="mt-2"><Alert>{problem}</Alert></div>}
@@ -683,7 +683,7 @@ export function AnswerText({ text, claims }: { text: string; claims: Claim[] }) 
     at = m.b;
   });
   parts.push(<span key="end">{chips(text.slice(at), "end")}</span>);
-  return <p className="whitespace-pre-wrap leading-relaxed text-slate-900">{parts}</p>;
+  return <p dir="auto" className="whitespace-pre-wrap leading-relaxed text-slate-900" data-testid="answer-text">{parts}</p>;
 }
 
 type DraftReply = { requirement: Req; draft: Draft | null; versions: { version: number; author: string; word_count: number }[] };
@@ -736,7 +736,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
       {data.error && <Alert>{data.error}</Alert>}
       {problem && <Alert>{problem}</Alert>}
       <ProgressLine status={status} />
-      {req && <Card><p className="whitespace-pre-wrap text-slate-900">{req.text}</p></Card>}
+      {req && <Card><p dir="auto" className="whitespace-pre-wrap text-slate-900">{req.text}</p></Card>}
       {data.data && !d && <Alert kind="info">No answer has been drafted yet. Use "Draft the answers" on the pack page.</Alert>}
       {d && (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -775,7 +775,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
                   <li key={p.display_no} data-testid={`passage-${p.display_no}`}>
                     <p className="text-sm font-semibold text-slate-800">{p.label} · {p.document}, {p.page_label === "page" ? "page" : "section"} {p.page_from}{p.page_to !== p.page_from ? `-${p.page_to}` : ""}</p>
                     {p.removed ? <Alert>This evidence was removed. Re-check this answer after you fix the citation.</Alert>
-                      : <blockquote className="mt-1 border-l-4 border-blue-200 pl-3 text-sm text-slate-800">{p.text}</blockquote>}
+                      : <blockquote dir="auto" className="mt-1 border-s-4 border-blue-200 ps-3 text-sm text-slate-800">{p.text}</blockquote>}
                   </li>
                 ))}
               </ul>
@@ -798,7 +798,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
                       <tr key={c.seq} data-verdict={c.verdict} className={`border-b border-slate-200 align-top ${c.verdict === "supported" ? "" : c.verdict === "unchecked" || c.verdict === "opinion" ? "bg-amber-50" : "bg-red-50"}`}>
                         <td className="py-2 pr-3"><bdi>{c.span}</bdi></td>
                         <td className="pr-3"><Badge tone={v.tone}>{v.label}</Badge></td>
-                        <td className="pr-3">{c.cited_ids.map((n) => `E-${n}`).join(", ")}{c.evidence_quote && <q className="block text-slate-600">{c.evidence_quote}</q>}</td>
+                        <td className="pr-3">{c.cited_ids.map((n) => `E-${n}`).join(", ")}{c.evidence_quote && <q dir="auto" className="block text-slate-600">{c.evidence_quote}</q>}</td>
                         <td>{c.reason}</td>
                       </tr>
                     );
@@ -1007,7 +1007,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
                   <tr key={r.requirement_id} className="border-b border-slate-200 align-top" data-testid={`cov-${r.seq}`}>
                     <td className="py-2 pr-3">
                       {r.kind === "question" ? <Link to={`/draft?id=${r.requirement_id}`}>{r.ref || `Q${r.seq}`}</Link> : <strong>{r.ref || `#${r.seq}`}</strong>}
-                      <span className="block text-slate-600">{cutText(r.text, 90)}</span>
+                      <span dir="auto" className="block text-slate-600">{cutText(r.text, 90)}</span>
                     </td>
                     <td className="pr-3">{r.answered === null ? (r.covered ? "Confirmed" : "-") : r.answered ? "Yes" : <Badge tone="amber">No</Badge>}</td>
                     <td className="pr-3">{r.words == null ? "-" : r.word_limit ? <>{r.words} / {r.word_limit} {r.within_limit === false && <Badge tone="red">Over</Badge>}</> : r.words}</td>
