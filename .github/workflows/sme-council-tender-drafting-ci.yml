@@ -177,6 +177,11 @@ jobs:
           python-version: "3.12"
       - name: Install the pinned Bicep CLI (compile only, no Azure login)
         run: az bicep install --version "$BICEP_VERSION"
+      - name: Install PyYAML for the workflow assertions in test-tender-deploy.sh (hash-pinned from requirements.txt)
+        run: |
+          sed -n '/^pyyaml==/,/^[^ ]/{/^pyyaml==\|^    --hash/p}' products/sme-council-tender-drafting/app/backend/requirements.txt > "$RUNNER_TEMP/pyyaml.txt"
+          cat "$RUNNER_TEMP/pyyaml.txt"
+          python -m pip install --no-deps --require-hashes -r "$RUNNER_TEMP/pyyaml.txt"
       - name: Compile the templates and parameter files
         working-directory: products/sme-council-tender-drafting/app/infra
         run: |

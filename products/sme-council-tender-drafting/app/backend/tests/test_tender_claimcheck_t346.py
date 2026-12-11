@@ -942,8 +942,11 @@ def test_slice_b_adversarial_inputs_scale_linearly(name):
         for _ in range(5):
             tp.parse_passage(q, 0, NOW)
         return time.perf_counter() - t0
-    small = max(parse_time(400) for _ in range(3))
-    big = max(parse_time(1699) for _ in range(3))
+    # min of repeats is the robust timing estimate: one CI scheduler stall in a single
+    # repeat (main CI run 48856863361: big 0.22 s vs small 0.003 s) must not fail the
+    # test, while a real quadratic term still shows in every repeat.
+    small = min(parse_time(400) for _ in range(5))
+    big = min(parse_time(1699) for _ in range(5))
     assert big < 0.5 and big <= 12 * small + 0.05, (name, small, big)
 
 
