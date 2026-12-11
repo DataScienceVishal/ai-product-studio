@@ -1,0 +1,15 @@
+{
+  "approved_by": "Q-24",
+  "answer": "A",
+  "answered_at": "2026-12-10",
+  "scope": "T-341: one blind full-draft test (phase T11) of the active claim checker v2; shares Q-23's $0.50 and its ledger eval/ledger_q23.jsonl (total cap 0.50 over all rows)",
+  "model": "gpt-5-mini",
+  "prices_usd_per_million": {"gpt-5-mini": {"input": 0.25, "output": 2.00}},
+  "reasoning_headroom": 0,
+  "total_cap_usd": 0.50,
+  "groups": {
+    "sealed_t340": {"cap_usd": 0.136, "phases": ["T10"], "closed": true},
+    "sealed_t341": {"cap_usd": 0.364, "phases": ["T11"], "closed": true}
+  },
+  "notes": "Q-24 answered A (chat, 2026-12-10T22:48Z). sealed_t340 is closed at its settled spend rounded up ($0.135676 -> $0.136); sealed_t341 is the rest of Q-23's $0.50. Pinned in eval/ledger.py APPROVALS so this file cannot raise a cap."
+}

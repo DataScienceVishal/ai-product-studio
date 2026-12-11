@@ -77,7 +77,23 @@ APPROVALS = {
     "Q-23": {"answer": "B", "total": 0.50, "groups": {"sealed_t340": 0.50},
               # T-342 (review T-340 L2): Q-23 approved ONE sealed run, which is done, so the group is closed. A T-341 run needs a fresh approval.
               "closed": frozenset({"sealed_t340"}), "ledger": "ledger_q23.jsonl"},
+    # T-341 (Q-24 answer A, 2026-12-10): ONE blind full-draft test (group sealed_t341, phase T11) inside what is left of Q-23's $0.50.
+    # Design: the SAME ledger file as Q-23 (ledger_q23.jsonl), so Q-23's settled spend and this run's spend are summed by the same
+    # code. The total cap is Q-23's $0.50 and Ledger.reserve checks it over EVERY row of the file (all groups), so no hold can take the
+    # two approvals together past $0.50 whatever the sub-caps say. The sub-caps are pinned from the settled figure: sealed_t340 spent
+    # $0.135676 (240 rows, 120 settled holds, none open), so it is closed at $0.136 and sealed_t341 gets the rest, $0.364.
+    # The two caps add up to the total (load_budget_config checks this). A Q-23 config cannot open T11 (phase not in its groups).
+    # T-377 (2026-12-11): T-341's one run is done, so sealed_t341 is closed too (both groups closed: this approval buys no more calls).
+    # S4 (T-341 review): the phase of each group is pinned below in APPROVAL_PHASES, so an edited budget file cannot move a phase.
+    "Q-24": {"answer": "A", "total": 0.50, "groups": {"sealed_t340": 0.136, "sealed_t341": 0.364},
+              "closed": frozenset({"sealed_t340", "sealed_t341"}), "ledger": "ledger_q23.jsonl"},
 }
+# T-377 (T-341 review S4): which phases each group of the non-Q-19 approvals may hold, pinned in code like the caps.
+# T-378: Q-19 is pinned too, from the committed eval/budget.json (which also matches the T-xxx comments above), so its phases cannot be moved.
+Q19_PHASES = {"tuning": ("T1", "T2", "T3"), "scored": ("E1", "E2", "E3", "E4"), "recording": ("R1", "R2"), "scored_l3": ("L3E2", "L3E3", "L3E4"),
+              "scored_l4": SCORED_L4_PHASES, "recording_l3": ("L3R1", "L3R2"), "tuning_v3": ("T4",), "tuning_v32": ("T5",),
+              "tuning_v34": ("T6",), "tuning_v35": ("T7",), "sealed_m3": ("T8",), "tuning_v4": ("T9",)}
+APPROVAL_PHASES = {"Q-19": Q19_PHASES, "Q-23": {"sealed_t340": ("T10",)}, "Q-24": {"sealed_t340": ("T10",), "sealed_t341": ("T11",)}}
 
 
 # T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,
@@ -172,6 +188,10 @@ def load_budget_config(path: Path | str = DEFAULT_CONFIG, questions_file: Path |
             phase_group[phase] = name
     if set(groups) != set(appr["groups"]) or any(abs(groups[n] - c) > 1e-9 for n, c in appr["groups"].items()):
         raise BudgetConfigError(f"group caps must be {appr['groups']} ({qid} {answer})")
+    if qid in APPROVAL_PHASES:
+        pinned_phases = {g: tuple(sorted(ph for ph, gn in phase_group.items() if gn == g)) for g in groups}
+        if pinned_phases != {g: tuple(sorted(v)) for g, v in APPROVAL_PHASES[qid].items()}:
+            raise BudgetConfigError(f"group phases must be {APPROVAL_PHASES[qid]} ({qid} {answer})")
     if abs(sum(groups.values()) - total) > 1e-9:
         raise BudgetConfigError("group caps add up to more than the total cap")
     if closed != set(appr["closed"]):

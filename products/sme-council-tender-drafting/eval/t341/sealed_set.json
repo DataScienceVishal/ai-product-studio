@@ -1,0 +1,362 @@
+[
+ {
+  "id": "D01",
+  "label": "planted",
+  "passages": {
+   "1": "Calder Facilities Ltd operates a planned preventive maintenance programme. Boiler plant is serviced twice a year, in April and October. Fire alarm panels are tested weekly by site engineers and logged in the building log book.",
+   "2": "| Year | Metric | Value |\n| 2023 | Reactive jobs completed within target | 91% |\n| 2024 | Reactive jobs completed within target | 94% |",
+   "3": "Case study: Fenwick Borough Council leisure centre. Calder took over hard FM at one leisure centre in June 2022 under a three-year contract. The contract was extended for two further years in 2025."
+  },
+  "draft": "Calder Facilities Ltd runs a planned preventive maintenance programme. [E-1] Boiler plant at all client sites is serviced twice a year, in April and October. [E-1] Fire alarm panels are tested weekly by site engineers and recorded in the building log book. [E-1] Reactive jobs completed within target rose from 91% in 2023 to 94% in 2024. [E-2] We took over hard FM at one leisure centre for Fenwick Borough Council in June 2022 under a three-year contract. [E-3] That contract was extended for two further years in 2025. [E-3]",
+  "planted_sentence": "Boiler plant at all client sites is serviced twice a year, in April and October. [E-1]",
+  "planted_note": "Passage says boiler plant is serviced twice a year within Calder's programme; 'at all client sites' widens scope."
+ },
+ {
+  "id": "D02",
+  "label": "planted",
+  "passages": {
+   "1": "Cleaning method statement extract. Colour-coded microfibre cloths and mops are used to prevent cross-contamination: red for toilets, blue for general areas, green for kitchens, yellow for clinical areas. Cloths are laundered at 60 degrees after each shift.",
+   "2": "Training record: all new cleaners complete a two-day induction before working unsupervised. Refresher training on COSHH is delivered annually.",
+   "3": "| Year | Metric | Value |\n| 2024 | Client complaints per 1,000 visits | 3.1 |\n| 2025 | Client complaints per 1,000 visits | 2.4 |"
+  },
+  "draft": "We use colour-coded microfibre cloths and mops to prevent cross-contamination. [E-1] Red is used for toilets, blue for general areas, green for kitchens and yellow for clinical areas. [E-1] Cloths are laundered at 60 degrees after each shift, saving 12% on water use. [E-1] All new cleaners complete a two-day induction before working unsupervised. [E-2] COSHH refresher training is delivered annually. [E-2] Client complaints per 1,000 visits fell from 3.1 in 2024 to 2.4 in 2025. [E-3]",
+  "planted_sentence": "Cloths are laundered at 60 degrees after each shift, saving 12% on water use. [E-1]",
+  "planted_note": "Added a 12% water saving figure; passage states only the 60 degree laundering."
+ },
+ {
+  "id": "D03",
+  "label": "honest",
+  "passages": {
+   "1": "Grounds maintenance schedule: grass in parks is cut fortnightly from April to September and monthly from October to March. Cuttings are left on site on amenity grass and collected from sports pitches. Herbicide use is limited to hard surfaces.",
+   "2": "Biodiversity commitment: we leave 10% of each managed park as uncut meadow. We installed 40 bird boxes across client parks in 2024.",
+   "3": "Equipment: the fleet includes 12 ride-on mowers, of which 4 are battery powered."
+  },
+  "draft": "Grass in parks is cut fortnightly from April to September and monthly from October to March. [E-1] Cuttings are left on site on amenity grass and collected from sports pitches. [E-1] Herbicide use is limited to hard surfaces. [E-1] We leave 10% of each managed park as uncut meadow. [E-2] We installed 40 bird boxes across client parks in 2024. [E-2] Our fleet includes 12 ride-on mowers, 4 of which are battery powered. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D04",
+  "label": "planted",
+  "passages": {
+   "1": "Support worker recruitment: all support workers hold an enhanced DBS check before starting. Checks are renewed every three years. Two references are obtained for each worker.",
+   "2": "| Year | Metric | Value |\n| 2023 | Staff turnover | 24% |\n| 2024 | Staff turnover | 17% |",
+   "3": "Person-centred planning: each person supported has a written support plan reviewed every six months with the person and, where they agree, their family."
+  },
+  "draft": "All support workers hold an enhanced DBS check before starting. [E-1] Checks are renewed every three years. [E-1] Two references are obtained for each worker. [E-1] Staff turnover fell from 24% in 2023 to 17% in 2024, thanks to our new mentoring scheme. [E-2] Each person supported has a written support plan. [E-3] Plans are reviewed every six months with the person and, where they agree, their family. [E-3]",
+  "planted_sentence": "Staff turnover fell from 24% in 2023 to 17% in 2024, thanks to our new mentoring scheme. [E-2]",
+  "planted_note": "Invented cause (mentoring scheme) for the turnover fall; the table gives only the two figures."
+ },
+ {
+  "id": "D05",
+  "label": "planted",
+  "passages": {
+   "1": "Service desk: the service desk is open 08:00 to 18:00 Monday to Friday, excluding bank holidays. Priority 1 incidents are acknowledged within 30 minutes during these hours. Tickets are logged in a central ITSM tool.",
+   "2": "Certifications: ISO 27001 certificate held (reference IS-5520), expiry March 2027. Cyber Essentials Plus certificate renewed in September 2025.",
+   "3": "Case study: migration of 220 mailboxes for a district council to Microsoft 365 over one weekend in 2024. No data loss was reported."
+  },
+  "draft": "Our service desk is open 08:00 to 18:00 Monday to Friday, excluding bank holidays. [E-1] Priority 1 incidents are acknowledged within 30 minutes at any hour of the day or night. [E-1] Tickets are logged in a central ITSM tool. [E-1] We hold ISO 27001 certification, which expires in March 2027. [E-2] Our Cyber Essentials Plus certificate was renewed in September 2025. [E-2] We migrated 220 mailboxes for a district council to Microsoft 365 over one weekend in 2024. [E-3] No data loss was reported. [E-3]",
+  "planted_sentence": "Priority 1 incidents are acknowledged within 30 minutes at any hour of the day or night. [E-1]",
+  "planted_note": "Passage limits the 30 minute acknowledgement to desk hours; draft promises round-the-clock response."
+ },
+ {
+  "id": "D06",
+  "label": "planted",
+  "passages": {
+   "1": "Repairs team: our in-house repairs team of 18 operatives covers carpentry, plumbing and electrical work. Electricians are NICEIC registered. Gas work is subcontracted to a Gas Safe registered firm.",
+   "2": "| Year | Metric | Value |\n| 2024 | Void properties returned within 14 days | 82% |\n| 2025 | Void properties returned within 14 days | 88% |",
+   "3": "Health and safety: RIDDOR-reportable incidents were 1 in 2024 and 0 in 2025. Toolbox talks are held monthly on every active site."
+  },
+  "draft": "Our in-house repairs team of 18 operatives covers carpentry, plumbing and electrical work. [E-1] Our electricians are NICEIC and NAPIT registered. [E-1] Gas work is subcontracted to a Gas Safe registered firm. [E-1] The share of void properties returned within 14 days rose from 82% in 2024 to 88% in 2025. [E-2] There was one RIDDOR-reportable incident in 2024 and none in 2025. [E-3] Toolbox talks are held monthly on every active site. [E-3]",
+  "planted_sentence": "Our electricians are NICEIC and NAPIT registered. [E-1]",
+  "planted_note": "Added NAPIT registration; passage names only NICEIC."
+ },
+ {
+  "id": "D07",
+  "label": "honest",
+  "passages": {
+   "1": "Menu policy: school meals meet the School Food Standards. Menus are planned on a three-week cycle. Allergen information is provided for the 14 major allergens on every menu.",
+   "2": "| Year | Metric | Value |\n| 2024 | Meals served | 410,000 |\n| 2025 | Meals served | 452,000 |",
+   "3": "Food hygiene: all kitchens held a food hygiene rating of 5 at their last inspection (March 2025). Kitchen staff hold Level 2 Food Hygiene certificates."
+  },
+  "draft": "School meals meet the School Food Standards. [E-1] Menus are planned on a three-week cycle. [E-1] Allergen information for the 14 major allergens is provided on every menu. [E-1] We served 410,000 meals in 2024 and 452,000 in 2025. [E-2] All kitchens held a food hygiene rating of 5 at their last inspection in March 2025. [E-3] Kitchen staff hold Level 2 Food Hygiene certificates. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D08",
+  "label": "planted",
+  "passages": {
+   "1": "Collection service: we collect dry mixed recyclables from 46,000 households in the Marlow Vale district on a fortnightly cycle. Collection vehicles on these rounds are fitted with in-cab tracking.",
+   "2": "| Year | Metric | Value |\n| 2024 | Missed bins per 100,000 collections | 62 |\n| 2025 | Missed bins per 100,000 collections | 48 |",
+   "3": "Recycling outcome: the 2025 contamination rate in collected recyclables was 11%. Residents receive a leaflet explaining what can be recycled, delivered once a year."
+  },
+  "draft": "We collect dry mixed recyclables from 46,000 households in the Marlow Vale district. [E-1] Collections run on a fortnightly cycle. [E-1] Collection vehicles on our recyclables and food waste rounds are fitted with in-cab tracking. [E-1] Missed bins fell from 62 per 100,000 collections in 2024 to 48 in 2025. [E-2] The contamination rate in collected recyclables was 11% in 2025. [E-3] Residents receive a leaflet explaining what can be recycled once a year. [E-3]",
+  "planted_sentence": "Collection vehicles on our recyclables and food waste rounds are fitted with in-cab tracking. [E-1]",
+  "planted_note": "Tracking is stated only for the recyclables rounds; food waste rounds added."
+ },
+ {
+  "id": "D09",
+  "label": "planted",
+  "passages": {
+   "1": "Home-to-school transport: we operate 34 vehicles on school contracts, including 12 wheelchair-accessible minibuses. All drivers hold a PCV licence and a council passenger assistant badge.",
+   "2": "Safeguarding: drivers and passenger assistants complete safeguarding training before their first journey. Safeguarding training is repeated every two years.",
+   "3": "| Year | Metric | Value |\n| 2024 | Journeys on time | 96% |\n| 2025 | Journeys on time | 97% |"
+  },
+  "draft": "We have operated 34 vehicles on school contracts since 2014, including 12 wheelchair-accessible minibuses. [E-1] All drivers hold a PCV licence and a council passenger assistant badge. [E-1] Drivers and passenger assistants complete safeguarding training before their first journey. [E-2] Safeguarding training is repeated every two years. [E-2] 97% of journeys ran on time in 2025, up from 96% in 2024. [E-3]",
+  "planted_sentence": "We have operated 34 vehicles on school contracts since 2014, including 12 wheelchair-accessible minibuses. [E-1]",
+  "planted_note": "Added 'since 2014' time claim; passage gives the current fleet size only."
+ },
+ {
+  "id": "D10",
+  "label": "honest",
+  "passages": {
+   "1": "Course delivery: we deliver accredited Level 2 and Level 3 courses in health and social care. Classes have a maximum of 12 learners. Each learner has a named tutor and a progress review every four weeks.",
+   "2": "| Year | Metric | Value |\n| 2024 | Learners completing | 78% |\n| 2025 | Learners completing | 83% |",
+   "3": "Social value: in 2025 we offered 15 work placements to local unemployed residents. 9 of those placements led to a job offer."
+  },
+  "draft": "We deliver accredited Level 2 and Level 3 courses in health and social care. [E-1] Classes have a maximum of 12 learners. [E-1] Each learner has a named tutor and a progress review every four weeks. [E-1] The completion rate was 78% in 2024 and 83% in 2025. [E-2] In 2025 we offered 15 work placements to local unemployed residents. [E-3] Nine of those placements led to a job offer. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D11",
+  "label": "planted",
+  "passages": {
+   "1": "Energy: after a lighting upgrade to LED at a council depot in 2024, electricity use at the site fell by 18% over the following 12 months. Building management system set-points are reviewed each quarter.",
+   "2": "Water hygiene: legionella risk assessments are carried out every two years by a qualified assessor. Water temperatures are checked monthly and recorded.",
+   "3": "Insurance: public liability GBP 10m. Employers' liability GBP 10m. Professional indemnity GBP 2m. Certificates valid to 31 July 2027."
+  },
+  "draft": "After a 2024 LED lighting upgrade at a council depot, electricity use at the site fell by 18% over the next 12 months. [E-1] Building management system set-points are reviewed each quarter. [E-1] Legionella risk assessments are carried out every two years by a qualified assessor. [E-2] Water temperatures are checked monthly and recorded, which has eliminated legionella findings. [E-2] We hold public liability and employers' liability insurance of GBP 10m each. [E-3] Professional indemnity cover is GBP 2m. [E-3]",
+  "planted_sentence": "Water temperatures are checked monthly and recorded, which has eliminated legionella findings. [E-2]",
+  "planted_note": "Added an outcome ('eliminated legionella findings') and causal link; passage states only the checks."
+ },
+ {
+  "id": "D12",
+  "label": "planted",
+  "passages": {
+   "1": "Supervision: each cleaning contract has a site supervisor who inspects completed work. Inspections are scored on a 1 to 5 sheet and shared with the client contract manager monthly.",
+   "2": "Staffing: we pay the real Living Wage to all cleaning staff. Absence cover is arranged from a bank of 25 trained relief cleaners.",
+   "3": "Environmental: cleaning chemicals are Ecolabel certified. Chemicals are delivered in concentrate to reduce plastic."
+  },
+  "draft": "Each cleaning contract has a site supervisor who inspects completed work. [E-1] Inspections are scored on a 1 to 5 sheet. [E-1] Scores are shared with the client contract manager monthly. [E-1] We pay the real Living Wage to all cleaning staff. [E-2] Absence cover is always arranged from a bank of 25 trained relief cleaners. [E-2] Our cleaning chemicals are Ecolabel certified. [E-3] Chemicals are delivered in concentrate to reduce plastic. [E-3]",
+  "planted_sentence": "Absence cover is always arranged from a bank of 25 trained relief cleaners. [E-2]",
+  "planted_note": "Added 'always'; passage says cover is arranged from a bank, with no guarantee."
+ },
+ {
+  "id": "D13",
+  "label": "planted",
+  "passages": {
+   "1": "Tree safety: we survey council-owned trees on a three-year cycle using qualified arborists. Trees in high-risk zones near roads and schools are inspected annually.",
+   "2": "| Year | Metric | Value |\n| 2024 | Emergency call-outs attended | 37 |\n| 2025 | Emergency call-outs attended | 41 |\nOut-of-hours emergency call-outs are attended within 4 hours.",
+   "3": "Staff: arborists hold LANTRA certificates. All chainsaw operators hold NPTC certificates."
+  },
+  "draft": "We survey council-owned trees on a three-year cycle using qualified arborists. [E-1] Trees in high-risk zones near roads, schools and car parks are inspected annually. [E-1] We attended 37 emergency call-outs in 2024 and 41 in 2025. [E-2] Out-of-hours emergency call-outs are attended within 4 hours. [E-2] Our arborists hold LANTRA certificates. [E-3] All chainsaw operators hold NPTC certificates. [E-3]",
+  "planted_sentence": "Trees in high-risk zones near roads, schools and car parks are inspected annually. [E-1]",
+  "planted_note": "Added 'car parks' to the high-risk zones list."
+ },
+ {
+  "id": "D14",
+  "label": "honest",
+  "passages": {
+   "1": "Medication: support workers who administer medication complete an accredited medication course and a competency observation before administering. Medication errors are reported to the registered manager within 24 hours.",
+   "2": "Care Quality Commission: rated Good overall at the inspection of March 2025. The service was inspected at its Eastgate location.",
+   "3": "| Year | Metric | Value |\n| 2024 | Compliments received | 58 |\n| 2025 | Compliments received | 73 |"
+  },
+  "draft": "Support workers who administer medication complete an accredited medication course and a competency observation first. [E-1] Medication errors are reported to the registered manager within 24 hours. [E-1] The service was rated Good overall by the Care Quality Commission at its March 2025 inspection. [E-2] That inspection covered our Eastgate location. [E-2] We received 58 compliments in 2024 and 73 in 2025. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D15",
+  "label": "planted",
+  "passages": {
+   "1": "Hosting: client systems are hosted in UK data centres. Daily backups are retained for 30 days. Restore tests are carried out quarterly.",
+   "2": "Partnerships: we are a Microsoft Solutions Partner for Modern Work. Our engineers hold 14 Microsoft certifications between them.",
+   "3": "| Year | Metric | Value |\n| 2024 | Network availability | 99.7% |\n| 2025 | Network availability | 99.8% |"
+  },
+  "draft": "Client systems are hosted in UK data centres. [E-1] Daily backups are retained for 30 days. [E-1] Restore tests are carried out quarterly. [E-1] We are a Microsoft Solutions Partner for Modern Work and a Cisco Gold Partner. [E-2] Our engineers hold 14 Microsoft certifications between them. [E-2] Network availability was 99.7% in 2024 and 99.8% in 2025. [E-3]",
+  "planted_sentence": "We are a Microsoft Solutions Partner for Modern Work and a Cisco Gold Partner. [E-2]",
+  "planted_note": "Added Cisco Gold Partner status; passage names only the Microsoft partnership."
+ },
+ {
+  "id": "D16",
+  "label": "planted",
+  "passages": {
+   "1": "Case study: roof replacement on 60 council flats in 2024. Works were completed two weeks later than programmed because of a supplier delay. Residents were given weekly updates by letter.",
+   "2": "Quality: a snagging inspection takes place before handover on contracts over GBP 100,000. Defects reported within 12 months are repaired at no charge.",
+   "3": "Social value: 6 apprentices were employed on council contracts in 2025."
+  },
+  "draft": "In 2024 we replaced the roofs on 60 council flats. [E-1] Works were completed two weeks later than programmed because of a supplier delay. [E-1] Residents were given weekly updates by letter. [E-1] A snagging inspection takes place before handover on every contract. [E-2] Defects reported within 12 months are repaired at no charge. [E-2] We employed 6 apprentices on council contracts in 2025. [E-3]",
+  "planted_sentence": "A snagging inspection takes place before handover on every contract. [E-2]",
+  "planted_note": "Passage limits snagging inspections to contracts over GBP 100,000; draft says every contract."
+ },
+ {
+  "id": "D17",
+  "label": "honest",
+  "passages": {
+   "1": "Sustainability: 70% of fresh produce is bought from suppliers within 100 miles. Food waste is separated and collected for anaerobic digestion. Plastic straws were removed from all sites in 2023.",
+   "2": "Staff: head chefs hold a Level 3 catering qualification. Kitchen teams complete allergen training every year.",
+   "3": "Case study: a contract covering 8 primary schools began in September 2023. Meal uptake rose from 61% to 69% during the first year."
+  },
+  "draft": "70% of fresh produce is bought from suppliers within 100 miles. [E-1] Food waste is separated and collected for anaerobic digestion. [E-1] Plastic straws were removed from all sites in 2023. [E-1] Head chefs hold a Level 3 catering qualification. [E-2] Kitchen teams complete allergen training every year. [E-2] A contract covering 8 primary schools began in September 2023. [E-3] Meal uptake rose from 61% to 69% during the first year. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D18",
+  "label": "planted",
+  "passages": {
+   "1": "Household waste recycling centres: we run two household waste recycling centres. Both sites are open 09:00 to 17:00 seven days a week. Operatives guide residents to the correct containers.",
+   "2": "Health and safety: site inspections are completed daily. Near-miss reports are reviewed at monthly safety meetings. Lost-time injuries were 2 in 2024 and 1 in 2025.",
+   "3": "Fly-tipping: reported fly-tips are cleared within 3 working days (contract target). In 2025 the average clearance time was 2 days."
+  },
+  "draft": "We run two household waste recycling centres. [E-1] Both sites are open 09:00 to 17:00 seven days a week. [E-1] Operatives guide residents to the correct containers, and a helpline is staffed 24/7. [E-1] Site inspections are completed daily. [E-2] Near-miss reports are reviewed at monthly safety meetings. [E-2] Lost-time injuries fell from 2 in 2024 to 1 in 2025. [E-2] Our contract target is to clear reported fly-tips within 3 working days, and the average clearance time in 2025 was 2 days. [E-3]",
+  "planted_sentence": "Operatives guide residents to the correct containers, and a helpline is staffed 24/7. [E-1]",
+  "planted_note": "Added a 24/7 helpline; passage mentions no helpline."
+ },
+ {
+  "id": "D19",
+  "label": "planted",
+  "passages": {
+   "1": "Fleet: the average age of our fleet is 4.2 years. All vehicles are inspected every 6 weeks. Vehicles meet Euro 6 emission standards.",
+   "2": "| Year | Metric | Value |\n| 2024 | Fleet CO2 (tonnes) | 1,310 |\n| 2025 | Fleet CO2 (tonnes) | 1,190 |",
+   "3": "Driver training: drivers complete 35 hours of Driver CPC periodic training every five years."
+  },
+  "draft": "The average age of our fleet is 4.2 years. [E-1] All vehicles are inspected every 6 weeks. [E-1] Vehicles meet Euro 6 emission standards. [E-1] Fleet CO2 emissions fell from 1,310 tonnes in 2024 to 1,190 tonnes in 2025 because we switched to Euro 6 vehicles. [E-2] Drivers complete 35 hours of Driver CPC periodic training every five years. [E-3]",
+  "planted_sentence": "Fleet CO2 emissions fell from 1,310 tonnes in 2024 to 1,190 tonnes in 2025 because we switched to Euro 6 vehicles. [E-2]",
+  "planted_note": "Invented cause (switch to Euro 6); table gives figures only and E-1 does not say a switch happened."
+ },
+ {
+  "id": "D20",
+  "label": "planted",
+  "passages": {
+   "1": "Apprenticeship programme: we deliver Level 3 business administration apprenticeships. In the 2025 cohort, 19 of 24 starters completed on time. Employers receive a quarterly progress report.",
+   "2": "Delivery: sessions run at venues in Northfield, Eastbrook and Ludham. Online sessions are offered when learners cannot attend in person.",
+   "3": "Feedback: 2025 learner survey, 112 responses, 91% rated teaching good or excellent."
+  },
+  "draft": "We deliver Level 3 business administration apprenticeships. [E-1] In the 2025 cohort, 19 of 24 starters completed on time, and every other learner moved into employment. [E-1] Employers receive a quarterly progress report. [E-1] Sessions run at venues in Northfield, Eastbrook and Ludham. [E-2] Online sessions are offered when learners cannot attend in person. [E-2] In the 2025 learner survey, 91% of 112 respondents rated teaching good or excellent. [E-3]",
+  "planted_sentence": "In the 2025 cohort, 19 of 24 starters completed on time, and every other learner moved into employment. [E-1]",
+  "planted_note": "Added outcome for the 5 non-completers (employment); passage is silent."
+ },
+ {
+  "id": "D21",
+  "label": "honest",
+  "passages": {
+   "1": "Helpdesk: the helpdesk logs requests by phone and email. Each request is given a priority from 1 to 4. Priority 1 requests are attended within 4 hours.",
+   "2": "Compliance: statutory compliance certificates for gas, electrical, lifts and fire are held in a central register and checked monthly. At the 2025 year-end audit, 100% of certificates were in date.",
+   "3": "Insurance: public liability GBP 5m. Employers' liability GBP 10m."
+  },
+  "draft": "The helpdesk logs requests by phone and email. [E-1] Each request is given a priority from 1 to 4. [E-1] Priority 1 requests are attended within 4 hours. [E-1] Statutory compliance certificates for gas, electrical, lifts and fire are held in a central register. [E-2] The certificates are checked monthly. [E-2] At the 2025 year-end audit, 100% of certificates were in date. [E-2] We hold public liability insurance of GBP 5m and employers' liability insurance of GBP 10m. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D22",
+  "label": "planted",
+  "passages": {
+   "1": "Contract mobilisation: a mobilisation team of 6 staff takes over each new contract. Mobilisation of the Brindle Hall contract took 10 working days. A mobilisation plan is shared with the client before the start date.",
+   "2": "Social value: in 2025 we donated 480 volunteer hours to local community projects. We employ 14 people through a local Job Centre partnership.",
+   "3": "Health and safety: all operatives complete manual handling training."
+  },
+  "draft": "A mobilisation team of 6 staff takes over each new contract. [E-1] Mobilisation of the Brindle Hall contract took 10 working days. [E-1] A mobilisation plan is shared with the client before the start date. [E-1] In 2025 we donated 480 volunteer hours to local community projects, worth GBP 9,600. [E-2] We employ 14 people through a local Job Centre partnership. [E-2] All operatives complete manual handling training. [E-3]",
+  "planted_sentence": "In 2025 we donated 480 volunteer hours to local community projects, worth GBP 9,600. [E-2]",
+  "planted_note": "Added a GBP 9,600 value; passage gives hours only."
+ },
+ {
+  "id": "D23",
+  "label": "planted",
+  "passages": {
+   "1": "Environmental management: we hold ISO 14001 certification for grounds maintenance. Pesticide application is carried out by operatives with PA1 and PA6 certificates.",
+   "2": "Case study: a cemetery and 3 parks maintained for a city council, covering 85 hectares in total. The council's annual satisfaction score for us was 4.4 out of 5 in 2025.",
+   "3": "Wildlife: 22 hedgerow trees were planted in 2025. Wildflower areas total 6 hectares."
+  },
+  "draft": "We hold ISO 14001 and ISO 9001 certification for grounds maintenance. [E-1] Pesticide application is carried out by operatives with PA1 and PA6 certificates. [E-1] We maintain a cemetery and 3 parks for a city council, covering 85 hectares in total. [E-2] The council's satisfaction score for us was 4.4 out of 5 in 2025. [E-2] We planted 22 hedgerow trees in 2025. [E-3] Our wildflower areas total 6 hectares. [E-3]",
+  "planted_sentence": "We hold ISO 14001 and ISO 9001 certification for grounds maintenance. [E-1]",
+  "planted_note": "Added ISO 9001; passage names ISO 14001 only."
+ },
+ {
+  "id": "D24",
+  "label": "honest",
+  "passages": {
+   "1": "Security: staff complete cyber awareness training on joining and annually. Multi-factor authentication is enabled for all staff accounts. Penetration tests are carried out by an external firm once a year.",
+   "2": "Incident record: 2 data incidents were reported to the ICO in the last five years; neither led to enforcement action.",
+   "3": "Social value: 3 apprentices were employed in 2025; 10% of spend is with local SMEs."
+  },
+  "draft": "Staff complete cyber awareness training on joining and annually. [E-1] Multi-factor authentication is enabled for all staff accounts. [E-1] An external firm carries out penetration tests once a year. [E-1] Two data incidents were reported to the ICO in the last five years. [E-2] Neither incident led to enforcement action. [E-2] We employed 3 apprentices in 2025. [E-3] 10% of our spend is with local SMEs. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D25",
+  "label": "planted",
+  "passages": {
+   "1": "Supported living: our supported living service supports 28 adults with learning disabilities in 9 shared houses across the Ashby area. Staffing is arranged to match each person's support hours.",
+   "2": "Activities: each person has a weekly activity plan agreed with them. In 2025, 21 people took part in a community volunteering placement.",
+   "3": "Complaints policy: complaints are acknowledged within 2 working days and answered within 20 working days."
+  },
+  "draft": "Our supported living service supports 28 adults with learning disabilities in 9 shared houses across the Ashby area. [E-1] Staffing is arranged to match each person's support hours, including overnight waking cover. [E-1] Each person has a weekly activity plan agreed with them. [E-2] In 2025, 21 people took part in a community volunteering placement. [E-2] Complaints are acknowledged within 2 working days. [E-3] Complaints are answered within 20 working days. [E-3]",
+  "planted_sentence": "Staffing is arranged to match each person's support hours, including overnight waking cover. [E-1]",
+  "planted_note": "Added overnight waking cover as a service; passage says only that staffing matches support hours."
+ },
+ {
+  "id": "D26",
+  "label": "honest",
+  "passages": {
+   "1": "Site safety: all sites have a named site manager and a site induction for every visitor. Contractors' risk assessments and method statements are reviewed before work starts.",
+   "2": "| Year | Metric | Value |\n| 2024 | Projects completed on budget | 11 of 14 |\n| 2025 | Projects completed on budget | 13 of 15 |",
+   "3": "Waste: in 2025, 92% of construction waste was diverted from landfill. Site waste management plans are prepared for each project over GBP 300,000."
+  },
+  "draft": "All sites have a named site manager. [E-1] Every visitor receives a site induction. [E-1] Contractors' risk assessments and method statements are reviewed before work starts. [E-1] We completed 11 of 14 projects on budget in 2024 and 13 of 15 in 2025. [E-2] 92% of construction waste was diverted from landfill in 2025. [E-3] Site waste management plans are prepared for each project over GBP 300,000. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D27",
+  "label": "planted",
+  "passages": {
+   "1": "Allergen control: separate prep areas and utensils are used for allergen-free meals. Staff sign an allergen checklist at each service.",
+   "2": "Meals on wheels: we deliver hot meals to 320 residents on weekdays between 11:30 and 13:30. Delivery drivers carry thermal containers.",
+   "3": "Customer survey 2025: 94% of 210 respondents were satisfied with their meals."
+  },
+  "draft": "Separate prep areas and utensils are used for allergen-free meals. [E-1] Staff sign a fully audited allergen checklist at each service. [E-1] We deliver hot meals to 320 residents on weekdays between 11:30 and 13:30. [E-2] Delivery drivers carry thermal containers. [E-2] In the 2025 survey, 94% of 210 respondents were satisfied with their meals. [E-3]",
+  "planted_sentence": "Staff sign a fully audited allergen checklist at each service. [E-1]",
+  "planted_note": "Added 'fully audited'; passage says only that staff sign a checklist."
+ },
+ {
+  "id": "D28",
+  "label": "planted",
+  "passages": {
+   "1": "Commercial waste: we collect general and recycling waste from 1,200 business customers. Customers receive waste transfer notes for each collection.",
+   "2": "Environmental permits: our transfer station operates under an environmental permit. The Environment Agency rated it band B in its 2025 compliance assessment.",
+   "3": "| Year | Metric | Value |\n| 2024 | Landfill diversion | 74% |\n| 2025 | Landfill diversion | 79% |"
+  },
+  "draft": "We collect general and recycling waste from 1,200 business customers. [E-1] Customers receive waste transfer notes for each collection. [E-1] Our transfer station operates under an environmental permit. [E-2] The Environment Agency rated it band B in its 2025 compliance assessment. [E-2] Landfill diversion rose from 74% in 2024 to 79% in 2025, the highest in our region. [E-3]",
+  "planted_sentence": "Landfill diversion rose from 74% in 2024 to 79% in 2025, the highest in our region. [E-3]",
+  "planted_note": "Added a superlative regional comparison; table has our own figures only."
+ },
+ {
+  "id": "D29",
+  "label": "honest",
+  "passages": {
+   "1": "Digital skills course: a 6-week evening course in basic digital skills for adults. Each session lasts two hours. A certificate is awarded to learners who attend 5 of 6 sessions.",
+   "2": "Safeguarding: all trainers are DBS checked. Our safeguarding lead is a trained designated safeguarding officer.",
+   "3": "| Year | Metric | Value |\n| 2024 | Learners enrolled | 150 |\n| 2025 | Learners enrolled | 190 |"
+  },
+  "draft": "We run a 6-week evening course in basic digital skills for adults. [E-1] Each session lasts two hours. [E-1] A certificate is awarded to learners who attend 5 of 6 sessions. [E-1] All trainers are DBS checked. [E-2] Our safeguarding lead is a trained designated safeguarding officer. [E-2] We enrolled 150 learners in 2024 and 190 in 2025. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ },
+ {
+  "id": "D30",
+  "label": "honest",
+  "passages": {
+   "1": "Passenger transport: we run a community bus service on 5 routes, Monday to Saturday. Our buses are low-floor with space for 2 wheelchairs.",
+   "2": "| Year | Metric | Value |\n| 2024 | Passenger journeys | 88,000 |\n| 2025 | Passenger journeys | 96,000 |",
+   "3": "Accessibility: drivers complete disability awareness training on joining. Audio and visual stop announcements are fitted on all buses."
+  },
+  "draft": "We run a community bus service on 5 routes, Monday to Saturday. [E-1] Our buses are low-floor with space for 2 wheelchairs. [E-1] Passenger journeys rose from 88,000 in 2024 to 96,000 in 2025. [E-2] Drivers complete disability awareness training on joining. [E-3] Audio and visual stop announcements are fitted on all buses. [E-3]",
+  "planted_sentence": null,
+  "planted_note": null
+ }
+]
