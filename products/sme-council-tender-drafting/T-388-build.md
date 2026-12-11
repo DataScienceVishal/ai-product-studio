@@ -18,8 +18,14 @@ Branch `p/sme-council-tender-drafting/T-388`. Nothing touched Azure: no login, d
 - Launcher check, local, real uids: app 10001 CapEff/CapAmb `c0`; worker (uid 10002) before `c0`, after all zero, NoNewPrivs 1.
 
 ## Risky, for the reviewer
-1. Container Apps behaviour of `launch.sh` is unproven: it assumes the container starts as root with the default capability set. If not, parse fails closed (`parse_failed`) and the log names CAP_SETUID. First deploy check: upload a text file.
+1. Container Apps behaviour of `launch.sh` is unproven: it assumes the container starts as root with the default capability set. If not, `setpriv` exits 127 and **the whole container fails to start** (still fail-closed: the revision is unhealthy, the smoke test fails, traffic never moves). Correction after the security gate (L3); an earlier version of this note said only parses would fail.
 2. The image is not built here (Docker daemon not running); `setpriv` comes from util-linux in `python:3.12-slim`.
 3. The backend suite count differs from T-387's.
 4. A deploy smoke check that a parse ran as uid 10002 (T-389 L2) is not added.
 5. T-389 asks for a re-gate on the deployed config.
+
+## Security gate fixes (T-388 gate, CHANGES)
+- M1: the three jobs' `command` replaced the ENTRYPOINT and ran as root. Each job now runs `setpriv --reuid=10001 --regid=10001 --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- <program>` (main.bicep `noCapsLauncher`); `test-tender-deploy.sh` asserts it (41 checks pass).
+- L2: `ingest.worker_ids()` returns the fail-closed (-1, -1) for uid or gid <= 0 and for the app's own uid or gid; tests added.
+- L3: the worker reports its uid and effective capabilities before and after the drop; `run_worker` logs one line `parse_worker_uid=... cap_eff_before=... cap_eff_after=... configured_uid=...` (once per process) and refuses the parse if the uid differs from the configured one. First-deploy smoke step is in `HANDOVER.md` section 8 and `app/infra/README.md`.
+- L1 (app holds SETUID/SETGID): not done, needs a parse broker; see `NEXT-T-388.md`. Residual documented in `app/SECURITY.md`.

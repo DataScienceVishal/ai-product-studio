@@ -64,6 +64,12 @@ check "PARSE_WORKER_UID is wired to the parseWorkerUid parameter" "tostring | co
 check "the web app gets PARSE_WORKER_UID" "[.resources[] | select(.type == \"Microsoft.App/containerApps\") | tostring | contains(\"parseWorkerEnv\")] == [true]" "$main"
 check "the three jobs never get PARSE_WORKER_UID or AI_WORKER_THREADS" "[.resources[] | select(.type == \"Microsoft.App/jobs\") | tostring | (contains(\"parseWorkerEnv\") or contains(\"PARSE_WORKER_UID\") or contains(\"AI_WORKER_THREADS\"))] == [false, false, false]" "$main"
 
+# ---- jobs never run as root (T-388 gate M1): command replaces the ENTRYPOINT, so each job calls setpriv itself ----
+check "every job's command is setpriv, not alembic or python" "[.resources[] | select(.type == \"Microsoft.App/jobs\") | .properties.template.containers[].command] == [[\"setpriv\"],[\"setpriv\"],[\"setpriv\"]]" "$main"
+check "the job launcher drops to uid/gid 10001 with no capabilities and no_new_privs" "(.variables.noCapsLauncher | join(\" \")) == \"--reuid=10001 --regid=10001 --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs --\"" "$main"
+check "every job's args use the launcher (and none still has its program as command)" "[.resources[] | select(.type == \"Microsoft.App/jobs\") | .properties.template.containers[].args | tostring | contains(\"noCapsLauncher\")] == [true,true,true]" "$main"
+check "the jobs run the same programs as before (alembic upgrade head, app.maintenance purge and cancels)" "[.resources[] | select(.type == \"Microsoft.App/jobs\") | .properties.template.containers[].args | tostring] | (.[0] | contains(\"alembic\") and contains(\"upgrade\")) and (.[1] | contains(\"purge\")) and (.[2] | contains(\"cancels\"))" "$main"
+
 # ---- no secret value inline ----
 check "every environment entry that carries a secret uses secretRef, never a value" "[.variables | to_entries[] | select(.value | type == \"array\") | .value[] | select(type == \"object\" and has(\"name\") and (.name | test(\"KEY|SECRET|PASSWORD|DATABASE_URL|TOKEN\"))) | select(has(\"value\"))] | length == 0" "$main"
 check "secure parameters are securestring with no non-empty default" "[.parameters | to_entries[] | select(.key | test(\"^(databaseUrl|migrationDatabaseUrl|azureOpenAiApiKey|billingWebhookSecret|stripeSecretKey)\$\")) | select(.value.type == \"securestring\" and ((.value.defaultValue // \"\") == \"\"))] | length == 5" "$main"

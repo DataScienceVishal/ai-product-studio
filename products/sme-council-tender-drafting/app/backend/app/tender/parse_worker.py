@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import os
 import sys
 import unicodedata
 
@@ -78,6 +79,18 @@ def drop_privileges() -> None:
         raise OSError(ctypes.get_errno(), "capset refused")
     if libc.prctl(38, 1, 0, 0, 0) != 0:  # PR_SET_NO_NEW_PRIVS
         raise OSError(ctypes.get_errno(), "prctl(PR_SET_NO_NEW_PRIVS) refused")
+
+
+def process_info() -> dict:
+    """uid and effective capability mask of this process, for the parent's one-time log line (no secrets, no document data)."""
+    info = {"uid": os.getuid(), "cap_eff": "unknown"}
+    try:
+        for line in open("/proc/self/status"):
+            if line.startswith("CapEff:"):
+                info["cap_eff"] = line.split()[1]
+    except OSError:
+        pass
+    return info
 
 
 def set_limits() -> None:
@@ -343,6 +356,7 @@ def parse_docx(stream) -> tuple[str, list[dict]]:
 def main(argv: list[str], stream=None) -> int:
     """argv: script, kind, max_pages, max_page_chars, max_file_chars. The document is read from `stream` (default: the
     inherited stdin, a seekable file the parent opened and unlinked); the worker is never given a path to it."""
+    started_as = None
     kind, max_pages = argv[1], int(argv[2])
     budget = CharBudget(int(argv[3]) if len(argv) > 3 else MAX_PAGE_CHARS, int(argv[4]) if len(argv) > 4 else MAX_FILE_CHARS)
     stream_is_stdin = stream is None
@@ -352,7 +366,9 @@ def main(argv: list[str], stream=None) -> int:
     try:
         make_undumpable()  # before the upload is read; a failure is parse_failed below
         if stream_is_stdin:  # the real worker process only; tests call main() in their own process with a stream
+            started_as = process_info()
             drop_privileges()
+            started_as["cap_eff_after"] = process_info()["cap_eff"]
         if kind == "pdf":
             mode, pages = parse_pdf(stream, max_pages, budget)
         elif kind == "docx":
@@ -384,6 +400,8 @@ def main(argv: list[str], stream=None) -> int:
         result = {"ok": False, "code": refusal.code}
     except BaseException as exc:  # includes MemoryError at the RLIMIT_AS ceiling; no document text in the message
         result = {"ok": False, "code": "parse_failed", "detail": type(exc).__name__}
+    if started_as is not None:
+        result["_proc"] = started_as  # the parent logs it once and removes it (ingest.run_worker)
     sys.stdout.write(json.dumps(result))
     return 0
 

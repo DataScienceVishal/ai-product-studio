@@ -926,6 +926,7 @@ def test_worker_runs_under_the_configured_uid_and_fails_closed(monkeypatch):
         return real(*a, **{k: v for k, v in kw.items() if k not in ("user", "group", "extra_groups")})
     monkeypatch.setattr(ingest.subprocess, "Popen", spy)
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    monkeypatch.setattr(ingest, "_log_worker_process", lambda info, ids: True)  # the spy strips user=, so the worker runs as the test uid
     out = ingest.run_worker("txt", b"Some plain policy text that is long enough to count as text.", 60)
     assert out["ok"] is True
     assert seen["user"] == 10002 and seen["group"] == 10002 and seen["extra_groups"] == [] and seen["env"] == {}
@@ -1130,6 +1131,7 @@ def test_worker_uid_needs_no_chown(monkeypatch):
         return real(*a, **{k: v for k, v in kw.items() if k not in ("user", "group", "extra_groups")})
     monkeypatch.setattr(ingest.subprocess, "Popen", spy)
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    monkeypatch.setattr(ingest, "_log_worker_process", lambda info, ids: True)  # the spy strips user=, so the worker runs as the test uid
     assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60)["ok"]
     assert seen["user"] == 10002 and seen["stdin"] is not None and "chown" not in seen and "chmod" not in seen
 
@@ -1251,3 +1253,41 @@ def test_worker_drops_capabilities_and_sets_no_new_privs():
     got = json.loads(out.stdout)
     zero = "0" * 16
     assert got == {"CapInh": zero, "CapPrm": zero, "CapEff": zero, "CapAmb": zero, "NoNewPrivs": "1"}
+
+
+@pytest.mark.parametrize("uid,gid", [("0", ""), ("10002", "0"), ("-1", ""), ("-5", "10002")])
+def test_worker_ids_refuses_root_and_negative(monkeypatch, uid, gid):
+    """T-388 gate L2: root and negative ids fail closed (the parse fails, it never runs as root)."""
+    monkeypatch.setenv("PARSE_WORKER_UID", uid)
+    monkeypatch.setenv("PARSE_WORKER_GID", gid)
+    assert ingest.worker_ids() == (-1, -1)
+
+
+def test_worker_ids_refuses_the_apps_own_uid_and_gid(monkeypatch):
+    import os
+    monkeypatch.setenv("PARSE_WORKER_UID", str(os.getuid()))
+    monkeypatch.delenv("PARSE_WORKER_GID", raising=False)
+    assert ingest.worker_ids() == (-1, -1)
+    monkeypatch.setenv("PARSE_WORKER_UID", "10002")
+    monkeypatch.setenv("PARSE_WORKER_GID", str(os.getgid()))
+    assert ingest.worker_ids() == (-1, -1)
+
+
+def test_worker_process_line_logged_once_and_wrong_uid_refused(monkeypatch, caplog):
+    """T-388 gate L3: one log line says what the worker ran as; a worker that ran as another uid is refused."""
+    import logging
+    monkeypatch.setattr(ingest, "_proc_logged", False)
+    info = {"uid": 10002, "cap_eff": "00000000000000c0", "cap_eff_after": "0000000000000000"}
+    with caplog.at_level(logging.INFO, logger=ingest.log.name):
+        assert ingest._log_worker_process(dict(info), (10002, 10002)) is True
+        assert ingest._log_worker_process(dict(info), (10002, 10002)) is True
+        lines = [r.getMessage() for r in caplog.records if "parse_worker_uid" in r.getMessage()]
+        assert lines == ["parse_worker_uid=10002 cap_eff_before=00000000000000c0 cap_eff_after=0000000000000000 configured_uid=10002"]
+        assert ingest._log_worker_process({"uid": 10001, "cap_eff": "0", "cap_eff_after": "0"}, (10002, 10002)) is False
+    assert ingest._log_worker_process(None, None) is True
+    assert ingest._log_worker_process(None, (10002, 10002)) is False
+
+
+def test_real_worker_reports_its_uid_and_run_worker_strips_it():
+    r = ingest.run_worker("txt", b"A plain sentence that is long enough to keep as a text page of the tender.", 60)
+    assert r["ok"] is True and "_proc" not in r

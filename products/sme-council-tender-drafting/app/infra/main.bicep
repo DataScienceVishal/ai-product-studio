@@ -483,6 +483,18 @@ var cancelsSecrets = [
   }
 ]
 
+// A job's `command` replaces the image ENTRYPOINT (app/launch.sh), and the image's default user is root, so each job
+// drops to appuser (10001) itself: no capabilities at all (jobs never parse uploads), no new privileges (T-388 gate M1).
+var noCapsLauncher = [
+  '--reuid=10001'
+  '--regid=10001'
+  '--init-groups'
+  '--inh-caps=-all'
+  '--bounding-set=-all'
+  '--no-new-privs'
+  '--'
+]
+
 var jobResources = {
   cpu: json('0.25')
   memory: '0.5Gi'
@@ -624,12 +636,13 @@ resource migrate 'Microsoft.App/jobs@2025-07-01' = {
           name: 'migrate'
           image: image
           command: [
-            'alembic'
+            'setpriv'
           ]
-          args: [
+          args: concat(noCapsLauncher, [
+            'alembic'
             'upgrade'
             'head'
-          ]
+          ])
           resources: jobResources
           env: migrateEnv
         }
@@ -670,13 +683,14 @@ resource purge 'Microsoft.App/jobs@2025-07-01' = {
           name: 'purge'
           image: purgeImageNow
           command: [
-            'python'
+            'setpriv'
           ]
-          args: [
+          args: concat(noCapsLauncher, [
+            'python'
             '-m'
             'app.maintenance'
             'purge'
-          ]
+          ])
           resources: jobResources
           env: purgeEnv
         }
@@ -715,13 +729,14 @@ resource cancels 'Microsoft.App/jobs@2025-07-01' = {
           name: 'cancels'
           image: purgeImageNow
           command: [
-            'python'
+            'setpriv'
           ]
-          args: [
+          args: concat(noCapsLauncher, [
+            'python'
             '-m'
             'app.maintenance'
             'cancels'
-          ]
+          ])
           resources: jobResources
           env: cancelsEnv
         }

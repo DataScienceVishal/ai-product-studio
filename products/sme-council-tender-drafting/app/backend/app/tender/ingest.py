@@ -112,7 +112,32 @@ def worker_ids() -> tuple[int, int] | None:
     except ValueError:
         log.error("PARSE_WORKER_UID / PARSE_WORKER_GID must be integers; parses will fail")
         return (-1, -1)
+    # Fail closed on a value that would undo the isolation: root owns the image files, and the app's own uid or gid
+    # would give the worker the app's /proc (T-388 gate L2). The deploy sets 10002 only; an override must not weaken it.
+    if uid <= 0 or gid <= 0 or uid == os.getuid() or gid == os.getgid():
+        log.error("PARSE_WORKER_UID / PARSE_WORKER_GID must be above 0 and differ from the app's own uid and gid; parses will fail")
+        return (-1, -1)
     return uid, gid
+
+
+_proc_logged = False
+
+
+def _log_worker_process(info, ids) -> bool:
+    """Log once what the worker really ran as (parse_worker_uid, capabilities before and after the drop). False when a uid
+    was configured and the worker ran as another one: that parse is refused."""
+    global _proc_logged
+    if not isinstance(info, dict):
+        return ids is None
+    uid, before, after = info.get("uid"), info.get("cap_eff"), info.get("cap_eff_after")
+    if not _proc_logged:
+        _proc_logged = True
+        log.info("parse_worker_uid=%s cap_eff_before=%s cap_eff_after=%s configured_uid=%s", uid, before, after,
+                 ids[0] if ids else "none")
+    if ids is not None and uid != ids[0]:
+        log.error("parse worker ran as uid %s, not the configured %s; the parse is refused", uid, ids[0])
+        return False
+    return True
 
 
 def _open_input(data: bytes):
@@ -158,7 +183,11 @@ def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_
         result = json.loads(out)
     except ValueError:
         return {"ok": False, "code": "parse_failed"}
-    return result if isinstance(result, dict) else {"ok": False, "code": "parse_failed"}
+    if not isinstance(result, dict):
+        return {"ok": False, "code": "parse_failed"}
+    if not _log_worker_process(result.pop("_proc", None), ids):
+        return {"ok": False, "code": "parse_failed"}
+    return result
 
 
 def _run(args: list[str], cwd: str, ids: tuple[int, int] | None = None, stdin=subprocess.DEVNULL) -> bytes | None:
