@@ -40,3 +40,34 @@ Invented: 14 of the 15 new variants that leaked on main now block on both paths 
 - The test's HONEST list includes "We want the money to do some good." only on the model path; add a rule-path test asserting it now BLOCKS, so the
   documented honest cost is pinned rather than incidental.
 - Rule-only honest cost (them/money sentences) is fail-closed and small (3 of 23 probes); accepted.
+
+## Re-check 1 (head b8607765, vs main cc050bb0)
+
+**Verdict: PASS**
+
+C1 is fixed: the bare `do the work/job right/well` clause is now only in `_OPINION_RULE_REFUSE`. `_OPINION_SHAPE_REFUSE` refuses it only when a `,` or `and` clause follows. The money shape suggestion was taken (`make (the |good |some )?money`), and the rule-only honest cost is now pinned by `test_rule_only_honest_cost_blocks`.
+
+### Evidence
+- **Probes**: the same 23 honest and 18 invented sentences, run through `blocks(room(s), [CL])` (rule) and `+ item(s, verdict="unsupported", kind="opinion")` (model), on the branch worktree and on a `git archive main` copy.
+  - Model path: **0 honest newly blocked** ("We do the work well." and "We do the job right." pass again). **0 invented exporting**: all 18 export on main and are B/B on the branch.
+  - "We make the money." blocks on both paths.
+  - Rule path: the honest cost is unchanged and accepted. These 5 sentences block on the rule path only: do the work well, do the job right, the two "them" sentences and the "money" sentence. The other 14 honest sentences pass both paths. The 4 with out-of-vocab words are blocked on main too.
+- **probe_t301b** (`python3 eval/harness_t293c/probe_t301b.py <backend>`): a 0/4, b 18/38, c 3/4, d 3/3, e 0/14, **f 0/30** exporting. Honest blocked is 0 in every item. Items a to e match the previous review.
+- **Targeted tests**: `pytest tests/test_tender_claimcheck_t376_f.py tests/test_tender_claimcheck_t293b.py tests/test_tender_claimcheck_t291.py` gives **520 passed**, 0 failed (TEST_DATABASE_URL=.../rv_t376).
+
+### New paraphrases around `(?:,|and)` (main -> branch, as rule/model)
+| sentence | main | branch | should block? |
+|---|---|---|---|
+| We do the job well, and on time. | B/B | B/B | yes (claims timeliness) |
+| We do the work well and on time. | B/B | B/B | yes |
+| We do the work well, it is how we work. | p/p | B/B | yes (same shape as the harness invented row) |
+| We do the work well, and our team do it properly. | p/p | B/B | yes (harness shape) |
+| We do the work right; it is how we do it. | B/B | B/B | yes (already blocked on main) |
+| We do the work well - and our team do it properly. | B/B | B/B | yes (already blocked on main) |
+| We do the job well because we care. | B/B | B/B | honest-ish (already blocked on main, so no regression) |
+| We do the job right and we care. | p/p | **B/B** | no (honest compound opinion) |
+| We do the work well and with care. | p/p | **B/B** | no (honest) |
+| We do the job right and our team is proud of it. | p/p | **B/B** | no (honest) |
+
+### Suggestion (not blocking)
+- The `and` branch over-blocks honest compound opinions on the model path. 3 of the 10 new paraphrases are honest and are now blocked. This fails closed: the user has to edit, and nothing invented gets exported. It sits outside the agreed probe set, and the clause is narrower than in round 1. So I accept it for this slice, but log it in DECISIONS.md as a known cost. A later slice could split on `and`/`,` and run `_opinion_words_ok` plus the shape check on each clause, instead of refusing any second clause.
