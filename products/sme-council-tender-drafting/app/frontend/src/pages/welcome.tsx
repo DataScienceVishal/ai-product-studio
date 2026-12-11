@@ -4,7 +4,6 @@ import { Link } from "../ui";
 
 /** Private landing page (T-387). Public, not linked from any nav or page, noindex (index.html meta + x-robots-tag header).
  *  No price, no trial, no sign-up: selling is locked. Figures come from gtm/LIMITS.md and gtm/SALES-SHEET.md. */
-export const WELCOME_PATH = "/welcome";
 
 const STEPS: [string, string][] = [
   ["Upload the tender pack", "Word or PDF. It lists every question, word limit, marks and pass/fail item, and you confirm or correct the list."],
@@ -17,7 +16,7 @@ const FAQ: [string, ReactNode][] = [
   ["Where does my data go?", "Tender and evidence text is kept in your company's own account, never shown to other companies. To draft and check, the text is sent to an AI service (Microsoft Azure OpenAI). Microsoft may keep prompts and answers for abuse monitoring, so use public tenders and made-up firm documents in this demo. The privacy notice has the detail."],
   ["Which AI provider is used?", "Microsoft Azure OpenAI. In this private demo the sample pack uses recorded, scripted results instead of a live model, and says so on screen."],
   ["What does NEEDS FIRM INPUT mean?", "It is a marker the drafter is told to write when your evidence does not answer a question or part of one. It does not always do so, which is why every sentence is also checked. Replace each marker with your own facts before you submit."],
-  ["Why can my export be blocked?", "Export is blocked until every flagged sentence is edited, deleted, or attested by the account owner with a source note. The check fails closed: it sometimes blocks honest sentences, so expect to fix or attest about one sentence per answer. Attesting means you say you know it is true."],
+  ["Why can my export be blocked?", "Export is blocked until every flagged sentence is edited, deleted, or (only if the check found no evidence for it) attested by the account owner with a source note. Sentences the check found contradicted by your evidence, or could not read, can never be attested: edit or delete them. The check fails closed: it sometimes blocks honest sentences, so expect to fix or attest about one sentence per answer. Attesting means you say you know it is true."],
   ["Does it read scanned PDFs?", "No. Scanned or image-only PDFs are not supported. Use a Word file or a PDF with selectable text."],
   ["Who is it for?", "Small service firms with no bid team, such as cleaning, security and grounds, who answer council tenders. It is a private demo, not a finished or proven service, and it has not been tested on real tenders."],
   ["Does it say my bid is compliant?", "No. It never says a bid is compliant, will score well or is legally sound, and it never submits. The firm is responsible for every statement."],
@@ -45,7 +44,7 @@ export function Welcome() {
           Private demo. Not a finished product, not an offer, and not tested on real tenders.
         </p>
         <h1 className="text-3xl font-bold text-slate-900">First drafts of council tender answers, from your own evidence</h1>
-        <p className="mt-3 text-slate-700">For small service firms with no bid team. Draft every answer inside the word limit, with a source for each claim, then edit instead of starting from a blank page.</p>
+        <p className="mt-3 text-slate-700">For small service firms with no bid team. Drafts aim to fit each word limit and give a source for each claim, then edit instead of starting from a blank page.</p>
         <p className="mt-4"><Link to="/login">Sign in (demo accounts only)</Link></p>
       </header>
 
@@ -84,7 +83,7 @@ export function Welcome() {
           <li><strong>The claim check misses things.</strong> In a small blind test on made-up drafts, it surfaced 18 of 20 hidden invented sentences and blocked none of 10 honest drafts. It missed a widened scope and an added "always". In an earlier, larger run it passed 8 of 11 added-scope sentences as supported. "Surfaced" is not "stopped": the owner can attest an unsupported sentence and export it.</li>
           <li>It also blocks honest sentences. In the larger run, 34 of 45 drafts had at least one flagged sentence.</li>
           <li>The drafter sometimes adds content your evidence does not support (10 of 100 sampled claims) and can skip parts of multi-part questions.</li>
-          <li>Search can miss the right evidence (recall about 0.74 against a 0.8 target).</li>
+          <li>Search can miss the right evidence (recall about 0.74 when 8 passages are searched, against a 0.8 target; lower at the 6 passages the app uses).</li>
           <li>All figures come from made-up tenders and a fictional firm. You must still read every answer against its source before you submit.</li>
         </ul>
       </section>

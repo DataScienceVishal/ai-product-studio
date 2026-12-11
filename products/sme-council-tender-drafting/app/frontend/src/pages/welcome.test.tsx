@@ -36,6 +36,15 @@ describe("private landing page /welcome (T-387)", () => {
     expect(document.body.textContent).toContain(SUPPORT_CONTACT);
   });
 
+  it("states the attest caveat and the recall caveat", () => {
+    render(<Welcome />);
+    const dd = screen.getByText("Why can my export be blocked?").nextElementSibling!.textContent ?? "";
+    expect(dd).toMatch(/only if the check found no evidence/);
+    expect(dd).toMatch(/contradicted.*or could not read, can never be attested/);
+    expect(document.body.textContent).toMatch(/lower at the 6 passages the app uses/);
+    expect(document.body.textContent).not.toMatch(/inside the word limit/);
+  });
+
   it("shows no price, trial or sign-up offer and names no competitor", () => {
     render(<Welcome />);
     const text = document.body.textContent ?? "";
