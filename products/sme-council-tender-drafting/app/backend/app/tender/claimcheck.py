@@ -1058,7 +1058,9 @@ _T301B_INS_CLAUSE = frozenset(w for w in _T301B_GROUPS["@ins"]) | {"liability", 
 # T-376 F2: the claim words that switch the F2 test on
 _T301B_INS_CLAIM = frozenset("insurance insurances insured indemnity".split())
 # T-376 F5: motor trade / road risks is a different policy from motor vehicle (fleet) insurance; a phrase on the raw text, never a bare "trade"
-_T301B_TRADE = re.compile(r"(?i)\bmotor[\s-]+trade(?:rs?)?\b|\btraders?'?\s+(?:combined|road\s+risks?)\b|\broad[\s-]+risks?\b")
+_T301B_TRADE = re.compile(
+    r"(?i)\bmotor[\s-]+trade(?:rs?)?\b(?!\s+(?:specialists?|brokers?|associations?|bod(?:y|ies)|federations?|garages?|customers?|market|experts?))"
+    r"|\btraders?'?\s+(?:combined|road\s+risks?)\b|\broad[\s-]+risks?\b(?!\s+(?:management|assessments?|training|reviews?|audits?|consult\w*|support|services?))")
 
 
 def _t301b_ins_clause(text: str) -> bool:
