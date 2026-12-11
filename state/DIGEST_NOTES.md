@@ -8,3 +8,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 21a9: T-391 done. Tender product now has a sourced competitor table (gtm/COMPETITORS.md, 8 rows; BidWriter and Thornton & Lowe prices unverified) and fuller DRAFT Terms, a support-address placeholder and the AI deployment type in the privacy notice (merged 1bf13f82, reviewer PASS).
 
 - run 21a9: T-389 full security gate on the tender product: CHANGES (0 High, 1 Medium, 4 Low; 7 of 8 sections PASS, pip/npm audit clean, 992 backend tests green, no cross-tenant read). Medium: draft saves have no rate limit/version cap (T-400). Nothing urgent, nothing deployed.
+- run 21a9: T-387 done. Tender product has a private landing page at /welcome (noindex, not linked, no price; real screenshots of the fictional Harrowmere demo), merged 75e2f840 after reviewer PASS and full backend suite green (15,529 pass).
