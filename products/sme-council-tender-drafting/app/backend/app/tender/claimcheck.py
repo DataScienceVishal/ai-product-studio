@@ -3881,18 +3881,20 @@ def _two_col_table(row: str, pool: list[str]) -> bool:
     return True
 
 
-_TARGET_WORD = re.compile(r"(?i)\b(?:targets?|targeted|forecasts?|budgets?|plan(?:s|ned)?|projected|projections?|estimates?|estimated|goals?|aims?|expected|benchmarks?)\b")
+_TARGET_WORD = re.compile(r"(?i)\b(?:targets?|targeted|forecast\w*|budget\w*|plan(?:s|ned)?|projected|projections?|estimate[sd]?|estimated|goals?|aims?|aimed|expected|benchmarks?|required|sla|commitments?|ambitions?|anticipated|predicted|proposed)\b")
 _TARGET_SENT = re.compile(r"(?i)\b(?:targets?|targeted|forecasts?|plan(?:s|ned)?)\b")
+_TABLE_REF = re.compile(r"(?i)\b(?:below|above|table|figures?|following|these|shown)\b")
 
 
 def _row_actual_only(row: str, key: str, pool: list[str]) -> bool:
-    """T-376 fix 3, fail closed. For every passage holding the quoted two-cell row: (i) the value-column header of its table is not a
-    target/forecast/budget/plan word; (ii) the unit holding the row has no words beyond the two cells (not a prose row); (iii) no
-    non-table sentence of the passage that names the same FY says target/forecast/plan."""
+    """T-376 fix 3, fail closed. For every passage holding the quoted two-cell row: (i) no header row of the table block above the row has a
+    target/forecast/budget/plan word in its value column; (ii) a pipe-bearing unit holding the row has no words beyond the two cells (prose
+    row); (iii) no non-table sentence naming the same FY says target/forecast/plan AND refers to the table or figures, or holds the row's value."""
     r = _text(match_tokens(row))
     hold = [p for p in pool if r and r in _text(match_tokens(p))]
     if not hold:
         return False
+    val = row.strip().strip("|").split("|")[-1].strip()
     for p in hold:
         rows = [x for x in _ROW_SPLIT.split(p) if x.strip()]
         i = next((n for n, x in enumerate(rows) if "|" in x and r in _text(match_tokens(x))), None)
@@ -3901,15 +3903,19 @@ def _row_actual_only(row: str, key: str, pool: list[str]) -> bool:
         j = i
         while j > 0 and "|" in rows[j - 1]:
             j -= 1
-        hdr = next((x for x in rows[j:i + 1] if not _is_sep(x)), "")
-        hc = [c.strip() for c in hdr.strip().strip("|").split("|")]
-        if len(hc) != 2 or _TARGET_WORD.search(hc[1]):
-            return False
+        for x in rows[j:i + 1]:
+            if _is_sep(x):
+                continue
+            hc = [c.strip() for c in x.strip().strip("|").split("|")]
+            if len(hc) != 2:
+                return False
+            if not re.search(r"\d", hc[1]) and _TARGET_WORD.search(hc[1]):
+                return False
         for u in _units(p):
             t = _text(match_tokens(u))
-            if r in t and t != r:
+            if "|" in u and r in t and t != r:
                 return False
-            if "|" not in u and key in _fys(u) and _TARGET_SENT.search(u):
+            if "|" not in u and key in _fys(u) and _TARGET_SENT.search(u) and (_TABLE_REF.search(u) or (val and val in u)):
                 return False
     return True
 

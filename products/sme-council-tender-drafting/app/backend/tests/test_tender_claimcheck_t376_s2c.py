@@ -34,6 +34,10 @@ HONEST = [
     ("In 2025/26 we completed 88% [E-2].", "In 2025/26 we completed 88%", "we completed 88%", "In 2025/26 we completed 88% of repairs on time."),
     ("In 2025/26 completion was 90.9% [E-2].", "2025/26 | 90.9%", "completion was 90.9%",
      "Actuals\n| Year | Actual |\n| 2025/26 | 90.9% |\nTargets\n| Year | Target |\n| 2025/26 | 95% |"),
+    ("In 2025/26 completion was 90.9% [E-2].", "2025/26 | 90.9%", "completion was 90.9%", "In 2025/26 we exceeded our target of 85%.\n" + "| Year | Actual |\n| 2025/26 | 90.9% |\n| 2024/25 | 88% |"),
+    ("In 2025/26 completion was 90.9% [E-2].", "2025/26 | 90.9%", "completion was 90.9%", "In 2025/26, 90.9% of repairs were completed on time.\n" + "| Year | Actual |\n| 2025/26 | 90.9% |\n| 2024/25 | 88% |"),
+    ("In 2025/26 completion was 90.9% [E-2].", "2025/26 | 90.9%", "completion was 90.9%", "Performance in 2025/26 was measured against a target of 85%.\n" + "| Year | Actual |\n| 2025/26 | 90.9% |\n| 2024/25 | 88% |"),
+    ("In 2025/26 completion was 90.9% [E-2].", "2025/26 | 90.9%", "completion was 90.9%", "We met the 2025-26 target.\n" + "| Year | Actual |\n| 2025/26 | 90.9% |\n| 2024/25 | 88% |"),
 ]
 
 
@@ -48,4 +52,7 @@ def test_unit_helpers():
     assert not f("2025/26 | 95%", "2025/26", ["| Year | Planned | | 2025/26 | 95% |"])
     assert not f("2025/26 | 95%", "2025/26", ["| Year | Target vs actual | | 2025/26 | 95% |"])
     assert not f("2025/26 | 88%", "2025/26", ["Completion for 2025/26 | 88% was the 2024/25 outturn"])
-    assert not f("2025/26 | 90.9%", "2025/26", ["| Year | Actual | | 2025/26 | 90.9% |\nThe 2025/26 plan was 95%."])
+    assert f("2025/26 | 90.9%", "2025/26", ["| Year | Actual | | 2025/26 | 90.9% |\nThe 2025/26 plan was 95%."])
+    assert not f("2025/26 | 95%", "2025/26", ["| Year | Actual |\n| 2025/26 | 95% |\nThe 2025/26 plan was 95%."])
+    assert not f("2025/26 | 95%", "2025/26", ["| Year | Actual |\n| 2024/25 | 88% |\n| Year | Target |\n| 2025/26 | 95% |"])
+    assert not f("2025/26 | 95%", "2025/26", ["| Year | Required (SLA) |\n| 2025/26 | 95% |"])

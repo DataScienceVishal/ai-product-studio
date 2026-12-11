@@ -23,3 +23,11 @@ Accepted cost: any passage sentence naming the same FY with target/forecast/plan
 `app/backend/tests/test_tender_claimcheck_t376_s2c.py` (invented rows block, honest rows pass, helper unit checks).
 Command: `cd app/backend && /home/user/venv-t379/bin/python -m pytest -q -n 3 tests/test_tender_claimcheck*.py tests/test_tender_trendclaims*.py`
 Result: 10356 passed, 59 skipped, 30 xfailed, 0 failed (-n 3).
+
+## Round 2 (reviewer CHANGES on 3ac88744)
+- Rule (ii) now only for pipe-bearing units (prose restating the row passes: h2).
+- Rule (iii) blocks only when the target/forecast/plan sentence also says below|above|table|figures?|following|these|shown or holds the row's value. "We met the 2025-26 target", "exceeded our target of 85%", "measured against a target of 85%" now pass (h1, h6, h12).
+- S1: every non-separator header row of the contiguous pipe block above the quoted row is checked (stacked tables, i5 closed). S2: `_TARGET_WORD` uses stems and adds required|sla|commitment|ambition|anticipated|predicted|proposed (i4 closed). A value-column cell with a digit is not read as a header.
+- Probe_t301b: a 0/4, b 18/38 (honest 0/6), c 0/4, d 0/3, e 0/14 (honest 0/3), f 0/30.
+- Reviewer rv.py 24 probes x own/whole, branch vs main: 0 honest newly blocked; invented newly blocked i4, i5, i10, i11 (own). Still exporting (gaps): i6 (no FY in sentence), i7, i8 (budget/projected sentences, S3), whole placement (fix 4).
+- Tests: 4 honest rows added (h1, h2, h6, h12) plus helper asserts. `-n 3 -o addopts="" -q` claimcheck+trendclaims: 10360 passed, 59 skipped, 30 xfailed in 179.98s.
