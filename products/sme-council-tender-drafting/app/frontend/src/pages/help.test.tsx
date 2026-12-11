@@ -34,6 +34,7 @@ describe("Help (tender FAQ, T-383)", () => {
     const { container } = render(<Help />);
     expect(screen.getAllByRole("heading", { level: 3 }).length).toBe(3);
     expect(container.querySelectorAll("dl").length).toBe(3);
-    for (const sec of container.querySelectorAll("section")) expect(document.getElementById(sec.getAttribute("aria-labelledby")!)?.tagName).toBe("H3");
+    expect(container.querySelectorAll("section[aria-labelledby]").length).toBe(3);
+    for (const sec of container.querySelectorAll("section[aria-labelledby]")) expect(document.getElementById(sec.getAttribute("aria-labelledby")!)?.tagName).toBe("H3");
   });
 });

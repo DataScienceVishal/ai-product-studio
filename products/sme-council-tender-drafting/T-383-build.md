@@ -9,7 +9,7 @@ Branch `p/sme-council-tender-drafting/T-383`. Frontend only; backend untouched, 
 
 ## Verify
 In `products/sme-council-tender-drafting/app/frontend`: `npm ci`, `npm test`, `npm run build`, `python3 ../scripts/check_built_html.py dist/index.html`.
-Result (after review fixes): see commit; C1, suggestions 1, 2, 4, 6 applied.
+Result after review fixes: 8 files, 299 tests passed; build OK; built-HTML check OK. Review fixes: C1 export wording, owner-only sample data, anyone can fix, 60-page cap, aria-labelledby.
 
 ## Notes for reviewer
 - FAQ claims "at least 12 characters" for the attest note (client mirror allows 12 to 500). Contradicted and not-checked sentences can never be attested (LIMITS.md).
