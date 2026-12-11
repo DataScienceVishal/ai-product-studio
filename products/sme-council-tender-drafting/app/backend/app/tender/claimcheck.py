@@ -1052,6 +1052,37 @@ _T301B_LIAB_WORDS = "public employer employers professional product".split()
 # T-376: insurance types, used as types only when the claim names an insurance (@ins); fleet and vehicle read as motor
 _T301B_INS_TYPES = "motor fleet vehicle cyber".split()
 _T301B_MOTOR_SYN = ("fleet", "vehicle")
+# T-376 F2: a clause is "about insurance" when it holds an insurance-group word or a liability/indemnity word
+_T301B_INS_CLAUSE = frozenset(w for w in _T301B_GROUPS["@ins"]) | {"liability", "indemnity"}
+# T-376 F5: motor trade / road risks is a different policy from motor vehicle (fleet) insurance
+_T301B_TRADE = ("trade", "traders")
+
+
+def _t301b_ins_clause(text: str) -> bool:
+    return any(w in _T301B_INS_CLAUSE for w in re.findall(r"[^\W\d_]{3,}", text.casefold()))
+
+
+def _t301b_trade(words: set[str]) -> bool:
+    return bool({_stem(w) for w in _T301B_TRADE} & words) or {_stem("road"), _stem("risks")} <= words
+
+
+def _t301b_type_clash(want: set[str], seg: set[str], liab_words: set[str]) -> bool:
+    """T-376 F4/F5: liability types and insurance types are compared as separate sets. `want` and `seg` are the claim's and the date
+    sentences' words. A liability type of the claim must be among the sentences' liability types (fleet or motor cannot stand in for it);
+    a claim with no liability type needs one of its insurance types among the sentences' types; motor trade differs from motor vehicle."""
+    ins_types = {_stem(w) for w in _T301B_INS_TYPES}
+    liab_set = {_stem(w) for w in liab_words}
+    w_l, w_t = want & liab_set, _t301b_type_canon(want & ins_types)
+    s_l, s_t = seg & liab_set, _t301b_type_canon(seg & ins_types)
+    if w_l and (s_l or s_t) and not w_l & s_l:
+        return True
+    if not w_l and w_t and (s_l or s_t) and not w_t & s_t:
+        return True
+    mot = _stem("motor")
+    vehish = {_stem(w) for w in _T301B_MOTOR_SYN}
+    if _t301b_trade(want) and mot in s_t and not _t301b_trade(seg):
+        return True
+    return bool(_t301b_trade(seg) and not _t301b_trade(want) and want & vehish)
 
 
 def _t301b_type_canon(words: set[str]) -> set[str]:
@@ -1084,7 +1115,8 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
     if not want:
         return False
     want_groups = set() if _t301b_named(sub) else _t301b_groups(sub)
-    liab = {_stem(w) for w in _T301B_LIAB_WORDS + (_T301B_INS_TYPES if "@ins" in _t301b_groups(sub) else [])}
+    claim_ins = "@ins" in _t301b_groups(sub)
+    liab = {_stem(w) for w in _T301B_LIAB_WORDS + (_T301B_INS_TYPES if claim_ins else [])}
     nums_w = set(re.findall(r"\d{3,}", sub))   # (hoisted out of the loop, T-301b S2)
     key = lambda m: (m.group(1).lstrip("0"), m.group(2)[:3].casefold())  # noqa: E731
     dm = _DATE.search(_numeric_dates(_fy_end_canon(strip_marks(date_text))))
@@ -1094,7 +1126,9 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
     hay = _numeric_dates(_fy_end_canon(strip_marks(hay)))
     found = False
     segs = [sg for sg in re.split(r"[.;\n]|\|\s*\|", hay) if any(key(m) == k for m in _DATE.finditer(sg))]
-    seg_liab = _t301b_type_canon(_t301b_words(" ".join(segs)) & liab)   # a liability type of those sentences that the claim's own type is not among
+    seg_words = _t301b_words(" ".join(segs))
+    liab_clash = claim_ins and _t301b_type_clash(want, seg_words, set(_T301B_LIAB_WORDS)) if segs else False   # T-376 F4/F5 (once, S2)
+    seg_liab = _t301b_type_canon(seg_words & liab)   # a liability type of those sentences that the claim's own type is not among
     for seg in segs:
         found = True
         parts = re.split(r"(?i)(,|\b(?:and|but|while|whereas|which)\b)", seg)
@@ -1107,8 +1141,8 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
             j, txt = i, own_txt
             while True:   # a clause of validity words only ("valid to 3 September 2027") takes the clauses before it, up to the previous date
                 have, nums_h = _t301b_words(txt), set(re.findall(r"\d{3,}", txt))
-                liab_clash = bool(want & liab and seg_liab and not _t301b_type_canon(want & liab) & seg_liab)   # public is not employers' liability
-                if not (nums_w and nums_h and not nums_w & nums_h) and not liab_clash and (have & want or want_groups & _t301b_groups(txt)):   # "ISO 9001" is not "ISO 14001"
+                ins_off = claim_ins and not _t301b_ins_clause(txt)   # T-376 F2: an insurance claim is backed only by a clause about insurance
+                if not (nums_w and nums_h and not nums_w & nums_h) and not liab_clash and not ins_off and (have & want or want_groups & _t301b_groups(txt)):   # "ISO 9001" is not "ISO 14001"
                     return False
                 if j == 0 or _DATE.search(clauses[j - 1]) or (own and (_t301b_named(own_txt) or delims[j - 1] != ",")):
                     break
