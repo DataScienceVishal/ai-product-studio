@@ -30,9 +30,9 @@ You run a cleaning, security or grounds firm with no bid team. A council tender 
 - Misses 2 of 20 hidden invented sentences: a widened scope ("food waste rounds" where the evidence covers only recyclables) and an added "always" (`eval/t341/sealed_set.json`, D08 and D12).
 - In the earlier full-draft run (L4), the check passed 8 of 11 added-purpose or added-scope sentences as supported. T-341 was a different, smaller set and does not erase that (`EVAL.md` amendment 2026-12-04 item 3).
 - The drafter adds unsupported content in 10 of 100 sampled cited claims (bar 0), put the gap marker on 18 of 30 trap questions (bar 90%), and can skip parts of multi-part questions (`EVAL.md` Results L4).
-- Safety net on planted wrong facts: 40 of 40 caught.
+- Safety net on planted wrong facts: 40 of 40 flagged to a person (flagged, not stopped: the owner can attest an unsupported claim).
 - Honest sentences get blocked too. At L4, 34 of 45 drafts had at least one flagged sentence and the false-flag rate was 15 of 130 genuine claims (0.115). Expect to fix or attest about one sentence per answer, sometimes several. Earlier honest sets blocked 7 to 11 of about 15 drafts (`EVAL.md` amendment 2026-12-03). Several known edge cases are open (`gtm/LIMITS.md`).
-- Search can miss the right evidence: recall 0.738 at 8 passages against a 0.8 target (`eval/results/retrieval_heldout.json`).
+- Search can miss the right evidence: recall 0.738 when 8 passages are searched, against a 0.8 target (`eval/results/retrieval_heldout.json`). The app shows 6 passages to the drafter, so real recall is lower.
 - All figures come from synthetic tender packs and a fictional firm (Harrowmere Facilities Ltd), not real tenders.
 - You must still read every answer before submitting. This is not zero risk.
 
