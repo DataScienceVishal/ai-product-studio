@@ -59,11 +59,11 @@ Tests: `tests/test_tender_demo_seed.py`.
 | Migrations match the models | `alembic upgrade head && alembic check` | every push |
 | Frontend unit tests (vitest, 203 passed in 7 files) | `cd frontend && npx vitest run` | every push (CI `frontend`) |
 | Frontend type check and build | `cd frontend && npm run build` | every push (CI `frontend`) |
-| Deploy workflow checks (102 passed) | `bash infra/test-deploy-workflow.sh` | every push, no Azure needed |
+| Deploy workflow checks (102 passed) | `bash infra/test-deploy-workflow.sh` | locally only; not in CI (checks the starter deploy workflow) |
 | Deploy role checks (67 passed) | `bash infra/test-deploy-role.sh` | every push, no Azure needed |
 | DB setup checks (33 passed, needs Postgres) | `bash infra/test-db-setup.sh` | every push |
 | Bicep identity check | `bash infra/test-bicep-identities.sh <shared.json> <main.json>` (compiled templates) | CI, needs `az bicep` |
-| Browser end-to-end core flow | `./scripts/e2e.sh` | pushes to main and manual runs (CI `e2e`) |
+| Browser end-to-end core flow | `./scripts/e2e.sh` | pushes to main, manual runs and the T-382 branch (CI `e2e`, sme-council-tender-drafting-ci.yml) |
 
 Counts measured on 2026-11-25.
 

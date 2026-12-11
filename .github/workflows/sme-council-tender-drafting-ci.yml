@@ -1,0 +1,199 @@
+# CI for the tender product (products/sme-council-tender-drafting/app), modelled on _starter-ci.yml.
+# Runs on every push that touches the product or this file (a pull request shows the push's results, so there's
+# no separate pull_request trigger). The browser end-to-end test runs on pushes to main, on manual runs and on
+# the T-382 branch (to get one green run before merge; remove that branch pattern after merge).
+# Left out on purpose: infra/test-deploy-workflow.sh. It text-checks the STARTER's _starter-deploy.yml and
+# _starter-ci.yml (its default path is also wrong from products/<slug>/app) and there is no tender deploy workflow
+# yet, so it would fail or test the wrong product. Add it back with the tender deploy workflow.
+name: sme-council-tender-drafting-ci
+
+on:
+  push:
+    paths: ["products/sme-council-tender-drafting/**", ".github/workflows/sme-council-tender-drafting-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tender-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    # The suite is ~13,500 tests: 10 min wall on a 4-core box with Postgres (T-382), so allow for a slower runner.
+    timeout-minutes: 35
+    services:
+      postgres:
+        # Digest refreshed by hand (Dependabot does not update workflow service images).
+        image: postgres:16@sha256:07abc3f43c9395b0bdbbab36bc25ddb0e8d83cd4fcafb5fb7d6abe14ff156dd8
+        env:
+          POSTGRES_USER: studio
+          POSTGRES_PASSWORD: studio
+          POSTGRES_DB: tender_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U studio" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: products/sme-council-tender-drafting/app/backend
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://studio:studio@localhost:5432/tender_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: products/sme-council-tender-drafting/app/backend/requirements-dev.txt
+      - name: Install pinned, hash-checked dependencies
+        run: pip install --require-hashes -r requirements-dev.txt
+      - name: Migrations apply cleanly and match the models
+        env:
+          DATABASE_URL: postgresql+psycopg://studio:studio@localhost:5432/tender_test
+        run: alembic upgrade head && alembic check && alembic downgrade base
+      - name: db-setup.sql against Postgres 16 with a stub Entra provider (ADR 0003 slice 3)
+        env:
+          REQUIRE_PG: "1"
+          PGHOST: localhost
+          PGUSER: studio
+          PGPASSWORD: studio
+        run: bash ../infra/test-db-setup.sh
+      - run: python -m pytest -q
+      - name: Known vulnerabilities in the runtime dependencies
+        run: pipx run pip-audit==2.10.1 --require-hashes -r requirements.txt
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the production image (frontend build and backend, one image)
+        run: docker build -t tender:ci -f products/sme-council-tender-drafting/app/Dockerfile products/sme-council-tender-drafting/app
+      - name: The image serves the app and the API
+        run: |
+          docker run -d --name tender-ci -p 8000:8000 -e ENV=dev -e COOKIE_SECURE=false \
+            -e DATABASE_URL=postgresql+psycopg://x:x@127.0.0.1:1/x tender:ci
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/livez >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/livez
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8000/verify-email | grep -i "content-security-policy: default-src 'self'"
+          curl -fsS http://127.0.0.1:8000/ | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/nope)" = 404
+          docker rm -f tender-ci
+      - name: Container logs (on failure)
+        if: failure()
+        run: docker logs tender-ci || true
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: products/sme-council-tender-drafting/app/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: products/sme-council-tender-drafting/app/frontend/package-lock.json
+      - run: npm ci
+      - name: Unit tests (vitest, jsdom, fetch mocked)
+        run: npm test
+      - run: npm run build
+      - name: The built index.html has nothing the CSP would block (T-97)
+        run: python3 ../scripts/check_built_html.py dist/index.html
+      - name: Known vulnerabilities in shipped dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/p/sme-council-tender-drafting/T-382')))
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        # Digest refreshed by hand (Dependabot does not update workflow service images).
+        image: postgres:16@sha256:07abc3f43c9395b0bdbbab36bc25ddb0e8d83cd4fcafb5fb7d6abe14ff156dd8
+        env:
+          POSTGRES_USER: studio
+          POSTGRES_PASSWORD: studio
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U studio" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: products/sme-council-tender-drafting/app/backend/requirements-dev.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            products/sme-council-tender-drafting/app/frontend/package-lock.json
+            products/sme-council-tender-drafting/app/tests/e2e/package-lock.json
+      - run: pip install --require-hashes -r products/sme-council-tender-drafting/app/backend/requirements-dev.txt
+      - run: npm ci && npx vite build
+        working-directory: products/sme-council-tender-drafting/app/frontend
+      - name: Install the pinned Playwright
+        run: npm ci
+        working-directory: products/sme-council-tender-drafting/app/tests/e2e
+      - name: Cache Playwright's browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('products/sme-council-tender-drafting/app/tests/e2e/package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+        working-directory: products/sme-council-tender-drafting/app/tests/e2e
+      - name: Run the core-flow test
+        env:
+          PYTHON: python
+          E2E_DATABASE_URL: postgresql+psycopg://studio:studio@localhost:5432/tender_e2e
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e"
+          E2E_LOG_DIR="$RUNNER_TEMP/e2e" products/sme-council-tender-drafting/app/scripts/e2e.sh
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs
+          path: ${{ runner.temp }}/e2e
+          retention-days: 7
+
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BICEP_VERSION: v0.32.4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned Bicep CLI (compile only, no Azure login)
+        run: az bicep install --version "$BICEP_VERSION"
+      - name: Compile the templates and parameter files
+        working-directory: products/sme-council-tender-drafting/app/infra
+        run: |
+          out="$RUNNER_TEMP/bicep"
+          mkdir -p "$out"
+          az bicep version
+          az bicep build --file shared.bicep --outdir "$out"
+          az bicep build --file main.bicep --outdir "$out"
+          az bicep build --file deploy-role.bicep --outdir "$out"
+          az bicep build-params --file shared.bicepparam --outfile "$out/shared.parameters.json"
+          az bicep build-params --file main.bicepparam --outfile "$out/main.parameters.json"
+      - name: Identity and Entra assertions on the compiled templates (ADR 0003 slices 1 and 2)
+        run: bash products/sme-council-tender-drafting/app/infra/test-bicep-identities.sh "$RUNNER_TEMP/bicep/shared.json" "$RUNNER_TEMP/bicep/main.json"
+      - name: Cost guard on the compiled templates
+        run: bash products/sme-council-tender-drafting/app/infra/cost-guard.sh "$RUNNER_TEMP/bicep/shared.json" "$RUNNER_TEMP/bicep/main.json"
+      - name: Script syntax
+        working-directory: products/sme-council-tender-drafting/app/infra
+        run: |
+          for f in *.sh; do bash -n "$f"; done
+      - name: Least-privilege deploy role checks (T-65, static)
+        run: bash products/sme-council-tender-drafting/app/infra/test-deploy-role.sh
