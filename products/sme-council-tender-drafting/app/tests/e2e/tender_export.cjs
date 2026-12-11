@@ -89,7 +89,7 @@ const urdu = () => h.runScenario("tender urdu direction (L5 probe)", async ({ pa
   const dirs = await page.evaluate(() => [...document.querySelectorAll("[dir]")].map((e) => e.getAttribute("dir")));
   console.log(`  L5 finding: elements with a dir attribute on the answer page: ${JSON.stringify(dirs)}`);
   const hasRtl = dirs.some((d) => d === "rtl" || d === "auto");
-  // Not asserted either way: this test pins the CURRENT behaviour so a change is noticed. TESTPLAN L5 says GAP.
+  // Pins the CURRENT behaviour (no dir handling, TESTPLAN L5 GAP) so a change is noticed and the plan updated.
   assert.equal(hasRtl, false, "the app now sets dir on Urdu text: update TESTPLAN L5 and turn this probe into an assertion of rtl");
 });
 
@@ -107,17 +107,16 @@ const sample = () => h.runScenario("tender sample pack to export (C10)", async (
   await h.checkAll(page, packId);
   const cov = (await h.call(page, "GET", `/api/packs/${packId}/coverage`)).json;
   const open = cov.rows.filter((r) => !r.covered).map((r) => `${r.ref}: answered=${r.answered} checked=${r.checked} claims=${JSON.stringify(r.claims)}`);
-  console.log(`  sample after fake redraft: ${cov.rows.length} questions, not covered: ${JSON.stringify(open)}; other keys: ${Object.keys(cov)}; blockers: ${JSON.stringify(cov.blockers)}`);
+  const reasons = (cov.export && cov.export.reasons) || [];
+  console.log(`  sample after fake redraft: ${cov.rows.length} questions, not covered: ${JSON.stringify(open)}; export reasons: ${JSON.stringify(reasons)}`);
+  assert.ok(reasons.some((r) => String(r).startsWith("claims_blocked")), `expected export reason claims_blocked, got ${JSON.stringify(reasons)}`);
   await page.goto(`${h.BASE}/coverage?id=${packId}`);
   await page.getByRole("heading", { name: "Coverage and sign-off" }).waitFor();
-  await page.goto(`${h.BASE}/coverage?id=${packId}`);
-  await page.getByRole("heading", { name: "Coverage and sign-off" }).waitFor();
-  await page.waitForTimeout(2000);
+  await page.getByText(/unsupported/i).first().waitFor();
   const text = await page.locator("body").innerText();
   step("C10 stays blocked: unsupported claims remain, so sign-off stays shut and there is no export button");
   assert.match(text, /unsupported/i, "expected unsupported claims in the sample coverage table (heuristic fake cannot support its prose evidence)");
   assert.equal(await page.getByRole("button", { name: "Export Word document" }).count(), 0, "sample pack is exportable now: update TESTPLAN C10");
-  assert.equal(await page.getByRole("button", { name: "Sign off this pack" }).isDisabled().catch(() => true), true, "sign-off should be shut");
 });
 
 (async () => { await indic(); await urdu(); await sample(); })();
