@@ -21,7 +21,7 @@ from ..ai import AIUnavailable, reservation_estimate
 from ..billing import ai_access
 from ..deps import subscription_of, tenant_ai_unverified
 from ..errors import AppError
-from ..tender_models import AITask, Claim, ClaimAttestation, Draft, ExportRecord, Requirement, TenderPack
+from ..tender_models import AITask, ClaimAttestation, Draft, ExportRecord, Requirement, TenderPack
 from . import runner
 from .evidence import Hit, search_evidence
 from .llm import AppBudget, TaskSpec, build_user, full_system, run_task
