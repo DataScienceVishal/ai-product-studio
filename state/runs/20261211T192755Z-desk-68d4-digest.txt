@@ -1,0 +1,19 @@
+🧪 <b>Studio update</b> · Fri 11 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Uploaded files now opened in a locked-down sandbox; security re-check passed
+• Full security review: nothing high-risk; the one medium issue fixed
+• The 3 demo bugs are fixed, plus 7 smaller ones
+• Private landing page and sourced competitor table ready
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · B After last security fix · C Not yet
+<i>About $5 a month, already approved; you set one GitHub switch. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>🧭 Next</b>
+• Now: last medium security fix on uploads
+• Then: timed first-use test of the demo
