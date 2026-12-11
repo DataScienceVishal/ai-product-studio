@@ -111,7 +111,7 @@ _BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
 _NUM = re.compile(r"(£)?(\d[\d,]*(?:\.\d+)?)(%)?")
 _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3,5}|\bCHAS\b|\bSafe\s?Contractor\b|\bBICSc\b|"
                    r"\bConstructionline\b|\bCyber\s+Essentials(?:\s+Plus)?\b|\bSSIP\b|\bOHSAS\s?\d+|\bPAS\s?\d+")
-_CAPS_RUN = re.compile(r"\b[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)+")
+_CAPS_RUN = re.compile(r"\b(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+(?:\s+(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+)+")   # T-382: O'Brien joins a run
 
 
 def strip_marks(s: str) -> str:
