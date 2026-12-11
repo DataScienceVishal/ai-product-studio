@@ -76,6 +76,8 @@ describe("App when signed in", () => {
     await screen.findByText("Acme");
     await act(async () => { window.dispatchEvent(new Event(SESSION_ENDED)); });
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    expect(window.location.search).toBe("?reason=session-ended"); // B-11: the sign-in page can say why
+    expect(await screen.findByText("Your session ended, please sign in again.")).toBeTruthy();
   });
 
   it("sign out calls logout then returns to /login", async () => {

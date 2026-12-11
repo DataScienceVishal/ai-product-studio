@@ -215,7 +215,7 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
     db.rollback()  # end the read transaction: no pooled connection is held while the parser runs (up to 45 s)
     try:
         parsed = ingest.parse_upload(data, allow_text=kind == "evidence", max_pages=s.upload_max_pages,
-                                     tenant_id=tenant_id, max_page_chars=s.upload_max_page_chars,
+                                     tenant_id=tenant_id, filename=file.filename, max_page_chars=s.upload_max_page_chars,
                                      max_file_chars=s.upload_max_file_chars)
     except ingest.Refused as refusal:
         log.info("upload refused", extra={"code": refusal.code, "kind": kind})

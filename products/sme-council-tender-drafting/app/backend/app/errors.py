@@ -37,6 +37,10 @@ def body(code: str, message: str) -> dict:
     return {"error": code, "message": message, "request_id": request_id_var.get()}
 
 
+# Plain names for the fields users type, for "too long" messages (B-6, B-9).
+FIELD_LABELS = {"company_name": "Company name", "title": "Pack title", "buyer": "Buyer"}
+
+
 def install(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError):
@@ -62,7 +66,12 @@ def install(app: FastAPI) -> None:
                 # A JSON syntax error: the parser's byte offset is not a field name.
                 fields.append({"field": "", "problem": "The request body is not valid JSON."})
                 continue
-            fields.append({"field": ".".join(str(p) for p in loc[1:]), "problem": e.get("msg", "")})
+            name = ".".join(str(p) for p in loc[1:])
+            problem = e.get("msg", "")
+            if e.get("type") == "string_too_long" and (limit := (e.get("ctx") or {}).get("max_length")):
+                problem = f"{FIELD_LABELS.get(name, name.replace('_', ' ').capitalize() or 'This field')} is too long (at most {limit} characters)."
+            if not any(f["field"] == name and f["problem"] == problem for f in fields):  # B-9: say each problem once
+                fields.append({"field": name, "problem": problem})
         payload = body("invalid_input", "Some fields need fixing.") | {"fields": fields}
         return JSONResponse(payload, status_code=422)
 

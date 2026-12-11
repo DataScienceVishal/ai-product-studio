@@ -12,6 +12,32 @@ beforeEach(() => {
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const lastBody = () => JSON.parse(fetchMock.mock.calls.at(-1)![1].body);
 
+describe("T-397 sign-in and sign-up messages", () => {
+  it("B-9: a too-long company name shows one friendly message, once, and the field has maxLength", async () => {
+    const problem = "Company name is too long (at most 120 characters).";
+    fetchMock.mockResolvedValue(reply(422, { error: "invalid_input", message: "Some fields need fixing.",
+      fields: [{ field: "company_name", problem }, { field: "company_name", problem }] }));
+    render(<SignUp onSignedIn={vi.fn()} />);
+    expect(screen.getByLabelText("Company name").getAttribute("maxlength")).toBe("120");
+    type("Company name", "Acme");
+    type("Work email", "a@example.com");
+    type("Password", "correct horse battery");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(problem);
+  });
+
+  it("B-11: after a session ends the sign-in page says so; a plain visit does not", () => {
+    window.history.replaceState({}, "", "/login?reason=session-ended");
+    const { unmount } = render(<SignIn onSignedIn={vi.fn()} />);
+    expect(screen.getByText("Your session ended, please sign in again.")).toBeTruthy();
+    unmount();
+    window.history.replaceState({}, "", "/login");
+    render(<SignIn onSignedIn={vi.fn()} />);
+    expect(screen.queryByText(/session ended/)).toBeNull();
+  });
+});
+
 describe("SignIn", () => {
   it("posts the credentials, hands over the session and goes home", async () => {
     fetchMock.mockResolvedValue(reply(200, ME));
