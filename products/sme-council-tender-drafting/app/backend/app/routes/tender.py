@@ -534,8 +534,9 @@ def redraft(req_id: uuid.UUID, request: Request, me: Current = Depends(ai_allowe
 
 
 @router.get("/requirements/{req_id}/evidence")
-def requirement_evidence(req_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
+def requirement_evidence(req_id: uuid.UUID, request: Request, me: Current = Depends(current), db: Session = Depends(get_db)):
     """What retrieval finds for the question, as drafting would see it."""
+    _rate(request, me, "search")  # same bucket as /evidence/search (T-389 L3)
     r, _ = _question(db, me, req_id)
     hits = search_evidence(db, me.tenant.id, r.text, limit=_draft.APP_PASSAGES, min_score=_draft.RETRIEVAL_FLOOR)
     return {"results": [{"id": str(h.id), "label": f"E-{h.display_no}", "display_no": h.display_no, "document": h.document_name,

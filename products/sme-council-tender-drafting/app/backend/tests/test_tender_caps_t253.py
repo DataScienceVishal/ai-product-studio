@@ -501,3 +501,17 @@ def test_exported_pack_versions_are_never_pruned(client, app, db, monkeypatch):
 def test_draft_text_size_limit_still_applies(client, app):
     pid, rid = confirmed_pack(client, app)
     assert client.put(f"/api/requirements/{rid}/draft", json={"text": "a" * 30001}).status_code == 422
+
+
+# ---------- T-401 (T-389 L3): the per-requirement evidence route shares the search bucket ----------
+def test_requirement_evidence_shares_the_search_bucket(client, other, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_heavy_reads_per_minute", 3)
+    _, rid = confirmed_pack(client, app)
+    url = f"/api/requirements/{rid}/evidence"
+    assert client.get(url).status_code == 200                       # 1
+    assert client.get("/api/evidence/search?q=cleaning").status_code == 200   # 2 (same bucket)
+    assert client.get(url).status_code == 200                       # 3
+    for u in (url, "/api/evidence/search?q=cleaning"):
+        r = client.get(u)
+        assert r.status_code == 429 and r.json()["error"] == "rate_limited" and "Retry-After" in r.headers
+    assert other.get("/api/evidence/search?q=cleaning").status_code == 200     # other tenant unaffected
