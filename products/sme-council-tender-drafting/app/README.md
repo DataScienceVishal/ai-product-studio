@@ -103,6 +103,10 @@ browser sees the app and `/api` on one origin (ADR 0002, decision 2):
 
 The old `backend/Dockerfile` is gone; nothing else used it.
 
+## Support contact (T-391)
+
+`SUPPORT_CONTACT` in `frontend/src/support.ts` is the one support-address constant, deliberately a placeholder (never a real-looking email); the operator sets it before launch. Legal and Help pages use it.
+
 ## Configuration
 
 Environment variables only; names are in `.env.example`. The app refuses to start with an empty or short
