@@ -1,0 +1,67 @@
+# Test plan: SME council tender drafting
+
+Owner: qa. Created 2026-12-11 (T-384, G4 gap 4). Findings from the hunt: `reviews/T-384-bughunt.md` (bug ids B-1..B-n).
+Test type key: E2E = Playwright against built frontend + API (`app/tests/e2e/*.cjs`, run by `app/scripts/e2e.sh`); API = pytest with real Postgres (`app/backend/tests`); UNIT = vitest (`app/frontend/src`); HUNT = manual Playwright script run in T-384 (scripts kept outside the repo; steps below are enough to repeat them).
+Status: COVERED-AUTO (an automated test exists, not re-run in T-384 unless stated), HUNT-RUN (driven by hand in T-384, result in the bughunt file, no automated regression test yet), GAP (not covered).
+Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFakeAI), `AI_WORKER_THREADS=2`, Postgres 16 local, Chromium via Playwright.
+
+## 1. Critical paths
+
+| # | Path | Steps | Expected | Covered by | Status |
+|---|---|---|---|---|---|
+| C1 | Sign-up and sign-in | Sign up (company, email, password), land on Tender packs; sign out; sign in | Session cookie set, packs page; wrong password refused | E2E `core_flow.cjs`, `tender_flow.cjs`; API `test_auth.py` | COVERED-AUTO |
+| C2 | Upload evidence | Evidence page, choose .txt/.docx/.pdf, category, Upload | Listed with page count; passages get [E-n]; empty/scanned/unsupported refused with a message | E2E `tender_flow.cjs`; API `test_tender_ingest.py`; HUNT (empty, whitespace, fake pdf, Hindi/Tamil/Urdu) | COVERED-AUTO + HUNT-RUN |
+| C3 | Tender pack create and extract | Create pack with tender docx, Find the requirements, review and confirm checklist | Checklist items with word limits; confirm locks it | E2E `tender_flow.cjs`, `tender_unicode.cjs`; API `test_tender_extract.py` | COVERED-AUTO |
+| C4 | Drafting | Draft the answers; open a draft; edit and save | Drafts cite only [E-n] passages, gaps marked NEEDS FIRM INPUT, word limit shown | E2E `tender_flow.cjs`, `tender_limits.cjs`; API `test_tender_draft*.py` | COVERED-AUTO |
+| C5 | Claim check | Check the claims; attest an unsupported sentence | Each sentence supported / unsupported; attestation is owner-only and named | E2E `tender_limits.cjs`; API `test_tender_claimcheck*.py`, `test_tender_t312.py` | COVERED-AUTO |
+| C6 | Sign-off | Tick statement, enter name, Sign off | Refused while drafts missing or claims unsupported; accepted otherwise | E2E `tender_flow.cjs`, `tender_refusal.cjs`; UNIT `tender.test.tsx`; API `test_tender_export.py` | COVERED-AUTO |
+| C7 | Export | Export Word document | .docx matches DB; refused without sign-off, after reopen, after evidence removal | E2E `tender_refusal.cjs`, `tender_unicode.cjs`; API `test_tender_export.py` | COVERED-AUTO |
+| C8 | Delete my data | Settings, password, type DELETE, Delete everything | Redirect to signup, API 401, tenant data gone | API `test_hardening.py`, `test_tenancy.py` (account export/delete); HUNT (UI path) | COVERED-AUTO + HUNT-RUN |
+| C9 | Sample data start | Empty evidence page, Try with sample data | Fictional firm, 32 files, one pack with recorded results; no AI call; second load 409 | API `test_tender_demo_seed.py`; HUNT (UI, double click, 375px) | COVERED-AUTO + HUNT-RUN |
+| C10 | Sample pack to export | Open sample pack, sign off, export | Either exportable or the blockers are shown in plain words | HUNT (partial: blockers shown) | GAP (see B-2) |
+
+## 2. Tenants and roles
+
+| # | Case | Steps | Expected | Covered by | Status |
+|---|---|---|---|---|---|
+| T1 | Two tenants, API | B requests A's pack, status, requirements, coverage, export, delete | 404 each; A's data unchanged | API `test_tenancy.py`, `test_tender_model.py`, `test_tender_export.py`, `test_tender_draft.py`; HUNT | COVERED-AUTO + HUNT-RUN |
+| T2 | Two tenants, browser side by side | Two contexts; B opens A's /pack?id= URL | "That tender pack doesn't exist", no data | HUNT | HUNT-RUN (B-7) |
+| T3 | Evidence search and retrieval across tenants | B searches a phrase only A has | No results | API `test_tender_ingest.py::test_no_cross_tenant_retrieval`; HUNT | COVERED-AUTO |
+| T4 | Member vs owner | Member cannot attest, load sample, export account data, delete pack with audit rows | 403 | API `test_team.py`, `test_tender_t312.py`, `test_tender_demo_seed.py` | COVERED-AUTO |
+
+## 3. Failure injection
+
+| # | Case | Steps | Expected | Covered by | Status |
+|---|---|---|---|---|---|
+| F1 | AI timeout in the worker (extract, draft) | Fake AI raises TimeoutError; queue task | Task ends failed, pack not corrupted, friendly message, retry works | API `test_tender_ai.py` (failure codes, repair retry, lease); HUNT (browser, raised TimeoutError) | HUNT-RUN (B-3) |
+| F2 | AI slow call and lease takeover | Worker killed mid-task | Task taken over once, then failed | API `test_tender_ai.py::test_lease_extends_per_call_and_a_killed_worker_is_taken_over` | COVERED-AUTO |
+| F3 | Database down while a task runs | Stop Postgres 15 s with draft task running, restart | Worker survives, UI explains, task finishes or fails clearly | API `test_platform.py::test_health_reports_database_down` (health only); HUNT | HUNT-RUN (B-4, B-5) |
+| F4 | Database down, user clicks | Reload during outage | Error page that says "try again", not "sign in" | HUNT | HUNT-RUN (B-4) |
+| F5 | Bad input (empty, whitespace, wrong type, 5000-char title, 110-char unbroken name) | Upload / create pack / sign up | Field-level plain message | API `test_text_input.py`, `test_tender_ingest.py`; HUNT | HUNT-RUN (B-6, B-8, B-9) |
+| F6 | Offline / network drop on submit | Browser offline, Upload | "Can't reach the server" message, button usable again | HUNT | HUNT-RUN, no bug |
+| F7 | Slow network (3 s per API call) | Open packs page | Loading state, no error | HUNT | HUNT-RUN, no bug (page usable after 6 s) |
+
+## 4. Languages and scripts
+
+| # | Case | Expected | Covered by | Status |
+|---|---|---|---|---|
+| L1 | Curly quotes, accents, pound, en dash through the full flow | Preserved in checklist and .docx | E2E `tender_unicode.cjs` | COVERED-AUTO |
+| L2 | Hindi, Tamil, Urdu evidence as .txt and .docx; search in each script | Accepted, 1 page, search finds each | HUNT | HUNT-RUN, no bug |
+| L3 | Hindi + Tamil tender questions through extract, draft, check | Checklist shows text intact; word counts plausible | HUNT | HUNT-RUN (fake AI only; real-model quality on Indic is not tested) |
+| L4 | Indic signer name and company name in header and .docx | Rendered intact | HUNT (company name in nav only; .docx header not reached because sign-off was blocked) | GAP |
+| L5 | Urdu right-to-left layout (dir=rtl) in drafts and checklist | Readable | HUNT screenshot only (no `dir` handling checked) | GAP |
+
+## 5. UI behaviour
+
+| # | Case | Steps | Expected | Covered by | Status |
+|---|---|---|---|---|---|
+| U1 | Mobile 375px, every page | Load each route with sample pack | No horizontal page scroll, all content reachable | HUNT | HUNT-RUN (B-1, B-8) |
+| U2 | Double click: Upload, Create pack, Find requirements, Draft, Check, Sign off, Try sample | dblclick | One server request each | UNIT `tender.test.tsx` (buttons disabled while busy); HUNT | HUNT-RUN (B-10 on Confirm) |
+| U3 | Double click Export | dblclick | One download or identical files | HUNT (export was blocked by claims, not exercised) | GAP |
+| U4 | Expired session on action | Clear cookie, click Draft | Redirect to sign-in with a message | API `test_auth.py::test_expired_session_is_rejected`; HUNT | HUNT-RUN (B-11) |
+| U5 | Session revoked in another tab, form half filled | Log out in tab 2, submit in tab 1 | Sign-in prompt; form content kept or user told | HUNT | HUNT-RUN (B-11) |
+| U6 | Refresh and direct link to every route | Open /packs, /pack?id= etc. directly | 200 and renders | API `test_spa.py` | COVERED-AUTO |
+
+## 6. Not covered (honest list)
+
+C10, L4, L5, U3; export of a pack that really passes the claim check on non-Latin text; real Azure OpenAI timeouts (only the eval harness touches the live model); concurrency of two owners signing off the same pack at once beyond `test_signoff_takes_the_pack_row_lock`; browser tests in Firefox/Safari (Chromium only); screen reader pass.
