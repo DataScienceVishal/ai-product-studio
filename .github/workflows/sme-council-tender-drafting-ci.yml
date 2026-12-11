@@ -1,8 +1,8 @@
 # CI for the tender product (products/sme-council-tender-drafting/app), modelled on _starter-ci.yml.
 # Runs on every push that touches the product's app/, eval/, demo-data/ or reviews/*.py (tests read them) or this
 # file; other doc-only commits skip the 35-min suite. A pull request shows the push's results, so there's
-# no separate pull_request trigger. The browser end-to-end test runs on pushes to main, on manual runs and on
-# the T-382 branch (to get one green run before merge; remove that branch pattern after merge).
+# no separate pull_request trigger. The browser end-to-end test runs on pushes to main and on manual runs
+# (T-382 got its green e2e runs on its branch before merge: 48778247520, 48785574560).
 # Left out on purpose: infra/test-deploy-workflow.sh. It text-checks the STARTER's _starter-deploy.yml and
 # _starter-ci.yml (its default path is also wrong from products/<slug>/app) and there is no tender deploy workflow
 # yet, so it would fail or test the wrong product. Add it back with the tender deploy workflow.
@@ -109,7 +109,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   e2e:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/p/sme-council-tender-drafting/T-382')))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 25
