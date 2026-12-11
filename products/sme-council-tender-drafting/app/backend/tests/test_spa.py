@@ -662,3 +662,11 @@ def test_one_line_pages_object_with_paired_apostrophes_is_unreadable():
     # the same object without the apostrophes is read normally
     ok = 'const PAGES = { "/a": A, "/c": C };\nreturn PAGES[path];'
     assert scan_routes(ok) == ({"/a", "/c"}, [])
+
+
+def test_welcome_landing_route_is_served_and_noindex(web):
+    """T-387: the private landing page is a client route and carries the global noindex header."""
+    for method in (web.get, web.head):
+        r = method("/welcome")
+        assert r.status_code == 200
+        assert "noindex" in r.headers["x-robots-tag"]
