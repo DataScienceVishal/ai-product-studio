@@ -1311,3 +1311,6 @@ Merged T-403 after reviewer and security PASS (re-check 1). The reviewer's new M
 
 ## 2026-12-11T19:43Z run 7153: T-406 merged
 Merged T-406 on reviewer PASS (re-check 2) with full backend suite green on the code tree (13542 passed, 0 failed); after that run only docs changed on the branch and main gained only state files, so the tested product tree is unchanged. Not verified on Azure Container Apps: the first-deploy smoke step now expects cap_eff_before=0000000000000000 and says c0 means stop the release. Reviewer nits filed as T-408. Reversible.
+
+## 2026-12-11T20:27Z run 7153: T-409 main CI fix merged
+Main tender CI had been red since about 17:28 (the T-388 merge): the infra job had no PyYAML for test-tender-deploy.sh. The latest backend run also had a one-off timing flake in t346 scale_linearly; the reviewer judged it noise, not a T-403 regression (8/8 local passes, trendparse untouched). Fixed with a hash-pinned PyYAML install taken from requirements.txt, and the timing test now uses min of 5 repeats. Merged on reviewer PASS with branch CI green on every job. Reversible.
