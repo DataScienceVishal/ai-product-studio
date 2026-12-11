@@ -3881,6 +3881,39 @@ def _two_col_table(row: str, pool: list[str]) -> bool:
     return True
 
 
+_TARGET_WORD = re.compile(r"(?i)\b(?:targets?|targeted|forecasts?|budgets?|plan(?:s|ned)?|projected|projections?|estimates?|estimated|goals?|aims?|expected|benchmarks?)\b")
+_TARGET_SENT = re.compile(r"(?i)\b(?:targets?|targeted|forecasts?|plan(?:s|ned)?)\b")
+
+
+def _row_actual_only(row: str, key: str, pool: list[str]) -> bool:
+    """T-376 fix 3, fail closed. For every passage holding the quoted two-cell row: (i) the value-column header of its table is not a
+    target/forecast/budget/plan word; (ii) the unit holding the row has no words beyond the two cells (not a prose row); (iii) no
+    non-table sentence of the passage that names the same FY says target/forecast/plan."""
+    r = _text(match_tokens(row))
+    hold = [p for p in pool if r and r in _text(match_tokens(p))]
+    if not hold:
+        return False
+    for p in hold:
+        rows = [x for x in _ROW_SPLIT.split(p) if x.strip()]
+        i = next((n for n, x in enumerate(rows) if "|" in x and r in _text(match_tokens(x))), None)
+        if i is None:
+            return False
+        j = i
+        while j > 0 and "|" in rows[j - 1]:
+            j -= 1
+        hdr = next((x for x in rows[j:i + 1] if not _is_sep(x)), "")
+        hc = [c.strip() for c in hdr.strip().strip("|").split("|")]
+        if len(hc) != 2 or _TARGET_WORD.search(hc[1]):
+            return False
+        for u in _units(p):
+            t = _text(match_tokens(u))
+            if r in t and t != r:
+                return False
+            if "|" not in u and key in _fys(u) and _TARGET_SENT.search(u):
+                return False
+    return True
+
+
 def _row_in_one_unit(row: str, pool: list[str]) -> bool:
     """T-376 d: the quoted row sits inside ONE `_units` unit of a pool passage (no whole-passage fallback), so a quote that straddles a row break is refused."""
     r = _text(match_tokens(row))
@@ -3906,7 +3939,7 @@ def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = ""
     for row in re.split(r"\n+|\|\s*\|", q):
         cells = [c.strip() for c in row.strip().strip("|").split("|")]
         if len(cells) == 2 and not re.sub(r"[\d.,%£m\s]", "", cells[1]) and key in _fys(cells[0]) and not re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip() \
-                and figs and all(figures_in(f, cells[1]) for f in figs) and _two_col_table(row, pool or []) and _row_in_one_unit(row, pool or []):
+                and figs and all(figures_in(f, cells[1]) for f in figs) and _two_col_table(row, pool or []) and _row_in_one_unit(row, pool or []) and _row_actual_only(row, key, pool or []):
             return True
     return False
 
