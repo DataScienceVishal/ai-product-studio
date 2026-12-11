@@ -61,3 +61,11 @@ two-cell-row branch (3897-3903) reads cells from the QUOTE only and calls `_two_
 
 ## Not done
 No code changed, no tests run beyond the probe. Honest-row risk above is reasoned from the 6 honest b rows the probe holds; it needs fresh honest paraphrase probes.
+
+## Item f round 2 (run 1a4d hand-off)
+Item f built (0c6d383a): f probe 30/30 -> 0/30 invented exporting, a-e unchanged. Reviewer CHANGES (reviews/T-376-s2-f-review.md, e06394cc):
+1. claimcheck.py ~4525: `do the (work|job) (right|well)` in _OPINION_SHAPE_REFUSE blocks honest "We do the work well." / "We do the job right." on the model-labelled path (bar is 0). Recommended: option (a), move that clause to the rule-path regex only; if harness rows then export on the model path, close them with a narrower shape (a second clause after right/well).
+2. Widen money pattern to `make (the |good |some )?money` ("We make the money." still exports on model path).
+3. Add both as tests; rerun f probe + reviewer's 23 honest / 18 invented probes (both paths, branch vs main); reviewer re-check 1; full suite -n 3 on exact head (none completed on this branch yet; the 0c6d383a run was stopped at hand-off); merge.
+Accepted cost: 3/23 rule-only honest them/money sentences block (fail closed).
+Then items d-transposed, c + d-prose, b (see above).
