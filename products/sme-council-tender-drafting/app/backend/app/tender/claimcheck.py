@@ -1169,7 +1169,8 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str, hdr_ins: bool
                 segs.append(sg)
                 seg_hdr.append(row_hdr)
     seg_words = _t301b_words(" ".join(segs))
-    seg_info = [(_t301b_words(sg), _t301b_trade(sg) and not _T301B_FLEETWORD.search(sg)) for sg in segs]   # T-376 C5: a segment that names the claim's own fleet/vehicle is not read as motor trade
+    want_trade_c = _t301b_trade(sub)
+    seg_info = [(_t301b_words(sg), _t301b_trade(sg) and (want_trade_c or not _T301B_FLEETWORD.search(sg))) for sg in segs]   # T-376 C5: a segment that names the claim's own fleet/vehicle is not read as motor trade; C6: unless the claim itself is motor trade (trade policies name vans/vehicles)
     liab_clash = claim_ins and _t301b_type_clash(want, seg_words, set(_T301B_LIAB_WORDS), _t301b_trade(sub), seg_info) if segs else False   # T-376 F4/F5 (once, S2)
     seg_liab = _t301b_type_canon(seg_words & liab)   # a liability type of those sentences that the claim's own type is not among
     for seg, row_hdr in zip(segs, seg_hdr):

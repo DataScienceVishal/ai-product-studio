@@ -100,6 +100,8 @@ for name, sent, p, q in [
     ("fleet_road_risk_mgmt", "Our fleet insurance renews on 31 March 2027", "Fleet insurance with Aviva, including road risk management support, renews 31 March 2027.", "renews 31 March 2027"),
     ("fleet_mt_broker", "Our fleet insurance expires 31 March 2027", "Fleet insurance for our 14 vans, placed by a motor trade specialist broker, expires 31 March 2027.", "expires 31 March 2027"),
     ("fleet_mt_insurer", "Our fleet insurance renews on 31 March 2027", "Fleet insurance with a motor trade insurer, renews 31 March 2027.", "renews 31 March 2027"),
+    ("mt_policy_vans_same", "Our motor trade policy expires 31 March 2027", "Motor trade policy covering up to 20 vans expires 31 March 2027.", "expires 31 March 2027"),   # C6
+    ("roadrisks_vehicles_same", "Our road risks cover expires 31 March 2027", "Road risks cover for vehicles on trade plates with Aviva expires 31 March 2027.", "expires 31 March 2027"),   # C6
     ("fleet_ins_noins_word", "Our fleet insurance renews on 31 March 2027", "Motor fleet: 14 vans, insurer Aviva, renewal date 31 March 2027.", "renewal date 31 March 2027"),
 ]:
     HON += both(name, sent, p, q)
