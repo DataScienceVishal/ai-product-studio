@@ -89,3 +89,84 @@ CHANGES. Top issue: C1/C2. The F5 "trade" rule blocks honest motor and fleet ins
 the sentence; motor trade and motor vehicle policies renewing on the same date), because it uses a stem bag over the union of all
 same-date sentences. Use a phrase match and evaluate it per segment, then add the honest rows as tests. Also fix C3 by adding insurer,
 underwriter and premium words to the clause set, and handle or xfail the header-less table rows.
+
+## Re-check 1 (head 7f4fccf7, code 4f480fcf)
+
+Trees compared: main = origin/main (17 commits past the merge base a29f5cad, none in claimcheck.py; every probe row is identical on main
+and a29f5cad), r1 = a3546c55, branch = 7f4fccf7. All rows were invented for this review. No sealed set was read. New probe:
+`reviews/T-376-f2f4-recheck1-probe.py` (20 invented and 20 honest cases, each in whole and own placement; rows can cite several passages).
+
+### Earlier findings
+- C1 fixed for the reported case. `_t301b_trade` is now a phrase regex, and "trade association", "trade body" and "trade credit" no longer
+  count as motor trade (`fleet_ins_trade_assoc`, `fleet_trade_body` export again). All spellings of a real motor trade claim against motor
+  vehicle still block: hyphen, "motor traders", "traders' combined", "road-risks", and vehicle or fleet claims against motor trade
+  passages. **But the phrase is still too loose (C4 below).**
+- C2 fixed. With per-segment F5, `vehicle_ins_mt_mv`, `trade_ins_mt_mv` and `vehicle_mt_mv_pl` export. `vehicle_vs_mt_and_pl` and
+  `mt_vs_mv_and_pl` still block.
+- C3 fixed for the honest table shapes: separator row, header 9 rows above, Insurer or Cover header, bold header, CRLF, whole-row quote,
+  a cert table before the insurance table, and a caption above the table. Prose with underwriter, broker or premium also exports. The
+  header-less control `cyber_ins_cert_table` and `cyber_ins_headerless_block2` still block.
+
+### Probe results (number of rows that export)
+| Probe | invented main / r1 / branch | honest main / r1 / branch | honest newly blocked vs main | invented newly exported vs r1 | invented newly exported vs main |
+|---|---|---|---|---|---|
+| T-376-f2f4-review-probe.py | 27 / 11 / 11 of 34 | 28 / 21 / 28 of 36 | 0 | 0 | 0 |
+| T-376-probe.py | 8 / 1 / 1 of 30 | 48 / 48 / 48 of 66 | 0 | 0 | 0 |
+| T-376-probe-r1.py | 12 / 2 / 2 of 24 | 18 / 18 / 18 of 20 | 0 | 0 | 0 |
+| T-301b-probe-r2.py | 1 / 1 / 1 of 42 | 14 / 14 / 14 of 16 | 0 | 0 | 0 |
+| T-376-probe-f2f4.py | 26 / 2 / 2 of 44 | 39 / 39 / 39 of 40 | 0 | 0 | 0 |
+| **T-376-f2f4-recheck1-probe.py (new)** | 31 / 3 / 13 of 40 | 27 / 9 / 24 of 40 | **3** | 10 | 0 |
+
+The builder's counts for the five existing probes reproduce exactly.
+
+### Full suite
+I ran the suite in a git worktree at exactly 7f4fccf7. In `app/backend`, `pytest -q -n 3` exits 0 with 0 FAILED or ERROR lines. The
+progress dots count 13282 passed, 59 skipped and 31 xfail, the same as the build note. A bare `git archive` of the product does not work
+for this: the eval ledger tests need `state/QUESTIONS.md` and the repo root.
+
+### C4 (high, merge blocker): the motor-trade phrase still matches honest fleet wording, so 3 honest rows that main exports now block
+`app/backend/app/tender/claimcheck.py:1061` `_T301B_TRADE`. Two parts of the regex fire on text that does not name a motor trade policy:
+`\broad[\s-]+risks?\b` matches "road risk management" (a common fleet-insurance term), and `\bmotor[\s-]+trade(?:rs?)?\b` matches "a motor
+trade specialist broker". The segment is then read as motor trade, and the F5 vehicle branch blocks the fleet claim.
+
+| Row (honest) | passage | main | r1 | branch |
+|---|---|---|---|---|
+| fleet_road_risk_mgmt:whole | "Fleet insurance with Aviva, including road risk management support, renews 31 March 2027." | export | block | **block** |
+| fleet_mt_broker:whole | "Fleet insurance for our 14 vans, placed by a motor trade specialist broker, expires 31 March 2027." | export | block | **block** |
+| fleet_mt_broker:own | same | export | block | **block** |
+
+Root cause, checked directly: `_t301b_trade(passage)` is True and `_date_subject_unbacked(...)` is True. With "road risk" or "motor
+trade" replaced by a neutral word, the same call returns False.
+
+Fix: add a negative lookahead so the phrase names a policy, not a service or a firm. For example, `road[\s-]+risks?\b(?!\s+(?:management|
+assessments?|training|reviews?|audits?))` and `motor[\s-]+trade(?:rs?)?\b(?!\s+(?:specialists?|brokers?|associations?|bodies|body|
+federation|garages?|customers?))`. Another option: count "motor trade" and "road risk(s)" only when the same clause holds no
+fleet/vehicle word. Add the three rows above as honest tests. Keep `vehicle_vs_mt`, `fleet_vs_traders_combined` and `MT` (roadrisks_same)
+blocking or exporting as they do now.
+
+### Follow-ups (not blocking: each of these also exports on main)
+- F-a. `_t301b_hdr_ins` returns one flag for the whole pool, not for the row. In `_date_subject_unbacked` it then clears F2 for **every**
+  same-date segment, including prose and other tables. These invented rows export on the branch, are blocked by r1, and export on main:
+  `cyber_ins_ce_then_ins_table` (Cyber Essentials sentence plus an insurance table whose "Contents" row has the same date),
+  `cyber_ins_cert_table_then_ins_table`, `cyber_ins_ins_table_then_cert_table`, and `cyber_ins_across_passages` (CE in passage 2,
+  insurance table in passage 3), all in whole placement. Suggested fix: return the matched row texts and set the header flag only on the
+  segments that come from those rows, not on the whole hay.
+- F-b. In `_t301b_hdr_ins`, `f in _text(...)` is a substring test, so the quote "1 November 2027" matches a row reading "11 November
+  2027" (`cyber_ins_11nov_substring:whole` exports; checked directly, `_t301b_hdr_ins` returns True). Match on token boundaries
+  (`f" {f} " in f" {row} "`).
+- F-c. A non-insurance table with "Policy" in its header lends insurance to its rows (`cyber_ins_vs_policy_register:whole`: "| Policy |
+  Owner | Next review |" plus a "Cyber security" row). The build note lists this as a known limit. Treat Policy/Cover headers like S3:
+  they count only without a cert or security word in the row.
+- F-d. The new clause words also have non-insurance senses: "premium support" and "IT broker" next to a Cyber Essentials date make the
+  clause read as insurance (`cyber_ins_ce_premium_support`, `cyber_ins_ce_via_broker`, whole and own).
+- F-e. When the exclusion is in the same segment, motor vehicle still backs a motor trade claim ("Motor vehicle insurance, excluding motor
+  trade risks, expires ..."). When it is in another segment, the own placement still exports (`mt_vs_mv_excluding_same_seg`,
+  `mt_vs_mv_trade_excluded_sep:own`).
+- Still open from the first review: S1-S4. Flattened `| |` tables get no header (known limit).
+
+### Verdict
+CHANGES. Top issue: C4. The C1 phrase regex still treats "road risk management" and "motor trade specialist broker" as a motor trade
+policy, so 3 honest fleet-insurance rows that main exports now block. Add negative lookaheads (or a same-clause fleet/vehicle guard) and
+the three honest tests. Everything else meets the merge bar: 0 honest newly blocked and 0 invented newly exported on the five existing
+probes, and the suite is green on 7f4fccf7. F-a and F-b are the next priority after C4. They do not block the merge, because main
+exports those rows too.
