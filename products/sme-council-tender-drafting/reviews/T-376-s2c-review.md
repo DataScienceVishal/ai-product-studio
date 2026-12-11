@@ -1,0 +1,84 @@
+# Review: p/sme-council-tender-drafting/T-376-s2c (3ac88744) vs origin/main (cac74959)
+
+Reviewer, 2026-12-11. Scope: `_row_actual_only` in `app/backend/app/tender/claimcheck.py` (new, ~L3884-3914), wired into the two-cell-row
+branch of `_fy_attached` (~L3942), plus `tests/test_tender_claimcheck_t376_s2c.py`. Spec: NEXT-T-376-s2.md "Proposed fixes" item 3.
+
+## Summary
+The change is small, block-only and touches one branch, and it closes what it targets. `probe_t301b.py` reproduces the builder's table exactly.
+On main: c 3/4, d 1/3 invented exporting. On the branch: c 0/4, d 0/3. a, b, e and f are unchanged, and honest rows stay at 0 blocked.
+The new test file passes (11 passed, `-n 0`). Performance is fine: the helper runs only after every other row condition passes, and my
+24-case probe ran in about 0.1 s on both trees.
+
+It does not meet the bar. Of my 12 fresh honest probes, 5 are **newly blocked** vs main, and none of the 5 has a target-labelled column.
+Two over-broad sub-rules cause them:
+
+| probe (own placement, Actual-headed table) | main | branch | cause |
+|---|---|---|---|
+| h1 "In 2025/26 we exceeded our target of 85%." + table | export | **block** | rule (iii) |
+| h2 "In 2025/26, 90.9% of repairs were completed on time." + table | export | **block** | rule (ii) |
+| h5 "Our 2025/26 business plan added two depots." + table | export | **block** | rule (iii) |
+| h6 "Performance in 2025/26 was measured against a target of 85%." + table | export | **block** | rule (iii) |
+| h12 "We met the 2025-26 target." + table | export | **block** | rule (iii) |
+
+These are the commonest shapes in council KPI evidence: a table of actuals next to a sentence saying the target was met or beaten, or a
+sentence restating the table. The bar allows fail-closed blocks only for target-labelled columns. The builder's note accepts the sentence
+cost ("any passage sentence naming the same FY with target/forecast/plan ... blocks"), but that goes beyond the bar.
+
+Honest probes with no change: caption line without a full stop, GFM separator (newline and flattened), Achieved header, bold cells,
+a different-FY target sentence. The "Completion (target 85%)" header was already blocked on main.
+
+Invented probes (12): there are no new exports vs main. Main exports two that the branch blocks (flattened `Planned` header, and a
+"2025-26 figures are targets" note). Four invented probes still export on both trees (gaps, not regressions; see S1 to S3).
+- i4 `| Year | Required (SLA) |`
+- i5 stacked tables: Actual header, then a Target header over the quoted row
+- i6 "All figures above are targets." (no FY in the sentence)
+- i7 and i8 "The 2025/26 figure is the budget / projected." (`_TARGET_SENT` is narrower than `_TARGET_WORD`)
+
+Whole-sentence placement is unchanged, as expected (that is fix 4).
+
+## Critical issues
+
+**C1. Rule (ii) blocks honest prose that restates the row.** Location: claimcheck.py, the `for u in _units(p)` loop, `if r in t and t != r`.
+- Why: it reads every unit, prose included. "In 2025/26, 90.9% of repairs ..." tokenises to "in 2025/26 90.9 of ...", which contains the
+  row text "2025/26 90.9", so the honest claim blocks (probe h2).
+- The prose row this rule targets (d_wrong_year_prose_row) always carries a pipe.
+- Fix: `if "|" in u and r in t and t != r: return False`.
+
+**C2. Rule (iii) blocks any same-FY sentence that mentions a target, including "met/exceeded/against our target" and "business plan"**
+(probes h1, h5, h6, h12). Location: same loop, the `_TARGET_SENT` line.
+- Fix: block only when the sentence says the table's figures are targets, or states the row's figure as a target. That is, also require
+  `re.search(r"(?i)\b(below|above|table|figures?|following|these|shown)\b", u)` or the row's value-cell token in the sentence's tokens.
+- I tested this narrowing by monkeypatching it over the branch, together with C1 and S1. Results on all 24 of my probes and all 43 `gen_t301.R`
+  rows (own and whole):
+  - 0 honest newly blocked vs main;
+  - every invented row the branch closes stays closed: a_target_two_col, a_target_hdr_word, a_spacer_col, d_prose_says_target,
+    d_forecast_note, d_wrong_year_prose_row, i10, i11;
+  - i5 is also closed.
+- Update `test_unit_helpers`' last assert. "| Year | Actual | ... \nThe 2025/26 plan was 95%." is an honest Actual table and should now pass.
+  Add h1, h2, h6 and h12 to `HONEST`.
+
+## Suggestions
+- S1. Header lookup takes the first row of the contiguous pipe block. In stacked tables with no prose between them ("| Year | Actual | ... |
+  Year | Target | 2025/26 | 95%"), the target header over the quoted row is never read (i5 exports on both trees). Check every non-separator row
+  between the block start and the quoted row whose last cell has no digit. This is cheap and fail-closed, and it is in the monkeypatch above.
+- S2. Make `_TARGET_WORD` stem-based (`budget\w*`, `forecast\w*`, `plan(?:s|ned)?`, ...) and add `required|sla|commitment|ambition|anticipated|predicted|proposed`.
+  "Budgeted", "Forecasted" and "Aimed for" are already blocked on main by other rules, but `Required (SLA)` leaks (i4).
+- S3. Bring `_TARGET_SENT` up to the `_TARGET_WORD` vocabulary (budget, projected, estimate) once C2's deictic/figure condition limits the blast radius (i7, i8).
+- S4. The row lookups use token-substring matching (`r in t`), so "2025/26 90.9" also matches inside "2025/26 90.95". The effect is harmless
+  (it fails closed), but a word-boundary match (`f" {r} " in f" {t} "`) is more exact.
+- S5. The builder note's "0/10 blocked on main, 1/10 on branch" honest probe set did not include a target-mentioning sentence or a restating
+  sentence next to an Actual table. Add both shapes to the probe set for fix 4.
+
+## Evidence
+- `probe_t301b.py`: main c 3/4, d 1/3, honest 0/6 + 0/3. Branch c 0/4, d 0/3, honest 0/6 + 0/3.
+- Reviewer probes: scratch scripts `rv.py` (24 probes x 2 placements) and `rv2.py` (adds all G.R rows plus a monkeypatched C1/C2/S1 variant), run on
+  /home/user/wt-main (origin/main) and /home/user/wt-s2c with /home/user/venv-t379/bin/python. Diff table above.
+- `pytest -n 0 tests/test_tender_claimcheck_t376_s2c.py`: 11 passed. Full suite not run (running elsewhere, per brief).
+
+VERDICT: CHANGES
+1. C1: restrict rule (ii) to pipe-bearing units (`"|" in u`), so prose restating the row no longer blocks (h2).
+2. C2: narrow rule (iii) to sentences that also refer to the table/figures (below|above|table|figure(s)|following|these|shown) or contain the row's
+   value. Flip the last `test_unit_helpers` assert, and add honest tests for h1, h2, h6 and h12.
+3. Rerun `probe_t301b.py` (expect c 0/4, d 0/3, honest 0) and the reviewer's 24 probes (expect 0 honest newly blocked vs main), then run the full
+   claimcheck + trendclaims suite with `-n 3` on the exact head.
+4. Optional in the same round: S1 (stacked-table header), S2 (`Required`/`SLA` and stem words).
