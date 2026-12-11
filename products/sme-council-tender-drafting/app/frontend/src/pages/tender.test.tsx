@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
+import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -254,6 +254,24 @@ describe("checklist", () => {
   });
 });
 
+describe("sample pack banner", () => {
+  it("shows only for the sample pack", () => {
+    const { unmount } = render(<SampleBanner pack={pack({ sample: true })} />);
+    expect(screen.getByText(SAMPLE_BANNER)).toBeTruthy();
+    expect(SAMPLE_BANNER).toMatch(/not by live AI/);
+    unmount();
+    render(<SampleBanner pack={pack({ sample: false })} />);
+    expect(screen.queryByText(SAMPLE_BANNER)).toBeNull();
+  });
+  it("is on the pack page", async () => {
+    serve({ [`GET /api/packs/${PID}`]: pack({ sample: true }), [`GET /api/packs/${PID}/status`]: { pack: pack({ sample: true }), tasks: [] },
+      [`GET /api/packs/${PID}/documents`]: { documents: [] }, [`GET /api/packs/${PID}/requirements`]: { requirements: [] } });
+    at(`/pack?id=${PID}`);
+    render(<PackPage />);
+    expect(await screen.findByText(SAMPLE_BANNER)).toBeTruthy();
+  });
+});
+
 describe("evidence library", () => {
   const doc = { id: "d1", kind: "evidence", filename: "quality.txt", category: "policy", page_count: 2, created_at: "x" };
   it("uploads with a category as multipart", async () => {
@@ -267,6 +285,31 @@ describe("evidence library", () => {
     expect((await screen.findByText(/3 passages are now available/))).toBeTruthy();
     expect(await screen.findByText("quality.txt")).toBeTruthy();
     expect(calls(m, "GET /api/evidence/documents")).toBe(2);
+  });
+  it("offers sample data on an empty library, calls the endpoint and opens the pack", async () => {
+    const m = serve({ "GET /api/evidence/documents": { documents: [] },
+      "POST /api/sample-data": () => reply(201, { pack_id: PID, evidence_documents: 32 }) });
+    render(<EvidencePage me={makeMe()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try with sample data" }));
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe(`/pack?id=${PID}`));
+    expect(calls(m, "POST /api/sample-data")).toBe(1);
+  });
+  it("shows the server's refusal when the library is not empty, and hides the button for members and filled libraries", async () => {
+    serve({ "GET /api/evidence/documents": { documents: [] },
+      "POST /api/sample-data": () => reply(409, { error: "sample_data_exists", message: "Your evidence library already has documents, so sample data was not loaded." }) });
+    const { unmount } = render(<EvidencePage me={makeMe()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try with sample data" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("already has documents");
+    unmount();
+    serve({ "GET /api/evidence/documents": { documents: [] } });
+    const member = render(<EvidencePage me={makeMe({}, "member")} />);
+    await screen.findByText("Nothing here yet.");
+    expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
+    member.unmount();
+    serve({ "GET /api/evidence/documents": { documents: [doc] } });
+    render(<EvidencePage me={makeMe()} />);
+    await screen.findByText("quality.txt");
+    expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
   });
   it("needs a file before uploading", async () => {
     serve({ "GET /api/evidence/documents": { documents: [] } });
