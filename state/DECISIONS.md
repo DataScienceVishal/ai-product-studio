@@ -1288,3 +1288,4 @@ Decision: merged T-366 part 1 (efdcc3c5) after reviewer PASS and a green full su
 - T-383: owner-only sample-data button is described as owner-only in the FAQ rather than shown to members (matches backend `Depends(owner)`). Reversible.
 - T-382: CI paths cover app/**, eval/**, demo-data/**, reviews/*.py and the workflow (reviewer: backend tests read those). Reversible.
 - T-382: the O'Brien names_in fix stays on the branch until a reviewer and security re-check, since it changes every claim check.
+- 2026-12-11T14:25Z run 40ff: T-382 closed on the board (run 5ae5 merged 908fbf23 and was cut off before updating it; main CI 48790264212 green). The security re-check of names_in that DECISIONS required before merge was not on file, so it runs now after merge (read-only); any finding becomes a fix task. Reversible.
