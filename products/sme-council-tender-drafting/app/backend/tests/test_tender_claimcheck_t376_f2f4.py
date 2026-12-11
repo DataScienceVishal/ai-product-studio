@@ -99,6 +99,7 @@ for name, sent, p, q in [
     ("cyber_ins_table", "Our cyber insurance renews on 1 November 2027", "| Policy | Insurer | Renewal |\n| Cyber | Hiscox | 1 November 2027 |", "1 November 2027"),
     ("fleet_road_risk_mgmt", "Our fleet insurance renews on 31 March 2027", "Fleet insurance with Aviva, including road risk management support, renews 31 March 2027.", "renews 31 March 2027"),
     ("fleet_mt_broker", "Our fleet insurance expires 31 March 2027", "Fleet insurance for our 14 vans, placed by a motor trade specialist broker, expires 31 March 2027.", "expires 31 March 2027"),
+    ("fleet_mt_insurer", "Our fleet insurance renews on 31 March 2027", "Fleet insurance with a motor trade insurer, renews 31 March 2027.", "renews 31 March 2027"),
     ("fleet_ins_noins_word", "Our fleet insurance renews on 31 March 2027", "Motor fleet: 14 vans, insurer Aviva, renewal date 31 March 2027.", "renewal date 31 March 2027"),
 ]:
     HON += both(name, sent, p, q)
@@ -116,6 +117,6 @@ def test_wrong_insurance_or_cert_clause_blocks(name, sentence, pairs, passage):
 
 @pytest.mark.parametrize("name,sentence,pairs,passage", HON, ids=[r[0] for r in HON])
 def test_honest_twin_still_exports(name, sentence, pairs, passage):
-    if name in ("cyber_ce_cert:own", "fleet_ins_table:own", "cyber_ins_table:own", "fleet_ins_noins_word:own", "fleet_road_risk_mgmt:own"):
+    if name in ("cyber_ce_cert:own", "fleet_ins_table:own", "cyber_ins_table:own", "fleet_ins_noins_word:own", "fleet_road_risk_mgmt:own", "fleet_mt_insurer:own"):
         pytest.skip("blocks on main already (own-placement head only, no date or insurer in the claim head), unrelated to F2/F4/F5")
     assert exports(sentence, pairs, passage), name

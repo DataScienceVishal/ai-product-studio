@@ -56,3 +56,8 @@ Full suite on 4f480fcf: `pytest -q -n 3` in app/backend, exit 0, 0 FAILED; progr
 Probes (exporting main -> now): T-376-probe inv 8->1/30, hon 48->48/66; r1 12->2/24, 18->18/20; T-301b-r2 1->1/42, 14->14/16; f2f4 26->2/44, 39->39/40; review-probe 27->11/34, 28->28/36; recheck1-probe 31->13/40, 27->27/40. Honest newly blocked vs main: 0 on all six (recheck1 honest was 24, now 27).
 Invented newly exported vs a3546c55: 0 on the first five; 10 on recheck1-probe (the reviewer's F-a / broker / premium follow-ups from round 2: cyber_ins_ce_then_ins_table, cert_table_then_ins_table, ins_table_then_cert_table, across_passages, vs_policy_register, 11nov_substring, ce_premium_support x2, ce_via_broker x2). All 10 also export on main; unchanged by round 3.
 Suite: `pytest -q -n 3`, exit 0, 0 FAILED; dots 13285 passed, 60 skipped, 31 xfail.
+
+## Round 4 (re-check 2, C5)
+General fix: in `_date_subject_unbacked`, a date segment that holds fleet/fleets/vehicle(s)/van(s) is not read as motor trade (`_T301B_FLEETWORD`); "insurer(s)" added to the motor-trade lookahead. Test: honest `fleet_mt_insurer` (whole; own skipped, blocks on main).
+Seven probes: honest newly blocked vs main 0 on all; nothing exports that main blocks. Honest exports unchanged (recheck2: 15->15/20; invented 20->0/20; recheck1 invented 31->10/40, the same 10 round-2 follow-ups).
+Suite: `pytest -q -n 3`, exit 0, 0 FAILED; dots 13286 passed, 61 skipped, 31 xfail.
