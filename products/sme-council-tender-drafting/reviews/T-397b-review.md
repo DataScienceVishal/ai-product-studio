@@ -45,3 +45,17 @@ When the retry finds the row already finished, `_finish` logs "ai task result dr
 - `cd app/frontend && npx vitest run` gave 11 files, 332 passed. `npx tsc -b` was clean.
 - Full backend suite and e2e not run by the reviewer (a parallel full run was in progress). I read the screenshot evidence directly.
 - Manual probes: `safe_cut` on an England-flag tag sequence and on a Devanagari conjunct (L1 above).
+
+## Re-check 1 (fix commit e6a299c4)
+
+### Verdict: PASS
+
+M1 is fixed. Low findings L1 to L5 stay open as a follow-up task; none blocks the merge.
+
+- `app/frontend/src/index.css:5` now sets `body { overflow-wrap: break-word; }`. This wraps an unbroken string only once it overflows, and it does not lower min-content, so table columns no longer shrink into mid-word breaks.
+- `tender.t397b.test.tsx:72-75` asserts `break-word` on body and fails if `anywhere` comes back. That pins the regression.
+- B-8 long strings are still covered by the targeted Tailwind v4 `wrap-anywhere` class on every element that holds a user-supplied name: tenant name (`App.tsx:176`), page heading (`tender.tsx:123`), pack list title/buyer cell (`tender.tsx:256`), pack buyer line (`:339`), pack document filenames (`:344`), and Evidence filenames (`:641`). Unit tests check the class on the pack link parent and cell (`tender.t397b.test.tsx:82,90`).
+- Screenshot `reviews/T-397b-coverage-375.png` (regenerated): the Coverage headers "Answered" and "Confirmed" and the cell values "Confirmed" render whole. The table still scrolls inside its own region (the "Words" column is clipped at the region edge, which is the T-396 B-1 design). The 110-character company name in the header wraps without widening the page.
+- `cd app/frontend && npx vitest run` gave 332 passed (332). `npx tsc -b` exit 0.
+- Reviewer re-ran `PYTHON=$(which python3) E2E_API_PORT=8021 E2E_WEB_PORT=4191 bash scripts/e2e.sh` with rc=0 and 7 x E2E PASS, including "tender layout at 375px". That scenario checks scrollWidth <= innerWidth at 375 px for a 110-character company name, a 240-character filename, a pack title and buyer of 190 characters each (list and pack pages), and the Coverage page.
+- Full backend suite not run by the reviewer (a parallel run was in progress). The fix touches only CSS and a frontend test.
