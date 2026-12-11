@@ -77,11 +77,11 @@ for spec in "ca:app:migrate" "purge:app:migrate" "cancels:app:migrate" "migrate:
        and ($e | contains("), createArray())"))' "$main"
 done
 # T-176: the cancels job is the purge job's twin with a different command, schedule and billing settings.
-check "cancels job: python -m app.maintenance cancels, container 'cancels', same image variable as the purge job" \
+check "cancels job: setpriv launcher, then python -m app.maintenance cancels, container 'cancels', same image variable as the purge job" \
   "$DEFS"'
   named("Microsoft.App/jobs"; "cancels")[0].properties.template.containers[0] as $c
   | named("Microsoft.App/jobs"; "purge")[0].properties.template.containers[0] as $p
-  | ($c.name == "cancels") and ($c.command == ["python"]) and ($c.args == ["-m","app.maintenance","cancels"])
+  | ($c.name == "cancels") and ($c.command == ["setpriv"]) and ($c.args | tostring | contains("noCapsLauncher") and contains("app.maintenance") and contains("cancels"))
     and ($c.image == $p.image) and ($c.image | contains("purgeImageNow"))' "$main"
 check "cancels job: schedule job on the Consumption plan, cron from cancelsSchedule defaulting to every 30 minutes" \
   "$DEFS"'
