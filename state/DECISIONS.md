@@ -1314,3 +1314,4 @@ Merged T-406 on reviewer PASS (re-check 2) with full backend suite green on the 
 
 ## 2026-12-11T20:27Z run 7153: T-409 main CI fix merged
 Main tender CI had been red since about 17:28 (the T-388 merge): the infra job had no PyYAML for test-tender-deploy.sh. The latest backend run also had a one-off timing flake in t346 scale_linearly; the reviewer judged it noise, not a T-403 regression (8/8 local passes, trendparse untouched). Fixed with a hash-pinned PyYAML install taken from requirements.txt, and the timing test now uses min of 5 repeats. Merged on reviewer PASS with branch CI green on every job. Reversible.
+- 2026-12-11T21:05Z run d31a: took T-397 slice 2 rather than T-385 (stopwatch needs a live-model run by a person, not an agent; left for an approved cap). Kept the slow-task UI threshold at 5 minutes (guess; reversible, revisit in T-411). Merged T-397b after reviewer PASS, full local suite and green branch CI on the merged tree.
