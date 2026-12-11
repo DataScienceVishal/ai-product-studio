@@ -48,3 +48,16 @@ To PASS: fix finding 1 (and preferably 2), re-run vitest and the build.
 4. **Low:** The "Also seen" vendors (Bidwin AI, Tendium, mytender.io, AutogenAI) carry snippet prices with no URL. Either add URLs or drop the price figures.
 
 Verdict Part 2: **PASS**.
+
+## Re-check 1 (Part 1, commit f3e028f8): PASS
+
+Evidence (`git diff b80cf29b..f3e028f8`, worktree /home/user/wt-T-391):
+- Finding 1 (medium), fixed. `legal.tsx:15` now says "...processed in any Azure region worldwide. Stored data stays in the Azure geography of the Azure OpenAI resource, which the operator confirms before any real customer data." "not only France Central" and "resource's own region" are gone. A new negative assertion in `legal.test.tsx` guards against both.
+- Finding 2, fixed. DATA.md:54 now says the type is not configured in the repo and Global Standard is assumed (aicost.py:28). It says data at rest stays in the resource's geography, that the region is not recorded, and that the operator confirms both before real data. DATA.md and the UI now agree.
+- Finding 3, fixed. The Help FAQ (`app.tsx:340`) now says "we assume a Global deployment, so it may be processed in any Azure region worldwide (the operator confirms...)".
+- Finding 4, fixed. Terms clause 3 now reads "Azure OpenAI does not use prompts to train models (Microsoft's stated policy)". It is attributed to Microsoft and is no longer the studio's own promise.
+- Finding 6, fixed. The ownership, licence and Settings regexes are now specific phrases.
+- Finding 5 (flake): not reproduced. `npx vitest run` ran 3 times: **9 files, 310 passed (310)** each time. `npm run build` OK (302.33 kB, gzip 91.01 kB). `dangerouslySetInnerHTML` in `src`: 0 hits. Keep it as a watch item.
+- New nit (low, optional): `AOAI_DEPLOYMENT_TEXT` says "the operator confirms ... before any real customer data" twice in two sentences. This is cosmetic.
+
+Verdict Part 1: **PASS**. Part 2 remains PASS.
