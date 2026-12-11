@@ -107,3 +107,28 @@ That is correct for the real worker (stdin). Tests that call `main()` with a str
 - **Workflow:** PASS.
 
 Board tasks are needed for M1 (blocks go-live) and for L1, L2 and L3. Nothing is exposed right now: nothing is deployed and no secrets were found. No urgent ping is needed.
+
+---
+
+## Re-check 1: `fbf7b07c`. Verdict: **PASS** (L1 stays open as an accepted pre-go-live Low)
+
+I re-ran everything locally as root with the real uids 10001 and 10002, against the branch's `launch.sh`, `main.bicep` and backend. The probe scripts are `app_side.py` and `l2.py` in my scratchpad, and were not committed.
+
+| Item | Status | Evidence |
+|---|---|---|
+| M1: jobs run as root | **Closed** | All three jobs now run `command: ['setpriv']` with `args: noCapsLauncher + program`. Running that exact launcher as root gives uid 10001, groups 10001, CapPrm, CapEff, CapBnd and CapAmb all 0, NoNewPrivs 1, and `setuid(0)` returns EPERM. `test-tender-deploy.sh` has 4 new assertions (command is setpriv, the launcher string, every job uses it, the programs are unchanged). I could not compile Bicep here (no `az`/`bicep`), so I rely on the builder's 41/41 run. |
+| L2: `worker_ids` accepts 0 or the app uid | **Closed** | Under `launch.sh`, `PARSE_WORKER_UID` set to `0`, `-5` or `10001` gives `(-1,-1)`, then an ERROR log, then `parse_failed`. `PARSE_WORKER_GID=10001` (the app's gid) gives `(-1,-1)`. `10002` gives `(10002,10002)` and the parse succeeds. |
+| L3: no runtime evidence of uid 10002 | **Closed for merge** | A real parse logs once: `parse_worker_uid=10002 cap_eff_before=00000000000000c0 cap_eff_after=0000000000000000 configured_uid=10002`. A reported uid of 10001 against a configured 10002 means the parse is refused. A missing `_proc` while a uid is configured also means refused. The build note now gives the correct failure mode (the whole container fails to start). The first-deploy smoke step is a manual log check, in `HANDOVER.md` and `infra/README.md`, not an automated workflow step. That is acceptable before the first deploy, and it should become automated once a deploy exists. |
+| L1: the app holds effective SETUID/SETGID | **Open (accepted)** | Re-verified: the app can still call `setresuid(0,0,0)` and write root-owned files. The residual is documented in `app/SECURITY.md`, and the fix plan with its verification steps is in `NEXT-T-388.md`. |
+| Worker isolation (re-run) | Unchanged, PASS | The worker's environment is `{"LC_CTYPE": "C.UTF-8"}` only. After the drop its capabilities are all 0 and NoNewPrivs is 1. `setuid(0)` and `setuid(10001)` return EPERM, and reading `/proc/<app>/environ` returns EACCES. A real text parse returns `ok: true`. |
+
+**Is L1 acceptable for merge?** Yes, as a pre-go-live Low. My reasons:
+- Exploiting it first needs code execution in the app process, and that process already holds every secret in its environment.
+- The extra power is uid-0 file ownership inside one ephemeral replica. The bounding set stops it gaining any other capability.
+- Nothing is deployed, and a deploy needs Vishal's approval anyway.
+
+It must be fixed (the parse broker) or explicitly accepted by Vishal before real customer data is uploaded, which means before G4/G5 go-live. **Board task needed:** "T-388 L1 parse broker: app runs with zero capabilities", marked as blocking go-live.
+
+**Info (new):**
+1. The `_proc` line is reported by the worker itself, so a compromised worker could forge it. It works as a configuration check, not as an attestation. That is acceptable, because the uid switch is enforced by the kernel regardless.
+2. If a job ever ran an image older than T-388 (whose default user is `appuser`), `setpriv --init-groups` would fail with exit 127 (verified). That fails closed. Tender has no such images, so this matters only if images built before T-388 are ever used for a rollback.
