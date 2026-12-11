@@ -14,7 +14,7 @@ Read this out or hand it over with the demo. Status 2026-12-11. All tests used m
 - Earlier full-draft run (L4): of 11 added-purpose or added-scope sentences, 3 flagged and 8 passed as supported (`EVAL.md` amendment 2026-12-04 item 3). T-341 was a different, smaller set and does not erase this.
 - The drafter itself: 10 of 100 sampled cited claims added unsupported content; gap marker on 18 of 30 trap questions; sub-parts of multi-part questions can be skipped silently (`EVAL.md` "Results (L4)").
 - Small test: 20 planted and 10 honest drafts of 5 to 8 sentences each (`PREREG.md`). Not proof of a rate.
-- Search can miss the right evidence: recall at 8 passages about 0.74 against a 0.8 target (`EVAL.md` Retrieval rows).
+- Search can miss the right evidence: recall about 0.74 at 8 passages (lower at the 6 the app shows) against a 0.8 target (`eval/results/retrieval_heldout.json`).
 
 ## Open low-priority classes (open todo items for this product, `state/BOARD.md`)
 Each is a known edge in the rule checks. Some let an invented claim through, some block an honest one.
@@ -23,10 +23,10 @@ Each is a known edge in the rule checks. Some let an invented claim through, som
 - Trend phrasing such as "rose from X to Y".
 - Look-alike or invisible characters inside words.
 - Role nouns and negations ("12 site supervisors" against an Employees column; "haven't let training lapse").
-- Very long claims make the rule check slow; it gives up after 10 seconds and blocks (`claimcheck.py` line 4877).
+- Very long claims make the rule check slow; it gives up after 10 seconds and blocks (`claimcheck.py` `apply_rules_guarded`, line 4926).
 
 ## Fails closed: honest sentences can be blocked
-- Anything not supported blocks export, including sentences the check could not read (`claimcheck.py` `blocking`, line 4871; rules crash or time-out marks the sentence not checked, lines 4877 to 4879).
+- Anything not supported blocks export, including sentences the check could not read (`claimcheck.py` `blocking`, line 4871; rules crash or time-out marks the sentence not checked, `apply_rules_guarded`, line 4926).
 - Earlier honest tests blocked 7 to 11 of about 15 drafts on four sets (`EVAL.md` amendment 2026-12-03). The L4 false-flag rate was 15 of 130 genuine claims (0.115) and 34 of 45 drafts had at least one flagged sentence (`EVAL.md` "Results (L4)"; `gtm/SALES-SHEET.md`).
 - 0 of 10 in T-341 was on simple, short drafts. Do not promise it.
 - Fix route: edit or delete the sentence; the owner may attest an `unsupported` one. `contradicted` and `unchecked` sentences can never be attested (`DESIGN.md` 4.5).

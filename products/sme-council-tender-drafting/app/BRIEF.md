@@ -45,7 +45,7 @@ The three AI steps all use the same model: gpt-5-mini through Azure OpenAI's Res
 
 - **Who has the problem.** A cleaning, security or grounds firm with no bid team. A council tender arrives with a two-to-four-week deadline and the contracts manager writes it on top of a day job (`gtm/SALES-SHEET.md` "The job").
 - **What it does.** Reads the pack, lists every question and word limit, drafts each answer only from the firm's own evidence, checks each claim, and exports a Word file only when every flagged claim is fixed, removed or personally attested.
-- **Why AI is essential.** Reading messy tenders and writing first drafts in the firm's voice is language work. But the model is also the weak point, so the product's real value is the second layer: a checker plus code that refuses to export what it cannot support (`DESIGN.md` section 4.4 "Why the code checks matter").
+- **Why AI is essential.** Reading messy tenders and writing first drafts in the firm's voice is language work. But the model is also the weak point, so the product's real value is the second layer: a checker plus code that blocks export of anything it cannot support, unless the account owner attests it by name (`DESIGN.md` section 4.4 "Why the code checks matter").
 - **What it is not.** It never says a bid is compliant, never submits, does not read scanned PDFs, does not find tenders (`gtm/SALES-SHEET.md` "What it won't do").
 - **Honest status.** Idea validated only to 60/100; tenders and the firm are synthetic (fictional Harrowmere Facilities Ltd); not deployed to Azure as of EVAL.md amendment 2026-12-04 item 6.
 
@@ -80,7 +80,7 @@ Key point for a demo: the third sentence is exactly the kind of thing T-341 hid 
 
 ### 4.3 Evidence search
 - Postgres full-text finds up to 300 candidates, Python re-ranks with BM25, top 8 with at most 3 per document (`tender/evidence.py` line 13). The draft sees 6 passages of up to 1,700 characters (`tender/draft.py` lines 36 to 37).
-- Recall@8 is 0.738 on the held-out labels with the shipped settings (`eval/heldout_retrieval_labels.json`, as quoted in `EVAL.md`), against a 0.8 trigger that was never met (`EVAL.md` "Retrieval" rows). So the right passage is sometimes not shown, and the draft then lacks it.
+- Recall@8 is 0.738 on the held-out labels with the shipped settings (`eval/results/retrieval_heldout.json`, prf_off, pooled), measured at 8 passages; the draft sees 6, so real recall is lower. That is against a 0.8 trigger that was never met (`EVAL.md` "Retrieval" rows). So the right passage is sometimes not shown, and the draft then lacks it.
 - If nothing is found, a gap marker is written and no model call is made (`DESIGN.md` 4.2).
 
 ### 4.4 Drafting
@@ -90,7 +90,7 @@ Key point for a demo: the third sentence is exactly the kind of thing T-341 hid 
 ### 4.5 The claim check (the part Vishal must be able to defend)
 - Two layers. Layer 1: the model (`claimcheck:v2`) lists each claim and says supported / unsupported / contradicted, with an exact quote. Layer 2: code in `tender/claimcheck.py` (`apply_rules`, line 4658) re-checks the quote is a real substring, figures and names are in the cited passages, citations are in the retrieved set, and many more table, year, unit and wording rules. Rules only downgrade, never upgrade, except a narrow rule-decided `opinion` verdict for plain value statements (`EVAL.md` amendment T-291).
 - `blocking()` (line 4871): anything not `supported` blocks, apart from a rule-decided `opinion`.
-- Fails closed: if the rules crash or run over `RULES_TIME_LIMIT_S = 10.0` seconds, the sentence is marked not checked and blocks (`claimcheck.py` lines 4877 to 4879, `apply_rules_guarded`).
+- Fails closed: if the rules crash or run over `RULES_TIME_LIMIT_S = 10.0` seconds, the sentence is marked not checked and blocks (`claimcheck.py` `apply_rules_guarded`, line 4926).
 - Sentences with a number, year, code or capitalised name that no claim covers become `unchecked` and cannot be attested (`DESIGN.md` 4.4 rule 6; `EVAL.md` T-252 note).
 
 ### 4.6 Coverage, sign-off, export gate
@@ -110,7 +110,7 @@ Sign-in, tenant isolation, CSRF, rate limits, per-day AI caps, logging without p
 |---|---|---|
 | Planted drafts caught (blocked, with a blocking claim on the planted sentence) | 18 of 20 | at least 14 |
 | Honest drafts blocked | 0 of 10 | at most 3 |
-| Cost | $0.0669 (I summed the 30 `usd` fields in the results file: about $0.0669) | within the $0.364 left of Q-23's $0.50 |
+| Cost | $0.0669 (sum of the 30 `usd` fields) | within the $0.364 left of Q-23's $0.50 |
 | Result | PASS | `eval/t341/PREREG.md` pass rule |
 
 I counted in the results file: 18 planted rows have `blocked: true`, planted D08 and D12 are `blocked: false`, and all 10 honest rows are `blocked: false`. Each draft was one model call, attempt count 1.
@@ -188,7 +188,7 @@ Full sheet: `gtm/LIMITS.md`. Open items live on `state/BOARD.md` as todo tasks f
 4. Caught means blocked; an owner can attest an unsupported claim and export it (`DESIGN.md` 4.5).
 5. Pre-registered: rules written before the data and the run. Blind: written by an agent who had not seen the checker. Sealed: file hashed and committed before the run, hash in every result row (`PREREG.md`).
 6. The set is small and easy; earlier honest sets blocked 7 to 11 of about 15 and the L4 false-flag rate was 0.115 (`EVAL.md` amendment 2026-12-03, Results (L4)).
-7. It marks the sentence not checked, which blocks (`claimcheck.py` lines 4877 to 4879).
+7. It marks the sentence not checked, which blocks (`claimcheck.py` `apply_rules_guarded`, line 4926).
 8. Only `unsupported` can be attested; `contradicted`, `unchecked` and unknown never (`DESIGN.md` 4.5 amendment).
 9. The app's trial caps (30,000 tokens a day per tenant) fit about one draft-plus-check pair, so live runs are limited (`DESIGN.md` 4.3).
 10. It adds unsupported content in 10 of 100 sampled claims and puts gap markers on only 18 of 30 trap questions (`EVAL.md` "Results (L4)").
