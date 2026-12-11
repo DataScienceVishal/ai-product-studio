@@ -1286,3 +1286,5 @@ Decision: merged T-366 part 1 (efdcc3c5) after reviewer PASS and a green full su
 ## 2026-12-11 run 43bf
 - T-386: brief moved to products/sme-council-tender-drafting/BRIEF.md, app/BRIEF.md kept as pointer (gtm docs and README still link there). Merged docs-only after reviewer PASS; no test run needed (no code). Reversible.
 - T-383: owner-only sample-data button is described as owner-only in the FAQ rather than shown to members (matches backend `Depends(owner)`). Reversible.
+- T-382: CI paths cover app/**, eval/**, demo-data/**, reviews/*.py and the workflow (reviewer: backend tests read those). Reversible.
+- T-382: the O'Brien names_in fix stays on the branch until a reviewer and security re-check, since it changes every claim check.
