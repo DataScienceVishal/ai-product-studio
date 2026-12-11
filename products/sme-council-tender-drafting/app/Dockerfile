@@ -23,14 +23,20 @@ COPY backend/alembic.ini ./
 COPY --from=frontend /build/dist ./static
 
 RUN useradd --create-home --uid 10001 appuser \
-    && useradd --no-create-home --shell /usr/sbin/nologin --uid 10002 parser
+    && useradd --no-create-home --shell /usr/sbin/nologin --uid 10002 parser \
+    && useradd --no-create-home --shell /usr/sbin/nologin --uid 10003 parsebroker
 # The parse worker (app/tender/parse_worker.py) runs as the separate uid 10002 `parser`, which owns nothing and cannot
-# read the app's /proc/<pid>/environ (T-260, T-248 L4, T-389 L2). Switching uid needs CAP_SETUID and CAP_SETGID, so the
-# entrypoint launch.sh starts as root, drops to appuser with only those two capabilities (ambient, bounding set cut to them)
-# and runs the app from there; the worker clears them again before it reads the upload. The app process is not root, but it keeps CAP_SETUID and CAP_SETGID until the parse broker lands (NEXT-T-388.md). If setpriv or the capabilities are missing, launch.sh exits 127 and the container does not start.
-# The upload reaches the worker through an inherited descriptor (stdin), so no chown and no CAP_CHOWN are needed. If the uid
-# switch is refused the parse fails closed; it never falls back to the app's uid. The deploy (main.bicep) sets
-# PARSE_WORKER_UID=10002; without it the worker shares the app's uid (local runs and tests).
+# read the app's /proc/<pid>/environ (T-260, T-248 L4, T-389 L2). The app holds NO capabilities (T-403, gate L1): the
+# entrypoint launch.sh starts as root only to set up: it starts the parse broker (app/tender/parse_broker.py) as its own
+# uid 10003 `parsebroker` with a minimal environment, no_new_privs and only CAP_SETUID and CAP_SETGID (it never parses a
+# document; it starts each worker as uid 10002), then execs the app as appuser (10001) with no capabilities, an empty
+# bounding set and no_new_privs. The app asks the broker over a unix socket in /run/tender-parse (PARSE_BROKER_SOCKET,
+# directory owned 10003:10001, uid 10002 cannot enter it) and passes the upload as a read-only descriptor; the broker is
+# undumpable and a different uid from the workers, so a compromised worker cannot reach it. If setpriv or the
+# capabilities are missing, or the broker does not start, launch.sh exits non-zero and the container does not start.
+# The upload never has a path, so no chown and no CAP_CHOWN are needed. If the broker is unreachable the parse fails closed;
+# it never falls back to the app's uid. The deploy (main.bicep) sets PARSE_WORKER_UID=10002 (the expected worker uid);
+# without PARSE_BROKER_SOCKET the app starts the worker itself (local runs and tests).
 COPY launch.sh /usr/local/bin/launch.sh
 USER root
 ENTRYPOINT ["/usr/local/bin/launch.sh"]

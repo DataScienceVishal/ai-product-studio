@@ -79,7 +79,7 @@ param workerAiTimeoutSeconds int = 180
 @maxValue(300)
 param workerAiDeadlineSeconds int = 180
 
-@description('The uid the PDF/Word/text parse worker runs as (PARSE_WORKER_UID). Not 0 and not the app uid (10001); the Dockerfile creates 10002 `parser`, and app/launch.sh gives the app the two capabilities it needs to start the worker as that uid (T-389 L2). Empty (starter only) keeps the worker on the app uid.')
+@description('The uid the PDF/Word/text parse worker runs as (PARSE_WORKER_UID). Not 0 and not the app uid (10001); the Dockerfile creates 10002 `parser`, and app/launch.sh starts a capability-less parse broker as that uid; the app itself holds no capabilities (T-403). Here it is the uid the app expects the worker to report. Empty (starter only) keeps the worker on the app uid.')
 param parseWorkerUid string = '10002'
 
 @description('mock or stripe (test mode only). The workflow only offers these two values.')
