@@ -69,3 +69,8 @@ Item f built (0c6d383a): f probe 30/30 -> 0/30 invented exporting, a-e unchanged
 3. Add both as tests; rerun f probe + reviewer's 23 honest / 18 invented probes (both paths, branch vs main); reviewer re-check 1; full suite -n 3 on exact head (none completed on this branch yet; the 0c6d383a run was stopped at hand-off); merge.
 Accepted cost: 3/23 rule-only honest them/money sentences block (fail closed).
 Then items d-transposed, c + d-prose, b (see above).
+
+## Status (run 2f52, 2026-12-11T06:50Z)
+- Item f: DONE, merged b8d2ba01 (round 2 option (a), reviewer re-check 1 PASS).
+- Fix 2 (d transposed): DONE, merged 55ee2f62 (`_row_in_one_unit`; d 3/3 -> 1/3).
+- Next: fix 3 (c + d_wrong_year_prose_row), then fix 4 (b). Run full suites in a whole-repo `git worktree`, not a product-only `git archive` (eval ledger reads state/QUESTIONS.md).
