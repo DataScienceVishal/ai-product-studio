@@ -18,7 +18,7 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | C7 | Export | Export Word document | .docx matches DB; refused without sign-off, after reopen, after evidence removal | E2E `tender_refusal.cjs`, `tender_unicode.cjs`; API `test_tender_export.py` | COVERED-AUTO |
 | C8 | Delete my data | Settings, password, type DELETE, Delete everything | Redirect to signup, API 401, tenant data gone | API `test_hardening.py`, `test_tenancy.py` (account export/delete); HUNT (UI path) | COVERED-AUTO + HUNT-RUN |
 | C9 | Sample data start | Empty evidence page, Try with sample data | Fictional firm, 32 files, one pack with recorded results; no AI call; second load 409 | API `test_tender_demo_seed.py`; HUNT (UI, double click, 375px) | COVERED-AUTO + HUNT-RUN |
-| C10 | Sample pack to export | Open sample pack, sign off, export | Either exportable or the blockers are shown in plain words | HUNT (partial: blockers shown) | GAP (see B-2) |
+| C10 | Sample pack to export | Open sample pack, sign off, export | Either exportable or the blockers are shown in plain words | E2E `tender_export.cjs` (sample scenario) pins the block: after the fake AI redrafts and rechecks all 12 questions the sample still has unsupported claims, so no sign-off or export; a normal pack reaches export in `tender_flow.cjs`, `tender_unicode.cjs`, `tender_export.cjs`; HUNT (blockers shown); B-2 (raw ids in blockers) still open | COVERED-AUTO for the block; sample export itself stays BLOCKED (see section 6) |
 
 ## 2. Tenants and roles
 
@@ -48,8 +48,8 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | L1 | Curly quotes, accents, pound, en dash through the full flow | Preserved in checklist and .docx | E2E `tender_unicode.cjs` | COVERED-AUTO |
 | L2 | Hindi, Tamil, Urdu evidence as .txt and .docx; search in each script | Accepted, 1 page, search finds each | HUNT | HUNT-RUN, no bug |
 | L3 | Hindi + Tamil tender questions through extract, draft, check | Checklist shows text intact; word counts plausible | HUNT | HUNT-RUN (fake AI only; real-model quality on Indic is not tested) |
-| L4 | Indic signer name and company name in header and .docx | Rendered intact | HUNT (company name in nav only; .docx header not reached because sign-off was blocked) | GAP |
-| L5 | Urdu right-to-left layout (dir=rtl) in drafts and checklist | Readable | HUNT screenshot only (no `dir` handling checked) | GAP |
+| L4 | Indic signer name and company name in header and .docx | Rendered intact | E2E `tender_export.cjs` "tender export indic and double click": Devanagari+Tamil signer name in the header and Devanagari+Tamil company name in the title block, answers intact, checked in word/*.xml | COVERED-AUTO |
+| L5 | Urdu right-to-left layout (dir=rtl) in drafts and checklist | Readable | E2E `tender_export.cjs` "tender urdu direction (L5 probe)": Urdu draft text is shown intact; the page has no `dir` attribute at all (no `auto`/`rtl` handling). The probe pins this so a change is noticed | GAP (finding: no dir handling; no feature added) |
 
 ## 5. UI behaviour
 
@@ -57,11 +57,15 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 |---|---|---|---|---|---|
 | U1 | Mobile 375px, every page | Load each route with sample pack | No horizontal page scroll, all content reachable | HUNT | HUNT-RUN (B-1, B-8) |
 | U2 | Double click: Upload, Create pack, Find requirements, Draft, Check, Sign off, Try sample | dblclick | One server request each | UNIT `tender.test.tsx` (buttons disabled while busy); HUNT | HUNT-RUN (B-10 on Confirm) |
-| U3 | Double click Export | dblclick | One download or identical files | HUNT (export was blocked by claims, not exercised) | GAP |
+| U3 | Double click Export | dblclick | One download or identical files | E2E `tender_export.cjs` "tender export indic and double click": dblclick on Export gives exactly 1 export request and 1 download (the busy button blocks the second click); a later fresh export has identical word/*.xml | COVERED-AUTO |
 | U4 | Expired session on action | Clear cookie, click Draft | Redirect to sign-in with a message | API `test_auth.py::test_expired_session_is_rejected`; HUNT | HUNT-RUN (B-11) |
 | U5 | Session revoked in another tab, form half filled | Log out in tab 2, submit in tab 1 | Sign-in prompt; form content kept or user told | HUNT | HUNT-RUN (B-11) |
 | U6 | Refresh and direct link to every route | Open /packs, /pack?id= etc. directly | 200 and renders | API `test_spa.py` | COVERED-AUTO |
 
 ## 6. Not covered (honest list)
 
-C10, L4, L5, U3; export of a pack that really passes the claim check on non-Latin text; real Azure OpenAI timeouts (only the eval harness touches the live model); concurrency of two owners signing off the same pack at once beyond `test_signoff_takes_the_pack_row_lock`; browser tests in Firefox/Safari (Chromium only); screen reader pass.
+Closed in T-398: L4, U3 (COVERED-AUTO). Still open: L5 (GAP: Urdu text gets no `dir="auto"`/`rtl`; probe in `tender_export.cjs`, no feature added).
+
+C10 sample export remains blocked, and that is pinned by `tender_export.cjs`. The sample pack's evidence is multi-sentence prose, so even when the fake AI redrafts and rechecks all 12 questions, the heuristic fake leaves unsupported claims (4.2(a), 4.3, 4.4(b), 4.5, 4.6 and more), and the real claim check correctly refuses sign-off. The earlier "4 undrafted questions" stop (T-393) is a different cause: it is about the seeded recorded state, and the fake redraft clears it. Making the sample exportable needs recorded drafts whose claims all pass the check (T-393), not a weaker gate. The fake path that does reach export is a pack whose evidence is one clean sentence per passage (fixtures in `make_fixtures.py`), now used by 5 e2e scenarios.
+
+Also not covered: export of a pack that really passes the claim check on real-model output; real Azure OpenAI timeouts (only the eval harness touches the live model); concurrency of two owners signing off the same pack at once beyond `test_signoff_takes_the_pack_row_lock`; browser tests in Firefox/Safari (Chromium only); screen reader pass.

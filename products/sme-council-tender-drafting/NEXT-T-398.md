@@ -1,0 +1,16 @@
+# NEXT: T-398 (after slice 1)
+
+Slice 1 done: L4, U3 covered; L5 recorded as GAP; C10 sample pinned as blocked. See `T-398-build.md`.
+
+## Remaining: rows still HUNT-RUN with no automated regression test (TESTPLAN)
+The brief said 12; the plan has 13 rows whose status is exactly HUNT-RUN:
+T2 (B-7), F1 (B-3), F3 (B-4, B-5), F4 (B-4), F5 (B-6, B-8, B-9), F6, F7, L2, L3, U1 (B-1, B-8), U2 (B-10), U4 (B-11), U5 (B-11).
+F6 and F7 found no bug; they are the cheapest to automate (Playwright offline / route delay). Rows tied to open bugs (T2, F3, F4, F5, U1, U2, U4, U5) need the fix first, then a regression test.
+
+## Other
+- L5: decide whether Urdu text should get `dir="auto"`. If yes, change the probe in `tender_export.cjs` to assert it.
+- C10: sample pack export needs recorded drafts whose claims all pass the check (T-393). Do not weaken the gate.
+- B-2 (UUIDs in sign-off blockers) still open.
+
+## Verify
+`cd app && NODE_PATH=$(npm root -g) bash scripts/e2e.sh` (needs Postgres, `backend/.venv`, `frontend` npm ci).
