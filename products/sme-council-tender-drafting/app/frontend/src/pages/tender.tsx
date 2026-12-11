@@ -952,8 +952,9 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
           ) : c.rows.every((r) => r.kind !== "question" || !r.answered) && (
             <p className="mb-3 text-slate-700" data-testid="coverage-empty-drafts">No drafts yet. Use "Draft the answers" on the pack page, then "Check the claims". Coverage then shows what is answered, gaps and flagged sentences.</p>
           )}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <p className="mb-2 text-xs text-slate-600 sm:hidden" data-testid="coverage-scroll-hint">Swipe the table sideways to see every column (Claims and Checked are on the right).</p>
+          <div className="overflow-x-auto" role="region" aria-label="Coverage table, scrolls sideways on small screens" tabIndex={0} data-testid="coverage-scroll">
+            <table className="w-full min-w-[34rem] text-left text-sm">
               <thead><tr className="border-b border-slate-300"><th className="py-2 pr-3">Item</th><th className="pr-3">Answered</th><th className="pr-3">Words</th><th className="pr-3">Gaps</th><th className="pr-3">Claims</th><th>Checked</th></tr></thead>
               <tbody>
                 {c.rows.map((r) => (
@@ -1001,7 +1002,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
               {blockers.length > 0 && (
                 <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   <p className="font-semibold">Sign-off is not possible yet:</p>
-                  <ul className="list-disc pl-5">{blockers.map((r) => <li key={r}>{reasonText(r)}</li>)}</ul>
+                  <ul className="list-disc pl-5">{blockers.map((r, i) => <li key={`${i}-${r}`}>{reasonText(r)}</li>)}</ul>
                 </div>
               )}
               <div data-testid="owner-only-signoff"><Alert kind="info">{OWNER_ONLY_SIGNOFF}</Alert></div>
@@ -1011,7 +1012,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
               {blockers.length > 0 && (
                 <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   <p className="font-semibold">Sign-off is not possible yet:</p>
-                  <ul className="list-disc pl-5">{blockers.map((r) => <li key={r}>{reasonText(r)}</li>)}</ul>
+                  <ul className="list-disc pl-5">{blockers.map((r, i) => <li key={`${i}-${r}`}>{reasonText(r)}</li>)}</ul>
                 </div>
               )}
               {problem && <Alert>{problem}</Alert>}

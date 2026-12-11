@@ -126,7 +126,7 @@ def effective_attestations(db: Session, tenant_id, pack_id, reqs: list[Requireme
 
 
 def gate_inputs(rows: Rows):
-    reqs = [gate.GateReq(str(r.id), r.kind, r.status, r.word_limit) for r in rows.requirements]
+    reqs = [gate.GateReq(str(r.id), r.kind, r.status, r.word_limit, r.ref, r.seq, r.text) for r in rows.requirements]
     drafts = [gate.GateDraft(str(d.id), str(d.requirement_id), d.version, d.text, d.text_sha256, d.check_sha256) for d in rows.drafts]
     att = {a.claim_id: a for a, _ in rows.attestations}
     claims = [gate.GateClaim(str(c.draft_id), c.verdict, tuple(c.cited_ids), c.decided_by, c.id in att, str(c.id),

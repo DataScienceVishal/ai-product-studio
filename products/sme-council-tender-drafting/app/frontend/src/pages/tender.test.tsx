@@ -588,6 +588,24 @@ describe("coverage and sign-off", () => {
     expect((screen.getByRole("button", { name: "Sign off this pack" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("shows a blocker by question number and title, not an id", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov({ export: { allowed: false, reasons: ['missing_draft: question 4.4(b) ("Health and safety") has no draft'] } })));
+    render(<CoveragePage />);
+    expect(await screen.findByText('question 4.4(b) ("Health and safety") has no draft')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+  });
+
+  it("scrolls the coverage table sideways inside a labelled wrapper", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(tbl(cov({})));
+    render(<CoveragePage />);
+    const w = await screen.findByTestId("coverage-scroll");
+    expect(w.className).toContain("overflow-x-auto");
+    expect(w.querySelector("table")).toBeTruthy();
+    expect(screen.getByTestId("coverage-scroll-hint")).toBeTruthy();
+  });
+
   it("shows the server's refusal", async () => {
     at(`/coverage?id=${PID}`);
     serve(tbl(cov(), { [`POST /api/packs/${PID}/signoff`]: () => reply(409, { error: "export_blocked", message: "Sign-off is not possible yet: evidence_removed" }) }));

@@ -70,6 +70,19 @@ class GateReq:
     kind: str
     status: str            # proposed | confirmed | removed
     word_limit: int | None
+    ref: str = ""          # T-396: the buyer's number (4.4(b)) and the first words of the question, so reasons name it
+    seq: int = 0
+    text: str = ""
+
+
+def qlabel(r: GateReq) -> str:
+    """How a person names the question in a reason: its number and a short title, never the database id (unless there is nothing else)."""
+    words = " ".join(r.text.split())
+    title = (words[:50].rstrip() + "...") if len(words) > 50 else words
+    num = r.ref.strip() or (f"no. {r.seq}" if r.seq else "")
+    if num and title:
+        return f'{num} ("{title}")'
+    return num or (f'"{title}"' if title else r.id)
 
 
 @dataclass(frozen=True)
@@ -152,26 +165,26 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
     for r in questions:
         d = latest.get(r.id)
         if d is None:
-            reasons.append(f"missing_draft: question {r.id} has no draft")
+            reasons.append(f"missing_draft: question {qlabel(r)} has no draft")
             continue
         # the text hash is recomputed: a row whose text no longer matches its hash can never count as checked
         if d.check_sha256 is None or d.check_sha256 != d.text_sha256 or d.text_sha256 != sha(d.text):
-            reasons.append(f"not_checked: the latest answer to question {r.id} has no claim check for its current text")
+            reasons.append(f"not_checked: the latest answer to question {qlabel(r)} has no claim check for its current text")
         mine = by_draft.get(d.id, [])
         bad = [c for c in mine if not (c.verdict == "supported" or (c.verdict == "opinion" and c.decided_by == "rule")
                                        or counts_as_attested(c))]  # T-312 attested unsupported; opinion (T-291, rule-set, shown to the signer) does not block; unsupported, contradicted, unchecked or anything unknown
         if bad:
-            reasons.append(f"claims_blocked: {len(bad)} claim(s) in question {r.id} are not supported by evidence")
+            reasons.append(f"claims_blocked: {len(bad)} claim(s) in question {qlabel(r)} are not supported by evidence")
         cited = _cite.mentioned_ids(d.text) | {int(n) for c in mine for n in c.cited_ids}
         bad = [n for n in cited if n > _cite.MAX_ID]
         if bad:  # too big to be an evidence number: say so, instead of printing a number the user never typed
-            reasons.append(f"bad_citation: question {r.id} cites a number that is not an evidence id; fix or remove it")
+            reasons.append(f"bad_citation: question {qlabel(r)} cites a number that is not an evidence id; fix or remove it")
         gone = sorted(n for n in cited - live if n <= _cite.MAX_ID)
         if gone:
             reasons.append("evidence_removed: evidence "
-                           + ", ".join(f"E-{n}" for n in gone) + f" cited in question {r.id} was removed; re-check")
+                           + ", ".join(f"E-{n}" for n in gone) + f" cited in question {qlabel(r)} was removed; re-check")
         if r.word_limit is not None and count_words(d.text) > r.word_limit:
-            reasons.append(f"over_limit: the answer to question {r.id} is over its {r.word_limit}-word limit")
+            reasons.append(f"over_limit: the answer to question {qlabel(r)} is over its {r.word_limit}-word limit")
     if signoff is None:
         reasons.append("no_signoff: the pack has not been signed off")
     else:
