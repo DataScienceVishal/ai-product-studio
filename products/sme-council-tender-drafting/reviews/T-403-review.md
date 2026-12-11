@@ -64,3 +64,35 @@ Postgres 16 local, `TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localho
 - Ingest fallback rules: PASS.
 - Tenant isolation: **FAIL (H1)**.
 - Tests: good behavioural coverage. Add tests for H1 and fix L-e.
+
+## Re-check 1
+
+Branch at cf651a74. I read `git diff ac73f533..HEAD` and ran `tests/test_tender_parse_broker.py` and `tests/test_tender_ingest.py` as root with Postgres: 220 passed, 0 failed, 0 skipped. The root-only `launch.sh` tests ran here.
+
+### Findings from the first review
+
+| Finding | Status | Evidence |
+|---|---|---|
+| H1 (a): read the broker's fds or memory | Closed | `parse_broker.main` calls `make_undumpable()` first and fails closed. The broker is now uid 10003, not the worker uid. The test checks that uid 10002 and 65534 get `PermissionError` on `/proc/<broker>/fd` and `/proc/<broker>/mem`. |
+| H1 (b): replace the socket | Closed | `/run/tender-parse` is `10003:10001 2750`, so uid 10002 cannot enter it. The app checks the server's `SO_PEERCRED` uid against `PARSE_BROKER_UID` before it sends the fd, and fails closed if the variable is unset. Both are tested with an impostor socket. |
+| H1 (c): kill the broker or loop | Closed | The loop and the broker are uid 10003, so a worker cannot signal them. The adapted evil-worker test confirms this. |
+| L-a | Closed | stderr stays attached, with one log line per refusal or failure. |
+| L-b | Closed | The `case` guard allows only `/run/tender-parse` or `/tmp/tender-launch-*/run` with no `..`. |
+| L-c | Closed | The broker replies `busy`. Ingest passes it through only in broker mode, and the route maps it to 503 with Retry-After. `MAX_WORKERS` is now 2, which fits the 1 GiB container. |
+| L-d | Open (accepted) | There is still no broker probe in `/healthz`. The build notes list it. |
+| L-e | Closed | The tests copy the code to a world-readable directory and skip cleanly. |
+| L-f | Closed | There is now a total 10 s header deadline. |
+
+### New findings
+
+- **M1 (Medium, follow-up, not blocking): workers inherit CAP_SETUID and CAP_SETGID through the ambient set.**
+  - **Where:** `launch.sh` gives the broker `--ambient-caps=+setuid,+setgid`. A uid change from 10003 to 10002 that never passes through 0 keeps capabilities, and ambient capabilities survive `execve`.
+  - **What I saw:** I reproduced the setpriv chain. The child spawned with `Popen(user=10002)` had CapEff, CapPrm and CapAmb all set to `c0`, and `setresuid(10001)` succeeded. That means it could take the app's uid and read the app's `/proc/<pid>/environ` (the AI key and the DB URL).
+  - **Why it is contained today:** `parse_worker.main` calls `drop_privileges()` (ambient clear, capset to zero, no_new_privs) before it reads stdin, and fails closed if that is refused. The launch test also asserts `cap_eff_after == 0` end to end.
+  - **Why it still matters:** one piece of userland code is the only thing stopping an any-uid escape. On main, the kernel gave workers no capabilities at all.
+  - **Fix:** in `parse_broker.main`, after `make_undumpable()`, call `prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL)` and fail closed. The broker keeps the two capabilities in its permitted and effective sets for `setresuid`. A worker's `execve` then starts it with zero capabilities from the kernel, and `drop_privileges` becomes true defence in depth. Add a test that the worker's `cap_eff` before the drop is `0000000000000000`, and update the test comment at about line 507.
+- **L-g:** the `parse_worker.drop_privileges` docstring still says the broker "holds no capabilities" and calls the drop a "harmless no-op" in the container. Both statements are now wrong. Fix the wording along with M1.
+
+### Verdict: PASS
+
+H1 is closed with tested evidence, and the tests are green. M1 should be a follow-up task, done before G4. It is not exploitable today, because the capabilities are dropped before any untrusted input is read.
