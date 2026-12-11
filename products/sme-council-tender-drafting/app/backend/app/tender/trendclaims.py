@@ -508,7 +508,7 @@ def _coord_heads(span: str, d: str, k: Decimal) -> list[tuple[set[str], set[str]
     return out if len(out) >= 2 else []
 
 
-_SYN = [frozenset(_stem(w) for w in g.split()) for g in ("staff workforce employees employee headcount people personnel",)]
+_SYN = [frozenset(_stem(w) for w in g.split()) for g in ("staff workforce employees employee headcount people personnel fte post posts", "income revenue turnover")]
 _MEASURE = frozenset(_stem(w) for w in "staff headcount workforce employees volunteers budget turnover revenue income spend cost costs".split())
 
 
@@ -527,8 +527,11 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
     # T-379: synonyms (workforce/employees/staff) are matched to the row as one group; a piece with no row at all is still enforced when it is a known measure noun ("Budget and headcount doubled" vs a Budget-only table)
     labels = [lab for p in ev for t in tables_of(p) for lab, _v, _r in t.rows]
     pieces = _coord_heads(span, d, k)
-    # T-379: one row whose label names every conjunct ("Health & safety training hours", "Staff and volunteers") is one combined measure, which the ordinary check already backed
-    if any(all(h & {_stem(w) for w in re.findall(r"[a-z]+", lab.casefold())} for h, _w in pieces) for lab in labels):
+    # T-379 r2: one row whose label names every conjunct ("Health & safety training hours", "Staff and volunteers") is one combined measure the ordinary check already backed,
+    # but only when no conjunct also has a row of its own (else a decoy label such as "Staff training budget" would skip the per-conjunct checks)
+    lw = lambda lab: {_stem(w) for w in re.findall(r"[a-z]+", lab.casefold())}
+    combined = [lab for lab in labels if all(h & lw(lab) for h, _w in pieces)]
+    if combined and not any(_row_matches(lab, _syn_expand(h)) for h, _w in pieces for lab in labels if lab not in combined):
         return True
     for heads, words in pieces:
         ex = _syn_expand(heads)

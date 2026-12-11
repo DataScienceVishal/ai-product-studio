@@ -15,3 +15,8 @@ Probes (raw / flat / production, main vs branch), reviews/T-379-probe.py (24 new
 Tests: tests/test_tender_trendclaims_t379.py (19 invented, 17 honest, each on raw and production paths). Targeted run from app/backend (`/home/user/venv-t379/bin/python -m pytest -q -p no:warnings tests/test_tender_trendclaims*.py tests/test_tender_claimcheck*.py`, needs local Postgres, started with pg_ctlcluster 16 main) exited 0, no F/E. Full suite not run.
 
 Risk for reviewer: _MEASURE list closed and small; a genuine invented conjunct outside the list (customers, contracts) still exports; "cost/income" as a non-head modifier word with no row could block an honest claim whose cited row has a differently-worded label.
+
+## Round 2 (reviewer CHANGES)
+- Combined-row shortcut now applies only when no conjunct has a row of its own other than the combined row (fixes x01, x12: decoy labels no longer skip the per-conjunct checks).
+- Synonym groups: staff/workforce/employees/headcount/people/personnel/fte/post(s) and income/revenue/turnover (fixes r04, r05).
+- Probes vs main 5efcc697 on all files incl. T-379-probe-rev.py (raw/flat/production): honest export->block 0, invented block->export 0; one improvement (r07). Tests: 4 cases added (x01, x12, r04, r05); targeted run exit 0.
