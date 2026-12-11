@@ -96,3 +96,33 @@ I added 10 new probes (y01-y10, 6 invented and 4 honest) to `reviews/T-379-probe
    - **y09:** "Health & safety training hours doubled". Rows: "Health & safety training hours" 50 to 100, plus "Training hours" 40 to 45. Main exports on raw and production; the branch blocks.
    - **Why:** the conjunct "safety training hours" (head `hour`) matches the separate "Training hours" row. That disables the shortcut, so the per-conjunct check then fails.
    - **Fix:** a row of a conjunct's own should only disable the shortcut when that conjunct is a measure noun from `_MEASURE` or its synonyms. A head like `hour`, which is the shared head noun of the combined phrase, should not count. Another option: exclude labels that are a suffix of a combined label ("Training hours" inside "Health & safety training hours"). Add y09 as an honest test.
+
+## Re-check 2 (commit e4cabdfc)
+
+**Verdict: CHANGES**
+
+Round 3 fixes both round-2 issues:
+- **y03** now blocks on all three paths, the same as main.
+- **y09** now exports on raw and production, the same as main.
+
+I added 6 new probes, z01-z06, to `reviews/T-379-probe-rev.py`.
+
+**Probes, branch vs main** (raw / flat / production):
+- **Existing probe files** (443 rows): 0 honest export to block and 0 invented block to export. The only changes are the known gains: T-375 has 4, T-375-r1 has 6 and T-379 has 10. All the others have 0 changes.
+- **T-379-probe-rev** (40 rows): 0 honest export to block, and **1 invented block to export (z04)**.
+- **Synonym expansion when the conjunct has its own row:**
+  - z01 (own Revenue row +10%, Income doubled) blocks.
+  - z02 (own Revenue row doubled, Income +5%) exports.
+  - Both give the same result as main.
+- **A non-measure extra row beside a combined row:** z03, "Repairs and maintenance hours doubled" with an extra "Maintenance hours" row up 10%, changes from block to export. That is a gain.
+- **Same as main:** z05 (invented) blocks and z06 (honest) exports, on raw and production.
+
+**Targeted test:** `tests/test_tender_trendclaims_t379.py` passes (40 tests).
+
+### Critical issue
+
+1. **The shortcut gate does not recognise "personnel", so z04 flips from block to export.** See `trendclaims.py:534`, the condition `if h & _MEASURE`.
+   - **z04:** "Budget and personnel doubled". Rows: Staff 20 to 25, and "Personnel budget £k" 100 to 200. Main blocks; the branch exports on raw and production.
+   - **Why:** `personnel` is in the staff synonym group but not in `_MEASURE`. So that conjunct's own synonym row (Staff, +25%) does not turn the shortcut off. Meanwhile the decoy label "Personnel budget" names both conjuncts, so the shortcut fires and backs the claim.
+   - The same gap covers `people`, `employee`, `fte` and `post`. (`employees` is listed in `_MEASURE`, but in its plural form.)
+   - **Fix:** test `_syn_expand(h) & _MEASURE` in the gate, or add every synonym-group word to `_MEASURE`. Add z04 as a regression test.

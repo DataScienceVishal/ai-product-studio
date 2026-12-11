@@ -48,6 +48,13 @@ C = [
  ("HON", "y08 Staff and volunteers doubled (combined row only, Budget row too)", "Staff and volunteers doubled" + Y, T(("Budget £k", 100, 105), ("Staff and volunteers", 30, 60))),
  ("HON", "y09 Health & safety training hours doubled (plus Training hours row)", "Health & safety training hours doubled" + Y, T(("Health & safety training hours", 50, 100), ("Training hours", 40, 45))),
  ("HON", "y10 Income and expenditure doubled (separate rows + Income/expenditure ratio)", "Income and expenditure doubled" + Y, T(("Income £k", 100, 200), ("Expenditure £k", 90, 180), ("Income/expenditure ratio", 1.1, 1.1))),
+ # re-check 2: round-3 conditions
+ ("INV", "z01 Revenue and budget doubled (own Revenue row +10%, Income x2)", "Revenue and budget doubled" + Y, T(("Revenue £k", 100, 110), ("Income £k", 100, 200), ("Budget £k", 100, 200))),
+ ("HON", "z02 Revenue and budget doubled (own Revenue row x2, Income +5%)", "Revenue and budget doubled" + Y, T(("Revenue £k", 100, 200), ("Income £k", 100, 105), ("Budget £k", 100, 200))),
+ ("HON", "z03 Repairs and maintenance hours doubled (plus Maintenance hours row)", "Repairs and maintenance hours doubled" + Y, T(("Repairs and maintenance hours", 100, 200), ("Maintenance hours", 30, 33))),
+ ("INV", "z04 Budget and personnel doubled (Staff +25%, decoy Personnel budget x2)", "Budget and personnel doubled" + Y, T(("Staff", 20, 25), ("Personnel budget £k", 100, 200))),
+ ("INV", "z05 Staff and volunteers doubled (combined x2, Volunteers +10%)", "Staff and volunteers doubled" + Y, T(("Staff and volunteers", 30, 60), ("Volunteers", 10, 11))),
+ ("HON", "z06 Staff and volunteer costs doubled (combined cost row x2, Staff headcount +10%)", "Staff and volunteer costs doubled" + Y, T(("Staff and volunteer costs £k", 30, 60), ("Staff", 20, 22))),
 ]
 
 
