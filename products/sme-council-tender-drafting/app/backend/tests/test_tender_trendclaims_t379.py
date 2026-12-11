@@ -58,6 +58,8 @@ INVENTED = [
     ("Staff together with volunteers doubled", T(("Staff", 20, 40), ("Volunteers", 15, 18))),
     ("Staff & volunteers doubled", T(("Staff", 20, 40), ("Volunteers", 15, 18))),
     ("Staff/volunteers doubled", T(("Staff", 20, 40), ("Volunteers", 15, 18))),
+    ("Budget and personnel doubled", T(("Staff", 20, 25), ("Personnel budget £k", 100, 200))),   # z04: synonym-only measure conjunct still turns the combined-row shortcut off
+    ("Budget and people doubled", T(("Staff", 20, 25), ("People budget £k", 100, 200))),
 ]
 
 
