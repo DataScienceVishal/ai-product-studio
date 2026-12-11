@@ -207,3 +207,10 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Options: A) Yes: the studio prepares the private demo pack (brief, demo script, limits sheet) and starts G4 prep ⭐ B) Not yet: one more blind test on longer drafts first (needs a new spend approval) C) Park it and scout
 - Recommended: A, because the pre-registered bar was met with room on both sides and the gaps are written down.
 - If no answer: A after 12 hours (reversible; nothing is shown to anyone without you).
+
+## Q-26 (status: open; queued by run 21a9 2026-12-11T17:28Z, T-388; involves spend and Azure, so no default: waits for an explicit answer)
+- Decision: May the studio deploy the tender demo to Azure (private URL, sample data only)?
+- Context: The deploy path is built and reviewed (T-388 merged 5ce4dc08: manual-trigger workflow, costs already approved under Q-5, about $5/month in the studio). One security item (T-403, the app process can still regain root) must be fixed before any real customer upload, not before a sample-data demo.
+- Options: A) Yes: set the GitHub repository variable STUDIO_AZURE_APPROVED=yes; the studio runs the workflow and demos with sample data only until T-403 closes B) Wait until T-403 is fixed, then deploy C) Not yet; keep demoing locally
+- Recommended: A, because a stable private URL is the last big G4 gap and sample data carries no customer risk
+- If no answer: waits (ask-first: spend and Azure); the studio works on T-403 meanwhile
