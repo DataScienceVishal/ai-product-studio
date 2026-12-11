@@ -36,6 +36,7 @@ def blocked_prod(claim, passage):
 
 
 INVENTED = [
+    ("Staff turnover and budget doubled", T(("Budget £k", 100, 200), ("Income £k", 100, 200), ("Staff turnover %", 10, 11))),   # y03
     ("Budget and staff doubled", T(("Budget £k", 100, 200), ("Staff", 20, 25), ("Staff training budget £k", 5, 6))),                                   # x01 decoy combined label
     ("Income and staff costs doubled", T(("Income £k", 100, 200), ("Staff costs £k", 50, 55), ("Staff costs as % of income", 50, 27))),              # x12
     ("Budget and headcount doubled", B),                      # n01
@@ -67,6 +68,7 @@ def test_invented_blocks(claim, passage):
 
 
 HONEST = [
+    ("Health & safety training hours doubled", T(("Health & safety training hours", 50, 100), ("Training hours", 40, 45))),   # y09
     ("Budget and staff doubled", T(("Budget £k", 100, 200), ("FTE posts", 20, 40))),                  # r04
     ("Revenue and staff doubled", T(("Income £k", 100, 200), ("Staff", 20, 40))),                     # r05
     ("Budget and workforce doubled", BS2),

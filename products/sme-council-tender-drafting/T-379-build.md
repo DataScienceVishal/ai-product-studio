@@ -20,3 +20,6 @@ Risk for reviewer: _MEASURE list closed and small; a genuine invented conjunct o
 - Combined-row shortcut now applies only when no conjunct has a row of its own other than the combined row (fixes x01, x12: decoy labels no longer skip the per-conjunct checks).
 - Synonym groups: staff/workforce/employees/headcount/people/personnel/fte/post(s) and income/revenue/turnover (fixes r04, r05).
 - Probes vs main 5efcc697 on all files incl. T-379-probe-rev.py (raw/flat/production): honest export->block 0, invented block->export 0; one improvement (r07). Tests: 4 cases added (x01, x12, r04, r05); targeted run exit 0.
+
+## Round 3
+- y03: synonyms expand only when no row matches the conjunct's own words. y09: only a measure-noun conjunct's own row turns off the combined-row shortcut. Probes main vs branch (all files incl. T-379-probe-rev): 0 honest export->block, 0 invented block->export; targeted tests exit 0.

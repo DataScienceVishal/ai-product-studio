@@ -531,10 +531,10 @@ def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bo
     # but only when no conjunct also has a row of its own (else a decoy label such as "Staff training budget" would skip the per-conjunct checks)
     lw = lambda lab: {_stem(w) for w in re.findall(r"[a-z]+", lab.casefold())}
     combined = [lab for lab in labels if all(h & lw(lab) for h, _w in pieces)]
-    if combined and not any(_row_matches(lab, _syn_expand(h)) for h, _w in pieces for lab in labels if lab not in combined):
+    if combined and not any(_row_matches(lab, _syn_expand(h)) for h, _w in pieces if h & _MEASURE for lab in labels if lab not in combined):
         return True
     for heads, words in pieces:
-        ex = _syn_expand(heads)
+        ex = heads if any(_row_matches(lab, heads) for lab in labels) else _syn_expand(heads)   # T-379 r3: synonyms only when no row matches the conjunct's own words
         if any(_row_matches(lab, ex) for lab in labels):
             if not _mult_backed_one(span, d, k, ev, quote, (ex, words | ex)):
                 return False
