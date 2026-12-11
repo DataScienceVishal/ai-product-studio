@@ -2,7 +2,7 @@
 # Container entrypoint (T-388, T-389 L2, T-403 L1 and fix round 1). Starts as root only to set things up; afterwards the
 # app holds NO capability and no process shares a uid with the parse workers except the workers themselves.
 #  1. The parse broker (app/tender/parse_broker.py) starts as uid/gid 10003 `parsebroker` with a minimal environment,
-#     no_new_privs, and ONLY CAP_SETUID and CAP_SETGID (inheritable, ambient and bounding sets cut to those two): it needs
+#     no_new_privs, and ONLY CAP_SETUID and CAP_SETGID (inheritable, ambient and bounding sets cut to those two; the broker then clears its own ambient set, T-406, so workers start with none): it needs
 #     them to start each parse worker as uid/gid 10002 `parser` with no supplementary groups. It never parses a document, it
 #     is undumpable (PR_SET_DUMPABLE 0), and a worker (uid 10002, no capabilities) cannot signal, ptrace or pidfd_getfd it.
 #     A tiny sh loop, also uid 10003, restarts it if it dies; uid 10002 cannot kill or replace that loop either.

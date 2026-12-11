@@ -55,12 +55,13 @@ def make_undumpable() -> None:
 
 
 def drop_privileges() -> None:
-    """Give up every Linux capability and forbid gaining any (T-388, T-389 L2, T-403). The deployed worker is started by the
-    parse broker (parse_broker.py), which holds no capabilities, so in the container this is a harmless no-op that sets
-    no_new_privs. It stays as defence in depth for direct mode (no broker), where the app may pass CAP_SETUID and CAP_SETGID
-    on exec and a worker that kept them could become the app's uid again: clear the ambient set, zero the effective,
-    permitted and inheritable sets (capset), set no_new_privs. A refusal raises and the parse fails closed. Linux only;
-    elsewhere it does nothing."""
+    """Give up every Linux capability and forbid gaining any (T-388, T-389 L2, T-403, T-406). Defence in depth. The deployed
+    worker is started by the parse broker (parse_broker.py), which clears its ambient capability set at start, so the kernel
+    already hands the worker zero capabilities at execve and this drop changes nothing there except setting no_new_privs. It
+    still matters where that might not hold: direct mode (no broker), where the app may pass CAP_SETUID and CAP_SETGID on exec,
+    or a broker started without the ambient clear. A worker that kept them could become the app's uid again, so: clear the
+    ambient set, zero the effective, permitted and inheritable sets (capset), set no_new_privs. A refusal raises and the parse
+    fails closed. Linux only; elsewhere it does nothing."""
     if not sys.platform.startswith("linux"):
         return
     import ctypes
@@ -84,11 +85,12 @@ def drop_privileges() -> None:
 
 def process_info() -> dict:
     """uid and effective capability mask of this process, for the parent's one-time log line (no secrets, no document data)."""
-    info = {"uid": os.getuid(), "cap_eff": "unknown"}
+    info = {"uid": os.getuid(), "cap_eff": "unknown", "cap_prm": "unknown", "cap_amb": "unknown"}
+    keys = {"CapEff:": "cap_eff", "CapPrm:": "cap_prm", "CapAmb:": "cap_amb"}
     try:
         for line in open("/proc/self/status"):
-            if line.startswith("CapEff:"):
-                info["cap_eff"] = line.split()[1]
+            if line.split(":")[0] + ":" in keys:
+                info[keys[line.split(":")[0] + ":"]] = line.split()[1]
     except OSError:
         pass
     return info
