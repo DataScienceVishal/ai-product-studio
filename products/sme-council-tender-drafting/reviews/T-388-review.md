@@ -83,3 +83,37 @@ The 4 failures in the 8-process runs are all wall-clock assertions under CPU ove
 T-387 counted outcomes "from the progress output" because `addopts = "-q"` plus `-q` hides the summary line. Two things are likely: one or more files were run in two of its four shards (double-counting would also explain +6 xfailed, since `test_tender_claimcheck_t271b.py` has exactly 6), or a hand tally was wrong. It kept no logs, so I cannot name the exact cause. In my logs the dots on the progress lines equal the passed count exactly (13,479), so progress output read correctly gives the right number.
 
 **Recommendation:** count full-suite runs with `-o addopts= -q` (the summary line) or with `--junitxml`, check that the total equals `--collect-only`, and correct the 15,529 figure in `T-387-review.md`.
+
+## Re-check 1 (3ef5aca9): **PASS**
+
+The branch head is now `3ef5aca9`: `4153d0ed` (reviewer fixes) plus a merge of origin/main. The merge brought in only review and board files. Since fbf7b07c, the only code changes under `app/` are a test docstring, `test-bicep-identities.sh`, `launch.sh` and Dockerfile comments, and SECURITY.md. I tested in a fresh detached worktree at 3ef5aca9, with no Azure.
+
+- **H1 (jobs as root): closed.** Unchanged since fbf7b07c. All three jobs use `command: ['setpriv']` + `noCapsLauncher`. Locally that gives uid 10001, CapEff/CapBnd/CapAmb all 0, NoNewPrivs 1, and `setuid(0)` returns EPERM.
+- **H2 (identities test red): closed.** `test-bicep-identities.sh` now expects `["setpriv"]` and args that contain `noCapsLauncher`, `app.maintenance` and `cancels`. Result: all checks passed.
+- **M1 (app holds CAP_SETUID/SETGID): accepted and tracked.** I found no "never root" claim left in the Dockerfile, launch.sh, SECURITY.md, HANDOVER, T-388-build.md or infra/README. They now say "not root, but keeps CAP_SETUID and CAP_SETGID until the parse broker lands". The broker is T-403 and NEXT-T-388.md item 2; security accepted it as a pre-go-live item. It must close before any real customer data.
+- **M2 (failure-mode wording): closed.** The build note, launch.sh, Dockerfile, SECURITY.md and NEXT now say that setpriv exits 127 and the container does not start.
+- **Infra tests at 3ef5aca9 (Bicep 0.32.4):**
+  - `main`, `shared` and `deploy-role` bicep plus both bicepparam files compile with no errors.
+  - `test-tender-deploy.sh`: **41 passed, 0 failed**, both building its own templates and with CI-style file arguments.
+  - `test-bicep-identities.sh`: **all checks passed**.
+  - `cost-guard.sh`: OK.
+  - `test-deploy-role.sh`: **67 passed**.
+  - `test-db-setup.sh`: **33 passed**.
+  - `bash -n` on all `*.sh` and `launch.sh`: OK.
+  - actionlint 1.7.12 is clean on both tender workflows.
+  - `test-deploy-workflow.sh` fails ("no workflow at …/_starter-deploy.yml"). This is the known starter-only script with a wrong default path, left out of the tender CI on purpose (CI header lines 6-8). It is not a regression.
+- **Builder shard logs (`/tmp/run388_{0..3}.log`):**
+  - They hold progress output only. Each ends with `exit 0` and has no summary line.
+  - I counted the progress characters myself: passed 1,773 + 5,503 + 3,029 + 3,181 = **13,486**; skipped 4 + 24 + 23 + 10 = **61**; xfailed 1 + 10 + 10 + 10 = **31**; F/E **0**.
+  - Total **13,578**, which equals `/tmp/collect388.log` ("13578 tests collected") and my own collect count. The claim checks out.
+  - The logs were written at 17:22-17:24, after the 17:19 commit.
+  - No backend code changed since fbf7b07c. My own isolated full run of fbf7b07c (13,485 passed + 1 wall-clock flake that passes alone, 61 skipped, 31 xfailed) agrees.
+- **Builder's note: `test-tender-deploy.sh` fails 2 checks when `AZURE_OPENAI_DEPLOYMENT` is set but empty.**
+  - Reproduced. In two-argument mode, the parameters file is compiled from whatever environment the caller has. With `AZURE_OPENAI_DEPLOYMENT=` it fails "AI deployment is gpt-5-mini by default".
+  - The second failure ("database url parameters are empty…") came from my sandbox's own placeholder `AZURE_OPENAI_API_KEY` leaking into `build-params`, not from the empty deployment name.
+  - Self-build mode (no arguments) is hermetic (`env -i`) and passes even with the variable set empty.
+  - The tender CI build step sets none of these variables, and the deploy workflow falls back to `gpt-5-mini` when the secret is empty (`secrets.AZURE_OPENAI_DEPLOYMENT || 'gpt-5-mini'`).
+  - **Low; not a blocker, and fine to fix later:** have CI run `build-params` under `env -i` (or let the script always build its own parameters file), so the default-value assertions cannot pick up the caller's environment.
+- **Nit:** a blind replace garbled the docstring of `test_worker_ids_refuses_root_and_negative` (`test_tender_ingest.py` line 1260). It now reads "(the parse fails, the parse fails)". Change it to "(the parse fails; the worker never runs as root)" in any later commit.
+
+**Verdict: PASS.** It can merge once CI on the branch is green. Open follow-ups: T-403 (parse broker), the hermetic build-params for CI, a smoke-test parse step after the first deploy, and the docstring nit.
