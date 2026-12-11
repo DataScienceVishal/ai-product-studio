@@ -126,3 +126,38 @@ I added 6 new probes, z01-z06, to `reviews/T-379-probe-rev.py`.
    - **Why:** `personnel` is in the staff synonym group but not in `_MEASURE`. So that conjunct's own synonym row (Staff, +25%) does not turn the shortcut off. Meanwhile the decoy label "Personnel budget" names both conjuncts, so the shortcut fires and backs the claim.
    - The same gap covers `people`, `employee`, `fte` and `post`. (`employees` is listed in `_MEASURE`, but in its plural form.)
    - **Fix:** test `_syn_expand(h) & _MEASURE` in the gate, or add every synonym-group word to `_MEASURE`. Add z04 as a regression test.
+
+## Re-check 3 (commit 43721ed5)
+
+**Verdict: PASS**
+
+Round 4 is the one-token fix recommended in re-check 2. At `trendclaims.py:534` the shortcut gate now tests `_syn_expand(h) & _MEASURE` instead of `h & _MEASURE`. A conjunct that is only a synonym of a measure noun (personnel, people, employee, fte, post) now has its synonym row turn the combined-row shortcut off. The change only affects those synonym-only conjuncts. Conjuncts already in `_MEASURE` behave exactly as before. Two regression tests were added: z04 itself, and a "people" twin.
+
+I added 9 new probes, z07-z15, to `reviews/T-379-probe-rev.py`:
+- **Invented (z07-z10):** the employee, FTE, post and people variants of z04. Each has a decoy combined label at x2 while the synonym row is flat.
+- **Honest (z11-z15):** the shortcut still has to serve them. They pair a combined row with a synonym-matching extra row (People/Posts/Employee/FTE combined rows, Personnel own rows).
+
+**Probes, branch vs main** (raw / flat / production; main = origin/main 62817c7a):
+
+| Probe file | Rows | Honest export to block | Invented block to export | Other changes (gains) |
+|---|---|---|---|---|
+| T-366-probe | 22 | 0 | 0 | 0 |
+| T-366b-probe | 70 | 0 | 0 | 0 |
+| T-366c-probe / 2 / 3 | 90 / 36 / 19 | 0 | 0 | 0 |
+| T-375-probe | 33 | 0 | 0 | 4 (i05, i06, i08, i09) |
+| T-375-probe-r1 | 9 | 0 | 0 | 6 (n01-n03, n05, n06, n08) |
+| T-376-probe / r1 | 96 / 44 | 0 | 0 | 0 |
+| T-379-probe | 24 | 0 | 0 | 10 (a01-a10) |
+| T-379-probe-rev | 49 | 0 | 0 | 12 (r07, x02, x04-x08, x11, y02, y04, z03, z09) |
+| **Total** | **492** | **0** | **0** | 32 |
+
+- **z04** now blocks on all three paths, the same as main.
+- **Same probes on the pre-fix commit 79152739:** z04, z08 (FTE), z09 (post) and z10 (people) all exported there. All four block on 43721ed5. So the fix closes the whole synonym class, not just "personnel". z07 (employee) already blocked before the fix.
+- z09 is a gain over main: main exports it.
+- All honest z11-z15 rows give the same result as main (export on raw and production).
+
+**Targeted test:** `tests/test_tender_trendclaims_t379.py` gives `44 passed in 4.69s`. I did not run the full suite here; the lead is running it separately. Merge still needs that suite to be green.
+
+### Suggestions (non-blocking)
+- Add z08 (FTE) and z10 (people, Workforce row) as tests next to z04. They cover the same gate from the other two synonym spellings.
+- The flat path still blocks most honest coordinated claims on both main and the branch. That predates this change, as noted in earlier rounds.

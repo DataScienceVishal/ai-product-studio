@@ -55,6 +55,16 @@ C = [
  ("INV", "z04 Budget and personnel doubled (Staff +25%, decoy Personnel budget x2)", "Budget and personnel doubled" + Y, T(("Staff", 20, 25), ("Personnel budget £k", 100, 200))),
  ("INV", "z05 Staff and volunteers doubled (combined x2, Volunteers +10%)", "Staff and volunteers doubled" + Y, T(("Staff and volunteers", 30, 60), ("Volunteers", 10, 11))),
  ("HON", "z06 Staff and volunteer costs doubled (combined cost row x2, Staff headcount +10%)", "Staff and volunteer costs doubled" + Y, T(("Staff and volunteer costs £k", 30, 60), ("Staff", 20, 22))),
+ # re-check 3: synonym-only measure conjuncts (employee / fte / post / people) at the shortcut gate
+ ("INV", "z07 Budget and employee doubled (Staff +25%, decoy Employee budget x2)", "Budget and employee numbers doubled" + Y, T(("Staff", 20, 25), ("Employee budget £k", 100, 200))),
+ ("INV", "z08 Budget and FTE doubled (Staff +25%, decoy FTE budget x2)", "Budget and FTE doubled" + Y, T(("Staff", 20, 25), ("FTE budget £k", 100, 200))),
+ ("INV", "z09 Budget and posts doubled (Staff +25%, decoy Budget per post x2)", "Budget and posts doubled" + Y, T(("Staff", 20, 25), ("Budget per post £k", 100, 200))),
+ ("INV", "z10 Spend and people doubled (Workforce +10%, decoy People spend x2)", "Spend and people doubled" + Y, T(("Workforce", 20, 22), ("People spend £k", 100, 200))),
+ ("HON", "z11 People and organisations supported doubled (combined x2, Staff +10%)", "People and organisations supported doubled" + Y, T(("People and organisations supported", 100, 200), ("Staff", 20, 22))),
+ ("HON", "z12 Posts and volunteers doubled (combined x2, Budget +5%)", "Posts and volunteers doubled" + Y, T(("Posts and volunteers", 30, 60), ("Budget £k", 100, 105))),
+ ("HON", "z13 Personnel and budget doubled (own rows x2 + Personnel budget x2)", "Personnel and budget doubled" + Y, T(("Personnel", 20, 40), ("Budget £k", 100, 200), ("Personnel budget £k", 50, 100))),
+ ("HON", "z14 Employee and volunteer hours doubled (combined x2, Staff +10%)", "Employee and volunteer hours doubled" + Y, T(("Employee and volunteer hours", 500, 1000), ("Staff", 20, 22))),
+ ("HON", "z15 FTE and volunteer costs doubled (combined x2, Staff +10%)", "FTE and volunteer costs doubled" + Y, T(("FTE and volunteer costs £k", 30, 60), ("Staff", 20, 22))),
 ]
 
 
