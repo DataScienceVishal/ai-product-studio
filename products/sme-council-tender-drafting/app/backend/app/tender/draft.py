@@ -476,8 +476,9 @@ def save_version(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, d
 
 def enforce_version_cap(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, cap: int) -> None:
     """T-400: make room so that after one more save the question has at most `cap` versions. Prunes the oldest versions that
-    nothing refers to: never the latest, never one with claim-check rows or an attestation (those hang off the draft id), and
-    nothing at all when the pack has an export record (the audit keeps its drafts). If that cannot make room, 409."""
+    nothing in the audit refers to: never the latest, never one with an attestation (it must outlive the draft), and nothing at
+    all when the pack has an export record. Claim-check rows alone do not protect a version (they cascade with it; the
+    latest version's check is kept). If that cannot make room, 409."""
     if db.scalar(select(func.count()).select_from(Draft).where(Draft.tenant_id == tenant_id, Draft.requirement_id == requirement_id)) < cap:
         return
     pack_id = db.scalar(select(Requirement.pack_id).where(Requirement.tenant_id == tenant_id, Requirement.id == requirement_id))
@@ -488,14 +489,14 @@ def enforce_version_cap(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.
     victims: list = []
     if not exported:
         latest_v = rows[-1][1]
-        used = set(db.scalars(select(Claim.draft_id).where(Claim.tenant_id == tenant_id, Claim.draft_id.in_([i for i, _ in rows]))))
-        used |= set(db.scalars(select(ClaimAttestation.draft_id).where(ClaimAttestation.tenant_id == tenant_id,
-                                                                       ClaimAttestation.draft_id.in_([i for i, _ in rows]))))
+        used = set(db.scalars(select(ClaimAttestation.draft_id).where(ClaimAttestation.tenant_id == tenant_id,
+                                                                     ClaimAttestation.draft_id.in_([i for i, _ in rows]))))
         victims = [i for i, v in rows if v != latest_v and i not in used][:excess]
     if len(victims) < excess:
-        raise AppError(409, "too_many_versions", f"This answer already has {len(rows)} saved versions and none of the older ones "
-                       "can be removed because they have been checked, attested or exported. Copy your text, then reopen the pack "
-                       "or contact support.")
+        why = ("this pack has been exported, so its saved versions are kept for the audit" if exported else
+               "the older ones carry attestations, which are kept for the audit")
+        raise AppError(409, "too_many_versions", f"This answer has {len(rows)} saved versions, the most allowed, and none can be "
+                       f"removed because {why}. Copy your text into another question or ask support to archive old versions.")
     db.execute(delete(Draft).where(Draft.tenant_id == tenant_id, Draft.id.in_(victims)))
 
 

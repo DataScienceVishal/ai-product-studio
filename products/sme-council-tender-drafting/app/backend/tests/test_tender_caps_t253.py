@@ -448,37 +448,54 @@ def _versions(db, rid):
     return sorted(v for (v,) in db.execute(select(Draft.version).where(Draft.requirement_id == uuid.UUID(rid))))
 
 
-def test_draft_versions_are_capped_and_referenced_ones_kept(client, app, db, monkeypatch):
-    from app.tender_models import Claim, Draft
-    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 5)
+def _claim(db, d):
+    from app.tender_models import Claim
+    db.add(Claim(tenant_id=d.tenant_id, draft_id=d.id, seq=1, span="x", kind="factual", cited_ids=[], verdict="supported"))
+
+
+def _drafts(db, rid):
+    from app.tender_models import Draft
+    return list(db.scalars(select(Draft).where(Draft.requirement_id == uuid.UUID(rid)).order_by(Draft.version)))
+
+
+def test_claim_check_after_every_edit_never_gets_stuck(client, app, db, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 4)
     monkeypatch.setattr(app.state.settings, "tender_draft_saves_per_minute", 1000)
     pid, rid = confirmed_pack(client, app)
-    for i in range(3):
+    for i in range(12):
         assert client.put(f"/api/requirements/{rid}/draft", json={"text": f"edit {i}"}).status_code == 201
-    first = db.scalars(select(Draft).where(Draft.requirement_id == uuid.UUID(rid)).order_by(Draft.version)).first()
-    keep_v = first.version
-    db.add(Claim(tenant_id=first.tenant_id, draft_id=first.id, seq=1, span="x", kind="factual", cited_ids=[], verdict="supported"))
-    db.commit()
-    for i in range(10):
-        assert client.put(f"/api/requirements/{rid}/draft", json={"text": f"more {i}"}).status_code == 201
-    vs = _versions(db, rid)
-    assert len(vs) <= 5 and keep_v in vs and vs[-1] == max(vs)
-    assert client.get(f"/api/requirements/{rid}/draft").json()["draft"]["text"] == "more 9"
+        _claim(db, _drafts(db, rid)[-1]); db.commit()    # a claim check after every edit
+    assert len(_drafts(db, rid)) <= 4
 
 
-def test_draft_cap_refuses_when_nothing_can_be_pruned(client, app, db, monkeypatch):
-    from app.tender_models import Claim, Draft
+def test_attested_versions_are_kept_and_cap_then_refuses(client, app, db, monkeypatch):
+    from app.tender_models import ClaimAttestation
     monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
     pid, rid = confirmed_pack(client, app)
     for i in range(3):
         client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
-    for d in db.scalars(select(Draft).where(Draft.requirement_id == uuid.UUID(rid))).all():
-        db.add(Claim(tenant_id=d.tenant_id, draft_id=d.id, seq=1, span="x", kind="factual", cited_ids=[], verdict="supported"))
+    ds = _drafts(db, rid)
+    for d in ds[:2]:
+        db.add(ClaimAttestation(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), claim_id=uuid.uuid4(), draft_id=d.id,
+                                text_sha256=d.text_sha256, claim_span="x", note="n"))
     db.commit()
-    n = len(_versions(db, rid))
-    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "one too many"})
-    assert n >= 3 and r.status_code == 409 and r.json()["error"] == "too_many_versions"
-    assert len(_versions(db, rid)) == n
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})   # prunes the one unattested, non-latest? none left but v3 is latest
+    assert r.status_code == 409 and r.json()["error"] == "too_many_versions" and "attestations" in r.json()["message"]
+    assert [d.version for d in _drafts(db, rid)][:2] == [ds[0].version, ds[1].version]
+
+
+def test_exported_pack_versions_are_never_pruned(client, app, db, monkeypatch):
+    from app.tender_models import ExportRecord, Signoff
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(3):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    d = _drafts(db, rid)[0]
+    so = Signoff(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), reviewer_name="R", statement_version="1", drafts_digest="0" * 64)
+    db.add(so); db.flush()
+    db.add(ExportRecord(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), signoff_id=so.id, docx_sha256="0" * 64)); db.commit()
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})
+    assert r.status_code == 409 and "exported" in r.json()["message"] and len(_drafts(db, rid)) == 3
 
 
 def test_draft_text_size_limit_still_applies(client, app):
