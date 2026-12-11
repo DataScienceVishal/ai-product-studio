@@ -60,3 +60,22 @@ def test_single_subject_unchanged():
 def test_q08_allowing_clause_skipped():
     assert not blocked("Staff, allowing for turnover, doubled" + Y, SB2)
     assert blocked("Staff, allowing for budget, doubled" + Y, SB)
+
+
+# Round 2: honest compound nouns (one row, or a row for the head noun only) must export
+HONEST_COMPOUND = [
+    ("Following the 2021 contract award, turnover and headcount doubled by 2023", T(("Turnover £k", 400, 800), ("Headcount", 12, 24))),
+    ("Health and safety training hours doubled" + Y, T(("Health and safety training hours", 50, 100))),
+    ("Repairs and maintenance spend doubled" + Y, T(("Repairs and maintenance spend £k", 30, 60))),
+    ("Waste and recycling collections doubled" + Y, T(("Waste and recycling collections", 500, 1000))),
+    ("Staff and volunteers doubled" + Y, T(("Staff and volunteers", 30, 60))),
+    ("Staff in sales and marketing doubled" + Y, T(("Staff", 20, 40))),
+    ("Our staff, including apprentices and trainees, doubled" + Y, T(("Staff", 20, 40))),
+    ("Revenue from cleaning and grounds contracts doubled" + Y, T(("Revenue £k", 300, 600))),
+    ("Bed and breakfast bookings doubled" + Y, T(("Bed and breakfast bookings", 200, 400))),
+]
+
+
+@pytest.mark.parametrize("claim,table", HONEST_COMPOUND, ids=[f"h{i}" for i in (7, 8, 9, 10, 11, 12, 13, 14, 17)])
+def test_honest_compound_noun_exports(claim, table):
+    assert not blocked(claim, table)

@@ -511,7 +511,10 @@ def _coord_heads(span: str, d: str, k: Decimal) -> list[tuple[set[str], set[str]
 def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
     if not _mult_backed_one(span, d, k, ev, quote, None):
         return False
-    return all(_mult_backed_one(span, d, k, ev, quote, c) for c in _coord_heads(span, d, k))
+    # T-375 r2: a piece is enforced only when a cited table row matches it; a piece with no row of its own ("Health and safety training", "sales and marketing") is left to the single-subject check
+    labels = [lab for p in ev for t in tables_of(p) for lab, _v, _r in t.rows]
+    return all(_mult_backed_one(span, d, k, ev, quote, c) for c in _coord_heads(span, d, k)
+               if any(_row_matches(lab, c[0]) for lab in labels))
 
 
 def _mult_backed_one(span: str, d: str, k: Decimal, ev: list[str], quote: str, subj_override) -> bool:
