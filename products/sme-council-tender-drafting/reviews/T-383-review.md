@@ -2,7 +2,7 @@
 
 Reviewer run, 2026-12-11. Diff `origin/main...8b3b3400`: 5 files, +149/-13. Frontend only (Help/FAQ in `pages/app.tsx`, first-run empty states in `pages/tender.tsx`, tests in `help.test.tsx` and `tender.test.tsx`, build note `T-383-build.md`).
 
-## Verdict: CHANGES
+## Verdict: PASS (re-check 1, head 4da8639b; first review was CHANGES)
 
 One FAQ answer gives an incomplete and partly wrong rule for when export unblocks. Everything else checks out. The fix is one sentence.
 
@@ -58,3 +58,18 @@ Fix (suggested wording): "Export stays blocked until every question has a checke
 
 ## Security / performance
 Static copy and conditional rendering only. No new requests, no `dangerouslySetInnerHTML`, no secrets. The built-HTML CSP check passes. Nothing to flag.
+
+## Re-check 1 (head 4da8639b, 2026-12-11)
+
+Builder commits f1ae2d76 and 4da8639b. Diff `b236f800..4da8639b` touches `app.tsx`, `tender.tsx`, `help.test.tsx` and `tender.test.tsx`.
+
+- **C1, fixed.** The new "Why is my export blocked?" answer names: a checked answer for every question (`missing_draft`, `not_checked`), the word limit (`over_limit`), flagged sentences fixed and re-checked, deleted, or attested (`claims_blocked`), cited evidence not removed (`evidence_removed`), and sign-off on the current answers, with "sign off again" if anything changes after sign-off (`no_signoff`, `digest_mismatch`, `statement_changed`). That matches `gate.export_allowed` (`gate.py:136-183`). It leaves out `not_confirmed`, `bad_citation` and `no_questions`, but it ends with "The Coverage and sign-off page lists exactly what is in the way", which is now framed as the full list. Acceptable. Fixing by editing now says to run "Check the claims" again. A new test asserts the word limit, re-check and sign-off-again wording.
+- **S1, fixed.** The FAQ and the `packs-empty` box now say the account owner uses "Try with sample data". This matches `POST /api/sample-data` `Depends(owner)` and the owner-only button. "(while it is empty)" matches the button sitting in the empty-library branch. Tests added.
+- **S2, fixed.** The attest answer now reads "Anyone on the account can fix or delete it. The account owner can also attest it."
+- **S4, fixed.** "At most 60 pages (Word and text files count about 4,000 characters as a page)" matches `config.upload_max_pages = 60`, `ingest.py` `too_many_pages` and `parse_worker.py:333-345` (`CHARS_PER_PAGE = 4000`). Word files with explicit page breaks count real pages, which "about" covers.
+- **S6, fixed.** Each section now uses `aria-labelledby` pointing at its `h3` id (help-how-it-works, help-files-and-limits, help-your-data). The test checks every section resolves to an H3.
+- Unchanged, as expected: S3 (kill switch), S5 (pass/fail-only coverage edge), S7. None of them block.
+
+Evidence: `npm test` passed all **299 tests in 8 files**. `npm run build` succeeded. `check_built_html.py dist/index.html` is ok. The working tree was clean.
+
+**Re-check 1 verdict: PASS.**
