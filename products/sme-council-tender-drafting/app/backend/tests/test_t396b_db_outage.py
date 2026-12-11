@@ -34,6 +34,34 @@ def test_invalidated_connection_is_503():
     assert r.status_code == 503 and r.json()["error"] == "service_unavailable"
 
 
+def _state(code):
+    class Orig(Exception):
+        sqlstate = code
+    return Orig(SECRET)
+
+
+def test_query_canceled_stays_500():
+    from psycopg import errors
+    exc = OperationalError("SELECT 1", {}, errors.QueryCanceled("canceling statement due to statement timeout"))
+    assert TestClient(_app(exc), raise_server_exceptions=False).get("/boom").status_code == 500
+
+
+def test_connect_failure_without_sqlstate_is_503():
+    r = TestClient(_app(OperationalError("SELECT 1", {}, Exception("connection refused")))).get("/boom")
+    assert r.status_code == 503
+
+
+def test_sqlstate_classes():
+    for code, want in [("08006", 503), ("57P01", 503), ("53300", 503), ("55P03", 500), ("40P01", 500), ("40001", 500), ("57014", 500)]:
+        r = TestClient(_app(OperationalError("SELECT 1", {}, _state(code))), raise_server_exceptions=False).get("/boom")
+        assert r.status_code == want, code
+
+
+def test_pool_timeout_is_503():
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+    assert TestClient(_app(PoolTimeout("QueuePool limit reached"))).get("/boom").status_code == 503
+
+
 def test_other_dbapi_error_is_not_503():
     exc = DBAPIError("SELECT 1", {}, Exception(SECRET))
     r = TestClient(_app(exc), raise_server_exceptions=False).get("/boom")

@@ -315,6 +315,20 @@ describe("B-4: a service outage is not a sign-out", () => {
     expect(await screen.findByRole("heading", { name: /Privacy notice/i })).toBeTruthy();
   });
 
+  it("disables the button and says Checking… while a retry is running", async () => {
+    window.history.replaceState({}, "", "/billing");
+    fetchMock.mockImplementation(async () => reply(500, {}));
+    render(<App />);
+    expect(await outage()).toBeTruthy();
+    let release: (r: Response) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => { release = resolve; }));
+    await act(async () => { screen.getByRole("button", { name: "Try again" }).click(); });
+    const busy = screen.getByRole("button", { name: "Checking…" }) as HTMLButtonElement;
+    expect(busy.disabled).toBe(true);
+    await act(async () => { release(reply(500, {})); });
+    expect((await screen.findByRole("button", { name: "Try again" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("a 401 still goes to /login", async () => {
     window.history.replaceState({}, "", "/billing");
     signedOut();
