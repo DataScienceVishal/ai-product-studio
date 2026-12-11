@@ -11,15 +11,17 @@ describe("legal pages (T-391)", () => {
   it("privacy: DRAFT marker, deployment type and where prompts are processed", () => {
     const t = text(<Privacy />);
     expect(t).toMatch(/DRAFT for review\. Not legal advice/);
-    expect(t).toMatch(/Deployment type: Global Standard/);
+    expect(t).toMatch(/Deployment type: Global Standard \(the design default/);
     expect(t).toMatch(/any Azure region worldwide/);
+    expect(t).toMatch(/Azure geography of the Azure OpenAI resource/);
+    expect(t).not.toMatch(/resource's own region|not only France Central/);
     expect(t).toContain(SUPPORT_CONTACT);
   });
   it("terms: DRAFT marker and the required clauses, no price", () => {
     const t = text(<Terms />);
     expect(t).toMatch(/DRAFT for review\. Not legal advice/);
-    for (const re of [/Accounts and acceptable use/, /ownership/, /licence/, /does not eliminate them/, /responsible for what you\s+submit/,
-      /no warranty|provided as it is/, /Liability cap/, /Suspension/, /Settings/, /England and Wales/, /pricing will be agreed separately/]) expect(t).toMatch(re);
+    for (const re of [/Accounts and acceptable use/, /You keep ownership of the documents/, /give us a licence to store and process/, /does not eliminate them/, /responsible for what you\s+submit/,
+      /no warranty|provided as it is/, /Liability cap/, /Suspension/, /deleting your account from\s*Settings/, /England and Wales/, /pricing will be agreed separately/]) expect(t).toMatch(re);
     expect(t).not.toMatch(/£|\$\d/);
   });
   it("support contact is a placeholder, never a real-looking email, in legal and help pages", () => {

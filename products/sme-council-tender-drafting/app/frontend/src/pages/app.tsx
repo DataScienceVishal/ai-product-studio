@@ -337,7 +337,7 @@ export function Help() {
     ] },
     { heading: "Your data", faqs: [
       ["Is my data shared with other companies?", "No. Each company's data is kept separate, and other customers can't see it."],
-      ["What does the AI see?", "Only the tender documents and evidence you give it for a draft. It is sent to Microsoft's Azure OpenAI service, which processes it under Microsoft's data-protection terms: Microsoft may store prompts and answers for abuse monitoring, as described on its Azure OpenAI data-privacy page, and some deployment types process data outside the UK and EU. Other customers never see it. Use public tenders and made-up or non-sensitive firm documents while this is a demo."],
+      ["What does the AI see?", "Only the tender documents and evidence you give it for a draft. It is sent to Microsoft's Azure OpenAI service, which processes it under Microsoft's data-protection terms: Microsoft may store prompts and answers for abuse monitoring, as described on its Azure OpenAI data-privacy page, and we assume a Global deployment, so it may be processed in any Azure region worldwide (the operator confirms the deployment type before real customer data). Other customers never see it. Use public tenders and made-up or non-sensitive firm documents while this is a demo."],
       ["Who do I contact for help?", `Contact: ${SUPPORT_CONTACT}.`],
       ["How do I delete my data?", "You can delete your account and all its data from Settings at any time. Removing an evidence document keeps its text for up to 90 days for the audit trail, and longer while an exported pack cites it."],
     ] },
