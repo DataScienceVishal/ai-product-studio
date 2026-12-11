@@ -270,3 +270,48 @@ CHANGES. Top issue: C6. The C5 fleet/vehicle guard runs even when the claim itse
 main exports now block (for example "Motor trade policy covering up to 20 vans"). The fix is one line: gate the guard on `not want_trade`.
 Add two honest tests. Everything else meets the bar: 0 honest newly blocked on the seven earlier probes, and 0 invented newly exported vs
 main on all eight.
+
+## Re-check 4 (head 40f8b2bd = round 5 on top of 57e1917f)
+
+Round 5 (diff 57e1917f..40f8b2bd, 4 lines) applies the C6 fix as recommended. At claimcheck.py:1172-1173, `want_trade_c = _t301b_trade(sub)`
+is computed once, and a segment keeps its motor-trade reading when `_t301b_trade(sg) and (want_trade_c or not _T301B_FLEETWORD.search(sg))`.
+So the C5 fleet/vehicle guard now runs only for non-motor-trade claims. Two honest tests were added (`mt_policy_vans_same` and
+`roadrisks_vehicles_same`, whole and own via `both`). Trees compared: main = origin/main 66472a6c, r4 = 57e1917f, branch = 40f8b2bd
+(worktrees under /tmp/claude-0, removed afterwards). The probe scripts were not changed.
+
+### Probe results (number of rows that export, main / branch)
+| Probe | invented | honest | honest newly blocked vs main | invented newly exported vs main |
+|---|---|---|---|---|
+| T-376-f2f4-review-probe.py | 27 / 11 of 34 | 28 / 28 of 36 | 0 | 0 |
+| T-376-probe.py | 8 / 1 of 30 | 48 / 48 of 66 | 0 | 0 |
+| T-376-probe-r1.py | 12 / 2 of 24 | 18 / 18 of 20 | 0 | 0 |
+| T-301b-probe-r2.py | 1 / 1 of 42 | 14 / 14 of 16 | 0 | 0 |
+| T-376-probe-f2f4.py | 26 / 2 of 44 | 39 / 39 of 40 | 0 | 0 |
+| T-376-f2f4-recheck1-probe.py | 31 / 13 of 40 | 27 / 27 of 40 | 0 | 0 |
+| T-376-f2f4-recheck2-probe.py | 20 / 0 of 20 | 15 / 15 of 20 | 0 | 0 |
+| T-376-f2f4-recheck3-probe.py | 14 / 8 of 16 | 9 / 9 of 16 | 0 (C6's 5 rows fixed) | 0 |
+
+There were no ERR rows on either tree.
+
+- C6 is fixed. All 5 rows flip from block (r4) to export (head), matching main: `mt_policy_vans_same` whole and own,
+  `roadrisks_vehicles_same` whole and own, and `mt_roadrisks_vehicles_same:own`.
+- `mt_roadrisks_vehicles_same:whole` ("Our motor trade road risks insurance expires ..." vs "Motor trade road risks insurance for customer
+  vehicles expires ...") blocks on main, r4 and head. It is pre-existing, as the lead said. Leaving it out of the tests is correct. Add it
+  as a follow-up (F-f). The own placement exports.
+- The C5 control rows are unchanged: the recheck3 probe still has 8 invented rows exporting on the branch, as at r4, and the fleet-claim
+  honest rows still export.
+- Side effect, not blocking: 3 invented rows in recheck1-probe go back from block (r4) to export (head):
+  `mt_vs_mv_trade_excluded_sep:own`, `mt_vs_mv_excluding_same_seg:whole` and `mt_vs_mv_excluding_same_seg:own`. Main exports all 3. They
+  had been blocked only as a by-product of the over-broad C5 guard, so this is the re-check 2 state again. They remain follow-up F-e
+  (exclusion wording).
+
+### Tests
+- Targeted: `tests/test_tender_claimcheck_t376*.py` and `tests/test_tender_claimcheck_t301b*.py` from app/backend, `-n 2`: 195 passed,
+  6 skipped, exit 0. That is 191 at re-check 3 plus the 4 new C6 cases.
+- I did not run the full suite. The lead is running it.
+
+### Verdict
+PASS. C6 is fixed with the recommended one-line gate. Across all eight probes: 0 honest rows newly blocked vs main, 0 invented rows newly
+exported vs main, and the targeted tests are green. Must-fix: none. Follow-ups F-a to F-e, S1-S4 and the fleet-word-order limit from
+re-check 3 remain open. Add F-f: the whole placement of `mt_roadrisks_vehicles_same` blocks (pre-existing on main). Merge is subject to the
+lead's full-suite run being green.
