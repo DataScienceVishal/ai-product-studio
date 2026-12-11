@@ -29,6 +29,28 @@ COOKIE_SECURE=false .venv/bin/uvicorn app.main:app --reload
 cd products/_starter/frontend && npm ci && npm run dev   # http://localhost:5173, proxies /api to :8000
 ```
 
+## Demo seed and "Try with sample data" (T-381)
+
+A fictional firm (Harrowmere Facilities Ltd), its 32 evidence files and one pack (S04, fictional Pellwick Parish Council) with
+recorded extract, draft and claim-check results. No model is called. The results are in `backend/app/tender/sample/recorded_s04.json`
+(written once, offline, by `RECORD_SAMPLE=1 pytest tests/record_sample_run.py`; the file's `note` says it is the scripted model,
+not a live run). The evidence and pack files there are copies of `demo-data/`; a test fails if they drift.
+
+```bash
+cd backend
+# after `alembic upgrade head`; DATABASE_URL points at the database
+DEMO_OWNER_PASSWORD='choose-a-long-passphrase' python -m app.tender.demo_seed   # or leave it unset: a random password is printed once
+```
+
+It creates the tenant "Harrowmere Facilities Ltd (fictional)" and the owner `demo.owner@harrowmere.example` (email pre-verified),
+then loads the sample. Run it again and nothing is added (one tenant, one user, one pack). The password is never stored in
+plain text, logged or committed; an existing user's password is not changed.
+
+In the app, a signed-in owner whose evidence library is empty sees **Try with sample data** on the Evidence library page.
+It calls `POST /api/sample-data` (owner only, rate limited, refused with 409 once the tenant has ever had an evidence document,
+loads only into the caller's tenant) and opens the sample pack. It skips the daily upload quotas and writes no AI usage.
+Tests: `tests/test_tender_demo_seed.py`.
+
 ## Tests
 
 | What | Command | Where it runs |
