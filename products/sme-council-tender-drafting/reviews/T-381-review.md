@@ -1,4 +1,6 @@
-CHANGES (must-fix 1-3 below: the recorded sample misstates where its results came from, and 4 of its 9 drafts are raw evidence dumps)
+PASS (re-check 1, head b07822f2: must-fix 1-3 resolved; no new must-fix)
+
+Original verdict (613c62e1): CHANGES (must-fix 1-3 below: the recorded sample misstates where its results came from, and 4 of its 9 drafts are raw evidence dumps)
 
 # Review: p/sme-council-tender-drafting/T-381 (head 613c62e1)
 
@@ -72,3 +74,36 @@ The problem is the content of the recorded run, which is what a prospect actuall
 ## Verdict
 
 CHANGES: fix 1 to 3, regenerate `recorded_s04.json`, then re-request review. Everything else on this branch is ready to merge.
+
+## Re-check 1 (head b07822f2)
+
+Verdict: **PASS**.
+
+**Must-fix items:**
+
+1. **Resolved.** Every recorded draft now has `model` set to "scripted-demo (offline, not a live AI run)", which fits in `String(80)`. All 12 requirements have `origin: "sample"`, which fits in `String(10)`. `extract.py:433` deletes only rows with origin `model` and status `proposed`, and the pack status is `drafting`, so a re-extract is refused (409) anyway. Tests now assert no "gpt" and no `"fake"` anywhere in the recording.
+2. **Resolved.** `SampleBanner` appears on the Pack, Checklist, Draft and Coverage pages, with the text "...recorded offline with a scripted stand-in, not by live AI...". The button copy has been rewritten to match. Two frontend tests cover the banner.
+3. **Resolved.** 4.4(b), 4.5, 4.6 and 4.8 are now left undrafted (5 drafts remain). A test checks that no draft starts with `#` or contains "Document ref".
+
+**Suggestions now done:**
+
+- The vacuous email assertion has been replaced by a regex.
+- A parallel-load test was added. I ran it 5 times and it passed every time.
+- The `tender_max_live_packs` skip is now explained in a comment.
+
+**Flagged risk: the banner is keyed on the buyer string.** `pack_out` sets `sample = (buyer == "Fictional council (sample data)")`. I accept this for the private demo:
+
+- It only affects the caller's own tenant.
+- It controls nothing but a banner, with no effect on authorisation, quotas or data.
+- Getting a false banner means typing that exact string into your own pack, and the only result is a cautious disclaimer on your own pack.
+- The reverse case (removing the banner from the real sample pack) needs a buyer edit, and `PackIn` has no update route for the buyer.
+
+Before G4 or handover, replace it with a real `TenderPack.is_sample` boolean column (migration and backfill). Until then, keep the constant in one place: it is currently duplicated in `routes/tender.py` and `demo_seed.py` with only a comment linking them. Not blocking.
+
+**Evidence** (throwaway Postgres 16 on port 5434, stopped and deleted afterwards):
+
+- `pytest tests/test_tender_demo_seed.py tests/record_sample_run.py`: 13 passed, 1 skipped (the recorder).
+- `-k parallel`, run 5 times: 5 passes.
+- `vitest run src/pages/tender.test.tsx`: 83 passed.
+- `tsc --noEmit`: clean.
+- I did not run the full backend suite; a separate agent is running it.
