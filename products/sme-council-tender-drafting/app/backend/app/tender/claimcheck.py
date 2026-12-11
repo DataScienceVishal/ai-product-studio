@@ -4518,11 +4518,13 @@ def _opinion_words_ok(span: str) -> bool:
     return True
 
 
-_OPINION_RULE_REFUSE = re.compile(r"\b(?:your|them|their|money)\b|\bdo(?:es)?\b[^.!,]*\bfor\b", re.I)
+_OPINION_RULE_REFUSE = re.compile(r"\b(?:your|them|their|money)\b|\bdo(?:es)?\b[^.!,]*\bfor\b|\bdo(?:es)? the (?:work|job) (?:right|well)\b", re.I)
 
 
-_OPINION_SHAPE_REFUSE = re.compile(r"\b(?:your|their)\b|\bdo(?:es)?\b[^.!,]*\bfor\b|\bmake (?:good )?money\b|\bmoney is\b|\bwork to the\b|"
-                                   r"\bdo(?:es)? the (?:work|job) (?:right|well)\b", re.I)
+# T-376 s2 f round 2 (review C1): a standalone "We do the work well." is an honest opinion on the model-labelled path, so the bare clause is refused
+# on the RULE path only (_OPINION_RULE_REFUSE); here only a second clause joined after right/well is refused ("We do the work well and our team ...").
+_OPINION_SHAPE_REFUSE = re.compile(r"\b(?:your|their)\b|\bdo(?:es)?\b[^.!,]*\bfor\b|\bmake (?:the |good |some )?money\b|\bmoney is\b|\bwork to the\b|"
+                                   r"\bdo(?:es)? the (?:work|job) (?:right|well)\b\s*(?:,|and\b)", re.I)
 
 
 def _opinion_shape_ok(text: str) -> bool:
