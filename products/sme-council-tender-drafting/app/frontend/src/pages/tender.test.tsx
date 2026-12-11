@@ -927,3 +927,60 @@ describe("attestation of unsupported claims (T-312 slice 2)", () => {
     expect(screen.queryByText("Sentences the check could not support")).toBeNull();
   });
 });
+
+describe("first-run empty states (T-383)", () => {
+  it("empty Packs page gives a first task and links to the sample-data start", async () => {
+    serve({ "GET /api/packs": { packs: [] } });
+    render(<PacksPage />);
+    const box = await screen.findByTestId("packs-empty");
+    expect(within(box).getByRole("heading", { name: "Your first task" })).toBeTruthy();
+    expect(box.querySelectorAll("ol > li").length).toBe(2);
+    expect(box.textContent).toMatch(/Upload a tender document/);
+    expect(box.textContent).toContain("Try with sample data");
+    expect(box.textContent).toMatch(/account owner/);
+    expect(within(box).getAllByRole("link", { name: /Evidence library/ })[0].getAttribute("href")).toBe("/evidence");
+  });
+
+  it("empty evidence library says what to upload and why", async () => {
+    serve({ "GET /api/evidence/documents": { documents: [] } });
+    render(<EvidencePage me={makeMe()} />);
+    const box = await screen.findByTestId("evidence-empty");
+    expect(box.textContent).toMatch(/policies, case studies, accreditations/);
+    expect(box.textContent).toMatch(/NEEDS FIRM INPUT/);
+    expect(screen.getByRole("button", { name: "Try with sample data" })).toBeTruthy();
+  });
+
+  it("empty checklist explains how to get one", async () => {
+    at(`/checklist?id=${PID}`);
+    serve({ [`GET /api/packs/${PID}/requirements`]: { requirements: [] }, [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "uploaded" }), tasks: [] }, [`GET /api/packs/${PID}`]: pack() });
+    render(<ChecklistPage />);
+    const box = await screen.findByTestId("checklist-empty");
+    expect(box.textContent).toMatch(/Find the requirements/);
+  });
+
+  const covBase = { pack: pack({ status: "ready" }), export: { allowed: false, reasons: [] }, statement: { version: "v1", text: "x" }, signoff: null, notice: "n" };
+  const covTable = (rows: unknown[]) => ({ [`GET /api/packs/${PID}/coverage`]: { ...covBase, rows }, [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "ready" }), tasks: [] } });
+
+  it("coverage with no rows and with no drafts shows the matching empty message", async () => {
+    at(`/coverage?id=${PID}`);
+    serve(covTable([]));
+    const first = render(<CoveragePage me={makeMe()} />);
+    expect(await screen.findByTestId("coverage-empty-checklist")).toBeTruthy();
+    first.unmount();
+    const row = { requirement_id: RID, seq: 1, ref: "Q1", kind: "question", text: "Quality", answered: false, words: null, word_limit: 300, within_limit: null, gaps: 0, checked: false, claims: {}, covered: false };
+    serve(covTable([row]));
+    render(<CoveragePage me={makeMe()} />);
+    const msg = await screen.findByTestId("coverage-empty-drafts");
+    expect(msg.textContent).toMatch(/Draft the answers/);
+    expect(screen.queryByTestId("coverage-empty-checklist")).toBeNull();
+  });
+
+  it("no empty message once an answer exists", async () => {
+    at(`/coverage?id=${PID}`);
+    const row = { requirement_id: RID, seq: 1, ref: "Q1", kind: "question", text: "Quality", answered: true, words: 100, word_limit: 300, within_limit: true, gaps: 0, checked: true, claims: { supported: 1 }, covered: true };
+    serve(covTable([row]));
+    render(<CoveragePage me={makeMe()} />);
+    await screen.findByTestId("cov-1");
+    expect(screen.queryByTestId("coverage-empty-drafts")).toBeNull();
+  });
+});
