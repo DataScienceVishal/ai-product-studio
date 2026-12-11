@@ -7,3 +7,6 @@ Reviewer re-check 1 on 3448c1d4: CHANGES (reviews/T-379-review.md Re-check 1). E
 - y09 honest blocks: "Health & safety training hours doubled" with an extra "Training hours" row — that row disables the combined-row shortcut. Fix: only a measure-noun conjunct's own row turns the shortcut off.
 Then: add tests for y03/y09, reviewer re-check 2, full suite -n 3 on the exact head (no full suite has completed on this branch yet; the 3448c1d4 run was stopped at hand-off), merge.
 Env: venv /home/user/venv-t379 needs re-creating in a fresh container (+ pytest-xdist; tests need Postgres cluster 16 with role/db studio/starter_test).
+
+## Round 4 (run 0fcf hand-off 05:13Z)
+Round 3 (e4cabdfc) fixed y03/y09; reviewer re-check 2 (af81a08f) CHANGES on one probe: z04 invented "Budget and personnel doubled" (Staff row +25%, decoy "Personnel budget £k" row doubles) exports on raw+production, main blocks. Cause: shortcut check at trendclaims.py:534 uses `h & _MEASURE` and "personnel" is not in _MEASURE. Reviewer fix: test `_syn_expand(h) & _MEASURE` (or add all synonym words to _MEASURE). Add a z04 test, rerun all 11 probe files (0/0 bar), reviewer re-check 3, then full suite -n 3 on the exact head (none has completed yet; the e4cabdfc run was stopped at hand-off, no failures seen up to that point), merge.
