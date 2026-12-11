@@ -1293,3 +1293,5 @@ Decision: merged T-366 part 1 (efdcc3c5) after reviewer PASS and a green full su
 - 2026-12-11T15:11Z run 40ff: merged T-396 part 1 on reviewer PASS + branch CI green (e2e runs on main by workflow design); applied the reviewer's React key suggestion before merge since it was introduced by the change. Reversible.
 
 - 2026-12-11T15:58Z run 3a4d (T-396 part 2, B-4): DB outages answer 503 service_unavailable only for connection-class failures (connection invalidated, SQLSTATE 08*, 57P01-57P03, 53300, no-sqlstate connect failure, pool timeout); statement/lock timeouts, deadlocks and serialization failures stay 500 with traceback (reviewer option (a), keeps test_team 409 contract). Frontend: only 401 signs out; other /api/auth/me failures show an outage screen with Try again and 15 s auto-retry. Reversible.
+
+- 2026-12-11T16:55Z run 21a9: T-391 privacy notice assumes Azure OpenAI Global Standard (aicost.py, DATA.md) and says the operator confirms the type and geography before real customer data; Bicep pins no type. Reversible: one string AOAI_DEPLOYMENT_TEXT.
