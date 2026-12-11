@@ -119,3 +119,15 @@ The re-check covered the diff since d187ae74. The merge of origin/main (f2d695ff
 
 ### Tests
 Run on a throwaway Postgres 16 on port 5437, torn down afterwards: `test_tender_caps_t253.py`, `test_tender_draft*.py` (7 files), `test_tender_export.py`, `test_tender_t312.py`. Result: **491 passed, 0 failed** in 80 s. The builder reported the full suite as 13,484 passed, 61 skipped, 31 xfailed, 0 failed; that was not re-run here.
+
+---
+
+## Re-check 2 (bcf6db5d, 2026-12-11, by diff)
+
+**Verdict: PASS.** T-400 can merge.
+
+- **Diff checked.** origin/main is an ancestor of bcf6db5d, and `git diff origin/main bcf6db5d` touches only the 6 T-400 files (build note, DATA.md, config.py, routes/tender.py, draft.py, test_tender_caps_t253.py). Everything else in `28ed2ebf..bcf6db5d` came in with the origin/main merge beffdd23 (T-388, T-399 and state files). The fix commit itself changes only two things:
+  - **Finding 6 closed.** `app/DATA.md:25` now says the oldest versions are deleted together with their claim-check rows, except the latest and any with an attestation, none when the pack has an export record, and otherwise 409. This matches the code. The `claims` row's "cascade" covers the cap prune.
+  - **Finding 7 closed.** The unused `Claim` import is removed from `app/tender/draft.py:24`.
+- **Full suite.** I spot-checked the builder's logs `/tmp/run400_{0..3}.log`: 3045 + 3550 + 4920 + 1977 = 13,492 passed, 11 + 37 + 10 + 3 = 61 skipped, 6 + 11 + 14 = 31 xfailed, and no failures or errors in any shard. This matches the claimed 13,584. The logs finished at 17:31-17:33, a few minutes before the 17:36 commit. The only change in the commit after them is a doc line and an import removal, so this is acceptable. I did not re-run the suite for this re-check; in re-check 1, my targeted run of the caps, draft, export and t312 files was 491 passed.
+- **Follow-up, not blocking.** Lows 2, 3 and 5 from the first review and nit 8 from re-check 1 should go into a follow-up task.
