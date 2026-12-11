@@ -27,7 +27,7 @@ RUN useradd --create-home --uid 10001 appuser \
 # The parse worker (app/tender/parse_worker.py) runs as the separate uid 10002 `parser`, which owns nothing and cannot
 # read the app's /proc/<pid>/environ (T-260, T-248 L4, T-389 L2). Switching uid needs CAP_SETUID and CAP_SETGID, so the
 # entrypoint launch.sh starts as root, drops to appuser with only those two capabilities (ambient, bounding set cut to them)
-# and runs the app from there; the worker clears them again before it reads the upload. The app itself never runs as root.
+# and runs the app from there; the worker clears them again before it reads the upload. The app process is not root, but it keeps CAP_SETUID and CAP_SETGID until the parse broker lands (NEXT-T-388.md). If setpriv or the capabilities are missing, launch.sh exits 127 and the container does not start.
 # The upload reaches the worker through an inherited descriptor (stdin), so no chown and no CAP_CHOWN are needed. If the uid
 # switch is refused the parse fails closed; it never falls back to the app's uid. The deploy (main.bicep) sets
 # PARSE_WORKER_UID=10002; without it the worker shares the app's uid (local runs and tests).

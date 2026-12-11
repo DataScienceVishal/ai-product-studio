@@ -1257,7 +1257,7 @@ def test_worker_drops_capabilities_and_sets_no_new_privs():
 
 @pytest.mark.parametrize("uid,gid", [("0", ""), ("10002", "0"), ("-1", ""), ("-5", "10002")])
 def test_worker_ids_refuses_root_and_negative(monkeypatch, uid, gid):
-    """T-388 gate L2: root and negative ids fail closed (the parse fails, it never runs as root)."""
+    """T-388 gate L2: root and negative ids fail closed (the parse fails, the parse fails)."""
     monkeypatch.setenv("PARSE_WORKER_UID", uid)
     monkeypatch.setenv("PARSE_WORKER_GID", gid)
     assert ingest.worker_ids() == (-1, -1)
