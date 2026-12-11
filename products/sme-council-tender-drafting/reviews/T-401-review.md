@@ -58,3 +58,61 @@ The build note says not depending on the request session's lifetime was the desi
 - **JSON structure:** the keys and their order match the old response (`tenant`, `users`, `subscription`, the ten tables, `ai_tokens_this_month`). The writer handles empty tables (`[]`) and the trailing commas correctly. The HTTP test parses the body and compares every table with `tender_export`, with a chunk size of 2.
 - **Rate limit:** `owner` runs before `limiter.check`, so non-owners and anonymous callers consume nothing. A 429 does not consume. The per-tenant key is correct.
 - **Cleanup:** the stream session's `finally: db.close()` runs on normal completion, on error and on client disconnect (probes: the pool returns to baseline).
+
+---
+
+## Re-check 1 (round 2: commits 0507174b, 51e094e0), 2026-12-11
+
+### Verdict: PASS
+
+C1 and C2 are fixed, and so are security M1 and my S1-S3. The full backend suite is green on Postgres, with exactly the expected +10 tests over `origin/main`. No blocking issues remain. Two follow-ups are listed below (R1, R2). They are worth a board task but should not hold the merge.
+
+### Full suite, run as CI runs it (`python -m pytest -q -p no:cacheprovider --junitxml=...`, `TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localhost:5432/tender_test`, Python 3.12.3, FastAPI 0.165.0, Starlette 1.10.0, SQLAlchemy 2.1.9, local Postgres)
+
+| junit | tests | failures | errors | skipped (of which xfail) | passed | exit |
+|---|---|---|---|---|---|---|
+| branch head `51e094e0` | 13,663 | 0 | 0 | 97 (66 skip + 31 xfail) | **13,566** | 0 |
+| `origin/main` `f335f13e` (separate worktree) | 13,653 | 0 | 0 | 97 (66 skip + 31 xfail) | **13,556** | 0 |
+
+- Diffing the test IDs gives 10 tests only in the branch and none only in main. No test changes status between the two.
+- The 10 branch-only tests are the 9 in `test_account_export_stream_t401.py` (3 from round 1 and 6 new) plus `test_tender_caps_t253::test_requirement_evidence_shares_the_search_bucket` (round 1).
+- There are no backend changes on `main` since the merge base `c3482ec5`; `main` only gained frontend and e2e changes. So branch = main + 10 is exactly what to expect.
+- The builder's "13,527" was an undercount from counting progress dots: the real figure is 13,566, 39 more. Round 1's "13,560" was correct (13,556 + 4). Nothing dropped.
+
+### Probes (scratch `tests/test_probe_t401.py` in a copy of the branch, not committed; ASGI driven by hand)
+
+| # | Check | Result |
+|---|---|---|
+| P1 | Rows per page query (chunk 3) | evidence page rowcounts `[3,3,3,3,3,3,3,3,3,2]`, 29 items, no duplicate ids. **C1 fixed**: memory is one page. |
+| P2 | Stream sessions forced to a 1 s `idle_in_transaction_session_timeout`; client stalls 2 s twice | Valid JSON, all 29 evidence items, no error. **S1 fixed** (round 1: truncated). |
+| P3 | During a stall: `pg_stat_activity` idle-in-transaction count, `pool.checkedout()` | `0`, `0`. **C2 / M1 fixed.** |
+| P4 | Disconnect, both as `http.disconnect` (ASGI spec 2.3) and as `OSError` on send (spec 2.4, the uvicorn path) | pool 0, slots empty, next export 200 |
+| P5 | Error part-way through the stream | 200 already sent, body cut off, logged at ERROR, pool 0, slot released, next export 200 |
+| P6 | Handler error before the response (`subscription_of` raises) | 500, slot released by the `except BaseException` |
+| P7 | Client gone at the first body chunk | slot released, pool 0 |
+| P8 | Concurrent writes after the first evidence page: delete one row already read and one not yet read, insert 6 rows | No duplicates, ordered by id, every row that existed throughout is present exactly once, the deleted-unread row is absent, the deleted-read row is present. Of the inserts, those with ids above the cursor appear and those below do not (ids are uuid4, so this is random). |
+| P9 | Request session reused after `close()` | SQLAlchemy reopens on next use, and a second `close()` is a no-op. `get_db`'s teardown is just `db.close()`, and `current` commits before the handler runs (`deps.py:42`), so nothing later uses the session. `/api/account/usage` after an export: 200. |
+| P10 | 50 threads call `acquire` for the same tenant | exactly 1 acquired |
+| P11-13 | Indexes and keyset cost | See R2 |
+| P14 | Request task cancelled while the sync handler is still in the threadpool | **Slot leaked**: the tenant gets 429 `export_in_progress` until the process restarts. See R1. |
+
+**Snapshot semantics (asked for): acceptable.**
+- Each page is its own READ COMMITTED read, ordered by a unique, immutable key (`id`). So keyset paging never duplicates or skips a row that exists for the whole export.
+- Rows inserted or deleted while the export runs may or may not appear. Tables can also be mutually inconsistent at the edges, for example a draft whose requirement was inserted after `requirements` was paged.
+- That matches round 1's per-statement snapshots across tables (my S4). It is documented in SECURITY.md ("Rows inserted or changed while an export runs may or may not appear"). For a GDPR access export taken while the account is in use, this is fine.
+
+**Request-session close:** safe. It runs after every read on that session. `me` was loaded and committed earlier (`expire_on_commit=False`), and only `tenant_id` and already-loaded attributes are used afterwards. The builder's test plus P3 show 0 checked out at the first body byte.
+
+**Slot leak paths:** completion, error, disconnect (both ASGI styles), a pre-response handler error, and a dead socket at the first byte all release the slot (P4-P7). The remaining paths are in R1.
+
+### Follow-ups (not blocking)
+
+- **R1. Slots have no lease, so a missed release is permanent, and a slow reader can hold both global slots.** `app/export_slots.py:67-80` and `routes/account.py:56-67`.
+  - (a) P14: if the request task is cancelled while `export()` runs in the threadpool, anyio discards the returned `ExportResponse`. Its `__call__`, and so its `finally`, never run, and the tenant is locked out until restart. Uvicorn does not cancel request tasks on client disconnect, so this is unlikely today. But it fails closed and forever.
+  - (b) A client that reads slowly but never stops (a trickle) keeps a slot as long as it likes. Two free-trial owners can keep both global slots (default 2) and refuse every other tenant's export. This is far milder than round 1's M1: no DB connection is held and the rest of the app is unaffected. It does deny GDPR exports, though.
+  - Fix: store an acquire time per tenant and treat slots older than N minutes (say 10) as free. Also cap the stream's wall time, for example by checking a deadline in `_export_stream` between pages and stopping (the body is cut off and logged). Add a test that a cancelled handler does not leave the slot held.
+- **R2. Keyset cost on three tables without a `(tenant_id, id)` index:** `document_pages`, `claims`, `export_records` (P11). The others get one from their `UNIQUE (tenant_id, id)`.
+  - On these three, Postgres runs each page as `ix_<t>_tenant_id` scan + top-N sort over **all** of the tenant's rows (P13 plan: rows=10000, 10001 removed by filter, about 6 ms per page at 20k rows). The whole table therefore costs O(N^2 / chunk).
+  - Measured on 20k pages for one tenant, with 300k rows belonging to another tenant: 0.43 s, against 0.16 s with a `(tenant_id, id)` index. At 200k pages it is roughly 400 pages x about 60 ms, still under the 10 s statement timeout per query.
+  - Fix: add one migration with `Index(..., "tenant_id", "id")` on those three tables. `document_pages` is the largest table, so it matters most.
+- **R3. Doc nit:** SECURITY.md's residual says a stalled client "still holds one request thread". It does not: the sync generator only borrows a threadpool thread for each `next()`, and the stall happens in async `send`. What it holds is a socket and an export slot (R1).
