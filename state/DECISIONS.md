@@ -1297,3 +1297,7 @@ Decision: merged T-366 part 1 (efdcc3c5) after reviewer PASS and a green full su
 - 2026-12-11T16:55Z run 21a9: T-391 privacy notice assumes Azure OpenAI Global Standard (aicost.py, DATA.md) and says the operator confirms the type and geography before real customer data; Bicep pins no type. Reversible: one string AOAI_DEPLOYMENT_TEXT.
 - 2026-12-11T17:28Z run 21a9: merged T-388 although main gained T-399 frontend/gtm edits after the branch's last full run; T-388 touches no frontend and those edits touch no backend, so the tested backend tree is unchanged. Reversible.
 - 2026-12-11T17:28Z run 21a9: T-400 caps draft versions at 50 per question, 60 saves/min per tenant; prunes oldest versions without attestation, 409 only if all are attested or the pack is exported. Reversible (config).
+
+## 2026-12-11T18:05Z run 20bb
+- T-397 slice 1 merged to main after reviewer PASS, security PASS and full suite green on the merged tree (backend 13498 passed / 60 skipped / 31 xfailed / 0 failed; vitest 322; tsc clean). Reviewer suggestions S-1..S-3 filed as T-405 rather than another fix round, as they are non-blocking.
+- T-399 merged (docs + one privacy sentence); reviewer PASS, vitest 316.
