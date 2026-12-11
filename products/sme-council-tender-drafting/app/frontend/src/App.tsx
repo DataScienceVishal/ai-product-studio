@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { api, ApiError, isBillingEnabled, SESSION_ENDED, type Me } from "./api";
 import { Billing, BillingDone, Dashboard, Help, MockCheckout, MockPortal, Settings } from "./pages/app";
 import { Privacy, Terms } from "./pages/legal";
+import { Welcome } from "./pages/welcome";
 import { ForgotPassword, ResetPassword, safeNext, SignIn, SignUp, VerifyEmail } from "./pages/auth";
 import { AcceptInvite, Team } from "./pages/team";
 import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage } from "./pages/tender";
 import { Alert, Link, navigate, usePath } from "./ui";
 
-const PUBLIC = new Set(["/login", "/signup", "/forgot-password", "/reset-password", "/accept-invite", "/verify-email", "/help", "/privacy", "/terms"]);
+const PUBLIC = new Set(["/login", "/signup", "/forgot-password", "/reset-password", "/accept-invite", "/verify-email", "/help", "/privacy", "/terms", "/welcome"]);
 
 export default function App() {
   const path = usePath();
@@ -80,6 +81,7 @@ export default function App() {
   }, [me, signInPage]);
 
   if (me === undefined && outage) {
+    if (path === "/welcome") return <Shell><Welcome /></Shell>;
     if (path === "/privacy" || path === "/terms" || path === "/help") {
       return <Shell>{path === "/privacy" ? <Privacy /> : path === "/terms" ? <Terms /> : <Help />}</Shell>;
     }
@@ -94,6 +96,7 @@ export default function App() {
   if (path === "/reset-password") return <ResetPassword />;
   if (path === "/accept-invite") return <AcceptInvite onSignedIn={setMe} />;
   if (path === "/verify-email") return <VerifyEmail me={me ?? null} onVerified={refresh} />;
+  if (path === "/welcome") return <Shell me={me ?? undefined}><Welcome /></Shell>;
   if (path === "/privacy" || path === "/terms" || (!me && path === "/help")) {
     return <Shell me={me ?? undefined}>{path === "/privacy" ? <Privacy /> : path === "/terms" ? <Terms /> : <Help />}</Shell>;
   }
