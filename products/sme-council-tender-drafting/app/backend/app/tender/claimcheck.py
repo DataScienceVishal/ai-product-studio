@@ -1052,6 +1052,64 @@ _T301B_LIAB_WORDS = "public employer employers professional product".split()
 # T-376: insurance types, used as types only when the claim names an insurance (@ins); fleet and vehicle read as motor
 _T301B_INS_TYPES = "motor fleet vehicle cyber".split()
 _T301B_MOTOR_SYN = ("fleet", "vehicle")
+# T-376 F2: a clause is "about insurance" when it holds an insurance-group word or a liability/indemnity word
+_T301B_INS_CLAUSE = frozenset(w for w in _T301B_GROUPS["@ins"]) | {"liability", "indemnity"} | frozenset(
+    "insurer insurers underwriter underwriters underwritten premium broker".split())
+# T-376 F2: the claim words that switch the F2 test on
+_T301B_INS_CLAIM = frozenset("insurance insurances insured indemnity".split())
+# T-376 F5: motor trade / road risks is a different policy from motor vehicle (fleet) insurance; a phrase on the raw text, never a bare "trade"
+_T301B_TRADE = re.compile(
+    r"(?i)\bmotor[\s-]+trade(?:rs?)?\b(?!\s+(?:specialists?|brokers?|insurers?|associations?|bod(?:y|ies)|federations?|garages?|customers?|market|experts?))"
+    r"|\btraders?'?\s+(?:combined|road\s+risks?)\b|\broad[\s-]+risks?\b(?!\s+(?:management|assessments?|training|reviews?|audits?|consult\w*|support|services?))")
+
+_T301B_FLEETWORD = re.compile(r"(?i)\b(?:fleets?|vehicles?|vans?)\b")
+
+
+def _t301b_ins_clause(text: str) -> bool:
+    return any(w in _T301B_INS_CLAUSE for w in re.findall(r"[^\W\d_]{3,}", text.casefold()))
+
+
+def _t301b_trade(text: str) -> bool:
+    return bool(_T301B_TRADE.search(text))
+
+
+def _t301b_hdr_ins(quote: str, pool: list[str]) -> bool:
+    """T-376 C3: the quote sits in a row of a `|` table (a block of consecutive `|` lines) whose header row (first line of the block) holds an
+    insurance-clause word ("Policy | Insurer | Renewal"). The row scope alone loses that header. Newline-separated tables only."""
+    frags = [f for f in quote_fragments(quote) if f]
+    for p in pool:
+        block: list[str] = []
+        for line in p.split("\n") + [""]:
+            if line.lstrip().startswith("|"):
+                block.append(line)
+                continue
+            if len(block) > 1 and _t301b_ins_clause(block[0]) and any(f in _text(match_tokens(r)) for r in block[1:] for f in frags):
+                return True
+            block = []
+    return False
+
+
+def _t301b_type_clash(want: set[str], seg: set[str], liab_words: set[str], want_trade: bool = False, seg_info: list | None = None) -> bool:
+    """T-376 F4/F5: liability types and insurance types are compared as separate sets. `want` and `seg` are the claim's and the date
+    sentences' words. A liability type of the claim must be among the sentences' liability types (fleet or motor cannot stand in for it);
+    a claim with no liability type needs one of its insurance types among the sentences' types; motor trade differs from motor vehicle."""
+    ins_types = {_stem(w) for w in _T301B_INS_TYPES}
+    liab_set = {_stem(w) for w in liab_words}
+    w_l, w_t = want & liab_set, _t301b_type_canon(want & ins_types)
+    s_l, s_t = seg & liab_set, _t301b_type_canon(seg & ins_types)
+    if w_l and (s_l or s_t) and not w_l & s_l:
+        return True
+    if not w_l and w_t and (s_l or s_t) and not w_t & s_t:
+        return True
+    # F5 per segment (round 2 C2): `seg_info` is one (words, is_motor_trade) per same-date sentence. A segment carries a motor type when its
+    # canonical types hold motor; a motor trade claim is blocked only when none of those is motor trade, a vehicle claim only when some
+    # segment is motor trade and every motor-typed one is.
+    mot = _stem("motor")
+    vehish = {_stem(w) for w in _T301B_MOTOR_SYN}
+    typed = [tr for ws, tr in (seg_info or []) if mot in _t301b_type_canon(ws & ins_types)]
+    if want_trade and typed and not any(typed):
+        return True
+    return bool(not want_trade and want & vehish and any(tr for _, tr in (seg_info or [])) and all(typed))
 
 
 def _t301b_type_canon(words: set[str]) -> set[str]:
@@ -1072,7 +1130,7 @@ def _t301b_groups(text: str) -> set[str]:
     return {_T301B_GENERIC[w] for w in re.findall(r"[^\W\d_]{3,}", text.casefold()) if w in _T301B_GENERIC}
 
 
-def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
+def _date_subject_unbacked(subject: str, date_text: str, hay: str, hdr_ins: bool = False) -> bool:
     """T-301b (slice 2 e): the date sits in the quote or its scope, but in the clause of ANOTHER item ("Our insurance is valid to 3 September
     2027" against "ISO 9001 certificate valid to 3 September 2027"). The clause holding that date (stepping back over clauses that hold only
     validity words, or, across a comma, only a generic item noun) must share a content word with the claim's own text `subject`. Round 2: a
@@ -1084,7 +1142,11 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
     if not want:
         return False
     want_groups = set() if _t301b_named(sub) else _t301b_groups(sub)
-    liab = {_stem(w) for w in _T301B_LIAB_WORDS + (_T301B_INS_TYPES if "@ins" in _t301b_groups(sub) else [])}
+    claim_ins = "@ins" in _t301b_groups(sub)
+    sw = set(re.findall(r"[^\W\d_]{3,}", sub.casefold()))
+    # F2 trigger: "policy" or "cover" alone is not insurance; "cover" counts next to an insurance type ("cyber cover")
+    ins_claim = bool(_T301B_INS_CLAIM & sw) or bool({"cover", "covered", "policy", "policies"} & sw and (set(_T301B_INS_TYPES) | set(_T301B_LIAB_WORDS)) & sw)
+    liab = {_stem(w) for w in _T301B_LIAB_WORDS + (_T301B_INS_TYPES if claim_ins else [])}
     nums_w = set(re.findall(r"\d{3,}", sub))   # (hoisted out of the loop, T-301b S2)
     key = lambda m: (m.group(1).lstrip("0"), m.group(2)[:3].casefold())  # noqa: E731
     dm = _DATE.search(_numeric_dates(_fy_end_canon(strip_marks(date_text))))
@@ -1093,9 +1155,25 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
     k = key(dm)
     hay = _numeric_dates(_fy_end_canon(strip_marks(hay)))
     found = False
-    segs = [sg for sg in re.split(r"[.;\n]|\|\s*\|", hay) if any(key(m) == k for m in _DATE.finditer(sg))]
-    seg_liab = _t301b_type_canon(_t301b_words(" ".join(segs)) & liab)   # a liability type of those sentences that the claim's own type is not among
-    for seg in segs:
+    segs, seg_hdr = [], []   # seg_hdr: the table row's header row (nearest `|` row above it in its block) holds an insurance word (T-376 C3)
+    hdr, prev_pipe = False, False
+    for line in hay.split("\n"):
+        is_pipe = line.lstrip().startswith("|")
+        if is_pipe and not prev_pipe:
+            hdr, row_hdr = _t301b_ins_clause(line), False   # the header row itself: its own words count as the clause's
+        else:
+            row_hdr = hdr if is_pipe else False
+        prev_pipe = is_pipe
+        for sg in re.split(r"[.;]|\|\s*\|", line):
+            if any(key(m) == k for m in _DATE.finditer(sg)):
+                segs.append(sg)
+                seg_hdr.append(row_hdr)
+    seg_words = _t301b_words(" ".join(segs))
+    want_trade_c = _t301b_trade(sub)
+    seg_info = [(_t301b_words(sg), _t301b_trade(sg) and (want_trade_c or not _T301B_FLEETWORD.search(sg))) for sg in segs]   # T-376 C5: a segment that names the claim's own fleet/vehicle is not read as motor trade; C6: unless the claim itself is motor trade (trade policies name vans/vehicles)
+    liab_clash = claim_ins and _t301b_type_clash(want, seg_words, set(_T301B_LIAB_WORDS), _t301b_trade(sub), seg_info) if segs else False   # T-376 F4/F5 (once, S2)
+    seg_liab = _t301b_type_canon(seg_words & liab)   # a liability type of those sentences that the claim's own type is not among
+    for seg, row_hdr in zip(segs, seg_hdr):
         found = True
         parts = re.split(r"(?i)(,|\b(?:and|but|while|whereas|which)\b)", seg)
         clauses, delims = parts[0::2], parts[1::2]
@@ -1107,8 +1185,8 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
             j, txt = i, own_txt
             while True:   # a clause of validity words only ("valid to 3 September 2027") takes the clauses before it, up to the previous date
                 have, nums_h = _t301b_words(txt), set(re.findall(r"\d{3,}", txt))
-                liab_clash = bool(want & liab and seg_liab and not _t301b_type_canon(want & liab) & seg_liab)   # public is not employers' liability
-                if not (nums_w and nums_h and not nums_w & nums_h) and not liab_clash and (have & want or want_groups & _t301b_groups(txt)):   # "ISO 9001" is not "ISO 14001"
+                ins_off = ins_claim and not (hdr_ins or row_hdr or _t301b_ins_clause(txt))   # T-376 F2: an insurance claim is backed only by a clause about insurance
+                if not (nums_w and nums_h and not nums_w & nums_h) and not liab_clash and not ins_off and (have & want or want_groups & _t301b_groups(txt)):   # "ISO 9001" is not "ISO 14001"
                     return False
                 if j == 0 or _DATE.search(clauses[j - 1]) or (own and (_t301b_named(own_txt) or delims[j - 1] != ",")):
                     break
@@ -1143,7 +1221,7 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return False
     if _fy_unscoped(span, quote, scope_of, pool):
         return False   # T-301b a, b
-    if any(_date_subject_unbacked(span, m.group(0), quote + " \n " + scope_of()) for m in _DATE.finditer(_numeric_dates(_fy_end_canon(strip_marks(span))))):
+    if any(_date_subject_unbacked(span, m.group(0), quote + " \n " + scope_of(), _t301b_hdr_ins(quote, pool)) for m in _DATE.finditer(_numeric_dates(_fy_end_canon(strip_marks(span))))):
         return False   # T-301b e
     if _trend_unbacked(span, quote, scope_of, pool, kept if kept is not None and len(kept) == len(pool) else None):
         return False   # T-304: a trend word on a figure needs two figures of two periods (or the quote's own wording)
@@ -3871,7 +3949,7 @@ def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], qu
         if not _dates_ok(m.group(0), quote, lambda: scope, pool, " ".join(pool)):
             continue
         subject_start = min(s_ for s_, e in covered if e == max(prev))
-        if _date_subject_unbacked(draft[subject_start:max(prev)], m.group(0), quote + " \n " + scope):
+        if _date_subject_unbacked(draft[subject_start:max(prev)], m.group(0), quote + " \n " + scope, _t301b_hdr_ins(quote, pool)):
             if other_item is not None:
                 other_item.append(m.group(0))   # T-301b e: the date is in the quote scope, but on another item: the caller blocks the sentence
             continue
