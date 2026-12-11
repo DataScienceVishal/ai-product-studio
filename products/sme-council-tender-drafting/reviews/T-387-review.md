@@ -45,3 +45,7 @@ Nothing blocks merge.
 - Finding 4 fixed: `WELCOME_PATH` removed. A new test asserts the attest caveat, the recall caveat and the absence of "inside the word limit".
 - Finding 3 (PNG size, about 692 kB) is unchanged. It was optional.
 - Tests: `npx vitest run` twice, both **316 passed (316)**, 10 files. The `App.test.tsx` "keeps the session when the refetch fails with a network error" flake did not appear in either run. `npm run build` ok (JS 311.34 kB, 93.53 kB gzip).
+
+## Erratum (run 21a9, from reviews/T-388-review.md)
+
+The 15,529-passed count above over-counts: the backend has about 13,570 collected tests at this commit, and T-388 reviewer runs on near-identical trees gave 13,479 passed / 61 skipped / 31 xfailed / 0 failed. The shard split probably ran a file twice or the progress output was mis-tallied. No failures were reported in either run, so the PASS stands; the count does not.
