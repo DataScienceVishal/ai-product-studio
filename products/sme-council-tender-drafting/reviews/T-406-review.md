@@ -49,3 +49,20 @@ The tests catch the regression. The docs in the touched files are accurate. Howe
 The code and tests are a PASS on their own: M1 and L-g are closed, the regression tests are real, and the suite is green with 151 passed. The one blocker is C1, a one-line runbook fix. Merge after C1 is fixed. A re-check needs only the README diff.
 
 Verdict: CHANGES
+
+## Re-check 1
+
+I re-checked head 342cea47 by reading `git diff 913220f9..342cea47`. Only `app/infra/README.md` changed, by 1 line. I did not re-run the tests because no code changed. The last run, at e834f502, was 151 passed.
+
+- **C1 in `app/infra/README.md`: fixed.** Line 93 now expects `cap_eff_before=0000000000000000` and says that `c0` means "stop the release". This is accurate.
+- **C1 in `HANDOVER.md`: still open.** `products/sme-council-tender-drafting/HANDOVER.md:208` has the same first-deploy smoke step, and it still says the log "must contain one line `parse_worker_uid=10002 cap_eff_before=00000000000000c0 ...`".
+  - This is the same issue as C1, in the document that goes to the person who will run the product.
+  - I missed it in the first review because my search output was truncated. That was my error.
+  - **Fix:** apply the same edit as in the README.
+  - Evidence: `grep -rn "cap_eff_before=00000000000000c0" products/sme-council-tender-drafting --include=*.md` (excluding `reviews/`) finds only HANDOVER.md:208.
+  - Fixing the code-level fixture at `test_tender_ingest.py:1280` later is fine. It is S4, not blocking.
+- I accept leaving S1 to S4 for a follow-up.
+
+After the HANDOVER.md fix, a re-check needs only that diff and a re-run of the grep above. The grep must return nothing.
+
+Verdict: CHANGES
