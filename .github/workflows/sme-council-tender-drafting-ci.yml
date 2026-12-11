@@ -1,6 +1,7 @@
 # CI for the tender product (products/sme-council-tender-drafting/app), modelled on _starter-ci.yml.
-# Runs on every push that touches the product's app/ folder or this file (doc-only commits skip the 35-min suite) (a pull request shows the push's results, so there's
-# no separate pull_request trigger). The browser end-to-end test runs on pushes to main, on manual runs and on
+# Runs on every push that touches the product's app/, eval/, demo-data/ or reviews/*.py (tests read them) or this
+# file; other doc-only commits skip the 35-min suite. A pull request shows the push's results, so there's
+# no separate pull_request trigger. The browser end-to-end test runs on pushes to main, on manual runs and on
 # the T-382 branch (to get one green run before merge; remove that branch pattern after merge).
 # Left out on purpose: infra/test-deploy-workflow.sh. It text-checks the STARTER's _starter-deploy.yml and
 # _starter-ci.yml (its default path is also wrong from products/<slug>/app) and there is no tender deploy workflow
@@ -9,7 +10,7 @@ name: sme-council-tender-drafting-ci
 
 on:
   push:
-    paths: ["products/sme-council-tender-drafting/app/**", ".github/workflows/sme-council-tender-drafting-ci.yml"]
+    paths: ["products/sme-council-tender-drafting/app/**", "products/sme-council-tender-drafting/eval/**", "products/sme-council-tender-drafting/demo-data/**", "products/sme-council-tender-drafting/reviews/*.py", ".github/workflows/sme-council-tender-drafting-ci.yml"]
   workflow_dispatch:
 
 permissions:
