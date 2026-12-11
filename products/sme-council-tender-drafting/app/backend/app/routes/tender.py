@@ -560,8 +560,10 @@ def get_draft(req_id: uuid.UUID, version: int | None = Query(default=None, ge=1)
 
 
 @router.put("/requirements/{req_id}/draft", status_code=201)
-def edit_draft(req_id: uuid.UUID, body: DraftIn, me: Current = Depends(current), db: Session = Depends(get_db)):
-    """A user edit is a new version (author=user); earlier versions are kept. The text is unchecked until re-checked."""
+def edit_draft(req_id: uuid.UUID, body: DraftIn, request: Request, me: Current = Depends(current), db: Session = Depends(get_db)):
+    """A user edit is a new version (author=user). The text is unchecked until re-checked. T-400: rate limited per tenant, and
+    versions per question are capped: the oldest ones nothing refers to are pruned, or the save is refused with 409."""
+    request.app.state.limiter.check(f"tender_draft_save:{me.tenant.id}", request.app.state.settings.tender_draft_saves_per_minute, 60.0)
     r, pack = _question(db, me, req_id)
     pack = _lock_pack(db, me.tenant.id, pack.id)  # before the status check: a concurrent sign-off is seen or waits
     if pack.status in ("signed", "exported"):
@@ -575,6 +577,7 @@ def edit_draft(req_id: uuid.UUID, body: DraftIn, me: Current = Depends(current),
     retrieved = list(latest.retrieved_ids) if latest else []
     cited, outside, gaps = _draft.analyse(body.text, set(retrieved))
     d = _draft.Drafted(body.text, cited, outside, gaps, _draft.citation_flags(outside, body.text), retrieved)
+    _draft.enforce_version_cap(db, me.tenant.id, req_id, request.app.state.settings.tender_max_draft_versions)
     row = _draft.save_version(db, me.tenant.id, req_id, d, author="user", word_limit=r.word_limit)
     _check.reopen_pack(db, me.tenant.id, pack.id)  # an edit does not leave a `ready` pack ready (T-199)
     db.commit()

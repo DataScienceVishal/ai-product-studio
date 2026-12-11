@@ -424,3 +424,63 @@ def test_exhausted_task_still_fails_with_attempts_exhausted(client, app, db):
     assert runner.claim_next(app.state.db.sessions, timedelta(minutes=5)) is None
     db.refresh(t)
     assert t.status == "failed" and t.error_code == "attempts_exhausted"
+
+
+# ---------- T-400 (security M1): draft saves are rate limited and versions are capped ----------
+def test_draft_save_rate_limit(client, other, app, monkeypatch):
+    monkeypatch.setattr(app.state.settings, "tender_draft_saves_per_minute", 3)
+    pid, rid = confirmed_pack(client, app)
+    codes = [client.put(f"/api/requirements/{rid}/draft", json={"text": f"v{i}"}).status_code for i in range(3)]
+    assert codes == [201, 201, 201]
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "v4"})
+    assert r.status_code == 429 and r.json()["error"] == "rate_limited" and "Retry-After" in r.headers
+    opid, orid = confirmed_pack(other, app)
+    assert other.put(f"/api/requirements/{orid}/draft", json={"text": "x"}).status_code == 201  # other tenant unaffected
+
+
+def test_draft_default_limits_allow_normal_editing(app):
+    s = app.state.settings
+    assert s.tender_draft_saves_per_minute >= 30 and s.tender_max_draft_versions >= 20
+
+
+def _versions(db, rid):
+    from app.tender_models import Draft
+    return sorted(v for (v,) in db.execute(select(Draft.version).where(Draft.requirement_id == uuid.UUID(rid))))
+
+
+def test_draft_versions_are_capped_and_referenced_ones_kept(client, app, db, monkeypatch):
+    from app.tender_models import Claim, Draft
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 5)
+    monkeypatch.setattr(app.state.settings, "tender_draft_saves_per_minute", 1000)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(3):
+        assert client.put(f"/api/requirements/{rid}/draft", json={"text": f"edit {i}"}).status_code == 201
+    first = db.scalars(select(Draft).where(Draft.requirement_id == uuid.UUID(rid)).order_by(Draft.version)).first()
+    keep_v = first.version
+    db.add(Claim(tenant_id=first.tenant_id, draft_id=first.id, seq=1, span="x", kind="factual", cited_ids=[], verdict="supported"))
+    db.commit()
+    for i in range(10):
+        assert client.put(f"/api/requirements/{rid}/draft", json={"text": f"more {i}"}).status_code == 201
+    vs = _versions(db, rid)
+    assert len(vs) <= 5 and keep_v in vs and vs[-1] == max(vs)
+    assert client.get(f"/api/requirements/{rid}/draft").json()["draft"]["text"] == "more 9"
+
+
+def test_draft_cap_refuses_when_nothing_can_be_pruned(client, app, db, monkeypatch):
+    from app.tender_models import Claim, Draft
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(3):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    for d in db.scalars(select(Draft).where(Draft.requirement_id == uuid.UUID(rid))).all():
+        db.add(Claim(tenant_id=d.tenant_id, draft_id=d.id, seq=1, span="x", kind="factual", cited_ids=[], verdict="supported"))
+    db.commit()
+    n = len(_versions(db, rid))
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "one too many"})
+    assert n >= 3 and r.status_code == 409 and r.json()["error"] == "too_many_versions"
+    assert len(_versions(db, rid)) == n
+
+
+def test_draft_text_size_limit_still_applies(client, app):
+    pid, rid = confirmed_pack(client, app)
+    assert client.put(f"/api/requirements/{rid}/draft", json={"text": "a" * 30001}).status_code == 422
