@@ -75,7 +75,7 @@ async function createConfirmedPack(page, title, tenderFile, expectedItems) {
   await page.getByRole("link", { name: "Review the checklist" }).click();
   await page.getByRole("button", { name: "Confirm the checklist" }).waitFor({ timeout: LONG });
   await page.getByRole("button", { name: "Confirm the checklist" }).click();
-  await page.getByText(new RegExp(`Checklist confirmed \\(${expectedItems} items`)).waitFor();
+  await page.getByText(new RegExp(`Checklist confirmed \\(${expectedItems} items?`)).waitFor();
   return packId;
 }
 

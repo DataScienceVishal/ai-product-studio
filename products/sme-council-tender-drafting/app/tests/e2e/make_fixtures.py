@@ -67,3 +67,22 @@ d.save(big / "tender.docx")
 for i, topic in enumerate(topics, start=1):
     (big / f"evidence{i}.txt").write_text(
         f"Our {topic} work was reviewed in 2025 and covers {10 + i * 7} sites", encoding="utf-8")
+
+# ---- indic (tender_export.cjs): Devanagari and Tamil questions and evidence, one clean sentence per passage ----
+ind = out / "indic"
+ind.mkdir(exist_ok=True)
+d = docx.Document()
+d.add_paragraph("Invitation to Tender: Grounds maintenance for Northfield Council", style="Heading 1")
+d.add_paragraph("1. हमारी सुरक्षा नीति और कर्मचारी प्रशिक्षण का वर्णन करें। Maximum of 150 words.")
+d.add_paragraph("2. எங்கள் சமூக மதிப்பு உறுதிமொழிகளை விவரிக்கவும். Maximum of 150 words.")
+d.save(ind / "tender.docx")
+(ind / "evidence1.txt").write_text("हमारी सुरक्षा नीति और कर्मचारी प्रशिक्षण 2025 में मंज़ूर हुआ और सभी 42 कर्मचारी हर साल प्रशिक्षण पूरा करते हैं",
+                                   encoding="utf-8")
+(ind / "evidence2.txt").write_text("எங்கள் சமூக மதிப்பு உறுதிமொழிகள் 12 பயிற்சிகளை உள்ளடக்கியவை", encoding="utf-8")
+# Urdu draft text for the L5 check: one question, one evidence sentence.
+d = docx.Document()
+d.add_paragraph("Invitation to Tender: Grounds maintenance for Northfield Council", style="Heading 1")
+d.add_paragraph("1. ہماری حفاظتی پالیسی اور عملے کی تربیت بیان کریں۔ Maximum of 150 words.")
+d.save(ind / "tender-urdu.docx")
+(ind / "evidence-urdu.txt").write_text("ہماری حفاظتی پالیسی اور عملے کی تربیت 2025 میں منظور ہوئی اور تمام 42 ملازمین ہر سال تربیت مکمل کرتے ہیں",
+                                       encoding="utf-8")
