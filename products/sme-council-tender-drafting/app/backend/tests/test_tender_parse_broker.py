@@ -505,8 +505,9 @@ def test_launch_sh_leaves_the_app_with_no_capabilities_and_the_worker_as_10002(l
     assert out["uid"] == 10001 and out["nnp"] == "1" and out["escaped"] is False
     assert out["cap"] == {k: zero for k in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")}
     assert out["ok"] is True and out["run_worker_ok"] is True
-    # the worker inherits CAP_SETUID and CAP_SETGID (c0) from the broker across the uid switch; drop_privileges clears them
-    assert out["worker"] == {"uid": 10002, "cap_eff": "00000000000000c0", "cap_eff_after": zero}
+    # T-406: the broker clears its ambient set, so the kernel starts the worker with no capabilities at all, BEFORE
+    # drop_privileges runs (which is now defence in depth and only sets no_new_privs)
+    assert out["worker"] == {"uid": 10002, "cap_eff": zero, "cap_prm": zero, "cap_amb": zero, "cap_eff_after": zero}
     assert out["ids"] == [10002, 10002]
     run = d / "run"
     st = os.stat(run)
@@ -580,3 +581,63 @@ def test_launch_sh_refuses_an_unexpected_socket_directory(tmp_path):
         r = subprocess.run(["sh", str(APP_DIR / "launch.sh"), "true"], env={**os.environ, "TENDER_PARSE_DIR": bad},
                            capture_output=True, text=True, timeout=30)
         assert r.returncode == 1 and "refusing TENDER_PARSE_DIR" in r.stderr
+
+
+def test_broker_main_fails_closed_when_the_ambient_clear_is_refused(monkeypatch, capsys, tmp_path):
+    started = []
+    monkeypatch.setattr(pb, "make_undumpable", lambda: None)
+    monkeypatch.setattr(pb, "Broker", lambda *a, **k: started.append(1))
+    if not sys.platform.startswith("linux"):
+        pytest.skip("prctl is Linux only")
+    import ctypes
+
+    class FakeLibc:
+        def prctl(self, option, *args):
+            return -1 if option == 47 else 0
+    monkeypatch.setattr(ctypes, "CDLL", lambda *a, **k: FakeLibc())
+    assert pb.main(["parse_broker.py", str(tmp_path / "s.sock"), "10001"]) == 1
+    assert not started
+    assert capsys.readouterr().err.count("parse_broker:") == 1
+
+
+def test_broker_main_clears_the_ambient_set_after_make_undumpable(monkeypatch, tmp_path):
+    order = []
+    monkeypatch.setattr(pb, "make_undumpable", lambda: order.append("undumpable"))
+    monkeypatch.setattr(pb, "clear_ambient_capabilities", lambda: order.append("ambient"))
+
+    class Stop(Exception):
+        pass
+
+    def fake_broker(*a, **k):
+        order.append("broker")
+        raise Stop
+    monkeypatch.setattr(pb, "Broker", fake_broker)
+    with pytest.raises(Stop):
+        pb.main(["parse_broker.py", str(tmp_path / "s.sock"), "10001"])
+    assert order == ["undumpable", "ambient", "broker"]
+
+
+@ROOT
+def test_a_worker_spawned_by_a_broker_that_keeps_setuid_has_no_capabilities_before_the_drop(launch_tree):
+    """Same chain as launch.sh (setpriv with the two ambient capabilities) running parse_broker.main for real: a child started
+    with Popen(user=10002) must read CapEff, CapPrm and CapAmb as zero from /proc/self/status."""
+    d = launch_tree
+    (d / "chain.py").write_text(
+        "import json, subprocess, sys\n"
+        "from app.tender import parse_broker as pb\n"
+        "pb.make_undumpable(); pb.clear_ambient_capabilities()\n"
+        "st = dict(l.split(':\\t', 1) for l in open('/proc/self/status').read().splitlines() if ':\\t' in l)\n"
+        "code = \"import os; st = dict(l.split(':\\\\t', 1) for l in open('/proc/self/status').read().splitlines() if ':\\\\t' in l); "
+        "print(os.getuid(), *[st[k].strip() for k in ('CapEff','CapPrm','CapAmb')])\"\n"
+        "out = subprocess.run([sys.executable, '-I', '-c', code], user=10002, group=10002, extra_groups=[], env={}, cwd='/', capture_output=True, text=True)\n"
+        "print(json.dumps({'broker_eff': st['CapEff'].strip(), 'broker_amb': st['CapAmb'].strip(), 'child': out.stdout.split(), 'err': out.stderr[-300:]}))\n")
+    os.chmod(d / "chain.py", 0o644)
+    cmd = ["setpriv", "--reuid=10003", "--regid=10003", "--clear-groups", "--inh-caps=-all,+setuid,+setgid",
+           "--ambient-caps=-all,+setuid,+setgid", "--bounding-set=-all,+setuid,+setgid", "--no-new-privs", "--",
+           sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r); exec(open(%r).read())" % (str(d / "backend"), str(d / "chain.py"))]
+    r = subprocess.run(cmd, capture_output=True, text=True, env={"PATH": os.environ["PATH"]}, cwd=str(d))
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    zero = "0" * 16
+    assert out["broker_eff"] == "00000000000000c0" and out["broker_amb"] == zero, out  # the broker keeps setuid and setgid
+    assert out["child"] == ["10002", zero, zero, zero], out

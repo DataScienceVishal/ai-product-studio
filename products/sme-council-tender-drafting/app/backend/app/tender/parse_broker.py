@@ -1,5 +1,5 @@
-"""Parse broker (T-403, security gate L1). A long-lived process that runs as the `parser` uid (10002) with NO Linux
-capabilities (app/launch.sh starts it) and starts one short-lived parse worker per request, so the app process never needs
+"""Parse broker (T-403, security gate L1). A long-lived process that runs as its own uid (10003, app/launch.sh starts it)
+holding only CAP_SETUID and CAP_SETGID (permitted and effective, ambient cleared at start) and starts one short-lived parse worker per request, so the app process never needs
 CAP_SETUID or CAP_SETGID. Standard library only; run by absolute path with `python -I`:
 
     python -I parse_broker.py <socket-path> <allowed-peer-uid> <worker-uid> <worker-gid>
@@ -54,6 +54,18 @@ def make_undumpable() -> None:
     import ctypes
     if ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) != 0:
         raise OSError("prctl(PR_SET_DUMPABLE, 0) refused")
+
+
+def clear_ambient_capabilities() -> None:
+    """prctl(PR_CAP_AMBIENT=47, PR_CAP_AMBIENT_CLEAR_ALL=4): empty the ambient set. launch.sh gives the broker CAP_SETUID and
+    CAP_SETGID as ambient capabilities; a uid change that never passes through 0 (Popen(user=10002)) keeps them and ambient
+    capabilities survive execve, so without this a worker would start with both. The permitted and effective sets are untouched,
+    so the broker can still switch uid for its children, and a worker's execve starts with zero capabilities from the kernel."""
+    if not sys.platform.startswith("linux"):
+        return
+    import ctypes
+    if ctypes.CDLL(None, use_errno=True).prctl(47, 4, 0, 0, 0) != 0:
+        raise OSError("prctl(PR_CAP_AMBIENT_CLEAR_ALL) refused")
 
 
 def _frame(payload: bytes) -> bytes:
@@ -239,7 +251,12 @@ class Broker:
 
 
 def main(argv: list[str]) -> int:
-    make_undumpable()  # fail closed: the broker holds every in-flight upload descriptor
+    try:
+        make_undumpable()  # fail closed: the broker holds every in-flight upload descriptor
+        clear_ambient_capabilities()  # fail closed: workers must start with no capabilities
+    except OSError as exc:
+        log(f"cannot harden the broker ({exc}); exiting")
+        return 1
     wid = (int(argv[3]), int(argv[4])) if len(argv) > 4 else None
     broker = Broker(argv[1], int(argv[2]), worker_ids=wid)
     print("parse broker listening", flush=True)
