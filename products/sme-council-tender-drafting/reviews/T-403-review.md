@@ -67,7 +67,7 @@ Postgres 16 local, `TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localho
 
 ## Re-check 1
 
-Branch at cf651a74. I read `git diff ac73f533..HEAD` and ran `tests/test_tender_parse_broker.py` and `tests/test_tender_ingest.py` as root with Postgres: 220 passed, 0 failed, 0 skipped. The root-only `launch.sh` tests ran here.
+Branch at cf651a74. I read `git diff ac73f533..HEAD` and ran `tests/test_tender_parse_broker.py` and `tests/test_tender_ingest.py` as root with Postgres: 148 passed, 0 failed, 0 skipped (72+72+4 progress dots; the summary line is suppressed by the config). The root-only `launch.sh` tests ran here.
 
 ### Findings from the first review
 
