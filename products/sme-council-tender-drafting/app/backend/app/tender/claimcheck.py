@@ -1221,6 +1221,8 @@ def _figures_supported(span: str, quote: str, evidence: str, passages: list[str]
         return False
     if _fy_unscoped(span, quote, scope_of, pool):
         return False   # T-301b a, b
+    if _fy_span_unattached(span, quote, pool):
+        return False   # T-376 fix 4
     if any(_date_subject_unbacked(span, m.group(0), quote + " \n " + scope_of(), _t301b_hdr_ins(quote, pool)) for m in _DATE.finditer(_numeric_dates(_fy_end_canon(strip_marks(span))))):
         return False   # T-301b e
     if _trend_unbacked(span, quote, scope_of, pool, kept if kept is not None and len(kept) == len(pool) else None):
@@ -3953,6 +3955,75 @@ def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = ""
                 and figs and all(figures_in(f, cells[1]) for f in figs) and _two_col_table(row, pool or []) and _row_in_one_unit(row, pool or []) and _row_actual_only(row, key, pool or []):
             return True
     return False
+
+
+def _cells(x: str) -> list[str]:
+    return [c.strip() for c in x.strip().strip("|").split("|")]
+
+
+def _data_cells(hc: list[str]) -> bool:
+    """A data row of a year table: a year or FY first cell, then only figures or blanks."""
+    return len(hc) >= 2 and bool(_fys(hc[0]) or re.fullmatch(r"(?:fy\s?)?(?:19|20)\d\d", hc[0].strip(), re.I)) \
+        and all(not re.sub(r"[\d.,%\u00a3m\s-]", "", c) for c in hc[1:])
+
+
+def _whole_row_ok(raw: str, key: str, span: str, pool: list[str]) -> bool:
+    """T-376 fix 4, fail closed. `raw` is a row of the quote: first cell the FY alone, n >= 2 cells, the cells holding the span's figures are
+    `claimed`. Every passage holding the row: the row IS a whole row of its table (no prose or cell after it), a header row (n cells, nearest
+    non-data row above) exists, no header over a claimed cell is a target word without an outcome word, a non-data row above the header
+    may be a stray line (any count), no piped line or sentence of the passage calls the figures target/forecast/plan."""
+    cells = _cells(raw)
+    n = len(cells)
+    claimed = [k for k in range(1, n) if re.search(r"\d", cells[k]) and figures_in(cells[k], span)]
+    if n < 2 or not claimed or key not in _fys(cells[0]) or re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip():
+        return False
+    r = _text(match_tokens(raw))
+    hold = [p for p in pool if r and r in _text(match_tokens(p))]
+    if not hold or not _row_in_one_unit(raw, pool):
+        return False
+    vals = [cells[k] for k in claimed]
+    for p in hold:
+        rows = [x for x in _ROW_SPLIT.split(p) if x.strip()]
+        i = next((m for m, x in enumerate(rows) if "|" in x and r in _text(match_tokens(x))), None)
+        if i is None or _text(match_tokens(rows[i])) != r:
+            return False
+        j = i
+        while j > 0 and "|" in rows[j - 1]:
+            j -= 1
+        blk = [_cells(x) for x in rows[j:i] if not _is_sep(x)]
+        h = next((m for m in range(len(blk) - 1, -1, -1) if not _data_cells(blk[m])), None)
+        if h is None or len(blk[h]) != n or not all(c for c in blk[h]):
+            return False
+        act = False
+        for m, hc in enumerate(blk):
+            if _data_cells(hc) or (m < h and len(hc) != n):
+                continue
+            if len(hc) != n:
+                return False
+            for k in claimed:
+                if not re.fullmatch(r"[\d.,%\u00a3m\s]*", hc[k]):
+                    if _TARGET_WORD.search(hc[k]) and not _OUTCOME_WORD.search(hc[k]):
+                        return False
+                    act = act or bool(_ACTUAL_WORD.search(hc[k]))
+        for u in _units(p):
+            t = _text(match_tokens(u))
+            if "|" in u:
+                if (r in t and t != r) or (r not in t and _TARGET_SENT.search(u) and _TABLE_REF.search(u)):
+                    return False
+            elif not act and key in _fys(u) and _TARGET_SENT.search(u) and (_TABLE_REF.search(u) or any(v in u for v in vals)):
+                return False
+    return True
+
+
+def _fy_span_unattached(span: str, quote: str, pool: list[str]) -> bool:
+    """T-376 fix 4 (whole placement): the claim span names a financial year and the quote is a pipe quote: each FY must be the first cell of a
+    quoted table row whose figure cells carry the claimed figures (`_whole_row_ok`). A quote of other shape (a truncated or widened row,
+    a spacer column, a prose row) leaves the FY unattached. Block-only."""
+    mine = _fys(strip_marks(span))
+    if not mine or "|" not in quote:
+        return False
+    qrows = [x for x in re.split(r"\n+|\|\s*\|", _fy_canon(quote).strip()) if x.strip() and "|" in x and not _is_sep(x)]
+    return any(not any(_whole_row_ok(x, key, span, pool) for x in qrows) for key in mine)
 
 
 def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str],
