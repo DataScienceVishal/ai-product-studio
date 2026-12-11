@@ -85,3 +85,5 @@ Evidence from the re-run probes (real `launch.sh`, local uids 10001-10003), all 
 - app: all five capability sets 0, NoNewPrivs 1, `setresuid(0,0,0)` refused; parse through the broker ok; worker `cap_eff` `00000000000000c0` before and `0000000000000000` after `drop_privileges`, uid 10002.
 - imposter socket served by another uid: the app sends no descriptor and returns `parse_failed`; unset `PARSE_BROKER_UID` also fails closed.
 - `test-tender-deploy.sh` still cannot run in full here (no az or bicep); its image/launch.sh section was run by extraction and passes.
+
+Full backend suite on the final tree (`cd app/backend; TEST_DATABASE_URL=... python3 -m pytest -q`): 13539 passed, 61 skipped, 31 xfailed, 0 failed (counted from the progress dots).
