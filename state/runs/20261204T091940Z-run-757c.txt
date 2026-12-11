@@ -1,5 +1,0 @@
-kind=run
-started=2026-12-04T09:19:40Z
-session=cse_01LStgwToqbBZAmivvLVpmhF
-ended=2026-12-04T10:04:25Z
-result=T-326 merged (eb170de8); T-321 reviewer PASS + full suite green, security CHANGES (B1 fixed on branch b054af7b, B2 next); T-327 added
