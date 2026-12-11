@@ -40,7 +40,7 @@ def test_seed_is_idempotent_and_prints_a_password_once(app, ai, db, settings, mo
     first = demo_seed.seed_demo(db, settings)
     assert first["user_created"] is True and first["password"] and len(first["password"]) >= 16
     sample = first["sample_data"]
-    assert sample["evidence_documents"] == 32 and sample["requirements"] == 12 and sample["drafts"] == 9
+    assert sample["evidence_documents"] == 32 and sample["requirements"] == 12 and sample["drafts"] == 5
     snapshot = {m.__name__: count(db, m) for m in (Tenant, User, SourceDocument, EvidenceItem, TenderPack, Requirement, Draft, Claim)}
     second = demo_seed.seed_demo(db, settings)
     assert second["user_created"] is False and second["password"] is None and second["sample_data"] == "already loaded"
@@ -91,12 +91,22 @@ def test_endpoint_loads_the_sample_into_the_callers_tenant_and_makes_no_ai_call(
     r = owner_client.post("/api/sample-data")
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["evidence_documents"] == 32 and body["drafts"] == 9
+    assert body["evidence_documents"] == 32 and body["drafts"] == 5
     docs = owner_client.get("/api/evidence/documents").json()["documents"]
     assert len(docs) == 32
     # every recorded citation points at a passage that exists in this tenant
     numbers = set(db.scalars(select(EvidenceItem.display_no)))
     cited = {n for d in db.scalars(select(Draft)) for n in d.cited_ids}
+    models = set(db.scalars(select(Draft.model)))
+    assert models == {demo_seed.MODEL_LABEL} and "gpt" not in demo_seed.MODEL_LABEL
+    from app.tender_models import Requirement as R
+    assert set(db.scalars(select(R.origin))) == {"sample"}
+    pk = owner_client.get(f"/api/packs/{body['pack_id']}").json()
+    assert pk["sample"] is True
+    # four questions are left undrafted on purpose
+    reqs = owner_client.get(f"/api/packs/{body['pack_id']}/requirements").json()["requirements"]
+    undrafted = [r["ref"] for r in reqs if r["kind"] == "question" and owner_client.get(f"/api/requirements/{r['id']}/draft").json()["draft"] is None]
+    assert sorted(undrafted) == ["4.4(b)", "4.5", "4.6", "4.8"]
     assert cited and cited <= numbers and max(numbers) == len(numbers)
     # claim-check rows are present and a draft with an unsupported sentence is blocked from export
     pid = body["pack_id"]
@@ -176,4 +186,35 @@ def test_recorded_run_says_it_is_offline_and_fictional():
     rec = demo_seed.recorded()
     assert "no live model call" in rec["note"] and "fictional" in rec["note"]
     text = json.dumps(rec)
-    assert "@" not in text.replace("@harrowmere.example", "") or ".example" in text
+    assert "gpt" not in text.lower() and '"fake"' not in text
+    assert {d["model"] for r in rec["requirements"] for d in r["drafts"]} == {demo_seed.MODEL_LABEL}
+    assert {r["origin"] for r in rec["requirements"]} == {"sample"}
+    import re
+    emails = set(re.findall(r"[\w.+-]+@[\w.-]+", text))
+    assert all(e.endswith(".example") for e in emails), emails
+    # no draft is a raw evidence file (markdown heading or document-control line)
+    for r in rec["requirements"]:
+        for d in r["drafts"]:
+            assert not d["text"].lstrip().startswith("#") and "Document ref" not in d["text"], r["ref"]
+
+
+def test_two_parallel_loads_make_one_pack(owner_client, app, db):
+    import threading
+    from app.models import User as U
+    tid = db.scalar(select(U.tenant_id).where(U.email == "owner@acme.test"))
+    uid = db.scalar(select(U.id).where(U.email == "owner@acme.test"))
+    out = []
+
+    def go():
+        with app.state.db.sessions() as s:
+            try:
+                out.append(demo_seed.load_sample_data(s, app.state.settings, tid, uid)["pack_id"])
+            except demo_seed.SampleDataError as e:
+                out.append(e.code)
+    ts = [threading.Thread(target=go) for _ in range(2)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert len([o for o in out if len(o) == 36]) == 1, out
+    assert {o for o in out if len(o) != 36} <= {"sample_data_exists", "tenant_busy"}
+    db.expire_all()
+    assert count(db, TenderPack) == 1 and count(db, SourceDocument, kind="evidence") == 32

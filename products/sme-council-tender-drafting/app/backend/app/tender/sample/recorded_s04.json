@@ -19,7 +19,7 @@
    "source_page": 6,
    "source_quote": "Describe how you will clean the three halls, including between-hire ch",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -43,8 +43,8 @@
      "gap_count": 0,
      "author": "ai",
      "prompt_version": "v2",
-     "model": "gpt-5-mini",
      "status": "checked_ok",
+     "model": "scripted-demo (offline, not a live AI run)",
      "retrieved_ids": [
       17,
       20,
@@ -199,7 +199,7 @@
    "source_page": 6,
    "source_quote": "Describe how you will clean and maintain the four public toilets, incl",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -223,8 +223,8 @@
      "gap_count": 1,
      "author": "ai",
      "prompt_version": "v2",
-     "model": "gpt-5-mini",
      "status": "blocked",
+     "model": "scripted-demo (offline, not a live AI run)",
      "retrieved_ids": [
       23,
       17,
@@ -342,7 +342,7 @@
    "source_page": 6,
    "source_quote": "Describe your 4-hour emergency response arrangements, including out-of",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -366,8 +366,8 @@
      "gap_count": 0,
      "author": "ai",
      "prompt_version": "v2",
-     "model": "gpt-5-mini",
      "status": "checked_ok",
+     "model": "scripted-demo (offline, not a live AI run)",
      "retrieved_ids": [
       25,
       16,
@@ -475,7 +475,7 @@
    "source_page": 6,
    "source_quote": "Explain who will do the work, how they will be supervised, and what yo",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -499,8 +499,8 @@
      "gap_count": 0,
      "author": "ai",
      "prompt_version": "v2",
-     "model": "gpt-5-mini",
      "status": "blocked",
+     "model": "scripted-demo (offline, not a live AI run)",
      "retrieved_ids": [
       23,
       15,
@@ -619,7 +619,7 @@
    "source_page": 6,
    "source_quote": "Describe how you will start the contract on 1 April 2028 and manage th",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -643,8 +643,8 @@
      "gap_count": 0,
      "author": "ai",
      "prompt_version": "v2",
-     "model": "gpt-5-mini",
      "status": "checked_ok",
+     "model": "scripted-demo (offline, not a live AI run)",
      "retrieved_ids": [
       15,
       24,
@@ -823,7 +823,7 @@
    "source_page": 6,
    "source_quote": "Describe the training and induction your staff will receive before the",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -839,99 +839,7 @@
     "source_page": 6,
     "source_quote": "Describe the training and induction your staff will receive before the"
    },
-   "drafts": [
-    {
-     "version": 1,
-     "text": "# Quality policy (ISO 9001-style) **Document ref:** HF-QMS-04 | **Version:** 5.0 | **Approved:** 6 January 2026 by the Managing Director | **Review:** annually Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029). [E-4] # Staff training matrix (position at 31 October 2026) **Document ref:** HF-TRN-08 | **Version:** 2026-10 | **Owner:** Quality, Health and Safety Manager Headcount at 31 October 2026: 102 (70 cleaning, 16 security, 8 grounds, 8 management and office). [E-8] # Modern slavery statement **Document ref:** HF-MS-09 | **Financial year ending 31 March 2026** | **Approved by the Managing Director on 30 June 2026** Harrowmere Facilities Ltd (fictional) has a turnover below the £36m threshold that triggers a statutory statement under section 54 of the Modern Slavery Act 2015. [E-9] # Equality, diversity and inclusion policy **Document ref:** HF-EDI-10 | **Version:** 3.0 | **Approved:** 8 April 2026 - We do not discriminate on any protected characteristic under the Equality Act 2010 in recruitment, pay, promotion or dismissal. [E-10] # Supply chain, subcontracting and chemicals policy **Document ref:** HF-SUP-27 | **Version:** 2.0 | **Date:** 14 May 2026 - **Suppliers:** 23 active suppliers; the three largest are Demo Janitorial Supplies Ltd, Demo Machinery Hire Ltd and Demo Uniforms Ltd (all fictional), together 58% of supplier spend. [E-27] # Whistleblowing policy **Document ref:** HF-WB-30 | **Version:** 2.0 | **Approved:** 8 April 2026 - Any employee or subcontractor may raise a concern about wrongdoing, safety, modern slavery or poor service, in confidence, without fear of detriment (Public Interest Disclosure Act 1998). [E-30]",
-     "word_limit_snapshot": 400,
-     "gap_count": 0,
-     "author": "ai",
-     "prompt_version": "v2",
-     "model": "fake",
-     "status": "blocked",
-     "retrieved_ids": [
-      27,
-      8,
-      10,
-      4,
-      9,
-      30
-     ],
-     "cited_ids": [
-      4,
-      8,
-      9,
-      10,
-      27,
-      30
-     ],
-     "outside_ids": [],
-     "flags": [],
-     "checked": true,
-     "claims": [
-      {
-       "seq": 1,
-       "span": "# Quality policy (ISO 9001-style) **Document ref:** HF-QMS-04 | **Version:** 5.0 | **Approved:** 6 January 2026 by the Managing Director | **Review:** annually Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029).",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 2,
-       "span": "# Staff training matrix (position at 31 October 2026) **Document ref:** HF-TRN-08 | **Version:** 2026-10 | **Owner:** Quality, Health and Safety Manager Headcount at 31 October 2026: 102 (70 cleaning, 16 security, 8 grounds, 8 management and office).",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 3,
-       "span": "# Modern slavery statement **Document ref:** HF-MS-09 | **Financial year ending 31 March 2026** | **Approved by the Managing Director on 30 June 2026** Harrowmere Facilities Ltd (fictional) has a turnover below the £36m threshold that triggers a statutory statement under section 54 of the Modern Slavery Act 2015.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 4,
-       "span": "# Equality, diversity and inclusion policy **Document ref:** HF-EDI-10 | **Version:** 3.0 | **Approved:** 8 April 2026 - We do not discriminate on any protected characteristic under the Equality Act 2010 in recruitment, pay, promotion or dismissal.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 5,
-       "span": "# Supply chain, subcontracting and chemicals policy **Document ref:** HF-SUP-27 | **Version:** 2.0 | **Date:** 14 May 2026 - **Suppliers:** 23 active suppliers; the three largest are Demo Janitorial Supplies Ltd, Demo Machinery Hire Ltd and Demo Uniforms Ltd (all fictional), together 58% of supplier spend.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 6,
-       "span": "# Whistleblowing policy **Document ref:** HF-WB-30 | **Version:** 2.0 | **Approved:** 8 April 2026 - Any employee or subcontractor may raise a concern about wrongdoing, safety, modern slavery or poor service, in confidence, without fear of detriment (Public Interest Disclosure Act 1998).",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      }
-     ]
-    }
-   ]
+   "drafts": []
   },
   {
    "seq": 7,
@@ -946,7 +854,7 @@
    "source_page": 6,
    "source_quote": "Describe how you will manage health and safety and chemicals (COSHH), ",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -962,99 +870,7 @@
     "source_page": 6,
     "source_quote": "Describe how you will manage health and safety and chemicals (COSHH), "
    },
-   "drafts": [
-    {
-     "version": 1,
-     "text": "# Environmental policy (ISO 14001-style, not certified) **Document ref:** HF-ENV-05 | **Version:** 3.0 | **Approved:** 3 March 2026 | **Review:** annually This policy is written in the style of ISO 14001. [E-5] # Health and safety policy **Document ref:** HF-HS-06 | **Version:** 6.1 | **Approved:** 12 January 2026 by the Managing Director | **Review:** annually ## Statement We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc. [E-6] # Staff training matrix (position at 31 October 2026) **Document ref:** HF-TRN-08 | **Version:** 2026-10 | **Owner:** Quality, Health and Safety Manager Headcount at 31 October 2026: 102 (70 cleaning, 16 security, 8 grounds, 8 management and office). [E-8] # Safeguarding policy **Document ref:** HF-SG-11 | **Version:** 2.2 | **Approved:** 15 May 2026 - Applies to staff working in schools, libraries, leisure centres and parks where children or adults at risk may be present. [E-11] # Supply chain, subcontracting and chemicals policy **Document ref:** HF-SUP-27 | **Version:** 2.0 | **Date:** 14 May 2026 - **Suppliers:** 23 active suppliers; the three largest are Demo Janitorial Supplies Ltd, Demo Machinery Hire Ltd and Demo Uniforms Ltd (all fictional), together 58% of supplier spend. [E-27] # Account management, reporting and complaints procedure **Document ref:** HF-AM-29 | **Version:** 3.0 | **Date:** 25 June 2026 ## Account management - Each contract has a named Contracts Manager (a role) and a supervisor on site. [E-29]",
-     "word_limit_snapshot": 300,
-     "gap_count": 0,
-     "author": "ai",
-     "prompt_version": "v2",
-     "model": "fake",
-     "status": "blocked",
-     "retrieved_ids": [
-      6,
-      8,
-      11,
-      5,
-      27,
-      29
-     ],
-     "cited_ids": [
-      5,
-      6,
-      8,
-      11,
-      27,
-      29
-     ],
-     "outside_ids": [],
-     "flags": [],
-     "checked": true,
-     "claims": [
-      {
-       "seq": 1,
-       "span": "# Environmental policy (ISO 14001-style, not certified) **Document ref:** HF-ENV-05 | **Version:** 3.0 | **Approved:** 3 March 2026 | **Review:** annually This policy is written in the style of ISO 14001.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 2,
-       "span": "# Health and safety policy **Document ref:** HF-HS-06 | **Version:** 6.1 | **Approved:** 12 January 2026 by the Managing Director | **Review:** annually ## Statement We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 3,
-       "span": "# Staff training matrix (position at 31 October 2026) **Document ref:** HF-TRN-08 | **Version:** 2026-10 | **Owner:** Quality, Health and Safety Manager Headcount at 31 October 2026: 102 (70 cleaning, 16 security, 8 grounds, 8 management and office).",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 4,
-       "span": "# Safeguarding policy **Document ref:** HF-SG-11 | **Version:** 2.2 | **Approved:** 15 May 2026 - Applies to staff working in schools, libraries, leisure centres and parks where children or adults at risk may be present.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 5,
-       "span": "# Supply chain, subcontracting and chemicals policy **Document ref:** HF-SUP-27 | **Version:** 2.0 | **Date:** 14 May 2026 - **Suppliers:** 23 active suppliers; the three largest are Demo Janitorial Supplies Ltd, Demo Machinery Hire Ltd and Demo Uniforms Ltd (all fictional), together 58% of supplier spend.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 6,
-       "span": "# Account management, reporting and complaints procedure **Document ref:** HF-AM-29 | **Version:** 3.0 | **Date:** 25 June 2026 ## Account management - Each contract has a named Contracts Manager (a role) and a supervisor on site.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      }
-     ]
-    }
-   ]
+   "drafts": []
   },
   {
    "seq": 8,
@@ -1069,7 +885,7 @@
    "source_page": 6,
    "source_quote": "Describe how you will check the quality of your work, and how the Pari",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -1085,99 +901,7 @@
     "source_page": 6,
     "source_quote": "Describe how you will check the quality of your work, and how the Pari"
    },
-   "drafts": [
-    {
-     "version": 1,
-     "text": "# Financial standing and turnover bands **Document ref:** HF-FIN-02 | **Version:** 2.1 | **Date:** 14 October 2026 | Financial year to 31 March | Turnover | Band | Employees (average) | |---|---|---|---| | 2024 | £2.97m | £2m to £3m | 82 | | 2025 | £3.41m | £3m to £5m | 91 | | 2026 | £3.82m | £3m to £5m | 100 | - Accounts for all three years were filed on time and were not qualified by our accountants, Demo Accountants LLP (fictional). [E-2] # Health and safety policy **Document ref:** HF-HS-06 | **Version:** 6.1 | **Approved:** 12 January 2026 by the Managing Director | **Review:** annually ## Statement We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc. [E-6] # TUPE approach **Document ref:** HF-TUPE-15 | **Version:** 2.0 | **Date:** 2 June 2026 ## Principles We honour the Transfer of Undertakings (Protection of Employment) Regulations 2006. [E-15] # Standard mobilisation plan **Document ref:** HF-MOB-16 | **Version:** 3.0 | **Date:** 10 August 2026 Our standard plan runs for 6 weeks before service start, led by the Operations Director. [E-16] # Account management, reporting and complaints procedure **Document ref:** HF-AM-29 | **Version:** 3.0 | **Date:** 25 June 2026 ## Account management - Each contract has a named Contracts Manager (a role) and a supervisor on site. [E-29] # Whistleblowing policy **Document ref:** HF-WB-30 | **Version:** 2.0 | **Approved:** 8 April 2026 - Any employee or subcontractor may raise a concern about wrongdoing, safety, modern slavery or poor service, in confidence, without fear of detriment (Public Interest Disclosure Act 1998). [E-30]",
-     "word_limit_snapshot": 400,
-     "gap_count": 0,
-     "author": "ai",
-     "prompt_version": "v2",
-     "model": "fake",
-     "status": "blocked",
-     "retrieved_ids": [
-      30,
-      29,
-      16,
-      2,
-      15,
-      6
-     ],
-     "cited_ids": [
-      2,
-      6,
-      15,
-      16,
-      29,
-      30
-     ],
-     "outside_ids": [],
-     "flags": [],
-     "checked": true,
-     "claims": [
-      {
-       "seq": 1,
-       "span": "# Financial standing and turnover bands **Document ref:** HF-FIN-02 | **Version:** 2.1 | **Date:** 14 October 2026 | Financial year to 31 March | Turnover | Band | Employees (average) | |---|---|---|---| | 2024 | £2.97m | £2m to £3m | 82 | | 2025 | £3.41m | £3m to £5m | 91 | | 2026 | £3.82m | £3m to £5m | 100 | - Accounts for all three years were filed on time and were not qualified by our accountants, Demo Accountants LLP (fictional).",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 2,
-       "span": "# Health and safety policy **Document ref:** HF-HS-06 | **Version:** 6.1 | **Approved:** 12 January 2026 by the Managing Director | **Review:** annually ## Statement We will provide a safe place and system of work for employees, clients and the public, in line with the Health and Safety at Work etc.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 3,
-       "span": "# TUPE approach **Document ref:** HF-TUPE-15 | **Version:** 2.0 | **Date:** 2 June 2026 ## Principles We honour the Transfer of Undertakings (Protection of Employment) Regulations 2006.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 4,
-       "span": "# Standard mobilisation plan **Document ref:** HF-MOB-16 | **Version:** 3.0 | **Date:** 10 August 2026 Our standard plan runs for 6 weeks before service start, led by the Operations Director.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 5,
-       "span": "# Account management, reporting and complaints procedure **Document ref:** HF-AM-29 | **Version:** 3.0 | **Date:** 25 June 2026 ## Account management - Each contract has a named Contracts Manager (a role) and a supervisor on site.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 6,
-       "span": "# Whistleblowing policy **Document ref:** HF-WB-30 | **Version:** 2.0 | **Approved:** 8 April 2026 - Any employee or subcontractor may raise a concern about wrongdoing, safety, modern slavery or poor service, in confidence, without fear of detriment (Public Interest Disclosure Act 1998).",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      }
-     ]
-    }
-   ]
+   "drafts": []
   },
   {
    "seq": 9,
@@ -1192,7 +916,7 @@
    "source_page": 6,
    "source_quote": "Social value: how will your business benefit the Pellwick area through",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -1208,99 +932,7 @@
     "source_page": 6,
     "source_quote": "Social value: how will your business benefit the Pellwick area through"
    },
-   "drafts": [
-    {
-     "version": 1,
-     "text": "# Quality policy (ISO 9001-style) **Document ref:** HF-QMS-04 | **Version:** 5.0 | **Approved:** 6 January 2026 by the Managing Director | **Review:** annually Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029). [E-4] # Environmental policy (ISO 14001-style, not certified) **Document ref:** HF-ENV-05 | **Version:** 3.0 | **Approved:** 3 March 2026 | **Review:** annually This policy is written in the style of ISO 14001. [E-5] # Social value commitments and delivery record **Document ref:** HF-SV-14 | **Version:** 2.3 | **Date:** 5 November 2026 ## Delivered in 2025/26 (all contracts) - **Local jobs:** 28 of 33 new hires (85%) lived within 10 miles of the contract site. [E-14] # TUPE approach **Document ref:** HF-TUPE-15 | **Version:** 2.0 | **Date:** 2 June 2026 ## Principles We honour the Transfer of Undertakings (Protection of Employment) Regulations 2006. [E-15] # Workforce recruitment, retention and wellbeing **Document ref:** HF-HR-28 | **Version:** 2.2 | **Date:** 1 October 2026 - **Recruitment:** direct recruitment only; 33 hires in 2025/26; average time to hire 17 days; a 9-person relief cleaner bank and 4 relief officers (HF-BCP-13). [E-28] # Key personnel (roles only) **Document ref:** HF-KP-32 | **Date:** 2 November 2026 No individuals are named in this library. [E-32]",
-     "word_limit_snapshot": 400,
-     "gap_count": 0,
-     "author": "ai",
-     "prompt_version": "v2",
-     "model": "fake",
-     "status": "blocked",
-     "retrieved_ids": [
-      14,
-      15,
-      5,
-      32,
-      28,
-      4
-     ],
-     "cited_ids": [
-      4,
-      5,
-      14,
-      15,
-      28,
-      32
-     ],
-     "outside_ids": [],
-     "flags": [],
-     "checked": true,
-     "claims": [
-      {
-       "seq": 1,
-       "span": "# Quality policy (ISO 9001-style) **Document ref:** HF-QMS-04 | **Version:** 5.0 | **Approved:** 6 January 2026 by the Managing Director | **Review:** annually Harrowmere Facilities Ltd (fictional) operates a quality management system certified to an ISO 9001-style standard (CERT-DEMO-0001, valid to 11 June 2029).",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 2,
-       "span": "# Environmental policy (ISO 14001-style, not certified) **Document ref:** HF-ENV-05 | **Version:** 3.0 | **Approved:** 3 March 2026 | **Review:** annually This policy is written in the style of ISO 14001.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 3,
-       "span": "# Social value commitments and delivery record **Document ref:** HF-SV-14 | **Version:** 2.3 | **Date:** 5 November 2026 ## Delivered in 2025/26 (all contracts) - **Local jobs:** 28 of 33 new hires (85%) lived within 10 miles of the contract site.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 4,
-       "span": "# TUPE approach **Document ref:** HF-TUPE-15 | **Version:** 2.0 | **Date:** 2 June 2026 ## Principles We honour the Transfer of Undertakings (Protection of Employment) Regulations 2006.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 5,
-       "span": "# Workforce recruitment, retention and wellbeing **Document ref:** HF-HR-28 | **Version:** 2.2 | **Date:** 1 October 2026 - **Recruitment:** direct recruitment only; 33 hires in 2025/26; average time to hire 17 days; a 9-person relief cleaner bank and 4 relief officers (HF-BCP-13).",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      },
-      {
-       "seq": 6,
-       "span": "# Key personnel (roles only) **Document ref:** HF-KP-32 | **Date:** 2 November 2026 No individuals are named in this library.",
-       "kind": "factual",
-       "verdict": "unsupported",
-       "evidence_quote": null,
-       "reason": "figures or names not found in the cited passage",
-       "decided_by": "model",
-       "cited_ids": []
-      }
-     ]
-    }
-   ]
+   "drafts": []
   },
   {
    "seq": 10,
@@ -1315,7 +947,7 @@
    "source_page": 6,
    "source_quote": "Will you pay all staff at least the National Living Wage and give ever",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -1346,7 +978,7 @@
    "source_page": 5,
    "source_quote": "Public liability insurance of at least £5 million",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {
@@ -1377,7 +1009,7 @@
    "source_page": 5,
    "source_quote": "Annual turnover of at least £100,000",
    "quote_verified": true,
-   "origin": "model",
+   "origin": "sample",
    "flags": [],
    "status": "confirmed",
    "model_json": {

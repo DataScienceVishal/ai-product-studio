@@ -6,7 +6,7 @@ import { Alert, Button, Card, Field, Link, navigate } from "../ui";
 import { VerifyBanner } from "./app";
 
 // ---------- types (the API's shapes) ----------
-export type Pack = { id: string; title: string; buyer: string; status: string; deadline: string | null; created_at: string };
+export type Pack = { id: string; title: string; buyer: string; status: string; deadline: string | null; created_at: string; sample?: boolean };
 export type Doc = { id: string; kind: string; filename: string; category: string | null; page_count: number; created_at: string };
 export type Task = { id: string; kind: string; status: string; error_code: string | null; attempts: number };
 export type Req = {
@@ -57,6 +57,10 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   return { data, error, reload: useCallback(() => setTick((n) => n + 1), []) };
 }
 
+export const SAMPLE_BANNER = "Sample pack: the checklist was entered by hand, and the drafts and claim checks were recorded offline with a scripted stand-in, not by live AI. Start a real pack to see live results.";
+export function SampleBanner({ pack }: { pack?: Pack | null }) {
+  return pack?.sample ? <Alert kind="info">{SAMPLE_BANNER}</Alert> : null;
+}
 export const POLL_MS = 3000;
 export const POLL_MAX_MS = 15000;
 export const POLL_MAX_TICKS = 200;
@@ -276,6 +280,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
   return (
     <div className="space-y-6">
       <Title back={{ to: "/packs", label: "All packs" }}>{p?.title ?? "Tender pack"}</Title>
+      <SampleBanner pack={p} />
       {held && me && <VerifyBanner me={me} />}
       {pack.error && <Alert>{pack.error}</Alert>}
       {problem && <Alert>{problem}</Alert>}
@@ -448,6 +453,7 @@ function ChecklistPageView({ id }: { id: string }) {
   return (
     <div className="space-y-6">
       <Title back={{ to: `/pack?id=${id}`, label: "Back to the pack" }}>Checklist</Title>
+      <SampleBanner pack={status?.pack} />
       <ProgressLine status={status} />
       {noteCode === "cap_reached" && <Alert kind="info">{capNoticeText(rows.filter((r) => r.status !== "removed").length)}</Alert>}
       {noteCode === "backstop_reached" && <Alert kind="info">{backstopNoticeText}</Alert>}
@@ -563,7 +569,7 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
             <p className="text-slate-700">Nothing here yet.</p>
             {(!me || me.user.role === "owner") && (
               <div>
-                <p className="mb-2 text-sm text-slate-700">Want to see how it works first? Load a made-up firm (Harrowmere Facilities Ltd, fictional), its evidence library and one tender pack that has already been drafted and checked. Nothing is sent to an AI, and you can delete it all afterwards.</p>
+                <p className="mb-2 text-sm text-slate-700">Want to see how it works first? Load a made-up firm (Harrowmere Facilities Ltd, fictional), its evidence library and one tender pack with a hand-entered checklist and some drafts and claim checks recorded offline with a scripted stand-in (not live AI). Nothing is sent to an AI, and you can delete it all afterwards.</p>
                 <Button type="button" variant="secondary" busy={loadingSample} onClick={loadSample}>Try with sample data</Button>
               </div>
             )}
@@ -665,6 +671,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   return (
     <div className="space-y-6">
       <Title back={packId ? { to: `/pack?id=${packId}`, label: "Back to the pack" } : undefined}>{req ? `${req.ref || `Question ${req.seq}`}` : "Answer"}</Title>
+      <SampleBanner pack={status?.pack} />
       {held && me && <VerifyBanner me={me} />}
       {data.error && <Alert>{data.error}</Alert>}
       {problem && <Alert>{problem}</Alert>}
@@ -870,7 +877,7 @@ export const OWNER_ONLY_SIGNOFF = "Only the account owner can sign off. Ask the 
 function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
   const isMember = !!me && me.user.role !== "owner"; // T-254: sign-off is owner-only (the server enforces it; this explains it)
   const cov = useLoad(() => api<Coverage>(`/api/packs/${id}/coverage`), [id]);
-  usePackStatus(id, () => cov.reload());
+  const { status: covStatus } = usePackStatus(id, () => cov.reload());
   const [name, setName] = useState("");
   const [ticked, setTicked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -921,6 +928,7 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
   return (
     <div className="space-y-6">
       <Title back={{ to: `/pack?id=${id}`, label: "Back to the pack" }}>Coverage and sign-off</Title>
+      <SampleBanner pack={covStatus?.pack} />
       {cov.error && <Alert>{cov.error}</Alert>}
       {c && <Alert kind="info">{c.notice}</Alert>}
       {c && (

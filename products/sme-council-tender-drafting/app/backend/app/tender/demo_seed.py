@@ -48,6 +48,10 @@ class SampleDataError(Exception):
         self.code, self.message = code, message
 
 
+MODEL_LABEL = "scripted-demo (offline, not a live AI run)"
+SAMPLE_BUYER = "Fictional council (sample data)"  # same value as routes.tender.SAMPLE_BUYER
+
+
 def recorded() -> dict:
     return json.loads((SAMPLE_DIR / "recorded_s04.json").read_text(encoding="utf-8"))
 
@@ -84,6 +88,8 @@ def load_sample_data(db: Session, settings: Settings, tenant_id, user_id) -> dic
     """Load the sample evidence library and the recorded S04 pack into a tenant that has no evidence. One transaction:
     on any failure nothing is kept. Raises SampleDataError(code, message)."""
     data = recorded()
+    # Not counted against tender_max_live_packs: a tenant with no evidence ever has loaded nothing and can load once
+    # (has_evidence), so this adds at most one pack; a full tenant cannot have an empty library by loading again.
     # Serialise with uploads of the same tenant, so two clicks cannot both pass the check below.
     from sqlalchemy import text as sa_text
     db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"upload:{tenant_id}"})
@@ -111,7 +117,7 @@ def load_sample_data(db: Session, settings: Settings, tenant_id, user_id) -> dic
             next_no += len(passages)
             passages_total += len(passages)
         db.add(EvidenceCounter(tenant_id=tenant_id, next_no=next_no))
-        pack = TenderPack(tenant_id=tenant_id, title=data["pack"]["title"], buyer=data["pack"]["buyer"],
+        pack = TenderPack(tenant_id=tenant_id, title=data["pack"]["title"], buyer=SAMPLE_BUYER,
                           status=data["pack_status"], confirmed_by=user_id, confirmed_at=datetime.now(timezone.utc))
         db.add(pack)
         db.flush()

@@ -58,6 +58,9 @@ class Extractor(ScriptedFakeAI):
         return AIResult(json.dumps({"items": items}), 100, 100, "fake")
 
 
+# Scripted drafts for these came out as raw evidence text (T-381 review): leave them undrafted in the sample.
+NOT_DRAFTED = {"4.4(b)", "4.5", "4.6", "4.8"}
+MODEL_LABEL = "scripted-demo (offline, not a live AI run)"
 SAMPLE = Path(__file__).resolve().parents[1] / "app" / "tender" / "sample"
 
 
@@ -97,14 +100,15 @@ def test_record(new_client, outbox, app):
             item = {k: getattr(q, k) for k in ("seq", "ref", "kind", "text", "word_limit", "page_limit", "marks", "weight_pct",
                                                 "pass_fail", "source_page", "source_quote", "quote_verified", "origin", "flags")}
             item["flags"] = list(item["flags"] or [])
+            item["origin"] = "sample"  # checklist read by hand, not extracted by a model
             item["status"] = q.status
             item["model_json"] = q.model_json
-            ds = db.scalars(select(Draft).where(Draft.requirement_id == q.id).order_by(Draft.version)).all()
+            ds = [] if q.ref in NOT_DRAFTED else db.scalars(select(Draft).where(Draft.requirement_id == q.id).order_by(Draft.version)).all()
             item["drafts"] = []
             for d in ds:
                 cl = db.scalars(select(Claim).where(Claim.draft_id == d.id).order_by(Claim.seq)).all()
                 item["drafts"].append({
-                    **{k: getattr(d, k) for k in ("version", "text", "word_limit_snapshot", "gap_count", "author", "prompt_version", "model", "status")},
+                    **{k: getattr(d, k) for k in ("version", "text", "word_limit_snapshot", "gap_count", "author", "prompt_version", "status")}, "model": MODEL_LABEL,
                     "retrieved_ids": list(d.retrieved_ids), "cited_ids": list(d.cited_ids), "outside_ids": list(d.outside_ids),
                     "flags": list(d.flags), "checked": d.check_sha256 is not None,
                     "claims": [{k: getattr(x, k) for k in ("seq", "span", "kind", "verdict", "evidence_quote", "reason", "decided_by")}

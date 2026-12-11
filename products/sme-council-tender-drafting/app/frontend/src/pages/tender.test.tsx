@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
+import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -251,6 +251,24 @@ describe("checklist", () => {
     render(<ChecklistPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Confirm the checklist" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Run the extraction first.");
+  });
+});
+
+describe("sample pack banner", () => {
+  it("shows only for the sample pack", () => {
+    const { unmount } = render(<SampleBanner pack={pack({ sample: true })} />);
+    expect(screen.getByText(SAMPLE_BANNER)).toBeTruthy();
+    expect(SAMPLE_BANNER).toMatch(/not by live AI/);
+    unmount();
+    render(<SampleBanner pack={pack({ sample: false })} />);
+    expect(screen.queryByText(SAMPLE_BANNER)).toBeNull();
+  });
+  it("is on the pack page", async () => {
+    serve({ [`GET /api/packs/${PID}`]: pack({ sample: true }), [`GET /api/packs/${PID}/status`]: { pack: pack({ sample: true }), tasks: [] },
+      [`GET /api/packs/${PID}/documents`]: { documents: [] }, [`GET /api/packs/${PID}/requirements`]: { requirements: [] } });
+    at(`/pack?id=${PID}`);
+    render(<PackPage />);
+    expect(await screen.findByText(SAMPLE_BANNER)).toBeTruthy();
   });
 });
 

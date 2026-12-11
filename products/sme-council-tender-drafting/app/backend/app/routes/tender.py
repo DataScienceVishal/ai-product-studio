@@ -33,6 +33,7 @@ from ..textsafe import FreeText, StrippedLine
 
 log = logging.getLogger("app.tender")
 router = APIRouter(prefix="/api", tags=["tender"])
+SAMPLE_BUYER = "Fictional council (sample data)"  # marks the T-381 sample pack; the UI shows a banner for it
 CATEGORIES = {"policy", "case_study", "accreditation", "social_value", "company_facts", "past_bid"}
 
 
@@ -44,7 +45,8 @@ class PackIn(BaseModel):
 
 def pack_out(p: TenderPack) -> dict:
     return {"id": str(p.id), "title": p.title, "buyer": p.buyer, "status": p.status,
-            "deadline": p.deadline.isoformat() if p.deadline else None, "created_at": p.created_at.isoformat()}
+            "deadline": p.deadline.isoformat() if p.deadline else None, "created_at": p.created_at.isoformat(),
+            "sample": p.buyer == SAMPLE_BUYER}
 
 
 def doc_out(d: SourceDocument) -> dict:
