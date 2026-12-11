@@ -26,8 +26,16 @@ def qfile(tmp_path, text):
     return q
 
 
-def cfg24(tmp_path):
+def real_cfg24(tmp_path):
+    """The committed Q-24 config exactly as production loads it (T-377: sealed_t341 is now closed)."""
     return L.load_budget_config(T.CONFIG, qfile(tmp_path, Q_A))
+
+
+def cfg24(tmp_path):
+    """TEST-ONLY config: the committed Q-24 config with sealed_t341 re-opened, to exercise the run loop and hold arithmetic.
+    Built as a copy (dataclasses.replace); the real APPROVALS table and budget_q24.json are untouched, and the real one is tested
+    separately (test_real_q24_config_*)."""
+    return dataclasses.replace(real_cfg24(tmp_path), closed_groups=frozenset({"sealed_t340"}))
 
 
 def led24(tmp_path, name="t"):
@@ -232,7 +240,7 @@ def test_q24_config_loads_against_the_real_questions_file_and_is_pinned():
     c = L.load_budget_config(T.CONFIG)                                  # state/QUESTIONS.md has Q-24 answered A
     assert (c.approved_by, c.model, c.total_cap, c.headroom) == ("Q-24", "gpt-5-mini", 0.5, 0)
     assert c.group_caps == {"sealed_t340": 0.136, "sealed_t341": 0.364} and c.group_of("T11") == "sealed_t341"
-    assert c.closed_groups == frozenset({"sealed_t340"})
+    assert c.closed_groups == frozenset({"sealed_t340", "sealed_t341"})     # T-377: T-341's one run is done
     assert abs(sum(c.group_caps.values()) - 0.50) < 1e-9
     assert T.LEDGER == L.HERE / "ledger_q23.jsonl" and L.APPROVALS["Q-24"]["ledger"] == L.APPROVALS["Q-23"]["ledger"]
 
@@ -265,13 +273,15 @@ def test_edited_q24_config_cannot_raise_or_reopen(tmp_path):
 
 def test_q24_cap_equals_q23_total_minus_what_q23_settled():
     """The sub-caps are pinned from the committed ledger: the closed sealed_t340 cap covers its settled spend, and the pair sums to $0.50."""
-    c = L.load_budget_config(T.CONFIG)
+    c = dataclasses.replace(L.load_budget_config(T.CONFIG), closed_groups=frozenset({"sealed_t340"}))   # test-only open copy
     led = L.Ledger(T.LEDGER, c)
     t10 = led.spent("sealed_t340")
     assert 0.1356 < t10 <= c.group_caps["sealed_t340"]                   # $0.135676 settled, no open hold
-    assert abs(led.spent() - t10) < 1e-12                                # the file holds nothing else yet
-    assert abs(T.remaining(led) - c.group_caps["sealed_t341"]) < 1e-9    # sub-cap $0.364 binds (total room is $0.364324)
-    assert T.remaining(led) <= 0.5 - t10 + 1e-12
+    t11 = led.spent("sealed_t341")                                       # T-341's one run, settled in the committed ledger (T-377)
+    assert 0 < t11 <= c.group_caps["sealed_t341"]
+    assert abs(led.spent() - (t10 + t11)) < 1e-12                        # the file holds nothing else
+    assert led.spent() <= 0.5                                            # both approvals together stay inside Q-23's $0.50
+    assert abs(T.remaining(led) - min(c.group_caps["sealed_t341"] - t11, 0.5 - led.spent())) < 1e-9
 
 
 def test_q24_t10_stays_closed_and_q23_config_cannot_open_t11(tmp_path):
@@ -284,6 +294,57 @@ def test_q24_t10_stays_closed_and_q23_config_cannot_open_t11(tmp_path):
         c23.group_of("T11")
     with pytest.raises(L.BudgetConfigError):
         L.LedgerBudget(L.Ledger(tmp_path / "u" / "ledger_q23.jsonl", c23), "T11", "claimcheck", 6000, label="x").hold(1000)
+
+
+def test_real_q24_config_is_closed_for_both_groups_and_refuses_holds(tmp_path):
+    """T-377: sealed_t341's one run (T-341) is done, so the real config refuses every live hold, as sealed_t340 does after T-342."""
+    c = real_cfg24(tmp_path)
+    assert "sealed_t341" in L.APPROVALS["Q-24"]["closed"] and "sealed_t341" in c.closed_groups
+    assert json.loads(T.CONFIG.read_text())["groups"]["sealed_t341"]["closed"] is True
+    assert c.group_of("T11") == "sealed_t341"
+    led = L.Ledger(tmp_path / "t" / "ledger_q23.jsonl", c)
+    for phase in ("T10", "T11"):
+        with pytest.raises(L.BudgetExceeded, match="closed"):
+            L.LedgerBudget(led, phase, "claimcheck", 6000, label="x").hold(1000)
+    assert not led.path.exists()                                        # refused before anything was written
+    assert T.remaining(led) == 0.0
+    with pytest.raises(L.BudgetExceeded, match="group sealed_t341 is closed"):
+        T.check_preflight(led, {"expected_usd": 0.01, "worst_usd": 0.02, "calls": 1}, accept_worst_case=True)
+
+
+def test_real_q24_run_exits_7_and_makes_no_call(tmp_path, monkeypatch, capsys):
+    """The live path against the real (closed) config stops at the preflight: exit 7, no model call, nothing written."""
+    led = L.Ledger(tmp_path / "t" / "ledger_q23.jsonl", real_cfg24(tmp_path))
+    prov = Scripted([])
+    assert T.run(args(tmp_path, items=_one(tmp_path)), ledger=led, provider=prov) == 7
+    assert prov.n == 0 and not led.path.exists()
+    assert "closed" in capsys.readouterr().err
+
+
+def test_edited_q24_config_cannot_reopen_sealed_t341_or_move_phases(tmp_path):
+    raw = json.loads(T.CONFIG.read_text())
+    q = qfile(tmp_path, Q_A)
+
+    def edit(fn):
+        r = json.loads(json.dumps(raw))
+        fn(r)
+        p = tmp_path / "b.json"
+        p.write_text(json.dumps(r))
+        with pytest.raises(L.BudgetConfigError):
+            L.load_budget_config(p, q)
+    edit(lambda r: r["groups"]["sealed_t341"].update(closed=False))
+    edit(lambda r: r["groups"]["sealed_t341"].pop("closed"))
+    edit(lambda r: r["groups"]["sealed_t341"].update(phases=["T11", "T12"]))      # S4: phases are pinned in code
+    edit(lambda r: r["groups"]["sealed_t341"].update(phases=["T12"]))
+    edit(lambda r: r["groups"]["sealed_t340"].update(phases=["T10", "T11"]))
+    edit(lambda r: (r["groups"]["sealed_t340"].update(phases=["T11"]), r["groups"]["sealed_t341"].update(phases=["T10"])))   # swapped
+
+
+def test_phase_lists_are_pinned_in_code():
+    assert L.APPROVAL_PHASES["Q-24"] == {"sealed_t340": ("T10",), "sealed_t341": ("T11",)}
+    assert L.APPROVAL_PHASES["Q-23"] == {"sealed_t340": ("T10",)}
+    assert set(L.APPROVAL_PHASES) == set(L.APPROVALS) - {"Q-19"}
+    assert T.PHASE == "T11"
 
 
 def _seed(led, phase, usd, hold=False):
@@ -535,3 +596,45 @@ def test_rows_carry_the_items_sha_and_a_different_items_file_is_refused(tmp_path
     other.write_text(json.dumps(T.load_items(FIXTURE)[:2]))
     assert T.run(args(tmp_path, dry=True, items=other)) == 11             # results written for another items file
     assert T.run(args(tmp_path, dry=True, items=items)) == 0              # the same file resumes
+
+
+# ------------------------------------------------------------------ T-377 (review S3)
+
+def test_cap_refusal_on_attempt_2_writes_the_failed_row_so_a_rerun_makes_no_further_calls(tmp_path, monkeypatch):
+    """S3: attempt 1 fails (paid), attempt 2 is refused by the cap. The draft gets a failed row (1 call in total) and the run stops with
+    exit 8; a rerun skips the draft instead of paying for up to 2 more calls."""
+    led = led24(tmp_path)
+    real = T.LedgerBudget
+
+    class Refuse2(real):
+        def hold(self, estimate):
+            if self.label.endswith(":a2"):
+                raise L.BudgetExceeded("cap reached (test)")
+            return super().hold(estimate)
+    monkeypatch.setattr(T, "LedgerBudget", Refuse2)
+    p = Scripted([trunc(), P1_CLAIMS, P1_CLAIMS])
+    a = args(tmp_path, items=_one(tmp_path))
+    assert T.run(a, ledger=led, provider=p) == 8
+    assert p.n == 1                                                      # only attempt 1 was a call
+    rows = [json.loads(l) for l in (tmp_path / "res" / "v2.jsonl").read_text().splitlines()]
+    assert len(rows) == 1 and rows[0]["error_type"] == "failed" and rows[0]["attempts"] == 2 and rows[0]["errors"][-1] == "BudgetExceeded"
+    assert rows[0]["blocked"] is False and rows[0]["input_tokens"] == 400
+    monkeypatch.setattr(T, "LedgerBudget", real)
+    assert T.run(a, ledger=led, provider=p) == 0                         # rerun: the draft is done, no call at all
+    assert p.n == 1
+
+
+def test_cap_refusal_on_attempt_1_writes_no_row_and_a_rerun_starts_fresh(tmp_path, monkeypatch):
+    led = led24(tmp_path)
+    real = T.LedgerBudget
+
+    class Refuse1(real):
+        def hold(self, estimate):
+            raise L.BudgetExceeded("cap reached (test)")
+    monkeypatch.setattr(T, "LedgerBudget", Refuse1)
+    p = Scripted([P1_CLAIMS])
+    a = args(tmp_path, items=_one(tmp_path))
+    assert T.run(a, ledger=led, provider=p) == 8 and p.n == 0
+    assert not (tmp_path / "res" / "v2.jsonl").exists()
+    monkeypatch.setattr(T, "LedgerBudget", real)
+    assert T.run(a, ledger=led, provider=p) == 0 and p.n == 1

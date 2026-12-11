@@ -401,8 +401,12 @@ def run(args, *, ledger: Ledger | None = None, provider=None) -> int:
                     errors.append(getattr(e, "code", None) or type(e).__name__)
                     tin, tout = getattr(e, "task_tokens", (0, 0))
                     fin, fout = fin + tin, fout + tout
+            if stopped and not errors:
+                break                       # refused before any paid call for this draft: no row, a rerun starts it fresh
+            # T-377 (review S3): attempt 1 failed (paid) and attempt 2 was refused by the cap. Write the failed row now, so a rerun
+            # does not start the draft again and make up to 2 more calls on top of the one already paid for; then stop (exit 8).
             if stopped:
-                break
+                errors.append("BudgetExceeded")
         if out is not None:
             try:                            # rules ONCE, outside the retry loop: a rules error never buys a second paid call
                 claims = apply_prod_rules(prep, out[0])
@@ -424,6 +428,8 @@ def run(args, *, ledger: Ledger | None = None, provider=None) -> int:
         row["usd"] = 0.0 if dry else round(ledger.spent(phase=PHASE) - before, 6)
         with open(_path(out_dir), "a", encoding="utf-8") as f:
             f.write(json.dumps(row, sort_keys=True) + "\n")
+        if stopped:
+            break
         if failures >= MAX_CONSECUTIVE_FAILURES:
             stopped, code = f"{failures} drafts failed twice in a row (last: {row['error']}): provider problem, run stopped; rerun resumes", 9
             break
