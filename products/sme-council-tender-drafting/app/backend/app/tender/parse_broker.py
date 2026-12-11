@@ -2,7 +2,7 @@
 capabilities (app/launch.sh starts it) and starts one short-lived parse worker per request, so the app process never needs
 CAP_SETUID or CAP_SETGID. Standard library only; run by absolute path with `python -I`:
 
-    python -I parse_broker.py <socket-path> <allowed-peer-uid>
+    python -I parse_broker.py <socket-path> <allowed-peer-uid> <worker-uid> <worker-gid>
 
 Protocol, one request per connection on a unix stream socket:
   request  one sendmsg: 4-byte big-endian length N, then N bytes of JSON {"kind","max_pages","max_page_chars","max_file_chars"},
@@ -22,18 +22,38 @@ import struct
 import subprocess
 import sys
 import threading
+import time
 
 WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "parse_worker.py")
 MAX_HEADER = 512
 KINDS = ("pdf", "docx", "txt")
 LIMITS = {"max_pages": (1, 1000), "max_page_chars": (1, 1_000_000), "max_file_chars": (1, 20_000_000)}
 RECV_TIMEOUT = 5.0  # seconds for each read from a peer
+REQUEST_DEADLINE = 10.0  # seconds, in total, to receive the whole request header
 WALL_TIMEOUT = 45  # same as ingest.WALL_TIMEOUT_SECONDS
 MAX_OUTPUT = 40 * 1024 * 1024  # same as ingest.MAX_WORKER_OUTPUT
-MAX_WORKERS = 4  # concurrent workers (each may use 512 MiB); the app's own slot count is lower
+MAX_WORKERS = 2  # concurrent workers (each may use 512 MiB; the container has 1 GiB); the app's own slot count is not higher
 MAX_CONNECTIONS = 16
 FAILED = json.dumps({"ok": False, "code": "parse_failed"}).encode()
+BUSY = json.dumps({"ok": False, "code": "busy"}).encode()
 _MAX_FDS = 4  # room to receive (and close) extra descriptors a hostile peer attaches
+
+
+def log(message: str) -> None:
+    """One line on stderr (the container log). Never document text, never a secret: the environment is empty."""
+    try:
+        print(f"parse_broker: {message}", file=sys.stderr, flush=True)
+    except OSError:
+        pass
+
+
+def make_undumpable() -> None:
+    """prctl(PR_SET_DUMPABLE, 0): /proc/<pid>/mem and /proc/<pid>/fd of the broker are closed to everyone but root."""
+    if not sys.platform.startswith("linux"):
+        return
+    import ctypes
+    if ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) != 0:
+        raise OSError("prctl(PR_SET_DUMPABLE, 0) refused")
 
 
 def _frame(payload: bytes) -> bytes:
@@ -43,6 +63,7 @@ def _frame(payload: bytes) -> bytes:
 def read_request(conn: socket.socket) -> tuple[dict, int] | None:
     """(validated header, upload fd) or None. Closes every descriptor it does not return."""
     fds: list[int] = []
+    deadline = time.monotonic() + REQUEST_DEADLINE
     try:
         data, anc, flags, _ = conn.recvmsg(4 + MAX_HEADER, socket.CMSG_SPACE(_MAX_FDS * 4))
         for level, kind, payload in anc:
@@ -57,6 +78,10 @@ def read_request(conn: socket.socket) -> tuple[dict, int] | None:
             return None
         body = data[4:]
         while len(body) < n:  # a stream may deliver the body in pieces; the descriptor came with the first
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return None
+            conn.settimeout(min(RECV_TIMEOUT, left))
             more = conn.recv(n - len(body))
             if not more:
                 return None
@@ -87,12 +112,14 @@ def _validate(h) -> dict | None:
     return h
 
 
-def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_output: int) -> bytes | None:
+def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_output: int,
+               ids: tuple[int, int] | None = None) -> bytes | None:
     """Run one worker (env empty, stdin the upload) and return its stdout, or None on failure, timeout or oversize output."""
     args = [sys.executable, "-I", worker, header["kind"], str(header["max_pages"]), str(header["max_page_chars"]),
             str(header["max_file_chars"])]
+    extra = {"user": ids[0], "group": ids[1], "extra_groups": []} if ids is not None else {}  # needs CAP_SETUID and CAP_SETGID
     proc = subprocess.Popen(args, env={}, cwd="/", stdin=fd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            close_fds=True, start_new_session=True)
+                            close_fds=True, start_new_session=True, **extra)
     timer = threading.Timer(wall_timeout, proc.kill)
     timer.start()
     chunks: list[bytes] = []
@@ -120,9 +147,10 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
 
 class Broker:
     def __init__(self, path: str, allowed_uid: int, *, worker: str = WORKER, wall_timeout: float = WALL_TIMEOUT,
-                 max_output: int = MAX_OUTPUT, max_workers: int = MAX_WORKERS, max_connections: int = MAX_CONNECTIONS):
+                 max_output: int = MAX_OUTPUT, max_workers: int = MAX_WORKERS, max_connections: int = MAX_CONNECTIONS,
+                 worker_ids: tuple[int, int] | None = None):
         self.path, self.allowed_uid, self.worker = path, allowed_uid, worker
-        self.wall_timeout, self.max_output = wall_timeout, max_output
+        self.wall_timeout, self.max_output, self.worker_ids = wall_timeout, max_output, worker_ids
         self._workers = threading.BoundedSemaphore(max_workers)
         self._conns = threading.BoundedSemaphore(max_connections)
         self._stop = threading.Event()
@@ -175,24 +203,31 @@ class Broker:
         creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
         _pid, uid, _gid = struct.unpack("3i", creds)
         if uid != self.allowed_uid:
+            log(f"refused a peer with uid {uid}")
             return  # not the app: no reply, no work
         req = read_request(conn)
         if req is None:
+            log("refused a bad request")
             self._reply(conn, FAILED)
             return
         header, fd = req
-        out = None
+        out, busy = None, False
         try:
             if self._workers.acquire(blocking=False):
                 try:
-                    out = run_worker(header, fd, worker=self.worker, wall_timeout=self.wall_timeout, max_output=self.max_output)
-                except OSError:
-                    out = None
+                    out = run_worker(header, fd, worker=self.worker, wall_timeout=self.wall_timeout, max_output=self.max_output,
+                                     ids=self.worker_ids)
+                except OSError as exc:
+                    log(f"could not start a worker: {type(exc).__name__}")
                 finally:
                     self._workers.release()
+            else:
+                busy = True
         finally:
             os.close(fd)
-        self._reply(conn, out if out is not None else FAILED)
+        if out is None and not busy:
+            log("a worker failed, timed out or produced too much output")
+        self._reply(conn, out if out is not None else BUSY if busy else FAILED)
 
     @staticmethod
     def _reply(conn: socket.socket, payload: bytes) -> None:
@@ -204,7 +239,9 @@ class Broker:
 
 
 def main(argv: list[str]) -> int:
-    broker = Broker(argv[1], int(argv[2]))
+    make_undumpable()  # fail closed: the broker holds every in-flight upload descriptor
+    wid = (int(argv[3]), int(argv[4])) if len(argv) > 4 else None
+    broker = Broker(argv[1], int(argv[2]), worker_ids=wid)
     print("parse broker listening", flush=True)
     broker.serve_forever()
     return 0

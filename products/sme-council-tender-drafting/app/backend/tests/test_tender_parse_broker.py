@@ -74,6 +74,11 @@ def start(tmp_path, **kw):
     return b
 
 
+@pytest.fixture(autouse=True)
+def _broker_uid(monkeypatch):
+    monkeypatch.setenv("PARSE_BROKER_UID", str(os.getuid()))  # in process, the "broker" is this uid
+
+
 @pytest.fixture
 def broker(tmp_path):
     b = start(tmp_path)
@@ -212,7 +217,7 @@ def test_concurrent_workers_are_capped_and_extras_refused(tmp_path):
         t = threading.Thread(target=lambda: res.append(json.loads(ask(b.path, frame(GOOD)))))
         t.start()
         time.sleep(0.5)
-        assert json.loads(ask(b.path, frame(GOOD))) == FAILED  # refused while the one slot is busy
+        assert json.loads(ask(b.path, frame(GOOD))) == {"ok": False, "code": "busy"}  # refused while the one slot is busy
         t.join()
         assert res == [{"ok": True}]
         assert json.loads(ask(b.path, frame(GOOD))) == {"ok": True}  # and the slot comes back
@@ -313,14 +318,88 @@ def test_txt_docx_pdf_parse_through_the_real_broker(real_broker, monkeypatch):
     assert ingest.run_worker("pdf", tf.encrypted_pdf(), 60) == {"ok": False, "code": "encrypted"}
 
 
+def test_a_socket_served_by_another_uid_gets_no_descriptor(monkeypatch, tmp_path):
+    """The app checks who listens before it sends the upload (a worker that replaced the socket is another uid)."""
+    path = str(tmp_path / "imp.sock")
+    srv = socket.socket(socket.AF_UNIX)
+    srv.bind(path)
+    srv.listen(1)
+    got = []
+
+    def run():
+        c, _ = srv.accept()
+        c.settimeout(2)
+        try:
+            got.append(c.recvmsg(4096, socket.CMSG_SPACE(4)))
+        except OSError:
+            got.append(None)
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    monkeypatch.setenv("PARSE_BROKER_SOCKET", path)
+    monkeypatch.setenv("PARSE_BROKER_UID", str(os.getuid() + 1))
+    assert ingest.run_worker("txt", TEXT, 60) == FAILED
+    t.join(3)
+    assert got and (got[0] is None or got[0][0] == b"")  # nothing was sent
+
+
+def test_an_unset_broker_uid_fails_closed(monkeypatch, broker):
+    monkeypatch.setenv("PARSE_BROKER_SOCKET", broker.path)
+    monkeypatch.delenv("PARSE_BROKER_UID")
+    assert ingest.run_worker("txt", TEXT, 60) == FAILED
+
+
+def test_a_saturated_broker_answers_busy_and_the_app_maps_it(tmp_path, monkeypatch):
+    w = script(tmp_path, "import time\ntime.sleep(1.5)\nprint('{\"ok\": true}')\n")
+    b = start(tmp_path, worker=w, max_workers=1)
+    try:
+        t = threading.Thread(target=lambda: ask(b.path, frame(GOOD)))
+        t.start()
+        time.sleep(0.5)
+        assert json.loads(ask(b.path, frame(GOOD))) == {"ok": False, "code": "busy"}
+        monkeypatch.setenv("PARSE_BROKER_SOCKET", b.path)
+        assert ingest.run_worker("txt", TEXT, 60) == {"ok": False, "code": "busy"}
+        assert ingest.REFUSALS["busy"][0] == 503
+        t.join()
+    finally:
+        b.close()
+
+
+def test_a_trickling_peer_is_cut_off_by_the_total_header_deadline(broker, monkeypatch):
+    monkeypatch.setattr(pb, "REQUEST_DEADLINE", 1.0)
+    monkeypatch.setattr(pb, "RECV_TIMEOUT", 0.6)
+    f = _upload(TEXT)
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(6)
+    try:
+        s.connect(broker.path)
+        s.sendmsg([struct.pack(">I", 100) + b"{"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [f.fileno()]))])
+        t = time.monotonic()
+        for _ in range(8):  # one byte every 0.4 s would keep a per-recv timeout alive for ever
+            time.sleep(0.4)
+            try:
+                s.send(b" ")
+            except OSError:
+                break
+        data = s.recv(100)
+        assert time.monotonic() - t < 5
+        assert data == b"" or struct.unpack(">I", data[:4])[0] > 0  # closed, or a failure frame
+    except ConnectionResetError:
+        pass
+    finally:
+        s.close()
+        f.close()
+
+
 # ---------- as root: the real launcher chain (skipped elsewhere) ----------
 
 def _have_users():
     try:
-        return pwd.getpwuid(10001) and pwd.getpwuid(10002) and shutil.which("setpriv")
+        return all(pwd.getpwuid(u) for u in (10001, 10002, 10003)) and shutil.which("setpriv")
     except KeyError:
         return False
 
+
+ROOT = pytest.mark.skipif(os.geteuid() != 0 or not _have_users(), reason="needs root, setpriv and uids 10001, 10002 and 10003")
 
 PROBE = r"""
 import json, os, sys
@@ -334,76 +413,170 @@ r = ingest._run_via_broker(os.environ["PARSE_BROKER_SOCKET"], "txt", ingest._ope
 res = json.loads(r)
 print(json.dumps({"uid": os.getuid(), "cap": {k: st[k].strip() for k in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")},
                   "nnp": st["NoNewPrivs"].strip(), "escaped": escaped, "ok": res.get("ok"), "worker": res.get("_proc"),
-                  "env_has_key": "STUDIO_PROBE_SECRET" in os.environ,
-                  "ids": ingest.worker_ids()}))
+                  "ids": ingest.worker_ids(), "run_worker_ok": ingest.run_worker("txt", b"Another plain sentence that is long enough to keep.", 60)["ok"]}))
+"""
+
+# A parse worker that behaves as if a hostile document had given it code execution (security gate T-403 H1 probe, adapted):
+# it tries every way to reach the broker that is its parent, and reports what happened as the parse result.
+EVIL = r"""
+import ctypes, json, os, signal, socket, sys
+libc = ctypes.CDLL(None, use_errno=True)
+data = sys.stdin.buffer.read()
+bp = os.getppid()
+res = {}
+try:
+    pfd = os.pidfd_open(bp)
+    res["pidfd_getfd"] = [libc.syscall(438, pfd, n, 0) for n in range(0, 8)]
+except OSError as e:
+    res["pidfd_open"] = type(e).__name__
+for name, call in (("kill0", lambda: os.kill(bp, 0)), ("kill9", lambda: os.kill(bp, signal.SIGKILL)),
+                   ("loop_kill", lambda: os.kill(int(open(f"/proc/{bp}/stat").read().rsplit(") ", 1)[1].split()[1]), 9))):
+    try:
+        call(); res[name] = "ALLOWED"
+    except OSError as e:
+        res[name] = type(e).__name__
+for name, call in (("listfd", lambda: os.listdir(f"/proc/{bp}/fd")), ("mem", lambda: open(f"/proc/{bp}/mem", "rb").read(1)),
+                   ("environ", lambda: open(f"/proc/{bp}/environ", "rb").read()),
+                   ("ptrace", lambda: libc.ptrace(16, bp, 0, 0) == 0 or (_ for _ in ()).throw(OSError(ctypes.get_errno(), "x"))),
+                   ("listdir_sockdir", lambda: os.listdir(os.environ_dir if False else SOCKDIR)),
+                   ("unlink_sock", lambda: os.unlink(SOCKDIR + "/parse.sock")),
+                   ("connect", lambda: socket.socket(socket.AF_UNIX).connect(SOCKDIR + "/parse.sock"))):
+    try:
+        call(); res[name] = "ALLOWED"
+    except OSError as e:
+        res[name] = type(e).__name__
+sys.stdout.write(json.dumps({"ok": True, "page_mode": "text_block", "pages": [{"text": json.dumps(res) + " " * 40, "headings": []}],
+                             "quota_pages": 1, "_proc": {"uid": os.getuid(), "cap_eff": "0", "cap_eff_after": "0"}}))
 """
 
 
 @pytest.fixture
-def open_tmp():
-    """A world-traversable scratch directory (pytest's own tmp_path is 0700, which uids 10001 and 10002 cannot enter)."""
+def launch_tree():
+    """A world-readable copy of the code (uids 10001-10003 cannot enter a pytest tmp dir or a checkout under a 0700 directory),
+    with the directory name launch.sh accepts for TENDER_PARSE_DIR."""
     import tempfile
     d = Path(tempfile.mkdtemp(prefix="tender-launch-"))
-    os.chmod(d, 0o755)
+    shutil.copytree(BACKEND / "app", d / "backend" / "app", ignore=shutil.ignore_patterns("__pycache__"))
+    for p in [d, *d.rglob("*")]:
+        os.chmod(p, 0o755 if p.is_dir() else 0o644)
+    probe = subprocess.run(["setpriv", "--reuid=10001", "--regid=10001", "--clear-groups", "--", sys.executable, "-I", "-c", "pass"], capture_output=True)
+    if probe.returncode != 0:
+        shutil.rmtree(d, ignore_errors=True)
+        pytest.skip("uid 10001 cannot run this python")
     yield d
+    subprocess.run(["pkill", "-f", f"{d}/run/parse.sock"])
     shutil.rmtree(d, ignore_errors=True)
 
 
-@pytest.mark.skipif(os.geteuid() != 0 or not _have_users(), reason="needs root, setpriv and uids 10001 and 10002")
-def test_launch_sh_leaves_the_app_with_no_capabilities_and_the_worker_as_10002(open_tmp):
-    tmp_path = open_tmp
-    d = tmp_path / "run"
-    probe = tmp_path / "probe.py"
-    probe.write_text(PROBE)
-    os.chmod(tmp_path, 0o755)
-    os.chmod(probe, 0o644)
-    env = {**os.environ, "TENDER_PARSE_DIR": str(d), "TENDER_PARSE_BROKER": pb.__file__, "PYTHONPATH": str(BACKEND),
-           "PYTHONDONTWRITEBYTECODE": "1", "STUDIO_PROBE_SECRET": "x"}
-    for k in ("PARSE_WORKER_UID", "PARSE_BROKER_SOCKET"):
+def _launch(d: Path, *cmd, timeout=60):
+    """Run launch.sh to completion. Output goes to files: the broker outlives the app and keeps inherited pipes open."""
+    with open(d / "out.txt", "w") as so, open(d / "err.txt", "w") as se:
+        rc = subprocess.run(["sh", str(APP_DIR / "launch.sh"), *cmd], env=_env(d), stdout=so, stderr=se, timeout=timeout, cwd=str(d)).returncode
+    return rc, (d / "out.txt").read_text(), (d / "err.txt").read_text()
+
+
+def _env(d: Path) -> dict:
+    env = {**os.environ, "TENDER_PARSE_DIR": str(d / "run"), "TENDER_PARSE_BROKER": str(d / "backend/app/tender/parse_broker.py"),
+           "PYTHONPATH": str(d / "backend"), "PYTHONDONTWRITEBYTECODE": "1", "STUDIO_PROBE_SECRET": "x"}
+    for k in ("PARSE_WORKER_UID", "PARSE_BROKER_SOCKET", "PARSE_BROKER_UID"):
         env.pop(k, None)
-    r = subprocess.run(["sh", str(APP_DIR / "launch.sh"), sys.executable, str(probe)], env=env, capture_output=True, text=True, timeout=60, cwd=str(BACKEND))
-    try:
-        assert r.returncode == 0, r.stderr
-        out = json.loads(r.stdout.strip().splitlines()[-1])
-        zero = "0" * 16
-        assert out["uid"] == 10001 and out["nnp"] == "1" and out["escaped"] is False
-        assert out["cap"] == {k: zero for k in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")}
-        assert out["ok"] is True and out["worker"]["uid"] == 10002
-        assert out["ids"] == [10002, 10002]
-        st = os.stat(d)
-        assert (st.st_uid, st.st_gid, oct(st.st_mode & 0o7777)) == (10002, 10001, "0o2750")
-        sk = os.stat(d / "parse.sock")
-        assert (sk.st_uid, sk.st_gid, oct(sk.st_mode & 0o777)) == (10002, 10001, "0o660")
-        ps = subprocess.run(["ps", "-eo", "user,args"], capture_output=True, text=True).stdout
-        assert [l for l in ps.splitlines() if str(d) in l and l.startswith("parser")]  # broker and its loop run as parser
-        assert not [l for l in ps.splitlines() if str(d) in l and l.startswith("root")]  # no lingering root process
-    finally:
-        subprocess.run(["pkill", "-f", str(d / "parse.sock")])
+    return env
 
 
-@pytest.mark.skipif(os.geteuid() != 0 or not _have_users(), reason="needs root, setpriv and uids 10001 and 10002")
-def test_other_uids_cannot_reach_the_broker_and_its_environment_is_empty(open_tmp):
-    d = open_tmp / "run"
-    env = {**os.environ, "TENDER_PARSE_DIR": str(d), "TENDER_PARSE_BROKER": pb.__file__, "STUDIO_PROBE_SECRET": "x"}
-    app = open_tmp / "other.py"
-    app.write_text("import socket, sys\ns = socket.socket(socket.AF_UNIX)\n"
-                   "try:\n    s.connect(sys.argv[1]); print('connected')\nexcept PermissionError:\n    print('denied')\n")
-    os.chmod(app, 0o644)
-    launcher = subprocess.Popen(["sh", str(APP_DIR / "launch.sh"), "sleep", "30"], env=env, stderr=subprocess.PIPE)
+def _broker_pid(d: Path) -> str:
+    """The broker python process (not the sh restart loop around it)."""
+    out = subprocess.check_output(["pgrep", "-f", f"^{sys.executable} -I {d}/backend/app/tender/parse_broker.py "], text=True)
+    return out.split()[0]
+
+
+def _status(pid) -> dict:
+    return dict(l.split(":\t", 1) for l in open(f"/proc/{pid}/status").read().splitlines() if ":\t" in l)
+
+
+@ROOT
+def test_launch_sh_leaves_the_app_with_no_capabilities_and_the_worker_as_10002(launch_tree):
+    d = launch_tree
+    (d / "probe.py").write_text(PROBE)
+    os.chmod(d / "probe.py", 0o644)
+    rc, stdout, stderr = _launch(d, sys.executable, str(d / "probe.py"))
+    assert rc == 0, stderr
+    out = json.loads(stdout.strip().splitlines()[-1])
+    zero = "0" * 16
+    assert out["uid"] == 10001 and out["nnp"] == "1" and out["escaped"] is False
+    assert out["cap"] == {k: zero for k in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")}
+    assert out["ok"] is True and out["run_worker_ok"] is True
+    # the worker inherits CAP_SETUID and CAP_SETGID (c0) from the broker across the uid switch; drop_privileges clears them
+    assert out["worker"] == {"uid": 10002, "cap_eff": "00000000000000c0", "cap_eff_after": zero}
+    assert out["ids"] == [10002, 10002]
+    run = d / "run"
+    st = os.stat(run)
+    assert (st.st_uid, st.st_gid, oct(st.st_mode & 0o7777)) == (10003, 10001, "0o2750")
+    sk = os.stat(run / "parse.sock")
+    assert (sk.st_uid, sk.st_gid, oct(sk.st_mode & 0o777)) == (10003, 10001, "0o660")
+    ps = subprocess.run(["ps", "-eo", "uid,args"], capture_output=True, text=True).stdout
+    mine = [l for l in ps.splitlines() if str(run) in l]
+    assert mine and all(l.split()[0] == "10003" for l in mine), mine  # the loop and the broker; no root, no parser
+
+
+@ROOT
+def test_the_broker_is_its_own_uid_with_two_capabilities_undumpable_and_unreachable_from_other_uids(launch_tree):
+    d = launch_tree
+    launcher = subprocess.Popen(["sh", str(APP_DIR / "launch.sh"), "sleep", "60"], env=_env(d), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
-            if (d / "parse.sock").exists():
+            if (d / "run" / "parse.sock").exists():
                 break
             time.sleep(0.1)
-        out = subprocess.run(["setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--", sys.executable, str(app), str(d / "parse.sock")],
-                             capture_output=True, text=True, timeout=30)
-        assert out.stdout.strip() == "denied", out
-        pid = subprocess.check_output(["pgrep", "-f", f"parse_broker.py {d}/parse.sock"], text=True).split()[-1]
+        assert (d / "run" / "parse.sock").exists(), "the broker did not start"
+        pid = _broker_pid(d)
+        st = _status(pid)
+        assert st["Uid"].split()[0] == "10003" and st["Gid"].split()[0] == "10003" and st["Groups"].strip() == ""
+        setuid_setgid = format((1 << 6) | (1 << 7), "016x")  # CAP_SETGID = 6, CAP_SETUID = 7
+        assert st["CapEff"].strip() == st["CapBnd"].strip() == setuid_setgid and st["NoNewPrivs"].strip() == "1"
         names = {e.split(b"=", 1)[0] for e in open(f"/proc/{pid}/environ", "rb").read().split(b"\0") if e}
-        assert names <= {b"PATH", b"PWD", b"OLDPWD", b"_"}, names  # no AI key, no database URL, nothing of the app's environment
-        assert "NoNewPrivs:\t1" in open(f"/proc/{pid}/status").read()
-        assert "CapBnd:\t0000000000000000" in open(f"/proc/{pid}/status").read()
+        assert names <= {b"PATH", b"PWD", b"OLDPWD", b"_"}, names
+        ls = subprocess.run(["ls", f"/proc/{pid}/fd"], capture_output=True, text=True)
+        assert ls.returncode == 0  # root can; the point is that nobody else can (next checks)
+        for uid in (65534, 10002):
+            r = subprocess.run(["setpriv", f"--reuid={uid}", f"--regid={uid}", "--clear-groups", "--", sys.executable, "-I", "-c",
+                                f"import os,socket\nfor f in (lambda: os.listdir('/proc/{pid}/fd'), lambda: open('/proc/{pid}/mem','rb').read(1),"
+                                f" lambda: socket.socket(socket.AF_UNIX).connect('{d}/run/parse.sock'), lambda: os.unlink('{d}/run/parse.sock')):\n"
+                                f"    try: f(); print('ALLOWED')\n    except OSError as e: print(type(e).__name__)\n"],
+                               capture_output=True, text=True, timeout=30)
+            assert r.stdout.split() == ["PermissionError"] * 4, (uid, r)
     finally:
         launcher.kill()
         launcher.wait()
-        subprocess.run(["pkill", "-f", str(d / "parse.sock")])
+
+
+@ROOT
+def test_a_compromised_worker_cannot_reach_the_broker(launch_tree):
+    d = launch_tree
+    worker = d / "backend/app/tender/parse_worker.py"
+    worker.write_text(EVIL.replace("SOCKDIR", repr(str(d / "run"))).replace("os.environ_dir if False else ", ""))
+    os.chmod(worker, 0o644)
+    probe = d / "evil_probe.py"
+    probe.write_text("import json\nfrom app.tender import ingest\nr = ingest.run_worker('txt', b'x' * 40, 60)\nprint(json.dumps(r))\n"
+                     "import os\nprint('SOCKET_STILL', os.path.exists(os.environ['PARSE_BROKER_SOCKET']))\n")
+    os.chmod(probe, 0o644)
+    try:
+        rc, so, se = _launch(d, sys.executable, str(probe))
+        assert rc == 0, se
+        lines = so.strip().splitlines()
+        res = json.loads(json.loads(lines[0])["pages"][0]["text"])
+        assert "SOCKET_STILL True" in lines[-1]
+        assert res["kill0"] == res["kill9"] == res["loop_kill"] == "PermissionError", res
+        assert res["listfd"] == res["mem"] == res["environ"] == "PermissionError", res
+        assert res["listdir_sockdir"] == res["unlink_sock"] == res["connect"] == "PermissionError", res
+        assert all(x < 0 for x in res.get("pidfd_getfd", [-1])), res  # nothing copied out of the broker
+        assert _broker_pid(d)  # and it is still running
+    finally:
+        pass
+
+
+@ROOT
+def test_launch_sh_refuses_an_unexpected_socket_directory(tmp_path):
+    for bad in ("/etc", "/run/tender-parse/../../etc", "/tmp/tender-launch-x/../../etc/run"):
+        r = subprocess.run(["sh", str(APP_DIR / "launch.sh"), "true"], env={**os.environ, "TENDER_PARSE_DIR": bad},
+                           capture_output=True, text=True, timeout=30)
+        assert r.returncode == 1 and "refusing TENDER_PARSE_DIR" in r.stderr

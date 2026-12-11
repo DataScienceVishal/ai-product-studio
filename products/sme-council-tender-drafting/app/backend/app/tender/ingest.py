@@ -198,6 +198,8 @@ def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_
         return {"ok": False, "code": "parse_failed"}
     if not isinstance(result, dict):
         return {"ok": False, "code": "parse_failed"}
+    if os.environ.get("PARSE_BROKER_SOCKET") and result == {"ok": False, "code": "busy"}:
+        return result  # the broker's own worker cap: a retryable 503, not a bad document
     if not _log_worker_process(result.pop("_proc", None), ids):
         return {"ok": False, "code": "parse_failed"}
     return result
@@ -226,6 +228,15 @@ def _run_via_broker(path: str, kind: str, fh, max_pages: int, max_page_chars: in
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
         sock.settimeout(10)
         sock.connect(path)
+        # Who is listening? Only the broker's own uid may receive the upload (PARSE_BROKER_UID, set by launch.sh); a worker
+        # (another uid) that replaced the socket is refused before any descriptor is sent. Never skipped.
+        try:
+            want = int(os.environ.get("PARSE_BROKER_UID", ""))
+        except ValueError:
+            raise OSError("PARSE_BROKER_UID is not set; refusing to use the parse broker socket")
+        _pid, peer_uid, _gid = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+        if peer_uid != want:
+            raise OSError(f"the parse broker socket is served by uid {peer_uid}, not {want}")
         sock.sendmsg([struct.pack(">I", len(header)) + header],
                      [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fh.fileno()]))])
         (n,) = struct.unpack(">I", _recv_exact(sock, 4, deadline))
