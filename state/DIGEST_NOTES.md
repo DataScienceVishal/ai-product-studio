@@ -12,3 +12,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - Noticed: gtm/DEMO-SCRIPT.md still says Q-25 is open and doesn't use the sample-data start (small follow-up).
 - T-394: demo script now opens with the owner-only sample-data start (Q-25 answered); checker walked it and fixed 7 spots where the script could not be followed as written (e.g. sample cannot reach export without live drafting, now noted in T-393).
 - T-382 (tender CI): backend job green on GitHub for the first time; the new e2e job found a real claim-check bug (names with an apostrophe such as O'Brien were flagged as unsupported, blocking honest drafts). Fix is on the branch awaiting review; not merged yet.
+
+- run 5ae5 (2026-12-11): T-390 done: tender product now has a root README (architecture diagram) and HANDOVER.md (costs, secrets rotation, moving to the owner's Azure). Found a deploy bug for T-388: main.bicep never sets AI_WORKER_THREADS (defaults 0), so a deployed app would never run AI tasks.
