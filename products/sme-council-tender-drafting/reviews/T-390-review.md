@@ -55,3 +55,17 @@ The pack meets the shape of the `playbooks/definition-of-done.md` section 8 bar.
 - `bash infra/test-deploy-role.sh`: 67 passed, 0 failed.
 - `bash infra/test-deploy-workflow.sh` (from `app/`): **fails** (issue 1).
 - No Postgres or Azure commands were run: none exists in this environment, and the docs mark them unrehearsed.
+
+## Re-check 1 (commit 445c94a5, `git diff 43ba6bd0 445c94a5`)
+
+**Verdict: PASS**
+
+| Finding | Fix in 445c94a5 | Result |
+|---|---|---|
+| 1. `README.md` infra row: `test-deploy-workflow.sh` failed from `app/` | Removed from the product-copy list. The row now says to run `bash products/_starter/infra/test-deploy-workflow.sh` from the repo root, and explains why it is not in tender CI | **Fixed.** I ran it from the repo root: `passed: 137  failed: 0` (actionlint skipped, not installed). |
+| 2a. `pg_dump` lacks `--role` | `--data-only --role=tender_migrator -Fc` added; the text cites `db-setup.sql` line 100 (INHERIT FALSE) | **Fixed.** Matches the restore line. |
+| 2b. Admin is `id-github-deploy`; a person cannot sign in as it | Step 3 names the deploy service principal (`db-setup.sql` line 2) and gives two options: run the dump from a workflow step as that identity, or swap a person in as the only admin. It cites the single-admin check (lines 79-88) and says "not rehearsed" | **Fixed.** |
+| 2c. Owner-as-admin clashes with the single-admin check | The corrections paragraph (`HANDOVER.md` "Moving to your own Azure subscription") now says the person must replace the deploy identity as admin, not join it | **Fixed.** |
+| Suggestion: `AZURE_OPENAI_DEPLOYMENT` | New pending T-388 bullet, citing `state/BUDGET.md` line 21 | **Done.** |
+
+No new claims, secrets, prices or broken links were added. The diff touches only the two docs plus the committed review file. Remaining non-blocking suggestions from the first pass (FK order on data-only restore, `_starter` paths in the infra README) still stand.
