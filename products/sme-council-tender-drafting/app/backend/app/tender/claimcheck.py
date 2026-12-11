@@ -3957,7 +3957,7 @@ def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = ""
     return False
 
 
-def _cells(x: str) -> list[str]:
+def _t376b_cells(x: str) -> list[str]:
     return [c.strip() for c in x.strip().strip("|").split("|")]
 
 
@@ -3972,7 +3972,7 @@ def _whole_row_ok(raw: str, key: str, span: str, pool: list[str]) -> bool:
     `claimed`. Every passage holding the row: the row IS a whole row of its table (no prose or cell after it), a header row (n cells, nearest
     non-data row above) exists, no header over a claimed cell is a target word without an outcome word, a non-data row above the header
     may be a stray line (any count), no piped line or sentence of the passage calls the figures target/forecast/plan."""
-    cells = _cells(raw)
+    cells = _t376b_cells(raw)
     n = len(cells)
     claimed = [k for k in range(1, n) if re.search(r"\d", cells[k]) and figures_in(cells[k], span)]
     if n < 2 or not claimed or key not in _fys(cells[0]) or re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip():
@@ -3990,9 +3990,13 @@ def _whole_row_ok(raw: str, key: str, span: str, pool: list[str]) -> bool:
         j = i
         while j > 0 and "|" in rows[j - 1]:
             j -= 1
-        blk = [_cells(x) for x in rows[j:i] if not _is_sep(x)]
+        blk = [_t376b_cells(x) for x in rows[j:i] if not _is_sep(x)]
         h = next((m for m in range(len(blk) - 1, -1, -1) if not _data_cells(blk[m])), None)
-        if h is None or len(blk[h]) != n or not all(c for c in blk[h]):
+        if h is None:
+            if n != 2 or any(not _data_cells(hc) for hc in blk):
+                return False   # a headerless table is read only as two cells, as in the plain "| FY | figure |" rows of T-338/T-350b
+            h = -1
+        elif len(blk[h]) != n or not all(c for c in blk[h]):
             return False
         act = False
         for m, hc in enumerate(blk):
@@ -4022,8 +4026,9 @@ def _fy_span_unattached(span: str, quote: str, pool: list[str]) -> bool:
     mine = _fys(strip_marks(span))
     if not mine or "|" not in quote:
         return False
-    qrows = [x for x in re.split(r"\n+|\|\s*\|", _fy_canon(quote).strip()) if x.strip() and "|" in x and not _is_sep(x)]
-    return any(not any(_whole_row_ok(x, key, span, pool) for x in qrows) for key in mine)
+    qrows = [x for x in re.split(r"\n+|\|\s*\|", quote.strip()) if x.strip() and "|" in x and not _is_sep(x)]
+    # only a FY the quote holds as the first cell of a row: a FY in a column header (the quote or its scope) is the business of the column checks and `_fy_unscoped`
+    return any(not any(_whole_row_ok(x, key, span, pool) for x in qrows) for key in mine & {k for x in qrows for k in _fys(_t376b_cells(x)[0])})
 
 
 def _label_covers(draft: str, a: int, b: int, covered: list[tuple[int, int]], quotes: list[str], pool: list[str],
