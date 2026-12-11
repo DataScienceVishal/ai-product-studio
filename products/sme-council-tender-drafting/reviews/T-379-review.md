@@ -117,7 +117,7 @@ I added 6 new probes, z01-z06, to `reviews/T-379-probe-rev.py`.
 - **A non-measure extra row beside a combined row:** z03, "Repairs and maintenance hours doubled" with an extra "Maintenance hours" row up 10%, changes from block to export. That is a gain.
 - **Same as main:** z05 (invented) blocks and z06 (honest) exports, on raw and production.
 
-**Targeted test:** `tests/test_tender_trendclaims_t379.py` passes (40 tests).
+**Targeted test:** `tests/test_tender_trendclaims_t379.py` passes (42 tests).
 
 ### Critical issue
 
