@@ -206,7 +206,15 @@ export function PacksPage() {
       {error && <Alert>{error}</Alert>}
       <Card title="Your packs">
         {!data ? <p className="text-slate-600">Loading…</p> : data.packs.length === 0 ? (
-          <p className="text-slate-700">No packs yet. Start one below.</p>
+          <div className="space-y-2" data-testid="packs-empty">
+            <p className="text-slate-700">No packs yet. Start one below.</p>
+            <h3 className="font-semibold text-slate-900">Your first task</h3>
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
+              <li>Upload a tender document (PDF or Word with selectable text) in "Start a new pack" below.</li>
+              <li>Then add your own evidence in the <Link to="/evidence">Evidence library</Link>. Drafts may only cite what is there.</li>
+            </ol>
+            <p className="text-sm text-slate-700">Just looking? The Evidence library has a "Try with sample data" button that loads a made-up firm and one recorded pack. <Link to="/evidence">Go to the Evidence library</Link>.</p>
+          </div>
         ) : (
           <ul className="divide-y divide-slate-200">
             {data.packs.map((p) => (
@@ -462,7 +470,10 @@ function ChecklistPageView({ id }: { id: string }) {
       {confirmed && <Alert kind="success">{confirmed}</Alert>}
       {flagged > 0 && <Alert kind="info">{flagged} item{flagged === 1 ? " has" : "s have"} an amber flag. Check those against the tender document before you confirm.</Alert>}
       {!list.data ? <p className="text-slate-600">Loading…</p> : rows.length === 0 ? (
-        <p className="text-slate-700">No requirements yet. Run the extraction from the pack page, or add them by hand below.</p>
+        <div className="space-y-2" data-testid="checklist-empty">
+          <p className="text-slate-700">No requirements yet. Run the extraction from the pack page, or add them by hand below.</p>
+          <p className="text-sm text-slate-700">Upload a tender document on the pack page first, then choose "Find the requirements". The checklist lists every question, word limit and pass/fail item it finds. You check it and confirm it before any drafting.</p>
+        </div>
       ) : (
         <ul className="space-y-3">{rows.map((r) => <ReqRow key={`${r.id}-${r.status}-${r.text}`} r={r} locked={locked} onChanged={list.reload} />)}</ul>
       )}
@@ -567,6 +578,9 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
         {!data ? <p className="text-slate-600">Loading…</p> : data.documents.length === 0 ? (
           <div className="space-y-3">
             <p className="text-slate-700">Nothing here yet.</p>
+            <div data-testid="evidence-empty">
+              <p className="text-sm text-slate-700">Upload your firm's own documents with "Add evidence" above: policies, case studies, accreditations, social value commitments and past bids (PDF, Word or text). Each passage gets a number like [E-1]. The drafter may only answer from these passages, so a thin library means more NEEDS FIRM INPUT gaps.</p>
+            </div>
             {(!me || me.user.role === "owner") && (
               <div>
                 <p className="mb-2 text-sm text-slate-700">Want to see how it works first? Load a made-up firm (Harrowmere Facilities Ltd, fictional), its evidence library and one tender pack with a hand-entered checklist and some drafts and claim checks recorded offline with a scripted stand-in (not live AI). Nothing is sent to an AI, and you can delete it all afterwards.</p>
@@ -933,6 +947,11 @@ function CoveragePageView({ id, me }: { id: string; me?: Me | null }) {
       {c && <Alert kind="info">{c.notice}</Alert>}
       {c && (
         <Card title="What is answered">
+          {c.rows.length === 0 ? (
+            <p className="text-slate-700" data-testid="coverage-empty-checklist">Nothing to cover yet. Upload a tender and confirm the checklist first, then draft the answers. This table fills in as you go.</p>
+          ) : c.rows.every((r) => r.kind !== "question" || !r.answered) && (
+            <p className="mb-3 text-slate-700" data-testid="coverage-empty-drafts">No drafts yet. Use "Draft the answers" on the pack page, then "Check the claims". Coverage then shows what is answered, gaps and flagged sentences.</p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead><tr className="border-b border-slate-300"><th className="py-2 pr-3">Item</th><th className="pr-3">Answered</th><th className="pr-3">Words</th><th className="pr-3">Gaps</th><th className="pr-3">Claims</th><th>Checked</th></tr></thead>

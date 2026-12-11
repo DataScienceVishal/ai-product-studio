@@ -321,21 +321,42 @@ export function BillingDone({ refresh, me }: { refresh: () => Promise<void>; me:
 }
 
 export function Help() {
-  const faqs = [
-    ["Is my data shared with other companies?", "No. Each company's data is kept separate, and other customers can't see it."],
-    ["What does the AI see?", "Only the tender documents and evidence you give it for a draft. It is sent to Microsoft's Azure OpenAI service, which processes it under Microsoft's data-protection terms: Microsoft may store prompts and answers for abuse monitoring, as described on its Azure OpenAI data-privacy page, and some deployment types process data outside the UK and EU. Other customers never see it."],
-    ["How do I delete my data?", "You can delete your account and all its data from Settings at any time."],
+  const groups: { heading: string; faqs: [string, string][] }[] = [
+    { heading: "How it works", faqs: [
+      ["What are the 7 steps?", "1. Upload the tender document. 2. Review and confirm the checklist of questions, word limits and pass/fail items. 3. Add your evidence (policies, case studies). 4. Draft the answers. 5. Check the claims. 6. Sign off on the Coverage and sign-off page. 7. Export the Word document. The tool never submits the bid: you do."],
+      ["What does NEEDS FIRM INPUT mean?", "The drafter found nothing in your evidence to answer that point, so it left a marked gap instead of inventing something. Add the missing evidence or write the answer yourself. Remove every gap marker and every [E-n] citation marker before you submit."],
+      ["What does attest do?", "The check can flag a sentence as unsupported: your evidence does not show it. The account owner can fix or delete it, or attest it: type where the fact comes from (at least 12 characters) and choose \"Attest this sentence\". That says you know it is true. Your account email and note go into the Word file. Editing the answer or re-running the check cancels it. Contradicted and not-checked sentences can never be attested."],
+      ["Why is my export blocked?", "Export stays blocked until every flagged sentence is supported, edited, deleted or attested, and the owner has signed off. The Coverage and sign-off page lists what is in the way. It fails closed, so it can also block an honest sentence. Edit or delete it, or attest it if the owner knows it is true. Only the account owner signs off or attests."],
+      ["What does sign-off mean?", "The owner signs on the Coverage and sign-off page and accepts that the firm, not the software, is responsible for every statement. Signing locks the answers and the checklist. \"Reopen for edits\" cancels the sign-off."],
+    ] },
+    { heading: "Files and limits", faqs: [
+      ["Which files can I upload?", "Tender documents: PDF or Word (.docx). Evidence: PDF, Word or text (.txt). Scanned or image-only PDFs are not supported, because the tool cannot read them. Use a file with selectable text."],
+      ["What will the tool not claim?", "It does not say a bid is compliant or will score well. It does not submit anything. It can miss an invented sentence, and it can block honest ones. Search can also miss the right evidence. It has been tested only on made-up tenders and a made-up firm, not on real tenders. Read every answer against its source before you sign."],
+      ["What is the sample data?", "\"Try with sample data\" on the Evidence library loads a made-up firm (Harrowmere Facilities Ltd) with its evidence and one tender pack. The checklist was typed in by hand, and the drafts and claim checks were recorded offline with a scripted stand-in. No live AI runs and nothing is sent to an AI. You can delete it afterwards."],
+    ] },
+    { heading: "Your data", faqs: [
+      ["Is my data shared with other companies?", "No. Each company's data is kept separate, and other customers can't see it."],
+      ["What does the AI see?", "Only the tender documents and evidence you give it for a draft. It is sent to Microsoft's Azure OpenAI service, which processes it under Microsoft's data-protection terms: Microsoft may store prompts and answers for abuse monitoring, as described on its Azure OpenAI data-privacy page, and some deployment types process data outside the UK and EU. Other customers never see it. Use public tenders and made-up or non-sensitive firm documents while this is a demo."],
+      ["How do I delete my data?", "You can delete your account and all its data from Settings at any time. Removing an evidence document keeps its text for up to 90 days for the audit trail, and longer while an exported pack cites it."],
+    ] },
   ];
   return (
     <Card title="Help">
-      <dl className="space-y-4">
-        {faqs.map(([q, a]) => (
-          <div key={q}>
-            <dt className="font-semibold">{q}</dt>
-            <dd className="text-slate-700">{a}</dd>
-          </div>
+      <div className="space-y-6">
+        {groups.map((g) => (
+          <section key={g.heading} aria-label={g.heading}>
+            <h3 className="mb-2 text-lg font-semibold">{g.heading}</h3>
+            <dl className="space-y-4">
+              {g.faqs.map(([q, a]) => (
+                <div key={q}>
+                  <dt className="font-semibold">{q}</dt>
+                  <dd className="text-slate-700">{a}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         ))}
-      </dl>
+      </div>
     </Card>
   );
 }
