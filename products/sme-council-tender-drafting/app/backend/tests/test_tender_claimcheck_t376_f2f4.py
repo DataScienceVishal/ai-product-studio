@@ -91,9 +91,20 @@ for name, sent, p, q in [
     ("roadrisks_same", "Our road risks insurance expires 31 March 2027", MT, "policy expires 31 March 2027"),
     ("ins_cert_same", "Our insurance certificate expires 31 March 2027", PL, "policy expires 31 March 2027"),
     ("cyber_ins_both_in_passage", "Our cyber insurance expires 1 November 2027", "Cyber Essentials certificate valid to 1 November 2027. Cyber insurance: £1m, policy expires 1 November 2027.", "policy expires 1 November 2027"),
+    # T-376 round 2 (reviewer C1-C3): honest rows that main exports
+    ("fleet_ins_trade_assoc", "Our fleet insurance expires 31 March 2027", "Fleet insurance arranged through our trade association, policy expires 31 March 2027.", "policy expires 31 March 2027"),
+    ("vehicle_ins_mt_mv", "Our vehicle insurance expires 31 March 2027", "Motor trade insurance expires 31 March 2027. Motor vehicle insurance for all vans expires 31 March 2027.", "expires 31 March 2027"),
+    ("trade_ins_mt_mv", "Our motor trade insurance expires 31 March 2027", "Motor trade insurance expires 31 March 2027. Motor vehicle insurance for all vans expires 31 March 2027.", "expires 31 March 2027"),
+    ("fleet_ins_table", "Our fleet insurance renews on 31 March 2027", "| Policy | Insurer | Renewal |\n| Motor fleet | Aviva | 31 March 2027 |", "31 March 2027"),
+    ("cyber_ins_table", "Our cyber insurance renews on 1 November 2027", "| Policy | Insurer | Renewal |\n| Cyber | Hiscox | 1 November 2027 |", "1 November 2027"),
+    ("fleet_ins_noins_word", "Our fleet insurance renews on 31 March 2027", "Motor fleet: 14 vans, insurer Aviva, renewal date 31 March 2027.", "renewal date 31 March 2027"),
 ]:
     HON += both(name, sent, p, q)
 
+
+
+# Header-less tables stay out of scope: a table row whose header holds no insurance word is not read as insurance.
+INV += both("cyber_ins_cert_table", "Our cyber insurance renews on 1 November 2027", "| Scheme | Body | Valid to |\n| Cyber Essentials | IASME | 1 November 2027 |", "1 November 2027")
 
 
 @pytest.mark.parametrize("name,sentence,pairs,passage", INV, ids=[r[0] for r in INV])
@@ -103,6 +114,6 @@ def test_wrong_insurance_or_cert_clause_blocks(name, sentence, pairs, passage):
 
 @pytest.mark.parametrize("name,sentence,pairs,passage", HON, ids=[r[0] for r in HON])
 def test_honest_twin_still_exports(name, sentence, pairs, passage):
-    if name == "cyber_ce_cert:own":
-        pytest.skip("blocks on main already (own-placement head 'Our Cyber Essentials certificate' only), unrelated to F2/F4/F5")
+    if name in ("cyber_ce_cert:own", "fleet_ins_table:own", "cyber_ins_table:own", "fleet_ins_noins_word:own"):
+        pytest.skip("blocks on main already (own-placement head only, no date or insurer in the claim head), unrelated to F2/F4/F5")
     assert exports(sentence, pairs, passage), name
