@@ -60,7 +60,7 @@ export function Field(props: {
     <div>
       <label htmlFor={props.id} className="block text-sm font-medium text-slate-800">{props.label}</label>
       {props.multiline ? (
-        <textarea id={props.id} className={`${common} min-h-32`} value={props.value} required={props.required} maxLength={props.maxLength}
+        <textarea id={props.id} dir="auto" className={`${common} min-h-32`} value={props.value} required={props.required} maxLength={props.maxLength}
           onChange={(e) => props.onChange(e.target.value)} />
       ) : (
         <input id={props.id} className={common} type={props.type ?? "text"} value={props.value} required={props.required} maxLength={props.maxLength}

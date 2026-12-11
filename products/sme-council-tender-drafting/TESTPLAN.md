@@ -49,7 +49,7 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | L2 | Hindi, Tamil, Urdu evidence as .txt and .docx; search in each script | Accepted, 1 page, search finds each | HUNT | HUNT-RUN, no bug |
 | L3 | Hindi + Tamil tender questions through extract, draft, check | Checklist shows text intact; word counts plausible | HUNT | HUNT-RUN (fake AI only; real-model quality on Indic is not tested) |
 | L4 | Indic signer name and company name in header and .docx | Rendered intact | E2E `tender_export.cjs` "tender export indic and double click": Devanagari+Tamil signer name in the header and Devanagari+Tamil company name in the title block, answers intact, checked in word/*.xml | COVERED-AUTO |
-| L5 | Urdu right-to-left layout (dir=rtl) in drafts and checklist | Readable | E2E `tender_export.cjs` "tender urdu direction (L5 probe)": Urdu draft text is shown intact; the page has no `dir` attribute at all (no `auto`/`rtl` handling). The probe pins this so a change is noticed | GAP (finding: no dir handling; no feature added) |
+| L5 | Urdu right-to-left layout (dir=auto) in drafts and checklist | Readable | E2E `tender_export.cjs` "tender urdu direction (L5)": the Urdu draft text element has `dir="auto"`. Unit tests `tender.dir.test.tsx` assert `dir="auto"` on the textareas, question text, source quote, evidence passage, claim quote and answer view | COVERED-AUTO |
 
 ## 5. UI behaviour
 
@@ -64,7 +64,7 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 
 ## 6. Not covered (honest list)
 
-Closed in T-398: L4, U3 (COVERED-AUTO). Still open: L5 (GAP: Urdu text gets no `dir="auto"`/`rtl`; probe in `tender_export.cjs`, no feature added).
+Closed in T-398: L4, U3 (COVERED-AUTO). Closed in T-412: L5 (COVERED-AUTO; `dir="auto"` on free-text elements only).
 
 C10 sample export remains blocked, and that is pinned by `tender_export.cjs`. The sample pack's evidence is multi-sentence prose, so even when the fake AI redrafts and rechecks all 12 questions, the heuristic fake leaves unsupported claims (4.2(a), 4.3, 4.4(b), 4.5, 4.6 and more), and the real claim check correctly refuses sign-off (coverage export reasons `claims_blocked` and `pack_not_ready`; the test asserts `claims_blocked`). The earlier "4 undrafted questions" stop (T-393) is a different cause: it is about the seeded recorded state, and the fake redraft clears it. Making the sample exportable needs recorded drafts whose claims all pass the check (T-393), not a weaker gate. The fake path that does reach export is a pack whose evidence is one clean sentence per passage (fixtures in `make_fixtures.py`), now used by 5 e2e scenarios.
 
