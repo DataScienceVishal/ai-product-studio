@@ -170,3 +170,49 @@ policy, so 3 honest fleet-insurance rows that main exports now block. Add negati
 the three honest tests. Everything else meets the merge bar: 0 honest newly blocked and 0 invented newly exported on the five existing
 probes, and the suite is green on 7f4fccf7. F-a and F-b are the next priority after C4. They do not block the merge, because main
 exports those rows too.
+
+## Re-check 2 (head c09c47dd)
+
+Round 3 changes only the `_T301B_TRADE` regex: it adds negative lookaheads after "motor trade" and after "road risk(s)". It also adds two
+honest tests and one own-placement skip. Trees compared: main = origin/main (identical to a29f5cad on every row), r1 = a3546c55,
+branch = c09c47dd. New probe: `reviews/T-376-f2f4-recheck2-probe.py` (10 invented and 10 honest cases, whole and own). All rows were
+invented for this check.
+
+### Probe results (number of rows that export)
+| Probe | invented main / r1 / branch | honest main / r1 / branch | honest newly blocked vs main | invented newly exported vs main |
+|---|---|---|---|---|
+| T-376-f2f4-review-probe.py | 27 / 11 / 11 of 34 | 28 / 21 / 28 of 36 | 0 | 0 |
+| T-376-probe.py | 8 / 1 / 1 of 30 | 48 / 48 / 48 of 66 | 0 | 0 |
+| T-376-probe-r1.py | 12 / 2 / 2 of 24 | 18 / 18 / 18 of 20 | 0 | 0 |
+| T-301b-probe-r2.py | 1 / 1 / 1 of 42 | 14 / 14 / 14 of 16 | 0 | 0 |
+| T-376-probe-f2f4.py | 26 / 2 / 2 of 44 | 39 / 39 / 39 of 40 | 0 | 0 |
+| T-376-f2f4-recheck1-probe.py | 31 / 3 / 13 of 40 | 27 / 9 / 27 of 40 | 0 (C4's 3 rows fixed) | 0 |
+| **T-376-f2f4-recheck2-probe.py (new)** | 20 / 0 / 0 of 20 | 15 / 7 / 14 of 20 | **1** | 0 |
+
+- Builder's claim checked. The 10 recheck1 invented rows that a3546c55 blocked all export on main as well: "invented newly exported vs
+  main" is empty on every probe. Nothing exports that main blocks. These rows are the follow-ups F-a to F-d.
+- The lookaheads work for the probed phrases. Every real motor trade policy wording still separates from motor vehicle, whole and own:
+  "motor trade policy", "motor trade road risks", "road risks cover", "motor traders' combined", "motor trade market policy", and
+  "motor trade insurance with road risk services". The same-policy twins still export. Exception: `mt_roadrisks_same:whole` blocks on
+  main too, so it is pre-existing. Honest fleet wording now exports: "road risk assessment", "road risks training", "road-risk
+  management", "motor trade association", "motor trade brokers".
+- **C5 (merge bar, 1 row):** `fleet_mt_specialist_insurer:whole` blocks. The claim is "Our fleet insurance renews on 31 March 2027" and
+  the passage is "Fleet insurance with a motor trade insurer, renews 31 March 2027.". Main exports it. The cause is that "insurer" is not
+  in the motor-trade lookahead. A deny-list will always miss some noun ("insurer", "underwriter", "scheme", "dealer", ...).
+  Recommended fix: before the F5 vehicle branch reads a segment as motor trade, check whether that segment itself holds the claim's
+  fleet or vehicle word. If it does ("Fleet insurance with ..."), do not read it as motor trade. `fleet_vs_mt_roadrisks`,
+  `vehicle_vs_mt_policy` and the other invented rows hold no fleet or vehicle word, so they still block. Keep the lookaheads, add
+  "insurers?|underwriters?|schemes?|dealers?", and add this row as an honest test.
+
+### Tests
+The code change is only the regex, so I did not re-run the full suite. Builder reports 13285 passed. Re-check 1 ran the full suite green
+on 7f4fccf7.
+- Targeted files: `test_tender_claimcheck_t376.py`, `_t376_f2f4.py`, `_t301b.py`, `_t301b_r2.py` pass (`-n 3`, exit 0).
+- All 70 `tests/test_tender_claimcheck*.py` files: exit 0, 10213 passed, 58 skipped, 30 xfail. Two tests were deselected because they
+  need the repo's git or state, which a product-only archive lacks: t262p2 `test_e_active_spec...` and t340 `test_v2_is_still_active...`.
+  Both read spec files and do not touch claimcheck.
+
+### Verdict
+CHANGES. Top issue: C5. One honest row that main exports now blocks: "Fleet insurance with a motor trade insurer, renews ...". The
+deny-list lookahead misses "insurer". Add a same-segment fleet/vehicle guard (or at least "insurers?"), plus the honest test. Nothing
+else blocks the merge. F-a to F-e remain follow-ups.
