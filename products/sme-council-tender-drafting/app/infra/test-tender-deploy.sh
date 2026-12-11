@@ -77,11 +77,16 @@ if grep -nE '(postgresql(\+psycopg)?://[^ ]*:[^@ ]+@|sk_(live|test)_[A-Za-z0-9]{
   bad "no secret-shaped literal in main.bicep, main.bicepparam, the workflow, launch.sh or the Dockerfile"
 else ok "no secret-shaped literal in main.bicep, main.bicepparam, the workflow, launch.sh or the Dockerfile"; fi
 
-# ---- the image: a parser user exists and the launcher drops to the app user with two capabilities ----
+# ---- the image: a parser user exists, a capability-less parse broker runs as it, and the app drops to 10001 with no capabilities (T-403) ----
 grep -qE 'useradd .*--uid 10002 parser|--uid 10002' "$app/Dockerfile" && ok "Dockerfile creates uid 10002 parser" || bad "Dockerfile creates uid 10002 parser"
 grep -qE '^ENTRYPOINT \["/usr/local/bin/launch\.sh"\]' "$app/Dockerfile" && ok "Dockerfile entrypoint is launch.sh" || bad "Dockerfile entrypoint is launch.sh"
-grep -q -- '--reuid=10001' "$app/launch.sh" && grep -q -- '--ambient-caps=-all,+setuid,+setgid' "$app/launch.sh" && grep -q -- '--bounding-set=-all,+setuid,+setgid' "$app/launch.sh" \
-  && ok "launch.sh runs the app as uid 10001 with only CAP_SETUID and CAP_SETGID" || bad "launch.sh runs the app as uid 10001 with only CAP_SETUID and CAP_SETGID"
+grep -qE '^exec setpriv --reuid=\$APP_UID --regid=\$APP_UID --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- "\$@"$' "$app/launch.sh" && grep -q '^APP_UID=10001$' "$app/launch.sh" \
+  && ok "launch.sh runs the app as uid 10001 with no capabilities (inheritable and bounding sets empty) and no_new_privs" || bad "launch.sh runs the app as uid 10001 with no capabilities (inheritable and bounding sets empty) and no_new_privs"
+! grep -qE 'ambient-caps|\+setuid|\+setgid' "$app/launch.sh" && ok "launch.sh keeps no setuid or setgid capability for the app" || bad "launch.sh keeps no setuid or setgid capability for the app"
+grep -q '^PARSER_UID=10002$' "$app/launch.sh" && grep -q 'NOCAPS="--reuid=$PARSER_UID --regid=$PARSER_UID --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs"' "$app/launch.sh" \
+  && grep -q 'env -i PATH=' "$app/launch.sh" && grep -q 'export PARSE_BROKER_SOCKET=' "$app/launch.sh" \
+  && ok "launch.sh starts the parse broker as uid 10002 with no capabilities, no_new_privs and a minimal environment, and exports PARSE_BROKER_SOCKET" \
+  || bad "launch.sh starts the parse broker as uid 10002 with no capabilities, no_new_privs and a minimal environment, and exports PARSE_BROKER_SOCKET"
 [ -x "$app/launch.sh" ] && ok "launch.sh is executable" || bad "launch.sh is executable"
 
 # ---- the workflow ----
