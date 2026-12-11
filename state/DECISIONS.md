@@ -1304,3 +1304,6 @@ Decision: merged T-366 part 1 (efdcc3c5) after reviewer PASS and a green full su
 
 ## 2026-12-11T18:55Z run 8bdd: T-403 parse broker, H1 fix design
 Both gates (reviews/T-403-review.md, T-403-security.md on branch p/sme-council-tender-drafting/T-403) returned CHANGES: the broker shared uid 10002 with workers, so a compromised worker could steal or forge other tenants' parses. Chosen fix (security's recommendation, over "same uid + undumpable + root-made socket", because a worker could still kill the broker): broker runs as its own uid 10003 with only CAP_SETUID/SETGID, undumpable, owns the socket dir; it switches each forked worker to 10002; app checks the broker's peer uid. Residual: a tiny broker that never parses documents keeps CAP_SETUID. Reversible.
+
+## 2026-12-11T19:30Z run 8bdd: T-403 merged; reviewer M1 as follow-up
+Merged T-403 after reviewer and security PASS (re-check 1). The reviewer's new M1 (ambient caps reach the worker until drop_privileges) is how workers already started before T-403 and is contained by the fail-closed drop before stdin is read, so it became T-406 (before G4) instead of blocking the merge. Security L3 (broker can become root if compromised) is T-407. Reversible.
