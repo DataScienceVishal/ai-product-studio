@@ -301,7 +301,7 @@ _BRACKETS = re.compile(r"\([^()]{0,200}\)|\[[^\[\]]{0,200}\]|[()\[\]]")
 _DASH = re.compile(r"\s[-\u2013\u2014]+\s|[\u2013\u2014]+|--+")
 _TIMEADJ = re.compile(r"(?i)\b(?:" + "|".join(sorted(_PREP - {"and", "or", "but", "while", "whereas", "than", "as"}, key=len, reverse=True)) + r")\s+(?:the\s+)?(?:(?:financial|calendar)\s+)?(?:year\s+)?(?:FY\s?)?(?:19|20)\d\d\b")
 _REL = re.compile(r"(?i)\b(?:that|which|who|whom|whose)\b")
-_OPEN = _PREP | frozenset("that which who whom whose where when whereas although though if unless like unlike not except plus minus versus vs including excluding notwithstanding regardless".split())
+_OPEN = _PREP | frozenset("that which who whom whose where when whereas although though if unless like unlike not except plus minus versus vs including excluding notwithstanding regardless allowing permitting".split())
 _TRAIL = frozenset("aside excepted included excluded too also apart permitting allowing willing wise notwithstanding".split())   # "Budget aside,", "the budget too,": a set-off adjunct
 _AUX = frozenset("was were is are be been being has have had do does did will would can could may might must shall should".split()) | _VERBS
 
@@ -474,13 +474,82 @@ def _row_matches(label: str, subj: set[str], words: set[str] | None = None) -> b
     return all(w in words or w in subj for w in lw[:hit[0]])
 
 
+_COORD_MARK = re.compile(r"(?i)\b(?:and|as\s+well\s+as|too|alike|included|also|plus|both|together\s+with|along\s+with)\b|[&/]")
+_COORD_SPLIT = re.compile(r"(?i),|\b(?:and|as\s+well\s+as|too|alike|included|also|plus|both|together\s+with|along\s+with)\b|[&/]")
+
+
+def _coord_heads(span: str, d: str, k: Decimal) -> list[tuple[set[str], set[str]]]:
+    """T-375: a coordinated subject ("Budget and staff doubled", "Budget, staff too, doubled", "Budget, staff included, doubled") makes the claim about EVERY
+    conjunct. Returns one (heads, words) per conjunct that has a content head, or [] when the subject is not coordinated (fewer than two conjuncts). Block-only:
+    the caller still requires the ordinary single-subject check to pass."""
+    s = span[:CAP]
+    m = None
+    for rx, dd, kk in _MUL:
+        if dd == d and Decimal(kk) == k:
+            m = rx.search(s)
+            if m:
+                if not re.fullmatch(r"(?i)(?:re)?doubl(?:ed|ing)|halv(?:ed|ing)|tripl(?:ed|ing)|trebl(?:ed|ing)|quadrupl(?:ed|ing)|quintupl(?:ed|ing)", m.group(0)):
+                    return []
+                break
+    if m is None:
+        return []
+    head = re.split(r"[.;:!?]", s[:m.start()])[-1][-200:]
+    if not _COORD_MARK.search(_BRACKETS.sub(" ", head)):
+        return []
+    out = []
+    for piece in _COORD_SPLIT.split(_TIMEADJ.sub(" ", _DASH.sub(",", head))):
+        if not piece.strip() or _skippable(piece):
+            continue
+        h = _opener_head(piece)
+        if h is None:
+            h = _heads(piece)
+        if h:
+            out.append((h, _content(piece)))
+    return out if len(out) >= 2 else []
+
+
+_SYN = [frozenset(_stem(w) for w in g.split()) for g in ("staff workforce employees employee headcount people personnel fte post posts", "income revenue turnover")]
+_MEASURE = frozenset(_stem(w) for w in "staff headcount workforce employees volunteers budget turnover revenue income spend cost costs".split())
+
+
+def _syn_expand(heads: set[str]) -> set[str]:
+    out = set(heads)
+    for g in _SYN:
+        if heads & g:
+            out |= g
+    return out
+
+
 def _mult_backed(span: str, d: str, k: Decimal, ev: list[str], quote: str) -> bool:
+    if not _mult_backed_one(span, d, k, ev, quote, None):
+        return False
+    # T-375 r2: a piece is enforced only when a cited table row matches it; a piece with no row of its own ("Health and safety training", "sales and marketing") is left to the single-subject check
+    # T-379: synonyms (workforce/employees/staff) are matched to the row as one group; a piece with no row at all is still enforced when it is a known measure noun ("Budget and headcount doubled" vs a Budget-only table)
+    labels = [lab for p in ev for t in tables_of(p) for lab, _v, _r in t.rows]
+    pieces = _coord_heads(span, d, k)
+    # T-379 r2: one row whose label names every conjunct ("Health & safety training hours", "Staff and volunteers") is one combined measure the ordinary check already backed,
+    # but only when no conjunct also has a row of its own (else a decoy label such as "Staff training budget" would skip the per-conjunct checks)
+    lw = lambda lab: {_stem(w) for w in re.findall(r"[a-z]+", lab.casefold())}
+    combined = [lab for lab in labels if all(h & lw(lab) for h, _w in pieces)]
+    if combined and not any(_row_matches(lab, _syn_expand(h)) for h, _w in pieces if _syn_expand(h) & _MEASURE for lab in labels if lab not in combined):
+        return True
+    for heads, words in pieces:
+        ex = heads if any(_row_matches(lab, heads) for lab in labels) else _syn_expand(heads)   # T-379 r3: synonyms only when no row matches the conjunct's own words
+        if any(_row_matches(lab, ex) for lab in labels):
+            if not _mult_backed_one(span, d, k, ev, quote, (ex, words | ex)):
+                return False
+        elif labels and heads & _MEASURE and not any(heads & {_stem(w) for w in re.findall(r"[a-z]+", lab.casefold())} for lab in labels):
+            return False   # (a label that mentions the word anywhere, "Staff and volunteers", is one combined row)
+    return True
+
+
+def _mult_backed_one(span: str, d: str, k: Decimal, ev: list[str], quote: str, subj_override) -> bool:
     qt = _toks(quote)
     yrs = sorted({int(y) for y in _YEAR.findall(span)})
     atl = bool(_ATLEAST.search(span))
     anc = _anchor(span)
     spanfigs = {(v, u) for v, u, _, _ in _figs(span)}
-    subj, swords = _subject_ex(span, d, k)
+    subj, swords = _subject_ex(span, d, k) if subj_override is None else subj_override
     # pairs: (small-side figure, large-side figure, period of each or None) from one table row or one prose sentence
     for p in ev:
         # the passage itself says the same multiplier of the claim's figures

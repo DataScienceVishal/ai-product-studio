@@ -332,7 +332,7 @@ def _rows(out_dir: Path) -> list[dict]:
 
 
 def _done(out_dir: Path) -> set[str]:
-    return {r["id"] for r in _rows(out_dir)}         # a draft that failed twice is final (PREREG: one run, counted as not caught / not blocked)
+    return {r["id"] for r in _rows(out_dir)}         # a draft with a failed row is final, whether it failed twice or failed once and the cap refused attempt 2 (T-377 S3); PREREG: one run, counted as not caught / not blocked
 
 
 # ---------------------------------------------------------------- run
@@ -407,6 +407,7 @@ def run(args, *, ledger: Ledger | None = None, provider=None) -> int:
             # does not start the draft again and make up to 2 more calls on top of the one already paid for; then stop (exit 8).
             if stopped:
                 errors.append("BudgetExceeded")
+                row["attempts"] -= 1        # T-378: the refused attempt made no call, so `attempts` is the number of calls actually made (1)
         if out is not None:
             try:                            # rules ONCE, outside the retry loop: a rules error never buys a second paid call
                 claims = apply_prod_rules(prep, out[0])

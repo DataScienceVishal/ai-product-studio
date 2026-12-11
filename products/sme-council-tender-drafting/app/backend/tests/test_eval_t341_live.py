@@ -3,6 +3,7 @@ invented drafts (eval/t341/fixture_dry.json). No live call, no spend."""
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import sys
 import types
@@ -271,10 +272,18 @@ def test_edited_q24_config_cannot_raise_or_reopen(tmp_path):
     edit(lambda r: r.update(model="gpt-5"))
 
 
-def test_q24_cap_equals_q23_total_minus_what_q23_settled():
+_COMMITTED_LEDGER_SHA = hashlib.sha256(T.LEDGER.read_bytes()).hexdigest()
+
+
+_COMMITTED_LEDGER_SHA = hashlib.sha256(T.LEDGER.read_bytes()).hexdigest()   # taken at import, checked by the last test
+
+
+def test_q24_cap_equals_q23_total_minus_what_q23_settled(tmp_path):
     """The sub-caps are pinned from the committed ledger: the closed sealed_t340 cap covers its settled spend, and the pair sums to $0.50."""
     c = dataclasses.replace(L.load_budget_config(T.CONFIG), closed_groups=frozenset({"sealed_t340"}))   # test-only open copy
-    led = L.Ledger(T.LEDGER, c)
+    copy = tmp_path / "ledger_q23.jsonl"                                  # T-378: a tmp copy, so no edit here can write to the committed file
+    copy.write_bytes(T.LEDGER.read_bytes())
+    led = L.Ledger(copy, c)
     t10 = led.spent("sealed_t340")
     assert 0.1356 < t10 <= c.group_caps["sealed_t340"]                   # $0.135676 settled, no open hold
     t11 = led.spent("sealed_t341")                                       # T-341's one run, settled in the committed ledger (T-377)
@@ -343,7 +352,7 @@ def test_edited_q24_config_cannot_reopen_sealed_t341_or_move_phases(tmp_path):
 def test_phase_lists_are_pinned_in_code():
     assert L.APPROVAL_PHASES["Q-24"] == {"sealed_t340": ("T10",), "sealed_t341": ("T11",)}
     assert L.APPROVAL_PHASES["Q-23"] == {"sealed_t340": ("T10",)}
-    assert set(L.APPROVAL_PHASES) == set(L.APPROVALS) - {"Q-19"}
+    assert set(L.APPROVAL_PHASES) == set(L.APPROVALS)                    # T-378: Q-19 is pinned too
     assert T.PHASE == "T11"
 
 
@@ -617,7 +626,7 @@ def test_cap_refusal_on_attempt_2_writes_the_failed_row_so_a_rerun_makes_no_furt
     assert T.run(a, ledger=led, provider=p) == 8
     assert p.n == 1                                                      # only attempt 1 was a call
     rows = [json.loads(l) for l in (tmp_path / "res" / "v2.jsonl").read_text().splitlines()]
-    assert len(rows) == 1 and rows[0]["error_type"] == "failed" and rows[0]["attempts"] == 2 and rows[0]["errors"][-1] == "BudgetExceeded"
+    assert len(rows) == 1 and rows[0]["error_type"] == "failed" and rows[0]["attempts"] == 1 and rows[0]["errors"][-1] == "BudgetExceeded"   # T-378: attempts = calls made
     assert rows[0]["blocked"] is False and rows[0]["input_tokens"] == 400
     monkeypatch.setattr(T, "LedgerBudget", real)
     assert T.run(a, ledger=led, provider=p) == 0                         # rerun: the draft is done, no call at all
@@ -638,3 +647,21 @@ def test_cap_refusal_on_attempt_1_writes_no_row_and_a_rerun_starts_fresh(tmp_pat
     assert not (tmp_path / "res" / "v2.jsonl").exists()
     monkeypatch.setattr(T, "LedgerBudget", real)
     assert T.run(a, ledger=led, provider=p) == 0 and p.n == 1
+
+
+def test_q19_phase_lists_are_pinned_and_enforced(tmp_path):
+    """T-378: Q-19's phases are pinned in code (equal to the committed budget.json); moving a phase in an edited copy is refused."""
+    raw = json.loads(L.DEFAULT_CONFIG.read_text())
+    assert {g: tuple(v["phases"]) for g, v in raw["groups"].items()} == L.APPROVAL_PHASES["Q-19"]
+    L.load_budget_config(L.DEFAULT_CONFIG, qfile(tmp_path, "## Q-19 (status: answered A x)\n"))
+    raw["groups"]["tuning_v4"]["phases"] = []
+    raw["groups"]["sealed_m3"]["phases"] = ["T8", "T9"]
+    f = tmp_path / "b.json"
+    f.write_text(json.dumps(raw))
+    with pytest.raises(L.BudgetConfigError, match="phases"):
+        L.load_budget_config(f, qfile(tmp_path, "## Q-19 (status: answered A x)\n"))
+
+
+def test_committed_q23_ledger_is_never_written_by_this_module():
+    """T-378 guard (kept last in the module): the committed ledger is byte-identical to its state at import, so no test here wrote to it."""
+    assert hashlib.sha256(T.LEDGER.read_bytes()).hexdigest() == _COMMITTED_LEDGER_SHA

@@ -89,7 +89,11 @@ APPROVALS = {
               "closed": frozenset({"sealed_t340", "sealed_t341"}), "ledger": "ledger_q23.jsonl"},
 }
 # T-377 (T-341 review S4): which phases each group of the non-Q-19 approvals may hold, pinned in code like the caps.
-APPROVAL_PHASES = {"Q-23": {"sealed_t340": ("T10",)}, "Q-24": {"sealed_t340": ("T10",), "sealed_t341": ("T11",)}}
+# T-378: Q-19 is pinned too, from the committed eval/budget.json (which also matches the T-xxx comments above), so its phases cannot be moved.
+Q19_PHASES = {"tuning": ("T1", "T2", "T3"), "scored": ("E1", "E2", "E3", "E4"), "recording": ("R1", "R2"), "scored_l3": ("L3E2", "L3E3", "L3E4"),
+              "scored_l4": SCORED_L4_PHASES, "recording_l3": ("L3R1", "L3R2"), "tuning_v3": ("T4",), "tuning_v32": ("T5",),
+              "tuning_v34": ("T6",), "tuning_v35": ("T7",), "sealed_m3": ("T8",), "tuning_v4": ("T9",)}
+APPROVAL_PHASES = {"Q-19": Q19_PHASES, "Q-23": {"sealed_t340": ("T10",)}, "Q-24": {"sealed_t340": ("T10",), "sealed_t341": ("T11",)}}
 
 
 # T-222 S2: a reply from a model other than the approved one (or naming none) is charged at this blended USD per million tokens,
