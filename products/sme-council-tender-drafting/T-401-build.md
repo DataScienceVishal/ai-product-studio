@@ -12,4 +12,4 @@
 **Tests added:** `tests/test_account_export_stream_t401.py` (3: iterator equals whole builder at chunk sizes 1/5/12/500 with 12 evidence rows; HTTP export parses, equals the reference, chunk size 2 with 7+ rows, no other-tenant data; 429 after the limit, other tenant unaffected) and one in `test_tender_caps_t253.py` (per-requirement route shares the search bucket, 429, other tenant unaffected).
 
 **Command:** from `app/backend`: `TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localhost:5432/tender_test python -m pytest -q`
-**Result:** see below.
+**Result:** full backend suite, 13,560 passed, 0 failed, 66 skipped, 31 xfailed (counted from the progress dots; the config prints no summary line). Includes the 4 new tests. Frontend untouched, so not run.
