@@ -1,6 +1,6 @@
 # Azure deploy for the starter (and every product copied from it)
 
-Why it looks like this, with costs and sources: `../ADR/0002-azure-deploy.md`. This file is the runbook.
+Why it looks like this, with costs and sources: `../../../_starter/ADR/0002-azure-deploy.md` (the starter's ADR; the tender deploy path is `.github/workflows/sme-council-tender-drafting-deploy.yml`). This file is the runbook.
 
 ```
    you ──► GitHub Actions: _starter-deploy (manual)
@@ -89,6 +89,8 @@ Nothing here costs money until step 4. Do the steps only after approving the cos
    it must list exactly the deploy service principal.
 
 ## Releasing
+
+**Tender product (T-388):** the workflow is `.github/workflows/sme-council-tender-drafting-deploy.yml` (manual only; same gate as the starter: `STUDIO_AZURE_APPROVED` = `yes`, the `AZURE_*` OIDC secrets, run on `main`). It builds `app/Dockerfile`, pushes `acrstudioznp96r.azurecr.io/tender:<tag>`, and deploys `main.bicep` with `appName = tender` (`ca-tender`, `caj-tender-migrate`, `caj-tender-purge`, `caj-tender-cancels`, `id-tender-app`, `id-tender-migrate`, database `tender`). Its Stripe secrets are `TENDER_BILLING_WEBHOOK_SECRET` and `TENDER_STRIPE_SECRET_KEY`. It has no `deploy_shared` input: the shared resources are created by `_starter-deploy`. The deployed app runs the AI job runner with `AI_WORKER_THREADS=2` and the parse worker as uid 10002 (`PARSE_WORKER_UID`, via `app/launch.sh`). **Nothing is deployed yet.** Everything checkable without Azure is in `test-tender-deploy.sh` (compiles the Bicep locally, creates nothing). The text below describes the starter workflow, which the tender workflow follows.
 
 - Actions → `_starter-deploy` → Run workflow on `main`. Or from a studio run:
   `gh workflow run _starter-deploy.yml --ref main -f ai_provider=fake`, then `gh run list --workflow

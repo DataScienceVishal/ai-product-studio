@@ -2,7 +2,7 @@
 
 For the business owner's team taking the product over. Written 2026-12-11 (T-390). Read `README.md` first for the architecture diagram and how to run it.
 
-**Honest status.** A private demo. G4 (Sellable) is not passed (`DOD.md`). **Nothing is deployed:** every Azure resource below is "planned" in `state/BUDGET.md`, and the only resource that exists in `rg-ai-studio` is the deploy identity `id-github-deploy` (`state/BUDGET.md`, spend report inventory). **The tender deploy path is not built yet (board task T-388).** Anything below marked **pending T-388** depends on it.
+**Honest status.** A private demo. G4 (Sellable) is not passed (`DOD.md`). **Nothing is deployed:** every Azure resource below is "planned" in `state/BUDGET.md`, and the only resource that exists in `rg-ai-studio` is the deploy identity `id-github-deploy` (`state/BUDGET.md`, spend report inventory). **The tender deploy path is built but has not run (board task T-388).** Anything below that names a deployed resource exists only after Vishal approves the first deploy.
 
 Every fact here names the file it comes from. Paths are under `products/sme-council-tender-drafting/` unless they start with `state/`, `playbooks/`, `products/_starter/`, `.github/` or `SETUP.md`. This file holds names of secrets, never values.
 
@@ -33,7 +33,7 @@ The main runbook is `app/infra/README.md`. Do not duplicate it; use these sectio
 | You want to | Read |
 |---|---|
 | First deploy (provider registration, approval variable, AcrPull grant) | `app/infra/README.md` "Before the first deploy" |
-| Release a new version | `app/infra/README.md` "Releasing" (workflow `_starter-deploy`; tender copy **pending T-388**) |
+| Release a new version | `app/infra/README.md` "Releasing" (workflow `_starter-deploy`; the tender copy is `sme-council-tender-drafting-deploy`, T-388) |
 | Roll back | `app/infra/README.md` "Rolling back" (second section of that name: automatic rollback and `rollback_to`). The first "Rolling back" section is about the deploy role, not releases |
 | Database sign-in, cutting off a role | `app/infra/README.md` "Database sign-in (Entra, ADR 0003)" |
 | Read logs | `app/infra/README.md` "Reading the logs" |
@@ -58,7 +58,7 @@ Monthly estimates in US dollars, from `state/BUDGET.md` and `products/_starter/A
 | `psql-studio-znp96r` Postgres Flexible Server | `shared.bicep`, `modules/postgres.bicep` | Burstable B1ms, 32 GB, 7-day backups | 0 under the Students 12-month allowance; **18.13** without it ($13.87 compute + $4.26 storage) | BUDGET.md |
 | `log-studio` Log Analytics | `shared.bicep` | 30 days, 0.1 GB a day cap | 0 (first 5 GB a month free) | BUDGET.md |
 | `id-studio-acrpull`, `id-tender-app`, `id-tender-migrate`, `id-github-deploy` | `shared.bicep`, `main.bicep`, `SETUP.md` | managed identities | 0 | BUDGET.md |
-| `ca-tender` web app | `main.bicep` (**pending T-388**: appName) | 0.5 vCPU, 1 GiB, 0 to 1 replicas | 0 inside the free grant (about 100 active hours a month, shared with `ca-starter`); about 0.076 per active hour above it | BUDGET.md tender row; DESIGN.md section 6 |
+| `ca-tender` web app | `main.bicep` (appName `tender` since T-388) | 0.5 vCPU, 1 GiB, 0 to 1 replicas | 0 inside the free grant (about 100 active hours a month, shared with `ca-starter`); about 0.076 per active hour above it | BUDGET.md tender row; DESIGN.md section 6 |
 | `caj-tender-migrate`, `caj-tender-purge`, `caj-tender-cancels` | `main.bicep` | small jobs | 0 (inside the grant; the cancels job is about $0.11 a month even with no grant) | BUDGET.md `caj-starter-cancels` row |
 | Database `tender` on the shared server | `db-setup.sql` | one database | 0 extra | DESIGN.md section 6 |
 | Azure OpenAI tokens, app | existing resource, outside the group | gpt-5-mini, 98,000-token daily cap | 0 with `AI_PROVIDER=fake`; at most 6.10 with `azure` | BUDGET.md; `app/backend/app/config.py:118` |
@@ -80,7 +80,7 @@ Names only. Values never go in the repo (`app/infra/README.md` "Files": the `.bi
 |---|---|---|---|
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | GitHub Actions secrets | OIDC sign-in ids (not secret in themselves; the trust is the federated credential) | `SETUP.md` section 3 |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | GitHub Actions secrets | Azure OpenAI connection | `SETUP.md` section 3; `.github/workflows/_starter-deploy.yml` |
-| `STARTER_BILLING_WEBHOOK_SECRET`, `STARTER_STRIPE_SECRET_KEY` | GitHub Actions secrets | Stripe test mode (unused: billing is off, `config.py:132`). The tender workflow renames them (**pending T-388**) | `app/infra/README.md` "Releasing", "Making a product from the starter" step 3 |
+| `STARTER_BILLING_WEBHOOK_SECRET`, `STARTER_STRIPE_SECRET_KEY` | GitHub Actions secrets | Stripe test mode (unused: billing is off, `config.py:132`). The tender workflow renames them to `TENDER_*` (T-388) | `app/infra/README.md` "Releasing", "Making a product from the starter" step 3 |
 | `AZURE_SPEND_CLIENT_ID`, `AZURE_COST_CREDENTIALS` | GitHub Actions secrets | studio spend report only; do not carry over | `SETUP.md` section 3 |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | GitHub Actions secrets | studio alerts only; do not carry over | `SETUP.md` section 3 |
 | `STUDIO_AZURE_APPROVED`, `AI_PRICE_PER_MILLION_TOKENS` | GitHub Actions variables (not secrets) | deploy approval switch; AI price | `app/infra/README.md` step 3; `_starter-deploy.yml` |
@@ -106,7 +106,7 @@ What the product gets wrong (read it to every user): `gtm/LIMITS.md`. In short:
 - No OCR of scanned PDFs, no portal log-in, no "compliant" claims, the firm submits the bid itself (`SPEC.md` "Won't").
 
 Gaps before it is Sellable (`DOD.md`, ranked list):
-- Not deployed; tender deploy path **pending T-388**.
+- Not deployed; the tender deploy path exists (T-388) but has not run.
 - Tender CI not on `main` (T-382 in progress on its branch).
 - No landing page (T-387); no TESTPLAN or bug hunt yet (T-384); the "under 10 minutes" stopwatch run is pending (T-385; SPEC A9 says 15).
 - No full security gate on the current tender code (T-389). Billing is off and plans hold the starter's placeholder prices.
@@ -123,7 +123,7 @@ Two corrections to that section: passwordless Postgres sign-in (T-18) is **alrea
 
 ### 6.1 Repository
 
-- Split the product into its own repo with its history: `git subtree split` (`playbooks/engineering.md` line 14). Bring `.github/workflows/` with it: the tender CI (branch T-382) and the tender deploy workflow (**pending T-388**). The workflows hard-code paths under `products/sme-council-tender-drafting/`, so fix them after the split.
+- Split the product into its own repo with its history: `git subtree split` (`playbooks/engineering.md` line 14). Bring `.github/workflows/` with it: the tender CI (branch T-382) and the tender deploy workflow (`sme-council-tender-drafting-deploy.yml`, T-388). The workflows hard-code paths under `products/sme-council-tender-drafting/`, so fix them after the split.
 - The shared deploy templates and scripts are already copied into `app/infra/`.
 
 ### 6.2 Region
@@ -191,19 +191,19 @@ From `app/infra/README.md` "At handover" and ADR 0002 decision 5: Postgres has a
 Required: "Azure for Students credit ending switches the subscription off, so no paying customer may depend on it" (`playbooks/definition-of-done.md` section 8).
 
 After the move is checked and users are on the new address:
-1. In `rg-ai-studio`: delete `ca-tender`, `caj-tender-migrate`, `caj-tender-purge`, `caj-tender-cancels`, `id-tender-app`, `id-tender-migrate` (**pending T-388**: these names exist only once that path is deployed).
+1. In `rg-ai-studio`: delete `ca-tender`, `caj-tender-migrate`, `caj-tender-purge`, `caj-tender-cancels`, `id-tender-app`, `id-tender-migrate` (these names exist only once the T-388 path is deployed).
 2. Drop database `tender` on `psql-studio-znp96r`. **This deletes data: Vishal must approve it first** (`CLAUDE.md` section 6).
 3. Delete the shared resources (`cae-studio`, `acrstudioznp96r`, `psql-studio-znp96r`, `log-studio`, `id-studio-acrpull`) only if no other studio product uses them. Same approval.
 4. Remove this product's rows from `state/BUDGET.md`, and its images from the registry.
 5. In the old repo: the deploy workflow for this product can be deleted; the federated credential stays for the studio's other products.
 6. Confirm in the spend report (`state/BUDGET.md` "Spend report") that no tender resources remain.
 
-## 8. Pending T-388 (the tender deploy path)
+## 8. The tender deploy path (T-388: built, not deployed)
 
-These do not exist yet; the handover cannot be rehearsed end to end until they do (`DOD.md` gap 8; `state/BOARD.md` T-388):
-- `app/infra/main.bicepparam`: `appName` is still `'starter'` and the image default is `acrstudioznp96r.azurecr.io/starter:not-set`.
-- No `.github/workflows/sme-council-tender-drafting-deploy.yml`; only `_starter-deploy.yml`.
-- `main.bicep` sets no `AI_WORKER_THREADS`, and it defaults to 0 (`config.py:103`: "the deployment sets 2 once a task kind has a handler"). Without it, AI tasks in a deployed app are queued and never run. `WORKER_AI_TIMEOUT_SECONDS` and `WORKER_AI_DEADLINE_SECONDS` are not set either (DESIGN.md section 6 lists them).
-- Per-product Stripe secret names, `DB_NAME=tender`, and `state/BUDGET.md` rows for `ca-tender` and the three jobs.
+Built on branch T-388 and checked without Azure (`app/infra/test-tender-deploy.sh` compiles the Bicep locally and asserts on the ARM JSON; actionlint passes on the workflow). **Still open, and only Vishal can do it:** set the repository variable `STUDIO_AZURE_APPROVED=yes`, run `_starter-deploy` once with `deploy_shared` if the shared resources do not exist, then run `sme-council-tender-drafting-deploy` from `main`. Nothing here has run on Azure.
+- `app/infra/main.bicepparam`: `appName = 'tender'`, image default `acrstudioznp96r.azurecr.io/tender:not-set` (the workflow passes the real digest). Names: `ca-tender`, `caj-tender-migrate/-purge/-cancels`, `id-tender-app`, `id-tender-migrate`, database `tender`.
+- `.github/workflows/sme-council-tender-drafting-deploy.yml`: manual only, same approval gate and OIDC sign-in as `_starter-deploy.yml`; no `deploy_shared` input; Stripe secrets are `TENDER_BILLING_WEBHOOK_SECRET` and `TENDER_STRIPE_SECRET_KEY`.
+- `main.bicep` now sets `AI_WORKER_THREADS=2` (parameter `aiWorkerThreads`, 1 to 4), `WORKER_AI_TIMEOUT_SECONDS=180`, `WORKER_AI_DEADLINE_SECONDS=180` and `PARSE_WORKER_UID=10002` on the web app. The jobs get none of them.
+- Parse worker uid (T-389 L2): `app/launch.sh` is the container entrypoint. It starts as root only to run `setpriv`, which drops to `appuser` (10001) keeping only CAP_SETUID and CAP_SETGID (bounding set cut to those two); the app can then start the worker as uid 10002 `parser`, and the worker clears those capabilities and sets no_new_privs before it reads the upload (`parse_worker.drop_privileges`). Verified locally with `setpriv` and real uids; **not verified inside Azure Container Apps** (it should give the default capability set; if it does not, parses fail closed with `parse_failed` and the log names CAP_SETUID). First deploy check: upload a small text file and confirm it parses. **Network isolation of the worker is not done** (needs CAP_SYS_ADMIN, which Container Apps does not give).
+- `state/BUDGET.md` is unchanged: the resources are the ones already approved (Q-5 A).
 - Set `AZURE_OPENAI_DEPLOYMENT` to the gpt-5-mini deployment: the existing deployment is a much pricier model, so the daily token cap would buy far fewer tokens (`state/BUDGET.md` line 21).
-- Deploying needs Vishal to set `STUDIO_AZURE_APPROVED=yes` (`state/BOARD.md` T-388).

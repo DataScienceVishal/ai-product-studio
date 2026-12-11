@@ -1230,3 +1230,24 @@ def test_worker_main_calls_make_undumpable_first_and_fails_closed(monkeypatch, c
     monkeypatch.setattr(pw, "make_undumpable", refuse)
     pw.main(["w", "txt", "60"], Spy(b"x"))
     assert json.loads(capsys.readouterr().out)["code"] == "parse_failed"
+
+
+def test_worker_drops_capabilities_and_sets_no_new_privs():
+    """T-388: the real worker process ends with no capabilities and no_new_privs, even when it was started with some."""
+    import json, subprocess, sys, pathlib
+    if not sys.platform.startswith("linux"):
+        pytest.skip("Linux only")
+    worker = pathlib.Path(__file__).resolve().parent.parent / "app" / "tender" / "parse_worker.py"
+    probe = (
+        "import sys, json\n"
+        "sys.path.insert(0, %r)\n"
+        "import parse_worker as pw\n"
+        "pw.drop_privileges()\n"
+        "st = dict(l.split(':\\t') for l in open('/proc/self/status').read().splitlines() if ':\\t' in l)\n"
+        "sys.stdout.write(json.dumps({k: st[k].strip() for k in ('CapInh','CapPrm','CapEff','CapAmb','NoNewPrivs')}))\n"
+    ) % str(worker.parent)
+    out = subprocess.run([sys.executable, "-I", "-c", probe], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    zero = "0" * 16
+    assert got == {"CapInh": zero, "CapPrm": zero, "CapEff": zero, "CapAmb": zero, "NoNewPrivs": "1"}

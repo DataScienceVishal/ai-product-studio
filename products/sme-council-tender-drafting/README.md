@@ -15,13 +15,13 @@ Read it top to bottom: a browser talks to one container, which talks to one data
 
 ```
                          one image, one origin (app/Dockerfile)
- browser ──https──► ca-tender  (Container App, 0.5 vCPU / 1 GiB, scales 0 to 1)       [pending T-388: still "starter"]
+ browser ──https──► ca-tender  (Container App, 0.5 vCPU / 1 GiB, scales 0 to 1)       [T-388: appName tender]
  React SPA          │  FastAPI  /api/*  + serves the built React app (app/backend/app/spa.py)
  (app/frontend)     │   ├─ starter: sign-in, tenants, CSRF, rate limits, AI caps, JSON logs, /livez /healthz
                     │   ├─ ingest ──► sandboxed parser subprocess (app/backend/app/tender/parse_worker.py)
                     │   ├─ retrieval: Postgres full-text search over evidence passages
                     │   ├─ AI job runner: threads in the same process, Postgres lease (tender/runner.py)
-                    │   │     off unless AI_WORKER_THREADS > 0 (config.py:103)            [pending T-388]
+                    │   │     off unless AI_WORKER_THREADS > 0 (config.py:103)            [T-388: set to 2 in main.bicep]
                     │   └─ export gate + .docx export (tender/gate.py, tender/export.py)
                     │
                     ├──► Postgres Flexible Server psql-studio-znp96r (B1ms), database "tender"
@@ -46,7 +46,7 @@ Read it top to bottom: a browser talks to one container, which talks to one data
 ```
 
 Where each box comes from:
-- Web app, jobs, identities, secrets: `app/infra/main.bicep` (`ca-${appName}`, `caj-${appName}-migrate/-purge/-cancels`, `id-${appName}-app/-migrate`, the four secret names). `appName` is still `'starter'` in `app/infra/main.bicepparam`; the tender values come with T-388.
+- Web app, jobs, identities, secrets: `app/infra/main.bicep` (`ca-${appName}`, `caj-${appName}-migrate/-purge/-cancels`, `id-${appName}-app/-migrate`, the four secret names). `appName` is `'tender'` in `app/infra/main.bicepparam` (T-388).
 - Environment, registry, pull identity, logs, Postgres: `app/infra/shared.bicep`, `app/infra/shared.bicepparam`, `app/infra/modules/postgres.bicep`.
 - Job runner and parser: `app/backend/app/tender/runner.py`, `app/backend/app/main.py:181-188`, `DESIGN.md` section 1 and 4.1.
 - "Files are not kept": `DESIGN.md` section 1 ("text only, no files"), `app/DATA.md` row `source_documents`.

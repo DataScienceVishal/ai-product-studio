@@ -66,6 +66,22 @@ param aiPricePerMillionTokens string = ''
 // (a hold only: caps count settled tokens, so the cap formula is unchanged). Until selling is unlocked all tenants share the trial half. See README, "Sizing the daily AI cap".
 param aiGlobalDailyTokens int = 98000
 
+@description('In-process AI job runner threads (config.py AI_WORKER_THREADS, 0 to 4). 0 would queue tasks and never run them, so the template requires at least 1. Default 2: the deployed app is one replica of 0.5 vCPU and 1 GiB, a task thread spends nearly all its time waiting on the model, so 2 keeps tasks moving without more than 2 of the in-process cap of 8 AI calls (AI_CONCURRENT_CALLS) and 2 per tenant, and leaves web requests their threads. More threads would only raise memory and the Azure OpenAI rate pressure on one small replica.')
+@minValue(1)
+@maxValue(4)
+param aiWorkerThreads int = 2
+
+@description('Job-runner (worker) AI call limits in seconds (config.py WORKER_AI_TIMEOUT_SECONDS and WORKER_AI_DEADLINE_SECONDS). Both default to the app defaults (180); the task lease (600 s) must stay longer than the deadline.')
+@minValue(30)
+@maxValue(300)
+param workerAiTimeoutSeconds int = 180
+@minValue(30)
+@maxValue(300)
+param workerAiDeadlineSeconds int = 180
+
+@description('The uid the PDF/Word/text parse worker runs as (PARSE_WORKER_UID). Not 0 and not the app uid (10001); the Dockerfile creates 10002 `parser`, and app/launch.sh gives the app the two capabilities it needs to start the worker as that uid (T-389 L2). Empty (starter only) keeps the worker on the app uid.')
+param parseWorkerUid string = '10002'
+
 @description('mock or stripe (test mode only). The workflow only offers these two values.')
 param billingProvider string = 'mock'
 
@@ -321,6 +337,18 @@ var webSettings = [
     value: string(aiGlobalDailyTokens)
   }
   {
+    name: 'AI_WORKER_THREADS'
+    value: string(aiWorkerThreads)
+  }
+  {
+    name: 'WORKER_AI_TIMEOUT_SECONDS'
+    value: string(workerAiTimeoutSeconds)
+  }
+  {
+    name: 'WORKER_AI_DEADLINE_SECONDS'
+    value: string(workerAiDeadlineSeconds)
+  }
+  {
     name: 'BILLING_PROVIDER'
     value: useStripe ? 'stripe' : 'mock'
   }
@@ -368,7 +396,14 @@ var aiPriceEnv = empty(aiPricePerMillionTokens) ? [] : [
     value: aiPricePerMillionTokens
   }
 ]
-var webEnv = concat(commonEnv, webSettings, emailEnv, aiEnv, aiPriceEnv, stripeEnv, appDbAuthEnv)
+// The parse worker's uid is not a secret and is only set on the web app (the jobs never parse uploads).
+var parseWorkerEnv = empty(parseWorkerUid) ? [] : [
+  {
+    name: 'PARSE_WORKER_UID'
+    value: parseWorkerUid
+  }
+]
+var webEnv = concat(commonEnv, webSettings, emailEnv, aiEnv, aiPriceEnv, stripeEnv, appDbAuthEnv, parseWorkerEnv)
 
 // Every secret is always defined, so no release removes one that an older revision still references
 // (Microsoft: deactivate every revision that uses a secret before deleting it). Unused ones hold a placeholder.
