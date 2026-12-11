@@ -110,7 +110,7 @@ Backend tests need a real Postgres. Each run makes and drops its own database (`
 | Frontend unit tests | `cd ../frontend && npm ci && npm test` (`vitest run`) |
 | Frontend type check and build, CSP check | `npm run build && python3 ../scripts/check_built_html.py dist/index.html` |
 | Browser end-to-end (core flow, refusal, limits, Unicode) | `cd ../frontend && npm ci`, `cd ../tests/e2e && npm ci && npx playwright install --with-deps chromium`, then from the repo root: `E2E_DATABASE_URL=postgresql+psycopg://studio:studio@localhost:5432/tender_e2e PYTHON=python products/sme-council-tender-drafting/app/scripts/e2e.sh` (the database name must contain `e2e`; the script drops it) |
-| Infra checks, no Azure | `bash infra/test-deploy-role.sh`, `bash infra/test-deploy-workflow.sh`, and on compiled templates `bash infra/cost-guard.sh <shared.json> <main.json>`, `bash infra/test-bicep-identities.sh <shared.json> <main.json>` (from `app/`) |
+| Infra checks, no Azure | `bash infra/test-deploy-role.sh`, and on compiled templates `bash infra/cost-guard.sh <shared.json> <main.json>`, `bash infra/test-bicep-identities.sh <shared.json> <main.json>` (from `app/`). The deploy-workflow text check is the starter's: from the repo root run `bash products/_starter/infra/test-deploy-workflow.sh` (the product copy's path is one level short and is left out of tender CI on purpose) |
 
 Notes:
 - The full backend suite is large: 13,455 passed at the T-383 merge (`state/BOARD.md`, T-383 row). It takes a while; the QA audit ran subsets (`DOD.md` "Tests I ran").

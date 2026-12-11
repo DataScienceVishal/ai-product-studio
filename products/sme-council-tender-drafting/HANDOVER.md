@@ -119,7 +119,7 @@ Gaps before it is Sellable (`DOD.md`, ranked list):
 
 This **extends** `app/infra/README.md` "At handover" (read it first: Owner deploys `shared.bicep` with `GRANT_PULL_ROLE=true`, then `main.bicep`; set `postgresEntraAdminType=User` or `Group` and `postgresEntraAdminName` to the Owner's UPN or group). Below are the parts it does not cover. None of this has been rehearsed: do a dry run on a scratch subscription first.
 
-Two corrections to that section: passwordless Postgres sign-in (T-18) is **already in force** (same README, "Before the first deploy" step 7), so only private networking remains open; and Key Vault is still a recommendation (section 4 above).
+Two corrections to that section: passwordless Postgres sign-in (T-18) is **already in force** (same README, "Before the first deploy" step 7), so only private networking remains open; and Key Vault is still a recommendation (section 4 above). Also, its "make a person the Entra admin" step clashes with the single-admin check in `db-setup.sql` (lines 79-88): the person must replace the deploy identity as admin, not join it.
 
 ### 6.1 Repository
 
@@ -157,11 +157,11 @@ Steps (written from Microsoft's docs and our scripts, **not rehearsed**):
 
 1. **Deploy the new side first.** `shared.bicep`, then one release of `main.bicep` with the **same image** as the old side. The release creates database `tender`, the two roles and the schema at the same Alembic revision (`app/infra/README.md` steps 4 to 6).
 2. **Stop writes on the old side.** Tell users, then turn off ingress on the old web app (`az containerapp ingress disable`). The purge and cancels jobs can keep running; they only delete expired rows.
-3. **Dump** as the old server's Entra admin. The token is the password and goes in `PGPASSWORD`, fetched just before use ([Microsoft Learn: Entra sign-in for Postgres](https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-configure-sign-in-azure-ad-authentication)):
+3. **Dump** as the old server's Entra admin. Today that admin is the deploy service principal `id-github-deploy` (`app/infra/db-setup.sql` line 2), which a person cannot sign in as interactively, so run the dump from a workflow step signed in as that identity, or first make a person the only Entra admin (`db-setup.sql` lines 79-88 refuse to run while any other admin exists, so swap the admin, do not add a second one). The admin holds `tender_migrator` with `INHERIT FALSE` (`db-setup.sql` line 100), so it can read the tables only through `--role=tender_migrator`. Not rehearsed yet. The token is the password and goes in `PGPASSWORD`, fetched just before use ([Microsoft Learn: Entra sign-in for Postgres](https://learn.microsoft.com/azure/postgresql/flexible-server/how-to-configure-sign-in-azure-ad-authentication)):
    ```bash
    export PGPASSWORD=$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)
    pg_dump "host=<old-server>.postgres.database.azure.com dbname=tender user=<entra admin> sslmode=require" \
-     --data-only -Fc -f tender.dump
+     --data-only --role=tender_migrator -Fc -f tender.dump
    ```
    Roles are not in a dump and do not need to be: `db-setup.sql` recreates them in the new server ([Microsoft Learn: pg_dump and pg_restore best practices](https://learn.microsoft.com/en-us/azure/postgresql/troubleshoot/how-to-pgdump-restore)).
 4. **Restore** into the new database as the migrator role (it owns the tables, `db-setup.sql` header), after emptying the version table the migration wrote:
@@ -205,4 +205,5 @@ These do not exist yet; the handover cannot be rehearsed end to end until they d
 - No `.github/workflows/sme-council-tender-drafting-deploy.yml`; only `_starter-deploy.yml`.
 - `main.bicep` sets no `AI_WORKER_THREADS`, and it defaults to 0 (`config.py:103`: "the deployment sets 2 once a task kind has a handler"). Without it, AI tasks in a deployed app are queued and never run. `WORKER_AI_TIMEOUT_SECONDS` and `WORKER_AI_DEADLINE_SECONDS` are not set either (DESIGN.md section 6 lists them).
 - Per-product Stripe secret names, `DB_NAME=tender`, and `state/BUDGET.md` rows for `ca-tender` and the three jobs.
+- Set `AZURE_OPENAI_DEPLOYMENT` to the gpt-5-mini deployment: the existing deployment is a much pricier model, so the daily token cap would buy far fewer tokens (`state/BUDGET.md` line 21).
 - Deploying needs Vishal to set `STUDIO_AZURE_APPROVED=yes` (`state/BOARD.md` T-388).
