@@ -87,11 +87,11 @@ Not run: the other ~140 test files (claim-check suites, eval, frontend vitest), 
 | Line | Status | Evidence | Missing |
 |---|---|---|---|
 | README with architecture diagram, runbook (deploy, roll back, rotate keys), cost sheet, known limitations | **PARTIAL** | `app/README.md` is the starter's README (line 1 "# Product starter", diagram line 7-12, "Making a product from it" line 150); not tender-specific. Runbook exists and is good: `app/infra/README.md` (deploy line 3 "This file is the runbook", rollback line 232 `rollback_to`, rotate: line 243 "There is nothing to rotate: no database password"; AI key via network secret). Cost: `state/BUDGET.md` rows, "Sizing the daily AI cap" in `app/README.md`; per-product cost sheet absent. Known limits: `gtm/LIMITS.md`. Tender flow diagram: `app/BRIEF.md` section 1 and `DESIGN.md`. | Product-root `README.md` for the tender product (what it is, diagram, how to run, link to runbook, cost sheet, limits). Runbook items for AI key rotation and the tender worker, and a tested rollback on a real deploy (none yet). |
-| Plan to move hosting to the business's own Azure subscription | **PARTIAL** | `app/infra/README.md:347-359` has an "At handover" section (reviewer T-380). `app/DATA.md` notes France Central and "UK hosting is a handover decision". Bicep is parameterized (`app/infra/main.bicep` params for environment, registry, identities), but it lacks the data move, region choice, DNS and the Students-credit note. | A `HANDOVER.md`: move steps (new subscription, region UK South, Entra DB identities, ACR, secrets, data export/import via `GET /api/account/export` and `pg_dump`, DNS, cost), plus the note that Students credit ending switches the subscription off. |
+| Plan to move hosting to the business's own Azure subscription | **PARTIAL** | `app/infra/README.md:347-359` has an "At handover" section (reviewer T-380). `app/DATA.md` notes France Central and "UK hosting is a handover decision". Bicep is parameterized (`app/infra/main.bicep` params for environment, registry, identities), but it lacks the data move, region choice, DNS and the Students-credit note. | Extend the existing "At handover" section in `app/infra/README.md:347-359` (or a `HANDOVER.md` that links it) with: move steps (new subscription, region UK South, Entra DB identities, ACR, secrets, data export/import via `GET /api/account/export` and `pg_dump`, DNS, cost), plus the note that Students credit ending switches the subscription off. |
 
 ## Counts
 
-26 rows. **PASS 10**: sign-in and hashing; tenant isolation; mock adapter contract tests; never live mode; logs; health, rate limit and AI cap; data inventory and delete path; privacy and terms DRAFT; demo script; sales sheet. **PARTIAL 10**: under 10 minutes; demo account; plans, trial and offer; external-call timeouts; security checklist; onboarding; help/FAQ; competitor table; brief location; README and runbook; hosting-move plan. **GAP 3**: Azure deploy, green CI, landing page. **N-A-until-unlock 2**: live payments, outreach.
+26 rows. **PASS 10**: sign-in and hashing; tenant isolation; mock adapter contract tests; never live mode; logs; health, rate limit and AI cap; data inventory and delete path; privacy and terms DRAFT; demo script; sales sheet. **PARTIAL 11**: under 10 minutes; demo account; plans, trial and offer; external-call timeouts; security checklist; onboarding; help/FAQ; competitor table; brief location; README and runbook; hosting-move plan. **GAP 3**: Azure deploy, green CI, landing page. **N-A-until-unlock 2**: live payments, outreach.
 
 ## Gaps, ranked
 
@@ -109,7 +109,7 @@ Demo-critical
 Before any real deployment or handover
 8. **Tender deploy path**: `appName=tender`, image name, deploy workflow (`.github/workflows/sme-council-tender-drafting-deploy.yml`), jobs `caj-tender-migrate/-purge/-cancels`, `id-tender-app`, database `tender`; dry-run the Bicep without creating anything. M [architect, builder]. **Needs Vishal** to approve deploy (see below).
 9. **Full security gate on the current tender product** (all 8 checklist sections) at current main, then again against the deployed config. M [security].
-10. **Product-root README plus `HANDOVER.md`** (diagram, runbook links, cost sheet, move to the owner's own Azure subscription, key rotation, limits). M [architect, builder].
+10. **Product-root README plus `HANDOVER.md`** (diagram, runbook links, cost sheet, key rotation, limits; for the move to the owner's own Azure subscription, extend the existing "At handover" section in `app/infra/README.md:347-359` rather than starting from scratch). M [architect, builder].
 11. **Expand competitor table** (BidWriter, Stotles, Thornton & Lowe, freelancers) with URL and date per row. S [gtm].
 12. **Terms and privacy finish**: fuller Terms, real support address in place of the placeholder, state the Azure OpenAI deployment type. S [security, builder]; legal review is the business owner's.
 13. **Tender plans and offer** loaded into `billing.py`, shown only after the unlock. S [strategist, builder], blocked by pricing decision.
@@ -129,4 +129,4 @@ Needs Vishal (not buildable by the studio alone)
 - No bugs filed: no test failed. Bug hunting (mobile, Indic scripts, slow network, double clicks, expired sessions, two tenants in the browser) is not done by this audit; see gap 4. Existing e2e covers Unicode (`tests/e2e/tender_unicode.cjs`), limits and refusal, not re-run.
 
 
-Reviewer check: `reviews/T-380-review.md` (CHANGES R1-R4, all applied by run 65bb 2026-12-11).
+Reviewer check: `reviews/T-380-review.md` (CHANGES R1-R4, then re-check 1 R5-R6; applied by run 65bb 2026-12-11).
