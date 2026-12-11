@@ -36,3 +36,12 @@ Adds `app/frontend/src/pages/welcome.tsx` (public, noindex, unlinked landing pag
 5. **Info (existing pattern): a signed-in user on `/welcome` gets an inert Sign out button.** `App.tsx:99` passes `me` but not `onSignOut` to `Shell`, the same as the existing `/privacy` and `/terms` branch. This was not introduced here. Worth fixing for all three branches in a later task.
 
 Nothing blocks merge.
+
+## Re-check 1 (`fbfd7e30`): PASS
+
+- `git diff e9d452c4 fbfd7e30 --stat`: 2 files, both frontend (`pages/welcome.tsx` +3/-4, `pages/welcome.test.tsx` +9). **No backend file touched**, so the full backend run above (15,529 passed) still applies.
+- Finding 1 fixed: the FAQ now says attesting is allowed "only if the check found no evidence for it", and that contradicted or unreadable sentences "can never be attested: edit or delete them". The shorter "differs" bullet ("fixed, removed or attested by a named owner") keeps the general wording. That is acceptable now that the FAQ spells out the rule.
+- Finding 2 fixed: the opening line now reads "Drafts aim to fit each word limit". The recall bullet now reads "0.74 when 8 passages are searched ... lower at the 6 passages the app uses".
+- Finding 4 fixed: `WELCOME_PATH` removed. A new test asserts the attest caveat, the recall caveat and the absence of "inside the word limit".
+- Finding 3 (PNG size, about 692 kB) is unchanged. It was optional.
+- Tests: `npx vitest run` twice, both **316 passed (316)**, 10 files. The `App.test.tsx` "keeps the session when the refetch fails with a network error" flake did not appear in either run. `npm run build` ok (JS 311.34 kB, 93.53 kB gzip).
