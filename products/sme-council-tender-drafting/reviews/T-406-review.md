@@ -66,3 +66,15 @@ I re-checked head 342cea47 by reading `git diff 913220f9..342cea47`. Only `app/i
 After the HANDOVER.md fix, a re-check needs only that diff and a re-run of the grep above. The grep must return nothing.
 
 Verdict: CHANGES
+
+## Re-check 2
+
+I re-checked head e0922597 by reading `git diff 1d8acc95..e0922597`. Only `HANDOVER.md` changed, by 1 line. I did not re-run the tests because no code changed. The last run, at e834f502, was 151 passed.
+
+- **C1 is closed in both places.**
+  - `HANDOVER.md:208` and `app/infra/README.md:93` now both expect `must contain one line parse_worker_uid=10002 cap_eff_before=0000000000000000 ...`.
+  - Both also say that `cap_eff_before=00000000000000c0` "means the ambient clear did not take effect: stop the release".
+- **The grep check now matches only those warning sentences.** Outside `reviews/`, `cap_eff_before=00000000000000c0` appears only in the two warning sentences above. No smoke step still expects `c0`.
+- S1 to S4 are deferred to a follow-up.
+
+Verdict: PASS
