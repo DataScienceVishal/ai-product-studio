@@ -21,3 +21,23 @@ including e2e.
 Reviewer suggestions to apply before merge: narrow `on.push.paths` to `products/sme-council-tender-drafting/app/**` + the
 workflow file (doc commits otherwise run the 35-min suite); drop the T-382 e2e branch clause after the green run.
 Merge with --no-ff to main; watch the main run.
+
+## Update (run ea4f follow-up, 2026-12-11)
+Done on this branch:
+- test_worker_is_not_dumpable...: replaced `maps_owner == 0` with a real check. The probe forks a same-uid child that calls
+  make_undumpable(); the probe (its ancestor, so Yama allows ptrace) opens /proc/<child>/mem. Non-root asserts PermissionError;
+  root asserts only dumpable == 0. Verified: root passes; uid 65534 passes; with make_undumpable disabled, uid 65534 gets
+  dumpable=1 and mem_open="opened" (test fails).
+- CI paths: app/**, eval/**, demo-data/**, reviews/*.py, the workflow file.
+- Run 48773348094 (7e9f7251): image/infra/frontend/backend green; e2e failed on two things, both reproduced locally (not CI-env):
+  1. tender_flow: stale assertion. The docx appendix header is now "Page or section" and the page cell reads "section 1" (export.py).
+     Updated tests/e2e/tender_flow.cjs.
+  2. tender_unicode: REAL product bug in claimcheck.names_in. "O'Brien" / "O’Brien" was split to "Brien" (the regex needs 2+ letters
+     after the capital), then flagged "A name in the claim is not in the cited passages" even when the evidence has the same text, so
+     the pack never reached "Ready to sign off". Fix: single-word name regex accepts an optional `[A-Z]['’]` prefix. New tests in
+     tests/test_tender_claimcheck_t382.py (6). All tests/test_tender_claimcheck*.py pass locally.
+- Local e2e (scripts/e2e.sh, root sandbox, Chromium): all 6 scenarios PASS after the fixes.
+- Full backend suite was NOT run locally; CI is the check. Risk: the names_in change affects every claim check (more apostrophe names now match).
+New CI run: 48778247520 on e89bd253. Check with
+`gh api repos/DataScienceVishal/ai-product-studio/actions/runs/48778247520/jobs --jq '.jobs[]|[.name,.status,.conclusion]|@tsv'`.
+Still to do after green: reviewer look at claimcheck.py change, drop the T-382 branch clause from the e2e `if`, merge --no-ff.
