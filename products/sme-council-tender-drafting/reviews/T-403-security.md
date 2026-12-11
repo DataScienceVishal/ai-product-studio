@@ -152,3 +152,64 @@ app can already deny service, so this is Low.
 - **T-403 L1:** an overall header deadline. It can go in the same change.
 - **T-403 L2:** make the root launcher tests independent of the checkout path, and assert on the broker process rather than
   the loop. It can go in the same change.
+
+## Re-check 1 (branch at cf651a74): PASS
+
+I ran everything live as root here, with the real `app/launch.sh`, local uids 10001/10002/10003 and a world-readable copy in
+`/tmp/tender-launch-rc1` (deleted afterwards). Only the `TENDER_PARSE_DIR` and `TENDER_PARSE_BROKER` overrides were used.
+The new probes are next to this file:
+- `T-403-security-recheck1-evil-worker.py`: a simulated parser RCE. It applies the real worker's sandbox and imports the
+  real `drop_privileges`, then attacks the broker, the loop, the socket, a concurrent victim worker, and tries to regain
+  privileges.
+- `T-403-security-recheck1-driver.py`: run as the app by launch.sh.
+- `T-403-security-recheck1-app-probe.py`: header fields and slow-loris, as uid 10001.
+- `T-403-security-recheck1-broker-rce.py`: what code execution inside the broker could do.
+
+| Check | Result |
+|---|---|
+| H1 `pidfd_getfd` | **Closed.** `pidfd_open(broker)` succeeds, but `pidfd_getfd` returns -1 for fds 0-15, and `ptrace(ATTACH)` gives -1. The concurrent victim worker gives EPERM too (it is undumpable). Tenant A's upload came back intact to tenant A only |
+| H1 /proc | **Closed.** The broker's and the victim worker's `fd`, `mem` and `environ` give EACCES |
+| H1 kill | **Closed.** `kill 0` and `kill 9` on the broker and `kill 9` on the loop give EPERM. Both were alive afterwards with the same pid, which still serves (SO_PEERCRED `(pid, 10003, 10003)`) |
+| H1 squat or forged replies | **Closed.** In the socket dir, listdir, stat, unlink, bind and connect all give EACCES (dir `parsebroker:appuser drwxr-s---`, socket `srw-rw----`). The app refuses any server whose uid is not 10003 (code read; the builder's imposter test) |
+| Worker regain | **Closed.** Before the drop: CapPrm/Eff/Amb `c0`. After: 0, with NoNewPrivs 1. `setuid(0)`, `setresuid(10003)`, `setresuid(10001)` and `setgroups([10001])` all give EPERM. CapBnd keeps `c0`, which is harmless because Prm is 0 and NNP is set (Info). Nothing reads the upload before the drop: `set_limits`, `make_undumpable` and `drop_privileges` run first |
+| L1 header deadline | **Closed.** Sending 1 byte per 3 s gives `parse_failed` at 12.0 s (10 s deadline plus one 3 s recv slice) |
+| L2 root tests | **Closed.** `tests/test_tender_parse_broker.py` from this 0700 worktree as root: 42 passed, 0 failed (from the dots) |
+| Header to argv/uid | **Closed.** Extra keys `uid`, `user`, `worker` and `argv` give `parse_failed` (exact key set). So do `kind` values `txt -c id`, `../parse_worker`, `pdf\0`, `["txt"]` and `TXT`, and a string `max_pages`. The worker uid/gid come only from the broker's argv, which launch.sh fixes. The broker never parses worker output; it forwards the bytes |
+| App identity | **PASS.** All five cap sets 0, NoNewPrivs 1, uid/gid 10001. `setresuid(0)`, `setuid(10003)` and `setuid(10002)` give EPERM. Broker `kill`, `/proc` fd and environ, and socket unlink give EPERM or EACCES |
+| Broker identity | uid/gid 10003, Groups empty, Inh/Prm/Eff/Bnd/Amb all `c0`, NoNewPrivs 1. Same for the loop |
+| Secrets in diff | **PASS.** The scan of added lines for key and token patterns is clean |
+
+### L3 (Low, new): code execution inside the broker is uid 0 inside the container
+
+CAP_SETUID does not limit which uid the broker can switch to. Running with the broker's exact `setpriv` flags,
+`setresgid(0,0,0)`, `setgroups([0])` and `setresuid(0,0,0)` succeed. The process then wrote a root-owned 0644 file and read
+`/etc/shadow` (root:shadow 0640). Its capabilities stay `c0`, but owning root's files is enough: it can rewrite `/app` code
+and `/etc/passwd` for the life of the container. Reading the app's environment after `setresuid(10001)` was **not**
+reproduced (EACCES in my test).
+
+**Reachability is low.** Workers cannot reach the socket. The only input is uid 10001's header of at most 512 bytes, parsed by
+the stdlib `json`, plus one fd. So this needs an already-compromised app plus a CPython bug. That is why it is not
+merge-blocking.
+
+**Fix:**
+- In SECURITY.md, change the residual "at worst ask it to start workers as 10002" to "a code-execution bug in the broker is
+  uid 0 in the container".
+- Defence in depth (optional): a seccomp filter installed by the broker that allows `setresuid`/`setreuid`/`setuid` and the
+  gid equivalents only with 10002 and `setgroups` only with size 0. Alternatively, mount the image read-only.
+
+### Info
+
+- A compromised worker can still `kill` a concurrent worker of another tenant. Both are uid 10002 (`kill 0` gave OK). That
+  is denial of service for that one parse with no data access. It was already the case before T-403, and the victim gets
+  `parse_failed`.
+- The broker logs "refused a bad request" when a peer connects and sends nothing (seen during the probes). That is fine.
+
+### Sections (re-check 1)
+
+- Parse isolation between tenants: **PASS** (H1 closed)
+- Broker robustness against a hostile app-side peer: **PASS** (L1 closed)
+- Tests: **PASS** (L2 closed)
+- Container and process privileges: **PASS**, with L3 (Low, documented, not blocking)
+
+**Verdict: PASS.** Board task: **T-403 L3**. Fix the SECURITY.md residual wording, and optionally add a broker seccomp
+setuid allowlist.
