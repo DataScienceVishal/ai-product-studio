@@ -41,3 +41,12 @@ Done on this branch:
 New CI run: 48778247520 on e89bd253. Check with
 `gh api repos/DataScienceVishal/ai-product-studio/actions/runs/48778247520/jobs --jq '.jobs[]|[.name,.status,.conclusion]|@tsv'`.
 Still to do after green: reviewer look at claimcheck.py change, drop the T-382 branch clause from the e2e `if`, merge --no-ff.
+
+## Update (run 5ae5, 2026-12-11T13:01Z)
+- Run 48778247520 on e89bd253: ALL GREEN incl. e2e (first full green).
+- Reviewer on the names_in change: CHANGES C1 (an apostrophe surname was not part of a capitalised run, so "Sarah O'Brien"
+  passed against "Sarah Jones and Tom O'Brien"). Fixed in d04fda75: `_CAPS_RUN` takes the same `[A-Z]['’]` prefix per word;
+  tests in test_tender_claimcheck_t382.py (10 pass). Re-check 1 PASS (reviews/T-382-namesin-review.md), incl. a fuzz check
+  that the wider _CAPS_RUN only makes the other call sites stricter.
+- CI run 48785574560 on d04fda75 running. If green: on this branch drop the T-382 clause from the e2e `if` (line ~112) and
+  the header comment (line 5), commit, merge --no-ff to main, push, watch the main run. Follow-ups S1/S2 filed as T-395.
