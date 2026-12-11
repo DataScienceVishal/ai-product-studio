@@ -49,7 +49,7 @@ Basis: SPEC section 7. Competitor facts are from the vendors' own pages, not ind
 | Maturity | demo, unproven | live, with customers |
 | Price | indicative only, not offered; none set | published by the vendor (not repeated here) |
 
-On paper we are at parity on extraction, drafting and claim check, and weaker on sector depth, fit scoring, compliance vault and maturity. We make no "cheaper" claim and have no proven edge. Other tools exist (BidWriter, Stotles, Thornton & Lowe, SwiftBid; SPEC s7). Today's alternatives are a blank Word file, a freelance bid writer, or a general chatbot with your old answers.
+On paper we are at parity on extraction, drafting and claim check, and weaker on sector depth, fit scoring, compliance vault and maturity. We make no "cheaper" claim and have no proven edge. Other tools exist (BidWriter, Stotles, Thornton & Lowe, freelancers and more; full table with sources and dates in `gtm/COMPETITORS.md`, checked 2026-12-11). Today's alternatives are a blank Word file, a freelance bid writer, or a general chatbot with your old answers.
 
 ## Status and what we do not know
 - Q-25 (open, default A after 12 hours) asks whether to prepare the private demo pack. Until answered, nothing is shown to anyone (`state/QUESTIONS.md` line 204).
