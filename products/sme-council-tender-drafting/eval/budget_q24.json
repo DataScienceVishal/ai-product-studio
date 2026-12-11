@@ -9,7 +9,7 @@
   "total_cap_usd": 0.50,
   "groups": {
     "sealed_t340": {"cap_usd": 0.136, "phases": ["T10"], "closed": true},
-    "sealed_t341": {"cap_usd": 0.364, "phases": ["T11"]}
+    "sealed_t341": {"cap_usd": 0.364, "phases": ["T11"], "closed": true}
   },
   "notes": "Q-24 answered A (chat, 2026-12-10T22:48Z). sealed_t340 is closed at its settled spend rounded up ($0.135676 -> $0.136); sealed_t341 is the rest of Q-23's $0.50. Pinned in eval/ledger.py APPROVALS so this file cannot raise a cap."
 }
