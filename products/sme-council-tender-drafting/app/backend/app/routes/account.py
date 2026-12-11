@@ -1,9 +1,12 @@
 """Data export and the delete-my-data path (UK GDPR and India DPDP basics)."""
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import Iterator
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -12,8 +15,9 @@ from ..ai import tokens_this_month
 from ..db import get_db
 from ..deps import Current, current, owner, session_cookie, subscription_of
 from ..errors import AppError
+from ..export_slots import ExportResponse, slots_for
 from ..models import Invitation, Tenant, User
-from ..tender_export import tender_export
+from ..tender_export import iter_tender_export
 from ..security import hash_capacity_after, verify_password
 
 log = logging.getLogger("app.account")
@@ -25,18 +29,57 @@ class DeleteIn(BaseModel):
     confirm: str = Field(max_length=40)
 
 
+def _json(v) -> str:
+    return json.dumps(jsonable_encoder(v), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int) -> Iterator[bytes]:
+    """The export JSON written piece by piece, so memory does not grow with the tenant. Every database read (each page
+    of each table, and the token count) uses its own short session closed before the bytes are yielded: while the
+    client is slow or stalled, this holds no pooled connection and no open transaction."""
+    yield b"{" + ",".join(f"{_json(k)}:{_json(v)}" for k, v in head.items()).encode() + b","
+    for key, rows in iter_tender_export(sessions, tenant_id, chunk_rows):
+        yield f"{_json(key)}:[".encode()
+        first = True
+        buf: list[str] = []
+        for row in rows:
+            buf.append(("" if first else ",") + _json(row))
+            first = False
+            if len(buf) >= chunk_rows:
+                yield "".join(buf).encode()
+                buf = []
+        yield ("".join(buf) + "],").encode()
+    with sessions() as db:
+        tokens = tokens_this_month(db, tenant_id)
+    yield f'"ai_tokens_this_month":{_json(tokens)}}}'.encode()
+
+
 @router.get("/export")
-def export(me: Current = Depends(owner), db: Session = Depends(get_db)):
-    sub = subscription_of(db, me.tenant.id)
-    users = db.scalars(select(User).where(User.tenant_id == me.tenant.id)).all()
-    return {
-        "tenant": {"id": str(me.tenant.id), "name": me.tenant.name, "created_at": me.tenant.created_at.isoformat()},
-        "users": [{"id": str(u.id), "email": u.email, "role": u.role, "created_at": u.created_at.isoformat()}
-                  for u in users],
-        "subscription": {"plan": sub.plan, "status": sub.status, "offer": sub.offer},
-        **tender_export(db, me.tenant.id),
-        "ai_tokens_this_month": tokens_this_month(db, me.tenant.id),
-    }
+def export(request: Request, me: Current = Depends(owner), db: Session = Depends(get_db)):
+    """The owner's whole-company export (UK GDPR access), streamed. Limits (T-389 L1): one export in flight per tenant
+    and a small process-wide cap (429 + Retry-After), and `account_exports_per_hour` per tenant. A started export counts
+    toward the hourly limit even if it fails or the client drops it (accepted: at 3 an hour that is cheap, and it stops
+    a client from restarting a heavy export in a loop). Refused requests (401, 403, 429) do not count."""
+    settings = request.app.state.settings
+    tenant_id = me.tenant.id
+    slots = slots_for(request.app)
+    slots.acquire(tenant_id)
+    try:
+        request.app.state.limiter.check(f"account_export:{tenant_id}", settings.account_exports_per_hour, 3600.0)
+        sub = subscription_of(db, tenant_id)
+        users = db.scalars(select(User).where(User.tenant_id == tenant_id)).all()
+        head = {
+            "tenant": {"id": str(tenant_id), "name": me.tenant.name, "created_at": me.tenant.created_at.isoformat()},
+            "users": [{"id": str(u.id), "email": u.email, "role": u.role, "created_at": u.created_at.isoformat()}
+                      for u in users],
+            "subscription": {"plan": sub.plan, "status": sub.status, "offer": sub.offer},
+        }
+        db.close()  # the request session holds no connection while the body streams (get_db tears down after it)
+        stream = _export_stream(request.app.state.db.sessions, tenant_id, head, settings.account_export_chunk_rows)
+        return ExportResponse(stream, slots, tenant_id, media_type="application/json")
+    except BaseException:
+        slots.release(tenant_id)
+        raise
 
 
 @router.get("/usage")

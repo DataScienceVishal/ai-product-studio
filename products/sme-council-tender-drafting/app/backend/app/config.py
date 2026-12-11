@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     tender_max_live_packs: int = Field(default=200, ge=1)  # per tenant
     tender_max_live_ai_tasks: int = Field(default=3, ge=1)  # queued or running ai_tasks per tenant
     tender_heavy_reads_per_minute: int = Field(default=60, ge=1)  # per tenant, per route: evidence search, coverage, export, export-check
+    # T-401 (security L1): the whole-account export is the heaviest read, so it gets its own small per-tenant hourly bucket.
+    account_exports_per_hour: int = Field(default=3, ge=1)  # per tenant
+    account_exports_concurrent_global: int = Field(default=2, ge=1)  # in flight at once, whole process; one per tenant
+    account_export_chunk_rows: int = Field(default=500, ge=1)  # rows fetched per round trip while streaming the export
     # T-400 (security M1): saving a hand edit of a draft. 60 a minute never trips a person typing, and a stuck autosave loop does.
     tender_draft_saves_per_minute: int = Field(default=60, ge=1)  # per tenant
     tender_max_draft_versions: int = Field(default=50, ge=2)  # stored versions per requirement; oldest unreferenced are pruned
