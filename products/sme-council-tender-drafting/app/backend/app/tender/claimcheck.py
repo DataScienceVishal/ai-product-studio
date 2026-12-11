@@ -3881,6 +3881,50 @@ def _two_col_table(row: str, pool: list[str]) -> bool:
     return True
 
 
+_TARGET_WORD = re.compile(r"(?i)\b(?:targets?|targeted|forecast\w*|budget\w*|plan(?:s|ned)?|projected|projections?|estimate[sd]?|estimated|goals?|aims?|aimed|expected|benchmarks?|required|sla|commitments?|ambitions?|anticipated|predicted|proposed)\b")
+_TARGET_SENT = re.compile(r"(?i)\b(?:targets?|targeted|forecasts?|plan(?:s|ned)?)\b")
+_OUTCOME_WORD = re.compile(r"(?i)\b(?:completed|achieved|met|compliance|compliant|delivered|within|done|spent)\b")
+_ACTUAL_WORD = re.compile(r"(?i)\b(?:actuals?|outturn|achieved|completed|delivered)\b")
+_TABLE_REF = re.compile(r"(?i)\b(?:below|above|table|figures?|following|these|shown)\b")
+
+
+def _row_actual_only(row: str, key: str, pool: list[str]) -> bool:
+    """T-376 fix 3, fail closed. For every passage holding the quoted two-cell row: (i) no header row of the table block above the row has a
+    target/forecast/budget/plan word in its value column; (ii) a pipe-bearing unit holding the row has no words beyond the two cells (prose
+    row); (iii) no non-table sentence naming the same FY says target/forecast/plan AND refers to the table or figures, or holds the row's value."""
+    r = _text(match_tokens(row))
+    hold = [p for p in pool if r and r in _text(match_tokens(p))]
+    if not hold:
+        return False
+    val = row.strip().strip("|").split("|")[-1].strip()
+    for p in hold:
+        rows = [x for x in _ROW_SPLIT.split(p) if x.strip()]
+        i = next((n for n, x in enumerate(rows) if "|" in x and r in _text(match_tokens(x))), None)
+        if i is None:
+            return False
+        j = i
+        while j > 0 and "|" in rows[j - 1]:
+            j -= 1
+        act = False
+        for x in rows[j:i + 1]:
+            if _is_sep(x):
+                continue
+            hc = [c.strip() for c in x.strip().strip("|").split("|")]
+            if len(hc) != 2:
+                return False
+            if not re.fullmatch(r"[\d.,%£m\s]*", hc[1]):
+                if _TARGET_WORD.search(hc[1]) and not _OUTCOME_WORD.search(hc[1]):
+                    return False
+                act = act or bool(_ACTUAL_WORD.search(hc[1]))
+        for u in _units(p):
+            t = _text(match_tokens(u))
+            if "|" in u and r in t and t != r:
+                return False
+            if not act and "|" not in u and key in _fys(u) and _TARGET_SENT.search(u) and (_TABLE_REF.search(u) or (val and val in u)):
+                return False
+    return True
+
+
 def _row_in_one_unit(row: str, pool: list[str]) -> bool:
     """T-376 d: the quoted row sits inside ONE `_units` unit of a pool passage (no whole-passage fallback), so a quote that straddles a row break is refused."""
     r = _text(match_tokens(row))
@@ -3906,7 +3950,7 @@ def _fy_attached(key: str, quote: str, span: str, sentence: str, after: str = ""
     for row in re.split(r"\n+|\|\s*\|", q):
         cells = [c.strip() for c in row.strip().strip("|").split("|")]
         if len(cells) == 2 and not re.sub(r"[\d.,%£m\s]", "", cells[1]) and key in _fys(cells[0]) and not re.sub(r"(?i)\bfy\b", "", _blank_fy(cells[0])).strip() \
-                and figs and all(figures_in(f, cells[1]) for f in figs) and _two_col_table(row, pool or []) and _row_in_one_unit(row, pool or []):
+                and figs and all(figures_in(f, cells[1]) for f in figs) and _two_col_table(row, pool or []) and _row_in_one_unit(row, pool or []) and _row_actual_only(row, key, pool or []):
             return True
     return False
 
