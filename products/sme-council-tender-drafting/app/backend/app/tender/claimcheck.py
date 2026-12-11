@@ -1055,6 +1055,7 @@ _T301B_MOTOR_SYN = ("fleet", "vehicle")
 # T-376 F2: a clause is "about insurance" when it holds an insurance-group word or a liability/indemnity word
 _T301B_INS_CLAUSE = frozenset(w for w in _T301B_GROUPS["@ins"]) | {"liability", "indemnity"}
 # T-376 F5: motor trade / road risks is a different policy from motor vehicle (fleet) insurance
+_T301B_INS_CLAIM = frozenset("insurance insurances insured indemnity".split())
 _T301B_TRADE = ("trade", "traders")
 
 
@@ -1116,6 +1117,9 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
         return False
     want_groups = set() if _t301b_named(sub) else _t301b_groups(sub)
     claim_ins = "@ins" in _t301b_groups(sub)
+    sw = set(re.findall(r"[^\W\d_]{3,}", sub.casefold()))
+    # F2 trigger: "policy" or "cover" alone is not insurance; "cover" counts next to an insurance type ("cyber cover")
+    ins_claim = bool(_T301B_INS_CLAIM & sw) or bool({"cover", "covered", "policy", "policies"} & sw and (set(_T301B_INS_TYPES) | set(_T301B_LIAB_WORDS)) & sw)
     liab = {_stem(w) for w in _T301B_LIAB_WORDS + (_T301B_INS_TYPES if claim_ins else [])}
     nums_w = set(re.findall(r"\d{3,}", sub))   # (hoisted out of the loop, T-301b S2)
     key = lambda m: (m.group(1).lstrip("0"), m.group(2)[:3].casefold())  # noqa: E731
@@ -1141,7 +1145,7 @@ def _date_subject_unbacked(subject: str, date_text: str, hay: str) -> bool:
             j, txt = i, own_txt
             while True:   # a clause of validity words only ("valid to 3 September 2027") takes the clauses before it, up to the previous date
                 have, nums_h = _t301b_words(txt), set(re.findall(r"\d{3,}", txt))
-                ins_off = claim_ins and not _t301b_ins_clause(txt)   # T-376 F2: an insurance claim is backed only by a clause about insurance
+                ins_off = ins_claim and not _t301b_ins_clause(txt)   # T-376 F2: an insurance claim is backed only by a clause about insurance
                 if not (nums_w and nums_h and not nums_w & nums_h) and not liab_clash and not ins_off and (have & want or want_groups & _t301b_groups(txt)):   # "ISO 9001" is not "ISO 14001"
                     return False
                 if j == 0 or _DATE.search(clauses[j - 1]) or (own and (_t301b_named(own_txt) or delims[j - 1] != ",")):
