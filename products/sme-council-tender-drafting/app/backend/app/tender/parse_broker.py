@@ -77,6 +77,9 @@ AUDIT_ARCH_X86_64 = 0xC000003E
 _BPF_LD_W_ABS, _BPF_JEQ_K, _BPF_JSET_K, _BPF_RET_K = 0x20, 0x15, 0x45, 0x06
 SECCOMP_RET_KILL_PROCESS, SECCOMP_RET_ALLOW = 0x80000000, 0x7FFF0000
 SECCOMP_RET_EPERM = 0x00050000 | 1  # SECCOMP_RET_ERRNO | EPERM
+SECCOMP_RET_ENOSYS = 0x00050000 | 38  # SECCOMP_RET_ERRNO | ENOSYS
+_CLONE_NEWUSER = 0x10000000
+_NR_CLONE, _NR_UNSHARE, _NR_SETNS, _NR_CLONE3 = 56, 272, 308, 435
 _X32_BIT = 0x40000000
 _UID_CALLS = {105: 1, 113: 2, 117: 3, 122: 1}  # setuid, setreuid, setresuid, setfsuid: syscall number -> id arguments
 _GID_CALLS = {106: 1, 114: 2, 119: 3, 123: 1}  # setgid, setregid, setresgid, setfsgid
@@ -99,10 +102,21 @@ def build_seccomp_filter(uid: int | None, gid: int | None) -> list[tuple[int, in
     op(_BPF_LD_W_ABS, 0)  # seccomp_data.nr
     op(_BPF_JSET_K, _X32_BIT, "deny", None)  # x32 shares the arch value; refuse it
     op(_BPF_JEQ_K, _SETGROUPS, "setgroups", None)
+    # A user namespace would bypass the id checks below (the broker, holding CAP_SETUID/CAP_SETGID in the parent namespace,
+    # could write a uid_map/gid_map that turns an allowed inner id into any outer gid or non-root uid). The broker and its
+    # workers need no namespaces: refuse unshare and setns, clone with CLONE_NEWUSER, and make clone3 (whose flags live in
+    # user memory the filter cannot read) answer ENOSYS so glibc and CPython fall back to clone/fork.
+    op(_BPF_JEQ_K, _NR_UNSHARE, "deny", None)
+    op(_BPF_JEQ_K, _NR_SETNS, "deny", None)
+    op(_BPF_JEQ_K, _NR_CLONE3, "enosys", None)
+    op(_BPF_JEQ_K, _NR_CLONE, "clone", None)
     calls = [(nr, n, uid) for nr, n in _UID_CALLS.items()] + [(nr, n, gid) for nr, n in _GID_CALLS.items()]
     for nr, n, _ in calls:
         op(_BPF_JEQ_K, nr, f"call{nr}", None)
     op(_BPF_RET_K, SECCOMP_RET_ALLOW)
+    label("clone")
+    op(_BPF_LD_W_ABS, 16)  # args[0] low 32 bits = flags
+    op(_BPF_JSET_K, _CLONE_NEWUSER, "deny", "allow")
     label("setgroups")
     op(_BPF_LD_W_ABS, 16)  # args[0] low 32 bits = size
     op(_BPF_JEQ_K, 0, "allow", "deny")
@@ -121,6 +135,8 @@ def build_seccomp_filter(uid: int | None, gid: int | None) -> list[tuple[int, in
     op(_BPF_RET_K, SECCOMP_RET_ALLOW)
     label("deny")
     op(_BPF_RET_K, SECCOMP_RET_EPERM)
+    label("enosys")
+    op(_BPF_RET_K, SECCOMP_RET_ENOSYS)
     label("kill")
     op(_BPF_RET_K, SECCOMP_RET_KILL_PROCESS)
     out = []
@@ -355,12 +371,13 @@ def main(argv: list[str]) -> int:
         log(f"cannot harden the broker ({exc}); exiting")
         return 1
     wid = (int(argv[3]), int(argv[4])) if len(argv) > 4 else None
-    broker = Broker(argv[1], int(argv[2]), worker_ids=wid)
     try:
-        install_seccomp(*(wid if wid else (None, None)))  # fail closed on x86_64; after this the broker can only become the worker
+        # Before the socket exists: a failure leaves no socket, so launch.sh never sees one and the container does not start.
+        install_seccomp(*(wid if wid else (None, None)))
     except OSError as exc:
         log(f"cannot install the seccomp uid filter ({exc}); exiting")
         return 1
+    broker = Broker(argv[1], int(argv[2]), worker_ids=wid)
     print("parse broker listening", flush=True)
     broker.serve_forever()
     return 0

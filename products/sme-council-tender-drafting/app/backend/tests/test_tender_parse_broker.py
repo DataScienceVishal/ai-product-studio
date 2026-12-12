@@ -662,6 +662,7 @@ def test_broker_main_clears_the_ambient_set_after_make_undumpable(monkeypatch, t
     order = []
     monkeypatch.setattr(pb, "make_undumpable", lambda: order.append("undumpable"))
     monkeypatch.setattr(pb, "clear_ambient_capabilities", lambda: order.append("ambient"))
+    monkeypatch.setattr(pb, "install_seccomp", lambda u, g: order.append("seccomp"))  # never for real in the pytest process
 
     class Stop(Exception):
         pass
@@ -672,7 +673,7 @@ def test_broker_main_clears_the_ambient_set_after_make_undumpable(monkeypatch, t
     monkeypatch.setattr(pb, "Broker", fake_broker)
     with pytest.raises(Stop):
         pb.main(["parse_broker.py", str(tmp_path / "s.sock"), "10001"])
-    assert order == ["undumpable", "ambient", "broker"]
+    assert order == ["undumpable", "ambient", "seccomp", "broker"]  # the filter before the socket exists
 
 
 @ROOT
@@ -815,7 +816,7 @@ def test_main_fails_closed_when_the_filter_cannot_be_installed(monkeypatch, caps
     monkeypatch.setattr(pb, "make_undumpable", lambda: None)
     monkeypatch.setattr(pb, "clear_ambient_capabilities", lambda: None)
     served = []
-    monkeypatch.setattr(pb, "Broker", lambda *a, **k: type("B", (), {"serve_forever": lambda self: served.append(1)})())
+    monkeypatch.setattr(pb, "Broker", lambda *a, **k: served.append("socket bound"))  # must never be reached
 
     def refuse(uid, gid):
         raise OSError(errno.EPERM, "prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER) refused")
@@ -832,3 +833,93 @@ def test_main_installs_the_filter_with_the_worker_ids_before_serving(monkeypatch
     monkeypatch.setattr(pb, "Broker", lambda *a, **k: type("B", (), {"serve_forever": lambda self: order.append("serve")})())
     assert pb.main(["parse_broker.py", str(tmp_path / "s.sock"), "10001", "10002", "10002"]) == 0
     assert order == [("seccomp", 10002, 10002), "serve"]
+
+
+_NS_CHILD = r"""
+import ctypes, errno, json, os, sys
+sys.path.insert(0, %(backend)r)
+from app.tender import parse_broker as pb
+if %(install)s:
+    assert pb.install_seccomp(10002, 10002) is True
+libc = ctypes.CDLL(None, use_errno=True)
+def sysc(nr, *a):
+    ctypes.set_errno(0)
+    r = libc.syscall(nr, *[ctypes.c_long(x) for x in a])
+    e = ctypes.get_errno()
+    if r == 0 and nr == 56 and e == 0:
+        pass
+    return r, e
+res = {}
+# unshare(CLONE_NEWUSER) in a forked child, so a success cannot change this process
+pid = os.fork()
+if pid == 0:
+    r, e = sysc(272, 0x10000000)
+    os._exit(0 if r == 0 else e)
+res["unshare_newuser"] = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+pid = os.fork()
+if pid == 0:
+    r, e = sysc(308, -1, 0)  # setns(-1, 0): EBADF from the kernel, EPERM from the filter
+    os._exit(e)
+res["setns"] = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+r, e = sysc(56, 0x10000000 | 17, 0, 0, 0, 0)  # clone(CLONE_NEWUSER|SIGCHLD)
+if r == 0:
+    os._exit(0)  # the child of a clone that succeeded
+res["clone_newuser"] = (r, e)
+r, e = sysc(435, 0, 0)  # clone3(NULL, 0): EINVAL/EFAULT from the kernel, ENOSYS from the filter
+res["clone3_errno"] = e
+res["fork_ok"] = os.waitstatus_to_exitcode(os.waitpid(os.fork() or os._exit(7), 0)[1]) == 7
+import subprocess
+res["popen"] = subprocess.run(["id", "-u"], capture_output=True, text=True).stdout.strip()
+print(json.dumps(res))
+"""
+
+
+def _ns_run(install, *, as_broker):
+    code = _NS_CHILD % {"backend": str(BACKEND), "install": install}
+    if not as_broker:
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, cwd="/")
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    import tempfile
+    d = tempfile.mkdtemp(prefix="tender-launch-")
+    try:
+        os.chmod(d, 0o755)
+        shutil.copytree(BACKEND / "app", os.path.join(d, "backend", "app"), ignore=shutil.ignore_patterns("__pycache__"))
+        for p in [Path(d), *Path(d).rglob("*")]:
+            os.chmod(p, 0o755 if p.is_dir() else 0o644)
+        code = code.replace(repr(str(BACKEND)), repr(os.path.join(d, "backend")))
+        r = subprocess.run(["setpriv", "--reuid=10003", "--regid=10003", "--clear-groups", "--inh-caps=-all,+setuid,+setgid",
+                            "--ambient-caps=-all,+setuid,+setgid", "--bounding-set=-all,+setuid,+setgid", "--no-new-privs", "--",
+                            sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60, cwd="/",
+                           env={"PATH": os.environ["PATH"]})
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+@X86
+def test_the_filter_blocks_user_namespaces_and_clone3_but_not_fork():
+    # T-407 review H1 / security M1: a user namespace lets the broker (CAP_SETUID/SETGID in the parent namespace) write a
+    # uid_map/gid_map, so the inner-id allowlist would map to any outer gid or non-root uid.
+    out = _ns_run(True, as_broker=False)
+    assert out["unshare_newuser"] == errno.EPERM and out["setns"] == errno.EPERM, out
+    assert out["clone_newuser"][0] == -1 and out["clone_newuser"][1] == errno.EPERM, out
+    assert out["clone3_errno"] == errno.ENOSYS, out
+    assert out["fork_ok"] is True and out["popen"] != "", out  # plain fork and Popen (CPython falls back from clone3) still work
+
+
+@X86
+def test_without_the_filter_the_same_calls_are_not_refused():
+    out = _ns_run(False, as_broker=False)  # control: proves the test above sees the filter, not the kernel
+    assert out["unshare_newuser"] != errno.EPERM and out["setns"] != errno.EPERM and out["clone3_errno"] != errno.ENOSYS, out
+
+
+@X86
+@ROOT
+def test_under_the_brokers_capabilities_the_userns_bypass_is_refused_and_popen_as_10002_works():
+    out = _ns_run(True, as_broker=True)
+    assert out["unshare_newuser"] == errno.EPERM and out["clone_newuser"][1] == errno.EPERM and out["setns"] == errno.EPERM, out
+    assert out["clone3_errno"] == errno.ENOSYS and out["fork_ok"] is True, out
+    ctrl = _ns_run(False, as_broker=True)
+    assert ctrl["unshare_newuser"] == 0, ctrl  # without the filter the broker's uid can create the namespace: the bypass was real
