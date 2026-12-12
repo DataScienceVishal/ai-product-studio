@@ -208,6 +208,16 @@ describe("checklist", () => {
     expect(screen.queryByText(/The checklist is full/)).toBeNull();
   });
 
+  it("tells the user when an extraction finished after they confirmed the checklist (T-439 R1)", async () => {
+    at(`/checklist?id=${PID}`);
+    serve({ ...list([req()]),
+      [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "drafting" }),
+        tasks: [{ id: "t1", kind: "extract", status: "done", error_code: "pack_moved_on", attempts: 2 }] } });
+    render(<ChecklistPage />);
+    expect(await screen.findByText(/finished after you confirmed the checklist, so its suggestions were not added/)).toBeTruthy();
+    expect(screen.queryByText(/The checklist is full/)).toBeNull();
+  });
+
   it("shows plain text for the backstop_reached row flag, not the 'full' text (T-282)", async () => {
     at(`/checklist?id=${PID}`);
     serve(list([req({ flags: ["backstop_reached"] })]));
