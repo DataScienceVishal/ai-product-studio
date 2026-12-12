@@ -403,6 +403,9 @@ def _wait_without_reaping(proc: subprocess.Popen, deadline: float, gone: threadi
         except ChildProcessError:
             with reap:
                 gone.set()
+                # Mark it reaped so Popen.__del__ / subprocess._cleanup never waitpid() a pid that may now be a sibling
+                # worker's (that would reap the sibling's WNOWAIT zombie and free its pgid).
+                proc.returncode = -int(signal.SIGKILL)
             return True
         if time.monotonic() >= deadline:
             return False

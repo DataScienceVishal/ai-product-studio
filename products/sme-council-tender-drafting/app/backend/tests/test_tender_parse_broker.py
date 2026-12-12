@@ -1389,11 +1389,19 @@ def test_a_kill_request_that_timed_out_is_skipped_by_the_killer_thread(monkeypat
 
 def test_killer_thread_setup_failure_is_logged_once_and_kills_fail(monkeypatch, capsys, fresh_log_budget):
     monkeypatch.setattr(pb, "_SYS_SETRESUID", -1)  # an invalid syscall number: ENOSYS, and the thread's euid is unchanged
-    k = pb._Killer(os.getuid())
-    assert k.error is not None
-    assert k.kill(os.getpid()) is False and k.kill(os.getpid()) is False  # never signals (would hit this test process)
+    monkeypatch.setattr(pb, "_killers", {})
+    uid = os.getuid()
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+    try:
+        k = pb._killer_for(uid)
+        assert k.error is not None
+        assert k.kill(child.pid) is False and pb._killer_for(uid) is k and k.kill(child.pid) is False
+        assert child.poll() is None  # never signalled
+    finally:
+        child.kill()
+        child.wait()
     err = capsys.readouterr().err
-    assert err.count("killer thread setup failed") == 1, err
+    assert err.count("killer thread setup failed") == 1, err  # once per uid: the failed killer is cached
 
 
 def test_a_worker_reaped_elsewhere_is_not_signalled_and_its_output_is_discarded(tmp_path, monkeypatch, capsys,
@@ -1411,12 +1419,11 @@ def test_a_worker_reaped_elsewhere_is_not_signalled_and_its_output_is_discarded(
     monkeypatch.setattr(pb.subprocess, "Popen", popen)
     monkeypatch.setattr(pb.os, "waitid", waitid)
     monkeypatch.setattr(pb.os, "killpg", lambda pgid, sig: killed.append(pgid))
-    try:
-        out = _run_dying_worker(tmp_path, "print('{\"ok\": true}')\n", {})
-    finally:
-        monkeypatch.setattr(pb.os, "killpg", real_killpg)
-        for p in procs:
-            p.wait(10)
+    out = _run_dying_worker(tmp_path, "print('{\"ok\": true}')\n", {})
+    monkeypatch.setattr(pb.os, "killpg", real_killpg)
+    assert len(procs) == 1
+    assert procs[0].returncode is not None, "Popen must never waitpid() a pid that may since belong to another worker"
+    os.waitpid(procs[0].pid, 0)  # the test reaps it itself (it really was never reaped)
     assert out is None  # exit status unknown, so the output is never trusted
     assert killed == []
     assert "worker was reaped elsewhere" in capsys.readouterr().err
