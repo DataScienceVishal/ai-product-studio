@@ -146,3 +146,13 @@ def test_login_is_rate_limited(app, owner, new_client):
     assert codes == [401, 401, 401, 429]
     limited = client.post("/api/auth/login", json={"email": "owner@acme.test", "password": PASSWORD})
     assert limited.status_code == 429 and int(limited.headers["retry-after"]) >= 1
+
+
+def test_validator_messages_have_no_pydantic_prefix(new_client):
+    """T-414: our own ValueError text reaches the user as written, not as 'Value error, ...'."""
+    client = new_client()
+    response = client.post("/api/auth/signup", json={"company_name": "A", "email": "not-an-email", "password": PASSWORD})
+    assert response.status_code == 422
+    problems = [f["problem"] for f in response.json()["fields"]]
+    assert "Enter a valid email address." in problems
+    assert not any(p.startswith("Value error") for p in problems)
