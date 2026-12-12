@@ -63,3 +63,31 @@ All the edits above were reverted. `git status` is clean.
 - The block regex `\{(.*?)\};` ends at the first `};`. That is fine today. A value containing `};` would cut the block short, but the completeness check above would then fail loudly instead of passing.
 - `asObject(): any` could return `Record<string, any>` for a little more type safety. This is minor.
 - Builder notes: the full backend pytest summary line was not printed. The lead's full-suite run should confirm the count.
+
+## Re-check 1 (commit ab160589): PASS
+
+The critical issue is fixed. In `tests/test_field_labels_t417.py`, the parser now:
+- accepts bare, double-quoted and single-quoted keys (including dotted keys and keys starting with `$`), and labels in either quote style;
+- asserts that nothing but commas and whitespace is left after the parsed entries are removed;
+- refuses duplicate keys;
+- has parser self-tests: one that every entry form is read, and five that unparsed text (bare identifier, spread, comment, template literal, duplicate key) is refused.
+
+The rest of the branch is unchanged since 22a203ba, apart from this review file.
+
+**Evidence.** Each drift probe was applied to the working tree, the test was run with `pytest -q tests/test_field_labels_t417.py`, and the file was restored afterwards. `git status` is clean.
+
+| Probe | Exit |
+|---|---|
+| clean tree | 0 |
+| frontend gains `phone: 'Phone', "vat_number": "VAT number"` (my original probe) | 1 |
+| frontend gains `"items.0.text": "Item text"` | 1 |
+| frontend gains `phone: \`Phone\`` | 1 |
+| frontend label changed (`q: "Find"`) | 1 |
+| frontend key removed (`name`) | 1 |
+| backend gains `"phone": "Phone"` | 1 |
+
+Other checks:
+- `pytest -q -rA tests/test_field_labels_t417.py`: 7 PASSED. Adding `tests/test_tender_t397.py` gives 14 PASSED, 0 FAILED.
+- Frontend: `npx vitest run` gives 351 passed. `npx tsc --noEmit` exits 0.
+
+**Remaining note (non-blocking).** A label that contains an escaped quote makes the test fail rather than parse. That is the safe direction. The `api.ts:21` comment suggestion from the first review still stands.
