@@ -51,3 +51,17 @@ Branch `p/sme-council-tender-drafting/T-385`, head `60ae25fa`, against `origin/m
 ## Gate
 - PARTIAL stays correct for the DoD row, and nothing here claims a human PASS.
 - Merge after C-1 and C-2 are fixed. Both are text-only edits to `reviews/T-385-results.md`, plus an optional NQ parameter in the estimator.
+
+## Re-check 1 (head 018a1186)
+Scope: commit 018a1186 changes only `reviews/T-385-results.md` (5 lines changed). No code, kit or evidence files are touched.
+
+- **C-1 fixed.** The headline paragraph and the small-job paragraph now label 6.6 as the clean-fixture figure (one-sentence answers, nothing flagged). Both add the like-for-like figures 6.3 / 9.6 / 14.9, and 5.3 / 8.0 / 11.9 with no flagged sentences; these match my rerun. The proposed DoD wording now reads "small 2-question job about 8 to 10 min central with realistic answers (borderline)", which is accurate.
+- **C-2 fixed.** F-2 now states that the config allows 10 uploads, so the 11th is refused. It says the logged 9th-evidence refusal is unconfirmed because the log was not kept, and it adds the on-screen 429 text with a source reference (S-1 applied).
+- **S-5 applied.** The demo32 row now says FAIL.
+- Non-blocking leftovers, both in text that was already there:
+  - F-2 still has a sentence saying the 429 text "was not captured by my script". It now sits next to the text quoted from the code. Reword it to "not captured live" if you touch the file again.
+  - "8-file library (the most a default-limit firm can upload)" should be 9 by the config.
+  - "Recommended next: ... once with a 10-file library" would hit the limit on the 11th upload (the tender plus 10 files), unless the limit is raised first.
+- DoD row still PARTIAL; no human PASS claimed.
+
+**Re-check 1 verdict: PASS.** Mergeable once main's other gates are green.
