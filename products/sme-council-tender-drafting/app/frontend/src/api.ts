@@ -22,6 +22,12 @@ const FIELD_LABELS: Record<string, string> = {
   text: "Text", word_limit: "Word limit", name: "Name",
 };
 
+/** An error body must be an object: JSON `null` (or a bare number or string) is treated like an empty body, so the
+ * caller shows "Something went wrong." instead of a TypeError being reported as a network failure. */
+function asObject(value: unknown): any {
+  return value !== null && typeof value === "object" ? value : {};
+}
+
 /** A label for a field path: known names first, else humanized ("items.0.text" -> "Item text"). "" when there is no name. */
 export function fieldLabel(field: string): string {
   if (Object.hasOwn(FIELD_LABELS, field)) return FIELD_LABELS[field]; // own keys only: never "constructor" etc.
@@ -124,7 +130,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
     clearTimeout(timer);
   }
   if (response.status === 204) return undefined as T;
-  const data = await response.json().catch(() => ({}));
+  const data = asObject(await response.json().catch(() => ({})));
   // Only a real "not signed in" ends the session: a wrong password on a confirm form is also a 401.
   endSessionIfSignedOut(response.status, data.error, path);
   if (!response.ok) {
@@ -143,7 +149,7 @@ export async function apiJsonDownload<T = unknown>(path: string): Promise<T> {
     const text = await response.text();
     if (!response.ok) {
       let data: { error?: string; message?: string } = {};
-      try { data = JSON.parse(text); } catch { /* not JSON: keep the generic message */ }
+      try { data = asObject(JSON.parse(text)); } catch { /* not JSON: keep the generic message */ }
       endSessionIfSignedOut(response.status, data.error, path);
       throw new ApiError(response.status, data.error ?? "error", data.message ?? "Something went wrong.");
     }
@@ -168,7 +174,7 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; filename:
   try {
     const response = await fetch(path, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" }, signal: controller.signal });
     if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
+      const data = asObject(await response.json().catch(() => ({})));
       endSessionIfSignedOut(response.status, data.error, path);
       throw new ApiError(response.status, data.error ?? "error", data.message ?? "Something went wrong.");
     }

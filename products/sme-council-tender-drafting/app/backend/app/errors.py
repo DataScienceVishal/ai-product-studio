@@ -38,7 +38,10 @@ def body(code: str, message: str) -> dict:
 
 
 # Plain names for the fields users type, for "too long" messages (B-6, B-9).
-FIELD_LABELS = {"company_name": "Company name", "title": "Pack title", "buyer": "Buyer", "q": "Search"}
+FIELD_LABELS = {
+    "company_name": "Company name", "title": "Pack title", "buyer": "Buyer", "q": "Search", "email": "Email",
+    "password": "Password", "text": "Text", "word_limit": "Word limit", "name": "Name",
+}  # keep in step with FIELD_LABELS in frontend/src/api.ts (tests/test_field_labels_t417.py checks it)
 
 
 def field_label(name: str) -> str:
