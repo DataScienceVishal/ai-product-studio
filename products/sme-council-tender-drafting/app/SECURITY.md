@@ -1107,7 +1107,7 @@ Two slots with a 3 s wait bound memory to about 225 MiB, but a burst of about 20
 ### Starter changes still worth making
 - **R17**, before any Stripe test-mode demo goes online.
 - **R7, the `__Host-` cookie.** It is the last way to get an attacker's pre-registered account verified (T4c(d)), and every product on `*.vishalkhan.me` shares the risk.
-- **Everything else** can ride with the next starter change: R18, R19, A4 lockout, Permissions-Policy and COOP, and the T-7 items already under review there.
+- **Everything else** can ride with the next starter change: R18, A4 lockout (R19 fixed), Permissions-Policy and COOP, and the T-7 items already under review there.
 
 ### Method
 Same harness as before, with these changes:

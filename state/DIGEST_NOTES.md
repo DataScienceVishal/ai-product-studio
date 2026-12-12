@@ -7,3 +7,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 04bd (09:51Z): T-404 merged. AI redrafts now respect the 50-versions-per-question cap, and a redraft on a full question is refused straight away (no AI cost) with plain advice. Backend 13,697 tests, 0 failures; frontend 352 pass.
 - run 04bd (10:10Z): T-425 merged. Too-short input errors now read as plain English from the server (for example "Pack title can't be empty."). Backend 13,701 tests, 0 failures, on the merged tree.
 - run aad4 (2026-12-12T10:57Z): T-402 merged. A single actor can no longer lock real prospects out of sign-up for the day: the 200/day limit now only raises an alert in the logs, and a 2,000/day backstop still pauses sign-ups. Backend 13,704 tests, 0 failures.
+
+- Run 2f17 (2026-12-12T11:57Z): T-426 done. The sign-up cap follow-ups are fixed in the tender app, and the soft/hard daily sign-up cap is now in the starter template, so future products get it. Reviewer PASS. Full suites green: tender 13,610 passed, starter 894 passed.
