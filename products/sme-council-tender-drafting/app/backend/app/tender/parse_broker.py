@@ -68,6 +68,98 @@ def clear_ambient_capabilities() -> None:
         raise OSError(ctypes.get_errno(), "prctl(PR_CAP_AMBIENT_CLEAR_ALL) refused")
 
 
+# ---- seccomp: the broker may switch uid/gid only to the worker's ids (T-407, security gate T-403 L3) ----
+# CAP_SETUID does not limit WHICH uid a process may take, so code execution inside the broker could setresuid(0,0,0) and own
+# root's files in the container. This classic-BPF filter (no dependency) allows the uid/gid-changing syscalls only when every
+# id argument (low 32 bits) is the worker's id or -1 (unchanged), and setgroups only with size 0, which is exactly what
+# CPython's Popen(user=, group=, extra_groups=[]) does in the child (setgroups(0), setregid, setreuid). A violation returns EPERM.
+AUDIT_ARCH_X86_64 = 0xC000003E
+_BPF_LD_W_ABS, _BPF_JEQ_K, _BPF_JSET_K, _BPF_RET_K = 0x20, 0x15, 0x45, 0x06
+SECCOMP_RET_KILL_PROCESS, SECCOMP_RET_ALLOW = 0x80000000, 0x7FFF0000
+SECCOMP_RET_EPERM = 0x00050000 | 1  # SECCOMP_RET_ERRNO | EPERM
+_X32_BIT = 0x40000000
+_UID_CALLS = {105: 1, 113: 2, 117: 3, 122: 1}  # setuid, setreuid, setresuid, setfsuid: syscall number -> id arguments
+_GID_CALLS = {106: 1, 114: 2, 119: 3, 123: 1}  # setgid, setregid, setresgid, setfsgid
+_SETGROUPS = 116
+
+
+def build_seccomp_filter(uid: int | None, gid: int | None) -> list[tuple[int, int, int, int]]:
+    """The BPF program as (code, jt, jf, k) tuples. uid/gid None means the broker never switches: only -1 is allowed."""
+    prog: list[list] = []  # [code, jt_label, jf_label, k]; labels resolved below
+    labels: dict[str, int] = {}
+
+    def op(code, k, jt=None, jf=None):
+        prog.append([code, jt, jf, k])
+
+    def label(name):
+        labels[name] = len(prog)
+
+    op(_BPF_LD_W_ABS, 4)  # seccomp_data.arch
+    op(_BPF_JEQ_K, AUDIT_ARCH_X86_64, None, "kill")
+    op(_BPF_LD_W_ABS, 0)  # seccomp_data.nr
+    op(_BPF_JSET_K, _X32_BIT, "deny", None)  # x32 shares the arch value; refuse it
+    op(_BPF_JEQ_K, _SETGROUPS, "setgroups", None)
+    calls = [(nr, n, uid) for nr, n in _UID_CALLS.items()] + [(nr, n, gid) for nr, n in _GID_CALLS.items()]
+    for nr, n, _ in calls:
+        op(_BPF_JEQ_K, nr, f"call{nr}", None)
+    op(_BPF_RET_K, SECCOMP_RET_ALLOW)
+    label("setgroups")
+    op(_BPF_LD_W_ABS, 16)  # args[0] low 32 bits = size
+    op(_BPF_JEQ_K, 0, "allow", "deny")
+    for nr, n, ident in calls:
+        label(f"call{nr}")
+        for i in range(n):
+            op(_BPF_LD_W_ABS, 16 + 8 * i)
+            if ident is None:
+                op(_BPF_JEQ_K, 0xFFFFFFFF, f"c{nr}_{i}", "deny")
+            else:
+                op(_BPF_JEQ_K, ident, f"c{nr}_{i}", None)
+                op(_BPF_JEQ_K, 0xFFFFFFFF, f"c{nr}_{i}", "deny")
+            label(f"c{nr}_{i}")
+        op(_BPF_RET_K, SECCOMP_RET_ALLOW)
+    label("allow")
+    op(_BPF_RET_K, SECCOMP_RET_ALLOW)
+    label("deny")
+    op(_BPF_RET_K, SECCOMP_RET_EPERM)
+    label("kill")
+    op(_BPF_RET_K, SECCOMP_RET_KILL_PROCESS)
+    out = []
+    for idx, (code, jt, jf, k) in enumerate(prog):
+        def off(name):
+            if name is None:
+                return 0
+            d = labels[name] - idx - 1
+            if not 0 <= d <= 255:
+                raise ValueError("seccomp jump out of range")
+            return d
+        out.append((code, off(jt), off(jf), k))
+    return out
+
+
+def install_seccomp(uid: int | None, gid: int | None) -> bool:
+    """Install the filter on the calling thread (inherited by threads and children started afterwards). Returns False
+    without installing on a machine that is not x86_64 (defence in depth only there); raises OSError on x86_64 if it cannot."""
+    import platform
+    if not sys.platform.startswith("linux") or platform.machine() not in ("x86_64", "AMD64"):
+        log(f"seccomp uid filter skipped (not Linux x86_64: {platform.machine()})")
+        return False
+    import ctypes
+    insns = build_seccomp_filter(uid, gid)
+    arr = (ctypes.c_ubyte * (8 * len(insns)))()
+    for i, (code, jt, jf, k) in enumerate(insns):
+        struct.pack_into("=HBBI", arr, 8 * i, code, jt, jf, k)
+
+    class SockFprog(ctypes.Structure):
+        _fields_ = [("len", ctypes.c_ushort), ("filter", ctypes.c_void_p)]
+    prog = SockFprog(len(insns), ctypes.addressof(arr))
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(38, 1, 0, 0, 0) != 0:  # PR_SET_NO_NEW_PRIVS (already set by launch.sh; a filter needs it)
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_NO_NEW_PRIVS) refused")
+    if libc.prctl(22, 2, ctypes.byref(prog), 0, 0) != 0:  # PR_SET_SECCOMP, SECCOMP_MODE_FILTER
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER) refused")
+    return True
+
+
 def _frame(payload: bytes) -> bytes:
     return struct.pack(">I", len(payload)) + payload
 
@@ -217,6 +309,11 @@ class Broker:
         if uid != self.allowed_uid:
             log(f"refused a peer with uid {uid}")
             return  # not the app: no reply, no work
+        try:
+            if conn.recv(1, socket.MSG_PEEK) == b"":  # connect-then-close (a health probe): nothing to do, nothing to log
+                return
+        except OSError:
+            return
         req = read_request(conn)
         if req is None:
             log("refused a bad request")
@@ -259,6 +356,11 @@ def main(argv: list[str]) -> int:
         return 1
     wid = (int(argv[3]), int(argv[4])) if len(argv) > 4 else None
     broker = Broker(argv[1], int(argv[2]), worker_ids=wid)
+    try:
+        install_seccomp(*(wid if wid else (None, None)))  # fail closed on x86_64; after this the broker can only become the worker
+    except OSError as exc:
+        log(f"cannot install the seccomp uid filter ({exc}); exiting")
+        return 1
     print("parse broker listening", flush=True)
     broker.serve_forever()
     return 0

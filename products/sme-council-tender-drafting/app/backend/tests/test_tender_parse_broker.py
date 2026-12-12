@@ -552,6 +552,8 @@ def test_the_broker_is_its_own_uid_with_two_capabilities_undumpable_and_unreacha
         assert st["Uid"].split()[0] == "10003" and st["Gid"].split()[0] == "10003" and st["Groups"].strip() == ""
         setuid_setgid = format((1 << 6) | (1 << 7), "016x")  # CAP_SETGID = 6, CAP_SETUID = 7
         assert st["CapEff"].strip() == st["CapBnd"].strip() == setuid_setgid and st["NoNewPrivs"].strip() == "1"
+        if __import__("platform").machine() == "x86_64":
+            assert st["Seccomp"].strip() == "2"  # T-407: the uid/gid allowlist filter is installed (filter mode)
         names = {e.split(b"=", 1)[0] for e in open(f"/proc/{pid}/environ", "rb").read().split(b"\0") if e}
         assert names <= {b"PATH", b"PWD", b"OLDPWD", b"_"}, names
         ls = subprocess.run(["ls", f"/proc/{pid}/fd"], capture_output=True, text=True)
@@ -700,3 +702,133 @@ def test_a_worker_spawned_by_a_broker_that_keeps_setuid_has_no_capabilities_befo
     # CapInh: the worker still inherits the broker's inheritable set (c0). Known and harmless: its permitted set is 0,
     # no_new_privs is set, an ambient raise needs a permitted capability, and drop_privileges zeroes it anyway.
     assert out["child"] == ["10002", zero, zero, zero, "00000000000000c0"], out
+
+
+# ---------- T-407: the seccomp uid/gid allowlist (security gate T-403 L3) ----------
+
+X86 = pytest.mark.skipif(not sys.platform.startswith("linux") or __import__("platform").machine() != "x86_64", reason="x86_64 Linux only")
+
+_SECCOMP_CHILD = r"""
+import errno, json, os, sys
+sys.path.insert(0, %(backend)r)
+from app.tender import parse_broker as pb
+uid, gid = %(uid)s, %(gid)s
+if %(install)s:
+    assert pb.install_seccomp(uid, gid) is True
+def t(f, *a):
+    try:
+        f(*a); return "ok"
+    except OSError as e:
+        return errno.errorcode[e.errno]
+me = os.getuid()
+res = {
+  "setresuid_keep": t(os.setresuid, -1, -1, -1),
+  "setuid_self": t(os.setuid, me),
+  "setuid_0": t(os.setuid, 0),
+  "setresuid_0": t(os.setresuid, 0, 0, 0),
+  "setreuid_0": t(os.setreuid, 0, 0),
+  "setresuid_worker": t(os.setresuid, uid, uid, uid) if uid is not None else None,
+  "setresgid_0": t(os.setresgid, 0, 0, 0),
+  "setgid_0": t(os.setgid, 0),
+  "setgroups_0": t(os.setgroups, [0]),
+  "setgroups_empty": t(os.setgroups, []),
+  "setregid_worker": t(os.setregid, gid, gid) if gid is not None else None,
+}
+print(json.dumps(res))
+"""
+
+
+def _run_child(*, uid, gid, install=True, as_user=None):
+    code = _SECCOMP_CHILD % {"backend": str(BACKEND), "uid": uid, "gid": gid, "install": install}
+    cmd = [sys.executable, "-c", code]
+    if as_user is not None:
+        cmd = ["setpriv", f"--reuid={as_user}", f"--regid={as_user}", "--clear-groups", "--"] + cmd
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, cwd="/")
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+@X86
+def test_the_filter_refuses_ids_other_than_the_workers_even_where_the_kernel_would_allow_them():
+    # Unprivileged: the kernel itself allows setuid(own uid) and setresuid(-1,-1,-1). With the filter's worker id set to
+    # something else, only the -1 form is still allowed, so the difference is the filter, not the kernel.
+    me = os.getuid()
+    base = _run_child(uid=12345, gid=12345, install=False)
+    assert base["setuid_self"] == "ok" and base["setresuid_keep"] == "ok"
+    out = _run_child(uid=12345, gid=12345)
+    assert out["setresuid_keep"] == "ok"  # -1 means "unchanged": allowed
+    assert out["setuid_self"] == "EPERM" and out["setresuid_0"] == "EPERM" and out["setuid_0"] == "EPERM"
+    assert out["setgroups_0"] == "EPERM" and out["setgid_0"] == "EPERM"
+    assert me != 12345
+
+
+@X86
+def test_the_filter_allows_the_workers_own_ids_and_empty_setgroups():
+    me = os.getuid()
+    out = _run_child(uid=me, gid=os.getgid())
+    assert out["setuid_self"] == "ok" and out["setresuid_worker"] == "ok" and out["setregid_worker"] == "ok"
+    assert out["setresuid_0"] == "EPERM" or me == 0
+
+
+@X86
+def test_no_worker_ids_means_only_unchanged_is_allowed():
+    out = _run_child(uid=None, gid=None)
+    assert out["setresuid_keep"] == "ok" and out["setuid_self"] == "EPERM"
+
+
+@X86
+@ROOT
+def test_as_root_with_the_setuid_capability_the_filter_blocks_setresuid_0_but_not_the_worker_switch():
+    # Same capability set as the broker (CAP_SETUID, CAP_SETGID) and a filter for 10002: the escape L3 proved is refused.
+    code = _SECCOMP_CHILD % {"backend": str(BACKEND), "uid": 10002, "gid": 10002, "install": True}
+    code += "\nimport subprocess\nr = subprocess.run(['id', '-u'], user=10002, group=10002, extra_groups=[], capture_output=True, text=True)\nprint(json.dumps({'popen': r.stdout.strip(), 'err': r.stderr[-200:]}))\n"
+    d = __import__("tempfile").mkdtemp(prefix="tender-launch-")
+    try:
+        os.chmod(d, 0o755)
+        # the checkout may sit under a 0700 directory: copy the code to a world-readable place
+        shutil.copytree(BACKEND / "app", os.path.join(d, "backend", "app"), ignore=shutil.ignore_patterns("__pycache__"))
+        for p in [Path(d), *Path(d).rglob("*")]:
+            os.chmod(p, 0o755 if p.is_dir() else 0o644)
+        code2 = code.replace(repr(str(BACKEND)), repr(os.path.join(d, "backend")))
+        r = subprocess.run(["setpriv", "--reuid=10003", "--regid=10003", "--clear-groups", "--inh-caps=-all,+setuid,+setgid",
+                            "--ambient-caps=-all,+setuid,+setgid", "--bounding-set=-all,+setuid,+setgid", "--no-new-privs", "--",
+                            sys.executable, "-I", "-c", code2], capture_output=True, text=True, timeout=60, cwd="/", env={"PATH": os.environ["PATH"]})
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    assert r.returncode == 0, r.stderr
+    lines = [json.loads(l) for l in r.stdout.strip().splitlines()]
+    res, popen = lines[-2], lines[-1]
+    assert res["setresuid_0"] == res["setuid_0"] == res["setreuid_0"] == "EPERM", res
+    assert res["setresgid_0"] == res["setgid_0"] == res["setgroups_0"] == "EPERM", res
+    assert res["setgroups_empty"] == "ok" and res["setresuid_worker"] == "ok" and res["setregid_worker"] == "ok", res
+    assert popen["popen"] == "10002", popen  # Popen(user=, group=, extra_groups=[]) still works under the filter
+
+
+def test_the_filter_is_skipped_with_one_log_line_off_x86_64(monkeypatch, capsys):
+    import platform
+    monkeypatch.setattr(platform, "machine", lambda: "aarch64")
+    assert pb.install_seccomp(10002, 10002) is False
+    assert capsys.readouterr().err.count("parse_broker:") == 1
+
+
+def test_main_fails_closed_when_the_filter_cannot_be_installed(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(pb, "make_undumpable", lambda: None)
+    monkeypatch.setattr(pb, "clear_ambient_capabilities", lambda: None)
+    served = []
+    monkeypatch.setattr(pb, "Broker", lambda *a, **k: type("B", (), {"serve_forever": lambda self: served.append(1)})())
+
+    def refuse(uid, gid):
+        raise OSError(errno.EPERM, "prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER) refused")
+    monkeypatch.setattr(pb, "install_seccomp", refuse)
+    assert pb.main(["parse_broker.py", str(tmp_path / "s.sock"), "10001", "10002", "10002"]) == 1
+    assert not served and "seccomp" in capsys.readouterr().err
+
+
+def test_main_installs_the_filter_with_the_worker_ids_before_serving(monkeypatch, tmp_path):
+    order = []
+    monkeypatch.setattr(pb, "make_undumpable", lambda: None)
+    monkeypatch.setattr(pb, "clear_ambient_capabilities", lambda: None)
+    monkeypatch.setattr(pb, "install_seccomp", lambda u, g: order.append(("seccomp", u, g)))
+    monkeypatch.setattr(pb, "Broker", lambda *a, **k: type("B", (), {"serve_forever": lambda self: order.append("serve")})())
+    assert pb.main(["parse_broker.py", str(tmp_path / "s.sock"), "10001", "10002", "10002"]) == 0
+    assert order == [("seccomp", 10002, 10002), "serve"]
