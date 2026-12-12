@@ -828,3 +828,62 @@ def test_t434_requeue_that_landed_is_logged_as_requeued_not_lease_lost(database,
         assert not runner_mod._finish(database.sessions, task, "failed", "internal", 0, 0)
     text = " ".join(r.getMessage() for r in caplog.records)
     assert "already requeued" in text and "lease lost" not in text
+
+
+# ---- T-435: loop-error back-off and log rate limit ----
+@pytest.fixture
+def fresh_loop_log():
+    runner_mod._loop_log.update(last=float("-inf"), suppressed=0)
+    yield
+    runner_mod._loop_log.update(last=float("-inf"), suppressed=0)
+
+
+def test_loop_error_backoff_doubles_and_is_capped(fresh_loop_log):
+    r = runner_mod.Runner(None, 0, 120, poll_seconds=1.0)
+    try:
+        raise RuntimeError("db down")
+    except RuntimeError:
+        waits = [r._loop_error(n) for n in range(1, 9)]
+    assert waits == [1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0, 30.0]
+    assert r._loop_error(10_000) == 30.0
+
+
+def test_loop_error_log_is_one_line_per_window_with_suppressed_count(monkeypatch, caplog, fresh_loop_log):
+    r = runner_mod.Runner(None, 0, 120, poll_seconds=1.0)
+    clock = [500.0]
+    monkeypatch.setattr(runner_mod.time, "monotonic", lambda: clock[0])
+    caplog.set_level("ERROR", logger="app.tender.runner")
+    for _ in range(5):
+        try:
+            raise RuntimeError("db down")
+        except RuntimeError:
+            r._loop_error(1)
+    assert len(caplog.records) == 1 and caplog.records[0].exc_info
+    clock[0] += runner_mod.LOOP_LOG_WINDOW + 1
+    try:
+        raise RuntimeError("db down")
+    except RuntimeError:
+        r._loop_error(1)
+    assert len(caplog.records) == 2 and "4 similar errors suppressed" in caplog.records[1].getMessage()
+
+
+def test_loop_backs_off_resets_on_success_and_stop_stays_responsive(monkeypatch, fresh_loop_log):
+    calls, waits = [], []
+    results = iter([RuntimeError("x"), RuntimeError("x"), RuntimeError("x"), False, RuntimeError("x")])
+
+    def fake_run_one(*a, **k):
+        calls.append(1)
+        try:
+            item = next(results)
+        except StopIteration:
+            r.stop_event.set()
+            return False
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    monkeypatch.setattr(runner_mod, "run_one", fake_run_one)
+    r = runner_mod.Runner(None, 0, 120, poll_seconds=1.0)
+    monkeypatch.setattr(r.stop_event, "wait", lambda t=None: waits.append(t) or r.stop_event.is_set())
+    r._loop()
+    assert waits == [1.0, 2.0, 4.0, 1.0, 1.0, 1.0]  # errors double; the success resets, then poll wait, then a fresh first error

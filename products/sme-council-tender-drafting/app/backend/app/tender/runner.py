@@ -23,6 +23,11 @@ from ..errors import AppError
 from ..tender_models import AITask
 
 log = logging.getLogger("app.tender.runner")
+
+LOOP_BACKOFF_CAP = 30.0  # T-435: seconds, ceiling of the back-off after consecutive loop errors (a DB outage)
+LOOP_LOG_WINDOW = 60.0  # at most one "ai worker loop error" line per window per process
+_loop_log = {"last": float("-inf"), "suppressed": 0}
+_loop_log_lock = threading.Lock()
 MAX_ATTEMPTS = 2
 # T-434: a requeued task may not be claimed again for this long, so the last allowed attempt is not spent while the database
 # is still unstable. Stored in `lease_until` of the `queued` row (a queued row has no lease, so the column is free).
@@ -240,12 +245,31 @@ class Runner:
         for thread in self.threads:
             thread.join(timeout=5)
 
+    def _loop_error(self, failures: int) -> float:
+        """T-435: log a loop error at most once per LOOP_LOG_WINDOW per process (traceback only on the first line of a window,
+        the next emitted line carries the suppressed count); return the back-off wait in seconds (poll, doubling, capped)."""
+        now = time.monotonic()
+        with _loop_log_lock:
+            if now - _loop_log["last"] >= LOOP_LOG_WINDOW or _loop_log["last"] == float("-inf"):
+                suppressed, _loop_log["suppressed"], _loop_log["last"] = _loop_log["suppressed"], 0, now
+                emit = True
+            else:
+                _loop_log["suppressed"] += 1
+                emit = False
+        if emit:
+            note = f" ({suppressed} similar errors suppressed)" if suppressed else ""
+            log.error("ai worker loop error%s", note, exc_info=True)  # inside the except block: traceback of this error
+        return min(self.poll * (2 ** min(failures - 1, 10)), max(LOOP_BACKOFF_CAP, self.poll))
+
     def _loop(self) -> None:
+        failures = 0
         while not self.stop_event.is_set():
             try:
                 busy = run_one(self.sessions, self.lease, self.handlers, provider=self.provider)
+                failures = 0
             except Exception:
-                log.error("ai worker loop error", exc_info=True)
-                busy = False
+                failures += 1
+                self.stop_event.wait(self._loop_error(failures))
+                continue
             if not busy:
                 self.stop_event.wait(self.poll)

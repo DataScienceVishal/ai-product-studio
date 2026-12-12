@@ -68,6 +68,33 @@ def log_limited(message: str) -> None:
     log(message)
 
 
+_SIGSYS_WINDOW = 60.0  # T-435/T-432: SIGSYS (seccomp kill) has its own limiter, outside the shared quiet budget
+_sigsys_state = {"start": float("-inf"), "suppressed": 0}
+_sigsys_lock = threading.Lock()
+
+
+def signal_name(returncode: int) -> str | None:
+    """Name of the signal that killed a worker (negative returncode), else None. Unknown numbers get 'signal N'."""
+    if returncode is None or returncode >= 0:
+        return None
+    try:
+        return signal.Signals(-returncode).name
+    except ValueError:
+        return f"signal {-returncode}"
+
+
+def log_sigsys(message: str) -> None:
+    """One line per _SIGSYS_WINDOW with the count of lines suppressed since the last one. A SIGSYS death means the seccomp filter
+    killed the worker, i.e. a document got code execution: it must never be hidden by the shared 5/min budget."""
+    now = time.monotonic()
+    with _sigsys_lock:
+        if now - _sigsys_state["start"] < _SIGSYS_WINDOW:
+            _sigsys_state["suppressed"] += 1
+            return
+        suppressed, _sigsys_state["suppressed"], _sigsys_state["start"] = _sigsys_state["suppressed"], 0, now
+    log(message + (f" ({suppressed} similar suppressed)" if suppressed else ""))
+
+
 def make_undumpable() -> None:
     """prctl(PR_SET_DUMPABLE, 0): /proc/<pid>/mem and /proc/<pid>/fd of the broker are closed to everyone but root."""
     if not sys.platform.startswith("linux"):
@@ -398,6 +425,12 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
             except subprocess.TimeoutExpired:
                 log_limited("worker could not be reaped; giving up on it")
         proc.stdout.close()
+    if proc.returncode is not None and proc.returncode < 0:
+        name = signal_name(proc.returncode)
+        if proc.returncode == -int(signal.SIGSYS):
+            log_sigsys(f"worker killed by {name}: seccomp filter hit, treat as code execution in the worker")
+        else:
+            log_limited(f"worker killed by {name}")
     if proc.returncode != 0:  # (also None if the worker could not be reaped) includes the kill at the wall clock
         return None
     return b"".join(chunks)

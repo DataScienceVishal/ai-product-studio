@@ -1276,3 +1276,64 @@ def test_a_killed_broker_is_restarted_by_launch_sh_and_the_kill_is_logged(launch
         finally:
             launcher.kill()
             launcher.wait()
+
+
+# ---- T-432: signal names and the separate SIGSYS limiter ----
+@pytest.fixture
+def fresh_sigsys():
+    pb._sigsys_state.update(start=float("-inf"), suppressed=0)
+    yield
+    pb._sigsys_state.update(start=float("-inf"), suppressed=0)
+
+
+def _run_dying_worker(tmp_path, code: str):
+    script = tmp_path / "w.py"
+    script.write_text(code)
+    hdr = {"kind": "pdf", "max_pages": 1, "max_page_chars": 1, "max_file_chars": 1}
+    fd = os.open(os.devnull, os.O_RDONLY)
+    try:
+        return pb.run_worker(hdr, fd, worker=str(script), wall_timeout=10, max_output=1000)
+    finally:
+        os.close(fd)
+
+
+def test_signal_name_known_unknown_and_nonnegative():
+    assert pb.signal_name(-31) == "SIGSYS" and pb.signal_name(-9) == "SIGKILL"
+    assert pb.signal_name(-250) == "signal 250"
+    assert pb.signal_name(1) is None and pb.signal_name(0) is None and pb.signal_name(None) is None
+
+
+def test_worker_killed_by_signal_logs_its_name_on_the_shared_budget(tmp_path, capsys, fresh_log_budget, fresh_sigsys):
+    assert _run_dying_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n") is None
+    err = capsys.readouterr().err
+    assert "worker killed by SIGTERM" in err and str(tmp_path) not in err
+
+
+def test_normal_nonzero_exit_logs_no_signal_line(tmp_path, capsys, fresh_log_budget, fresh_sigsys):
+    assert _run_dying_worker(tmp_path, "raise SystemExit(3)\n") is None
+    assert "killed by" not in capsys.readouterr().err
+
+
+def test_sigsys_is_logged_outside_the_quiet_budget_once_per_window(monkeypatch, capsys, fresh_log_budget, fresh_sigsys):
+    for _ in range(pb._QUIET_LOG_MAX + 3):  # exhaust the shared budget first
+        pb.log_limited("flood")
+    capsys.readouterr()
+    clock = [1000.0]
+    monkeypatch.setattr(pb.time, "monotonic", lambda: clock[0])
+    pb.log_sigsys("worker killed by SIGSYS")
+    pb.log_sigsys("worker killed by SIGSYS")
+    pb.log_sigsys("worker killed by SIGSYS")
+    out = capsys.readouterr().err
+    assert out.count("worker killed by SIGSYS") == 1 and "suppressed" not in out  # shared budget did not hide the first
+    clock[0] += pb._SIGSYS_WINDOW + 1
+    pb.log_sigsys("worker killed by SIGSYS")
+    assert "(2 similar suppressed)" in capsys.readouterr().err
+
+
+def test_a_real_sigsys_death_reaches_the_sigsys_limiter(tmp_path, capsys, fresh_log_budget, fresh_sigsys):
+    for _ in range(pb._QUIET_LOG_MAX + 1):
+        pb.log_limited("flood")
+    capsys.readouterr()
+    assert _run_dying_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGSYS)\n") is None
+    err = capsys.readouterr().err
+    assert "worker killed by SIGSYS" in err and "seccomp" in err
