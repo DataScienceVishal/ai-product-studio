@@ -66,3 +66,16 @@ def test_each_script_ranks_its_own_document_first_in_one_tenant(client):
         assert sentence in res[0]["text"]
         own = [i for i, r in enumerate(res) if r["document"] == f"{lang}.txt"]
         assert own == [0], f"{lang}: own document appears at {own} in {[r['document'] for r in res]}"
+
+
+def test_within_one_script_the_better_match_ranks_first(client):
+    """S3 (T-425): two Hindi documents, uploaded weaker first. The query has two words; one document has both, the other
+    only the first. The document with both must be ahead of the other."""
+    weak = "हमारी सुरक्षा जाँच हर महीने होती है और रिपोर्ट प्रबंधक को भेजी जाती है"
+    strong, query = SAMPLES["hindi"]
+    for name, text in (("hindi_weak.txt", weak), ("hindi_strong.txt", strong)):
+        assert _upload(client, name, text.encode("utf-8"), "text/plain").status_code == 201
+    res = client.get("/api/evidence/search", params={"q": query}).json()["results"]
+    names = [r["document"] for r in res]
+    assert names and names[0] == "hindi_strong.txt", names
+    assert names.count("hindi_strong.txt") == 1

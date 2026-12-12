@@ -242,7 +242,9 @@ describe("T-405 S-3/S-4: field names on validation errors", () => {
   it("T-424: a min-length validator error reads as plain English", () => {
     expect(apiErrorMessage(err([{ field: "title", problem: "String should have at least 1 character" }]))).toBe("Pack title can't be empty.");
     expect(apiErrorMessage(err([{ field: "buyer", problem: "String should have at least 1 character" }]))).toBe("Buyer can't be empty.");
-    expect(apiErrorMessage(err([{ field: "items", problem: "List should have at least 1 item" }]))).toBe("Items can't be empty.");
+    // The server's own sentences (errors.py maps string_too_short and too_short) pass through unchanged.
+    expect(apiErrorMessage(err([{ field: "items", problem: "Items can't be empty." }]))).toBe("Items can't be empty.");
+    expect(apiErrorMessage(err([{ field: "items", problem: "Items is too short (at least 2 items)." }]))).toBe("Items is too short (at least 2 items).");
     expect(apiErrorMessage(err([{ field: "password", problem: "String should have at least 12 characters" }]))).toBe("Password is too short (at least 12 characters).");
     expect(apiErrorMessage(err([{ field: "", problem: "String should have at least 1 character" }]))).toBe("This field can't be empty.");
     expect(apiErrorMessage(err([{ field: "title", problem: "String should have at least 1 character" }]))).not.toMatch(/String should/);

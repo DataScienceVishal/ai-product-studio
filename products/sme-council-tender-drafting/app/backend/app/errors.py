@@ -61,6 +61,13 @@ def field_label(name: str) -> str:
     return text[:1].upper() + text[1:] if text else "This field"
 
 
+def _too_short(label: str, least: int, collection: bool) -> str:
+    """Plain sentence for a min-length error: "<Label> can't be empty." for 1, else "<Label> is too short (at least N ...)."."""
+    if least <= 1:
+        return f"{label} can't be empty."
+    return f"{label} is too short (at least {least} {'items' if collection else 'characters'})."
+
+
 def install(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError):
@@ -92,6 +99,8 @@ def install(app: FastAPI) -> None:
                 problem = problem[len("Value error, "):]  # our own validator text, without pydantic's prefix
             if e.get("type") == "string_too_long" and (limit := (e.get("ctx") or {}).get("max_length")):
                 problem = f"{field_label(name)} is too long (at most {limit} characters)."
+            if e.get("type") in ("string_too_short", "too_short") and (least := (e.get("ctx") or {}).get("min_length")) is not None:
+                problem = _too_short(field_label(name), int(least), collection=e.get("type") == "too_short")
             if not any(f["field"] == name and f["problem"] == problem for f in fields):  # B-9: say each problem once
                 fields.append({"field": name, "problem": problem})
         payload = body("invalid_input", "Some fields need fixing.") | {"fields": fields}

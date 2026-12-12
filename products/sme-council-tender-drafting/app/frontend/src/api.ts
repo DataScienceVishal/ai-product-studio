@@ -48,12 +48,12 @@ export function fieldLabel(field: string): string {
 function problemText(field: string, problem: string): string {
   if (/[.!?]$/.test(problem)) return problem; // already a finished sentence from the server
   const label = fieldLabel(field);
-  // A min-length error from the validator ("String should have at least 1 character"): one at-least-1 means "empty".
-  const tooShort = /^(?:String|List|Value|Set|Tuple) should have at least (\d+) (?:character|item|element)s?$/i.exec(problem);
+  // Fallback only: the server turns min-length errors into finished sentences (app/errors.py), so this sees raw text
+  // only from a path that bypasses its handler. The text is pydantic's real string message.
+  const tooShort = /^String should have at least (\d+) characters?$/.exec(problem);
   if (tooShort) {
     const subject = label || "This field";
-    if (tooShort[1] === "1") return `${subject} can't be empty.`;
-    return `${subject} is too short (at least ${tooShort[1]} ${/^String/i.test(problem) ? "characters" : "items"}).`;
+    return tooShort[1] === "1" ? `${subject} can't be empty.` : `${subject} is too short (at least ${tooShort[1]} characters).`;
   }
   if (label && problem.toLowerCase().includes(label.toLowerCase())) return problem;
   return label ? `${label}: ${problem}` : "Some fields need fixing.";
