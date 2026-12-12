@@ -1,0 +1,438 @@
+{
+  "inputs": {
+    "demo": "../../../reviews/T-385-evidence/demo8.json",
+    "clean": "../../../reviews/T-385-evidence/clean2.json"
+  },
+  "NQ": 9,
+  "ANSWER_WORDS": 170,
+  "CLAIMS_WORDS": 90,
+  "FLAGGED_PER_ANSWER": 1,
+  "LIVE": {
+    "extract": 30.79,
+    "perQ": 31.201999999999998
+  },
+  "assumptions": {
+    "wpm": [
+      240,
+      220,
+      200
+    ],
+    "readUi": [
+      0.3,
+      0.5,
+      1
+    ],
+    "readContent": [
+      0.5,
+      0.8,
+      1
+    ],
+    "clickS": [
+      2,
+      2.5,
+      3
+    ],
+    "pickS": [
+      4,
+      6,
+      10
+    ],
+    "typeWpm": [
+      50,
+      40,
+      30
+    ],
+    "pollS": [
+      1.5,
+      1.5,
+      3
+    ],
+    "liveFactor": [
+      0.8,
+      1,
+      1.5
+    ],
+    "judgeS": [
+      10,
+      25,
+      60
+    ]
+  },
+  "estimate": {
+    "low": {
+      "rows": [
+        {
+          "step": "1 Sign up",
+          "clicks": 2,
+          "picks": 0,
+          "chars": 80,
+          "read_words_ui": 85,
+          "read_words_content": 0,
+          "read_s": 6.4,
+          "act_s": 23.2,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 29.6
+        },
+        {
+          "step": "2 Create pack, upload tender",
+          "clicks": 2,
+          "picks": 1,
+          "chars": 49,
+          "read_words_ui": 124,
+          "read_words_content": 0,
+          "read_s": 9.3,
+          "act_s": 19.8,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 29.1
+        },
+        {
+          "step": "3 Find requirements, confirm checklist",
+          "clicks": 3,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 454,
+          "read_s": 56.8,
+          "act_s": 6,
+          "model_wait_s": 26.1,
+          "judge_s": 0,
+          "total_s": 88.9
+        },
+        {
+          "step": "4 Upload evidence (8 files)",
+          "clicks": 9,
+          "picks": 8,
+          "chars": 0,
+          "read_words_ui": 147,
+          "read_words_content": 0,
+          "read_s": 11,
+          "act_s": 50,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 61
+        },
+        {
+          "step": "5 Draft the answers",
+          "clicks": 3,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 69,
+          "read_words_content": 69,
+          "read_s": 13.8,
+          "act_s": 6,
+          "model_wait_s": 113.8,
+          "judge_s": 0,
+          "total_s": 133.6
+        },
+        {
+          "step": "6 Check the claims",
+          "clicks": 1,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 22,
+          "read_s": 2.8,
+          "act_s": 2,
+          "model_wait_s": 113.8,
+          "judge_s": 0,
+          "total_s": 118.6
+        },
+        {
+          "step": "7 Review the answers (9)",
+          "clicks": 18,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 2340,
+          "read_s": 292.5,
+          "act_s": 36,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 328.5
+        },
+        {
+          "step": "8 Flagged claims, coverage, sign-off",
+          "clicks": 21,
+          "picks": 0,
+          "chars": 553,
+          "read_words_ui": 0,
+          "read_words_content": 527,
+          "read_s": 65.9,
+          "act_s": 174.7,
+          "model_wait_s": 0,
+          "judge_s": 90,
+          "total_s": 330.6
+        },
+        {
+          "step": "9 Export Word document",
+          "clicks": 1,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 0,
+          "read_s": 0,
+          "act_s": 2,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 2
+        }
+      ],
+      "total_s": 1121.9,
+      "total_min": 18.7,
+      "hands_on_min": 14.5,
+      "model_wait_min": 4.2
+    },
+    "central": {
+      "rows": [
+        {
+          "step": "1 Sign up",
+          "clicks": 2,
+          "picks": 0,
+          "chars": 80,
+          "read_words_ui": 85,
+          "read_words_content": 0,
+          "read_s": 11.6,
+          "act_s": 29,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 40.6
+        },
+        {
+          "step": "2 Create pack, upload tender",
+          "clicks": 2,
+          "picks": 1,
+          "chars": 49,
+          "read_words_ui": 124,
+          "read_words_content": 0,
+          "read_s": 16.9,
+          "act_s": 25.7,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 42.6
+        },
+        {
+          "step": "3 Find requirements, confirm checklist",
+          "clicks": 3,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 454,
+          "read_s": 99.1,
+          "act_s": 7.5,
+          "model_wait_s": 32.3,
+          "judge_s": 0,
+          "total_s": 138.8
+        },
+        {
+          "step": "4 Upload evidence (8 files)",
+          "clicks": 9,
+          "picks": 8,
+          "chars": 0,
+          "read_words_ui": 147,
+          "read_words_content": 0,
+          "read_s": 20,
+          "act_s": 70.5,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 90.5
+        },
+        {
+          "step": "5 Draft the answers",
+          "clicks": 3,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 69,
+          "read_words_content": 69,
+          "read_s": 24.5,
+          "act_s": 7.5,
+          "model_wait_s": 141.9,
+          "judge_s": 0,
+          "total_s": 173.9
+        },
+        {
+          "step": "6 Check the claims",
+          "clicks": 1,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 22,
+          "read_s": 4.8,
+          "act_s": 2.5,
+          "model_wait_s": 141.9,
+          "judge_s": 0,
+          "total_s": 149.2
+        },
+        {
+          "step": "7 Review the answers (9)",
+          "clicks": 18,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 2340,
+          "read_s": 510.5,
+          "act_s": 45,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 555.5
+        },
+        {
+          "step": "8 Flagged claims, coverage, sign-off",
+          "clicks": 21,
+          "picks": 0,
+          "chars": 553,
+          "read_words_ui": 0,
+          "read_words_content": 527,
+          "read_s": 115,
+          "act_s": 218.4,
+          "model_wait_s": 0,
+          "judge_s": 225,
+          "total_s": 558.4
+        },
+        {
+          "step": "9 Export Word document",
+          "clicks": 1,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 0,
+          "read_s": 0,
+          "act_s": 2.5,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 2.5
+        }
+      ],
+      "total_s": 1752,
+      "total_min": 29.2,
+      "hands_on_min": 23.9,
+      "model_wait_min": 5.3
+    },
+    "high": {
+      "rows": [
+        {
+          "step": "1 Sign up",
+          "clicks": 2,
+          "picks": 0,
+          "chars": 80,
+          "read_words_ui": 85,
+          "read_words_content": 0,
+          "read_s": 25.5,
+          "act_s": 38,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 63.5
+        },
+        {
+          "step": "2 Create pack, upload tender",
+          "clicks": 2,
+          "picks": 1,
+          "chars": 49,
+          "read_words_ui": 124,
+          "read_words_content": 0,
+          "read_s": 37.2,
+          "act_s": 35.6,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 72.8
+        },
+        {
+          "step": "3 Find requirements, confirm checklist",
+          "clicks": 3,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 454,
+          "read_s": 136.2,
+          "act_s": 9,
+          "model_wait_s": 49.2,
+          "judge_s": 0,
+          "total_s": 194.4
+        },
+        {
+          "step": "4 Upload evidence (8 files)",
+          "clicks": 9,
+          "picks": 8,
+          "chars": 0,
+          "read_words_ui": 147,
+          "read_words_content": 0,
+          "read_s": 44.1,
+          "act_s": 107,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 151.1
+        },
+        {
+          "step": "5 Draft the answers",
+          "clicks": 3,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 69,
+          "read_words_content": 69,
+          "read_s": 41.4,
+          "act_s": 9,
+          "model_wait_s": 213.6,
+          "judge_s": 0,
+          "total_s": 264
+        },
+        {
+          "step": "6 Check the claims",
+          "clicks": 1,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 22,
+          "read_s": 6.6,
+          "act_s": 3,
+          "model_wait_s": 213.6,
+          "judge_s": 0,
+          "total_s": 223.2
+        },
+        {
+          "step": "7 Review the answers (9)",
+          "clicks": 18,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 2340,
+          "read_s": 702,
+          "act_s": 54,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 756
+        },
+        {
+          "step": "8 Flagged claims, coverage, sign-off",
+          "clicks": 21,
+          "picks": 0,
+          "chars": 553,
+          "read_words_ui": 0,
+          "read_words_content": 527,
+          "read_s": 158.1,
+          "act_s": 284.2,
+          "model_wait_s": 0,
+          "judge_s": 540,
+          "total_s": 982.3
+        },
+        {
+          "step": "9 Export Word document",
+          "clicks": 1,
+          "picks": 0,
+          "chars": 0,
+          "read_words_ui": 0,
+          "read_words_content": 0,
+          "read_s": 0,
+          "act_s": 3,
+          "model_wait_s": 0,
+          "judge_s": 0,
+          "total_s": 3
+        }
+      ],
+      "total_s": 2710.3,
+      "total_min": 45.2,
+      "hands_on_min": 37.2,
+      "model_wait_min": 7.9
+    }
+  }
+}
