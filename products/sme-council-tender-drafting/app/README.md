@@ -136,7 +136,7 @@ AZURE_OPENAI_ENDPOINT with AI_PROVIDER=azure. API docs are hidden in production.
 | `AI_PRICE_PER_MILLION_TOKENS`, `AI_MONTHLY_BUDGET_USD` | optional explicit blended USD price per million tokens (unset: looked up by `AZURE_OPENAI_DEPLOYMENT` in the table in `app/aicost.py`; an unknown deployment must set it), and the monthly AI budget (default 6.10). With `AI_PROVIDER=azure` the app refuses to start when `AI_GLOBAL_DAILY_TOKENS` x 31 x price is above the budget. `fake` needs no price. The deploy guard applies the same rule |
 | `AI_REASONING_HEADROOM` | extra output tokens (default 1500) added to each Responses-API call and to its token reservation, so reasoning cannot use up the answer's room; ignored for chat completions |
 | `AI_CONCURRENT_CALLS`, `AI_CALLS_PER_TENANT_AT_ONCE` | at most 8 AI calls at once per process, 2 per customer |
-| `SIGNUPS_PER_IP_PER_DAY`, `NEW_TRIALS_PER_DAY`, `NEW_TRIALS_HARD_PER_DAY` | sign-up limits: 20 a day per IP; 200 new trials a day is a soft cap (one warning log a day, sign-ups still succeed); 2000 is the hard cap (`429 signups_paused`) |
+| `SIGNUPS_PER_IP_PER_DAY`, `NEW_TRIALS_PER_DAY`, `NEW_TRIALS_HARD_PER_DAY` | sign-up limits: 20 a day per IP; 200 new trials a day is a soft cap (one warning log a day, sign-ups still succeed); 2000 is the hard cap (`429 signups_paused`). The hard cap must be >= the soft cap: raising the soft cap above it fails startup, and `NEW_TRIALS_PER_DAY=0` is refused. To all but pause sign-ups, set `NEW_TRIALS_HARD_PER_DAY=1` |
 
 ## Billing and the early-customer offer
 

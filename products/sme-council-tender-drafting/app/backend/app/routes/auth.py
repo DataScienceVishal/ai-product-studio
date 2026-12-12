@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
@@ -148,14 +149,16 @@ async def _reset_gate(data: ResetConfirm, request: Request) -> None:
 
 
 _soft_cap_warned_on: datetime | None = None
+_soft_cap_lock = threading.Lock()  # signup runs in the threadpool: make the check-and-set atomic
 
 
 def _warn_over_soft_cap(day: datetime, count: int, cap: int) -> None:
     """Alert once per UTC day per process. With several replicas it may log once per replica. No personal data."""
     global _soft_cap_warned_on
-    if _soft_cap_warned_on == day:
-        return
-    _soft_cap_warned_on = day
+    with _soft_cap_lock:
+        if _soft_cap_warned_on == day:
+            return
+        _soft_cap_warned_on = day
     log.warning("sign-ups over soft daily cap", extra={"signups_today": count, "soft_cap": cap})
 
 
