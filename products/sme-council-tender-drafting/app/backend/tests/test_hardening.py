@@ -866,11 +866,11 @@ def test_signups_past_the_soft_cap_succeed_and_warn_once_a_day(app, new_client, 
     post = lambda n: new_client().post("/api/auth/signup", json={"company_name": f"S{n}", "email": f"s{n}@acme.test", "password": PASSWORD})
     assert post(0).status_code == 201  # count 0, under soft
     assert _soft_records(caplog) == []
-    assert post(1).status_code == 201  # count 1 = soft
+    assert post(1).status_code == 201  # count 1 = at soft: still succeeds, warns
     assert post(2).status_code == 201  # count 2, over soft
     assert len(_soft_records(caplog)) == 1  # two over-soft sign-ups, one warning
     record = _soft_records(caplog)[0]
-    assert record.signups_today == 2 and record.soft_cap == 1
+    assert record.signups_today == 1 and record.soft_cap == 1
     response = post(3)  # count 3 = hard
     assert response.status_code == 429 and response.json()["error"] == "signups_paused"
     assert len(_soft_records(caplog)) == 1
