@@ -47,4 +47,20 @@ h.runScenario("tender layout at 375px", async ({ page, step }) => {
   await page.getByRole("table").waitFor();
   await wide("coverage page");
   if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: path.join(process.env.E2E_SHOT_DIR, "T-397b-coverage-375.png"), fullPage: true });
+
+  step("U1: every route with the sample pack at 375px: no sideways page scroll, and the page's own heading is shown");
+  const reqs = await h.call(page, "GET", `/api/packs/${sample.json.pack_id}/requirements`);
+  assert.equal(reqs.status, 200);
+  const question = reqs.json.requirements.find((r) => r.kind === "question");
+  assert.ok(question, "sample pack has no question");
+  const routes = [["/", null], ["/packs", "Tender packs"], [`/pack?id=${sample.json.pack_id}`, null], [`/checklist?id=${sample.json.pack_id}`, null],
+    [`/draft?id=${question.id}`, null], [`/coverage?id=${sample.json.pack_id}`, "Coverage and sign-off"], ["/evidence", "Evidence library"],
+    ["/settings", null], ["/team", null], ["/help", null], ["/welcome", null]];
+  for (const [route, heading] of routes) {
+    await page.goto(`${h.BASE}${route}`);
+    await page.getByRole("heading").first().waitFor();
+    if (heading) await page.getByRole("heading", { name: heading }).waitFor();
+    await page.getByText("Loading…").waitFor({ state: "detached" }); // measure the loaded page, not the placeholder
+    await wide(`route ${route}`);
+  }
 });

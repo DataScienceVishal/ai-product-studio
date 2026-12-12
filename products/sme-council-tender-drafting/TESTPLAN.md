@@ -25,7 +25,7 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | # | Case | Steps | Expected | Covered by | Status |
 |---|---|---|---|---|---|
 | T1 | Two tenants, API | B requests A's pack, status, requirements, coverage, export, delete | 404 each; A's data unchanged | API `test_tenancy.py`, `test_tender_model.py`, `test_tender_export.py`, `test_tender_draft.py`; HUNT | COVERED-AUTO + HUNT-RUN |
-| T2 | Two tenants, browser side by side | Two contexts; B opens A's /pack?id= URL | "That tender pack doesn't exist", no data | HUNT | HUNT-RUN (B-7) |
+| T2 | Two tenants, browser side by side | Two contexts; B opens A's /pack?id= URL | "That tender pack doesn't exist", no data | HUNT | AUTO e2e `tender_regression.cjs` (T2) |
 | T3 | Evidence search and retrieval across tenants | B searches a phrase only A has | No results | API `test_tender_ingest.py::test_no_cross_tenant_retrieval`; HUNT | COVERED-AUTO |
 | T4 | Member vs owner | Member cannot attest, load sample, export account data, delete pack with audit rows | 403 | API `test_team.py`, `test_tender_t312.py`, `test_tender_demo_seed.py` | COVERED-AUTO |
 
@@ -38,8 +38,8 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | F3 | Database down while a task runs | Stop Postgres 15 s with draft task running, restart | Worker survives, UI explains, task finishes or fails clearly | API `test_platform.py::test_health_reports_database_down` (health only); HUNT | HUNT-RUN (B-4, B-5) |
 | F4 | Database down, user clicks | Reload during outage | Error page that says "try again", not "sign in" | HUNT | HUNT-RUN (B-4) |
 | F5 | Bad input (empty, whitespace, wrong type, 5000-char title, 110-char unbroken name) | Upload / create pack / sign up | Field-level plain message | API `test_text_input.py`, `test_tender_ingest.py`; HUNT | HUNT-RUN (B-6, B-8, B-9) |
-| F6 | Offline / network drop on submit | Browser offline, Upload | "Can't reach the server" message, button usable again | HUNT | HUNT-RUN, no bug |
-| F7 | Slow network (3 s per API call) | Open packs page | Loading state, no error | HUNT | HUNT-RUN, no bug (page usable after 6 s) |
+| F6 | Offline / network drop on submit | Browser offline, Upload | "Can't reach the server" message, button usable again | HUNT | AUTO e2e `tender_regression.cjs` (F6) |
+| F7 | Slow network (3 s per API call) | Open packs page | Loading state, no error | HUNT | AUTO e2e `tender_regression.cjs` (F7) |
 
 ## 4. Languages and scripts
 
@@ -55,14 +55,16 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 
 | # | Case | Steps | Expected | Covered by | Status |
 |---|---|---|---|---|---|
-| U1 | Mobile 375px, every page | Load each route with sample pack | No horizontal page scroll, all content reachable | HUNT | HUNT-RUN (B-1, B-8) |
-| U2 | Double click: Upload, Create pack, Find requirements, Draft, Check, Sign off, Try sample | dblclick | One server request each | UNIT `tender.test.tsx` (buttons disabled while busy); HUNT | HUNT-RUN (B-10 on Confirm) |
+| U1 | Mobile 375px, every page | Load each route with sample pack | No horizontal page scroll, all content reachable | HUNT | AUTO e2e `tender_layout.cjs` (U1: 11 routes, sample pack, 375px) |
+| U2 | Double click: Upload, Create pack, Find requirements, Draft, Check, Sign off, Try sample | dblclick | One server request each | UNIT `tender.test.tsx` (buttons disabled while busy); HUNT | AUTO e2e `tender_regression.cjs` (U2: upload, create pack, find requirements, confirm, draft, check, sign off, sample; Export in `tender_export.cjs`) |
 | U3 | Double click Export | dblclick | One download or identical files | E2E `tender_export.cjs` "tender export indic and double click": dblclick on Export gives exactly 1 export request and 1 download (the busy button blocks the second click); a later fresh export has identical word/*.xml | COVERED-AUTO |
-| U4 | Expired session on action | Clear cookie, click Draft | Redirect to sign-in with a message | API `test_auth.py::test_expired_session_is_rejected`; HUNT | HUNT-RUN (B-11) |
+| U4 | Expired session on action | Clear cookie, click Draft | Redirect to sign-in with a message | API `test_auth.py::test_expired_session_is_rejected`; HUNT | AUTO e2e `tender_regression.cjs` (U4: Upload and Create pack) |
 | U5 | Session revoked in another tab, form half filled | Log out in tab 2, submit in tab 1 | Sign-in prompt; form content kept or user told | HUNT | HUNT-RUN (B-11) |
 | U6 | Refresh and direct link to every route | Open /packs, /pack?id= etc. directly | 200 and renders | API `test_spa.py` | COVERED-AUTO |
 
 ## 6. Not covered (honest list)
+
+Closed in T-398b: T2, F6, F7, U1, U2, U4 (AUTO, see `T-398b-build.md`). Still HUNT-RUN with no automated test: F1, F3, F4, F5, L2, L3, U5 (also C2, C8, C9, T1 browser parts).
 
 Closed in T-398: L4, U3 (COVERED-AUTO). Closed in T-412: L5 (COVERED-AUTO; `dir="auto"` on free-text elements only).
 
