@@ -2,7 +2,7 @@
 
     UPLOAD_PAGES_PER_DAY=100000 DEMO_SEED_PASSWORD=... python -m eval.seed        (run from the product directory; DATABASE_URL as for the app)
 
-The raised upload limits are needed: the default rate limit rejects the evidence library upload.
+The raised daily page limit is needed for the whole library; the hourly upload limits (60 evidence, 10 tender) already fit it.
 Packs come from whatever files exist in demo-data/packs/ (.pdf .docx .txt .md). With none it stops with SeedError: it
 never invents a pack. `demo-data/packs/manifest.json` (optional) may list {"demo": ["file", ...]}; otherwise the first 3
 files in name order are the demo packs. The cache step copies every recording under

@@ -195,15 +195,34 @@ def upload_evidence_document(request: Request, file: UploadFile = File(...), cat
     return _ingest(request, db, me, file, kind="evidence", pack=None, category=category)
 
 
+def _check_daily_caps_before_parse(db: Session, s, tenant_id) -> None:
+    """Refuse with the same 429s as the post-parse check when the tenant is already at or over today's caps."""
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    pages_today = db.scalar(select(func.coalesce(func.sum(SourceDocument.page_count), 0))
+                            .where(SourceDocument.tenant_id == tenant_id, SourceDocument.created_at > since))
+    if pages_today >= s.upload_pages_per_day:
+        raise AppError(429, "page_limit", "You've reached today's page limit for uploads. Try again tomorrow.")
+    chars_today = db.scalar(select(func.coalesce(func.sum(DocumentPage.char_count), 0))
+                            .join(SourceDocument, SourceDocument.id == DocumentPage.document_id)
+                            .where(DocumentPage.tenant_id == tenant_id, SourceDocument.created_at > since))
+    if chars_today >= s.upload_chars_per_day:
+        raise AppError(429, "char_limit", "You've reached today's text limit for uploads. Try again tomorrow.")
+
+
 def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kind: str, pack: TenderPack | None,
             category: str | None) -> dict:
     s = request.app.state.settings
     tenant_id, user_id, pack_id = me.tenant.id, me.user.id, pack.id if pack else None  # plain ids: the transaction ends below
     if kind == "evidence":  # own hourly bucket: loading a library must not eat the tender allowance (T-441)
-        request.app.state.limiter.check_hourly(f"upload-evidence:{tenant_id}", s.evidence_uploads_per_hour,
+        request.app.state.limiter.check_upload_hourly(f"upload-evidence:{tenant_id}", s.evidence_uploads_per_hour,
                                                "evidence uploads")
     else:
-        request.app.state.limiter.check_hourly(f"upload:{tenant_id}", s.uploads_per_hour, "tender uploads")
+        request.app.state.limiter.check_upload_hourly(f"upload:{tenant_id}", s.uploads_per_hour, "tender uploads")
+    # Before any parse: a tenant already over its daily pages or chars, or with too many failed parses this hour,
+    # does not get another parse slot (the parser is process-wide and slow files hold it up to 45 s each).
+    _check_daily_caps_before_parse(db, s, tenant_id)
+    request.app.state.limiter.check_upload_hourly(f"upload-failed:{tenant_id}", s.upload_failures_per_hour,
+                                                  "failed uploads", peek=True)
     data = file.file.read(s.upload_max_bytes + 1)
     if len(data) > s.upload_max_bytes:
         raise AppError(413, "too_large", f"That file is over the {s.upload_max_bytes // (1024 * 1024)} MB limit.")
@@ -223,6 +242,8 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
                                      max_file_chars=s.upload_max_file_chars)
     except ingest.Refused as refusal:
         log.info("upload refused", extra={"code": refusal.code, "kind": kind})
+        if refusal.code not in ("busy", "tenant_busy"):  # a refused or timed-out parse spent a parse slot: charge it
+            request.app.state.limiter.hit(f"upload-failed:{tenant_id}", s.upload_failures_per_hour, 3600.0)
         raise AppError(refusal.status, refusal.code, refusal.message,
                        headers={"Retry-After": str(refusal.retry_after)} if refusal.retry_after else None)
     if kind == "tender" and any(ingest.is_image_only_page(parsed.kind, p["text"]) for p in parsed.pages):

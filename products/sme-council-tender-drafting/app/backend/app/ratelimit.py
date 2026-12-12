@@ -20,8 +20,8 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import hashlib
-import math
 import logging
+import math
 import threading
 import time
 import uuid
@@ -39,7 +39,8 @@ DEFAULT_QUEUE_TIMEOUT = 1.0  # max seconds a gate waits for a free Redis pool th
 RETRY_AFTER_FAILURE = 5.0  # seconds to go straight to the in-memory limiter after a Redis failure
 WARN_EVERY = 30.0
 
-# KEYS[1] = counter key; ARGV = limit, window in ms, unique member. Returns 0 if allowed, else ms until allowed.
+# KEYS[1] = counter key; ARGV = limit, window in ms, unique member, optional '1' to only look (record nothing).
+# Returns 0 if allowed, else ms until allowed.
 _SLIDING_WINDOW_LUA = """
 local t = redis.call('TIME')
 local now = t[1] * 1000 + math.floor(t[2] / 1000)
@@ -50,6 +51,7 @@ if redis.call('ZCARD', KEYS[1]) >= limit then
   local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
   return math.max(1, window - (now - tonumber(oldest[2])))
 end
+if ARGV[4] == '1' then return 0 end
 redis.call('ZADD', KEYS[1], now, ARGV[3])
 redis.call('PEXPIRE', KEYS[1], window)
 return 0
@@ -94,15 +96,17 @@ class RateLimiter:
         self._lock = threading.Lock()
         self._max_keys = max_keys
 
-    def hit(self, key: str, limit: int, window_seconds: float = 60.0) -> float | None:
-        """Record a hit. Returns None if allowed, else seconds until the next hit is allowed."""
+    def hit(self, key: str, limit: int, window_seconds: float = 60.0, *, peek: bool = False) -> float | None:
+        """Record a hit. Returns None if allowed, else seconds until the next hit is allowed.
+        peek=True only looks: same answer, nothing recorded."""
         if limit < 1:  # a programming/config error, not an outage: never reaches Redis or trips its backoff
             raise ValueError("rate limit must be at least 1")
+        extra = {"peek": True} if peek else {}  # keeps the two-argument form for callers that patch these
         if self._redis is not None and not _skip_redis.get():
-            wait = self._redis_hit(key, limit, window_seconds)
+            wait = self._redis_hit(key, limit, window_seconds, **extra)
             if wait is not _FALLBACK:
                 return wait
-        return self._local_hit(key, limit, window_seconds)
+        return self._local_hit(key, limit, window_seconds, **extra)
 
     @property
     def blocking(self) -> bool:
@@ -198,19 +202,19 @@ class RateLimiter:
             except Exception:  # shutting down: nothing useful to do about it
                 pass
 
-    def _redis_hit(self, key: str, limit: int, window_seconds: float):
+    def _redis_hit(self, key: str, limit: int, window_seconds: float, peek: bool = False):
         now = time.monotonic()
         if now < self._redis_down_until:
             return _FALLBACK
         try:
             ms = int(self._redis_script(keys=[self._redis_prefix + key],
-                                        args=[limit, int(window_seconds * 1000), uuid.uuid4().hex]))
+                                        args=[limit, int(window_seconds * 1000), uuid.uuid4().hex, "1" if peek else "0"]))
         except Exception as exc:  # any Redis or network failure: fail safe to the in-process limiter
             self._trip_breaker(type(exc).__name__)
             return _FALLBACK
         return None if ms == 0 else ms / 1000.0
 
-    def _local_hit(self, key: str, limit: int, window_seconds: float) -> float | None:
+    def _local_hit(self, key: str, limit: int, window_seconds: float, peek: bool = False) -> float | None:
         now = time.monotonic()
         with self._lock:
             if key not in self._hits and len(self._hits) >= self._max_keys:
@@ -221,7 +225,8 @@ class RateLimiter:
                 hits.popleft()
             if len(hits) >= limit:
                 return max(0.0, window_seconds - (now - hits[0]))
-            hits.append(now)
+            if not peek:
+                hits.append(now)
             return None
 
     def _evict(self, now: float, window_seconds: float) -> None:
@@ -244,14 +249,16 @@ class RateLimiter:
             raise AppError(429, "rate_limited", "Too many attempts. Please wait a moment and try again.",
                            headers={"Retry-After": str(int(wait) + 1)})
 
-    def check_hourly(self, key: str, limit: int, noun: str, *, window_seconds: float = 3600.0) -> None:
-        """Like check(), for an hourly cap: 429 `upload_rate_limited` with plain text that says it is an hourly limit and
-        about how many minutes to wait (rounded up, at least 1). Retry-After is kept."""
-        wait = self.hit(key, limit, window_seconds)
+    def check_upload_hourly(self, key: str, limit: int, noun: str, *, peek: bool = False) -> None:
+        """Like check(), for an hourly upload cap: 429 `upload_rate_limited` with plain text that says it is an hourly
+        limit and about how many minutes to wait (rounded up, at least 1). Retry-After is kept. peek=True does not
+        record a hit (the failed-upload bucket is only charged when a parse fails)."""
+        wait = self.hit(key, limit, 3600.0, peek=peek)
         if wait is not None:
             minutes = max(1, math.ceil(wait / 60))
+            what = noun if limit != 1 else noun.replace("uploads", "upload")
             raise AppError(429, "upload_rate_limited",
-                           f"You've reached the limit of {limit} {noun} an hour. "
+                           f"You've reached the limit of {limit} {what} an hour. "
                            f"Try again in about {minutes} minute{'' if minutes == 1 else 's'}.",
                            headers={"Retry-After": str(int(wait) + 1)})
 

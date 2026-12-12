@@ -169,7 +169,7 @@ def settings() -> Settings:
     return Settings(env="test", database_url=TEST_DB, app_base_url="https://app.test", cookie_secure=True,
                     auth_rate_limit_per_minute=1000, ai_rate_limit_per_minute=1000, log_level="WARNING",
                     mock_checkout_enabled=True, billing_enabled=True,
-                    uploads_per_hour=1000, evidence_uploads_per_hour=1000, upload_pages_per_day=100000)
+                    uploads_per_hour=1000, evidence_uploads_per_hour=1000, upload_failures_per_hour=1000, upload_pages_per_day=100000)
 
 
 class RecordingAI(FakeAI):

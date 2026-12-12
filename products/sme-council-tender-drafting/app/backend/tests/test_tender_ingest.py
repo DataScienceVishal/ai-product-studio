@@ -250,7 +250,53 @@ def test_evidence_and_tender_upload_buckets_are_separate(new_client, app):
     assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
     # and the other way round: evidence bucket exhausted is its own refusal
     r = up(c, "/api/evidence/documents", _ev(99), "e99.txt")
-    assert r.status_code == 429
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    assert "limit of 3 evidence uploads an hour" in r.json()["message"]
+
+
+def test_singular_noun_when_limit_is_one(app):
+    app.state.limiter.check_upload_hourly("t441-one", 1, "evidence uploads")
+    with pytest.raises(AppError) as ei:
+        app.state.limiter.check_upload_hourly("t441-one", 1, "evidence uploads")
+    assert "limit of 1 evidence upload an hour" in ei.value.message
+
+
+def test_failed_parses_are_charged_and_refused_before_parsing(new_client, app, monkeypatch):
+    app.state.settings.upload_failures_per_hour = 3
+    c = new_client(); sign_up(c)
+    parsed = []
+    real = ingest.parse_upload
+    monkeypatch.setattr(ingest, "parse_upload", lambda *a, **k: (parsed.append(1), real(*a, **k))[1])
+    for n in range(3):
+        r = up(c, "/api/evidence/documents", b"%PDF-1.4 junk " + str(n).encode(), f"bad{n}.pdf")
+        assert r.status_code in (415, 422), r.text
+    assert len(parsed) == 3
+    r = up(c, "/api/evidence/documents", _ev(1), "good.txt")  # even a good file waits: the failed bucket is full
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    assert "3 failed uploads an hour" in r.json()["message"] and "Retry-After" in r.headers
+    assert len(parsed) == 3  # refused before a parse slot was used
+
+
+def test_successful_uploads_do_not_charge_the_failed_bucket(new_client, app):
+    app.state.settings.upload_failures_per_hour = 1
+    c = new_client(); sign_up(c)
+    for n in range(3):
+        assert up(c, "/api/evidence/documents", _ev(n), f"ok{n}.txt").status_code == 201
+
+
+def test_over_daily_caps_refuses_before_parsing(new_client, app, monkeypatch):
+    c = new_client(); sign_up(c)
+    assert up(c, "/api/evidence/documents", _ev(1), "a.txt").status_code == 201
+    parsed = []
+    real = ingest.parse_upload
+    monkeypatch.setattr(ingest, "parse_upload", lambda *a, **k: (parsed.append(1), real(*a, **k))[1])
+    app.state.settings.upload_pages_per_day = 1  # one page already stored today: at the cap
+    r = up(c, "/api/evidence/documents", _ev(2), "b.txt")
+    assert r.status_code == 429 and r.json()["error"] == "page_limit" and not parsed
+    app.state.settings.upload_pages_per_day = 100000
+    app.state.settings.upload_chars_per_day = 1
+    r = up(c, "/api/evidence/documents", _ev(3), "c.txt")
+    assert r.status_code == 429 and r.json()["error"] == "char_limit" and not parsed
 
 
 def test_evidence_upload_limit_refuses_at_limit_plus_one_with_clear_message(new_client, app):

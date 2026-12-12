@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     upload_max_evidence_chars: int = Field(default=10_000_000, ge=1)  # per tenant, whole evidence library
     upload_chars_per_day: int = Field(default=3_000_000, ge=1)  # per tenant, alongside upload_pages_per_day
     uploads_per_hour: int = Field(default=10, ge=1)  # per tenant, tender documents
+    upload_failures_per_hour: int = Field(default=10, ge=1)  # per tenant: refused or timed-out parses (T-441)
     evidence_uploads_per_hour: int = Field(default=60, ge=1)  # per tenant, evidence library files (own bucket, T-441)
     upload_pages_per_day: int = Field(default=300, ge=1)  # per tenant
     # tender volume caps (T-253, security L3)
