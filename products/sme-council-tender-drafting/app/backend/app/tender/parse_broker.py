@@ -18,6 +18,7 @@ import array
 import errno
 import json
 import os
+import signal
 import socket
 import struct
 import subprocess
@@ -258,6 +259,55 @@ def _validate(h) -> dict | None:
     return h
 
 
+_KILLER = "import os,sys; os.killpg(int(sys.argv[1]), 9)"
+_KILLER_WAIT = 5.0
+
+
+def _wait_without_reaping(proc: subprocess.Popen) -> None:
+    """Block until the worker has exited but leave it as an unreaped zombie (waitid WNOWAIT), so its pid, which is also its
+    process group id, stays reserved until _kill_group has had its chance."""
+    try:
+        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+    except ChildProcessError:
+        pass
+
+
+def _kill_group(proc: subprocess.Popen, ids: tuple[int, int] | None, reap: threading.Lock) -> None:
+    """SIGKILL the worker's whole process group (it is its own session leader, so pgid == proc.pid).
+
+    In production the broker is uid 10003 with no CAP_KILL and the worker is uid 10002, so os.kill gets EPERM; the signal is
+    sent by a short-lived process that first takes the worker's uid and gid (allowed by the seccomp filter, the same switch as
+    Popen(user=...)). Without ids (tests, dev) the broker owns the worker and killpg works directly.
+
+    Race: the pgid is only safe to signal while the leader is unreaped (a zombie leader keeps its pid, so it cannot be reused).
+    `reap` serialises this check against the single place that reaps (proc.wait), so the timer thread firing while the main
+    thread finishes cannot signal a recycled pid."""
+    with reap:
+        if proc.returncode is not None:
+            return
+        try:
+            if ids is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+                return
+            killer = subprocess.Popen([sys.executable, "-I", "-c", _KILLER, str(proc.pid)], env={}, cwd="/", close_fds=True,
+                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                      user=ids[0], group=ids[1], extra_groups=[])
+            try:
+                rc = killer.wait(_KILLER_WAIT)
+            except subprocess.TimeoutExpired:
+                killer.kill()
+                killer.wait()
+                rc = None
+            if rc != 0:
+                log_limited(f"worker killer failed (exit {rc})")
+        except (OSError, subprocess.SubprocessError) as exc:
+            log_limited(f"cannot kill the worker group ({type(exc).__name__})")
+            try:
+                proc.kill()
+            except OSError:
+                pass
+
+
 def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_output: int,
                ids: tuple[int, int] | None = None) -> bytes | None:
     """Run one worker (env empty, stdin the upload) and return its stdout, or None on failure, timeout or oversize output."""
@@ -266,7 +316,8 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
     extra = {"user": ids[0], "group": ids[1], "extra_groups": []} if ids is not None else {}  # needs CAP_SETUID and CAP_SETGID
     proc = subprocess.Popen(args, env={}, cwd="/", stdin=fd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             close_fds=True, start_new_session=True, **extra)
-    timer = threading.Timer(wall_timeout, proc.kill)
+    reap = threading.Lock()
+    timer = threading.Timer(wall_timeout, _kill_group, (proc, ids, reap))
     timer.start()
     chunks: list[bytes] = []
     size = 0
@@ -279,12 +330,12 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
             if size > max_output:
                 return None
             chunks.append(chunk)
-        proc.wait()
+        _wait_without_reaping(proc)
     finally:
         timer.cancel()
-        if proc.poll() is None:
-            proc.kill()
-        proc.wait()
+        _kill_group(proc, ids, reap)  # also the worker's children: they share its process group
+        with reap:
+            proc.wait()
         proc.stdout.close()
     if proc.returncode != 0:  # includes the kill at the wall clock
         return None

@@ -1012,3 +1012,63 @@ def test_under_the_brokers_capabilities_the_userns_bypass_is_refused_and_popen_a
     assert out["clone3_errno"] == errno.ENOSYS and out["fork_ok"] is True, out
     ctrl = _ns_run(False, as_broker=True)
     assert ctrl["unshare_newuser"] == 0, ctrl  # without the filter the broker's uid can create the namespace: the bypass was real
+
+
+# ---------- as root: the wall clock kills a worker of another uid (T-431) ----------
+
+DRIVER = r"""
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("parse_broker", sys.argv[1])
+pb = importlib.util.module_from_spec(spec); spec.loader.exec_module(pb)
+pb.make_undumpable(); pb.clear_ambient_capabilities()
+pb.install_seccomp(10002, 10002)  # as main() does, before the socket exists
+b = pb.Broker(sys.argv[2], 0, worker=sys.argv[3], wall_timeout=1.0, worker_ids=(10002, 10002))
+print("ready", flush=True)
+b.serve_forever()
+"""
+SLEEPER = "import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(60)'])\ntime.sleep(60)\n"
+BROKER_SETPRIV = ["setpriv", "--reuid=10003", "--regid=10003", "--clear-groups", "--inh-caps=-all,+setuid,+setgid",
+                  "--ambient-caps=-all,+setuid,+setgid", "--bounding-set=-all,+setuid,+setgid", "--no-new-privs", "--"]
+
+
+def _uid_procs(uid: int) -> set[int]:
+    out = set()
+    for p in Path("/proc").iterdir():
+        if p.name.isdigit():
+            try:
+                if int(dict(l.split(":\t", 1) for l in (p / "status").read_text().splitlines() if ":\t" in l)["Uid"].split()[0]) == uid:
+                    out.add(int(p.name))
+            except (OSError, KeyError, ValueError):
+                pass
+    return out
+
+
+@ROOT
+def test_wall_clock_kills_a_worker_of_another_uid_and_its_children(launch_tree):
+    """The production uid split: broker 10003 (CAP_SETUID and CAP_SETGID only, seccomp on), worker 10002. os.kill from the
+    broker is EPERM there, so before T-431 the sleeping worker outlived the 45 s clock and held a slot for ever."""
+    d = launch_tree
+    (d / "w.py").write_text(SLEEPER)
+    (d / "driver.py").write_text(DRIVER)
+    sock = d / "sock"
+    sock.mkdir()
+    for p in (sock, d / "w.py", d / "driver.py"):
+        os.chmod(p, 0o777 if p == sock else 0o644)
+    before = _uid_procs(10002)
+    broker = subprocess.Popen([*BROKER_SETPRIV, sys.executable, "-I", str(d / "driver.py"), str(d / "backend/app/tender/parse_broker.py"),
+                               str(sock / "p.sock"), str(d / "w.py")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd="/", env={})
+    try:
+        assert broker.stdout.readline().strip() == b"ready", broker.stderr.read()
+        t = time.monotonic()
+        assert json.loads(ask(str(sock / "p.sock"), frame(GOOD))) == FAILED
+        assert time.monotonic() - t < 10
+        deadline = time.monotonic() + 5
+        while _uid_procs(10002) - before and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert _uid_procs(10002) - before == set()  # the worker and its sleeping child are both gone
+        assert broker.poll() is None  # the seccomp filter let the killer switch to the worker's ids and did not kill the broker
+    finally:
+        broker.kill()
+        broker.wait()
+        for pid in _uid_procs(10002) - before:
+            os.kill(pid, signal.SIGKILL)
