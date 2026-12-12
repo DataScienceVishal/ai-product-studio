@@ -74,6 +74,7 @@ const underTask = () => h.runScenario("tender database down under a running task
     assert.ok(draft, `no draft task in ${JSON.stringify(status.tasks)}`);
     assert.equal(draft.status, "done", `the draft task should end done after the outage, got ${JSON.stringify(draft)}`);
     assert.ok(!draft.error_code, `a done task should carry no error code: ${JSON.stringify(draft)}`);
+    assert.equal(draft.attempts, 2, `the task must have been requeued once (attempts 2), proving the requeue path ran: ${JSON.stringify(draft)}`);
     step("F3: the draft task ended as done");
     assert.equal((await h.call(page, "GET", "/api/packs")).status, 200, "packs list should work after the outage");
     assert.equal((await h.call(page, "GET", "/api/auth/me")).status, 200, "the session should still be valid after the outage");

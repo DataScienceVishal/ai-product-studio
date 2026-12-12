@@ -1,13 +1,14 @@
-# NEXT: T-434 (branch p/sme-council-tender-drafting/T-434, head 462bb9df)
+# NEXT: T-434 (branch p/sme-council-tender-drafting/T-434)
 
-Status: built (69aa0b99), reviewer CHANGES (reviews/T-434-review.md). Do NOT merge yet.
+Status: reviewer CHANGES (reviews/T-434-review.md) addressed; waiting for the reviewer re-check. Do NOT merge before PASS.
 
-Built: runner.run_one requeues a task once (status queued) on a transient SQLAlchemyError at attempt 1; else failed/internal. 6 unit tests; e2e F3 asserts done. Backend 13756 pass, e2e 21 PASS at 69aa0b99.
+Done in this round:
+- C1/C2: `runner.will_requeue(error, task)` is the single rule (run_one uses it). `extract_handler` skips `_reset_pack_status` when it is true; `_extract`'s final write locks the pack and acts only in `PACK_STATES_BEFORE_CONFIRM`. `claimcheck_handler` calls `finish_check` on success, and on an exception only when no requeue follows, then re-raises.
+- S3: a requeued row gets `lease_until = now + REQUEUE_DELAY (3 s)`; `claim_next` skips queued rows with a future `lease_until`. Nothing else reads `lease_until` of queued rows (reaper matches `running` only).
+- S4: clearer log "already requeued; nothing to settle". S6: e2e F3 asserts draft attempts == 2.
+- Build note T-434-build.md corrected (S1, S2, idempotency of extract and claimcheck).
+- Tests: handler-level extract (requeue keeps `extracting`; confirmed pack not moved back), claimcheck (requeue keeps `checking`, rerun ends `ready`; last attempt still releases), runner (will_requeue, delay, log).
 
-To fix (from review):
-- C1 extract: extract.py:371-372 `_reset_pack_status` runs before the requeue, so the user can confirm the checklist, then the rerun un-confirms it (extract.py:478 sets status=review unconditionally). Fix: runner helper `will_requeue(error, task)` (same rule as run_one); extract skips its reset when it returns true; extract's final write locks the pack and acts only in a pre-confirm state. Handler-level test reproducing the reviewer's scratch test.
-- C2 claimcheck: `finally: finish_check` (claimcheck.py:5313-5323) leaves `checking` before the requeue, so the rerun never sets `ready`. Fix: skip finish_check when will_requeue is true. Handler-level test.
-- S3 (do it): a short delay before a requeued task can be reclaimed (e.g. lease_until/not-before a few seconds), so the last attempt isn't spent while the DB is unstable.
-- S6 (do it): F3 asserts attempts == 2.
-- S1/S2/S4: note in build doc; S1 (settle write lost -> billed call uncounted, still capped at 2) to a follow-up task if not trivial.
-Then: full backend suite + full e2e on the exact tree, reviewer re-check, merge.
+Left: S1 (settle write lost -> billed call uncounted, capped at 2 attempts) is a known limit, noted in the build note; log a follow-up task if wanted.
+
+Verify: `cd app/backend && .venv/bin/python -m pytest -q` ; `cd app && NODE_PATH=$(npm root -g) bash scripts/e2e.sh` (needs `npm ci` in app/frontend and Postgres with role studio).
