@@ -5,6 +5,7 @@ import json
 import os
 import pwd
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -151,6 +152,58 @@ def test_a_silent_peer_does_not_hang_the_broker(broker, monkeypatch):
         assert hung.recv(100) is not None  # a failure frame or EOF, never a hang
     finally:
         hung.close()
+
+
+@pytest.fixture
+def fresh_log_budget(monkeypatch):
+    monkeypatch.setattr(pb, "_quiet_state", {"start": 0.0, "count": 0})
+
+
+def test_a_silent_peer_is_logged_once_with_a_fixed_line(broker, monkeypatch, capsys, fresh_log_budget):
+    monkeypatch.setattr(pb, "RECV_TIMEOUT", 0.3)
+    hung = socket.socket(socket.AF_UNIX)
+    hung.connect(broker.path)
+    try:
+        time.sleep(0.8)
+    finally:
+        hung.close()
+    err = capsys.readouterr().err
+    assert err.count("parse_broker: dropped a silent peer after 0.3s") == 1, err
+    assert err.count("parse_broker:") == 1
+
+
+def test_connect_then_close_logs_nothing(broker, capsys, fresh_log_budget):
+    for _ in range(3):
+        s = socket.socket(socket.AF_UNIX)
+        s.connect(broker.path)
+        s.close()
+    time.sleep(0.3)
+    assert capsys.readouterr().err == ""
+
+
+def test_other_oserrors_log_the_errno_name_only(broker, monkeypatch, capsys, fresh_log_budget):
+    class Boom(socket.socket):
+        pass
+
+    class FakeConn:
+        def getsockopt(self, *a):
+            return struct.pack("3i", 1, os.getuid(), 1)
+
+        def recv(self, *a):
+            raise OSError(errno.ECONNRESET, "secret peer text")
+
+    broker.handle(FakeConn())
+    err = capsys.readouterr().err
+    assert err == "parse_broker: dropped a peer on ECONNRESET\n", err
+
+
+def test_the_peer_behaviour_log_is_rate_limited(monkeypatch, capsys, fresh_log_budget):
+    for _ in range(50):
+        pb.log_limited("x")
+    assert capsys.readouterr().err.count("parse_broker: x") == 5
+    monkeypatch.setattr(pb, "_quiet_state", {"start": time.monotonic() - 61, "count": 99})  # the window rolled over
+    pb.log_limited("y")
+    assert capsys.readouterr().err.count("parse_broker: y") == 1
 
 
 def test_connection_flood_is_capped(tmp_path):
@@ -710,99 +763,135 @@ def test_a_worker_spawned_by_a_broker_that_keeps_setuid_has_no_capabilities_befo
 X86 = pytest.mark.skipif(not sys.platform.startswith("linux") or __import__("platform").machine() != "x86_64", reason="x86_64 Linux only")
 
 _SECCOMP_CHILD = r"""
-import errno, json, os, sys
+import ctypes, errno, json, os, sys
 sys.path.insert(0, %(backend)r)
 from app.tender import parse_broker as pb
 uid, gid = %(uid)s, %(gid)s
 if %(install)s:
     assert pb.install_seccomp(uid, gid) is True
+libc = ctypes.CDLL(None, use_errno=True)
 def t(f, *a):
     try:
         f(*a); return "ok"
     except OSError as e:
         return errno.errorcode[e.errno]
+def popen():
+    import subprocess
+    r = subprocess.run(['id', '-u'], user=10002, group=10002, extra_groups=[], capture_output=True, text=True)
+    return r.stdout.strip()
 me = os.getuid()
-res = {
-  "setresuid_keep": t(os.setresuid, -1, -1, -1),
-  "setuid_self": t(os.setuid, me),
-  "setuid_0": t(os.setuid, 0),
-  "setresuid_0": t(os.setresuid, 0, 0, 0),
-  "setreuid_0": t(os.setreuid, 0, 0),
-  "setresuid_worker": t(os.setresuid, uid, uid, uid) if uid is not None else None,
-  "setresgid_0": t(os.setresgid, 0, 0, 0),
-  "setgid_0": t(os.setgid, 0),
-  "setgroups_0": t(os.setgroups, [0]),
-  "setgroups_empty": t(os.setgroups, []),
-  "setregid_worker": t(os.setregid, gid, gid) if gid is not None else None,
+CASES = {
+  "setresuid_keep": lambda: t(os.setresuid, -1, -1, -1),
+  "setuid_self": lambda: t(os.setuid, me),
+  "setuid_0": lambda: t(os.setuid, 0),
+  "setresuid_0": lambda: t(os.setresuid, 0, 0, 0),
+  "setreuid_0": lambda: t(os.setreuid, 0, 0),
+  "setresuid_worker": lambda: t(os.setresuid, uid, uid, uid),
+  "setresgid_0": lambda: t(os.setresgid, 0, 0, 0),
+  "setgid_0": lambda: t(os.setgid, 0),
+  "setgroups_0": lambda: t(os.setgroups, [0]),
+  "setgroups_empty": lambda: t(os.setgroups, []),
+  "setregid_worker": lambda: t(os.setregid, gid, gid),
+  "setfsuid_0": lambda: libc.setfsuid(0),
+  "setfsgid_0": lambda: libc.setfsgid(0),
+  "popen": popen,
 }
-print(json.dumps(res))
+print(json.dumps(CASES[sys.argv[-1]]()))
 """
 
+IDKILL_SIGSYS = -signal.SIGSYS  # SECCOMP_RET_KILL_PROCESS: the process dies by SIGSYS (returncode -31)
+_ALL_CASES = ("setresuid_keep", "setuid_self", "setuid_0", "setresuid_0", "setreuid_0", "setresuid_worker", "setresgid_0",
+              "setgid_0", "setgroups_0", "setgroups_empty", "setregid_worker", "setfsuid_0", "setfsgid_0")
 
-def _run_child(*, uid, gid, install=True, as_user=None):
+
+def _run_case(case, *, uid, gid, install=True, as_user=None, as_broker=False):
+    """Run one syscall in its own child process (a filter kill ends the process). Returns the call's result, or "SIGSYS"
+    when the child was killed by the filter."""
     code = _SECCOMP_CHILD % {"backend": str(BACKEND), "uid": uid, "gid": gid, "install": install}
-    cmd = [sys.executable, "-c", code]
-    if as_user is not None:
-        cmd = ["setpriv", f"--reuid={as_user}", f"--regid={as_user}", "--clear-groups", "--"] + cmd
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, cwd="/")
-    assert r.returncode == 0, r.stderr
+    d = None
+    try:
+        if as_broker:
+            import tempfile
+            d = tempfile.mkdtemp(prefix="tender-launch-")
+            os.chmod(d, 0o755)
+            shutil.copytree(BACKEND / "app", os.path.join(d, "backend", "app"), ignore=shutil.ignore_patterns("__pycache__"))
+            for p in [Path(d), *Path(d).rglob("*")]:
+                os.chmod(p, 0o755 if p.is_dir() else 0o644)
+            code = code.replace(repr(str(BACKEND)), repr(os.path.join(d, "backend")))
+            cmd = ["setpriv", "--reuid=10003", "--regid=10003", "--clear-groups", "--inh-caps=-all,+setuid,+setgid",
+                   "--ambient-caps=-all,+setuid,+setgid", "--bounding-set=-all,+setuid,+setgid", "--no-new-privs", "--",
+                   sys.executable, "-I", "-c", code, case]
+            env = {"PATH": os.environ["PATH"]}
+        else:
+            cmd = [sys.executable, "-c", code, case]
+            if as_user is not None:
+                cmd = ["setpriv", f"--reuid={as_user}", f"--regid={as_user}", "--clear-groups", "--"] + cmd
+            env = None
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, cwd="/", env=env)
+    finally:
+        if d:
+            shutil.rmtree(d, ignore_errors=True)
+    if r.returncode == IDKILL_SIGSYS:
+        return "SIGSYS"
+    assert r.returncode == 0, (case, r.returncode, r.stderr)
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+def _run_child(*, uid, gid, install=True, **kw):
+    return {c: _run_case(c, uid=uid, gid=gid, install=install, **kw) for c in _ALL_CASES}
+
+
 @X86
-def test_the_filter_refuses_ids_other_than_the_workers_even_where_the_kernel_would_allow_them():
+def test_the_filter_kills_ids_other_than_the_workers_even_where_the_kernel_would_allow_them():
     # Unprivileged: the kernel itself allows setuid(own uid) and setresuid(-1,-1,-1). With the filter's worker id set to
-    # something else, only the -1 form is still allowed, so the difference is the filter, not the kernel.
+    # something else, only the -1 form is still allowed; every other change kills the process (SIGSYS), so the difference is
+    # the filter, not the kernel.
     me = os.getuid()
-    base = _run_child(uid=12345, gid=12345, install=False)
+    base = _run_child(uid=12345, gid=12345, install=False)  # control: no filter
     assert base["setuid_self"] == "ok" and base["setresuid_keep"] == "ok"
+    assert "SIGSYS" not in base.values(), base
     out = _run_child(uid=12345, gid=12345)
     assert out["setresuid_keep"] == "ok"  # -1 means "unchanged": allowed
-    assert out["setuid_self"] == "EPERM" and out["setresuid_0"] == "EPERM" and out["setuid_0"] == "EPERM"
-    assert out["setgroups_0"] == "EPERM" and out["setgid_0"] == "EPERM"
+    for case in ("setuid_self", "setuid_0", "setresuid_0", "setreuid_0", "setresgid_0", "setgid_0", "setgroups_0",
+                 "setfsuid_0", "setfsgid_0"):
+        assert out[case] == "SIGSYS", (case, out)
+    assert out["setgroups_empty"] in ("ok", "EPERM")  # size 0 is allowed by the filter (the kernel may still refuse unprivileged)
     assert me != 12345
+
+
+@X86
+def test_a_disallowed_id_change_dies_by_sigsys_with_returncode_minus_31():
+    code = _SECCOMP_CHILD % {"backend": str(BACKEND), "uid": 12345, "gid": 12345, "install": True}
+    r = subprocess.run([sys.executable, "-c", code, "setuid_0"], capture_output=True, text=True, timeout=60, cwd="/")
+    assert r.returncode == -31 and r.stdout == "", (r.returncode, r.stdout, r.stderr)
 
 
 @X86
 def test_the_filter_allows_the_workers_own_ids_and_empty_setgroups():
     me = os.getuid()
-    out = _run_child(uid=me, gid=os.getgid())
+    out = {c: _run_case(c, uid=me, gid=os.getgid()) for c in ("setuid_self", "setresuid_worker", "setregid_worker", "setresuid_0")}
     assert out["setuid_self"] == "ok" and out["setresuid_worker"] == "ok" and out["setregid_worker"] == "ok"
-    assert out["setresuid_0"] == "EPERM" or me == 0
+    assert out["setresuid_0"] == "SIGSYS" or me == 0
 
 
 @X86
 def test_no_worker_ids_means_only_unchanged_is_allowed():
-    out = _run_child(uid=None, gid=None)
-    assert out["setresuid_keep"] == "ok" and out["setuid_self"] == "EPERM"
+    assert _run_case("setresuid_keep", uid=None, gid=None) == "ok"
+    assert _run_case("setuid_self", uid=None, gid=None) == "SIGSYS"
 
 
 @X86
 @ROOT
-def test_as_root_with_the_setuid_capability_the_filter_blocks_setresuid_0_but_not_the_worker_switch():
-    # Same capability set as the broker (CAP_SETUID, CAP_SETGID) and a filter for 10002: the escape L3 proved is refused.
-    code = _SECCOMP_CHILD % {"backend": str(BACKEND), "uid": 10002, "gid": 10002, "install": True}
-    code += "\nimport subprocess\nr = subprocess.run(['id', '-u'], user=10002, group=10002, extra_groups=[], capture_output=True, text=True)\nprint(json.dumps({'popen': r.stdout.strip(), 'err': r.stderr[-200:]}))\n"
-    d = __import__("tempfile").mkdtemp(prefix="tender-launch-")
-    try:
-        os.chmod(d, 0o755)
-        # the checkout may sit under a 0700 directory: copy the code to a world-readable place
-        shutil.copytree(BACKEND / "app", os.path.join(d, "backend", "app"), ignore=shutil.ignore_patterns("__pycache__"))
-        for p in [Path(d), *Path(d).rglob("*")]:
-            os.chmod(p, 0o755 if p.is_dir() else 0o644)
-        code2 = code.replace(repr(str(BACKEND)), repr(os.path.join(d, "backend")))
-        r = subprocess.run(["setpriv", "--reuid=10003", "--regid=10003", "--clear-groups", "--inh-caps=-all,+setuid,+setgid",
-                            "--ambient-caps=-all,+setuid,+setgid", "--bounding-set=-all,+setuid,+setgid", "--no-new-privs", "--",
-                            sys.executable, "-I", "-c", code2], capture_output=True, text=True, timeout=60, cwd="/", env={"PATH": os.environ["PATH"]})
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
-    assert r.returncode == 0, r.stderr
-    lines = [json.loads(l) for l in r.stdout.strip().splitlines()]
-    res, popen = lines[-2], lines[-1]
-    assert res["setresuid_0"] == res["setuid_0"] == res["setreuid_0"] == "EPERM", res
-    assert res["setresgid_0"] == res["setgid_0"] == res["setgroups_0"] == "EPERM", res
-    assert res["setgroups_empty"] == "ok" and res["setresuid_worker"] == "ok" and res["setregid_worker"] == "ok", res
-    assert popen["popen"] == "10002", popen  # Popen(user=, group=, extra_groups=[]) still works under the filter
+def test_as_root_with_the_setuid_capability_the_filter_kills_setresuid_0_but_not_the_worker_switch():
+    # Same capability set as the broker (CAP_SETUID, CAP_SETGID) and a filter for 10002: the escape L3 proved is stopped.
+    kw = dict(uid=10002, gid=10002, as_broker=True)
+    for case in ("setresuid_0", "setuid_0", "setreuid_0", "setresgid_0", "setgid_0", "setgroups_0", "setfsuid_0", "setfsgid_0"):
+        assert _run_case(case, **kw) == "SIGSYS", case
+    assert _run_case("setgroups_empty", **kw) == "ok"
+    assert _run_case("setresuid_worker", **kw) == "ok" and _run_case("setregid_worker", **kw) == "ok"
+    assert _run_case("popen", **kw) == "10002"  # Popen(user=, group=, extra_groups=[]) still works under the filter
+    ctrl = _run_case("setresuid_0", uid=10002, gid=10002, install=False, as_broker=True)
+    assert ctrl == "ok", ctrl  # control: without the filter the same call succeeds (the escape was real)
 
 
 def test_the_filter_is_skipped_with_one_log_line_off_x86_64(monkeypatch, capsys):

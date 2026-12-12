@@ -15,6 +15,7 @@ broken peer gets a refusal or a closed socket; it cannot crash or hang the broke
 from __future__ import annotations
 
 import array
+import errno
 import json
 import os
 import socket
@@ -47,6 +48,23 @@ def log(message: str) -> None:
         pass
 
 
+_QUIET_LOG_MAX, _QUIET_LOG_WINDOW = 5, 60.0  # at most 5 peer-behaviour lines per minute: a peer cannot flood the log
+_quiet_state = {"start": 0.0, "count": 0}
+_quiet_lock = threading.Lock()
+
+
+def log_limited(message: str) -> None:
+    """log(), but dropping lines beyond _QUIET_LOG_MAX per _QUIET_LOG_WINDOW seconds. For events a peer can trigger at will."""
+    now = time.monotonic()
+    with _quiet_lock:
+        if now - _quiet_state["start"] >= _QUIET_LOG_WINDOW:
+            _quiet_state["start"], _quiet_state["count"] = now, 0
+        _quiet_state["count"] += 1
+        if _quiet_state["count"] > _QUIET_LOG_MAX:
+            return
+    log(message)
+
+
 def make_undumpable() -> None:
     """prctl(PR_SET_DUMPABLE, 0): /proc/<pid>/mem and /proc/<pid>/fd of the broker are closed to everyone but root."""
     if not sys.platform.startswith("linux"):
@@ -72,7 +90,13 @@ def clear_ambient_capabilities() -> None:
 # CAP_SETUID does not limit WHICH uid a process may take, so code execution inside the broker could setresuid(0,0,0) and own
 # root's files in the container. This classic-BPF filter (no dependency) allows the uid/gid-changing syscalls only when every
 # id argument (low 32 bits) is the worker's id or -1 (unchanged), and setgroups only with size 0, which is exactly what
-# CPython's Popen(user=, group=, extra_groups=[]) does in the child (setgroups(0), setregid, setreuid). A violation returns EPERM.
+# CPython's Popen(user=, group=, extra_groups=[]) does in the child (setgroups(0), setregid, setreuid).
+# A disallowed uid/gid change KILLS the process (SECCOMP_RET_KILL_PROCESS, SIGSYS, label "idkill", T-429): a legitimate broker
+# never makes one, so a hit means the broker is compromised and dying is the safe answer. setfsuid/setfsgid never report
+# failure through errno (libc returns the previous id), so an error return could not even be noticed by a caller; killing
+# is the only reliable refusal for them. Everything else stays non-fatal: unshare, setns and clone(CLONE_NEWUSER) return
+# EPERM ("deny"), clone3 returns ENOSYS ("enosys") so glibc/CPython fall back to clone, x32 numbers return EPERM.
+# launch.sh runs the broker in a sh loop that restarts it after one second, so a kill costs a restart, not the container.
 AUDIT_ARCH_X86_64 = 0xC000003E
 _BPF_LD_W_ABS, _BPF_JEQ_K, _BPF_JSET_K, _BPF_RET_K = 0x20, 0x15, 0x45, 0x06
 SECCOMP_RET_KILL_PROCESS, SECCOMP_RET_ALLOW = 0x80000000, 0x7FFF0000
@@ -119,16 +143,16 @@ def build_seccomp_filter(uid: int | None, gid: int | None) -> list[tuple[int, in
     op(_BPF_JSET_K, _CLONE_NEWUSER, "deny", "allow")
     label("setgroups")
     op(_BPF_LD_W_ABS, 16)  # args[0] low 32 bits = size
-    op(_BPF_JEQ_K, 0, "allow", "deny")
+    op(_BPF_JEQ_K, 0, "allow", "idkill")
     for nr, n, ident in calls:
         label(f"call{nr}")
         for i in range(n):
             op(_BPF_LD_W_ABS, 16 + 8 * i)
             if ident is None:
-                op(_BPF_JEQ_K, 0xFFFFFFFF, f"c{nr}_{i}", "deny")
+                op(_BPF_JEQ_K, 0xFFFFFFFF, f"c{nr}_{i}", "idkill")
             else:
                 op(_BPF_JEQ_K, ident, f"c{nr}_{i}", None)
-                op(_BPF_JEQ_K, 0xFFFFFFFF, f"c{nr}_{i}", "deny")
+                op(_BPF_JEQ_K, 0xFFFFFFFF, f"c{nr}_{i}", "idkill")
             label(f"c{nr}_{i}")
         op(_BPF_RET_K, SECCOMP_RET_ALLOW)
     label("allow")
@@ -138,6 +162,8 @@ def build_seccomp_filter(uid: int | None, gid: int | None) -> list[tuple[int, in
     label("enosys")
     op(_BPF_RET_K, SECCOMP_RET_ENOSYS)
     label("kill")
+    op(_BPF_RET_K, SECCOMP_RET_KILL_PROCESS)
+    label("idkill")
     op(_BPF_RET_K, SECCOMP_RET_KILL_PROCESS)
     out = []
     for idx, (code, jt, jf, k) in enumerate(prog):
@@ -328,7 +354,11 @@ class Broker:
         try:
             if conn.recv(1, socket.MSG_PEEK) == b"":  # connect-then-close (a health probe): nothing to do, nothing to log
                 return
-        except OSError:
+        except TimeoutError:  # socket.timeout: a peer that connected and said nothing
+            log_limited(f"dropped a silent peer after {RECV_TIMEOUT:g}s")
+            return
+        except OSError as exc:  # fixed format, errno name only: no peer data in the log
+            log_limited(f"dropped a peer on {errno.errorcode.get(exc.errno or 0, 'unknown')}")
             return
         req = read_request(conn)
         if req is None:
