@@ -848,6 +848,15 @@ def test_loop_error_backoff_doubles_and_is_capped(fresh_loop_log):
     assert r._loop_error(10_000) == 30.0
 
 
+def test_loop_error_backoff_is_floored_when_poll_is_zero(fresh_loop_log):
+    r = runner_mod.Runner(None, 0, 120, poll_seconds=0)
+    try:
+        raise RuntimeError("db down")
+    except RuntimeError:
+        waits = [r._loop_error(n) for n in range(1, 4)]
+    assert waits == [0.5, 1.0, 2.0]
+
+
 def test_loop_error_log_is_one_line_per_window_with_suppressed_count(monkeypatch, caplog, fresh_loop_log):
     r = runner_mod.Runner(None, 0, 120, poll_seconds=1.0)
     clock = [500.0]

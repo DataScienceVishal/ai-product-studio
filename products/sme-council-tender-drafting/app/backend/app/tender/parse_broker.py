@@ -387,8 +387,10 @@ def _wait_without_reaping(proc: subprocess.Popen, deadline: float) -> bool:
 
 
 def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_output: int,
-               ids: tuple[int, int] | None = None) -> bytes | None:
-    """Run one worker (env empty, stdin the upload) and return its stdout, or None on failure, timeout or oversize output."""
+               ids: tuple[int, int] | None = None, failure: dict | None = None) -> bytes | None:
+    """Run one worker (env empty, stdin the upload) and return its stdout, or None on failure, timeout or oversize output.
+    A non-SIGSYS death by signal is not logged here: its name goes into `failure["signal"]` so the caller can put it on its
+    single failure line (T-437, one shared-budget line per failed worker)."""
     args = [sys.executable, "-I", worker, header["kind"], str(header["max_pages"]), str(header["max_page_chars"]),
             str(header["max_file_chars"])]
     extra = {"user": ids[0], "group": ids[1], "extra_groups": []} if ids is not None else {}  # needs CAP_SETUID and CAP_SETGID
@@ -429,8 +431,8 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
         name = signal_name(proc.returncode)
         if proc.returncode == -int(signal.SIGSYS):
             log_sigsys(f"worker killed by {name}: seccomp filter hit, treat as code execution in the worker")
-        else:
-            log_limited(f"worker killed by {name}")
+        elif failure is not None:
+            failure["signal"] = name
     if proc.returncode != 0:  # (also None if the worker could not be reaped) includes the kill at the wall clock
         return None
     return b"".join(chunks)
@@ -511,12 +513,12 @@ class Broker:
             self._reply(conn, FAILED)
             return
         header, fd = req
-        out, busy = None, False
+        out, busy, failure = None, False, {}
         try:
             if self._workers.acquire(blocking=False):
                 try:
                     out = run_worker(header, fd, worker=self.worker, wall_timeout=self.wall_timeout, max_output=self.max_output,
-                                     ids=self.worker_ids)
+                                     ids=self.worker_ids, failure=failure)
                 except OSError as exc:
                     log(f"could not start a worker: {type(exc).__name__}")
                 finally:
@@ -526,7 +528,8 @@ class Broker:
         finally:
             os.close(fd)
         if out is None and not busy:
-            log_limited("a worker failed, timed out or produced too much output")
+            sig = failure.get("signal")
+            log_limited("a worker failed, timed out or produced too much output" + (f" (killed by {sig})" if sig else ""))
         self._reply(conn, out if out is not None else BUSY if busy else FAILED)
 
     @staticmethod
