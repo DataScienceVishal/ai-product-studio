@@ -412,6 +412,26 @@ def _wait_without_reaping(proc: subprocess.Popen, deadline: float, gone: threadi
         time.sleep(0.01)
 
 
+def _reap(proc: subprocess.Popen, gone: threading.Event, timeout: float) -> bool:
+    """Reap the worker ourselves instead of proc.wait(): Popen turns ECHILD into returncode 0, which would make the output of
+    a worker reaped elsewhere look like a success. On ECHILD set `gone` and a non-zero returncode so run_worker fails closed
+    and Popen never waits on the pid again (T-438). Call with the reap lock held. False if it is still running at timeout."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            pid, status = os.waitpid(proc.pid, os.WNOHANG)
+        except ChildProcessError:
+            gone.set()
+            proc.returncode = -int(signal.SIGKILL)
+            return True
+        if pid == proc.pid:
+            proc.returncode = os.waitstatus_to_exitcode(status)
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.01)
+
+
 def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_output: int,
                ids: tuple[int, int] | None = None, failure: dict | None = None) -> bytes | None:
     """Run one worker (env empty, stdin the upload) and return its stdout, or None on failure, timeout or oversize output.
@@ -451,9 +471,7 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
         _kill_group(proc, ids, reap, gone)  # also the worker's children: they share its process group
         if not gone.is_set():
             with reap:
-                try:
-                    proc.wait(_KILL_WAIT)
-                except subprocess.TimeoutExpired:
+                if not _reap(proc, gone, _KILL_WAIT):
                     log_limited("worker could not be reaped; giving up on it")
         proc.stdout.close()
     if gone.is_set():
