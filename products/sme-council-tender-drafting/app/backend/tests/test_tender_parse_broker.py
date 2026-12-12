@@ -1432,3 +1432,33 @@ def test_a_worker_reaped_elsewhere_is_not_signalled_and_its_output_is_discarded(
 def test_a_caller_without_failure_still_gets_the_signal_name_logged(tmp_path, capsys, fresh_log_budget, fresh_sigsys):
     assert _run_dying_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n") is None
     assert "worker killed by SIGTERM" in capsys.readouterr().err
+
+
+# ---- T-438: ECHILD at the final reap fails closed ----
+def test_echild_at_the_final_reap_discards_the_output(tmp_path, monkeypatch, capsys, fresh_log_budget):
+    procs = []
+    real_popen, real_waitpid = pb.subprocess.Popen, os.waitpid
+
+    def popen(*a, **kw):
+        procs.append(real_popen(*a, **kw))
+        return procs[-1]
+
+    def waitpid(pid, flags):
+        if procs and pid == procs[0].pid:
+            real_waitpid(pid, 0)  # someone else reaps it first
+            raise ChildProcessError
+        return real_waitpid(pid, flags)
+
+    monkeypatch.setattr(pb.subprocess, "Popen", popen)
+    monkeypatch.setattr(pb.os, "waitpid", waitpid)
+    out = _run_dying_worker(tmp_path, "print('{\"ok\": true}')\n", {})
+    assert out is None  # Popen.wait would have reported 0 here and trusted the output
+    assert procs[0].returncode is not None
+    assert "worker was reaped elsewhere" in capsys.readouterr().err
+
+
+def test_final_reap_keeps_real_exit_codes(tmp_path, fresh_log_budget):
+    assert _run_dying_worker(tmp_path, "print('{\"ok\": true}')\n", {}) == b'{"ok": true}\n'
+    failure = {}
+    assert _run_dying_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n", failure) is None
+    assert failure == {"signal": "SIGTERM"}
