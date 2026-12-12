@@ -522,7 +522,7 @@ def test_ai_redraft_prunes_the_oldest_version_like_a_user_save(client, app, db, 
     """T-404: the AI path no longer bypasses the cap."""
     monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
     monkeypatch.setattr(app.state.settings, "tender_draft_saves_per_minute", 1000)
-    pid, rid = confirmed_pack(client, app)
+    _, rid = confirmed_pack(client, app)
     for i in range(3):
         client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
     assert [d.version for d in _drafts(db, rid)] == [1, 2, 3]
