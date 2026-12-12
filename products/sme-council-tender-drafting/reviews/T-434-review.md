@@ -66,3 +66,50 @@ The problem is the claim in `T-434-build.md` that "handlers are rerun-safe (a le
 1. Fix C1 and C2: skip the handler cleanup when a requeue will follow, using a single runner helper. Also guard `_extract`'s final status write.
 2. Add handler-level tests for extract and claimcheck under a transient error on attempt 1.
 3. Correct the build note (S1, and the idempotency section for extract and claimcheck).
+
+## Re-check 1 (head `9ca22639`, reviewer, 2026-12-12)
+
+**Verdict: PASS**
+
+### C1 (extract un-confirm): fixed
+- `runner.will_requeue(error, task)` (runner.py:116) is the single rule: transient SQLAlchemyError and `attempts < MAX_ATTEMPTS`. `run_one` uses it (runner.py:206), and so do both handlers.
+- `extract_handler` (extract.py:372-376) re-raises without `_reset_pack_status` when a requeue follows. So the pack stays `extracting`, and `POST /confirm` is 409 until the rerun. The original race can no longer start.
+- Second layer: `_extract`'s final transaction locks the pack row with `FOR UPDATE` as its first statement, reads the status, and returns early (rollback and a warning with no document text) unless the status is in `PACK_STATES_BEFORE_CONFIRM` = {uploaded, extracting, review} (gate.py:48). The `UPDATE ... status='review'` is also filtered on those states. A deleted pack (`None`) also takes the early return.
+
+### C2 (claimcheck stuck pack): fixed
+- `finally: finish_check` is replaced (claimcheck.py:5313-5319). `finish_check` runs on success, and on an exception only when `not will_requeue`, then the exception is re-raised. `LeaseLost`, `AppError` and the last attempt all still release `checking`, as before. If the requeue write itself is lost, the task stays `running` and a lease takeover reruns it with the pack still `checking`, so the outcome is consistent.
+
+### The new tests reproduce the original scenarios
+I put `extract.py` and `claimcheck.py` back to their pre-fix versions (`f9dea5f4~1`), kept the new tests, and ran `-k t434` on both files. Three of the four handler-level tests FAIL on the old code:
+- `test_t434_transient_error_on_attempt_1_keeps_the_pack_extracting_and_requeues`
+- `test_t434_a_rerun_does_not_move_a_confirmed_pack_back_to_review`
+- `test_t434_transient_error_on_attempt_1_keeps_the_pack_checking_and_the_rerun_makes_it_ready`
+
+The fourth, `test_t434_a_non_requeued_failure_still_leaves_checking`, is a regression guard, so it passes either way, as it should. I then restored the files, and the worktree is clean. These are real handlers with an injected transient `OperationalError`, not runner stubs.
+
+The confirmed-pack test reaches its state by a direct DB update ("released then confirmed"), because the real path to that state is now closed (the first test proves confirm returns 409). That is fair: it exercises the guard in `_extract` itself.
+
+### S3 (not-before delay): no side effects found
+- `lease_until` is read only in `runner.py`: by `claim_next`, by `extend_lease`/`_owned` (both fenced on `status='running'`), and by the reaper branch (`status='running' & lease_until < now`). Routes and the frontend never read it. Every route check on a live task uses `status IN ('queued','running')`, so a delayed requeued row still counts as live. That is the intended invariant: no second extract, draft or check can be queued meanwhile.
+- `claim_next` skips the delayed row and takes the next-oldest claimable row (`ORDER BY created_at LIMIT 1` with the filter applied), so the delay does not block the queue. The `ix_ai_tasks_queue (status, lease_until)` index still covers the predicate.
+- A claim clears the not-before time (it sets `lease_until = now + lease`). A requeued row has `attempts=1 < MAX`, so the `attempts_exhausted` branch is not affected.
+- `not_before` is computed from the app clock once, before `_finish_retrying`. If the retries take longer than 3 s, the delay has already passed by the time the row lands. That is harmless.
+
+### S4 and S6: done
+- S4: `_already_queued` matches only our own attempts and a `queued` status, and only for a non-`queued` write. `test_t434_requeue_that_landed_is_logged_as_requeued_not_lease_lost` covers it.
+- S6: F3 now asserts `draft.attempts === 2`, and the e2e run below passed with it.
+
+### No new correctness bugs found
+- The draft handler has no pack-status cleanup on exception, so nothing else needs the `will_requeue` guard. ingest and parse_worker do not run through `run_one`.
+- In claimcheck, if `finish_check` itself raises on the last attempt, the error chains over the original. That matches the old `finally` behaviour.
+
+### Non-blocking notes
+- N1. T-434-build.md:18 says "A follow-up task is logged" for S1, but I found no such task on `state/BOARD.md` (branch or `origin/main`) and no HURDLES entry. The Studio Lead should add the board task (settle-write-lost undercount) when merging.
+- N2. When `_extract` drops a result because the pack moved on, the task ends `done` with no note code, and the tokens are billed silently. That is acceptable because the state can only be reached via takeover or manual DB edits now. A NOTE_CODE could be added later if it shows up in logs.
+
+### Evidence (run by the reviewer at `9ca22639`, local Postgres)
+- `pytest tests/test_tender_ai.py tests/test_tender_extract.py tests/test_tender_claimcheck.py tests/test_tender_draft.py`: **213 passed** in 34.8 s.
+- Every test file that touches the runner (adds `test_tender_ai_gate.py` and `test_tender_caps_t253.py`): **280 passed** in 50.5 s.
+- Pre-fix handlers with the new tests, `-k t434`: **3 FAILED** (the expected reproductions listed above).
+- `E2E_ONLY=tender_outage NODE_PATH=$(npm root -g) bash scripts/e2e.sh`: rc 0, **E2E PASS F3** (attempts == 2 asserted) and **E2E PASS F4**.
+- Full backend suite (13660 pass, 72 skip, 31 xfail) and full e2e (21 PASS) are as the builder reported. I did not re-run them in this re-check.
