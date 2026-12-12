@@ -170,6 +170,7 @@ function FailedTask({ status }: { status: PackStatus | null }) {
 const FAILED_REASON: Record<string, string> = {
   email_not_verified: "Confirm your email address, then run it again.",
   plan_required: "Your trial or plan has ended. Choose a plan, then run it again.",
+  too_many_versions: "This answer already has the most saved versions allowed, so the new draft was not saved. Copy your text into a new question or start a new pack.",
   rate_limited: "Too many requests just now. Wait a minute, then run it again.",
 };
 

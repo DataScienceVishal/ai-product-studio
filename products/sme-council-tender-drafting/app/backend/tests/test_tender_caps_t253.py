@@ -11,7 +11,7 @@ from app.tender_models import AITask, Requirement
 from . import tender_files as tf
 from .conftest import sign_up, verify_email
 from .test_tender_draft import client, confirmed_pack, db, latest, run  # noqa: F401
-from .test_tender_extract import QUESTIONS, setup_pack
+from .test_tender_extract import setup_pack
 from .test_tender_ingest import make_pack, tender_url, up
 
 
@@ -479,7 +479,7 @@ def test_attested_versions_are_kept_and_cap_then_refuses(client, app, db, monkey
         db.add(ClaimAttestation(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), claim_id=uuid.uuid4(), draft_id=d.id,
                                 text_sha256=d.text_sha256, claim_span="x", note="n"))
     db.commit()
-    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})   # prunes the one unattested, non-latest? none left but v3 is latest
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})   # v1, v2 attested and v3 is the latest: nothing can be pruned
     assert r.status_code == 409 and r.json()["error"] == "too_many_versions" and "attestations" in r.json()["message"]
     assert [d.version for d in _drafts(db, rid)][:2] == [ds[0].version, ds[1].version]
 
@@ -496,6 +496,7 @@ def test_exported_pack_versions_are_never_pruned(client, app, db, monkeypatch):
     db.add(ExportRecord(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), signoff_id=so.id, docx_sha256="0" * 64)); db.commit()
     r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})
     assert r.status_code == 409 and "exported" in r.json()["message"] and len(_drafts(db, rid)) == 3
+    assert "support" not in r.json()["message"] and "new question" in r.json()["message"]  # no action we cannot offer
 
 
 def test_draft_text_size_limit_still_applies(client, app):
@@ -515,3 +516,35 @@ def test_requirement_evidence_shares_the_search_bucket(client, other, app, monke
         r = client.get(u)
         assert r.status_code == 429 and r.json()["error"] == "rate_limited" and "Retry-After" in r.headers
     assert other.get("/api/evidence/search?q=cleaning").status_code == 200     # other tenant unaffected
+
+
+def test_ai_redraft_prunes_the_oldest_version_like_a_user_save(client, app, db, monkeypatch):
+    """T-404: the AI path no longer bypasses the cap."""
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    monkeypatch.setattr(app.state.settings, "tender_draft_saves_per_minute", 1000)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(3):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    assert [d.version for d in _drafts(db, rid)] == [1, 2, 3]
+    assert client.post(f"/api/requirements/{rid}/redraft").status_code == 202
+    run(app)
+    db.expire_all()
+    assert [(d.version, d.author) for d in _drafts(db, rid)] == [(2, "user"), (3, "user"), (4, "ai")]
+
+
+def test_ai_redraft_that_cannot_make_room_fails_the_task_cleanly(client, app, db, monkeypatch):
+    from app.tender_models import ClaimAttestation
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(3):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    for d in _drafts(db, rid)[:2]:
+        db.add(ClaimAttestation(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), claim_id=uuid.uuid4(), draft_id=d.id,
+                                text_sha256=d.text_sha256, claim_span="x", note="n"))
+    db.commit()
+    assert client.post(f"/api/requirements/{rid}/redraft").status_code == 202
+    run(app)
+    db.expire_all()
+    assert len(_drafts(db, rid)) == 3 and all(d.author == "user" for d in _drafts(db, rid))  # nothing exceeded the cap
+    task = db.scalars(select(AITask).where(AITask.pack_id == uuid.UUID(pid)).order_by(AITask.created_at.desc())).first()
+    assert task.status == "failed" and task.error_code == "too_many_versions"
