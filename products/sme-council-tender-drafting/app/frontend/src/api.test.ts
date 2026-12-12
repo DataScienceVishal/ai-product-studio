@@ -255,7 +255,7 @@ describe("apiJsonDownload (T-413: a truncated export is an error, not a saved fi
 
   it("refuses a 200 body that does not parse (cut off at the server's wall-time cap)", async () => {
     fetchMock.mockResolvedValue(raw(200, '{"tenant":{"id":"t"},"documents":[{"a":1},{"a"'));
-    const err = await apiJsonDownload("/api/account/export").catch((e) => e);
+    const err = (await apiJsonDownload("/api/account/export").catch((e) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe("export_incomplete");
     expect(err.message).toMatch(/did not finish/);
