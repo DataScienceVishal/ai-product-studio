@@ -316,25 +316,42 @@ class _Killer:
         libc = ctypes.CDLL(None, use_errno=True)
         if libc.syscall(_SYS_SETRESUID, ctypes.c_long(-1), ctypes.c_long(self.uid), ctypes.c_long(-1)) != 0:
             self.error = ctypes.get_errno()
+            # Logged once, unrated (T-433): every later kill through this thread fails, and kill() callers log only the
+            # rate-limited "worker killer thread failed", which would hide the cause.
+            log(f"killer thread setup failed ({errno.errorcode.get(self.error, self.error)}); workers cannot be killed")
         ready.set()
         while True:
-            pgid, done = self.queue.get()
+            item = self.queue.get()
             try:
-                if self.error is None:
-                    os.killpg(pgid, signal.SIGKILL)
-                    done.append(True)
+                with item.lock:
+                    # A request whose caller gave up (kill() timed out) is skipped: its pgid may since have been reaped
+                    # and reused by another worker (T-433). Checked under the item lock, so it cannot be cancelled mid-kill.
+                    if item.cancelled or self.error is not None:
+                        continue
+                    os.killpg(item.pgid, signal.SIGKILL)
+                    item.ok = True
             except OSError as exc:
                 log_limited(f"worker group kill failed ({errno.errorcode.get(exc.errno, exc.errno)})")
             finally:
-                done.append(None)  # any appended item means finished; True means success
+                item.done.set()
 
     def kill(self, pgid: int) -> bool:
-        done: list = []
-        self.queue.put((pgid, done))
-        deadline = time.monotonic() + _KILL_WAIT
-        while not done and time.monotonic() < deadline:
-            time.sleep(0.002)
-        return bool(done) and done[0] is True
+        item = _KillRequest(pgid)
+        self.queue.put(item)
+        item.done.wait(_KILL_WAIT)
+        with item.lock:
+            if not item.done.is_set():
+                item.cancelled = True  # the thread will skip it if it ever gets there
+            return item.ok
+
+
+class _KillRequest:
+    """One queued killpg. `lock` makes "skip if cancelled, else kill" in the thread atomic against kill()'s cancel."""
+
+    def __init__(self, pgid: int):
+        self.pgid, self.ok, self.cancelled = pgid, False, False
+        self.lock = threading.Lock()
+        self.done = threading.Event()
 
 
 _killers: dict[int, _Killer] = {}
@@ -348,7 +365,8 @@ def _killer_for(uid: int) -> _Killer:
         return _killers[uid]
 
 
-def _kill_group(proc: subprocess.Popen, ids: tuple[int, int] | None, reap: threading.Lock) -> None:
+def _kill_group(proc: subprocess.Popen, ids: tuple[int, int] | None, reap: threading.Lock,
+                gone: threading.Event | None = None) -> None:
     """SIGKILL the worker's whole process group (it is its own session leader, so pgid == proc.pid), grandchildren included.
 
     With worker ids the signal is sent by the killer thread (see _Killer); without them (tests, dev) the broker owns the worker.
@@ -357,8 +375,8 @@ def _kill_group(proc: subprocess.Popen, ids: tuple[int, int] | None, reap: threa
     `reap` serialises this check against the single place that reaps (proc.wait), so the timer thread firing while the main
     thread finishes cannot signal a recycled pid."""
     with reap:
-        if proc.returncode is not None:
-            return
+        if proc.returncode is not None or (gone is not None and gone.is_set()):
+            return  # reaped (or reaped elsewhere, see _wait_without_reaping): the pgid may already be someone else's
         try:
             if ids is None:
                 os.killpg(proc.pid, signal.SIGKILL)
@@ -372,14 +390,22 @@ def _kill_group(proc: subprocess.Popen, ids: tuple[int, int] | None, reap: threa
                 pass
 
 
-def _wait_without_reaping(proc: subprocess.Popen, deadline: float) -> bool:
+def _wait_without_reaping(proc: subprocess.Popen, deadline: float, gone: threading.Event, reap: threading.Lock) -> bool:
     """Wait until the worker has exited, leaving it as an unreaped zombie (waitid WNOWAIT) so its pid, which is also its
-    process group id, stays reserved until _kill_group has had its chance. False if the deadline passes first."""
+    process group id, stays reserved until _kill_group has had its chance. False if the deadline passes first.
+
+    ChildProcessError means something else already reaped the worker, so its pid may be reused: set `gone` (under the reap
+    lock, so the timer thread cannot be mid-check) and _kill_group will not signal it; run_worker then fails closed (T-433)."""
     while True:
         try:
             if os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None:
                 return True
         except ChildProcessError:
+            with reap:
+                gone.set()
+                # Mark it reaped so Popen.__del__ / subprocess._cleanup never waitpid() a pid that may now be a sibling
+                # worker's (that would reap the sibling's WNOWAIT zombie and free its pgid).
+                proc.returncode = -int(signal.SIGKILL)
             return True
         if time.monotonic() >= deadline:
             return False
@@ -390,14 +416,16 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
                ids: tuple[int, int] | None = None, failure: dict | None = None) -> bytes | None:
     """Run one worker (env empty, stdin the upload) and return its stdout, or None on failure, timeout or oversize output.
     A non-SIGSYS death by signal is not logged here: its name goes into `failure["signal"]` so the caller can put it on its
-    single failure line (T-437, one shared-budget line per failed worker)."""
+    single failure line (T-437, one shared-budget line per failed worker). Without `failure` the name is logged here through
+    log_limited instead, so no caller can drop it (T-433)."""
     args = [sys.executable, "-I", worker, header["kind"], str(header["max_pages"]), str(header["max_page_chars"]),
             str(header["max_file_chars"])]
     extra = {"user": ids[0], "group": ids[1], "extra_groups": []} if ids is not None else {}  # needs CAP_SETUID and CAP_SETGID
     proc = subprocess.Popen(args, env={}, cwd="/", stdin=fd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             close_fds=True, start_new_session=True, **extra)
     reap = threading.Lock()
-    timer = threading.Timer(wall_timeout, _kill_group, (proc, ids, reap))
+    gone = threading.Event()  # set if the worker was reaped outside proc.wait (ChildProcessError)
+    timer = threading.Timer(wall_timeout, _kill_group, (proc, ids, reap, gone))
     timer.start()
     chunks: list[bytes] = []
     size = 0
@@ -416,23 +444,29 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
             if size > max_output:
                 return None
             chunks.append(chunk)
-        if not _wait_without_reaping(proc, deadline):
+        if not _wait_without_reaping(proc, deadline, gone, reap):
             return None
     finally:
         timer.cancel()
-        _kill_group(proc, ids, reap)  # also the worker's children: they share its process group
-        with reap:
-            try:
-                proc.wait(_KILL_WAIT)
-            except subprocess.TimeoutExpired:
-                log_limited("worker could not be reaped; giving up on it")
+        _kill_group(proc, ids, reap, gone)  # also the worker's children: they share its process group
+        if not gone.is_set():
+            with reap:
+                try:
+                    proc.wait(_KILL_WAIT)
+                except subprocess.TimeoutExpired:
+                    log_limited("worker could not be reaped; giving up on it")
         proc.stdout.close()
+    if gone.is_set():
+        log_limited("worker was reaped elsewhere; result discarded")
+        return None  # exit status unknown (Popen would report 0 on ECHILD), so never trust the output
     if proc.returncode is not None and proc.returncode < 0:
         name = signal_name(proc.returncode)
         if proc.returncode == -int(signal.SIGSYS):
             log_sigsys(f"worker killed by {name}: seccomp filter hit, treat as code execution in the worker")
         elif failure is not None:
             failure["signal"] = name
+        else:  # a caller without `failure` still gets the name logged (T-433)
+            log_limited(f"worker killed by {name}")
     if proc.returncode != 0:  # (also None if the worker could not be reaped) includes the kill at the wall clock
         return None
     return b"".join(chunks)
