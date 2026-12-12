@@ -96,3 +96,66 @@ Also:
 All workers share uid 10002, so a compromised worker can `kill(-1, SIGSTOP/SIGKILL)` other tenants' concurrent workers
 (cross-tenant DoS, not a data read: workers are undumpable). With fix 1 those workers are still killed at the clock.
 Per-request uids would remove this; not required for this gate.
+
+## Re-check 1 (head 3979624a): CHANGES (documentation only, the code passes)
+
+The killer is now a broker thread whose effective uid alone is 10002, set with a raw `setresuid(-1, 10002, -1)`. It never
+switches back. All waits now have a time limit.
+
+**M1-b is fixed (PASS).** I reran my hostile-worker probe under the real profile (`BROKER_SETPRIV`, seccomp,
+`wall_timeout=1.0`). This time the worker loops SIGSTOP over every pid in `/proc` for 10 s. To make sure the killer thread
+already existed, a first request created it. Result:
+
+```
+reply b'{"ok": false, "code": "parse_failed"}' 1.0      <- returned at the 1 s clock, not 15 s
+no uid-10002 process left afterwards
+```
+
+From inside the worker I tried each broker thread, killer thread included (4 tids):
+
+| Attempt | Result |
+|---|---|
+| `tgkill(SIGSTOP)` | EPERM |
+| `PTRACE_ATTACH` | EPERM |
+| open `/proc/<broker>/task/<tid>/mem` | EACCES |
+| `kill(broker)` | EPERM |
+| `listdir /proc/<broker>/fd` | EACCES |
+
+This matches the kernel rules:
+- Signals: `kill_ok_by_cred` compares the sender's uid and euid with the target thread's real and saved uid, which are
+  10003.
+- ptrace: `ptrace_may_access` needs the caller's fsuid to equal the target's uid, euid and suid, and the broker's mm is
+  undumpable anyway.
+
+**Tests.** `test_the_killer_threads_euid_change_is_per_thread` checks that the main thread is 10003 x4 and the killer
+thread is 10003/10002/10003/10002. The suite passed with 65 passed and 0 skipped as root. The three new root tests then
+passed 5 out of 5 times on repeat. One earlier full run failed in `_run_under_broker_profile` with an extra uid-10002 pid.
+That run overlapped other agents' probes, which also use uid 10002 on this host, so I count it as a flake of the
+"no new uid-10002 process" check rather than a product bug.
+
+**Abuse of the euid-10002 thread: PASS.**
+- It only runs `_Killer._run`: a `queue.get`, `os.killpg`, and `log_limited`, which prints to the stderr fd that is
+  already open, so no permission check is involved.
+- It opens no files or sockets and creates no threads or processes, so nothing inherits its credentials.
+- Python signal handlers run on the main thread.
+- The only other code that could run on it is a CPython GC finalizer triggered there. The broker has no finalizer that
+  opens a path, so this is Low and theoretical.
+- The killer can only send `SIGKILL` to a pgid taken from `proc.pid`. With euid 10002 it can reach uid-10002 processes
+  only.
+
+**Pid reuse: PASS, with one Low.** If `_Killer.kill` gives up after 5 s, the `(pgid, done)` item stays in the queue. A
+killer thread that was stalled for more than 5 s (only possible through extreme GIL or CPU starvation, not something a
+worker controls) could later `killpg` a pgid that was reaped and reused in the meantime. Only uid-10002 processes, meaning
+other workers, could be hit. Suggestion: mark the item cancelled when the wait times out, and have the thread skip
+cancelled items.
+
+**SECURITY.md: FAIL (must fix).** The bullet now says "every wait is bounded so a failed kill cannot hold the slot". That
+is true, but it leaves out the residual. If the kill fails, for example because the thread's `setresuid` was refused
+(`k.error`), `run_worker` returns after `wall_timeout + 5 s`. It frees the slot and leaves the worker running as an
+**abandoned, unkillable uid-10002 process**. That process is bounded only by its own RLIMIT_CPU (15 s CPU) and RLIMIT_AS
+(512 MiB). Repeated failures could fill the 1 GiB container. The only sign of it is the log line "worker could not be
+reaped; giving up on it", which is rate-limited.
+
+Required: add one sentence to that bullet describing this residual and its bounds, and say that the log line is the
+signal to restart. Optionally, make the broker exit (the `sh` loop restarts it) when `_Killer.error` is set or a kill
+fails, so it fails closed. The code needs no other change for this gate.
