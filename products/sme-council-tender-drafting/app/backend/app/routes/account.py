@@ -40,7 +40,7 @@ def _truncated(tenant_id, max_seconds) -> None:
 
 
 def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int, max_seconds: float | None = None,
-                   clock: Callable[[], float] = time.monotonic) -> Iterator[bytes]:
+                   clock: Callable[[], float] | None = None) -> Iterator[bytes]:
     """The export JSON written piece by piece, so memory does not grow with the tenant. Every database read (each page
     of each table, and the token count) uses its own short session closed before the bytes are yielded: while the
     client is slow or stalled, this holds no pooled connection and no open transaction.
@@ -48,6 +48,7 @@ def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int, max_seconds
     Wall-time cap (T-413): `max_seconds` is checked between pages. Past it the stream just ends, with a WARNING (tenant
     id only, no content). The body is then cut off without its closing brackets, so it is invalid JSON and cannot be
     mistaken for a complete export (the same as a failure part-way); the caller retries."""
+    clock = clock or time.monotonic
     deadline = None if max_seconds is None else clock() + max_seconds
     yield b"{" + ",".join(f"{_json(k)}:{_json(v)}" for k, v in head.items()).encode() + b","
     for key, rows in iter_tender_export(sessions, tenant_id, chunk_rows):

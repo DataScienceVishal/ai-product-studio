@@ -238,9 +238,9 @@ def test_stale_release_does_not_free_the_new_holder():
     new = slots.acquire(tid)  # the old slot expired, so the same tenant can take it again
     slots.release(tid, old)  # late release of the expired slot
     assert slots._tenants == {tid}
-    with pytest.raises(Exception) as e:
-        slots.acquire(tid)
-    assert getattr(e.value, "status_code", None) == 429
+    from app.errors import AppError
+    with pytest.raises(AppError):
+        slots.acquire(tid)  # still held by the new holder
     slots.release(tid, new)
     assert slots._tenants == set()
     slots.acquire(tid)
@@ -252,7 +252,8 @@ def test_expired_slot_frees_the_global_cap_but_a_live_one_does_not():
     slots = ExportSlots(1, max_age=600, clock=clock)
     slots.acquire(uuid.uuid4())
     clock.t += 599
-    with pytest.raises(Exception):
+    from app.errors import AppError
+    with pytest.raises(AppError):
         slots.acquire(uuid.uuid4())
     clock.t += 2
     slots.acquire(uuid.uuid4())
@@ -328,7 +329,7 @@ def test_stalled_stream_stops_at_the_deadline_and_frees_the_slot(new_client, app
     assert len(warn) == 1 and str(tid) == warn[0].export_tenant_id
     assert "item" not in warn[0].getMessage()  # no tenant content
     assert app.state.export_slots._tenants == set()
-    assert app.state.pool_checked_out == 0 if hasattr(app.state, "pool_checked_out") else app.state.db.engine.pool.checkedout() == 0
+    assert app.state.db.engine.pool.checkedout() == 0
 
 
 def test_stream_without_a_deadline_or_before_it_is_complete(database):
