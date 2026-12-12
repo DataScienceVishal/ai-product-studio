@@ -57,6 +57,18 @@ describe("packs list and upload", () => {
     expect(calls(m, `POST /api/packs/${PID}/documents`)).toBe(1);
   });
 
+  it("shows the server's hourly upload message when the tender file is refused with 429", async () => {
+    const msg = "You've reached the limit of 10 tender uploads an hour. Try again in about 7 minutes.";
+    serve({ "GET /api/packs": { packs: [] }, "POST /api/packs": () => reply(201, pack()),
+      [`POST /api/packs/${PID}/documents`]: () => reply(429, { error: "upload_rate_limited", message: msg }) });
+    render(<PacksPage />);
+    fireEvent.change(await screen.findByLabelText("Pack title"), { target: { value: "T" } });
+    fireEvent.change(screen.getByLabelText("Buyer (council)"), { target: { value: "B" } });
+    fireEvent.change(screen.getByLabelText(/Tender document/), { target: { files: [new File(["x"], "t.pdf")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Create pack" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(msg);
+  });
+
   it("shows the server's error when creation fails", async () => {
     serve({ "GET /api/packs": { packs: [] }, "POST /api/packs": () => reply(422, { error: "invalid_input", message: "Title is required." }) });
     render(<PacksPage />);
@@ -295,6 +307,17 @@ describe("evidence library", () => {
     expect((await screen.findByText(/3 passages are now available/))).toBeTruthy();
     expect(await screen.findByText("quality.txt")).toBeTruthy();
     expect(calls(m, "GET /api/evidence/documents")).toBe(2);
+  });
+  it("shows the server's hourly upload message for a 429 refusal, not the per-minute AI text", async () => {
+    const msg = "You've reached the limit of 60 evidence uploads an hour. Try again in about 12 minutes.";
+    serve({ "GET /api/evidence/documents": { documents: [] },
+      "POST /api/evidence/documents": () => reply(429, { error: "upload_rate_limited", message: msg }) });
+    render(<EvidencePage />);
+    fireEvent.change(await screen.findByLabelText(/^File/), { target: { files: [new File(["x"], "a.txt")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(msg);
+    expect(alert.textContent).not.toMatch(/Too many (AI )?(requests|attempts)/);
   });
   it("offers sample data on an empty library, calls the endpoint and opens the pack", async () => {
     const m = serve({ "GET /api/evidence/documents": { documents: [] },

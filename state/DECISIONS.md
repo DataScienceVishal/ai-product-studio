@@ -1379,3 +1379,6 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 ## 2026-12-12T22:38Z run 0bcb: T-385 time bar and walkthrough
 - The "core job" time bar is 10 minutes (DoD), not SPEC A9's 15; the stricter one wins. SPEC left unedited; this entry is the reconciliation. Reversible.
 - Merged the T-385 machine walkthrough (opt-in e2e only, no product code). It estimates the full demo job at ~29-33 min central, so the time-to-value gap is a product problem, not a measurement gap. Prioritised T-441 (upload limit, high) and T-443 (review burden) ahead of the checker lows. Reversible.
+
+## 2026-12-12T23:30Z run 85ed: T-441 upload limit design
+- Evidence uploads get their own hourly bucket (`evidence_uploads_per_hour`, default 60) separate from tender uploads (`uploads_per_hour` stays 10). Abuse stays capped by the existing pages/day, chars/day and evidence-library caps. A 429 on upload now says it is an hourly limit and how many minutes to wait. Reversible (one setting).
