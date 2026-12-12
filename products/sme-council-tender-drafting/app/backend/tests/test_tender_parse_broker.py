@@ -356,7 +356,8 @@ def test_a_saturated_broker_answers_busy_and_the_app_maps_it(tmp_path, monkeypat
     w = script(tmp_path, "import time\ntime.sleep(1.5)\nprint('{\"ok\": true}')\n")
     b = start(tmp_path, worker=w, max_workers=1)
     try:
-        t = threading.Thread(target=lambda: ask(b.path, frame(GOOD)))
+        first = []
+        t = threading.Thread(target=lambda: first.append(json.loads(ask(b.path, frame(GOOD)))))
         t.start()
         time.sleep(0.5)
         assert json.loads(ask(b.path, frame(GOOD))) == {"ok": False, "code": "busy"}
@@ -364,6 +365,7 @@ def test_a_saturated_broker_answers_busy_and_the_app_maps_it(tmp_path, monkeypat
         assert ingest.run_worker("txt", TEXT, 60) == {"ok": False, "code": "busy"}
         assert ingest.REFUSALS["busy"][0] == 503
         t.join()
+        assert first == [{"ok": True}]  # the slot holder was served, not silently dropped
     finally:
         b.close()
 
