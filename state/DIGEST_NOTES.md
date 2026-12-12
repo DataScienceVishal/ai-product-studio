@@ -23,3 +23,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - Run 519e: T-420 merged. Tender backend root tests (parse broker privilege checks) now run and pass in a fresh container: 46/46 broker tests, full suite 13,592 passed, 0 failed. The 3 "environmental" failures were a test bug (pgrep pattern + ps truncation), not a product issue.
 - Run 519e: T-419 merged. Tender e2e tests now wait on the exact server responses instead of 'network idle', and a mutation check showed they fail when the response is missing.
 - Run 519e: T-421 merged (review follow-ups from T-419/T-420). Reviewer found one flaky backend test (1 in 10 runs, test-only race); queued as T-422.
+- Run 519e: T-422 merged. The one flaky broker test is fixed (0 failures in 50+ repeated runs). Totals this run: 4 small tasks merged (T-419..T-422), full backend suite 13,593 passed, 0 failed.
