@@ -461,7 +461,7 @@ class Broker:
         creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
         _pid, uid, _gid = struct.unpack("3i", creds)
         if uid != self.allowed_uid:
-            log(f"refused a peer with uid {uid}")
+            log_limited(f"refused a peer with uid {uid}")
             return  # not the app: no reply, no work
         try:
             if conn.recv(1, socket.MSG_PEEK) == b"":  # connect-then-close (a health probe): nothing to do, nothing to log
@@ -474,7 +474,7 @@ class Broker:
             return
         req = read_request(conn)
         if req is None:
-            log("refused a bad request")
+            log_limited("refused a bad request")
             self._reply(conn, FAILED)
             return
         header, fd = req
@@ -493,7 +493,7 @@ class Broker:
         finally:
             os.close(fd)
         if out is None and not busy:
-            log("a worker failed, timed out or produced too much output")
+            log_limited("a worker failed, timed out or produced too much output")
         self._reply(conn, out if out is not None else BUSY if busy else FAILED)
 
     @staticmethod
