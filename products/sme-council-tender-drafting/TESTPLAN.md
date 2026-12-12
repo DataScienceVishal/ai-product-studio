@@ -37,7 +37,7 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | F2 | AI slow call and lease takeover | Worker killed mid-task | Task taken over once, then failed | API `test_tender_ai.py::test_lease_extends_per_call_and_a_killed_worker_is_taken_over` | COVERED-AUTO |
 | F3 | Database down while a task runs | Stop Postgres 15 s with draft task running, restart | Worker survives, UI explains, task finishes or fails clearly | API `test_platform.py::test_health_reports_database_down` (health only); HUNT | HUNT-RUN (B-4, B-5) |
 | F4 | Database down, user clicks | Reload during outage | Error page that says "try again", not "sign in" | HUNT | HUNT-RUN (B-4) |
-| F5 | Bad input (empty, whitespace, wrong type, 5000-char title, 110-char unbroken name) | Upload / create pack / sign up | Field-level plain message | API `test_text_input.py`, `test_tender_ingest.py`; HUNT | AUTO e2e `tender_inputs.cjs` (F5); GAP-F5a open (raw wording on a whitespace title) |
+| F5 | Bad input (empty, whitespace, wrong type, 5000-char title, 110-char unbroken name) | Upload / create pack / sign up | Field-level plain message | API `test_text_input.py`, `test_tender_ingest.py`; HUNT | AUTO e2e `tender_inputs.cjs` (F5); GAP-F5a closed in T-424 (plain "Pack title can't be empty.", asserted) |
 | F6 | Offline / network drop on submit | Browser offline, Upload | "Can't reach the server" message, button usable again | HUNT | AUTO e2e `tender_regression.cjs` (F6) |
 | F7 | Slow network (3 s per API call) | Open packs page | Loading state, no error | HUNT | AUTO e2e `tender_regression.cjs` (F7) |
 
@@ -64,9 +64,9 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 
 ## 6. Not covered (honest list)
 
-Closed in T-398c: F1, F5, L2, L3, U5 (see `T-398c-build.md`). Still HUNT-RUN: F3, F4 (need Postgres stopped under a running server). GAP-F5a: a whitespace-only pack title shows "Pack title: String should have at least 1 character".
+Closed in T-398c: F1, F5, L2, L3, U5 (see `T-398c-build.md`). Still HUNT-RUN: F3, F4 (need Postgres stopped under a running server). GAP-F5a closed in T-424: a whitespace-only pack title now reads "Pack title can't be empty." (asserted in `tender_inputs.cjs`).
 
-Closed in T-398b: T2, F6, F7, U1, U2, U4 (AUTO, see `T-398b-build.md`). Still HUNT-RUN with no automated test: F1, F3, F4, F5, L2, L3, U5 (also C2, C8, C9, T1 browser parts).
+Closed in T-398b: T2, F6, F7, U1, U2, U4 (AUTO, see `T-398b-build.md`). Still HUNT-RUN with no automated test: F1, F3, F4, F5, L2, L3, U5 (since closed in T-398c) (also C2, C8, C9, T1 browser parts).
 
 Closed in T-398: L4, U3 (COVERED-AUTO). Closed in T-412: L5 (COVERED-AUTO; `dir="auto"` on free-text elements only).
 
