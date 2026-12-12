@@ -404,6 +404,7 @@ const FLAG_TEXT: Record<string, string> = {
   limit_conflict: "Limits disagree", duplicate: "Possible duplicate", low_confidence: "Low confidence",
   text_truncated: "The question was cut at 4000 characters; read the original", cap_reached: "The checklist is full, so some items were not added",
   backstop_reached: "This pack has reached its overall item limit, so some items were not added",
+  pack_moved_on: "The checklist was confirmed while this extraction was running, so its new items were not added",
 };
 const flagText = (f: string) => FLAG_TEXT[f] ?? f.replace(/_/g, " ");
 
