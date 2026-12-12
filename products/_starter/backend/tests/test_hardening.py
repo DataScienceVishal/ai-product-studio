@@ -906,21 +906,30 @@ def test_soft_cap_warning_rearms_on_the_next_utc_day(app, new_client, caplog, mo
 
 
 def test_soft_cap_warning_is_logged_once_across_threads(monkeypatch, caplog):
+    """Deterministic proof of the lock: hold it ourselves, the over-cap path must block until we release it."""
     import logging
     import threading
     import app.routes.auth as auth_routes
     monkeypatch.setattr(auth_routes, "_soft_cap_warned_on", None)
     caplog.set_level(logging.WARNING, logger="app.auth")
     day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    barrier = threading.Barrier(16)
-
-    def go():
-        barrier.wait()
-        auth_routes._warn_over_soft_cap(day, 5, 1)
-    threads = [threading.Thread(target=go) for _ in range(16)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    workers = [threading.Thread(target=auth_routes._warn_over_soft_cap, args=(day, 5, 1), daemon=True) for _ in range(2)]
+    auth_routes._soft_cap_lock.acquire()
+    try:
+        for t in workers:
+            t.start()
+        for t in workers:
+            t.join(timeout=0.3)
+        assert all(t.is_alive() for t in workers), "workers must block on _soft_cap_lock"
+        assert _soft_records(caplog) == []
+        assert auth_routes._soft_cap_warned_on is None
+    finally:
+        auth_routes._soft_cap_lock.release()
+    for t in workers:
+        t.join(timeout=5)
+    assert not any(t.is_alive() for t in workers)
     assert len(_soft_records(caplog)) == 1
+    assert auth_routes._soft_cap_warned_on == day
 
 
 def test_caps_are_read_from_the_environment(monkeypatch):
