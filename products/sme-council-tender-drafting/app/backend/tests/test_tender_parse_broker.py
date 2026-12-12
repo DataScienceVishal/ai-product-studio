@@ -1,5 +1,6 @@
 """T-403 (security gate L1): the parse broker protocol, the app-side client and the no-capabilities launcher chain."""
 import array
+import errno
 import json
 import os
 import pwd
@@ -600,6 +601,21 @@ def test_broker_main_fails_closed_when_the_ambient_clear_is_refused(monkeypatch,
     assert capsys.readouterr().err.count("parse_broker:") == 1
 
 
+def test_clear_ambient_capabilities_carries_the_errno_when_refused(monkeypatch):
+    if not sys.platform.startswith("linux"):
+        pytest.skip("prctl is Linux only")
+    import ctypes
+
+    class FakeLibc:
+        def prctl(self, option, *args):
+            ctypes.set_errno(errno.EPERM)
+            return -1
+    monkeypatch.setattr(ctypes, "CDLL", lambda *a, **k: FakeLibc())
+    with pytest.raises(OSError) as ei:
+        pb.clear_ambient_capabilities()
+    assert ei.value.errno == errno.EPERM and "PR_CAP_AMBIENT_CLEAR_ALL" in str(ei.value)
+
+
 def test_broker_main_clears_the_ambient_set_after_make_undumpable(monkeypatch, tmp_path):
     order = []
     monkeypatch.setattr(pb, "make_undumpable", lambda: order.append("undumpable"))
@@ -619,8 +635,9 @@ def test_broker_main_clears_the_ambient_set_after_make_undumpable(monkeypatch, t
 
 @ROOT
 def test_a_worker_spawned_by_a_broker_that_keeps_setuid_has_no_capabilities_before_the_drop(launch_tree):
-    """Same chain as launch.sh (setpriv with the two ambient capabilities) running parse_broker.main for real: a child started
-    with Popen(user=10002) must read CapEff, CapPrm and CapAmb as zero from /proc/self/status."""
+    """Same setpriv chain as launch.sh (the two ambient capabilities), then the broker's make_undumpable() and
+    clear_ambient_capabilities() called directly (parse_broker.main itself is covered by the launch.sh and ordering tests): a
+    child started with Popen(user=10002) must read CapEff, CapPrm and CapAmb as zero from /proc/self/status."""
     d = launch_tree
     (d / "chain.py").write_text(
         "import json, subprocess, sys\n"
@@ -628,7 +645,7 @@ def test_a_worker_spawned_by_a_broker_that_keeps_setuid_has_no_capabilities_befo
         "pb.make_undumpable(); pb.clear_ambient_capabilities()\n"
         "st = dict(l.split(':\\t', 1) for l in open('/proc/self/status').read().splitlines() if ':\\t' in l)\n"
         "code = \"import os; st = dict(l.split(':\\\\t', 1) for l in open('/proc/self/status').read().splitlines() if ':\\\\t' in l); "
-        "print(os.getuid(), *[st[k].strip() for k in ('CapEff','CapPrm','CapAmb')])\"\n"
+        "print(os.getuid(), *[st[k].strip() for k in ('CapEff','CapPrm','CapAmb','CapInh')])\"\n"
         "out = subprocess.run([sys.executable, '-I', '-c', code], user=10002, group=10002, extra_groups=[], env={}, cwd='/', capture_output=True, text=True)\n"
         "print(json.dumps({'broker_eff': st['CapEff'].strip(), 'broker_amb': st['CapAmb'].strip(), 'child': out.stdout.split(), 'err': out.stderr[-300:]}))\n")
     os.chmod(d / "chain.py", 0o644)
@@ -640,4 +657,6 @@ def test_a_worker_spawned_by_a_broker_that_keeps_setuid_has_no_capabilities_befo
     out = json.loads(r.stdout.strip().splitlines()[-1])
     zero = "0" * 16
     assert out["broker_eff"] == "00000000000000c0" and out["broker_amb"] == zero, out  # the broker keeps setuid and setgid
-    assert out["child"] == ["10002", zero, zero, zero], out
+    # CapInh: the worker still inherits the broker's inheritable set (c0). Known and harmless: its permitted set is 0,
+    # no_new_privs is set, an ambient raise needs a permitted capability, and drop_privileges zeroes it anyway.
+    assert out["child"] == ["10002", zero, zero, zero, "00000000000000c0"], out

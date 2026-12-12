@@ -1277,12 +1277,12 @@ def test_worker_process_line_logged_once_and_wrong_uid_refused(monkeypatch, capl
     """T-388 gate L3: one log line says what the worker ran as; a worker that ran as another uid is refused."""
     import logging
     monkeypatch.setattr(ingest, "_proc_logged", False)
-    info = {"uid": 10002, "cap_eff": "00000000000000c0", "cap_eff_after": "0000000000000000"}
+    info = {"uid": 10002, "cap_eff": "0000000000000000", "cap_eff_after": "0000000000000000"}
     with caplog.at_level(logging.INFO, logger=ingest.log.name):
         assert ingest._log_worker_process(dict(info), (10002, 10002)) is True
         assert ingest._log_worker_process(dict(info), (10002, 10002)) is True
         lines = [r.getMessage() for r in caplog.records if "parse_worker_uid" in r.getMessage()]
-        assert lines == ["parse_worker_uid=10002 cap_eff_before=00000000000000c0 cap_eff_after=0000000000000000 configured_uid=10002"]
+        assert lines == ["parse_worker_uid=10002 cap_eff_before=0000000000000000 cap_eff_after=0000000000000000 configured_uid=10002"]
         assert ingest._log_worker_process({"uid": 10001, "cap_eff": "0", "cap_eff_after": "0"}, (10002, 10002)) is False
     assert ingest._log_worker_process(None, None) is True
     assert ingest._log_worker_process(None, (10002, 10002)) is False
