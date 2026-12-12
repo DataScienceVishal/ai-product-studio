@@ -8,12 +8,15 @@ python="${PYTHON:-$here/backend/.venv/bin/python}"
 logs="${E2E_LOG_DIR:-$(mktemp -d)}"
 mkdir -p "$logs"
 export E2E_AI_FAIL_FLAG="$logs/ai_fail"  # F1 hook flag (e2e_app.py): private to this run
-rm -f "$E2E_AI_FAIL_FLAG"
+export E2E_AI_HOLD_FLAG="$logs/ai_hold"  # F3 hook (e2e_app.py): holds AI calls while the file exists
+export E2E_DB_DOWN_FLAG="$logs/db_down"  # F3/F4: while the file exists, tests/e2e/db_proxy.py cuts and refuses database connections
+rm -f "$E2E_AI_FAIL_FLAG" "$E2E_AI_HOLD_FLAG" "$E2E_DB_DOWN_FLAG"
+proxy_port="${E2E_DB_PROXY_PORT:-15432}"
 api_port="${E2E_API_PORT:-8000}"
 web_port="${E2E_WEB_PORT:-4173}"
 
 port_free() { ! (echo > "/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
-for port in "$api_port" "$web_port"; do  # a stale server on these ports would answer for the new one
+for port in "$api_port" "$web_port" "$proxy_port"; do  # a stale server on these ports would answer for the new one
   port_free "$port" || { echo "port $port is already in use: stop that server or pick E2E_API_PORT/E2E_WEB_PORT"; exit 2; }
 done
 
@@ -32,23 +35,28 @@ with engine.connect() as conn:
     conn.execute(text(f'CREATE DATABASE "{sys.argv[2]}"'))
 PY
 
+# The API reaches Postgres through a local proxy that a scenario can cut (F3/F4); migrations and admin steps go direct.
+read -r db_host db_port < <("$python" -c 'import sys; from sqlalchemy.engine import make_url; u = make_url(sys.argv[1]); print(u.host or "127.0.0.1", u.port or 5432)' "$db_url")
+api_db_url="$("$python" -c 'import sys; from sqlalchemy.engine import make_url; print(make_url(sys.argv[1]).set(host="127.0.0.1", port=int(sys.argv[2])).render_as_string(hide_password=False))' "$db_url" "$proxy_port")"
 cd "$here/backend"
 DATABASE_URL="$db_url" "$python" -m alembic upgrade head >"$logs/migrate.log" 2>&1
-ENV=dev DATABASE_URL="$db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
+setsid "$python" "$here/tests/e2e/db_proxy.py" "$E2E_DB_DOWN_FLAG" "$proxy_port" "$db_host" "$db_port" >"$logs/db_proxy.log" 2>&1 &
+proxy_pid=$!
+ENV=dev DATABASE_URL="$api_db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
   CORS_ORIGINS="[\"http://127.0.0.1:$web_port\"]" AI_PROVIDER=fake BILLING_PROVIDER=mock LOG_LEVEL=INFO \
   REQUIRE_EMAIL_VERIFICATION=false MOCK_CHECKOUT_ENABLED=true AI_WORKER_THREADS=2 \
   AUTH_RATE_LIMIT_PER_MINUTE=100 SIGNUPS_PER_IP_PER_DAY=200 \
   setsid "$python" -m uvicorn e2e_app:app --app-dir "$here/tests/e2e" --host 127.0.0.1 --port "$api_port" >"$logs/api.log" 2>&1 &
 api_pid=$!
 web_pid=""
-cleanup() {  # stop both servers and wait (up to 10 s) until their ports are free, so a next run can start at once
-  rm -f "$E2E_AI_FAIL_FLAG"
-  kill -- -"$api_pid" ${web_pid:+-"$web_pid"} 2>/dev/null || true
+cleanup() {  # stop the servers and the DB proxy and wait (up to 10 s) until their ports are free, so a next run can start at once
+  rm -f "$E2E_AI_FAIL_FLAG" "$E2E_AI_HOLD_FLAG" "$E2E_DB_DOWN_FLAG"
+  kill -- -"$api_pid" -"$proxy_pid" ${web_pid:+-"$web_pid"} 2>/dev/null || true
   for _ in $(seq 1 20); do
-    port_free "$api_port" && port_free "$web_port" && return 0
+    port_free "$api_port" && port_free "$web_port" && port_free "$proxy_port" && return 0
     sleep 0.5
   done
-  echo "warning: servers still hold port $api_port or $web_port after 10 s"
+  echo "warning: servers still hold port $api_port, $web_port or $proxy_port after 10 s"
 }
 trap cleanup EXIT  # set as soon as a server runs
 cd "$here/frontend"
@@ -68,7 +76,7 @@ fixtures="$logs/fixtures"
 "$python" "$here/tests/e2e/make_fixtures.py" "$fixtures"
 E2E_BASE_URL="http://127.0.0.1:$web_port" E2E_SCREENSHOT="$logs/tender-failure.png" E2E_FIXTURES="$fixtures" PYTHON="$python" \
   node "$here/tests/e2e/tender_flow.cjs" || status=$?
-for scenario in tender_refusal tender_limits tender_unicode tender_layout tender_export tender_regression tender_inputs; do  # one at a time: the server reads one upload at once
+for scenario in tender_refusal tender_limits tender_unicode tender_layout tender_export tender_regression tender_inputs tender_outage; do  # one at a time: the server reads one upload at once
   one=0
   E2E_BASE_URL="http://127.0.0.1:$web_port" E2E_SCREENSHOT="$logs/$scenario-failure.png" E2E_FIXTURES="$fixtures" PYTHON="$python" \
     node "$here/tests/e2e/$scenario.cjs" || one=$?
