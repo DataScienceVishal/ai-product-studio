@@ -889,6 +889,51 @@ def test_soft_cap_warning_carries_no_email_or_ip(app, new_client, caplog, monkey
     assert "testclient" not in blob and "127.0.0.1" not in blob
 
 
+def test_soft_cap_warning_rearms_on_the_next_utc_day(app, new_client, caplog, monkeypatch):
+    import logging
+    import app.routes.auth as auth_routes
+    _over_soft(app, monkeypatch)
+    app.state.settings.new_trials_hard_per_day = 10
+    caplog.set_level(logging.WARNING, logger="app.auth")
+    now = datetime.now(timezone.utc)
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(auth_routes, "_soft_cap_warned_on", midnight - timedelta(days=1))  # warned yesterday
+    post = lambda n: new_client().post("/api/auth/signup", json={"company_name": f"R{n}", "email": f"r{n}@acme.test", "password": PASSWORD})
+    assert post(0).status_code == 201 and _soft_records(caplog) == []  # under soft
+    assert post(1).status_code == 201 and len(_soft_records(caplog)) == 1  # over soft, new day: warns once
+    assert auth_routes._soft_cap_warned_on == midnight
+    assert post(2).status_code == 201 and len(_soft_records(caplog)) == 1
+
+
+def test_soft_cap_warning_is_logged_once_across_threads(monkeypatch, caplog):
+    import logging
+    import threading
+    import app.routes.auth as auth_routes
+    monkeypatch.setattr(auth_routes, "_soft_cap_warned_on", None)
+    caplog.set_level(logging.WARNING, logger="app.auth")
+    day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    barrier = threading.Barrier(16)
+
+    def go():
+        barrier.wait()
+        auth_routes._warn_over_soft_cap(day, 5, 1)
+    threads = [threading.Thread(target=go) for _ in range(16)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(_soft_records(caplog)) == 1
+
+
+def test_caps_are_read_from_the_environment(monkeypatch):
+    from app.config import Settings
+    monkeypatch.setenv("NEW_TRIALS_PER_DAY", "50")
+    monkeypatch.setenv("NEW_TRIALS_HARD_PER_DAY", "60")
+    settings = Settings()
+    assert settings.new_trials_per_day == 50 and settings.new_trials_hard_per_day == 60
+    monkeypatch.setenv("NEW_TRIALS_HARD_PER_DAY", "40")  # below the soft cap: startup refused
+    with pytest.raises(ValueError, match="NEW_TRIALS_HARD_PER_DAY"):
+        Settings()
+
+
 def test_hard_cap_must_not_be_below_soft_cap():
     from app.config import Settings
     with pytest.raises(ValueError, match="NEW_TRIALS_HARD_PER_DAY"):

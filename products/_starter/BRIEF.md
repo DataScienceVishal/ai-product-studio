@@ -146,7 +146,7 @@ Two things in this example surprise people:
 
 ### 4.5 Rate limiting
 
-- **What it does.** A sliding-window counter per key (`ratelimit.py`). Examples: 10 a minute for login, sign-up and reset gates (`auth_rate_limit_per_minute`); 20 sign-ups a day per IP (`SIGNUPS_PER_IP_PER_DAY`); 200 new trials a day studio-wide (`NEW_TRIALS_PER_DAY`); 3 reset emails an hour per address; 10 checkouts a minute.
+- **What it does.** A sliding-window counter per key (`ratelimit.py`). Examples: 10 a minute for login, sign-up and reset gates (`auth_rate_limit_per_minute`); 20 sign-ups a day per IP (`SIGNUPS_PER_IP_PER_DAY`); 200 new trials a day studio-wide is a soft cap that only warns (`NEW_TRIALS_PER_DAY`), with a hard cap of 2000 (`NEW_TRIALS_HARD_PER_DAY`); 3 reset emails an hour per address; 10 checkouts a minute.
 - **In memory by default**, per replica. With more than one replica the real limit multiplies. That is why `maxReplicas` is pinned to 1 (`infra/main.bicep`, ADR 0002 decision 1).
 - **Redis optional.** Set `RATE_LIMIT_REDIS_URL` and counts are shared through one Lua script. Redis calls time out at 200 ms; on any Redis error the app falls back to in-memory limits, logs a warning at most every 30 s, and never returns a 500. **Azure Cache for Redis is not provisioned** (costs money, ask-first); no Bicep resource exists for it.
 - **Real client IP.** Behind Azure's ingress the app trusts only the rightmost `X-Forwarded-For` hop (`client_ip`), and `TRUST_PROXY_HEADERS` must be true in prod (`config.py` validator), else every user shares one bucket.

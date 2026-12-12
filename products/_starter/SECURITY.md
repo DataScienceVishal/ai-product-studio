@@ -1,6 +1,6 @@
 # Security and privacy gate: product starter (T-6)
 
-> **Latest: re-test 3 on 2026-11-23 at `95360d8`: PASS, 8 of 8 sections. Urgent: none, because nothing is deployed.** R12–R16 are fixed. Only Lows remain: R17 (fix before any Stripe test-mode demo goes online), R18 and R19, plus the deferred R7, lockout and actions pinned by tag. See [Re-test 3 (2026-11-23)](#re-test-3-2026-11-23) at the end. Earlier results below are unchanged.
+> **Latest: re-test 3 on 2026-11-23 at `95360d8`: PASS, 8 of 8 sections. Urgent: none, because nothing is deployed.** R12–R16 are fixed. Only Lows remain: R17 (fix before any Stripe test-mode demo goes online), R18 (R19 is fixed, T-426), plus the deferred R7, lockout and actions pinned by tag. See [Re-test 3 (2026-11-23)](#re-test-3-2026-11-23) at the end. Earlier results below are unchanged.
 
 **Gate result: FAIL.** 3 of 8 sections pass (authorization, secrets, dependencies). 5 fail: auth and sessions, input
 handling, LLM features, privacy, infrastructure. Products must not copy the starter until the High and Medium items
@@ -1070,7 +1070,7 @@ The new scripts (t18v3, t19v3, t22v3, t17v3) are in the session scratchpad and a
 |---|---|---|
 | R17 | Stripe test-mode plans count as paying, so they skip the trial pool | LLM |
 | R18 | DATA.md doesn't list the new sign-in time, and its purge rule is out of date | Privacy |
-| R19 | Filling the studio-wide cap of 200 new trials a day blocks real prospects for the rest of the day | Auth |
+| R19 | ~~Filling the studio-wide cap of 200 new trials a day blocks real prospects for the rest of the day~~ **Fixed (T-426, ported from T-402)**: soft alert cap plus a hard backstop | Auth |
 | Deferred | R7 `__Host-` cookie, A4 lockout, actions pinned by tag, I4 (no Permissions-Policy or COOP) | Auth, Infra |
 | Accepted | A5: inviting an address that already has an account reveals it ("That email already has an account", ADR 0001) | Auth |
 
@@ -1099,6 +1099,7 @@ The new scripts (t18v3, t19v3, t22v3, t17v3) are in the session scratchpad and a
   - only alert at the cap, since the trial pool already bounds AI cost and availability;
   - let new accounts in past the cap, but without trial AI for the rest of the day;
   - count only verified sign-ups once real email exists.
+- **Fixed by T-426 (2026-12-12, ported from the tender product's T-402):** `NEW_TRIALS_PER_DAY` (200) is now a soft cap: past it sign-up still succeeds and one WARNING ("sign-ups over soft daily cap", count and cap only, no email or IP) is logged per UTC day per process. New `NEW_TRIALS_HARD_PER_DAY` (2000, must be >= the soft cap) keeps `429 signups_paused` as a database-growth backstop.
 
 #### Note: the hashing cap trades a short wait for 503s
 Two slots with a 3 s wait bound memory to about 225 MiB, but a burst of about 200 logins makes some sign-ins fail with `503 busy`. At 10 a minute per IP, that burst needs about 20 addresses, and the reply carries `Retry-After: 5`. That is reasonable for a 0.5–1 vCPU container. Size `HASH_WAIT_SECONDS` together with the replica's CPU in T-7.
