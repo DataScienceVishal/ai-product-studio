@@ -143,6 +143,19 @@ def database():
         admin.close()
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _stop_forkserver_at_teardown():
+    """T-410 (S-3): `claimcheck.apply_rules_guarded` starts a `multiprocessing` forkserver that preloads app.tender.claimcheck. It
+    only exits once it notices the test process is gone, so for a moment (seconds, longer if the runner is busy) a
+    `python -c ... forkserver ...` process outlived the suite. Stop it explicitly: closes its liveness pipe and waits for it."""
+    yield
+    try:
+        from multiprocessing import forkserver
+        forkserver._forkserver._stop()   # private, but it is what CPython's own tests use; a no-op when none was started
+    except Exception:  # noqa: BLE001  teardown must never fail a run (the server may already be gone)
+        pass
+
+
 @pytest.fixture(autouse=True)
 def _clean(database):
     yield
