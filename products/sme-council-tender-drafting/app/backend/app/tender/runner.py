@@ -20,6 +20,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import sessionmaker
 
 from ..errors import AppError
+from .llm import TASK_USAGE
 from ..tender_models import AITask
 
 log = logging.getLogger("app.tender.runner")
@@ -60,7 +61,8 @@ def _now() -> datetime:
 # Informational codes a handler may leave on a task that still ends "done" (T-261/T-281). Single source of truth.
 CAP_REACHED = "cap_reached"          # the live-item cap dropped extracted items
 BACKSTOP_REACHED = "backstop_reached"  # the total-rows backstop (incl. removed rows) dropped extracted items
-NOTE_CODES = frozenset({CAP_REACHED, BACKSTOP_REACHED})
+PACK_MOVED_ON = "pack_moved_on"      # the pack was confirmed or signed while this run was away; its result was dropped (T-436)
+NOTE_CODES = frozenset({CAP_REACHED, BACKSTOP_REACHED, PACK_MOVED_ON})
 
 
 def claim_next(sessions: sessionmaker, lease: timedelta, now: datetime | None = None) -> AITask | None:
@@ -195,6 +197,8 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
     if handler is None:
         _finish_retrying(sessions, task, "failed", "no_handler", 0, 0)
         return True
+    usage = [0, 0]  # T-436: what the model billed so far, kept by run_task (see llm.TASK_USAGE)
+    token = TASK_USAGE.set(usage)
     try:
         tin, tout = handler(sessions, task, lambda: extend_lease(sessions, task, lease), provider)
     except LeaseLost:
@@ -212,7 +216,7 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
         if will_requeue(error, task):
             log.warning("ai task hit a transient database error; requeued", extra={"task": str(task.id), "kind": task.kind},
                         exc_info=True)
-            _finish_retrying(sessions, task, "queued", None, 0, 0, not_before=_now() + REQUEUE_DELAY)
+            _finish_retrying(sessions, task, "queued", None, usage[0], usage[1], not_before=_now() + REQUEUE_DELAY)  # T-436: keep attempt 1's tokens
         else:
             log.error("ai task crashed", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
             _finish_retrying(sessions, task, "failed", "internal", 0, 0)
@@ -221,6 +225,8 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
         _finish_retrying(sessions, task, "failed", "internal", 0, 0)
     else:
         _finish_retrying(sessions, task, "done", None, tin, tout)
+    finally:
+        TASK_USAGE.reset(token)
     return True
 
 

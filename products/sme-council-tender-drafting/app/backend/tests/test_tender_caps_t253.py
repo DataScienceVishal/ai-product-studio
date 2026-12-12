@@ -359,8 +359,9 @@ def test_finish_keeps_only_note_codes_on_done(client, app, db, start, status, co
 def test_note_codes_values_are_the_wire_codes():
     # Behaviour of extraction under each limit is covered by the cap/backstop tests above; this pins the wire values.
     from app.tender import runner
-    assert (runner.CAP_REACHED, runner.BACKSTOP_REACHED) == ("cap_reached", "backstop_reached")
-    assert runner.NOTE_CODES == {"cap_reached", "backstop_reached"}
+    assert (runner.CAP_REACHED, runner.BACKSTOP_REACHED, runner.PACK_MOVED_ON) == ("cap_reached", "backstop_reached",
+                                                                                  "pack_moved_on")
+    assert runner.NOTE_CODES == {"cap_reached", "backstop_reached", "pack_moved_on"}
 
 
 def _strip_ts_comments(src):

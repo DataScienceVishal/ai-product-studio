@@ -759,6 +759,8 @@ def test_t434_a_rerun_does_not_move_a_confirmed_pack_back_to_review(client, app,
     assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "drafting"
     assert runner.run_one(app.state.db.sessions, LEASE, provider=ScriptedFakeAI(), now=_after_delay())
     assert tuple(_task_row(db, pid)) == ("done", 2)
+    # T-436 (N2): the dropped result leaves a note code instead of a plain "done"
+    assert db.scalar(select(AITask.error_code).where(AITask.pack_id == pid, AITask.kind == "extract")) == runner.PACK_MOVED_ON
     assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "drafting"
     rows = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
     assert [r["origin"] for r in rows] == ["user"], rows  # no model proposals were added to the confirmed pack

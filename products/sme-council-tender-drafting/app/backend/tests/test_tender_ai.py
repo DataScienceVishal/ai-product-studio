@@ -896,3 +896,69 @@ def test_loop_backs_off_resets_on_success_and_stop_stays_responsive(monkeypatch,
     monkeypatch.setattr(r.stop_event, "wait", lambda t=None: waits.append(t) or r.stop_event.is_set())
     r._loop()
     assert waits == [1.0, 2.0, 4.0, 1.0, 1.0, 1.0]  # errors double; the success resets, then poll wait, then a fresh first error
+
+
+# ---- T-436: attempt-1 tokens survive a requeue (S2); a lost settle is retried once (S1); the pack-moved-on note (N2) ----
+def test_t436_requeue_carries_attempt_1_tokens_and_the_rerun_adds_its_own(database, tenant, task_id, monkeypatch):
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", ())
+    state = {"n": 0}
+
+    def handler(sessions, task, heartbeat, provider):
+        state["n"] += 1
+        res = run_task(SPEC, {"q": state["n"]}, tenant, MemBudget(), provider=CountingAI(), sessions=sessions)
+        if state["n"] == 1:
+            raise _db_down()  # the model answered (100 in, 20 out) but the handler's own write was lost
+        return res.input_tokens, res.output_tokens
+    assert runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    row = _row(database, task_id)
+    assert (row.status, row.input_tokens, row.output_tokens) == ("queued", 100, 20)
+    later = datetime.now(timezone.utc) + runner_mod.REQUEUE_DELAY + timedelta(seconds=1)
+    assert runner_mod.run_one(database.sessions, LEASE, {"draft": handler}, now=later)
+    row = _row(database, task_id)
+    assert (row.status, row.attempts, row.input_tokens, row.output_tokens) == ("done", 2, 200, 40)  # both attempts counted
+
+
+def test_t436_usage_note_is_reset_between_tasks(database, task_id):
+    from app.tender.llm import TASK_USAGE
+    runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (1, 1)})
+    assert TASK_USAGE.get() is None
+
+
+def test_t436_a_settle_lost_to_a_transient_error_is_retried_once(database, tenant):
+    class FlakyBudget(MemBudget):
+        def settle(self, handle, i, o, model, failed=False):
+            if not self.settles and not getattr(self, "failed_once", False):
+                self.failed_once = True
+                raise _db_down()
+            super().settle(handle, i, o, model, failed)
+    budget = FlakyBudget()
+    res = run_task(SPEC, {"q": 1}, tenant, budget, provider=CountingAI(), sessions=database.sessions)
+    assert res.output.answer == "ok"
+    assert budget.settles == [(1, 100, 20, False)]  # the billed usage was recorded, not left pending
+
+
+def test_t436_a_settle_that_keeps_failing_still_notes_the_usage_for_the_task_row(database, tenant):
+    from app.tender.llm import TASK_USAGE
+    class DeadBudget(MemBudget):
+        def settle(self, *a, **k):
+            raise _db_down()
+    token = TASK_USAGE.set([0, 0])
+    usage = TASK_USAGE.get()
+    try:
+        with pytest.raises(Exception):
+            run_task(SPEC, {"q": 2}, tenant, DeadBudget(), provider=CountingAI(), sessions=database.sessions)
+        assert usage == [100, 20]
+    finally:
+        TASK_USAGE.reset(token)
+
+
+def test_t436_pack_moved_on_is_a_kept_note_code(database, task_id):
+    assert runner_mod.PACK_MOVED_ON in runner_mod.NOTE_CODES
+
+    def handler(sessions, task, heartbeat, provider):
+        with sessions() as db:
+            db.execute(update(AITask).where(AITask.id == task.id).values(error_code=runner_mod.PACK_MOVED_ON)); db.commit()
+        return 0, 0
+    runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    row = _row(database, task_id)
+    assert (row.status, row.error_code) == ("done", "pack_moved_on")
