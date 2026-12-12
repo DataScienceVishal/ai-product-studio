@@ -10,3 +10,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 
 - Run 2f17 (2026-12-12T11:57Z): T-426 done. The sign-up cap follow-ups are fixed in the tender app, and the soft/hard daily sign-up cap is now in the starter template, so future products get it. Reviewer PASS. Full suites green: tender 13,610 passed, starter 894 passed.
 - Run c1fa (2026-12-12T12:58Z): T-411 merged (tender app). Long labels no longer cut Hindi letter clusters or flag emoji in half; the "this is taking a while" notice now uses the server's clock, so a wrong PC clock can't trigger it; background AI jobs stop retrying errors that can never succeed and log the right reason. Reviewer CHANGES then PASS. Backend 13,717 passed, 0 failed; frontend 354 passed.
+- run f0f9: T-427 merged: the sign-up soft-cap warning test now really proves the lock (fails with it removed), tender and starter. Alert wiring moved to T-428 for the first deploy.
