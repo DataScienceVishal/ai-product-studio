@@ -68,7 +68,8 @@ const underTask = () => h.runScenario("tender database down under a running task
       const s = await h.call(page, "GET", `/api/packs/${packId}/status`);
       return s.status === 200 && !s.json.tasks.some((t) => t.status === "queued" || t.status === "running") ? s.json : null;
     });
-    const draft = status.tasks.find((t) => t.kind === "draft") || status.tasks[0];
+    const draft = status.tasks.find((t) => t.kind === "draft");
+    assert.ok(draft, `no draft task in ${JSON.stringify(status.tasks)}`);
     assert.ok(["done", "failed"].includes(draft.status), `draft task ended as ${JSON.stringify(draft)}`);
     step(`F3: the draft task ended as ${draft.status}${draft.error_code ? ` (${draft.error_code})` : ""}`);
     if (draft.status === "failed") {
@@ -85,7 +86,8 @@ const underTask = () => h.runScenario("tender database down under a running task
     await h.queueTask(page, "Draft the answers", "/draft");
     const again = await h.waitIdle(page, packId);
     assert.ok(!again.tasks.some((t) => t.status === "queued" || t.status === "running"));
-    const latest = again.tasks.filter((t) => t.kind === "draft").pop();
+    const latest = again.tasks.find((t) => t.kind === "draft" && t.id !== draft.id);
+    assert.ok(latest, `no new draft task in ${JSON.stringify(again.tasks)}`);
     assert.equal(latest.status, "done", `the second draft ended as ${JSON.stringify(latest)}`);
   } finally {
     up();
@@ -103,6 +105,7 @@ const reload = () => h.runScenario("tender database down on reload (F4)", async 
 
     step("F4: database down, reload: the outage page appears, not the Sign in form");
     down();
+    await until(page, "the API to notice the outage", 15_000, async () => (await apiAnswers("/healthz")) === 503);  // the proxy cuts connections within 0.1 s
     await page.reload();
     const alert = page.getByRole("alert").filter({ hasText: "We can't reach the service right now" });
     await alert.waitFor();
