@@ -1335,3 +1335,4 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 
 - 2026-12-12T06:31Z run 519e: merged T-420 (214808b7) on reviewer PASS. Root broker tests now find the broker without the interpreter prefix and read ps with -ww; this also showed the earlier "environmental" failures were a test harness bug. Container-local users 10001-10003 were created to run the root tests (ephemeral container, Dockerfile uids). Reversible.
 - 2026-12-12T06:34Z run 519e: merged T-419 (8a41aae7) on reviewer PASS; e2e-only change, backend untouched since the T-420 full-suite run. Reviewer's predicate-tightening suggestion added to T-421 instead of a re-review loop. Reversible.
+- 2026-12-12T06:43Z run 519e: merged T-421 (7f01bd89) on reviewer PASS; full suite green on the branch tree. Flaky broker test found by the reviewer logged as T-422 rather than fixed in-branch. Reversible.
