@@ -488,8 +488,14 @@ def _broker_pid(d: Path) -> str:
     """The broker python process (not the sh restart loop around it)."""
     # No interpreter prefix: launch.sh resolves python3 from PATH, which need not be sys.executable (e.g. pytest run as
     # .venv/bin/python). The script path and socket path are unique to this test's launch dir.
-    out = subprocess.check_output(["pgrep", "-f", f" -I {d}/backend/app/tender/parse_broker.py {d}/run/parse.sock "], text=True)
-    return out.split()[0]
+    # pgrep -f takes a POSIX extended regex: escape its metacharacters in the paths (re.escape would also escape '-' and
+    # '/', which ERE does not define). Exactly one process may match, or the test is not looking at the broker.
+    ere = lambda t: "".join("\\" + c if c in ".[]()*+?{}|^$\\" else c for c in t)
+    out = subprocess.check_output(["pgrep", "-f", f" -I {ere(str(d))}/backend/app/tender/parse_broker\\.py {ere(str(d))}/run/parse\\.sock "],
+                                  text=True)
+    pids = out.split()
+    assert len(pids) == 1, pids
+    return pids[0]
 
 
 def _status(pid) -> dict:
@@ -620,6 +626,25 @@ def test_clear_ambient_capabilities_carries_the_errno_when_refused(monkeypatch):
     with pytest.raises(OSError) as ei:
         pb.clear_ambient_capabilities()
     assert ei.value.errno == errno.EPERM and "PR_CAP_AMBIENT_CLEAR_ALL" in str(ei.value)
+
+
+def test_make_undumpable_carries_the_errno_when_refused(monkeypatch):
+    if not sys.platform.startswith("linux"):
+        pytest.skip("prctl is Linux only")
+    import ctypes
+
+    class FakeLibc:
+        def prctl(self, option, *args):
+            ctypes.set_errno(errno.EPERM)
+            return -1
+
+    def fake_cdll(*a, **k):
+        assert k.get("use_errno") is True, "without use_errno=True ctypes.get_errno() would be stale"
+        return FakeLibc()
+    monkeypatch.setattr(ctypes, "CDLL", fake_cdll)
+    with pytest.raises(OSError) as ei:
+        pb.make_undumpable()
+    assert ei.value.errno == errno.EPERM and "PR_SET_DUMPABLE" in str(ei.value)
 
 
 def test_broker_main_clears_the_ambient_set_after_make_undumpable(monkeypatch, tmp_path):

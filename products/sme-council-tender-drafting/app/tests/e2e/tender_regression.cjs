@@ -166,7 +166,7 @@ const expired = () => h.runScenario("tender expired session on action (U4)", asy
   await draft.waitFor();
   await context.clearCookies();
   // The 401 must come from the Draft click itself, so the redirect that follows is proven to be its result.
-  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/draft") && r.status() === 401), draft.click()]);
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/api/packs/${packId}/draft` && r.status() === 401), draft.click()]);
   await page.waitForURL(/\/login\?reason=session-ended/);
   await page.getByText("Your session ended, please sign in again.").waitFor();
 });
