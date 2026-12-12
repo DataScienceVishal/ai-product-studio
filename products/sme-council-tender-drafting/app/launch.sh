@@ -5,7 +5,8 @@
 #     no_new_privs, and ONLY CAP_SETUID and CAP_SETGID (inheritable, ambient and bounding sets cut to those two; the broker then clears its own ambient set, T-406, so workers start with none): it needs
 #     them to start each parse worker as uid/gid 10002 `parser` with no supplementary groups. It never parses a document, it
 #     is undumpable (PR_SET_DUMPABLE 0), and a worker (uid 10002, no capabilities) cannot signal, ptrace or pidfd_getfd it.
-#     A tiny sh loop, also uid 10003, restarts it if it dies; uid 10002 cannot kill or replace that loop either.
+#     A tiny sh loop, also uid 10003, restarts it if it dies; uid 10002 cannot kill or replace that loop either. The loop logs
+#     each exit status (a fixed line, no user content); status 159 = SIGSYS = a seccomp kill = possible compromise (T-430).
 #  2. The socket directory /run/tender-parse is created by root, owned 10003:10001, mode 2750 (setgid); the broker creates
 #     parse.sock mode 0660 there (group 10001). uid 10002 cannot enter the directory, so it can neither connect, nor
 #     unlink, nor replace the socket. The broker serves only SO_PEERCRED uid 10001, and the app checks that the server is
@@ -43,7 +44,7 @@ chmod 2750 "$DIR"
 env -i setpriv $BROKER_SETPRIV -- "$PY" -I -c 'pass'
 
 env -i PATH=/usr/local/bin:/usr/bin:/bin setpriv $BROKER_SETPRIV -- \
-  sh -c 'while :; do "$0" -I "$1" "$2" "$3" "$4" "$5" >/dev/null; sleep 1; done' "$PY" "$BROKER" "$SOCK" "$APP_UID" "$PARSER_UID" "$PARSER_UID" &
+  sh -c 'while :; do "$0" -I "$1" "$2" "$3" "$4" "$5" >/dev/null; rc=$?; if [ "$rc" -eq 159 ]; then echo "launch.sh: parse broker killed by SIGSYS (status 159, seccomp violation: possible compromise), restarting" >&2; else echo "launch.sh: parse broker exited with status $rc, restarting" >&2; fi; sleep 1; done' "$PY" "$BROKER" "$SOCK" "$APP_UID" "$PARSER_UID" "$PARSER_UID" &
 
 i=0
 while [ ! -S "$SOCK" ]; do
