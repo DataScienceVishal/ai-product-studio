@@ -436,6 +436,9 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
             db.rollback()
             log.warning("extraction result dropped: the pack is no longer awaiting its checklist",
                         extra={"pack_id": str(task.pack_id), "status": pack_status})
+            # T-436 (T-434 N2): leave a note code so the task does not end plain "done"; `_finish` keeps it (NOTE_CODES)
+            db.execute(update(AITask).where(*runner._owned(task)).values(error_code=runner.PACK_MOVED_ON))
+            db.commit()
             return tin, tout
         # Only untouched model proposals are replaced; edited, confirmed, removed and user rows survive a re-run.
         db.execute(delete(Requirement).where(Requirement.tenant_id == task.tenant_id, Requirement.pack_id == task.pack_id,

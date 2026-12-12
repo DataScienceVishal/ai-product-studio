@@ -13,11 +13,13 @@ import logging
 import re
 import secrets
 import uuid
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Callable, Protocol
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import sessionmaker
 
@@ -195,6 +197,29 @@ def _cache_put(sessions: sessionmaker, tenant_id: uuid.UUID, key: str, output: B
         db.commit()
 
 
+# T-436: tokens the model billed during the current job-runner task, noted the moment a call returns (before the budget settle
+# and before the handler can fail). The runner sets this list per task and reads it when it requeues after a transient database
+# error, so the requeued row still counts attempt 1 (T-434 S2). None outside a runner task.
+TASK_USAGE: ContextVar[list[int] | None] = ContextVar("tender_task_usage", default=None)
+
+
+def _note_usage(input_tokens: int, output_tokens: int) -> None:
+    usage = TASK_USAGE.get()
+    if usage is not None:
+        usage[0] += input_tokens
+        usage[1] += output_tokens
+
+
+def _settle_retrying(budget: Budget, handle: Any, input_tokens: int, output_tokens: int, model: str, failed: bool = False) -> None:
+    """T-436 (T-434 S1): a settle lost to a short outage would leave the reservation pending, to be abandoned at zero tokens, so
+    a billed call is never counted. Settling is idempotent (it overwrites the reservation row), so try once more."""
+    try:
+        budget.settle(handle, input_tokens, output_tokens, model, failed=failed)
+    except SQLAlchemyError:
+        log.warning("budget settle failed; retrying once")
+        budget.settle(handle, input_tokens, output_tokens, model, failed=failed)
+
+
 def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget, *, provider,
              sessions: sessionmaker, allow_double_cap: bool = False,
              before_call: Callable[[], None] | None = None, pack_id: uuid.UUID | None = None,
@@ -232,8 +257,9 @@ def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget
             try:
                 result = provider.complete(system, user, cap, json_schema=schema, effort=spec.effort)   # 5.
             except AIUnavailable as error:
-                budget.settle(handle, error.input_tokens, error.output_tokens, getattr(error, "model", None) or "unknown",
-                              failed=True)    # the model the provider reported, so a wrong-model failure is priced as that
+                _note_usage(error.input_tokens, error.output_tokens)
+                _settle_retrying(budget, handle, error.input_tokens, error.output_tokens, getattr(error, "model", None) or "unknown",
+                                 failed=True)    # the model the provider reported, so a wrong-model failure is priced as that
                 total_in, total_out = total_in + error.input_tokens, total_out + error.output_tokens
                 if error.truncated and allow_double_cap and not doubled:   # harness-only retry at twice the cap
                     cap, doubled = cap * 2, True
@@ -244,7 +270,8 @@ def run_task(spec: TaskSpec, payload: dict, tenant_id: uuid.UUID, budget: Budget
             except Exception:
                 budget.settle(handle, 0, 0, "unknown", failed=True)
                 raise
-            budget.settle(handle, result.input_tokens, result.output_tokens, result.model)   # 7.
+            _note_usage(result.input_tokens, result.output_tokens)
+            _settle_retrying(budget, handle, result.input_tokens, result.output_tokens, result.model)   # 7.
             total_in, total_out = total_in + result.input_tokens, total_out + result.output_tokens
             try:                                                           # 6.
                 output = spec.output_model.model_validate_json(result.text)
