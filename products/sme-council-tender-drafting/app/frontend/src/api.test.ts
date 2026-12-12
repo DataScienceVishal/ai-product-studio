@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reply, stubFetch } from "./test-utils";
-import { api, ApiError, apiErrorMessage, formatPrice, isBillingEnabled, isMockBilling, loadClientConfig, SESSION_ENDED, setBillingProviderForTest, timeoutMs } from "./api";
+import { api, ApiError, apiErrorMessage, apiJsonDownload, formatPrice, isBillingEnabled, isMockBilling, loadClientConfig, SESSION_ENDED, setBillingProviderForTest, timeoutMs } from "./api";
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -242,5 +242,39 @@ describe("T-405 S-3/S-4: field names on validation errors", () => {
   it("falls back to the generic message when no label can be built", () => {
     expect(apiErrorMessage(err([{ field: "", problem: "Field required" }]))).toBe("Some fields need fixing.");
     expect(apiErrorMessage(err([{ field: "0", problem: "Field required" }]))).toBe("Some fields need fixing.");
+  });
+});
+
+describe("apiJsonDownload (T-413: a truncated export is an error, not a saved file)", () => {
+  const raw = (status: number, body: string) => new Response(body, { status, headers: { "Content-Type": "application/json" } });
+
+  it("returns a complete export", async () => {
+    fetchMock.mockResolvedValue(raw(200, '{"tenant":{"id":"t"},"ai_tokens_this_month":0}'));
+    await expect(apiJsonDownload("/api/account/export")).resolves.toEqual({ tenant: { id: "t" }, ai_tokens_this_month: 0 });
+  });
+
+  it("refuses a 200 body that does not parse (cut off at the server's wall-time cap)", async () => {
+    fetchMock.mockResolvedValue(raw(200, '{"tenant":{"id":"t"},"documents":[{"a":1},{"a"'));
+    const err = await apiJsonDownload("/api/account/export").catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.code).toBe("export_incomplete");
+    expect(err.message).toMatch(/did not finish/);
+  });
+
+  it("refuses an empty 200 body instead of returning {}", async () => {
+    fetchMock.mockResolvedValue(raw(200, ""));
+    await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ code: "export_incomplete" });
+  });
+
+  it("maps an aborted body read (connection closed mid-stream) to a network error", async () => {
+    const res = raw(200, "{}");
+    vi.spyOn(res, "text").mockRejectedValue(new TypeError("network error"));
+    fetchMock.mockResolvedValue(res);
+    await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ code: "network" });
+  });
+
+  it("keeps the server's error for a refusal", async () => {
+    fetchMock.mockResolvedValue(raw(429, '{"error":"export_in_progress","message":"An export is already running."}'));
+    await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ status: 429, code: "export_in_progress" });
   });
 });

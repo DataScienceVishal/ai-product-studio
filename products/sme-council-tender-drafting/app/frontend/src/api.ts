@@ -127,6 +127,33 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   return data as T;
 }
 
+/** The JSON data export. The body is read as text and must parse: a response that ended early (the server aborts a
+ * stream that hits its wall-time cap) is an error, never a file saved as `{}`. */
+export async function apiJsonDownload<T = unknown>(path: string): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(requestTimeoutMs, 600_000));
+  try {
+    const response = await fetch(path, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" }, signal: controller.signal });
+    const text = await response.text();
+    if (!response.ok) {
+      let data: { error?: string; message?: string } = {};
+      try { data = JSON.parse(text); } catch { /* not JSON: keep the generic message */ }
+      throw new ApiError(response.status, data.error ?? "error", data.message ?? "Something went wrong.");
+    }
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new ApiError(0, "export_incomplete", "The export did not finish, so nothing was saved. Please try again.");
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (err instanceof DOMException && err.name === "AbortError") throw new ApiError(0, "timeout", "The server took too long to answer. Please try again.");
+    throw new ApiError(0, "network", "The export did not finish, so nothing was saved. Check your connection and try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** A file download (the Word export): same-origin cookies, a timeout, and the server's JSON error on a refusal. */
 export async function apiDownload(path: string): Promise<{ blob: Blob; filename: string }> {
   const controller = new AbortController();

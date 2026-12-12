@@ -168,6 +168,10 @@ class Settings(BaseSettings):
                              f"{FRONTEND_TIMEOUT_MARGIN_SECONDS:g} s below FRONTEND_TIMEOUT_SECONDS "
                              f"({self.frontend_timeout_seconds:g}): the browser would give up before the AI call ends. "
                              "Lower the deadline, or raise FRONTEND_TIMEOUT_SECONDS (the browser reads it from /api/config)")
+        if self.account_export_max_seconds >= self.account_export_slot_max_age_seconds:
+            raise ValueError(f"ACCOUNT_EXPORT_MAX_SECONDS ({self.account_export_max_seconds:g}) must be below "
+                             f"ACCOUNT_EXPORT_SLOT_MAX_AGE_SECONDS ({self.account_export_slot_max_age_seconds:g}): "
+                             "otherwise a slot could be handed to a second export while the first still streams")
         if len(self.billing_webhook_secret) < MIN_WEBHOOK_SECRET:
             raise ValueError(f"BILLING_WEBHOOK_SECRET must be at least {MIN_WEBHOOK_SECRET} characters "
                              "(leave it unset with mock billing)")

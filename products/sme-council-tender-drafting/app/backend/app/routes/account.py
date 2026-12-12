@@ -34,9 +34,18 @@ def _json(v) -> str:
     return json.dumps(jsonable_encoder(v), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
+_clock: Callable[[], float] = time.monotonic  # module-level so a test can swap it without touching time.monotonic
+
+
+class ExportDeadline(Exception):
+    """The export hit its wall-time cap. Raised inside the body generator so the response is aborted (the connection
+    closes without the final chunk) and no client can take the truncated body for a finished download."""
+
+
 def _truncated(tenant_id, max_seconds) -> None:
     log.warning("account export stopped at its wall-time cap; the body is truncated",
                 extra={"export_tenant_id": str(tenant_id), "export_max_seconds": max_seconds})
+    raise ExportDeadline(f"account export exceeded {max_seconds} s")
 
 
 def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int, max_seconds: float | None = None,
@@ -45,15 +54,16 @@ def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int, max_seconds
     of each table, and the token count) uses its own short session closed before the bytes are yielded: while the
     client is slow or stalled, this holds no pooled connection and no open transaction.
 
-    Wall-time cap (T-413): `max_seconds` is checked between pages. Past it the stream just ends, with a WARNING (tenant
-    id only, no content). The body is then cut off without its closing brackets, so it is invalid JSON and cannot be
-    mistaken for a complete export (the same as a failure part-way); the caller retries."""
-    clock = clock or time.monotonic
+    Wall-time cap (T-413): `max_seconds` is checked between pages. Past it a WARNING is logged (tenant id only, no
+    content) and `ExportDeadline` is raised inside the generator, so the response aborts instead of finishing cleanly:
+    the connection closes without the terminating chunk (a failure part-way, to the client), and the body is also
+    invalid JSON (no closing brackets). The caller retries."""
+    clock = clock or _clock
     deadline = None if max_seconds is None else clock() + max_seconds
     yield b"{" + ",".join(f"{_json(k)}:{_json(v)}" for k, v in head.items()).encode() + b","
     for key, rows in iter_tender_export(sessions, tenant_id, chunk_rows):
         if deadline is not None and clock() >= deadline:
-            return _truncated(tenant_id, max_seconds)
+            _truncated(tenant_id, max_seconds)
         yield f"{_json(key)}:[".encode()
         first = True
         buf: list[str] = []
@@ -64,7 +74,7 @@ def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int, max_seconds
                 yield "".join(buf).encode()
                 buf = []
                 if deadline is not None and clock() >= deadline:
-                    return _truncated(tenant_id, max_seconds)
+                    _truncated(tenant_id, max_seconds)
         yield ("".join(buf) + "],").encode()
     with sessions() as db:
         tokens = tokens_this_month(db, tenant_id)

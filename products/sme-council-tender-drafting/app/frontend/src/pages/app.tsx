@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, formatPrice, isBillingEnabled, isMockBilling, type AiAllowance, type Me, type Plan } from "../api";
+import { api, apiJsonDownload, ApiError, formatPrice, isBillingEnabled, isMockBilling, type AiAllowance, type Me, type Plan } from "../api";
 import { Alert, Button, Card, Field, Link, navigate } from "../ui";
 import { SUPPORT_CONTACT } from "../support";
 import { BAD_REDIRECT, safeRedirect } from "../redirect";
@@ -210,7 +210,7 @@ export function Settings({ me, onDeleted }: { me: Me; onDeleted: () => void }) {
 
   const download = async () => {
     try {
-      const data = await api("/api/account/export");
+      const data = await apiJsonDownload("/api/account/export");
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       const link = Object.assign(document.createElement("a"), { href: url, download: "my-data.json" });
       link.click();
@@ -262,7 +262,7 @@ function MemberSettings({ onDeleted }: { onDeleted: () => void }) {
   const [busy, setBusy] = useState(false);
   const download = async () => {
     try {
-      const data = await api("/api/account/me/export");
+      const data = await apiJsonDownload("/api/account/me/export");
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       Object.assign(document.createElement("a"), { href: url, download: "my-data.json" }).click();
       URL.revokeObjectURL(url);

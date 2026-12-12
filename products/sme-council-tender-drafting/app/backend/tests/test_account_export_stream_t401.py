@@ -308,9 +308,10 @@ def test_cancelled_handler_does_not_lock_the_tenant_out_past_the_lease(new_clien
 
 
 def test_stalled_stream_stops_at_the_deadline_and_frees_the_slot(new_client, app, monkeypatch, caplog):
+    from app.routes.account import ExportDeadline
     clock = _Clock()
     import app.routes.account as account
-    monkeypatch.setattr(account.time, "monotonic", clock)
+    monkeypatch.setattr(account, "_clock", clock)
     monkeypatch.setattr(app.state.settings, "account_export_max_seconds", 540.0)
     a, tid = _alpha(new_client, app, monkeypatch)
 
@@ -320,7 +321,11 @@ def test_stalled_stream_stops_at_the_deadline_and_frees_the_slot(new_client, app
         return None
     with caplog.at_level(logging.INFO):
         sent, err = asyncio.run(_drive(app, dict(a.cookies), slow_client))
-    assert err is None and sent[-1]["type"] == "http.response.body" and not sent[-1].get("more_body")  # ended normally
+    # The response aborts: it must not end as a clean 200. The request-logging middleware logs the exception and does
+    # not re-raise once the response has started; uvicorn then closes the socket with no terminating chunk.
+    assert err is None or isinstance(err, ExportDeadline)
+    assert any("unhandled error" in r.getMessage() for r in caplog.records)
+    assert not any(m["type"] == "http.response.body" and not m.get("more_body", False) for m in sent)  # no final chunk
     body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
     with pytest.raises(ValueError):
         json.loads(body)  # truncated: not mistakable for a complete export
@@ -330,6 +335,32 @@ def test_stalled_stream_stops_at_the_deadline_and_frees_the_slot(new_client, app
     assert "item" not in warn[0].getMessage()  # no tenant content
     assert app.state.export_slots._tenants == set()
     assert app.state.db.engine.pool.checkedout() == 0
+
+
+def test_truncated_stream_errors_instead_of_finishing(database):
+    from app.routes.account import ExportDeadline, _export_stream
+    clock = _Clock()
+    gen = _export_stream(database.sessions, uuid.uuid4(), {"x": 1}, 2, max_seconds=10, clock=clock)
+    assert next(gen).startswith(b"{")
+    clock.t += 11
+    with pytest.raises(ExportDeadline):  # raises; it does not StopIteration (a clean end)
+        next(gen)
+
+
+def test_deadline_below_the_lease_is_enforced():
+    import pydantic
+    from app.config import Settings
+    with pytest.raises(pydantic.ValidationError, match="ACCOUNT_EXPORT_MAX_SECONDS"):
+        Settings(account_export_max_seconds=600, account_export_slot_max_age_seconds=600)
+    with pytest.raises(pydantic.ValidationError, match="ACCOUNT_EXPORT_MAX_SECONDS"):
+        Settings(account_export_max_seconds=700, account_export_slot_max_age_seconds=600)
+    Settings(account_export_max_seconds=599, account_export_slot_max_age_seconds=600)
+
+
+def test_stream_without_a_deadline_is_complete(database):
+    from app.routes.account import _export_stream
+    out = b"".join(_export_stream(database.sessions, uuid.uuid4(), {"x": 1}, 2, max_seconds=None))
+    assert json.loads(out)["x"] == 1
 
 
 def test_stream_without_a_deadline_or_before_it_is_complete(database):
