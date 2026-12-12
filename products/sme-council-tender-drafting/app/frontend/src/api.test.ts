@@ -311,6 +311,18 @@ describe("download helpers: session end (T-415)", () => {
     await expect(apiDownload("/api/packs/p1/export")).rejects.toMatchObject({ status: 401, code: "error" });
     expect(ended).not.toHaveBeenCalled();
   });
+
+  it("a JSON null error body is a plain refusal, not a network error (T-416)", async () => {
+    for (const body of ["null", "42", '"oops"']) {
+      fetchMock.mockResolvedValue(raw(500, body));
+      await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ status: 500, code: "error", message: "Something went wrong." });
+      fetchMock.mockResolvedValue(raw(500, body));
+      await expect(apiDownload("/api/packs/p1/export")).rejects.toMatchObject({ status: 500, code: "error", message: "Something went wrong." });
+      fetchMock.mockResolvedValue(raw(500, body));
+      await expect(api("/api/x")).rejects.toMatchObject({ status: 500, code: "error" });
+    }
+    expect(ended).not.toHaveBeenCalled();
+  });
 });
 
 describe("fieldLabel (T-414)", () => {
