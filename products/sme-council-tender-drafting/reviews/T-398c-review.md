@@ -40,3 +40,8 @@ Full backend suite was not re-run (budget); the build note claims 13595 passed.
 - F1 asserts the full TESTPLAN expectation: failed task, friendly banner with a way forward, no raw code, no requirements left behind, tender document kept, retry with the same button succeeds and the banner clears.
 - F5 bypasses the browser limits with direct API calls and asserts the field name, the limit and that nothing was stored; the 375px no-sideways-scroll check is real.
 - The hook lives under `tests/e2e/`, overrides only `complete`, which is the single AI entry point (`backend/app/tender/llm.py:233`), and is not in the Docker image.
+
+## Fix applied (Studio Lead, run 74ca, 2026-12-12)
+- Top issue fixed: E2E_AI_FAIL_FLAG no longer has a shared default. e2e.sh exports `$logs/ai_fail`, removes it at start and in cleanup(); e2e_app.py turns the hook off when the variable is unset; tender_inputs.cjs refuses to run without it.
+- Evidence: `bash scripts/e2e.sh` exit 0, 19 "E2E PASS", 0 FAIL (GAP-F5a logged); flag file absent from the log dir after the run.
+- GAP-F5a and the weak L2 ranking check go to board task T-424.

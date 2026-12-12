@@ -6,7 +6,8 @@ const os = require("node:os");
 const path = require("node:path");
 const h = require("./helpers.cjs");
 
-const FLAG = process.env.E2E_AI_FAIL_FLAG || path.join(os.tmpdir(), "e2e_ai_fail");
+const FLAG = process.env.E2E_AI_FAIL_FLAG;  // set by scripts/e2e.sh to a file in its private log dir
+if (!FLAG) throw new Error("E2E_AI_FAIL_FLAG is not set: run this through scripts/e2e.sh");
 // No raw validator text, codes or stack-like words may reach the reader.
 const RAW = /Field required|String should|\bvalue_error\b|invalid_input|\(internal\)|Traceback|\[object|undefined|\bNaN\b/;
 
