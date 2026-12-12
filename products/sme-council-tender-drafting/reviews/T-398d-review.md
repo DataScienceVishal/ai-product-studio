@@ -66,3 +66,32 @@ Fix (test-only):
   - After recovery, Try again returns to Tender packs.
 - The `E2E_AI_HOLD_FLAG` hook is bounded at 120 s, and every path clears it in `finally`.
 - `E2E_ONLY` unset keeps the full prior list, with tender_outage appended last, which is right because it cuts the DB. The `[ -n "$only" ] || ... || status=$?` chains short-circuit correctly.
+
+## Re-check 1 (head `e6742601`, diff since `5ba137ba`): PASS
+
+I read every change since `5ba137ba`.
+
+**What changed**
+
+- **C1 fixed.** F3 now waits for `/healthz` to return 503 before it calls `release()`, so the model always answers into a real outage.
+- **Worker-alive step handles both outcomes.**
+  - If the first draft ends `done`, the test checks that every question has a stored draft. It then asserts that `POST /draft` returns 409 and that a per-question `redraft` returns 202.
+  - If it ends `failed`, the test queues Draft again through the UI.
+  - In both cases, the newest task (status is ordered `created_at desc`) must end `done`.
+- **S1 fixed.** The F4 "Try again while down" step now waits for the `/api/auth/me` 503 response before it asserts.
+- **S2 fixed.** `e2e.sh` waits up to 5 s for the proxy port. If the port never opens, it prints `db_proxy.log` and exits 1.
+- **S3 fixed.** The trap is now installed before the first `setsid`, and `kill` skips any PID that was never set.
+
+**Evidence**
+
+- Five targeted runs (`E2E_ONLY=tender_outage bash scripts/e2e.sh`, scratch worktree at `e6742601`) all passed: exit 0, 2 PASS and 0 FAIL each, draft ended `failed (internal)` every time. Earlier the race showed up in 1 of 5 runs.
+- I forced the `done` branch with a scratch-only mutation: release the model 3 s before `down()`. The mutation was not committed and was reverted.
+  - Result: exit 0, both scenarios PASS, draft ended `done`.
+  - The API log shows `POST /draft 202`, then `POST /draft 409`, then `POST /requirements/<id>/redraft 202`.
+  - So the branch that was flaky before now works.
+- After every run, ports 8000, 4173 and 15432 were free and no proxy or API process was left.
+
+**Nits (non-blocking)**
+
+- The `done` branch checks a draft for every requirement and redrafts `reqs[0]` without filtering on `kind === "question"`. That is fine with ScriptedFakeAI, which only extracts questions. If the fixture ever produces non-question items, filter on kind.
+- The product follow-ups S4 (re-queue on a connection error, back-off in the worker loop) still need board tasks.
