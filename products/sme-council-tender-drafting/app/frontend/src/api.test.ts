@@ -239,6 +239,14 @@ describe("T-405 S-3/S-4: field names on validation errors", () => {
     expect(apiErrorMessage(err([{ field: "q", problem: "Search is too long (at most 2000 characters)." }]))).toBe("Search is too long (at most 2000 characters).");
     expect(apiErrorMessage(err([{ field: "", problem: "The request body is not valid JSON." }]))).toBe("The request body is not valid JSON.");
   });
+  it("T-424: a min-length validator error reads as plain English", () => {
+    expect(apiErrorMessage(err([{ field: "title", problem: "String should have at least 1 character" }]))).toBe("Pack title can't be empty.");
+    expect(apiErrorMessage(err([{ field: "buyer", problem: "String should have at least 1 character" }]))).toBe("Buyer can't be empty.");
+    expect(apiErrorMessage(err([{ field: "items", problem: "List should have at least 1 item" }]))).toBe("Items can't be empty.");
+    expect(apiErrorMessage(err([{ field: "password", problem: "String should have at least 12 characters" }]))).toBe("Password is too short (at least 12 characters).");
+    expect(apiErrorMessage(err([{ field: "", problem: "String should have at least 1 character" }]))).toBe("This field can't be empty.");
+    expect(apiErrorMessage(err([{ field: "title", problem: "String should have at least 1 character" }]))).not.toMatch(/String should/);
+  });
   it("falls back to the generic message when no label can be built", () => {
     expect(apiErrorMessage(err([{ field: "", problem: "Field required" }]))).toBe("Some fields need fixing.");
     expect(apiErrorMessage(err([{ field: "0", problem: "Field required" }]))).toBe("Some fields need fixing.");

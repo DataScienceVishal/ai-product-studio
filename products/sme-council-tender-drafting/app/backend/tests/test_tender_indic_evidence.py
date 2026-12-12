@@ -51,3 +51,18 @@ def test_indic_evidence_is_accepted_and_searchable(client, lang, kind):
     listed = docs["documents"] if isinstance(docs, dict) else docs
     row = next(d for d in listed if d["filename"] == name)
     assert row["page_count"] == 1 and row["status"] == "parsed", row
+
+
+def test_each_script_ranks_its_own_document_first_in_one_tenant(client):
+    """L2 (T-424): all three scripts in ONE tenant. Each query's top hit is its own document and no other script's
+    document outranks it (a document of another script may be absent, never ahead)."""
+    for lang, (sentence, _query) in SAMPLES.items():
+        r = _upload(client, f"{lang}.txt", sentence.encode("utf-8"), "text/plain")
+        assert r.status_code == 201, r.text
+    for lang, (sentence, query) in SAMPLES.items():
+        res = client.get("/api/evidence/search", params={"q": query}).json()["results"]
+        assert res, f"search for {query!r} found nothing"
+        assert res[0]["document"] == f"{lang}.txt", [r["document"] for r in res]
+        assert sentence in res[0]["text"]
+        own = [i for i, r in enumerate(res) if r["document"] == f"{lang}.txt"]
+        assert own == [0], f"{lang}: own document appears at {own} in {[r['document'] for r in res]}"

@@ -6,6 +6,9 @@ const os = require("node:os");
 const path = require("node:path");
 const h = require("./helpers.cjs");
 
+// Scratch files for the upload steps live in a private temp dir, removed when the scenario ends (not fixed names in os.tmpdir()).
+const scratch = () => fs.mkdtempSync(path.join(process.env.E2E_FIXTURES || os.tmpdir(), "tender-inputs-"));
+
 const FLAG = process.env.E2E_AI_FAIL_FLAG;  // set by scripts/e2e.sh to a file in its private log dir
 if (!FLAG) throw new Error("E2E_AI_FAIL_FLAG is not set: run this through scripts/e2e.sh");
 // No raw validator text, codes or stack-like words may reach the reader.
@@ -19,6 +22,8 @@ async function alertText(page) {
 
 // F5: bad input on the pack form, the sign-up form and the evidence upload.
 const badInput = () => h.runScenario("tender bad input (F5)", async ({ page, step }) => {
+  const tmp = scratch();
+  try {
   step("F5: the company-name field stops at 120 characters in the browser; the server names the field and limit if it is bypassed (B-9)");
   await page.goto(`${h.BASE}/signup`);
   await page.getByLabel("Company name").fill("C".repeat(130));
@@ -51,8 +56,8 @@ const badInput = () => h.runScenario("tender bad input (F5)", async ({ page, ste
   await page.getByRole("button", { name: "Create pack" }).click();
   msg = await alertText(page);
   assert.match(msg, /title/i, `whitespace title: no field named: ${msg}`);
-  // GAP-F5a (T-398c): the server's raw validator wording reaches the reader. Recorded, not failed; see T-398c-build.md.
-  if (RAW.test(msg)) console.log(`GAP-F5a: whitespace pack title shows raw validator text: "${msg}"`);
+  assert.doesNotMatch(msg, RAW, `GAP-F5a: raw validator text shown for a whitespace pack title: ${msg}`);
+  assert.match(msg, /Pack title can't be empty\./, `whitespace title: not a plain message: ${msg}`);
   assert.equal((await h.call(page, "GET", "/api/packs")).json.packs.length, before, "a pack was created from a blank title");
 
   step("F5: a 5000-character title: the field stops at 200 in the browser; the server names the field and limit if bypassed (B-6)");
@@ -69,7 +74,7 @@ const badInput = () => h.runScenario("tender bad input (F5)", async ({ page, ste
   step("F5: wrong file type on Evidence is refused in plain words, nothing is stored");
   await page.goto(`${h.BASE}/evidence`);
   await page.getByRole("heading", { name: "Evidence library" }).waitFor();
-  const png = path.join(os.tmpdir(), "not-evidence.png");
+  const png = path.join(tmp, "not-evidence.png");
   fs.writeFileSync(png, Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"));
   await page.getByLabel("File (PDF, Word or text)").setInputFiles(png);
   await page.getByRole("button", { name: "Upload" }).click();
@@ -79,7 +84,7 @@ const badInput = () => h.runScenario("tender bad input (F5)", async ({ page, ste
   assert.equal((await h.call(page, "GET", "/api/evidence/documents")).json.documents.length, 0, "a wrong-type file was stored");
 
   step("F5: an empty .txt on Evidence is refused in plain words");
-  const empty = path.join(os.tmpdir(), "empty-evidence.txt");
+  const empty = path.join(tmp, "empty-evidence.txt");
   fs.writeFileSync(empty, "");
   await page.getByLabel("File (PDF, Word or text)").setInputFiles(empty);
   await page.getByRole("button", { name: "Upload" }).click();
@@ -87,6 +92,9 @@ const badInput = () => h.runScenario("tender bad input (F5)", async ({ page, ste
   assert.doesNotMatch(msg, RAW, `raw text shown: ${msg}`);
   assert.ok(msg.length > 10, `message too short: ${msg}`);
   assert.equal((await h.call(page, "GET", "/api/evidence/documents")).json.documents.length, 0, "an empty file was stored");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 // U5: the session is revoked on the server from a second tab; the first tab holds a half-filled form.
@@ -122,7 +130,6 @@ const revoked = () => h.runScenario("tender session revoked in another tab (U5)"
 
 // F1: the model call times out in the worker. The task fails with friendly words, the pack is unharmed, and a retry works.
 const aiTimeout = () => h.runScenario("tender AI timeout in the worker (F1)", async ({ page, step }) => {
-  const fx = path.join(h.FIX, "unicode");
   await h.signUp(page, "Timeout Grounds Ltd");
   try { fs.rmSync(FLAG, { force: true }); } catch { /* none */ }
   try {
@@ -140,11 +147,14 @@ const aiTimeout = () => h.runScenario("tender AI timeout in the worker (F1)", as
     const banner = page.getByRole("alert").filter({ hasText: /did not finish/ });
     await banner.waitFor({ timeout: h.LONG });
     const text = await banner.innerText();
+    assert.match(text, /took too long to answer/i, `a timeout must read as "took too long", not a crash: ${text}`);
+    assert.doesNotMatch(text, /something went wrong on our side/i, `a timeout was shown as an internal error: ${text}`);
     assert.match(text, /You can (run it|try) again|Please try again/i, `no way forward offered: ${text}`);
     assert.doesNotMatch(text, RAW, `raw code shown: ${text}`);
     const status = await h.waitIdle(page, packId);
     const failed = status.tasks.filter((t) => t.status === "failed");
     assert.ok(failed.length >= 1, `no failed task: ${JSON.stringify(status.tasks)}`);
+    assert.ok(failed.every((t) => t.error_code === "timeout"), `a model timeout must be stored as code "timeout": ${JSON.stringify(failed)}`);
     const reqs = await h.call(page, "GET", `/api/packs/${packId}/requirements`);
     assert.equal(reqs.status, 200);
     assert.equal(reqs.json.requirements.length, 0, "a failed extract left requirements behind");

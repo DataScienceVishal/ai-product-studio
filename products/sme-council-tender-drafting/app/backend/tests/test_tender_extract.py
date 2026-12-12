@@ -687,3 +687,17 @@ def test_status_tasks_carry_updated_at_for_the_slow_task_message(client, app):  
     assert client.post(f"/api/packs/{pid}/extract").status_code == 202
     t = client.get(f"/api/packs/{pid}/status").json()["tasks"][0]
     assert t["updated_at"] and t["updated_at"].startswith("20")
+
+
+def test_a_timeout_from_the_ai_call_ends_as_code_timeout_not_internal(client, app, db):
+    """T-424 F1: a plain TimeoutError raised by the provider on the real extract path reaches task code `timeout`."""
+    pid = setup_pack(client)
+    assert client.post(f"/api/packs/{pid}/extract").status_code == 202
+
+    class Slow(ScriptedFakeAI):
+        def complete(self, *a, **k):
+            raise TimeoutError("the model did not answer in time")
+    run(app, Slow())
+    t = db.scalar(select(AITask))
+    db.refresh(t)
+    assert t.status == "failed" and t.error_code == "timeout", (t.status, t.error_code)
