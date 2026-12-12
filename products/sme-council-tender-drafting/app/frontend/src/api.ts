@@ -94,6 +94,14 @@ const AUTH_PATHS = ["/api/auth/me", "/api/auth/login", "/api/auth/signup", "/api
   "/api/auth/password-reset/request", "/api/auth/password-reset/confirm"];
 export const SESSION_ENDED = "session-ended";
 
+/** Shared by every request helper: a 401 not_signed_in outside the sign-in calls means the session ended
+ * (expired or member removed), so the app goes back to sign-in. */
+function endSessionIfSignedOut(status: number, error: unknown, path: string): void {
+  if (status === 401 && error === "not_signed_in" && !AUTH_PATHS.includes(path)) {
+    window.dispatchEvent(new Event(SESSION_ENDED));
+  }
+}
+
 export async function api<T>(path: string, options: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
@@ -118,9 +126,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => ({}));
   // Only a real "not signed in" ends the session: a wrong password on a confirm form is also a 401.
-  if (response.status === 401 && data.error === "not_signed_in" && !AUTH_PATHS.includes(path)) {
-    window.dispatchEvent(new Event(SESSION_ENDED)); // expired session or removed member: back to sign-in
-  }
+  endSessionIfSignedOut(response.status, data.error, path);
   if (!response.ok) {
     throw new ApiError(response.status, data.error ?? "error", data.message ?? "Something went wrong.", data.fields ?? []);
   }
@@ -138,6 +144,7 @@ export async function apiJsonDownload<T = unknown>(path: string): Promise<T> {
     if (!response.ok) {
       let data: { error?: string; message?: string } = {};
       try { data = JSON.parse(text); } catch { /* not JSON: keep the generic message */ }
+      endSessionIfSignedOut(response.status, data.error, path);
       throw new ApiError(response.status, data.error ?? "error", data.message ?? "Something went wrong.");
     }
     try {
@@ -162,6 +169,7 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; filename:
     const response = await fetch(path, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" }, signal: controller.signal });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
+      endSessionIfSignedOut(response.status, data.error, path);
       throw new ApiError(response.status, data.error ?? "error", data.message ?? "Something went wrong.");
     }
     const match = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "");
