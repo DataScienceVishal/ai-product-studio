@@ -650,6 +650,40 @@ def test_t411_a_real_lease_loss_still_logs_lease_lost(database, task_id, caplog)
     assert "lease lost" in text and "already finished" not in text
 
 
+def test_t411_pool_timeout_and_disconnection_are_retried(database, task_id, monkeypatch):
+    from sqlalchemy.exc import DisconnectionError, TimeoutError as PoolTimeout
+    for factory in (lambda: PoolTimeout("pool exhausted"), lambda: DisconnectionError("gone")):
+        with database.sessions() as db:
+            db.execute(update(AITask).where(AITask.id == task_id).values(status="queued", attempts=0, lease_until=None)); db.commit()
+        calls = _raising_finish(monkeypatch, factory)
+        runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (1, 1)})
+        assert len(calls) == 2 and _row(database, task_id).status == "done"
+
+
+def test_t411_reaped_between_failed_write_and_retry_logs_lease_lost(database, task_id, monkeypatch, caplog):
+    import logging
+    from sqlalchemy.exc import OperationalError
+    real = runner_mod._finish
+    calls = []
+
+    def finish(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:  # the write does not land; meanwhile the attempts-exhausted reap fails the task, attempts unchanged
+            with database.sessions() as db:
+                db.execute(update(AITask).where(AITask.id == task_id).values(status="failed", error_code="attempts_exhausted", lease_until=None)); db.commit()
+            raise OperationalError("UPDATE", {}, Exception("down"))
+        return real(*args, **kwargs)
+    monkeypatch.setattr(runner_mod, "_finish", finish)
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", (0,))
+    def boom(sessions, task, heartbeat, provider):
+        raise RuntimeError("x")
+    with caplog.at_level(logging.INFO, logger="app.tender.runner"):
+        runner_mod.run_one(database.sessions, LEASE, {"draft": boom})
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "lease lost" in text and "already finished" not in text
+    assert _row(database, task_id).error_code == "attempts_exhausted"
+
+
 def test_t411_runner_refuses_a_lease_shorter_than_the_backoff():
     floor = sum(runner_mod.FINAL_WRITE_BACKOFF) + runner_mod.LEASE_MARGIN_SECONDS
     with pytest.raises(ValueError):

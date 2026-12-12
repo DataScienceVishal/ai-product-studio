@@ -18,3 +18,10 @@ Test evidence (local Postgres 16 via TEST_DATABASE_URL, Python 3.13)
 Risk notes
 - Deployments setting `AI_TASK_LEASE_SECONDS` below 120 now fail at startup.
 - A non-transient error on the final write now leaves the task `running` until lease expiry immediately instead of after about 45 s of retries.
+
+## Follow-up after review (reviews/T-411-review.md, CHANGES)
+- C1: `_already_finished` now also takes the error code; for target `failed` it requires `error_code == code`, so an attempts-exhausted reap (attempts not bumped) logs "lease lost". Test `test_t411_reaped_between_failed_write_and_retry_logs_lease_lost`.
+- S1: `sqlalchemy.exc.TimeoutError` (pool) and `DisconnectionError` added to the transient set. Test `test_t411_pool_timeout_and_disconnection_are_retried`.
+- S2: the Devanagari test now asserts a cut at 50 inside `"a"*48 + "क्षि" + "b"` drops the whole conjunct, and 52 keeps it.
+- S3 (useMemo vs useRef) not done, optional.
+- Evidence: targeted files (ai, t397b, gate, caps_t253) pass; full backend junit tests=13717, failures=0, errors=0, skipped=97 (919 s); vitest 354 passed; `npx tsc -b` exit 0.

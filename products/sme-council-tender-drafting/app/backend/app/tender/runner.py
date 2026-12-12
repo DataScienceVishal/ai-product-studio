@@ -15,7 +15,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from sqlalchemy import case, or_, select, update
-from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, DisconnectionError, InterfaceError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import sessionmaker
 
 from ..errors import AppError
@@ -104,13 +105,16 @@ def extend_lease(sessions: sessionmaker, task: AITask, lease: timedelta) -> None
 
 def _transient(error: Exception) -> bool:
     """Only a connection-level failure can succeed on a later try; DataError, IntegrityError and the like never will (T-411, L2)."""
-    return isinstance(error, (OperationalError, InterfaceError)) or (isinstance(error, DBAPIError) and error.connection_invalidated)
+    return isinstance(error, (OperationalError, InterfaceError, DisconnectionError, PoolTimeoutError)) or (isinstance(error, DBAPIError) and error.connection_invalidated)
 
 
-def _already_finished(sessions: sessionmaker, task: AITask, status: str) -> bool:
+def _already_finished(sessions: sessionmaker, task: AITask, status: str, code: str | None) -> bool:
     with sessions() as db:
-        row = db.execute(select(AITask.status, AITask.attempts).where(AITask.tenant_id == task.tenant_id, AITask.id == task.id)).first()
-    return row is not None and row.status == status and row.attempts == task.attempts
+        row = db.execute(select(AITask.status, AITask.attempts, AITask.error_code).where(AITask.tenant_id == task.tenant_id, AITask.id == task.id)).first()
+    if row is None or row.status != status or row.attempts != task.attempts:
+        return False
+    # the attempts-exhausted reap fails a task without bumping attempts: only our own error code proves the write was ours (T-411, C1)
+    return status != "failed" or row.error_code == code
 
 
 def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int,
@@ -124,7 +128,7 @@ def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None,
         db.commit()
     if result.rowcount == 0:
         # an earlier try of this same write landed but its acknowledgement was lost: the result was kept (T-411, L3)
-        if retried and _already_finished(sessions, task, status):
+        if retried and _already_finished(sessions, task, status, code):
             log.info("ai task already finished; an earlier final write landed", extra={"task": str(task.id)})
             return True
         log.warning("ai task result dropped: lease lost", extra={"task": str(task.id)})

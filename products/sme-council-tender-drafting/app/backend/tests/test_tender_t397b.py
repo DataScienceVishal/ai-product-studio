@@ -65,7 +65,8 @@ def test_t411_devanagari_conjunct_is_not_cut_after_the_virama():
     text = "a" * 49 + "क्ष"           # ka + virama + ssa
     cut = safe_cut(text, 51)             # would end on the virama
     assert cut == "a" * 49 and not cut.endswith("्")
-    assert safe_cut("a" * 48 + "क्षि", 52) == "a" * 48 + "क्षि"  # whole conjunct fits: kept
+    assert safe_cut("a" * 48 + "क्षि" + "b", 52) == "a" * 48 + "क्षि"  # whole conjunct fits, more text follows: kept
+    assert safe_cut("a" * 48 + "क्षि" + "b", 50) == "a" * 48        # cut would land mid-conjunct: dropped whole
 
 
 def test_t411_england_flag_tag_sequence_kept_whole_or_dropped_whole():
