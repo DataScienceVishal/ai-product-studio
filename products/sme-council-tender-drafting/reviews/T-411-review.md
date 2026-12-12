@@ -63,3 +63,16 @@ Impact is small. Only the log is wrong: the row is correct (`attempts_exhausted`
 ## Security / performance
 
 No new endpoints. `now` is the server clock only, with no tenant data. `_already_finished` adds one primary-key read, and only on the rare retry-with-rowcount-0 path. No new queries per request.
+
+## Re-check 1 (tip 8141e6f1): PASS
+
+- **C1 fixed.** `_already_finished` now also reads `error_code`. For target `failed` it requires `row.error_code == code`, and the reaper always writes `attempts_exhausted`.
+  - I re-ran the same probe, a temporary file again deleted: the second attempt fails with an AppError, the first write does not land, then a real `claim_next` reap. It now logs `ai task result dropped: lease lost`, and the row is `failed / attempts_exhausted / 2`. Before the fix it said "already finished".
+  - The new committed test `test_t411_reaped_between_failed_write_and_retry_logs_lease_lost` covers the same case, and the landed-write test still passes.
+- **S1 done.** `DisconnectionError` and the pool `TimeoutError` are now transient, tested by `test_t411_pool_timeout_and_disconnection_are_retried`.
+- **S2 done.** The Devanagari test now includes a cut that lands mid-conjunct with text after it (n=50 gives `"a"*48`), and a fits-whole case with trailing text.
+- **Tests:** the same targeted backend set against local Postgres 16 gave **221 passed** (the previous 219 plus the 2 new tests), including all 10 t411 tests.
+- **Frontend:** unchanged since the first review (this commit touches only `.py` files and the build note), so the earlier result stands: vitest 354 passed, tsc exit 0.
+- S3 (`useMemo` vs `useRef`) is left as an optional suggestion.
+
+Verdict: **PASS**. The branch can merge to main.
