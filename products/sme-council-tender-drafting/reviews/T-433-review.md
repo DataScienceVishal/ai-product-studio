@@ -65,3 +65,11 @@ Keep `gone`, because `run_worker` still needs it to tell this case apart from a 
 ## Not covered here
 
 The real-uid path (ids set, setresuid to 10002, seccomp filter) is skipped in this container because uids 10001 to 10003 do not exist. T-433 does not change that path's syscall surface. The thread still makes only `killpg` calls, and skipping cancelled requests does not add syscalls. The risk is low, but the lead's full run or CI with those uids should confirm the 12 skipped tests.
+
+## Re-check 1 (head 7da4e92e): PASS
+
+- **Critical 1 is fixed.** `_wait_without_reaping` now sets `proc.returncode = -int(signal.SIGKILL)` under the reap lock, next to `gone.set()`. The timer's `_kill_group` therefore returns early on either check, and `Popen.__del__` / `subprocess._cleanup` see a finished process and never `waitpid` the pid. `run_worker` still returns None on `gone` before it reads `returncode`. The scratch probe now prints `returncode after run_worker -9` and no longer gives the "subprocess ... is still running" ResourceWarning.
+- **Tests.** `tests/test_tender_parse_broker.py`: `71 passed, 12 skipped, 1 warning in 25.62s`. All 12 skips are still the real-uid path (`needs root, setpriv and uids 10001, 10002 and 10003`). The 4 T-433 tests passed in 3 more back-to-back runs (`4 passed, 79 deselected` each time).
+- **ECHILD test.** It now asserts `procs[0].returncode is not None` straight after `run_worker`, with no masking `p.wait`, and reaps the real zombie with `os.waitpid`.
+- **Setup-failure test.** It now goes through `_killer_for` with a fresh `_killers`, checks that the second lookup returns the same cached instance, uses a throwaway `sleep` child and checks it was never signalled, and asserts the log line appears once per uid. Suggestion 2 is addressed.
+- **Still open, not blocking:** suggestion 1 (the remaining ECHILD window in `proc.wait`; pre-existing, low) and the 12 skipped real-uid tests, which need CI with uids 10001-10003.
