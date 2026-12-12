@@ -129,3 +129,51 @@ logging. Also:
     So the thread can never switch back. It must stay a dedicated, permanent euid-10002 thread, or a forked child as
     proposed in Fix 1.
   - A re-check will follow on the new head.
+
+## Re-check 1 (head 3979624a, fix round 1): PASS
+
+Fresh worktree, run as root under the BROKER_SETPRIV profile with `install_seccomp(10002,10002)`.
+
+### Earlier findings
+
+1. **Critical #1 is closed.** The separate killer process is gone. `_Killer` is now a broker thread that sets only its own
+   effective uid, with a raw `syscall(117, -1, 10002, -1)`.
+   - My probe: a worker spent 20 s sending SIGSTOP and SIGKILL to the broker pid, and `tgkill(SIGSTOP)` to every broker
+     thread, the killer thread included. Every attempt got EPERM. The worker was still killed on time:
+     `returned None after 1.01s`, with no child left.
+   - Per-thread credentials, read from `/proc/self/task/<tid>/status`:
+     - main thread: `Uid 10003 10003 10003 10003`;
+     - killer thread: `Uid 10003 10002 10003 10002` (real, effective, saved, filesystem).
+   - The only threads were `MainThread` and `parse-broker-killer`. The killer thread runs only its queue loop: `killpg`, plus
+     `log_limited` on failure. It never creates threads, so no other thread can inherit its euid. Python signal handlers run
+     only on the main thread.
+   - The waits are bounded: a select read up to wall_timeout + 5 s, a WNOHANG poll, `proc.wait(5)`. The old
+     EPERM-only fallback can no longer leave the slot held.
+   - The post-exit kill is now a queued `killpg` with no process spawn, so the 10 ms cost is gone.
+2. **Suggestion 2 (`ChildProcessError`) is still open, non-blocking.** `_wait_without_reaping` returns True on
+   ChildProcessError and `_kill_group` would still signal that pid. It is unreachable today; marking the worker as reaped
+   would close it.
+3. **Suggestions 3-5 are still open, non-blocking.**
+   - Suggestion 3 has shrunk: the duplicate kill is now a queued `killpg`, not a second process.
+   - Suggestion 4: the uid-wide `_uid_procs` assertion can still collide with other agents running the same tests.
+
+### Tests
+
+- `pytest tests/test_tender_parse_broker.py tests/test_health_broker.py`: all 72 passed on the final run.
+- The new tests `test_a_worker_that_stops_every_process_it_can_signal_is_still_killed` and
+  `test_the_killer_threads_euid_change_is_per_thread` pass, along with the round-0 cross-uid wall-clock test.
+- One earlier full run had a single failure in `test_a_worker_spawned_by_a_broker_that_keeps_setuid_has_no_capabilities_before_the_drop`.
+  That is a T-406 test this diff does not touch. It then passed 6 times in a row, so it looks like a flake from concurrent
+  root test runs in the sandbox, not a regression. If it recurs, log it as its own bug.
+
+### Residual: an abandoned unkillable worker, with its slot freed
+
+- **Acceptable.** It is reachable only if the killer thread itself is broken: its setresuid failed, or `killpg` errors. A
+  worker can no longer cause it.
+- **Not quite documented.** SECURITY.md says "every wait is bounded so a failed kill cannot hold the slot". It does not say
+  that the worker is then left running. Such workers can push the live count above MAX_WORKERS and the 2 x 512 MiB memory
+  budget.
+- **Two follow-ups, non-blocking.**
+  - Add one sentence on this residual to SECURITY.md.
+  - Log once, loudly, when `_Killer` setup fails. It is cached for the broker's lifetime, so today each later kill only
+    logs a rate-limited "killer thread failed".
