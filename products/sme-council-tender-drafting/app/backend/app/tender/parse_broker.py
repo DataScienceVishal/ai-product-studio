@@ -65,7 +65,7 @@ def clear_ambient_capabilities() -> None:
         return
     import ctypes
     if ctypes.CDLL(None, use_errno=True).prctl(47, 4, 0, 0, 0) != 0:
-        raise OSError("prctl(PR_CAP_AMBIENT_CLEAR_ALL) refused")
+        raise OSError(ctypes.get_errno(), "prctl(PR_CAP_AMBIENT_CLEAR_ALL) refused")
 
 
 def _frame(payload: bytes) -> bytes:
