@@ -59,3 +59,14 @@ None.
 - **N1.** In `test_ai_redraft_that_cannot_make_room_fails_the_task_cleanly`, also assert `task.input_tokens > 0`, to pin the token reporting on the refusal path.
 - **N2.** Optionally take `pg_advisory_xact_lock('draft:{rid}')` before `enforce_version_cap` in `draft_handler`, so the cap check and the insert sit under the same lock as in `edit_draft`. It is re-entrant within the transaction, so the second take in `save_version` is harmless. This is defence in depth: today the pack lock plus single-task-per-target already prevent the race.
 - **N3.** The 409 message says "none can be removed" even when some could be removed, just not enough (`len(victims) < excess` with `victims` not empty). This is only reachable if the cap is lowered while a question is over it. The wording could be "not enough can be removed".
+
+## Re-check 1 (head fd79a0d4, diff bcaf1fe6..fd79a0d4)
+
+**Verdict: PASS**
+
+- **S1 fixed.** `_cap_plan` now holds the whole decision; `enforce_version_cap` deletes its victims, and `check_version_room` discards them. That makes the semantics the same by construction: a prunable full cap returns victims and raises nothing, so the read-only check gives no false 409. `test_ai_redraft_prunes_the_oldest_version_like_a_user_save` still passes with the route check in place.
+- **Locks and transactions.** In `routes/tender.py` the check runs after the per-requirement advisory xact lock, in the same transaction, and does SELECTs only. An AppError rolls back and releases the lock. In `draft_handler` the check sits in its own short session, with `rollback()` on both paths, and no lock is held across the model call. The post-draft `enforce_version_cap` stays as the race backstop. Pack-wide drafting only targets questions that have no drafts, so the check is a single count query.
+- **Tests are not vacuous.** I disabled both early checks in a throwaway worktree. `..._queues_nothing` then failed (`202 == 409`) and `..._makes_no_model_call` failed (`_CountingAI.calls`, `1 == 0`). The backstop test asserts `input_tokens > 0`, which closes N1. N3's wording was changed to "not enough can be removed".
+- **S2 fixed.** `failedTaskText` now returns "did not save a new draft" for `too_many_versions`, and the frontend test asserts it.
+- **Tests.** `test_tender_caps_t253.py` and `test_tender_draft.py` gave 77 passed on my own Postgres on port 5443, now torn down. I did not run the frontend vitest because `node_modules` was absent.
+- **Remaining nit (optional).** `search_evidence` runs before the room check. It is a local DB query with no model cost, so the order only costs a wasted query.
