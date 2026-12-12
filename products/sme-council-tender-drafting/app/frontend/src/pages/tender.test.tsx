@@ -720,7 +720,7 @@ describe("failedTaskText", () => {
     expect(failedTaskText("claimcheck", "email_not_verified")).toBe("The last step (Checking claims) did not run. Confirm your email address, then run it again.");
     expect(failedTaskText("draft", "plan_required")).toContain("Choose a plan");
     expect(failedTaskText("extract", "rate_limited")).toContain("Wait a minute");
-    expect(failedTaskText("draft", "too_many_versions")).toContain("new question");
+    expect(failedTaskText("draft", "too_many_versions")).toContain("did not save a new draft");
   });
   it("keeps the generic text for other codes and for none", () => {
     expect(failedTaskText("draft", "weird_code")).toBe("The last step (Drafting answers) did not finish. You can run it again.");
