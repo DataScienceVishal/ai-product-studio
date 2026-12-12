@@ -147,12 +147,27 @@ async def _reset_gate(data: ResetConfirm, request: Request) -> None:
     await off_loop(request, lambda: _reset_checks(data, request))
 
 
+_soft_cap_warned_on: datetime | None = None
+
+
+def _warn_over_soft_cap(day: datetime, count: int, cap: int) -> None:
+    """Alert once per UTC day per process. With several replicas it may log once per replica. No personal data."""
+    global _soft_cap_warned_on
+    if _soft_cap_warned_on == day:
+        return
+    _soft_cap_warned_on = day
+    log.warning("sign-ups over soft daily cap", extra={"signups_today": count, "soft_cap": cap})
+
+
 @router.post("/signup", status_code=201, dependencies=[Depends(hash_capacity_after(_signup_gate))])
 def signup(data: SignUp, request: Request, response: Response, db: Session = Depends(get_db)):
     settings = request.app.state.settings
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    if db.scalar(select(func.count()).select_from(Tenant).where(Tenant.created_at >= today)) >= settings.new_trials_per_day:
+    created_today = db.scalar(select(func.count()).select_from(Tenant).where(Tenant.created_at >= today))  # one query, both caps
+    if created_today >= settings.new_trials_hard_per_day:
         raise AppError(429, "signups_paused", "We're not taking more sign-ups today. Please try again tomorrow.")
+    if created_today >= settings.new_trials_per_day:
+        _warn_over_soft_cap(today, created_today, settings.new_trials_per_day)
     db.commit()  # end the read transaction before hashing
     password_hash = hash_password(data.password)  # before any transaction opens
     tenant = Tenant(name=data.company_name)

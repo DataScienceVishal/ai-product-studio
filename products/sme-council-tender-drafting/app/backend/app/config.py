@@ -91,7 +91,10 @@ class Settings(BaseSettings):
     rate_limit_redis_threads: int = Field(default=8, ge=1)
     # Longest a gate waits for a free pool thread (seconds) before the in-memory check answers it and the breaker trips.
     rate_limit_redis_queue_timeout: float = Field(default=1.0, gt=0, le=30)
-    new_trials_per_day: int = 200  # studio-wide, so farmed trials can't exhaust shared budgets
+    # Studio-wide SOFT cap: at or past it sign-up still succeeds and one WARNING a UTC day is logged as the alert (T-402).
+    new_trials_per_day: int = Field(default=200, ge=1)
+    # Studio-wide HARD cap: at or past it sign-up answers 429 signups_paused (a database-growth backstop only).
+    new_trials_hard_per_day: int = Field(default=2000, ge=1)
 
     # AI
     ai_provider: Literal["fake", "azure"] = "fake"
@@ -168,6 +171,9 @@ class Settings(BaseSettings):
                              f"{FRONTEND_TIMEOUT_MARGIN_SECONDS:g} s below FRONTEND_TIMEOUT_SECONDS "
                              f"({self.frontend_timeout_seconds:g}): the browser would give up before the AI call ends. "
                              "Lower the deadline, or raise FRONTEND_TIMEOUT_SECONDS (the browser reads it from /api/config)")
+        if self.new_trials_hard_per_day < self.new_trials_per_day:
+            raise ValueError(f"NEW_TRIALS_HARD_PER_DAY ({self.new_trials_hard_per_day}) must be at least "
+                             f"NEW_TRIALS_PER_DAY ({self.new_trials_per_day}): the hard cap is the backstop above the soft alert")
         if self.account_export_max_seconds >= self.account_export_slot_max_age_seconds:
             raise ValueError(f"ACCOUNT_EXPORT_MAX_SECONDS ({self.account_export_max_seconds:g}) must be below "
                              f"ACCOUNT_EXPORT_SLOT_MAX_AGE_SECONDS ({self.account_export_slot_max_age_seconds:g}): "

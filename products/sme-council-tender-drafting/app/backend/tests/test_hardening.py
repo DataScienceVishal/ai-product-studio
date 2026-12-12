@@ -841,9 +841,58 @@ def test_signups_are_capped_per_ip_per_day_and_studio_wide(app, new_client):
     assert codes == [201, 201, 429]
     app.state.limiter = __import__("app.ratelimit", fromlist=["RateLimiter"]).RateLimiter()
     app.state.settings.signups_per_ip_per_day = 100
-    app.state.settings.new_trials_per_day = 2
+    app.state.settings.new_trials_per_day = 2  # soft
+    app.state.settings.new_trials_hard_per_day = 2
     response = new_client().post("/api/auth/signup", json={"company_name": "D", "email": "d@acme.test", "password": PASSWORD})
     assert response.status_code == 429 and response.json()["error"] == "signups_paused"
+
+
+def _over_soft(app, monkeypatch):
+    import app.routes.auth as auth_routes
+    monkeypatch.setattr(auth_routes, "_soft_cap_warned_on", None)
+    app.state.settings.signups_per_ip_per_day = 100
+    app.state.settings.new_trials_per_day = 1
+    app.state.settings.new_trials_hard_per_day = 3
+
+
+def _soft_records(caplog):
+    return [r for r in caplog.records if r.getMessage() == "sign-ups over soft daily cap"]
+
+
+def test_signups_past_the_soft_cap_succeed_and_warn_once_a_day(app, new_client, caplog, monkeypatch):
+    import logging
+    _over_soft(app, monkeypatch)
+    caplog.set_level(logging.WARNING, logger="app.auth")
+    post = lambda n: new_client().post("/api/auth/signup", json={"company_name": f"S{n}", "email": f"s{n}@acme.test", "password": PASSWORD})
+    assert post(0).status_code == 201  # count 0, under soft
+    assert _soft_records(caplog) == []
+    assert post(1).status_code == 201  # count 1 = soft
+    assert post(2).status_code == 201  # count 2, over soft
+    assert len(_soft_records(caplog)) == 1  # two over-soft sign-ups, one warning
+    record = _soft_records(caplog)[0]
+    assert record.signups_today == 2 and record.soft_cap == 1
+    response = post(3)  # count 3 = hard
+    assert response.status_code == 429 and response.json()["error"] == "signups_paused"
+    assert len(_soft_records(caplog)) == 1
+
+
+def test_soft_cap_warning_carries_no_email_or_ip(app, new_client, caplog, monkeypatch):
+    import logging
+    _over_soft(app, monkeypatch)
+    caplog.set_level(logging.WARNING, logger="app.auth")
+    for n in range(3):
+        new_client().post("/api/auth/signup", json={"company_name": f"Secret{n}", "email": f"who{n}@acme.test", "password": PASSWORD})
+    records = _soft_records(caplog)
+    assert len(records) == 1
+    blob = " ".join(str(v) for v in vars(records[0]).values())
+    assert "@" not in blob and "acme.test" not in blob and "Secret" not in blob
+    assert "testclient" not in blob and "127.0.0.1" not in blob
+
+
+def test_hard_cap_must_not_be_below_soft_cap():
+    from app.config import Settings
+    with pytest.raises(ValueError, match="NEW_TRIALS_HARD_PER_DAY"):
+        Settings(new_trials_per_day=300, new_trials_hard_per_day=100)
 
 
 def test_purge_keeps_live_and_paying_accounts(new_client, database):
