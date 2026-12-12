@@ -97,6 +97,10 @@ const isolation = () => h.runScenario("tender tenant isolation in the browser (T
     for (const route of ["pack", "checklist", "coverage"]) {
       await b.goto(`${h.BASE}/${route}?id=${packId}`);
       await b.getByRole("alert").filter({ hasText: "That tender pack doesn't exist." }).waitFor();
+      // The alert comes from one request; let every other loader (status, requirements) finish before reading the page,
+      // so a late response carrying A's data would still be caught.
+      await b.waitForLoadState("networkidle");
+      // (No wait for "Loading…" to vanish: on a missing pack some lists legitimately never leave their placeholder.)
       const text = await b.locator("body").innerText();
       for (const leak of [SECRET_TITLE, "Northfield Council", "tender.docx", "Tenant A"]) {
         assert.ok(!text.includes(leak), `/${route}: tenant A data "${leak}" is on tenant B's page`);
@@ -146,6 +150,20 @@ const expired = () => h.runScenario("tender expired session on action (U4)", asy
   await page.waitForURL(/\/login\?reason=session-ended/);
   await page.getByText("Your session ended, please sign in again.").waitFor();
   assert.equal(await page.getByRole("heading", { name: "Sign in" }).count(), 1);
+
+  step("U4: sign in again, open a pack with a confirmed checklist, clear the cookies, then click Draft the answers");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  const packId = await h.createConfirmedPack(page, "Draft expiry pack", path.join(h.FIX, "tender.docx"), 2);
+  await page.goto(`${h.BASE}/pack?id=${packId}`);
+  const draft = page.getByRole("button", { name: "Draft the answers" });
+  await draft.waitFor();
+  await context.clearCookies();
+  await draft.click();
+  await page.waitForURL(/\/login\?reason=session-ended/);
+  await page.getByText("Your session ended, please sign in again.").waitFor();
 });
 
 // U2: a double click on each action button sends one server request.
