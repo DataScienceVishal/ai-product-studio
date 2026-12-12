@@ -53,7 +53,7 @@ def make_undumpable() -> None:
         return
     import ctypes
     if ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) != 0:
-        raise OSError("prctl(PR_SET_DUMPABLE, 0) refused")
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_DUMPABLE, 0) refused")
 
 
 def clear_ambient_capabilities() -> None:
