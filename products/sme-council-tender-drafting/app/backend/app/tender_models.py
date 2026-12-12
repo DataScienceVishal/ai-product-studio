@@ -63,7 +63,8 @@ class SourceDocument(Base):
 class DocumentPage(Base):
     __tablename__ = "document_pages"
     __table_args__ = (UniqueConstraint("document_id", "page_no", name="uq_document_pages_doc_page"),
-                      _child("fk_document_pages_document", "document_id", "source_documents"))
+                      _child("fk_document_pages_document", "document_id", "source_documents"),
+                      Index("ix_document_pages_tenant_id_id", "tenant_id", "id"))  # T-413: keyset paging of the export
     id: Mapped[uuid.UUID] = _id()
     tenant_id: Mapped[uuid.UUID] = _tenant()
     document_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
@@ -164,7 +165,8 @@ class Draft(Base):
 class Claim(Base):
     __tablename__ = "claims"
     __table_args__ = (_child("fk_claims_draft", "draft_id", "drafts"),
-                      UniqueConstraint("draft_id", "seq", name="uq_claims_draft_seq"))
+                      UniqueConstraint("draft_id", "seq", name="uq_claims_draft_seq"),
+                      Index("ix_claims_tenant_id_id", "tenant_id", "id"))  # T-413: keyset paging of the export
     id: Mapped[uuid.UUID] = _id()
     tenant_id: Mapped[uuid.UUID] = _tenant()
     draft_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)
@@ -222,7 +224,8 @@ class ExportRecord(Base):
     """Audit trail of generated files; the file itself is not stored."""
     __tablename__ = "exports"
     __table_args__ = (_child("fk_exports_pack", "pack_id", "tender_packs"),
-                      _child("fk_exports_signoff", "signoff_id", "signoffs"))
+                      _child("fk_exports_signoff", "signoff_id", "signoffs"),
+                      Index("ix_exports_tenant_id_id", "tenant_id", "id"))  # T-413: keyset paging of the export
     id: Mapped[uuid.UUID] = _id()
     tenant_id: Mapped[uuid.UUID] = _tenant()
     pack_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, index=True)

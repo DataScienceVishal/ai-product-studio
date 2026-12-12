@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.encoders import jsonable_encoder
@@ -33,12 +34,25 @@ def _json(v) -> str:
     return json.dumps(jsonable_encoder(v), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
-def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int) -> Iterator[bytes]:
+def _truncated(tenant_id, max_seconds) -> None:
+    log.warning("account export stopped at its wall-time cap; the body is truncated",
+                extra={"export_tenant_id": str(tenant_id), "export_max_seconds": max_seconds})
+
+
+def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int, max_seconds: float | None = None,
+                   clock: Callable[[], float] = time.monotonic) -> Iterator[bytes]:
     """The export JSON written piece by piece, so memory does not grow with the tenant. Every database read (each page
     of each table, and the token count) uses its own short session closed before the bytes are yielded: while the
-    client is slow or stalled, this holds no pooled connection and no open transaction."""
+    client is slow or stalled, this holds no pooled connection and no open transaction.
+
+    Wall-time cap (T-413): `max_seconds` is checked between pages. Past it the stream just ends, with a WARNING (tenant
+    id only, no content). The body is then cut off without its closing brackets, so it is invalid JSON and cannot be
+    mistaken for a complete export (the same as a failure part-way); the caller retries."""
+    deadline = None if max_seconds is None else clock() + max_seconds
     yield b"{" + ",".join(f"{_json(k)}:{_json(v)}" for k, v in head.items()).encode() + b","
     for key, rows in iter_tender_export(sessions, tenant_id, chunk_rows):
+        if deadline is not None and clock() >= deadline:
+            return _truncated(tenant_id, max_seconds)
         yield f"{_json(key)}:[".encode()
         first = True
         buf: list[str] = []
@@ -48,6 +62,8 @@ def _export_stream(sessions, tenant_id, head: dict, chunk_rows: int) -> Iterator
             if len(buf) >= chunk_rows:
                 yield "".join(buf).encode()
                 buf = []
+                if deadline is not None and clock() >= deadline:
+                    return _truncated(tenant_id, max_seconds)
         yield ("".join(buf) + "],").encode()
     with sessions() as db:
         tokens = tokens_this_month(db, tenant_id)
@@ -63,7 +79,7 @@ def export(request: Request, me: Current = Depends(owner), db: Session = Depends
     settings = request.app.state.settings
     tenant_id = me.tenant.id
     slots = slots_for(request.app)
-    slots.acquire(tenant_id)
+    token = slots.acquire(tenant_id)
     try:
         request.app.state.limiter.check(f"account_export:{tenant_id}", settings.account_exports_per_hour, 3600.0)
         sub = subscription_of(db, tenant_id)
@@ -75,10 +91,11 @@ def export(request: Request, me: Current = Depends(owner), db: Session = Depends
             "subscription": {"plan": sub.plan, "status": sub.status, "offer": sub.offer},
         }
         db.close()  # the request session holds no connection while the body streams (get_db tears down after it)
-        stream = _export_stream(request.app.state.db.sessions, tenant_id, head, settings.account_export_chunk_rows)
-        return ExportResponse(stream, slots, tenant_id, media_type="application/json")
+        stream = _export_stream(request.app.state.db.sessions, tenant_id, head, settings.account_export_chunk_rows,
+                               settings.account_export_max_seconds)
+        return ExportResponse(stream, slots, tenant_id, token, media_type="application/json")
     except BaseException:
-        slots.release(tenant_id)
+        slots.release(tenant_id, token)
         raise
 
 

@@ -8,3 +8,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - T-412 done (run a5dd): Urdu (and other right-to-left) text in drafts, questions, evidence and claim quotes now reads right to left in the tender app; covered by unit and browser tests.
 - run 2e56: T-401 merged. Account export is now rate-limited (3 an hour per tenant, 1 at a time, 2 across the app) and streamed in small pages, so a big tenant can no longer use up server memory or DB connections. The evidence-per-question route now shares the search rate limit. Both gates needed a second round: the first version still held DB connections open while streaming. Small follow-ups are in T-413.
 - run 2e56: main CI for the T-401 merge (run on 3eb07d46) was still queued when this run ended. Next run: check that it is green; if it is red, reopen T-401.
+- run c104: main CI for the T-401 merge (3eb07d46) finished green, so T-401 stays done.

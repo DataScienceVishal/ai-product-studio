@@ -3,6 +3,7 @@ what the old whole-dict builder produced, also when a table has more rows than o
 import asyncio
 import json
 import logging
+import threading
 import time
 import uuid
 
@@ -219,3 +220,119 @@ def test_nan_is_not_streamed():
     from app.routes.account import _json
     with pytest.raises(ValueError):
         _json({"x": float("nan")})
+
+
+# ---- T-413: slot lease, wall-time cap, token on release ----
+
+class _Clock:
+    def __init__(self): self.t = 1000.0
+    def __call__(self): return self.t
+
+
+def test_stale_release_does_not_free_the_new_holder():
+    from app.export_slots import ExportSlots
+    clock, tid = _Clock(), uuid.uuid4()
+    slots = ExportSlots(2, max_age=600, clock=clock)
+    old = slots.acquire(tid)
+    clock.t += 601
+    new = slots.acquire(tid)  # the old slot expired, so the same tenant can take it again
+    slots.release(tid, old)  # late release of the expired slot
+    assert slots._tenants == {tid}
+    with pytest.raises(Exception) as e:
+        slots.acquire(tid)
+    assert getattr(e.value, "status_code", None) == 429
+    slots.release(tid, new)
+    assert slots._tenants == set()
+    slots.acquire(tid)
+
+
+def test_expired_slot_frees_the_global_cap_but_a_live_one_does_not():
+    from app.export_slots import ExportSlots
+    clock = _Clock()
+    slots = ExportSlots(1, max_age=600, clock=clock)
+    slots.acquire(uuid.uuid4())
+    clock.t += 599
+    with pytest.raises(Exception):
+        slots.acquire(uuid.uuid4())
+    clock.t += 2
+    slots.acquire(uuid.uuid4())
+
+
+def test_cancelled_handler_does_not_lock_the_tenant_out_past_the_lease(new_client, app, monkeypatch):
+    """P14: the request task is cancelled while export() runs in the threadpool, so ExportResponse never runs."""
+    from app.export_slots import ExportSlots
+    import app.routes.account as account
+    a, tid = _alpha(new_client, app, monkeypatch)
+    clock = _Clock()
+    app.state.export_slots = ExportSlots(2, max_age=600, clock=clock)
+    in_handler, proceed = threading.Event(), threading.Event()
+    real = account.subscription_of
+
+    def slow(db, t):
+        in_handler.set()
+        proceed.wait(5)
+        return real(db, t)
+    monkeypatch.setattr(account, "subscription_of", slow)
+
+    async def run():
+        cookie = "; ".join(f"{k}={v}" for k, v in a.cookies.items())
+        scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "scheme": "https",
+                 "path": "/api/account/export", "raw_path": b"/api/account/export", "query_string": b"",
+                 "root_path": "", "headers": [(b"host", b"testserver"), (b"cookie", cookie.encode())],
+                 "client": ("127.0.0.1", 1234), "server": ("testserver", 443), "state": {}}
+
+        async def receive():
+            await asyncio.sleep(3600)
+
+        async def send(m):
+            pass
+        task = asyncio.ensure_future(app(scope, receive, send))
+        while not in_handler.is_set():
+            await asyncio.sleep(0.01)
+        task.cancel()
+        try:
+            await task
+        except BaseException:
+            pass
+        proceed.set()
+        await asyncio.sleep(0.2)  # let the worker thread finish; its response is discarded
+    asyncio.run(run())
+    monkeypatch.setattr(account, "subscription_of", real)
+    assert tid in app.state.export_slots._tenants  # leaked: nothing released it
+    r = a.get("/api/account/export")
+    assert r.status_code == 429 and r.json()["error"] == "export_in_progress"
+    clock.t += 601  # past the lease
+    r = a.get("/api/account/export")
+    assert r.status_code == 200 and json.loads(r.content)
+
+
+def test_stalled_stream_stops_at_the_deadline_and_frees_the_slot(new_client, app, monkeypatch, caplog):
+    clock = _Clock()
+    import app.routes.account as account
+    monkeypatch.setattr(account.time, "monotonic", clock)
+    monkeypatch.setattr(app.state.settings, "account_export_max_seconds", 540.0)
+    a, tid = _alpha(new_client, app, monkeypatch)
+
+    def slow_client(i):
+        if i == 4:
+            clock.t += 541  # the client has been trickling for over 9 minutes
+        return None
+    with caplog.at_level(logging.INFO):
+        sent, err = asyncio.run(_drive(app, dict(a.cookies), slow_client))
+    assert err is None and sent[-1]["type"] == "http.response.body" and not sent[-1].get("more_body")  # ended normally
+    body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    with pytest.raises(ValueError):
+        json.loads(body)  # truncated: not mistakable for a complete export
+    assert not body.rstrip().endswith(b"}") and b'"ai_tokens_this_month"' not in body
+    warn = [r for r in caplog.records if r.levelno == logging.WARNING and "wall-time cap" in r.getMessage()]
+    assert len(warn) == 1 and str(tid) == warn[0].export_tenant_id
+    assert "item" not in warn[0].getMessage()  # no tenant content
+    assert app.state.export_slots._tenants == set()
+    assert app.state.pool_checked_out == 0 if hasattr(app.state, "pool_checked_out") else app.state.db.engine.pool.checkedout() == 0
+
+
+def test_stream_without_a_deadline_or_before_it_is_complete(database):
+    from app.routes.account import _export_stream
+    clock = _Clock()
+    out = b"".join(_export_stream(database.sessions, uuid.uuid4(), {"x": 1}, 2, max_seconds=540, clock=clock))
+    assert json.loads(out)["x"] == 1
