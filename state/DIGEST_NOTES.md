@@ -3,3 +3,4 @@
 Runs add one line per notable result. The Desk clears this back to the header after sending.
 
 - run 74ca (2026-12-12T08:09Z): tender tool test gaps slice 3 merged. New automated tests for bad input (F5), session logged out in another tab (U5), AI timeout (F1), and Hindi/Tamil/Urdu evidence (L2). e2e now 19 PASS 0 FAIL. Two small user-facing wording bugs found (blank pack title shows raw validator text; an AI timeout says "something went wrong" instead of "took too long"), queued as T-424. Left: Postgres-down tests (F3/F4).
+- run 3166 (2026-12-12T09:05Z): T-424 merged. An empty pack title now reads "Pack title can't be empty." instead of raw validator text. The AI-timeout message was already correct ("took too long"); a test now pins it. Evidence search is tested in Hindi, Tamil and Urdu within one account. Backend 13,597 passed, 0 failed; e2e 19/19 pass.
