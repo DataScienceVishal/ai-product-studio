@@ -177,3 +177,22 @@ So an abandoned worker can stay alive indefinitely, holding up to 512 MiB. Requi
 the worker, which can stay alive indefinitely (its limits cap it at 15 s of CPU and 512 MiB of memory but do not end an
 idle process); abandoned workers do not count against the 2-worker limit, so repeated failures could exhaust the
 container's memory until it restarts." Nothing else needs changing.
+
+## Re-check 3 (head e8aadaa4, merge of main/T-430): PASS
+
+This was a read-only check. I ran no tests (the coordinator is running the suite).
+
+**The merged code is the union of the two branches, with nothing lost.**
+- In the merged app code, the +/- lines against `main` are, once sorted, exactly the same as T-431's own app-code delta
+  (2bf89153..71123b71). So no T-431 hunk was dropped and no T-430 hunk was reverted.
+- `launch.sh` and `parse_worker.py` are identical to `main`. That covers T-430's `RLIMIT_CORE 0` and the restart-status
+  logging.
+- `parse_broker.py` keeps T-430's `log_limited` on the "refused a peer", "bad request" and "a worker failed" lines.
+
+**The docs are accurate.**
+- The Protocol bullet has the abandoned-worker wording required in re-check 2, word for word.
+- The new "Wall clock (T-430 security M1, fixed by T-431)" paragraph is correct:
+  - A broker kill or restart takes the timer and killer threads with it, so orphaned workers have no timer.
+  - A sleeping, compromised orphan runs until the container restarts.
+  - The restarted broker starts with free slots.
+  - `PR_SET_DUMPABLE 0` versus `RLIMIT_CORE` is described correctly.
