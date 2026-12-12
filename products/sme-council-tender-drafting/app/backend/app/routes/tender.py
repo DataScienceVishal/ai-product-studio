@@ -368,7 +368,8 @@ def queue_extract(pack_id: uuid.UUID, request: Request, me: Current = Depends(ai
 def pack_status(pack_id: uuid.UUID, me: Current = Depends(current), db: Session = Depends(get_db)):
     pack = get_scoped(db, TenderPack, me.tenant.id, pack_id, "tender pack")
     tasks = db.scalars(scoped(AITask, me.tenant.id).where(AITask.pack_id == pack_id).order_by(AITask.created_at.desc()).limit(10))
-    return {"pack": pack_out(pack), "tasks": [task_out(t) for t in tasks]}
+    # `now` is the server clock: the UI measures how long a task has been silent against it, not a skewed browser clock (T-411, L5)
+    return {"pack": pack_out(pack), "tasks": [task_out(t) for t in tasks], "now": datetime.now(timezone.utc).isoformat()}
 
 
 @router.get("/packs/{pack_id}/requirements")

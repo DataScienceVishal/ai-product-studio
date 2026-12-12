@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 from pydantic import BaseModel
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 
 from app.ai import AIResult, AIUnavailable, AzureOpenAI, FakeAI, build_provider, build_worker_provider
 from app.billing import ai_access
@@ -368,7 +368,7 @@ def test_skip_locked_lets_two_workers_take_different_tasks(database, tenant, tas
 
 def test_threads_are_off_by_default(settings):
     assert settings.ai_worker_threads == 0
-    assert runner_mod.Runner(None, 0, 60).threads == []
+    assert runner_mod.Runner(None, 0, 120).threads == []
 
 
 # ---- ai_access -----------------------------------------------------------------------------------------------
@@ -587,6 +587,112 @@ def test_b5_a_write_that_landed_but_looked_failed_adds_tokens_once(database, tas
     runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (7, 3)})
     row = _row(database, task_id)
     assert (row.status, row.input_tokens, row.output_tokens, row.attempts) == ("done", 7, 3, 1)
+
+
+def _raising_finish(monkeypatch, error_factory, landed=False):
+    real = runner_mod._finish
+    calls = []
+
+    def finish(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            if landed:
+                real(*args, **kwargs)
+            raise error_factory()
+        return real(*args, **kwargs)
+    monkeypatch.setattr(runner_mod, "_finish", finish)
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", (0, 0))
+    return calls
+
+
+def test_t411_transient_errors_are_retried(database, task_id, monkeypatch):
+    from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
+    for factory in (lambda: OperationalError("x", {}, Exception("down")), lambda: InterfaceError("x", {}, Exception("closed")),
+                    lambda: DBAPIError("x", {}, Exception("gone"), connection_invalidated=True)):
+        with database.sessions() as db:
+            db.execute(update(AITask).where(AITask.id == task_id).values(status="queued", attempts=0, lease_until=None)); db.commit()
+        calls = _raising_finish(monkeypatch, factory)
+        runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (1, 1)})
+        assert len(calls) == 2 and _row(database, task_id).status == "done"
+
+
+def test_t411_deterministic_errors_fail_at_once(database, task_id, monkeypatch):
+    from sqlalchemy.exc import DataError, IntegrityError
+    for factory in (lambda: DataError("x", {}, Exception("too long")), lambda: IntegrityError("x", {}, Exception("dup"))):
+        with database.sessions() as db:
+            db.execute(update(AITask).where(AITask.id == task_id).values(status="queued", attempts=0, lease_until=None)); db.commit()
+        calls = _raising_finish(monkeypatch, factory)
+        assert runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (1, 1)})  # does not raise
+        assert len(calls) == 1  # no second try
+        assert _row(database, task_id).status == "running"
+
+
+def test_t411_landed_write_logs_already_finished_not_lease_lost(database, task_id, monkeypatch, caplog):
+    import logging
+    from sqlalchemy.exc import OperationalError
+    _raising_finish(monkeypatch, lambda: OperationalError("COMMIT", {}, Exception("ack lost")), landed=True)
+    with caplog.at_level(logging.INFO, logger="app.tender.runner"):
+        runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (7, 3)})
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "already finished" in text and "lease lost" not in text
+    assert _row(database, task_id).status == "done"
+
+
+def test_t411_a_real_lease_loss_still_logs_lease_lost(database, task_id, caplog):
+    import logging
+    def steal(sessions, task, heartbeat, provider):
+        with sessions() as db:
+            db.execute(update(AITask).where(AITask.id == task.id).values(attempts=AITask.attempts + 1)); db.commit()
+        return (1, 1)
+    with caplog.at_level(logging.INFO, logger="app.tender.runner"):
+        runner_mod.run_one(database.sessions, LEASE, {"draft": steal})
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "lease lost" in text and "already finished" not in text
+
+
+def test_t411_pool_timeout_and_disconnection_are_retried(database, task_id, monkeypatch):
+    from sqlalchemy.exc import DisconnectionError, TimeoutError as PoolTimeout
+    for factory in (lambda: PoolTimeout("pool exhausted"), lambda: DisconnectionError("gone")):
+        with database.sessions() as db:
+            db.execute(update(AITask).where(AITask.id == task_id).values(status="queued", attempts=0, lease_until=None)); db.commit()
+        calls = _raising_finish(monkeypatch, factory)
+        runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (1, 1)})
+        assert len(calls) == 2 and _row(database, task_id).status == "done"
+
+
+def test_t411_reaped_between_failed_write_and_retry_logs_lease_lost(database, task_id, monkeypatch, caplog):
+    import logging
+    from sqlalchemy.exc import OperationalError
+    real = runner_mod._finish
+    calls = []
+
+    def finish(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:  # the write does not land; meanwhile the attempts-exhausted reap fails the task, attempts unchanged
+            with database.sessions() as db:
+                db.execute(update(AITask).where(AITask.id == task_id).values(status="failed", error_code="attempts_exhausted", lease_until=None)); db.commit()
+            raise OperationalError("UPDATE", {}, Exception("down"))
+        return real(*args, **kwargs)
+    monkeypatch.setattr(runner_mod, "_finish", finish)
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", (0,))
+    def boom(sessions, task, heartbeat, provider):
+        raise RuntimeError("x")
+    with caplog.at_level(logging.INFO, logger="app.tender.runner"):
+        runner_mod.run_one(database.sessions, LEASE, {"draft": boom})
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "lease lost" in text and "already finished" not in text
+    assert _row(database, task_id).error_code == "attempts_exhausted"
+
+
+def test_t411_runner_refuses_a_lease_shorter_than_the_backoff():
+    floor = sum(runner_mod.FINAL_WRITE_BACKOFF) + runner_mod.LEASE_MARGIN_SECONDS
+    with pytest.raises(ValueError):
+        runner_mod.Runner(None, 0, int(floor))
+    assert runner_mod.Runner(None, 0, int(floor) + 1).threads == []
+    from app.config import Settings
+    with pytest.raises(Exception):
+        Settings(ai_task_lease_seconds=119)
+    assert Settings().ai_task_lease_seconds * 1 > floor
 
 
 def test_t405_a_timeout_in_a_handler_is_stored_as_timeout_not_internal(database, task_id):

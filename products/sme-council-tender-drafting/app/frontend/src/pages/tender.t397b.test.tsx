@@ -21,12 +21,12 @@ afterEach(() => { vi.useRealTimers(); });
 
 describe("B-5: a task that has been silent for a long time says so", () => {
   const NOW = new Date("2026-12-11T12:00:00Z");
-  const run = async (updatedAt: string | undefined) => {
+  const run = async (updatedAt: string | undefined, serverNowIso?: string) => {
     at(`/pack?id=${PID}`);
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     serve({ [`GET /api/packs/${PID}`]: pack(), [`GET /api/packs/${PID}/documents`]: { documents: [] }, [`GET /api/packs/${PID}/requirements`]: { requirements: [] },
-      [`GET /api/packs/${PID}/status`]: { pack: pack(), tasks: [{ id: "t", kind: "draft", status: "running", error_code: null, attempts: 1, updated_at: updatedAt }] } });
+      [`GET /api/packs/${PID}/status`]: { pack: pack(), now: serverNowIso, tasks: [{ id: "t", kind: "draft", status: "running", error_code: null, attempts: 1, updated_at: updatedAt }] } });
     render(<PackPage />);
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
   };
@@ -41,6 +41,19 @@ describe("B-5: a task that has been silent for a long time says so", () => {
   it("shows nothing extra for a fresh task, or when the server sent no time", async () => {
     await run(new Date(NOW.getTime() - 30_000).toISOString());
     expect(document.body.textContent).not.toContain("taking longer");
+  });
+
+  it("uses the server clock: a browser clock 10 minutes fast does not show the message", async () => {
+    const serverNow = new Date(NOW.getTime() - 10 * 60_000); // the browser (NOW) runs ahead of the server
+    await run(new Date(serverNow.getTime() - 30_000).toISOString(), serverNow.toISOString());
+    expect(document.body.textContent).toContain("Drafting answers…");
+    expect(document.body.textContent).not.toContain("taking longer");
+  });
+
+  it("uses the server clock: a slow browser clock still shows the message for a silent task", async () => {
+    const serverNow = new Date(NOW.getTime() + 10 * 60_000); // the browser runs behind
+    await run(new Date(serverNow.getTime() - SLOW_TASK_MS - 60_000).toISOString(), serverNow.toISOString());
+    expect(document.body.textContent).toContain(SLOW_TASK_TEXT);
   });
 
   it("appears by itself as time passes without a new status", async () => {

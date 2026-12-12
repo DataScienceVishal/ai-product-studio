@@ -78,7 +78,8 @@ class GateReq:
 
 def safe_cut(text: str, n: int) -> str:
     """The first `n` code points of `text`, backed off so a combining mark, variation selector, zero-width joiner (emoji
-    sequence), emoji modifier or half a flag is never separated from its base (T-397b; stdlib has no grapheme segmenter)."""
+    sequence), emoji modifier, half a flag, an emoji tag sequence (England flag) or an Indic conjunct (virama + consonant) is
+    never separated from its base (T-397b, T-411; stdlib has no grapheme segmenter)."""
     if len(text) <= n:
         return text
     def glued(i: int) -> bool:  # does the character at i belong with the one before it?
@@ -86,6 +87,10 @@ def safe_cut(text: str, n: int) -> str:
         if unicodedata.category(c).startswith("M") or c in "\u200d\u200c" or "\ufe00" <= c <= "\ufe0f" or "\U0001f3fb" <= c <= "\U0001f3ff":
             return True
         if prev == "\u200d":
+            return True
+        if "\U000e0020" <= c <= "\U000e007f":  # emoji tag sequence (England, Scotland, Wales flags), up to the cancel tag
+            return True
+        if unicodedata.category(prev) == "Mn" and unicodedata.combining(prev) == 9 and c.isalpha():  # virama + consonant: a conjunct (Unicode InCB)
             return True
         if "\U0001f1e6" <= c <= "\U0001f1ff" and "\U0001f1e6" <= prev <= "\U0001f1ff":  # flags: regional indicators pair up
             run = 0

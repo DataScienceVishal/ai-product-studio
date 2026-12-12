@@ -15,7 +15,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from sqlalchemy import case, or_, select, update
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, DisconnectionError, InterfaceError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import sessionmaker
 
 from ..errors import AppError
@@ -26,6 +27,8 @@ MAX_ATTEMPTS = 2
 # Waits between tries of the final status write (T-397b, B-5): about 45 s in all, so a short DB outage ends with the task
 # settled instead of sitting at "running" until its lease expires. Tests patch this to ().
 FINAL_WRITE_BACKOFF: tuple[float, ...] = (1, 2, 4, 8, 12, 18)
+# Spare seconds the lease must have beyond the whole backoff, so no other worker takes a task over mid-retry (T-411, L4).
+LEASE_MARGIN_SECONDS = 30
 
 
 class LeaseLost(Exception):
@@ -100,7 +103,22 @@ def extend_lease(sessions: sessionmaker, task: AITask, lease: timedelta) -> None
         raise LeaseLost(str(task.id))
 
 
-def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int) -> bool:
+def _transient(error: Exception) -> bool:
+    """Only a connection-level failure can succeed on a later try; DataError, IntegrityError and the like never will (T-411, L2)."""
+    return isinstance(error, (OperationalError, InterfaceError, DisconnectionError, PoolTimeoutError)) or (isinstance(error, DBAPIError) and error.connection_invalidated)
+
+
+def _already_finished(sessions: sessionmaker, task: AITask, status: str, code: str | None) -> bool:
+    with sessions() as db:
+        row = db.execute(select(AITask.status, AITask.attempts, AITask.error_code).where(AITask.tenant_id == task.tenant_id, AITask.id == task.id)).first()
+    if row is None or row.status != status or row.attempts != task.attempts:
+        return False
+    # the attempts-exhausted reap fails a task without bumping attempts: only our own error code proves the write was ours (T-411, C1)
+    return status != "failed" or row.error_code == code
+
+
+def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int,
+            retried: bool = False) -> bool:
     if status == "done" and code is None:  # a handler may leave an informational note (NOTE_CODES, T-261/T-281); keep only those
         code = case((AITask.error_code.in_(sorted(NOTE_CODES)), AITask.error_code), else_=None)
     with sessions() as db:
@@ -109,6 +127,10 @@ def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None,
                                     input_tokens=AITask.input_tokens + tin, output_tokens=AITask.output_tokens + tout))
         db.commit()
     if result.rowcount == 0:
+        # an earlier try of this same write landed but its acknowledgement was lost: the result was kept (T-411, L3)
+        if retried and _already_finished(sessions, task, status, code):
+            log.info("ai task already finished; an earlier final write landed", extra={"task": str(task.id)})
+            return True
         log.warning("ai task result dropped: lease lost", extra={"task": str(task.id)})
         return False
     return True
@@ -119,17 +141,19 @@ def _finish_retrying(sessions: sessionmaker, task: AITask, status: str, code: st
     so a write that did land makes every later try a no-op (rowcount 0), tokens are never added twice and a task is never
     finished twice. If every try fails the task is left `running` and the lease takeover (attempts cap) still applies."""
     delays = iter(FINAL_WRITE_BACKOFF)
+    retried = False
     while True:
         try:
-            return _finish(sessions, task, status, code, tin, tout)
-        except SQLAlchemyError:
-            delay = next(delays, None)
+            return _finish(sessions, task, status, code, tin, tout, retried=retried)
+        except SQLAlchemyError as error:
+            delay = next(delays, None) if _transient(error) else None
             if delay is None:
                 log.error("ai task final write failed; the lease will expire and it will be retried",
                           extra={"task": str(task.id)}, exc_info=True)
                 return False
             log.warning("ai task final write failed; retrying", extra={"task": str(task.id), "in_seconds": delay})
             time.sleep(delay)
+            retried = True
 
 
 def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handler] | None = None,
@@ -165,6 +189,9 @@ class Runner:
 
     def __init__(self, sessions: sessionmaker, threads: int, lease_seconds: int, poll_seconds: float = 2.0,
                  handlers: dict[str, Handler] | None = None, provider=None):
+        if lease_seconds <= sum(FINAL_WRITE_BACKOFF) + LEASE_MARGIN_SECONDS:  # T-411, L4: else a takeover could run the model twice
+            raise ValueError(f"lease_seconds ({lease_seconds}) must exceed the final-write backoff "
+                             f"({sum(FINAL_WRITE_BACKOFF)} s) plus {LEASE_MARGIN_SECONDS} s")
         self.provider = provider
         self.sessions, self.lease, self.poll = sessions, timedelta(seconds=lease_seconds), poll_seconds
         self.handlers, self.stop_event = handlers, threading.Event()
