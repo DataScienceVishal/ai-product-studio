@@ -45,3 +45,16 @@ Full backend suite was not re-run (budget); the build note claims 13595 passed.
 - Top issue fixed: E2E_AI_FAIL_FLAG no longer has a shared default. e2e.sh exports `$logs/ai_fail`, removes it at start and in cleanup(); e2e_app.py turns the hook off when the variable is unset; tender_inputs.cjs refuses to run without it.
 - Evidence: `bash scripts/e2e.sh` exit 0, 19 "E2E PASS", 0 FAIL (GAP-F5a logged); flag file absent from the log dir after the run.
 - GAP-F5a and the weak L2 ranking check go to board task T-424.
+
+## Re-check 1 (reviewer, commit ab639b9f, static review only)
+
+**Verdict: PASS**
+
+Evidence:
+- `app/scripts/e2e.sh:10-11` exports `E2E_AI_FAIL_FLAG="$logs/ai_fail"` and `rm -f`s it before any server starts. `$logs` is `mktemp -d` unless `E2E_LOG_DIR` is set, so the path is private to the run. The export comes before the uvicorn launch (around line 40) and the `node` scenario calls (lines 70-78), so both processes inherit it. `cleanup()` (line 45) removes it, and `trap cleanup EXIT` (line 53) runs it on every exit path once the servers are up.
+- `app/tests/e2e/e2e_app.py:13-19`: no default path. `FLAG` is `None` when the variable is unset or empty, and `complete()` checks `FLAG is not None` first, so the hook is off.
+- `app/tests/e2e/tender_inputs.cjs:9-10`: throws at load time if the variable is unset. There is no `os.tmpdir()` fallback.
+- `grep -rn "e2e_ai_fail\|E2E_AI_FAIL"` across `app/` finds no shared `/tmp` default left.
+- `bash -n scripts/e2e.sh`, `node --check tests/e2e/tender_inputs.cjs` and `ast.parse(e2e_app.py)` all pass. The Studio Lead's run on this tree reports exit 0, 19 PASS, 0 FAIL. I did not re-run it, as instructed.
+
+Still open (minor, already listed above): fixed names `not-evidence.png` and `empty-evidence.txt` in `os.tmpdir()`, and the unused `fx`. Neither blocks the merge.
