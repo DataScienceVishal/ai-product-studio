@@ -1354,3 +1354,74 @@ def test_a_real_sigsys_death_reaches_the_sigsys_limiter(tmp_path, capsys, fresh_
     assert _run_dying_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGSYS)\n") is None
     err = capsys.readouterr().err
     assert "worker killed by SIGSYS" in err and "seccomp" in err
+
+
+# ---- T-433: stale kill requests, killer setup failure, worker reaped elsewhere, failure-less callers ----
+def _drain(k, timeout=5.0):
+    marker = pb._KillRequest(0)
+    marker.cancelled = True
+    k.queue.put(marker)
+    assert marker.done.wait(timeout)
+
+
+def test_a_kill_request_that_timed_out_is_skipped_by_the_killer_thread(monkeypatch):
+    k = pb._Killer(os.getuid())  # setresuid(-1, own uid, -1) is always allowed, so the thread is usable
+    assert k.error is None
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+    try:
+        stall = pb._KillRequest(0)
+        stall.cancelled = True
+        stall.lock.acquire()  # the thread blocks on this item, as if starved
+        k.queue.put(stall)
+        monkeypatch.setattr(pb, "_KILL_WAIT", 0.05)
+        assert k.kill(child.pid) is False  # gave up waiting
+        stall.lock.release()
+        _drain(k)
+        assert child.poll() is None, "a cancelled request must not be sent later (its pgid could be reused)"
+        monkeypatch.setattr(pb, "_KILL_WAIT", 5.0)
+        assert k.kill(child.pid) is True  # the same thread still serves fresh requests
+        assert child.wait(5) == -signal.SIGKILL
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait()
+
+
+def test_killer_thread_setup_failure_is_logged_once_and_kills_fail(monkeypatch, capsys, fresh_log_budget):
+    monkeypatch.setattr(pb, "_SYS_SETRESUID", -1)  # an invalid syscall number: ENOSYS, and the thread's euid is unchanged
+    k = pb._Killer(os.getuid())
+    assert k.error is not None
+    assert k.kill(os.getpid()) is False and k.kill(os.getpid()) is False  # never signals (would hit this test process)
+    err = capsys.readouterr().err
+    assert err.count("killer thread setup failed") == 1, err
+
+
+def test_a_worker_reaped_elsewhere_is_not_signalled_and_its_output_is_discarded(tmp_path, monkeypatch, capsys,
+                                                                                    fresh_log_budget):
+    procs, killed = [], []
+    real_popen, real_killpg = pb.subprocess.Popen, os.killpg
+
+    def popen(*a, **kw):
+        procs.append(real_popen(*a, **kw))
+        return procs[-1]
+
+    def waitid(*a):
+        raise ChildProcessError
+
+    monkeypatch.setattr(pb.subprocess, "Popen", popen)
+    monkeypatch.setattr(pb.os, "waitid", waitid)
+    monkeypatch.setattr(pb.os, "killpg", lambda pgid, sig: killed.append(pgid))
+    try:
+        out = _run_dying_worker(tmp_path, "print('{\"ok\": true}')\n", {})
+    finally:
+        monkeypatch.setattr(pb.os, "killpg", real_killpg)
+        for p in procs:
+            p.wait(10)
+    assert out is None  # exit status unknown, so the output is never trusted
+    assert killed == []
+    assert "worker was reaped elsewhere" in capsys.readouterr().err
+
+
+def test_a_caller_without_failure_still_gets_the_signal_name_logged(tmp_path, capsys, fresh_log_budget, fresh_sigsys):
+    assert _run_dying_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n") is None
+    assert "worker killed by SIGTERM" in capsys.readouterr().err
