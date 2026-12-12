@@ -199,7 +199,11 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
             category: str | None) -> dict:
     s = request.app.state.settings
     tenant_id, user_id, pack_id = me.tenant.id, me.user.id, pack.id if pack else None  # plain ids: the transaction ends below
-    request.app.state.limiter.check(f"upload:{tenant_id}", s.uploads_per_hour, 3600.0)
+    if kind == "evidence":  # own hourly bucket: loading a library must not eat the tender allowance (T-441)
+        request.app.state.limiter.check_hourly(f"upload-evidence:{tenant_id}", s.evidence_uploads_per_hour,
+                                               "evidence uploads")
+    else:
+        request.app.state.limiter.check_hourly(f"upload:{tenant_id}", s.uploads_per_hour, "tender uploads")
     data = file.file.read(s.upload_max_bytes + 1)
     if len(data) > s.upload_max_bytes:
         raise AppError(413, "too_large", f"That file is over the {s.upload_max_bytes // (1024 * 1024)} MB limit.")

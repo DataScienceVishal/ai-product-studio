@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import hashlib
+import math
 import logging
 import threading
 import time
@@ -241,6 +242,17 @@ class RateLimiter:
         wait = self.hit(key, limit, window_seconds)
         if wait is not None:
             raise AppError(429, "rate_limited", "Too many attempts. Please wait a moment and try again.",
+                           headers={"Retry-After": str(int(wait) + 1)})
+
+    def check_hourly(self, key: str, limit: int, noun: str, *, window_seconds: float = 3600.0) -> None:
+        """Like check(), for an hourly cap: 429 `upload_rate_limited` with plain text that says it is an hourly limit and
+        about how many minutes to wait (rounded up, at least 1). Retry-After is kept."""
+        wait = self.hit(key, limit, window_seconds)
+        if wait is not None:
+            minutes = max(1, math.ceil(wait / 60))
+            raise AppError(429, "upload_rate_limited",
+                           f"You've reached the limit of {limit} {noun} an hour. "
+                           f"Try again in about {minutes} minute{'' if minutes == 1 else 's'}.",
                            headers={"Retry-After": str(int(wait) + 1)})
 
 

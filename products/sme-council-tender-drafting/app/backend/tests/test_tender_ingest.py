@@ -229,7 +229,51 @@ def test_pack_size_and_rate_and_pages_per_day_limits(new_client, app, settings):
     app.state.settings.upload_pages_per_day = 1000
     app.state.settings.uploads_per_hour = 2
     r = up(c, tender_url(pid), tf.pdf([["Fourth doc " * 9]]))  # second upload this hour (first was d1, d2 and d3 counted too)
-    assert r.status_code == 429 and r.json()["error"] == "rate_limited"
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    assert "2 tender uploads an hour" in r.json()["message"] and "minute" in r.json()["message"]
+
+
+def _ev(n):
+    return ("Heading One\n\n" + tf.words(150, f"evrate{n}")).encode()
+
+
+def test_evidence_and_tender_upload_buckets_are_separate(new_client, app):
+    app.state.settings.uploads_per_hour = 1
+    app.state.settings.evidence_uploads_per_hour = 3
+    c = new_client(); sign_up(c)
+    pid = make_pack(c)
+    assert up(c, tender_url(pid), tf.pdf([["First tender document with plenty of selectable text. " * 3]])).status_code == 201
+    # tender bucket exhausted, evidence still flows
+    for n in range(3):
+        assert up(c, "/api/evidence/documents", _ev(n), f"e{n}.txt").status_code == 201
+    r = up(c, tender_url(pid), tf.pdf([["Second tender document, different text entirely. " * 3]]))
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    # and the other way round: evidence bucket exhausted is its own refusal
+    r = up(c, "/api/evidence/documents", _ev(99), "e99.txt")
+    assert r.status_code == 429
+
+
+def test_evidence_upload_limit_refuses_at_limit_plus_one_with_clear_message(new_client, app):
+    app.state.settings.evidence_uploads_per_hour = 2
+    c = new_client(); sign_up(c)
+    for n in range(2):
+        assert up(c, "/api/evidence/documents", _ev(n), f"e{n}.txt").status_code == 201
+    r = up(c, "/api/evidence/documents", _ev(5), "e5.txt")
+    body = r.json()
+    assert r.status_code == 429 and body["error"] == "upload_rate_limited"
+    assert int(r.headers["Retry-After"]) >= 1
+    m = re.search(r"limit of 2 evidence uploads an hour\. Try again in about (\d+) minutes?\.", body["message"])
+    assert m and 1 <= int(m.group(1)) <= 60
+
+
+def test_other_rate_limited_callers_keep_the_generic_message(app):
+    import pytest as _p
+    from app.errors import AppError
+    lim = app.state.limiter
+    lim.check("t441-generic", 1, 60.0)
+    with _p.raises(AppError) as ei:
+        lim.check("t441-generic", 1, 60.0)
+    assert ei.value.code == "rate_limited" and "Too many attempts" in ei.value.message
 
 
 # ---------- chunking and numbering ----------
