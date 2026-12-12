@@ -64,3 +64,24 @@ Branch `p/sme-council-tender-drafting/T-407` at cd767adb, reviewed against main 
 - S1. The new `except OSError: return` around `MSG_PEEK` (parse_broker.py:312-316) now drops a peer that connects and stays silent until `RECV_TIMEOUT` without any log line. Consider logging timeouts and staying quiet only on EOF.
 - S2. Under the filter, `setfsuid`/`setfsgid` return −EPERM. The libc wrappers report this as an "old fsuid" value rather than an error. This is harmless because the broker never calls them, but a one-line comment would help.
 - S3. Consider `SECCOMP_RET_KILL_PROCESS` rather than EPERM for disallowed id changes in the broker. A legitimate broker never makes them, so a hit means compromise, and killing the process gives the health probe a signal. Optional.
+
+## Re-check 1 (head f2491d40)
+
+**Verdict: PASS.** H1 is closed.
+
+- **H1 repro re-run:** run as root, with uid/gid 10003 and only CAP_SETUID and CAP_SETGID, after `install_seccomp(10002, 10002)`. Results:
+  - `unshare(CLONE_NEWUSER)` is refused with EPERM.
+  - `setns` on `/proc/self/ns/user` is refused with EPERM.
+  - Raw `clone(CLONE_NEWUSER|SIGCHLD)` is refused with EPERM.
+  - `clone3` returns ENOSYS.
+  - Plain `fork` still works.
+  - `Popen(user=10002, group=10002, extra_groups=[])` still prints `10002`.
+  - The bypass from the first review can no longer start, because its first step (`unshare`) is refused.
+- **BPF:**
+  - The new checks sit after the arch and x32 checks and before the id checks.
+  - The `clone` branch loads `args[0]` low word (the x86_64 flags) and uses `JSET 0x10000000` to jump to deny, otherwise to allow.
+  - `SECCOMP_RET_ERRNO|38` is ENOSYS.
+  - Labels are still resolved by the same range-checked resolver, so the jump offsets are correct.
+- **Fail closed:** `install_seccomp` now runs before `Broker()` binds the socket. A failure therefore leaves no socket and `launch.sh` refuses to start. The test asserts this.
+- **Tests:** broker and health files give 64 passed. The new unprivileged test includes a no-filter control case, so it would fail if the filter were removed.
+- **Suggestions S1 to S3** from the first review remain optional follow-ups.
