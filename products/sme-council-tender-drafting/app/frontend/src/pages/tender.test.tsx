@@ -628,12 +628,18 @@ describe("coverage and sign-off", () => {
 });
 
 describe("T-397 low bugs from the bug hunt", () => {
-  it("B-3: an internal or timed-out task says the AI took too long, never the code", () => {
-    for (const code of ["internal", "timeout", "ai_unavailable"]) {
+  it("B-3: a timed-out or unreachable AI task says it took too long, never the code", () => {
+    for (const code of ["timeout", "ai_unavailable"]) {
       const text = failedTaskText("draft", code);
       expect(text).toBe("The last step (Drafting answers) did not finish: the AI service took too long to answer. You can run it again.");
-      expect(text).not.toContain("(internal)");
     }
+  });
+
+  it("T-405 S-1: an internal failure says something went wrong on our side, not that the AI was slow", () => {
+    const text = failedTaskText("draft", "internal");
+    expect(text).toBe("The last step (Drafting answers) did not finish: something went wrong on our side. Please try again; if it keeps happening, contact support.");
+    expect(text).not.toContain("took too long");
+    expect(text).not.toContain("(internal)");
   });
 
   it("B-6: a too-long title shows the named field problem and the inputs carry maxLength", async () => {
@@ -677,6 +683,35 @@ describe("T-397 low bugs from the bug hunt", () => {
     await act(async () => { release(); await gate; });
     expect(await screen.findByText(/Checklist confirmed/)).toBeTruthy();
     expect(calls(m, `POST /api/packs/${PID}/confirm`)).toBe(1);
+  });
+});
+
+describe("T-405 S-2: confirm guard works within one tick", () => {
+  it("two clicks before React re-renders still send one request", async () => {
+    at(`/checklist?id=${PID}`);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const m = serve({ [`GET /api/packs/${PID}/requirements`]: { requirements: [req()] }, [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "review" }), tasks: [] },
+      [`POST /api/packs/${PID}/confirm`]: async () => { await gate; return reply(200, { confirmed: 1, pack: pack({ status: "drafting" }) }); } });
+    render(<ChecklistPage />);
+    const button = await screen.findByRole("button", { name: "Confirm the checklist" });
+    act(() => { button.click(); button.click(); }); // one batch: the button is not disabled between the clicks
+    await act(async () => { release(); await gate; });
+    expect(await screen.findByText(/Checklist confirmed/)).toBeTruthy();
+    expect(calls(m, `POST /api/packs/${PID}/confirm`)).toBe(1);
+  });
+
+  it("the guard resets after a failure, so the user can try again", async () => {
+    at(`/checklist?id=${PID}`);
+    let n = 0;
+    const m = serve({ [`GET /api/packs/${PID}/requirements`]: { requirements: [req()] }, [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "review" }), tasks: [] },
+      [`POST /api/packs/${PID}/confirm`]: () => (++n === 1 ? reply(500, { error: "internal", message: "Boom." }) : reply(200, { confirmed: 1, pack: pack({ status: "drafting" }) })) });
+    render(<ChecklistPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm the checklist" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Boom.");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm the checklist" }));
+    expect(await screen.findByText(/Checklist confirmed/)).toBeTruthy();
+    expect(calls(m, `POST /api/packs/${PID}/confirm`)).toBe(2);
   });
 });
 

@@ -38,7 +38,24 @@ def body(code: str, message: str) -> dict:
 
 
 # Plain names for the fields users type, for "too long" messages (B-6, B-9).
-FIELD_LABELS = {"company_name": "Company name", "title": "Pack title", "buyer": "Buyer"}
+FIELD_LABELS = {"company_name": "Company name", "title": "Pack title", "buyer": "Buyer", "q": "Search"}
+
+
+def field_label(name: str) -> str:
+    """Plain label for a field path. Known names use FIELD_LABELS; others are humanized: numeric parts are dropped and a
+    plural list name before an index is made singular ("items.0.text" -> "Item text"). Never empty."""
+    if name in FIELD_LABELS:
+        return FIELD_LABELS[name]
+    parts = name.split(".")
+    words = []
+    for i, part in enumerate(parts):
+        if not part or part.isdigit():
+            continue
+        if i + 1 < len(parts) and parts[i + 1].isdigit() and part.endswith("s") and len(part) > 1:
+            part = part[:-1]
+        words.append(part.replace("_", " "))
+    text = " ".join(words).strip()
+    return text[:1].upper() + text[1:] if text else "This field"
 
 
 def install(app: FastAPI) -> None:
@@ -69,7 +86,7 @@ def install(app: FastAPI) -> None:
             name = ".".join(str(p) for p in loc[1:])
             problem = e.get("msg", "")
             if e.get("type") == "string_too_long" and (limit := (e.get("ctx") or {}).get("max_length")):
-                problem = f"{FIELD_LABELS.get(name, name.replace('_', ' ').capitalize() or 'This field')} is too long (at most {limit} characters)."
+                problem = f"{field_label(name)} is too long (at most {limit} characters)."
             if not any(f["field"] == name and f["problem"] == problem for f in fields):  # B-9: say each problem once
                 fields.append({"field": name, "problem": problem})
         payload = body("invalid_input", "Some fields need fixing.") | {"fields": fields}

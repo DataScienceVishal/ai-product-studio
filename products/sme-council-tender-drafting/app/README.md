@@ -55,9 +55,9 @@ Tests: `tests/test_tender_demo_seed.py`.
 
 | What | Command | Where it runs |
 |---|---|---|
-| Backend unit and API tests (820 passed, 1 skipped) | `cd backend && .venv/bin/python -m pytest` | every push (CI `backend`) |
+| Backend unit and API tests (13561 passed, 65 skipped, 31 xfailed) | `cd backend && .venv/bin/python -m pytest` | every push (CI `backend`) |
 | Migrations match the models | `alembic upgrade head && alembic check` | every push |
-| Frontend unit tests (vitest, 332 passed in 11 files) | `cd frontend && npx vitest run` | every push (CI `frontend`) |
+| Frontend unit tests (vitest, 341 passed in 12 files) | `cd frontend && npx vitest run` | every push (CI `frontend`) |
 | Frontend type check and build | `cd frontend && npm run build` | every push (CI `frontend`) |
 | Deploy workflow checks (102 passed) | `bash infra/test-deploy-workflow.sh` | locally only; not in CI (checks the starter deploy workflow) |
 | Deploy role checks (67 passed) | `bash infra/test-deploy-role.sh` | every push, no Azure needed |

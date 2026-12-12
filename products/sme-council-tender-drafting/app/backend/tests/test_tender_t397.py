@@ -49,3 +49,18 @@ def test_b12_text_file_renamed_pdf_says_not_a_valid_pdf(client):
     r = _up(client, "/api/evidence/documents", b"just some words in a text file " * 5, "notes.pdf")
     assert r.status_code == 422 and r.json()["error"] == "not_a_pdf"
     assert "isn't a valid PDF" in r.json()["message"] and "Scanned" not in r.json()["message"]
+
+
+def test_t405_field_label_humanizes_unknown_fields():
+    from app.errors import field_label
+    assert field_label("q") == "Search"
+    assert field_label("title") == "Pack title"
+    assert field_label("items.0.text") == "Item text"
+    assert field_label("word_limit") == "Word limit"
+    assert field_label("") == "This field" and field_label("0") == "This field"
+
+
+def test_t405_long_search_query_names_the_search_field(client):
+    r = client.get("/api/evidence/search", params={"q": "x" * 2001})
+    assert r.status_code == 422
+    assert r.json()["fields"] == [{"field": "q", "problem": "Search is too long (at most 2000 characters)."}]

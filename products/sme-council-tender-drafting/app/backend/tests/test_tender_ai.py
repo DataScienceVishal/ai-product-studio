@@ -587,3 +587,18 @@ def test_b5_a_write_that_landed_but_looked_failed_adds_tokens_once(database, tas
     runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (7, 3)})
     row = _row(database, task_id)
     assert (row.status, row.input_tokens, row.output_tokens, row.attempts) == ("done", 7, 3, 1)
+
+
+def test_t405_a_timeout_in_a_handler_is_stored_as_timeout_not_internal(database, task_id):
+    def slow(sessions, task, heartbeat, provider):
+        raise TimeoutError("deadline")
+    runner_mod.run_one(database.sessions, LEASE, {"draft": slow})
+    row = _row(database, task_id)
+    assert (row.status, row.error_code) == ("failed", "timeout")
+
+
+def test_t405_other_crashes_still_store_internal(database, task_id):
+    def boom(sessions, task, heartbeat, provider):
+        raise ValueError("bug")
+    runner_mod.run_one(database.sessions, LEASE, {"draft": boom})
+    assert _row(database, task_id).error_code == "internal"
