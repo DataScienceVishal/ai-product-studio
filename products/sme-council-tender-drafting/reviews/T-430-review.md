@@ -47,3 +47,19 @@ Fix (test-only): make the readiness check "connect succeeds", not "file exists".
 ## Security
 
 No new endpoints. No user content in any new log line (only the integer exit status and integer peer uid). Core dumps of a worker holding tenant document content are now disabled. No secrets touched.
+
+## Re-check 1 (head f03b37d7, code 8f6a0546): PASS
+
+What changed since 751aca89: the root restart test now probes with a real `connect` before accepting the new broker (stale-socket race closed), allowing 10 s; `launch.sh` adds `elif [ "$rc" -gt 128 ]` -> `launch.sh: parse broker killed by signal $((rc - 128)) (status $rc), restarting` (159 keeps its SIGSYS line, checked first); the non-root loop test adds status 137; SECURITY.md records security M1 (broker cannot kill uid-10002 workers, wall clock not enforced, residual, fix is T-431), I1 (PR_SET_DUMPABLE 0 is the real core-dump guard, RLIMIT_CORE a backup), I2 (no 159 is not proof of no compromise); the `parse_worker.py` comment matches I1.
+
+Checks:
+- C1 resolved. The probe connects as root; the broker refuses uid 0 with a fixed rate-limited line and closes, which is harmless and has no "SIGSYS" in it, so the `("SIGSYS" in text) == (sig == SIGSYS)` assertion still holds.
+- Loop quoting: `$((rc - 128))` is inside the single-quoted body, so the inner dash evaluates it; the only interpolated values are integers. Restart behaviour unchanged.
+- Docs: the T-403 "enforces the 45 s wall clock itself" claim and the T-430 orphan sentence are corrected; the new text matches the security gate's findings.
+
+Evidence (root, Python 3.13.18, Postgres 16, users 10001-10003 present, venv `/opt/t430-review-venv`):
+- `pytest -rs tests/test_tender_parse_broker.py tests/test_health_broker.py` -> `77 passed, 1 warning in 57.45s`, 0 skipped.
+- `-k killed_broker`, 32 runs in a loop: `32 PASSED [31-killed by SIGSYS (status 159]` and `32 PASSED [9-killed by signal 9 (status 137]`, 0 failed (before this fix: 5 failures in about 68).
+- Full suite not re-run by the reviewer (the change is limited to this test, one shell line and comments/docs).
+
+Verdict: PASS. S1 (per-kind log budget) and security L1 remain non-blocking follow-ups, and M1's code fix is T-431.
