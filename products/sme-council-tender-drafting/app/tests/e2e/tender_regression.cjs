@@ -94,12 +94,16 @@ const isolation = () => h.runScenario("tender tenant isolation in the browser (T
     const b = await other.newPage();
     b.setDefaultTimeout(30_000);
     await h.signUp(b, "Tenant B Ltd");
-    for (const route of ["pack", "checklist", "coverage"]) {
+    // Every GET /api/packs/{id}/... each page loads on open (no networkidle: it breaks if polling is ever added).
+    const loaders = { pack: ["", "/documents", "/requirements", "/status"], checklist: ["/requirements", "/status"], coverage: ["/coverage", "/status"] };
+    for (const [route, suffixes] of Object.entries(loaders)) {
+      // Register the waits before navigating so no response is missed.
+      const loaded = suffixes.map((s) => b.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/packs/${packId}${s}`));
       await b.goto(`${h.BASE}/${route}?id=${packId}`);
       await b.getByRole("alert").filter({ hasText: "That tender pack doesn't exist." }).waitFor();
-      // The alert comes from one request; let every other loader (status, requirements) finish before reading the page,
-      // so a late response carrying A's data would still be caught.
-      await b.waitForLoadState("networkidle");
+      // The alert comes from one request; wait for every other loader (status, requirements, ...) to answer before reading
+      // the page, so a late response carrying A's data would still be caught.
+      await Promise.all(loaded);
       // (No wait for "Loading…" to vanish: on a missing pack some lists legitimately never leave their placeholder.)
       const text = await b.locator("body").innerText();
       for (const leak of [SECRET_TITLE, "Northfield Council", "tender.docx", "Tenant A"]) {
@@ -161,7 +165,8 @@ const expired = () => h.runScenario("tender expired session on action (U4)", asy
   const draft = page.getByRole("button", { name: "Draft the answers" });
   await draft.waitFor();
   await context.clearCookies();
-  await draft.click();
+  // The 401 must come from the Draft click itself, so the redirect that follows is proven to be its result.
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/draft") && r.status() === 401), draft.click()]);
   await page.waitForURL(/\/login\?reason=session-ended/);
   await page.getByText("Your session ended, please sign in again.").waitFor();
 });
