@@ -3,3 +3,4 @@
 Runs add one line per notable result. The Desk clears this back to the header after sending.
 - run 777a: T-434 done and merged (bfc52f09): a short database blip during a draft, extract or claim check now retries once after 3 s and finishes instead of showing 'something went wrong'; reviewer PASS, full backend and e2e suites green.
 - run b568: T-435 and T-432 done and merged (e9747e2c): a database outage no longer floods the logs with a traceback every second, and a document that tries to break out of the parser sandbox (SIGSYS) is always logged, never hidden by the rate limit; reviewer PASS, full backend suite green (13667 passed).
+- run b568: T-437 done (467d6eed): a slow document killed by the time limit now uses one log line, not two, so the rate limit hides less; reviewer PASS, full suite green.
