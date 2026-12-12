@@ -1,0 +1,8 @@
+# T-413 build note (T-401 re-check follow-ups R1, R2, R3, security L-R1)
+
+- **Lease (R1a):** `ExportSlots(limit, max_age, clock)` keeps `{tenant: (token, acquired_at)}` on a monotonic clock. `acquire` drops slots older than `account_export_slot_max_age_seconds` (default 600), returns a token; `release(tenant, token)` frees only a matching token. `ExportResponse` and the handler's error path pass the token.
+- **Wall-time cap (R1b):** `_export_stream(..., max_seconds, clock)` checks between pages and every chunk. `account_export_max_seconds` default 540. At the cap it logs one WARNING (tenant id only) and returns. The body has no closing brackets, so it is invalid JSON (same signal as a mid-stream failure); no extra flag was added (simplest honest option). The slot is released by `ExportResponse`'s `finally`.
+- **R2:** migration `0021` adds `ix_document_pages_tenant_id_id`, `ix_claims_tenant_id_id`, `ix_exports_tenant_id_id` (table is `exports`), with downgrade; matching `Index` on the models. `alembic upgrade head && alembic check && alembic downgrade base` passes.
+- **R3:** SECURITY.md residual rewritten (T-401 section).
+- **Tests** (`tests/test_account_export_stream_t401.py`, +5): stale release vs new holder; expiry frees the global cap but not early; cancelled handler leaves the slot until the injected clock passes the lease, then export 200; stalled stream past the deadline ends truncated, warns once, slot and pool free; stream before deadline is complete.
+- **Not done:** the cap is checked between pages, so a single blocked `send` is not interrupted (the lease covers that). Frontend untouched.
