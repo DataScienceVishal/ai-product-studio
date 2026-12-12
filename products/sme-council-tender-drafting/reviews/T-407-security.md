@@ -51,3 +51,22 @@ Workers inherit the filter, which is fine: Popen uses fork/vfork/clone without N
 - **Ordering:** the filter is installed in `main` before `serve_forever`, and therefore before any `accept`, before any read of untrusted input and before any thread starts. TSYNC is not needed.
 - **Health probe:** the MSG_PEEK health path is bounded by `RECV_TIMEOUT`.
 - **Tests:** `pytest tests/test_tender_parse_broker.py tests/test_health_broker.py` as root: 61 passed, 0 skipped.
+
+## Re-check 1 (head f2491d40): PASS
+
+Fix round 1 refuses `unshare`, `setns` and `clone` with CLONE_NEWUSER (EPERM), makes `clone3` return ENOSYS, and installs the filter before the socket is bound. The output below is from the broker identity (launch.sh `BROKER_SETPRIV`) after `install_seccomp(10002, 10002)`.
+
+- **M1 closed.** I re-ran `T-407-security-userns-probe.py` with both maps (`10002 0 1` and `10002 10001 1`). Both stop at `unshare(CLONE_NEWUSER): [Errno 1] Operation not permitted`, and no file is created.
+- **Other routes** (`T-407-security-recheck1-routes.py`):
+  - `unshare` with NEWUSER, NEWUSER|NEWNS|NEWPID, NEWUSER with bit 32 set, NEWNS alone and NEWNET alone: all EPERM.
+  - raw `clone(NEWUSER|SIGCHLD)` and `clone(NEWUSER|NEWPID|SIGCHLD)`: EPERM.
+  - `clone3` with NEWUSER: ENOSYS.
+  - a forked child calling `unshare(NEWUSER)`: EPERM. Children inherit the filter.
+  - `setns`: EPERM.
+  - `personality(0)` is allowed but does not change credentials.
+  - `Popen(user=10002, group=10002, extra_groups=[])` still runs as 10002.
+- **Cross-process route** (`T-407-security-recheck1-crossns.py`). A compromised app (10001, which has no filter) runs `unshare --user`. The broker then tries to write that process's `gid_map` `0 0 1` and `uid_map`. Both fail with EACCES, because `/proc/<pid>/*_map` is 0644 and owned by 10001, and the broker has no CAP_DAC_OVERRIDE and cannot become 10001.
+- **L1 closed.** `main` now calls `install_seccomp` before `Broker()`, so a failure leaves no socket and `launch.sh` gives up after its 10 s wait. The reworded SECURITY.md Mitigation paragraph matches the code and the tests, including the CAP_SETFCAP dependency.
+- **Tests:** `pytest tests/test_tender_parse_broker.py tests/test_health_broker.py` as root: all passed, none skipped.
+
+T-403 L3 is closed.
