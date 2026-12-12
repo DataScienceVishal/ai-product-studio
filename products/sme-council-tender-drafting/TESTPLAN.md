@@ -58,7 +58,7 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | U1 | Mobile 375px, every page | Load each route with sample pack | No horizontal page scroll, all content reachable | HUNT | AUTO e2e `tender_layout.cjs` (U1: 11 routes, sample pack, 375px) |
 | U2 | Double click: Upload, Create pack, Find requirements, Draft, Check, Sign off, Try sample | dblclick | One server request each | UNIT `tender.test.tsx` (buttons disabled while busy); HUNT | AUTO e2e `tender_regression.cjs` (U2: upload, create pack, find requirements, confirm, draft, check, sign off, sample; Export in `tender_export.cjs`) |
 | U3 | Double click Export | dblclick | One download or identical files | E2E `tender_export.cjs` "tender export indic and double click": dblclick on Export gives exactly 1 export request and 1 download (the busy button blocks the second click); a later fresh export has identical word/*.xml | COVERED-AUTO |
-| U4 | Expired session on action | Clear cookie, click Draft | Redirect to sign-in with a message | API `test_auth.py::test_expired_session_is_rejected`; HUNT | AUTO e2e `tender_regression.cjs` (U4: Upload and Create pack) |
+| U4 | Expired session on action | Clear cookie, click Draft | Redirect to sign-in with a message | API `test_auth.py::test_expired_session_is_rejected`; HUNT | AUTO e2e `tender_regression.cjs` (U4: Upload, Create pack and Draft the answers) |
 | U5 | Session revoked in another tab, form half filled | Log out in tab 2, submit in tab 1 | Sign-in prompt; form content kept or user told | HUNT | HUNT-RUN (B-11) |
 | U6 | Refresh and direct link to every route | Open /packs, /pack?id= etc. directly | 200 and renders | API `test_spa.py` | COVERED-AUTO |
 

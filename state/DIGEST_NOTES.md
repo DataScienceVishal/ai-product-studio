@@ -15,3 +15,6 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - T-415 (run e0f4): expired sessions on the data export and Word export now send the owner back to sign-in instead of showing 'Not signed in'. Reviewer PASS, merged.
 - T-414 (run e0f4): form errors now read 'Enter a valid email address.' instead of 'Value error, Enter a valid email address.'. Reviewer PASS, full backend suite green, merged.
 - T-398 slice 2 done (run c9a0): the tender app now has automated browser tests for going offline mid-upload, a slow network, one firm opening another firm's pack link (refused, nothing leaked), an expired session on click, double-clicks on every action button (one request each), and phone-width layout on 11 pages. All 16 end-to-end checks pass; reviewer PASS. No bugs found.
+- run c9a0: T-416/T-417 built (clear message for an empty error reply on downloads; a test that keeps the app's and server's form field names in step), waiting for review next run.
+- T-418 merged: e2e U1/T2 waits made robust, U4 now also checks the Draft button redirects to sign-in on expired session (run cb7f).
+- T-408 merged: broker errors now carry the OS errno; root broker tests tidied. Found a test-only bug (T-420): 3 root broker tests fail when pytest runs from a venv interpreter; product launch verified fine (run cb7f).

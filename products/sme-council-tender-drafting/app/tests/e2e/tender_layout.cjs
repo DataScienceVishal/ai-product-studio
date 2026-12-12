@@ -60,7 +60,9 @@ h.runScenario("tender layout at 375px", async ({ page, step }) => {
     await page.goto(`${h.BASE}${route}`);
     await page.getByRole("heading").first().waitFor();
     if (heading) await page.getByRole("heading", { name: heading }).waitFor();
-    await page.getByText("Loading…").waitFor({ state: "detached" }); // measure the loaded page, not the placeholder
+    // Measure the loaded page, not a placeholder. A page can show several "Loading…" at once (a strict locator would throw),
+    // so wait until no text node anywhere contains it. The overflow check below still runs on the settled page.
+    await page.waitForFunction(() => !document.body.innerText.includes("Loading…"), null, { timeout: 30_000 });
     await wide(`route ${route}`);
   }
 });
