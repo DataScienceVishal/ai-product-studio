@@ -50,4 +50,4 @@ def test_indic_evidence_is_accepted_and_searchable(client, lang, kind):
     docs = client.get("/api/evidence/documents").json()
     listed = docs["documents"] if isinstance(docs, dict) else docs
     row = next(d for d in listed if d["filename"] == name)
-    assert row["page_count"] == 1 and row["status"] == "ready", row
+    assert row["page_count"] == 1 and row["status"] == "parsed", row
