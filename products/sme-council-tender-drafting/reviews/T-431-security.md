@@ -1,0 +1,98 @@
+# T-431 security gate: broker kills the worker group via a killer process
+
+Branch `p/sme-council-tender-drafting/T-431`, head 08b18a97. Reviewer: security agent, 2026-12-12.
+
+## Verdict: CHANGES
+
+M1 is fixed for an honest-but-slow worker, but the killer runs as the worker's uid, so a compromised worker can stop the
+killer with a plain same-uid `kill(SIGSTOP)`. When that happens the wall clock is not enforced and the slot is held forever,
+which is the M1 attack again. Shown below with a working probe under the real profile.
+
+## 1. Is M1 fixed under the real profile? Yes, for a worker that does not fight back
+
+- The full broker suite passes as root (63 passed, none skipped). The new test
+  `test_wall_clock_kills_a_worker_of_another_uid_and_its_children` runs under the production `setpriv` profile (uid 10003,
+  CAP_SETUID and CAP_SETGID only, no_new_privs) with `install_seccomp(10002, 10002)`.
+- Regression check: with `main`'s `parse_broker.py` swapped in, the same test fails (`ask` times out at the reply), so the
+  test really catches M1. With T-431 the request fails in about 1 s and both the worker and its child are gone. The broker
+  is not killed by the seccomp filter.
+
+## 2. New attack surface: FAIL (M1-b, Medium)
+
+**M1-b: a compromised worker can SIGSTOP the killer. The kill never happens and the slot stays held forever.**
+
+The killer is `python -I -c "os.killpg(...)"` running as uid/gid 10002, the same uid as the worker. The kernel lets any
+same-uid process signal it: the sender's uid or euid matches the target's real uid. The worker's `RLIMIT_NPROC 0` does not
+help, because the worker does not need to fork. Python takes tens of milliseconds to start, which leaves plenty of time to
+win the race.
+
+Probe (`evil.py` as the worker: it sets the worker's NPROC=0 and CPU=15 limits, sleeps until just before the 1 s clock,
+then polls `/proc` for a uid-10002 process whose cmdline has `killpg` and sends it SIGSTOP). Launched through the test's
+`DRIVER` and `BROKER_SETPRIV`:
+
+```
+no reply after 15.0 TimeoutError
+26642 10002 Ss  15 python3 -I .../w.py txt 60 20000 1500000            <- worker alive 14 s past the 1 s clock
+26644 10002 T   14 python3 -I -c import os,sys; os.killpg(...) 26642   <- killer stopped
+parse_broker: cannot kill the worker group (PermissionError)
+```
+
+What happens: `killer.wait(5)` times out, `killer.kill()` gets EPERM (the broker cannot signal uid 10002, which was the
+original M1), and the fallback `proc.kill()` also gets EPERM. Both are swallowed. The main thread stays blocked on the
+worker's stdout, and after that on `with reap: proc.wait()`, which has no bound. Two such uploads use up both slots, so
+every tenant gets `busy`/503. The stopped killer is also left behind as a process that is never reaped.
+
+A same-uid worker could also ptrace the killer. After `execve` with ruid == euid, the killer is dumpable again, and it has
+no capabilities, so the subset check passes. SIGSTOP is enough on its own, though.
+
+The things the brief asked about are otherwise fine:
+- **Broker signal, memory and fds:** the killer has nothing a worker could use. Its argv is fixed and its environment is
+  `env={}`. With `close_fds=True` and stdin, stdout and stderr on `/dev/null`, it has no socket or upload fds. It cannot
+  signal the broker (uid 10003). Between fork and exec the child holds copies of the broker's fds and still has
+  CAP_SETUID and CAP_SETGID in its permitted set (a non-zero to non-zero uid change keeps them). In that window it is
+  undumpable (inherited `PR_SET_DUMPABLE 0`, and `commit_creds` resets dumpability on the euid change), and the worker has
+  no capabilities, so it cannot ptrace it or open `/proc/<pid>/fd`. That window also exists for the worker's own spawn, so
+  it is not new.
+- **Capabilities after exec:** zero. The broker cleared its ambient set at start (T-406), the interpreter has no file
+  capabilities, and the uid is not root. The seccomp filter is inherited, and the killer makes no id syscalls.
+- **Taking over the killer gains nothing beyond what the worker already has** (same uid, no capabilities, no fds). The
+  only effect is the DoS above, but that defeats the purpose of the change.
+
+## 3. Pid reuse: PASS
+
+- `_wait_without_reaping` uses `waitid(WEXITED|WNOWAIT)`, so the leader stays a zombie and its pid, which is also its
+  pgid, cannot be reused until `proc.wait()`.
+- `proc.wait()` is the only place that reaps, and it runs under `reap`. `_kill_group` checks `proc.returncode is None`
+  under the same lock, so the timer thread cannot signal a reused pgid. Nothing else in the broker calls
+  `waitpid(-1)`/`poll()` on the worker.
+- New group members can only come from the worker's session. `RLIMIT_NPROC 0` stops a worker after `set_limits` from
+  forking or using `setsid` to leave the group.
+
+## 4. SECURITY.md accuracy: FAIL
+
+The Protocol bullet says the broker "enforces the 45 s wall clock … SIGKILLs the worker's whole process group through a
+short-lived killer process". That is true only if the worker does not interfere. Against a compromised worker, which is
+the threat this control exists for, it does not hold (M1-b). The pid-reuse sentence is accurate.
+
+## Required fix (any one), plus a test
+
+1. **Recommended:** let a dedicated, long-lived broker thread change its own effective uid with the raw syscall
+   `syscall(SYS_setresuid, -1, 10002, -1)` (per thread; do not use glibc `setresuid`, which applies to every thread). The
+   seccomp filter already allows this. That thread then has ruid=suid=10003 and euid=10002, so its `killpg` on the worker
+   group is allowed (sender euid == target uid). A worker cannot signal it, because the worker's uid/euid 10002 match
+   neither the thread's ruid nor its suid (10003). It cannot ptrace it either, because the broker is undumpable. Do the same
+   for the gid if needed (`SYS_setresgid`, -1/10002/-1). Do not exec anything.
+2. Give the broker CAP_KILL (setpriv bounding, inheritable and ambient sets plus `+kill`) and call `os.killpg` directly.
+   This is simpler, but a compromised broker could then signal the app. Document that trade-off if you choose it.
+
+Also:
+- Put a bound on the final `proc.wait()`, or at least log, so a failed kill does not block silently.
+- Add a root test with a worker that SIGSTOPs every other uid-10002 process (or the killer) near the deadline. It must show
+  the reply arrives within the clock plus a small margin and that no uid-10002 process is left.
+- Update the SECURITY.md bullet to match.
+
+## Low (existing before T-431, for the record)
+
+All workers share uid 10002, so a compromised worker can `kill(-1, SIGSTOP/SIGKILL)` other tenants' concurrent workers
+(cross-tenant DoS, not a data read: workers are undumpable). With fix 1 those workers are still killed at the clock.
+Per-request uids would remove this; not required for this gate.
