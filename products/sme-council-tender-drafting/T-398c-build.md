@@ -17,7 +17,7 @@ Branch `p/sme-council-tender-drafting/T-398c`. No product code changed; tests, t
 - `cd app && NODE_PATH=$(npm root -g) bash scripts/e2e.sh`
 
 ## Results
-See the final report for counts (filled in below).
+Backend pytest (full, exit 0): 13595 passed, 65 skipped, 31 xfailed, 0 failed (counted from the progress dots; the config hides the summary line). Full e2e (`scripts/e2e.sh`, exit 0): 19 `E2E PASS` lines, 0 FAIL (16 before + F5, U5, F1). Frontend untouched, vitest not run.
 
 ## GAP findings
 - GAP-F5a: a whitespace-only pack title shows "Pack title: String should have at least 1 character" (raw validator wording, TESTPLAN F5 expects a plain message). Logged as a `GAP-F5a:` line by `tender_inputs.cjs`, not failed, so the suite stays green; turn it into an assertion once `api.ts` maps it.
