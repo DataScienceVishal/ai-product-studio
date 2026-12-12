@@ -63,38 +63,31 @@ const underTask = () => h.runScenario("tender database down under a running task
     assert.equal(await apiAnswers("/healthz"), 503, "health should report the database as down");
     assert.equal((await h.call(page, "GET", "/api/auth/me")).status, 503, "/api/auth/me should say unavailable, not 401");
 
-    step("F3: the database comes back: the API serves again and the task ends clearly (done, or failed with a message)");
+    step("F3: the database comes back: the API serves again and the draft task heals itself (T-434: requeued, rerun, done)");
     up();
     await until(page, "the API to serve again", 30_000, async () => (await apiAnswers("/healthz")) === 200);
-    const status = await until(page, "the task to settle", 100_000, async () => {
+    const status = await until(page, "the task to settle", 150_000, async () => {
       const s = await h.call(page, "GET", `/api/packs/${packId}/status`);
       return s.status === 200 && !s.json.tasks.some((t) => t.status === "queued" || t.status === "running") ? s.json : null;
     });
     const draft = status.tasks.find((t) => t.kind === "draft");
     assert.ok(draft, `no draft task in ${JSON.stringify(status.tasks)}`);
-    assert.ok(["done", "failed"].includes(draft.status), `draft task ended as ${JSON.stringify(draft)}`);
-    step(`F3: the draft task ended as ${draft.status}${draft.error_code ? ` (${draft.error_code})` : ""}`);
-    if (draft.status === "failed") {
-      await page.goto(`${h.BASE}/pack?id=${packId}`);
-      const alert = page.getByRole("alert").filter({ hasText: /did not finish/ });
-      await alert.waitFor();
-      assert.doesNotMatch(await alert.innerText(), RAW);
-    }
+    assert.equal(draft.status, "done", `the draft task should end done after the outage, got ${JSON.stringify(draft)}`);
+    assert.ok(!draft.error_code, `a done task should carry no error code: ${JSON.stringify(draft)}`);
+    assert.equal(draft.attempts, 2, `the task must have been requeued once (attempts 2), proving the requeue path ran: ${JSON.stringify(draft)}`);
+    step("F3: the draft task ended as done");
     assert.equal((await h.call(page, "GET", "/api/packs")).status, 200, "packs list should work after the outage");
     assert.equal((await h.call(page, "GET", "/api/auth/me")).status, 200, "the session should still be valid after the outage");
 
     step("F3: the worker is alive: a new draft task runs to done after the outage");
     await page.goto(`${h.BASE}/pack?id=${packId}`);
     const reqs = (await h.call(page, "GET", `/api/packs/${packId}/requirements`)).json.requirements;
-    if (draft.status === "done") {  // the commit landed before the cut: every question must really have a draft, and Draft has nothing left to do
-      for (const r of reqs) assert.ok((await h.call(page, "GET", `/api/requirements/${r.id}/draft`)).json.draft, `task is done but question ${r.id} has no draft`);
-      const refused = await h.call(page, "POST", `/api/packs/${packId}/draft`);
-      assert.equal(refused.status, 409, JSON.stringify(refused.json));
-      const redo = await h.call(page, "POST", `/api/requirements/${reqs[0].id}/redraft`);
-      assert.equal(redo.status, 202, JSON.stringify(redo.json));
-    } else {
-      await h.queueTask(page, "Draft the answers", "/draft");
-    }
+    // done: every question must really have a draft, so Draft has nothing left to do; a redraft proves the worker is alive
+    for (const r of reqs) assert.ok((await h.call(page, "GET", `/api/requirements/${r.id}/draft`)).json.draft, `task is done but question ${r.id} has no draft`);
+    const refused = await h.call(page, "POST", `/api/packs/${packId}/draft`);
+    assert.equal(refused.status, 409, JSON.stringify(refused.json));
+    const redo = await h.call(page, "POST", `/api/requirements/${reqs[0].id}/redraft`);
+    assert.equal(redo.status, 202, JSON.stringify(redo.json));
     const again = await h.waitIdle(page, packId);
     const latest = again.tasks.find((t) => t.id !== draft.id);
     assert.ok(latest, `no new task in ${JSON.stringify(again.tasks)}`);

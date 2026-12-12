@@ -5310,8 +5310,13 @@ def claimcheck_handler(sessions: sessionmaker, task: AITask, heartbeat, provider
                 if row is not None:
                     store_check(db, row, claims)
                 db.commit()
-    finally:
-        finish_check(sessions, task)
+    except BaseException as error:
+        # T-434: when the runner will requeue the task, the pack must stay `checking`; the rerun's finish_check settles it.
+        # Leaving `checking` now would make the rerun's finish_check a no-op and the pack could never become `ready`.
+        if not runner.will_requeue(error, task):
+            finish_check(sessions, task)
+        raise
+    finish_check(sessions, task)
     return tin, tout
 
 

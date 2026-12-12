@@ -708,3 +708,123 @@ def test_t405_other_crashes_still_store_internal(database, task_id):
         raise ValueError("bug")
     runner_mod.run_one(database.sessions, LEASE, {"draft": boom})
     assert _row(database, task_id).error_code == "internal"
+
+
+# ---- T-434: a transient database error inside a handler requeues the task once ----
+def _db_down():
+    from sqlalchemy.exc import OperationalError
+    return OperationalError("INSERT INTO drafts", {}, Exception("server closed the connection unexpectedly"))
+
+
+def test_t434_transient_handler_error_on_attempt_1_requeues_then_reruns_to_done(database, task_id, monkeypatch):
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", ())
+    calls = []
+
+    def handler(sessions, task, heartbeat, provider):
+        calls.append(task.attempts)
+        if len(calls) == 1:
+            raise _db_down()
+        return (5, 2)
+    assert runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    row = _row(database, task_id)
+    assert (row.status, row.error_code, row.attempts, row.input_tokens) == ("queued", None, 1, 0)
+    assert row.lease_until is not None  # S3: the not-before time of the requeue
+    assert not runner_mod.run_one(database.sessions, LEASE, {"draft": handler})  # still inside the delay: not claimable
+    assert calls == [1]
+    later = datetime.now(timezone.utc) + runner_mod.REQUEUE_DELAY + timedelta(seconds=1)
+    assert runner_mod.run_one(database.sessions, LEASE, {"draft": handler}, now=later)
+    row = _row(database, task_id)
+    assert (row.status, row.error_code, row.attempts, row.input_tokens, row.output_tokens) == ("done", None, 2, 5, 2)
+    assert calls == [1, 2]
+
+
+def test_t434_transient_handler_error_on_attempt_2_fails_internal_and_is_not_requeued(database, task_id, monkeypatch):
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", ())
+    with database.sessions() as db:
+        db.execute(update(AITask).where(AITask.id == task_id).values(attempts=1)); db.commit()
+
+    def handler(sessions, task, heartbeat, provider):
+        raise _db_down()
+    assert runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    row = _row(database, task_id)
+    assert (row.status, row.error_code, row.attempts) == ("failed", "internal", 2)
+    assert not runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+
+
+def test_t434_non_transient_sqlalchemy_error_fails_internal_at_once(database, task_id, monkeypatch):
+    from sqlalchemy.exc import DataError, IntegrityError
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", ())
+    for factory in (lambda: IntegrityError("x", {}, Exception("dup")), lambda: DataError("x", {}, Exception("too long"))):
+        with database.sessions() as db:
+            db.execute(update(AITask).where(AITask.id == task_id).values(status="queued", attempts=0, lease_until=None, error_code=None)); db.commit()
+
+        def handler(sessions, task, heartbeat, provider):
+            raise factory()
+        runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+        row = _row(database, task_id)
+        assert (row.status, row.error_code, row.attempts) == ("failed", "internal", 1)
+
+
+def test_t434_requeue_write_failing_transiently_is_retried_then_lands(database, task_id, monkeypatch):
+    state = _flaky_commit(monkeypatch, 2)  # the first two final writes fail; FINAL_WRITE_BACKOFF patched to (0, 0, 0)
+
+    def handler(sessions, task, heartbeat, provider):
+        raise _db_down()
+    runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    row = _row(database, task_id)
+    assert (row.status, row.error_code, row.attempts) == ("queued", None, 1)
+    assert state["calls"] == 3
+
+
+def test_t434_requeue_write_that_landed_but_looked_failed_is_kept(database, task_id, monkeypatch, caplog):
+    import logging
+    from sqlalchemy.exc import OperationalError
+    _raising_finish(monkeypatch, lambda: OperationalError("COMMIT", {}, Exception("ack lost")), landed=True)
+
+    def handler(sessions, task, heartbeat, provider):
+        raise _db_down()
+    with caplog.at_level(logging.INFO, logger="app.tender.runner"):
+        runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    assert "already finished" in " ".join(r.getMessage() for r in caplog.records)
+    assert _row(database, task_id).status == "queued"
+
+
+def test_t434_requeue_logs_no_document_text(database, task_id, monkeypatch, caplog):
+    import logging
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", ())
+
+    def handler(sessions, task, heartbeat, provider):
+        raise _db_down()
+    with caplog.at_level(logging.WARNING, logger="app.tender.runner"):
+        runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    rec = [r for r in caplog.records if "requeued" in r.getMessage()]
+    assert rec and rec[0].kind == "draft"
+
+
+def test_t434_will_requeue_is_the_rule_run_one_uses(database, task_id):
+    from sqlalchemy.exc import IntegrityError
+    task = _row(database, task_id)
+    task.attempts = 1
+    assert runner_mod.will_requeue(_db_down(), task)
+    assert not runner_mod.will_requeue(IntegrityError("x", {}, Exception("dup")), task)
+    assert not runner_mod.will_requeue(ValueError("x"), task)
+    task.attempts = runner_mod.MAX_ATTEMPTS
+    assert not runner_mod.will_requeue(_db_down(), task)
+
+
+def test_t434_a_queued_row_with_a_future_not_before_is_skipped_and_nothing_else_reads_it(database, task_id):
+    now = datetime.now(timezone.utc)
+    with database.sessions() as db:
+        db.execute(update(AITask).where(AITask.id == task_id).values(status="queued", lease_until=now + timedelta(seconds=5))); db.commit()
+    assert runner_mod.claim_next(database.sessions, LEASE, now) is None
+    assert runner_mod.claim_next(database.sessions, LEASE, now + timedelta(seconds=6)) is not None
+
+
+def test_t434_requeue_that_landed_is_logged_as_requeued_not_lease_lost(database, task_id, caplog):
+    import logging
+    task = runner_mod.claim_next(database.sessions, LEASE)
+    assert runner_mod._finish(database.sessions, task, "queued", None, 0, 0)
+    with caplog.at_level(logging.INFO, logger="app.tender.runner"):
+        assert not runner_mod._finish(database.sessions, task, "failed", "internal", 0, 0)
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "already requeued" in text and "lease lost" not in text

@@ -1,7 +1,7 @@
 """S4: chunking, extraction on ScriptedFakeAI, amber quotes, limit cross-check, merge, checklist API, cost refusal."""
 import dataclasses
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import select
@@ -701,3 +701,64 @@ def test_a_timeout_from_the_ai_call_ends_as_code_timeout_not_internal(client, ap
     t = db.scalar(select(AITask))
     db.refresh(t)
     assert t.status == "failed" and t.error_code == "timeout", (t.status, t.error_code)
+
+
+# ---- T-434: handler-level behaviour of a requeue after a transient database error ----
+def _db_down():
+    from sqlalchemy.exc import OperationalError
+    return OperationalError("INSERT INTO requirements", {}, Exception("server closed the connection unexpectedly"))
+
+
+def _fail_first_model_call(monkeypatch):
+    real, state = ex.run_task, {"n": 0}
+
+    def flaky(*a, **k):
+        state["n"] += 1
+        if state["n"] == 1:
+            raise _db_down()
+        return real(*a, **k)
+    monkeypatch.setattr(ex, "run_task", flaky)
+
+
+def _task_row(db, pid):
+    db.rollback()
+    return db.execute(select(AITask.status, AITask.attempts).where(AITask.pack_id == pid, AITask.kind == "extract")).first()
+
+
+def _after_delay():
+    return datetime.now(timezone.utc) + timedelta(seconds=runner.REQUEUE_DELAY.total_seconds() + 1)
+
+
+def test_t434_transient_error_on_attempt_1_keeps_the_pack_extracting_and_requeues(client, app, db, monkeypatch):
+    monkeypatch.setattr(runner, "FINAL_WRITE_BACKOFF", ())
+    _fail_first_model_call(monkeypatch)
+    pid = setup_pack(client)
+    assert client.post(f"/api/packs/{pid}/extract").status_code == 202
+    assert run(app)
+    assert tuple(_task_row(db, pid)) == ("queued", 1)
+    assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "extracting"  # not reopened to the user
+    assert client.post(f"/api/packs/{pid}/confirm").status_code == 409
+    assert not run(app)  # inside the not-before delay: nothing to claim
+    assert runner.run_one(app.state.db.sessions, LEASE, provider=ScriptedFakeAI(), now=_after_delay())
+    assert tuple(_task_row(db, pid)) == ("done", 2)
+    assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "review"
+
+
+def test_t434_a_rerun_does_not_move_a_confirmed_pack_back_to_review(client, app, db, monkeypatch):
+    """The reviewer's case: whatever state the pack was left in, a rerun that finds it confirmed must change nothing."""
+    monkeypatch.setattr(runner, "FINAL_WRITE_BACKOFF", ())
+    _fail_first_model_call(monkeypatch)
+    pid = setup_pack(client)
+    assert client.post(f"/api/packs/{pid}/extract").status_code == 202
+    assert run(app)
+    assert tuple(_task_row(db, pid)) == ("queued", 1)
+    # simulate the pack having been released and confirmed in between (what a lease takeover or a dropped cleanup leaves)
+    db.query(TenderPack).update({"status": "review"}); db.commit()
+    assert client.post(f"/api/packs/{pid}/requirements", json={"text": "Describe your safeguarding policy.", "kind": "mandatory"}).status_code == 201
+    assert client.post(f"/api/packs/{pid}/confirm").status_code == 200
+    assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "drafting"
+    assert runner.run_one(app.state.db.sessions, LEASE, provider=ScriptedFakeAI(), now=_after_delay())
+    assert tuple(_task_row(db, pid)) == ("done", 2)
+    assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "drafting"
+    rows = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
+    assert [r["origin"] for r in rows] == ["user"], rows  # no model proposals were added to the confirmed pack

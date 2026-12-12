@@ -3,7 +3,7 @@ pack readiness, and the 30k trial-day sizing of upload + extract + draft + check
 import json
 import math
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import select
@@ -525,3 +525,53 @@ def test_check_draft_passes_double_cap_only_when_the_harness_asks(monkeypatch):
         with pytest.raises(RuntimeError):
             cc.check_draft("We hold ISO 9001 [E-1].", [1], uuid.uuid4(), None, {1: "We hold ISO 9001."}, provider=None, sessions=None, **kw)
         assert seen[-1] is want
+
+
+# ---- T-434: handler-level behaviour of a requeue after a transient database error ----
+def _db_down():
+    from sqlalchemy.exc import OperationalError
+    return OperationalError("INSERT INTO claims", {}, Exception("server closed the connection unexpectedly"))
+
+
+def _task_row(db, pid):
+    db.rollback()
+    return tuple(db.execute(select(AITask.status, AITask.attempts).where(AITask.pack_id == pid, AITask.kind == "claimcheck")).first())
+
+
+def test_t434_transient_error_on_attempt_1_keeps_the_pack_checking_and_the_rerun_makes_it_ready(client, app, db, monkeypatch):
+    monkeypatch.setattr(runner, "FINAL_WRITE_BACKOFF", ())
+    pid, rid = confirmed_pack(client, app)
+    draft_now(client, app, pid)
+    real, state = cc.check_draft, {"n": 0}
+
+    def flaky(*a, **k):
+        state["n"] += 1
+        if state["n"] == 1:
+            raise _db_down()
+        return real(*a, **k)
+    monkeypatch.setattr(cc, "check_draft", flaky)
+    judge = Judge(honest)
+    assert client.post(f"/api/packs/{pid}/check").status_code == 202
+    assert runner.run_one(app.state.db.sessions, timedelta(minutes=10), provider=judge)
+    assert _task_row(db, pid) == ("queued", 1)
+    assert pack_status(client, pid) == "checking"  # the invariant: a live check task means the pack is `checking`
+    assert not run(app, judge)  # inside the not-before delay
+    later = datetime.now(timezone.utc) + timedelta(seconds=runner.REQUEUE_DELAY.total_seconds() + 1)
+    assert runner.run_one(app.state.db.sessions, timedelta(minutes=10), provider=judge, now=later)
+    assert _task_row(db, pid) == ("done", 2)
+    assert latest(client, rid)["draft"]["status"] == "checked_ok"
+    assert pack_status(client, pid) == "ready"
+
+
+def test_t434_a_non_requeued_failure_still_leaves_checking(client, app, db, monkeypatch):
+    """On the last attempt (no requeue follows) the handler still releases the pack, as before T-434."""
+    monkeypatch.setattr(runner, "FINAL_WRITE_BACKOFF", ())
+    pid, rid = confirmed_pack(client, app)
+    draft_now(client, app, pid)
+    monkeypatch.setattr(cc, "check_draft", lambda *a, **k: (_ for _ in ()).throw(_db_down()))
+    assert client.post(f"/api/packs/{pid}/check").status_code == 202
+    db.rollback()
+    db.execute(AITask.__table__.update().where(AITask.pack_id == pid, AITask.kind == "claimcheck").values(attempts=1)); db.commit()
+    assert run(app, Judge(honest))
+    assert _task_row(db, pid) == ("failed", 2)
+    assert pack_status(client, pid) == "drafting"
