@@ -87,3 +87,36 @@ Record the corrected abuse reasoning in DESIGN.md's abuse row and DECISIONS.
 | Abuse | C-1 above |
 | Tests | Meaningful, behaviour-level; targeted backend suites pass |
 | Docs | Consistent except S-1 |
+
+## Re-check 1 (head 456f476c)
+
+### Verdict: CHANGES (one gap left in C-1, a few lines to fix)
+
+### What was fixed, and checked
+- **C-1 option 1:** `_check_daily_caps_before_parse` (`routes/tender.py:198-210`) refuses with `page_limit` / `char_limit` before any parse once a tenant is at or over its cap. The test shows the parser is not called. OK.
+- **C-1 option 2:** the `upload-failed:{tenant}` bucket is checked with `peek=True` before the parse and charged on every `ingest.Refused` except `busy` / `tenant_busy`.
+  - Charging can't be skipped by timeouts or worker errors. `run_worker` turns `TimeoutExpired`, `TimeoutError`, `OSError`, `ValueError`, bad JSON and oversize output into `{"ok": False, "code": "parse_failed"}` (`ingest.py:183-204`). `parse_upload` turns that into `Refused`, and the route charges it.
+  - The broker's own `busy` reply is not charged, which is right because no parse ran.
+- **Peek:**
+  - In memory: the same sliding-window answer, and nothing is appended.
+  - In Redis: the Lua script returns 0 before `ZADD` when `ARGV[4] == '1'`. The script SHA changes, so no stale cached script is used. During a rolling deploy, old replicas send 3 arguments, `ARGV[4]` is nil, and they record as before.
+  - The test covers both modes.
+- **Peek-then-charge race:** this doesn't matter. Each tenant gets one parse at a time per process (`_tenants_parsing`), so a tenant can overshoot by at most one in-flight parse per worker. When a charge lands on a full bucket, `hit()` records nothing and the bucket just stays full.
+- **S-1 to S-5:** all done. The seed docstring and EVAL.md agree, the evidence-bucket message is asserted, the singular noun is handled, imports are sorted, and the method is renamed `check_upload_hourly`.
+- **Tests:** I reran `test_tender_ingest`, `test_tender_caps_t253`, `test_ratelimit_redis` and `test_tender_demo_seed`: 219 passed, 0 failed.
+
+### C-1b (Medium, still blocking): refusals that happen after the parse are neither charged nor stopped by the pre-check
+`routes/tender.py`, the post-parse checks after `parse_upload` returns. These are the tender `image_only` check, the re-check of `duplicate_document` and `pack_too_large` under the lock, `page_limit` / `char_limit` when the new file would go over the cap (the pre-check only refuses when the tenant is already at or over it), and `evidence_library_full` on chars.
+
+Every one of these runs a full parse, then raises an `AppError` that is not charged to `upload-failed`.
+
+**Reproduced:** I used a throwaway probe test, deleted afterwards, nothing committed. Settings were `upload_failures_per_hour=2` and `upload_pages_per_day=2`, with 1 page already stored. I sent six uploads of a 3-page text file. All six were parsed and all six were refused with `page_limit`. `upload-failed` was never charged.
+
+**Why it matters:** an attacker fills to just under the daily page cap (or the library char cap), then keeps sending large, slow, valid PDFs. Each one holds the process-wide parse slot for up to 45 s and is refused after the parse. That runs at the full 60 an hour, which is the amplification C-1 was about.
+
+**Fix:** charge `upload-failed:{tenant}` for any `AppError` raised after the parse ran. For example, wrap the section from the parse to the commit in `try: ... except AppError as e: charge unless e.code in ("busy", "tenant_busy"); raise`, keeping the existing `ingest.Refused` handling. Add a test like the probe: with `upload_failures_per_hour=2`, the third upload that would go over the cap gets `upload_rate_limited` and the parser is not called.
+
+### Suggestions (non-blocking)
+- **S-7:** when the parse broker is down, every upload fails as `parse_failed` and is charged. Ten real users' uploads during an outage would lock that firm out of uploading for an hour after the broker recovers. Consider not charging when the parse failed for an infrastructure reason. That would need a separate refusal code such as `parse_unavailable`, or a flag on `Refused`.
+- **S-8:** `test_ratelimit_redis.py::test_peek_records_nothing_in_redis_and_in_memory` uses `_limiter(server) if "_limiter" in globals() else ...`. `_limiter` does not exist in that module, so build the fakeredis limiter directly.
+- **S-9:** the run-85ed entry in `state/DECISIONS.md` still says abuse is covered by the daily caps. Append a correction on main (DESIGN.md already has the corrected reasoning).
