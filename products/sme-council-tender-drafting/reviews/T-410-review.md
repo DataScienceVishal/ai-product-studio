@@ -61,3 +61,24 @@ CPU-time ratios do not move with load, so the 9x / 12x thresholds keep the sensi
 
 ## Not re-run
 The full 13,739-test suite (the build note reports 0 failures and 0 errors). This diff only touches tests, and the changed files pass.
+
+## Re-check 1 (head 5ee37ed1, code d7edb2a2): PASS
+
+Code changes since 33566bb0: `per_call` now uses `time.thread_time()` (docstring updated), and `words-then-open` /
+`caption-then-table` are built as `[:n - 13]` / `[:n - 24]` followed by their suffix. Tests only; nothing else changed.
+
+- **The timed code runs in-process (checked).** A scratch script disabled `multiprocessing` `BaseProcess.start`,
+  `subprocess.Popen` and `os.fork`, then ran every slice A `blocks(C1, adversarial(5000)[...])` and every slice B
+  `tp.parse_passage(adversarial_b(1699)[...][:1699])`. Result: 0 spawn attempts and no errors. `apply_rules_guarded` is never
+  called in t346, so thread CPU time counts all the work.
+- **Suffix fixes (checked).** `len("£2.97m (2023:") == 13` and `len("| Metric | 2023 | 2024 |") == 24`. At n = 400, 1,600 and
+  1,699, the inputs for `words-then-open`, `caption-then-table` and `status-long-label` are exactly n characters long, and each
+  still ends with its suffix after the `[:1699]` cut. At n = 5,000 (fast test only, no cut) they are also exactly n characters, so
+  the suffix is there.
+- **Flake runs under 8 busy loops on 4 vCPU:** `pytest -k scale_linearly tests/test_tender_claimcheck_t346.py` x12. All 12 runs
+  passed 31/31 with rc=0. The same setup failed 5 of 15 runs before this fix. The busy loops were killed afterwards (0 left).
+- I did not re-run the sensitivity plugin or the full suite. I am relying on the builder's figures: 11/13 cases fail at about 4.9 ms,
+  and the full suite of 13,739 tests had 0 failures and 0 errors. CPU-time ratios held at 4.2 to 4.8x under load in the round-1
+  measurement, so the 9x and 12x thresholds keep their margin.
+
+The round-1 blocker is resolved. The remaining non-blocking suggestion is a wider slice B size ratio.
