@@ -35,6 +35,7 @@ DATABASE_URL="$db_url" "$python" -m alembic upgrade head >"$logs/migrate.log" 2>
 ENV=dev DATABASE_URL="$db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
   CORS_ORIGINS="[\"http://127.0.0.1:$web_port\"]" AI_PROVIDER=fake BILLING_PROVIDER=mock LOG_LEVEL=INFO \
   REQUIRE_EMAIL_VERIFICATION=false MOCK_CHECKOUT_ENABLED=true AI_WORKER_THREADS=2 \
+  AUTH_RATE_LIMIT_PER_MINUTE=100 SIGNUPS_PER_IP_PER_DAY=200 \
   setsid "$python" -m uvicorn e2e_app:app --app-dir "$here/tests/e2e" --host 127.0.0.1 --port "$api_port" >"$logs/api.log" 2>&1 &
 api_pid=$!
 web_pid=""
@@ -64,7 +65,7 @@ fixtures="$logs/fixtures"
 "$python" "$here/tests/e2e/make_fixtures.py" "$fixtures"
 E2E_BASE_URL="http://127.0.0.1:$web_port" E2E_SCREENSHOT="$logs/tender-failure.png" E2E_FIXTURES="$fixtures" PYTHON="$python" \
   node "$here/tests/e2e/tender_flow.cjs" || status=$?
-for scenario in tender_refusal tender_limits tender_unicode tender_layout tender_export; do  # one at a time: the server reads one upload at once
+for scenario in tender_refusal tender_limits tender_unicode tender_layout tender_export tender_regression; do  # one at a time: the server reads one upload at once
   one=0
   E2E_BASE_URL="http://127.0.0.1:$web_port" E2E_SCREENSHOT="$logs/$scenario-failure.png" E2E_FIXTURES="$fixtures" PYTHON="$python" \
     node "$here/tests/e2e/$scenario.cjs" || one=$?
