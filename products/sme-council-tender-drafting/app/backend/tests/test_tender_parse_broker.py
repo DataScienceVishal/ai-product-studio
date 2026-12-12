@@ -1012,3 +1012,153 @@ def test_under_the_brokers_capabilities_the_userns_bypass_is_refused_and_popen_a
     assert out["clone3_errno"] == errno.ENOSYS and out["fork_ok"] is True, out
     ctrl = _ns_run(False, as_broker=True)
     assert ctrl["unshare_newuser"] == 0, ctrl  # without the filter the broker's uid can create the namespace: the bypass was real
+
+
+# ---------- T-430: log rate limits, RLIMIT_CORE, the launch.sh restart loop ----------
+
+def test_refused_peer_uid_lines_are_rate_limited(broker, capsys, fresh_log_budget):
+    class FakeConn:
+        def getsockopt(self, *a):
+            return struct.pack("3i", 1, os.getuid() + 1, 1)  # not the allowed uid
+
+    for _ in range(40):
+        broker.handle(FakeConn())
+    err = capsys.readouterr().err
+    assert err.count(f"parse_broker: refused a peer with uid {os.getuid() + 1}") == 5, err
+
+
+def test_refused_bad_request_lines_are_rate_limited(broker, capsys, fresh_log_budget):
+    for _ in range(12):
+        assert json.loads(ask(broker.path, frame(b"not json"))) == FAILED
+    err = capsys.readouterr().err
+    assert err.count("parse_broker: refused a bad request") == 5, err
+    assert err.count("parse_broker:") == 5  # nothing else, and no request content
+
+
+def test_worker_failed_lines_are_rate_limited(tmp_path, capsys, fresh_log_budget):
+    bad = tmp_path / "bad_worker.py"
+    bad.write_text("import sys\nsys.exit(3)\n")
+    b = start(tmp_path, worker=str(bad))
+    try:
+        for _ in range(12):
+            assert json.loads(ask(b.path, frame(GOOD))) == FAILED
+    finally:
+        b.close()
+    err = capsys.readouterr().err
+    assert err.count("parse_broker: a worker failed, timed out or produced too much output") == 5, err
+
+
+def test_the_worker_sets_core_dumps_to_zero():
+    code = (f"import sys, resource\nsys.path.insert(0, {str(BACKEND)!r})\nfrom app.tender import parse_worker as pw\n"
+            "resource.setrlimit(resource.RLIMIT_CORE, (1 << 20, 1 << 20))\npw.set_limits()\n"
+            "print(resource.getrlimit(resource.RLIMIT_CORE))\n")
+    r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "(0, 0)", r
+
+
+def _loop_script() -> str:
+    """The restart loop exactly as launch.sh passes it to `sh -c`."""
+    import re
+    text = (APP_DIR / "launch.sh").read_text()
+    m = re.search(r"sh -c '(while :; do .*? done)' ", text, re.S)
+    assert m, "the broker restart loop was not found in launch.sh"
+    return m.group(1)
+
+
+def _run_loop(tmp_path, exit_codes, timeout=15):
+    """Run the real loop script (no root needed) with a fake interpreter that exits with each code in turn, then returns
+    its stderr once the loop has restarted len(exit_codes) times."""
+    counter = tmp_path / "n"
+    counter.write_text("0")
+    fake = tmp_path / "fakepy"
+    codes = " ".join(str(c) for c in exit_codes)
+    fake.write_text(f'#!/bin/sh\nn=$(cat {counter}); n=$((n+1)); echo $n > {counter}\nset -- {codes}\n'
+                    f'eval "c=\\${{$n}}"\nexit "${{c:-0}}"\n')
+    fake.chmod(0o755)
+    err = tmp_path / "err.txt"
+    with open(err, "w") as se:
+        p = subprocess.Popen(["sh", "-c", _loop_script(), str(fake), "-I", "broker.py", "sock", "1", "2", "3"], stdout=subprocess.DEVNULL, stderr=se)
+        try:
+            deadline = time.time() + timeout
+            while time.time() < deadline and int(counter.read_text() or 0) <= len(exit_codes):
+                time.sleep(0.1)
+        finally:
+            p.kill()
+            p.wait()
+    return int(counter.read_text()), err.read_text()
+
+
+def test_the_launch_sh_loop_restarts_the_broker_and_logs_each_exit_status(tmp_path):
+    runs, err = _run_loop(tmp_path, [1, 159, 0, 137])
+    assert runs >= 5, (runs, err)  # restarted after every exit, whatever the status
+    lines = err.splitlines()
+    assert lines[0] == "launch.sh: parse broker exited with status 1, restarting", lines
+    assert lines[1] == "launch.sh: parse broker killed by SIGSYS (status 159, seccomp violation: possible compromise), restarting", lines
+    assert lines[2] == "launch.sh: parse broker exited with status 0, restarting", lines
+    assert lines[3] == "launch.sh: parse broker killed by signal 9 (status 137), restarting", lines
+    assert "159" not in lines[0] and "SIGSYS" not in lines[0] and "SIGSYS" not in lines[2]  # only 159 is called out
+
+
+def test_the_launch_sh_loop_logs_159_when_the_process_dies_of_sigsys(tmp_path):
+    fake = tmp_path / "diesys"
+    fake.write_text("#!/bin/sh\nkill -SYS $$\n")
+    fake.chmod(0o755)
+    err = tmp_path / "err.txt"
+    with open(err, "w") as se:
+        p = subprocess.Popen(["sh", "-c", _loop_script(), str(fake), "-I", "b", "s", "1", "2", "3"], stdout=subprocess.DEVNULL, stderr=se)
+        try:
+            for _ in range(60):
+                if "SIGSYS" in err.read_text():
+                    break
+                time.sleep(0.1)
+        finally:
+            p.kill()
+            p.wait()
+    assert "launch.sh: parse broker killed by SIGSYS (status 159" in err.read_text()
+
+
+@ROOT
+@pytest.mark.parametrize("sig,expect", [(signal.SIGSYS, "killed by SIGSYS (status 159"), (signal.SIGKILL, "killed by signal 9 (status 137")])
+def test_a_killed_broker_is_restarted_by_launch_sh_and_the_kill_is_logged(launch_tree, sig, expect):
+    d = launch_tree
+    errf = d / "launcher-err.txt"
+    with open(errf, "w") as se:
+        launcher = subprocess.Popen(["sh", str(APP_DIR / "launch.sh"), "sleep", "60"], env=_env(d), stdout=subprocess.DEVNULL, stderr=se)
+        try:
+            for _ in range(100):
+                if (d / "run" / "parse.sock").exists():
+                    break
+                time.sleep(0.1)
+            assert (d / "run" / "parse.sock").exists(), "the broker did not start"
+            old = _broker_pid(d)
+            os.kill(int(old), sig)
+            new = None
+            for _ in range(100):  # about 1 s restart delay; allow 10 s
+                time.sleep(0.1)
+                try:
+                    cand = _broker_pid(d)
+                except (subprocess.CalledProcessError, AssertionError):
+                    continue
+                if cand == old or not (d / "run" / "parse.sock").exists():
+                    continue
+                try:  # a stale socket file from the dead broker passes exists(): wait until a connect really succeeds
+                    with socket.socket(socket.AF_UNIX) as probe:
+                        probe.settimeout(1)
+                        probe.connect(str(d / "run" / "parse.sock"))  # root may connect; the broker serves only uid 10001, closes at once
+                except OSError:
+                    continue
+                new = cand
+                break
+            assert new, f"the broker was not restarted: {errf.read_text()}"
+            text = errf.read_text()
+            assert f"launch.sh: parse broker {expect}" in text, text
+            assert ("SIGSYS" in text) == (sig == signal.SIGSYS), text
+            # and it serves again, as the app uid would use it
+            r = subprocess.run(["setpriv", "--reuid=10001", "--regid=10001", "--clear-groups", "--", sys.executable, "-I", "-c",
+                                "import socket,sys\ns=socket.socket(socket.AF_UNIX); s.settimeout(5); s.connect(sys.argv[1]); print('CONNECTED')",
+                                str(d / "run" / "parse.sock")], capture_output=True, text=True, timeout=30)
+            assert r.stdout.strip() == "CONNECTED", r
+        finally:
+            launcher.kill()
+            launcher.wait()
