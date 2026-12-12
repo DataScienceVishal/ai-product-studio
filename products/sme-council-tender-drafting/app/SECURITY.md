@@ -1099,6 +1099,7 @@ The new scripts (t18v3, t19v3, t22v3, t17v3) are in the session scratchpad and a
   - only alert at the cap, since the trial pool already bounds AI cost and availability;
   - let new accounts in past the cap, but without trial AI for the rest of the day;
   - count only verified sign-ups once real email exists.
+- **Fixed by T-402 (2026-12-12):** `NEW_TRIALS_PER_DAY` (200) is now a soft cap: past it sign-up still succeeds and one WARNING ("sign-ups over soft daily cap", count and cap only, no email or IP) is logged per UTC day per process (several replicas may each log once). New `NEW_TRIALS_HARD_PER_DAY` (2000, must be >= the soft cap) keeps `429 signups_paused` as a database-growth backstop; reaching it takes about 100 addresses at 20 per IP.
 
 #### Note: the hashing cap trades a short wait for 503s
 Two slots with a 3 s wait bound memory to about 225 MiB, but a burst of about 200 logins makes some sign-ins fail with `503 busy`. At 10 a minute per IP, that burst needs about 20 addresses, and the reply carries `Retry-After: 5`. That is reasonable for a 0.5–1 vCPU container. Size `HASH_WAIT_SECONDS` together with the replica's CPU in T-7.
