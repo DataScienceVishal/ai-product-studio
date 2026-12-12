@@ -22,6 +22,7 @@ from ..deps import subscription_of, tenant_ai_unverified
 from ..errors import AppError
 from ..tender_models import AITask, DocumentPage, Requirement, SourceDocument, TenderPack
 from . import runner
+from .gate import PACK_STATES_BEFORE_CONFIRM
 from .llm import AppBudget, TaskSpec, run_task
 
 
@@ -368,7 +369,9 @@ def extract_handler(sessions: sessionmaker, task: AITask, heartbeat, provider) -
         return _extract(sessions, task, heartbeat, provider)
     except runner.LeaseLost:
         raise  # another worker owns the task now; leave the pack to it
-    except BaseException:
+    except BaseException as error:
+        if runner.will_requeue(error, task):
+            raise  # T-434: the runner requeues the task and the rerun settles the pack; resetting now would reopen it to the user
         _reset_pack_status(sessions, task)  # a failed run (budget refusal, bad output) must not leave `extracting`
         raise
 
@@ -426,8 +429,14 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
     with sessions() as db:
         # The pack lock is the first statement (T-200): a user row added meanwhile is either committed before it (and read
         # below) or waits for this transaction. Every writer takes pack, then requirement rows.
-        db.execute(select(TenderPack.id).where(TenderPack.tenant_id == task.tenant_id, TenderPack.id == task.pack_id)
-                   .with_for_update())
+        pack_status = db.scalar(select(TenderPack.status).where(TenderPack.tenant_id == task.tenant_id, TenderPack.id == task.pack_id)
+                                .with_for_update())
+        if pack_status not in PACK_STATES_BEFORE_CONFIRM:
+            # T-434: the pack moved on (confirmed, drafting, signed...) while this run was away; its proposals must not land
+            db.rollback()
+            log.warning("extraction result dropped: the pack is no longer awaiting its checklist",
+                        extra={"pack_id": str(task.pack_id), "status": pack_status})
+            return tin, tout
         # Only untouched model proposals are replaced; edited, confirmed, removed and user rows survive a re-run.
         db.execute(delete(Requirement).where(Requirement.tenant_id == task.tenant_id, Requirement.pack_id == task.pack_id,
                                              Requirement.origin == "model", Requirement.status == "proposed",
@@ -474,7 +483,8 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
                                weight_pct=it["weight_pct"], pass_fail=bool(it["pass_fail"]), source_document_id=doc_id,
                                source_page=page, source_quote=it["source_quote"], quote_verified=verified,
                                origin="model", status="proposed", model_json=it, flags=flags))
-        db.execute(update(TenderPack).where(TenderPack.tenant_id == task.tenant_id, TenderPack.id == task.pack_id)
+        db.execute(update(TenderPack).where(TenderPack.tenant_id == task.tenant_id, TenderPack.id == task.pack_id,
+                                            TenderPack.status.in_(PACK_STATES_BEFORE_CONFIRM))
                    .values(status="review"))
         db.commit()
     return tin, tout

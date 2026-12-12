@@ -24,6 +24,9 @@ from ..tender_models import AITask
 
 log = logging.getLogger("app.tender.runner")
 MAX_ATTEMPTS = 2
+# T-434: a requeued task may not be claimed again for this long, so the last allowed attempt is not spent while the database
+# is still unstable. Stored in `lease_until` of the `queued` row (a queued row has no lease, so the column is free).
+REQUEUE_DELAY = timedelta(seconds=3)
 # Waits between tries of the final status write (T-397b, B-5): about 45 s in all, so a short DB outage ends with the task
 # settled instead of sitting at "running" until its lease expires. Tests patch this to ().
 FINAL_WRITE_BACKOFF: tuple[float, ...] = (1, 2, 4, 8, 12, 18)
@@ -59,7 +62,9 @@ def claim_next(sessions: sessionmaker, lease: timedelta, now: datetime | None = 
     now = now or _now()
     with sessions() as db:
         while True:
-            task = db.scalar(select(AITask).where(or_(AITask.status == "queued",
+            # a queued row with a future lease_until is a T-434 requeue still in its not-before delay: skip it for now
+            task = db.scalar(select(AITask).where(or_((AITask.status == "queued")
+                                                      & (AITask.lease_until.is_(None) | (AITask.lease_until <= now)),
                                                       (AITask.status == "running") & (AITask.lease_until < now)))
                              .order_by(AITask.created_at).limit(1).with_for_update(skip_locked=True))
             if task is None:
@@ -108,6 +113,13 @@ def _transient(error: Exception) -> bool:
     return isinstance(error, (OperationalError, InterfaceError, DisconnectionError, PoolTimeoutError)) or (isinstance(error, DBAPIError) and error.connection_invalidated)
 
 
+def will_requeue(error: BaseException, task: AITask) -> bool:
+    """True when `run_one` will put this task back in the queue for `error` (T-434): a transient database error on an attempt
+    that is not the last. A handler must not run its own cleanup then (it would move the pack out of its in-progress state
+    while a live task still says the work is going on); the rerun does that work. One rule, used by the runner and handlers."""
+    return isinstance(error, SQLAlchemyError) and _transient(error) and task.attempts < MAX_ATTEMPTS
+
+
 def _already_finished(sessions: sessionmaker, task: AITask, status: str, code: str | None) -> bool:
     with sessions() as db:
         row = db.execute(select(AITask.status, AITask.attempts, AITask.error_code).where(AITask.tenant_id == task.tenant_id, AITask.id == task.id)).first()
@@ -117,13 +129,19 @@ def _already_finished(sessions: sessionmaker, task: AITask, status: str, code: s
     return status != "failed" or row.error_code == code
 
 
+def _already_queued(sessions: sessionmaker, task: AITask) -> bool:
+    with sessions() as db:
+        row = db.execute(select(AITask.status, AITask.attempts).where(AITask.tenant_id == task.tenant_id, AITask.id == task.id)).first()
+    return row is not None and row.status == "queued" and row.attempts == task.attempts
+
+
 def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int,
-            retried: bool = False) -> bool:
+            retried: bool = False, not_before: datetime | None = None) -> bool:
     if status == "done" and code is None:  # a handler may leave an informational note (NOTE_CODES, T-261/T-281); keep only those
         code = case((AITask.error_code.in_(sorted(NOTE_CODES)), AITask.error_code), else_=None)
     with sessions() as db:
         result = db.execute(update(AITask).where(*_owned(task))
-                            .values(status=status, error_code=code, lease_until=None,
+                            .values(status=status, error_code=code, lease_until=not_before,
                                     input_tokens=AITask.input_tokens + tin, output_tokens=AITask.output_tokens + tout))
         db.commit()
     if result.rowcount == 0:
@@ -131,12 +149,17 @@ def _finish(sessions: sessionmaker, task: AITask, status: str, code: str | None,
         if retried and _already_finished(sessions, task, status, code):
             log.info("ai task already finished; an earlier final write landed", extra={"task": str(task.id)})
             return True
+        if status != "queued" and _already_queued(sessions, task):
+            # our own requeue landed first (its acknowledgement was slow), so this later write has nothing to settle
+            log.info("ai task was already requeued; nothing to settle", extra={"task": str(task.id)})
+            return False
         log.warning("ai task result dropped: lease lost", extra={"task": str(task.id)})
         return False
     return True
 
 
-def _finish_retrying(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int) -> bool:
+def _finish_retrying(sessions: sessionmaker, task: AITask, status: str, code: str | None, tin: int, tout: int,
+                     not_before: datetime | None = None) -> bool:
     """`_finish` that survives a short database outage. Safe to repeat: the UPDATE is fenced on (attempts, status=running),
     so a write that did land makes every later try a no-op (rowcount 0), tokens are never added twice and a task is never
     finished twice. If every try fails the task is left `running` and the lease takeover (attempts cap) still applies."""
@@ -144,7 +167,7 @@ def _finish_retrying(sessions: sessionmaker, task: AITask, status: str, code: st
     retried = False
     while True:
         try:
-            return _finish(sessions, task, status, code, tin, tout, retried=retried)
+            return _finish(sessions, task, status, code, tin, tout, retried=retried, not_before=not_before)
         except SQLAlchemyError as error:
             delay = next(delays, None) if _transient(error) else None
             if delay is None:
@@ -180,10 +203,10 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
         # T-434: the model may already have answered, but the handler's own database write hit a short outage. On the first
         # attempt, put the task back in the queue: handlers are rerun-safe (a lease takeover reruns them, DESIGN 4.6), so a later
         # poll repeats it once the database is back. A non-transient error, or the last allowed attempt, ends as before.
-        if _transient(error) and task.attempts < MAX_ATTEMPTS:
+        if will_requeue(error, task):
             log.warning("ai task hit a transient database error; requeued", extra={"task": str(task.id), "kind": task.kind},
                         exc_info=True)
-            _finish_retrying(sessions, task, "queued", None, 0, 0)
+            _finish_retrying(sessions, task, "queued", None, 0, 0, not_before=_now() + REQUEUE_DELAY)
         else:
             log.error("ai task crashed", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
             _finish_retrying(sessions, task, "failed", "internal", 0, 0)
