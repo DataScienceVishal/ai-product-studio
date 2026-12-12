@@ -20,5 +20,6 @@ Branch `p/sme-council-tender-drafting/T-434`. Follows the T-398d finding (model 
 All three are already rerun by lease takeover (DESIGN 4.6).
 
 ## Evidence
-- Backend (full): see result below. E2E (full, exact final tree): see result below.
+- Backend full (`cd app/backend && .venv/bin/python -m pytest -q --junitxml=...`, exit 0): 13756 tests, 0 failures, 0 errors, 103 skipped (includes xfail). 6 new t434 tests pass.
+- E2E full (`cd app && NODE_PATH=$(npm root -g) bash scripts/e2e.sh`, exit 0): 21 `E2E PASS`, 0 FAIL.
 - Targeted run `E2E_ONLY=tender_outage bash scripts/e2e.sh`: exit 0; the API log shows "transient database error; requeued" then the final-write retries and done.
