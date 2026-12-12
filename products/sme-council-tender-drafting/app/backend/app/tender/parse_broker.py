@@ -18,6 +18,9 @@ import array
 import errno
 import json
 import os
+import queue
+import select
+import signal
 import socket
 import struct
 import subprocess
@@ -258,6 +261,104 @@ def _validate(h) -> dict | None:
     return h
 
 
+_SYS_SETRESUID = 117  # x86_64 (the seccomp filter is x86_64 only)
+_KILL_WAIT = 5.0  # seconds to wait for the killer thread; every wait in run_worker is bounded
+_REAP_GRACE = 5.0  # seconds past the wall clock before run_worker gives up on a worker it could not kill
+
+
+class _Killer:
+    """A broker thread that signals worker process groups.
+
+    The broker (uid 10003, no CAP_KILL) cannot signal a worker (uid 10002), and a helper process running as the worker uid could
+    be stopped by the worker itself (same uid). So this thread changes ONLY its own effective uid to the worker's, with a raw
+    setresuid(-1, uid, -1) syscall: glibc's setresuid wrapper would broadcast the change to every thread. Its real and saved uid
+    stay 10003, so a uid-10002 worker cannot signal or ptrace it (kill checks the target's real and saved uid), while its
+    effective uid lets killpg() reach the worker. The seccomp filter allows exactly (-1, worker_uid, -1). The thread never
+    switches back; it need not."""
+
+    def __init__(self, uid: int):
+        self.uid, self.tid, self.error = uid, None, None
+        self.queue: queue.Queue = queue.Queue()
+        ready = threading.Event()
+        threading.Thread(target=self._run, args=(ready,), daemon=True, name="parse-broker-killer").start()
+        ready.wait(_KILL_WAIT)
+
+    def _run(self, ready: threading.Event) -> None:
+        import ctypes
+        self.tid = threading.get_native_id()
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.syscall(_SYS_SETRESUID, ctypes.c_long(-1), ctypes.c_long(self.uid), ctypes.c_long(-1)) != 0:
+            self.error = ctypes.get_errno()
+        ready.set()
+        while True:
+            pgid, done = self.queue.get()
+            try:
+                if self.error is None:
+                    os.killpg(pgid, signal.SIGKILL)
+                    done.append(True)
+            except OSError as exc:
+                log_limited(f"worker group kill failed ({errno.errorcode.get(exc.errno, exc.errno)})")
+            finally:
+                done.append(None)  # any appended item means finished; True means success
+
+    def kill(self, pgid: int) -> bool:
+        done: list = []
+        self.queue.put((pgid, done))
+        deadline = time.monotonic() + _KILL_WAIT
+        while not done and time.monotonic() < deadline:
+            time.sleep(0.002)
+        return bool(done) and done[0] is True
+
+
+_killers: dict[int, _Killer] = {}
+_killers_lock = threading.Lock()
+
+
+def _killer_for(uid: int) -> _Killer:
+    with _killers_lock:
+        if uid not in _killers:
+            _killers[uid] = _Killer(uid)
+        return _killers[uid]
+
+
+def _kill_group(proc: subprocess.Popen, ids: tuple[int, int] | None, reap: threading.Lock) -> None:
+    """SIGKILL the worker's whole process group (it is its own session leader, so pgid == proc.pid), grandchildren included.
+
+    With worker ids the signal is sent by the killer thread (see _Killer); without them (tests, dev) the broker owns the worker.
+
+    Race: the pgid is only safe to signal while the leader is unreaped (a zombie leader keeps its pid, so it cannot be reused).
+    `reap` serialises this check against the single place that reaps (proc.wait), so the timer thread firing while the main
+    thread finishes cannot signal a recycled pid."""
+    with reap:
+        if proc.returncode is not None:
+            return
+        try:
+            if ids is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+            elif not _killer_for(ids[0]).kill(proc.pid):
+                log_limited("worker killer thread failed")
+        except OSError as exc:
+            log_limited(f"cannot kill the worker group ({type(exc).__name__})")
+            try:
+                proc.kill()
+            except OSError:
+                pass
+
+
+def _wait_without_reaping(proc: subprocess.Popen, deadline: float) -> bool:
+    """Wait until the worker has exited, leaving it as an unreaped zombie (waitid WNOWAIT) so its pid, which is also its
+    process group id, stays reserved until _kill_group has had its chance. False if the deadline passes first."""
+    while True:
+        try:
+            if os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None:
+                return True
+        except ChildProcessError:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.01)
+
+
 def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_output: int,
                ids: tuple[int, int] | None = None) -> bytes | None:
     """Run one worker (env empty, stdin the upload) and return its stdout, or None on failure, timeout or oversize output."""
@@ -266,27 +367,38 @@ def run_worker(header: dict, fd: int, *, worker: str, wall_timeout: float, max_o
     extra = {"user": ids[0], "group": ids[1], "extra_groups": []} if ids is not None else {}  # needs CAP_SETUID and CAP_SETGID
     proc = subprocess.Popen(args, env={}, cwd="/", stdin=fd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             close_fds=True, start_new_session=True, **extra)
-    timer = threading.Timer(wall_timeout, proc.kill)
+    reap = threading.Lock()
+    timer = threading.Timer(wall_timeout, _kill_group, (proc, ids, reap))
     timer.start()
     chunks: list[bytes] = []
     size = 0
+    deadline = time.monotonic() + wall_timeout + _REAP_GRACE  # the timer kills at wall_timeout; this only bounds a failed kill
     try:
         while True:
-            chunk = proc.stdout.read(1024 * 1024)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return None
+            if not select.select([proc.stdout], [], [], min(left, 0.5))[0]:
+                continue
+            chunk = os.read(proc.stdout.fileno(), 1024 * 1024)
             if not chunk:
                 break
             size += len(chunk)
             if size > max_output:
                 return None
             chunks.append(chunk)
-        proc.wait()
+        if not _wait_without_reaping(proc, deadline):
+            return None
     finally:
         timer.cancel()
-        if proc.poll() is None:
-            proc.kill()
-        proc.wait()
+        _kill_group(proc, ids, reap)  # also the worker's children: they share its process group
+        with reap:
+            try:
+                proc.wait(_KILL_WAIT)
+            except subprocess.TimeoutExpired:
+                log_limited("worker could not be reaped; giving up on it")
         proc.stdout.close()
-    if proc.returncode != 0:  # includes the kill at the wall clock
+    if proc.returncode != 0:  # (also None if the worker could not be reaped) includes the kill at the wall clock
         return None
     return b"".join(chunks)
 
