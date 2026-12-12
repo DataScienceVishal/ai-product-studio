@@ -44,7 +44,7 @@ chmod 2750 "$DIR"
 env -i setpriv $BROKER_SETPRIV -- "$PY" -I -c 'pass'
 
 env -i PATH=/usr/local/bin:/usr/bin:/bin setpriv $BROKER_SETPRIV -- \
-  sh -c 'while :; do "$0" -I "$1" "$2" "$3" "$4" "$5" >/dev/null; rc=$?; if [ "$rc" -eq 159 ]; then echo "launch.sh: parse broker killed by SIGSYS (status 159, seccomp violation: possible compromise), restarting" >&2; else echo "launch.sh: parse broker exited with status $rc, restarting" >&2; fi; sleep 1; done' "$PY" "$BROKER" "$SOCK" "$APP_UID" "$PARSER_UID" "$PARSER_UID" &
+  sh -c 'while :; do "$0" -I "$1" "$2" "$3" "$4" "$5" >/dev/null; rc=$?; if [ "$rc" -eq 159 ]; then echo "launch.sh: parse broker killed by SIGSYS (status 159, seccomp violation: possible compromise), restarting" >&2; elif [ "$rc" -gt 128 ]; then echo "launch.sh: parse broker killed by signal $((rc - 128)) (status $rc), restarting" >&2; else echo "launch.sh: parse broker exited with status $rc, restarting" >&2; fi; sleep 1; done' "$PY" "$BROKER" "$SOCK" "$APP_UID" "$PARSER_UID" "$PARSER_UID" &
 
 i=0
 while [ ! -S "$SOCK" ]; do

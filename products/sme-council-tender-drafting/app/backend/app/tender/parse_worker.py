@@ -100,7 +100,7 @@ def set_limits() -> None:
     import resource
     resource.setrlimit(resource.RLIMIT_AS, (MAX_AS_BYTES, MAX_AS_BYTES))
     resource.setrlimit(resource.RLIMIT_CPU, (MAX_CPU_SECONDS, MAX_CPU_SECONDS))
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # no core dump, even to a piped core_pattern on the host (T-430)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # backup for file core patterns; the kernel ignores RLIMIT_CORE for a piped core_pattern, where PR_SET_DUMPABLE 0 (make_undumpable, before stdin is read) is the real guard (T-430)
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))  # the parser writes nothing
     resource.setrlimit(resource.RLIMIT_NPROC, (0, 0))  # and starts nothing (best effort: counted per user)
     resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))

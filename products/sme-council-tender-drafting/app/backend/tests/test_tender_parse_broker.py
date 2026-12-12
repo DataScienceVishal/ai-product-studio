@@ -1090,12 +1090,13 @@ def _run_loop(tmp_path, exit_codes, timeout=15):
 
 
 def test_the_launch_sh_loop_restarts_the_broker_and_logs_each_exit_status(tmp_path):
-    runs, err = _run_loop(tmp_path, [1, 159, 0])
-    assert runs >= 4, (runs, err)  # restarted after every exit, whatever the status
+    runs, err = _run_loop(tmp_path, [1, 159, 0, 137])
+    assert runs >= 5, (runs, err)  # restarted after every exit, whatever the status
     lines = err.splitlines()
     assert lines[0] == "launch.sh: parse broker exited with status 1, restarting", lines
     assert lines[1] == "launch.sh: parse broker killed by SIGSYS (status 159, seccomp violation: possible compromise), restarting", lines
     assert lines[2] == "launch.sh: parse broker exited with status 0, restarting", lines
+    assert lines[3] == "launch.sh: parse broker killed by signal 9 (status 137), restarting", lines
     assert "159" not in lines[0] and "SIGSYS" not in lines[0] and "SIGSYS" not in lines[2]  # only 159 is called out
 
 
@@ -1118,7 +1119,7 @@ def test_the_launch_sh_loop_logs_159_when_the_process_dies_of_sigsys(tmp_path):
 
 
 @ROOT
-@pytest.mark.parametrize("sig,expect", [(signal.SIGSYS, "killed by SIGSYS (status 159"), (signal.SIGKILL, "exited with status 137")])
+@pytest.mark.parametrize("sig,expect", [(signal.SIGSYS, "killed by SIGSYS (status 159"), (signal.SIGKILL, "killed by signal 9 (status 137")])
 def test_a_killed_broker_is_restarted_by_launch_sh_and_the_kill_is_logged(launch_tree, sig, expect):
     d = launch_tree
     errf = d / "launcher-err.txt"
@@ -1133,15 +1134,22 @@ def test_a_killed_broker_is_restarted_by_launch_sh_and_the_kill_is_logged(launch
             old = _broker_pid(d)
             os.kill(int(old), sig)
             new = None
-            for _ in range(60):  # about 1 s restart delay; allow 6 s
+            for _ in range(100):  # about 1 s restart delay; allow 10 s
                 time.sleep(0.1)
                 try:
                     cand = _broker_pid(d)
                 except (subprocess.CalledProcessError, AssertionError):
                     continue
-                if cand != old and (d / "run" / "parse.sock").exists():
-                    new = cand
-                    break
+                if cand == old or not (d / "run" / "parse.sock").exists():
+                    continue
+                try:  # a stale socket file from the dead broker passes exists(): wait until a connect really succeeds
+                    with socket.socket(socket.AF_UNIX) as probe:
+                        probe.settimeout(1)
+                        probe.connect(str(d / "run" / "parse.sock"))  # root may connect; the broker serves only uid 10001, closes at once
+                except OSError:
+                    continue
+                new = cand
+                break
             assert new, f"the broker was not restarted: {errf.read_text()}"
             text = errf.read_text()
             assert f"launch.sh: parse broker {expect}" in text, text
