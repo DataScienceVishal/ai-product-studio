@@ -50,3 +50,17 @@ local shell sees it right after the run. Check: `pytest tests/test_tender_claimc
 ## For the reviewer
 - `_forkserver._stop()` is a private CPython API; fine for tests, guarded by try/except so it cannot fail a run.
 - The new thresholds were chosen from measured clean ratios (table above); re-run the flake loop if CI hardware is very different.
+
+## Round 2 (reviewer CHANGES: load flake)
+Code SHA d7edb2a2c25b758da56c7c648c7bab2c74e13d59.
+- **Blocker fixed.** `per_call` now measures `time.thread_time()` (this thread's CPU time) instead of `perf_counter`. Checked that the
+  timed code runs in-process on the calling thread: slice A times `blocks` -> `apply_rules` (not `apply_rules_guarded`, which is the
+  only forkserver user) and slice B times `tp.parse_passage`; neither starts a subprocess, so CPU time misses no work.
+- **Flake runs, `-k scale_linearly` (31 tests):** idle 12/12 passed (14.0 to 14.4 s each); under 8 parallel busy loops on 4 vCPU
+  12/12 passed (31 to 41 s each). Busy loops were stopped afterwards (verified).
+- **Sensitivity re-check** (busy-wait injection uses CPU, so thread_time sees it), slice B, 13 cases: k=1.7e-9 (about 4.9 ms/parse) 11 failed,
+  2 passed (old test passed 13/13); k=5e-9 (about 14 ms/parse) 13 failed.
+- **Suffix fix.** `words-then-open` now `[:n - 13]` and `caption-then-table` `[:n - 24]` (lengths of their suffixes); verified the suffix
+  is the last text of the 400 and 1,699 inputs.
+- **Full backend suite on the final tree** (/opt/venv410, local Postgres 16): 13,647 passed, 61 skipped, 31 xfailed, 0 failed, 0 errors in
+  15m58s; JUnit tests=13739 failures=0 errors=0 skipped=92. Forkserver orphans after exit: 0 at +0, +3, +10, +30 s.
