@@ -24,7 +24,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 /** A label for a field path: known names first, else humanized ("items.0.text" -> "Item text"). "" when there is no name. */
 export function fieldLabel(field: string): string {
-  if (FIELD_LABELS[field]) return FIELD_LABELS[field];
+  if (Object.hasOwn(FIELD_LABELS, field)) return FIELD_LABELS[field]; // own keys only: never "constructor" etc.
   const parts = field.split(".");
   const words: string[] = [];
   parts.forEach((part, i) => {

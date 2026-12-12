@@ -85,6 +85,8 @@ def install(app: FastAPI) -> None:
                 continue
             name = ".".join(str(p) for p in loc[1:])
             problem = e.get("msg", "")
+            if e.get("type") == "value_error" and problem.startswith("Value error, "):
+                problem = problem[len("Value error, "):]  # our own validator text, without pydantic's prefix
             if e.get("type") == "string_too_long" and (limit := (e.get("ctx") or {}).get("max_length")):
                 problem = f"{field_label(name)} is too long (at most {limit} characters)."
             if not any(f["field"] == name and f["problem"] == problem for f in fields):  # B-9: say each problem once

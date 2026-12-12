@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reply, stubFetch } from "./test-utils";
-import { api, ApiError, apiDownload, apiErrorMessage, apiJsonDownload, formatPrice, isBillingEnabled, isMockBilling, loadClientConfig, SESSION_ENDED, setBillingProviderForTest, timeoutMs } from "./api";
+import { api, ApiError, apiDownload, apiErrorMessage, fieldLabel, apiJsonDownload, formatPrice, isBillingEnabled, isMockBilling, loadClientConfig, SESSION_ENDED, setBillingProviderForTest, timeoutMs } from "./api";
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -310,5 +310,13 @@ describe("download helpers: session end (T-415)", () => {
     fetchMock.mockResolvedValue(raw(401, "not json"));
     await expect(apiDownload("/api/packs/p1/export")).rejects.toMatchObject({ status: 401, code: "error" });
     expect(ended).not.toHaveBeenCalled();
+  });
+});
+
+describe("fieldLabel (T-414)", () => {
+  it("uses own labels only, never Object.prototype names", () => {
+    expect(fieldLabel("company_name")).toBe("Company name");
+    expect(fieldLabel("constructor")).toBe("Constructor");
+    expect(fieldLabel("toString")).toBe("ToString");
   });
 });
