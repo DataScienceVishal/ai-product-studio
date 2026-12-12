@@ -21,3 +21,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - T-416/T-417 merged (run 2255): downloads show a clear message when the server sends an empty error reply; a test keeps the app's and server's field labels in step (reviewer caught a gap, fixed, re-check PASS). Full backend suite green: 13,684 tests, 0 failed. Also found why a run's test count looked wrong: a doubled quiet flag hides pytest's summary line; noted in DECISIONS.
 
 - Run 519e: T-420 merged. Tender backend root tests (parse broker privilege checks) now run and pass in a fresh container: 46/46 broker tests, full suite 13,592 passed, 0 failed. The 3 "environmental" failures were a test bug (pgrep pattern + ps truncation), not a product issue.
+- Run 519e: T-419 merged. Tender e2e tests now wait on the exact server responses instead of 'network idle', and a mutation check showed they fail when the response is missing.
