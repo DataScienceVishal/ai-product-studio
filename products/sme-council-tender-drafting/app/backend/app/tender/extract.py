@@ -14,6 +14,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from ..ai import AIUnavailable  # noqa: F401  (re-exported for callers that catch it)
@@ -437,8 +438,12 @@ def _extract(sessions: sessionmaker, task: AITask, heartbeat, provider) -> tuple
             log.warning("extraction result dropped: the pack is no longer awaiting its checklist",
                         extra={"pack_id": str(task.pack_id), "status": pack_status})
             # T-436 (T-434 N2): leave a note code so the task does not end plain "done"; `_finish` keeps it (NOTE_CODES)
-            db.execute(update(AITask).where(*runner._owned(task)).values(error_code=runner.PACK_MOVED_ON))
-            db.commit()
+            try:
+                db.execute(update(AITask).where(*runner._owned(task)).values(error_code=runner.PACK_MOVED_ON))
+                db.commit()
+            except SQLAlchemyError:  # T-439 (T-436 S2): best effort; a lost note must not turn a correct drop into a failed task
+                db.rollback()
+                log.warning("pack_moved_on note not written", extra={"pack_id": str(task.pack_id)}, exc_info=True)
             return tin, tout
         # Only untouched model proposals are replaced; edited, confirmed, removed and user rows survive a re-run.
         db.execute(delete(Requirement).where(Requirement.tenant_id == task.tenant_id, Requirement.pack_id == task.pack_id,

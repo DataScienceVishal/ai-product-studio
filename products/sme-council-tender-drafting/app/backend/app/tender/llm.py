@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import secrets
+import time
 import uuid
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -210,6 +211,9 @@ def _note_usage(input_tokens: int, output_tokens: int) -> None:
         usage[1] += output_tokens
 
 
+SETTLE_RETRY_PAUSE = 0.5  # seconds; tests set it to 0
+
+
 def _settle_retrying(budget: Budget, handle: Any, input_tokens: int, output_tokens: int, model: str, failed: bool = False) -> None:
     """T-436 (T-434 S1): a settle lost to a short outage would leave the reservation pending, to be abandoned at zero tokens, so
     a billed call is never counted. Settling is idempotent (it overwrites the reservation row), so try once more."""
@@ -217,6 +221,7 @@ def _settle_retrying(budget: Budget, handle: Any, input_tokens: int, output_toke
         budget.settle(handle, input_tokens, output_tokens, model, failed=failed)
     except SQLAlchemyError:
         log.warning("budget settle failed; retrying once")
+        time.sleep(SETTLE_RETRY_PAUSE)  # T-439: an immediate retry mostly lands in the same blip
         budget.settle(handle, input_tokens, output_tokens, model, failed=failed)
 
 

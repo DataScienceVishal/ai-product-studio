@@ -16,6 +16,7 @@ from app.billing import ai_access
 from app.config import Settings
 from app.maintenance import purge
 from app.models import AIUsage, Tenant
+from app.tender import llm as llm_mod
 from app.tender import runner as runner_mod
 from app.tender.llm import AppBudget, TaskFailed, TaskSpec, build_user, canonical_key, run_task, strict_schema
 from app.tender.scripted_ai import ScriptedFakeAI
@@ -924,7 +925,8 @@ def test_t436_usage_note_is_reset_between_tasks(database, task_id):
     assert TASK_USAGE.get() is None
 
 
-def test_t436_a_settle_lost_to_a_transient_error_is_retried_once(database, tenant):
+def test_t436_a_settle_lost_to_a_transient_error_is_retried_once(database, tenant, monkeypatch):
+    monkeypatch.setattr(llm_mod, "SETTLE_RETRY_PAUSE", 0)
     class FlakyBudget(MemBudget):
         def settle(self, handle, i, o, model, failed=False):
             if not self.settles and not getattr(self, "failed_once", False):
@@ -937,7 +939,8 @@ def test_t436_a_settle_lost_to_a_transient_error_is_retried_once(database, tenan
     assert budget.settles == [(1, 100, 20, False)]  # the billed usage was recorded, not left pending
 
 
-def test_t436_a_settle_that_keeps_failing_still_notes_the_usage_for_the_task_row(database, tenant):
+def test_t436_a_settle_that_keeps_failing_still_notes_the_usage_for_the_task_row(database, tenant, monkeypatch):
+    monkeypatch.setattr(llm_mod, "SETTLE_RETRY_PAUSE", 0)
     from app.tender.llm import TASK_USAGE
     class DeadBudget(MemBudget):
         def settle(self, *a, **k):
@@ -962,3 +965,76 @@ def test_t436_pack_moved_on_is_a_kept_note_code(database, task_id):
     runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
     row = _row(database, task_id)
     assert (row.status, row.error_code) == ("done", "pack_moved_on")
+
+
+# ---- T-439: follow-ups from the T-436 review ----
+def test_t439_a_rerun_that_also_fails_keeps_both_attempts_tokens_on_the_failed_row(database, tenant, task_id, monkeypatch):
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", ())
+
+    def handler(sessions, task, heartbeat, provider):
+        run_task(SPEC, {"q": task.attempts}, tenant, MemBudget(), provider=CountingAI(), sessions=sessions)
+        raise _db_down()  # billed 100/20, then the handler's own write is lost, on both attempts
+    assert runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    assert (_row(database, task_id).status, _row(database, task_id).input_tokens) == ("queued", 100)
+    later = datetime.now(timezone.utc) + runner_mod.REQUEUE_DELAY + timedelta(seconds=1)
+    assert runner_mod.run_one(database.sessions, LEASE, {"draft": handler}, now=later)
+    row = _row(database, task_id)
+    assert (row.status, row.error_code, row.input_tokens, row.output_tokens) == ("failed", "internal", 200, 40)
+
+
+@pytest.mark.parametrize("exc,code", [(TimeoutError("slow"), "timeout"), (RuntimeError("boom"), "internal")])
+def test_t439_other_crash_paths_keep_the_billed_tokens(database, tenant, task_id, monkeypatch, exc, code):
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", ())
+
+    def handler(sessions, task, heartbeat, provider):
+        run_task(SPEC, {"q": 1}, tenant, MemBudget(), provider=CountingAI(), sessions=sessions)
+        raise exc
+    runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
+    row = _row(database, task_id)
+    assert (row.status, row.error_code, row.input_tokens, row.output_tokens) == ("failed", code, 100, 20)
+
+
+def test_t439_settle_retry_pauses_before_the_second_try(database, tenant, monkeypatch):
+    pauses = []
+    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: pauses.append(s))
+    monkeypatch.setattr(llm_mod, "SETTLE_RETRY_PAUSE", 0.25)
+
+    class Flaky(MemBudget):
+        def settle(self, *a, **k):
+            if not pauses:
+                raise _db_down()
+            super().settle(*a, **k)
+    budget = Flaky()
+    run_task(SPEC, {"q": 3}, tenant, budget, provider=CountingAI(), sessions=database.sessions)
+    assert pauses == [0.25] and len(budget.settles) == 1
+
+
+def test_t439_retry_against_the_real_app_budget_writes_one_row_with_the_actual_tokens(database, tenant, settings, monkeypatch):
+    """Review S4(a): the first settle commits, then its acknowledgement is lost; the retry must not double-charge."""
+    monkeypatch.setattr(llm_mod, "SETTLE_RETRY_PAUSE", 0)
+    sub = type("S", (), {"status": "active", "provider": None, "plan": "trial"})()
+
+    class AckLost(AppBudget):
+        lost = False
+
+        def settle(self, *a, **k):
+            super().settle(*a, **k)
+            if not self.lost:
+                self.lost = True
+                raise _db_down()
+    budget = AckLost.for_subscription(database.sessions, tenant, sub, settings, "draft")
+    run_task(SPEC, {"q": "ack"}, tenant, budget, provider=CountingAI(), sessions=database.sessions)
+    with database.sessions() as db:
+        rows = db.scalars(select(AIUsage).where(AIUsage.tenant_id == tenant)).all()
+    assert [(r.feature, r.input_tokens, r.output_tokens) for r in rows] == [("draft", 100, 20)]
+
+
+def test_t439_usage_note_is_reset_when_the_handler_raises(database, task_id, monkeypatch):
+    from app.tender.llm import TASK_USAGE
+    monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", ())
+
+    def boom(sessions, task, heartbeat, provider):
+        assert TASK_USAGE.get() == [0, 0]
+        raise RuntimeError("boom")
+    runner_mod.run_one(database.sessions, LEASE, {"draft": boom})
+    assert TASK_USAGE.get() is None

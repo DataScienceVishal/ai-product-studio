@@ -208,7 +208,7 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
         _finish_retrying(sessions, task, "failed", error.code[:40], tin, tout)
     except TimeoutError:  # a deadline expired (on Python 3.11+ asyncio.TimeoutError is this same class)
         log.error("ai task timed out", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
-        _finish_retrying(sessions, task, "failed", "timeout", 0, 0)
+        _finish_retrying(sessions, task, "failed", "timeout", usage[0], usage[1])  # T-439: keep what was billed
     except SQLAlchemyError as error:
         # T-434: the model may already have answered, but the handler's own database write hit a short outage. On the first
         # attempt, put the task back in the queue: handlers are rerun-safe (a lease takeover reruns them, DESIGN 4.6), so a later
@@ -219,10 +219,10 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
             _finish_retrying(sessions, task, "queued", None, usage[0], usage[1], not_before=_now() + REQUEUE_DELAY)  # T-436: keep attempt 1's tokens
         else:
             log.error("ai task crashed", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
-            _finish_retrying(sessions, task, "failed", "internal", 0, 0)
+            _finish_retrying(sessions, task, "failed", "internal", usage[0], usage[1])  # T-439: keep what was billed
     except Exception:
         log.error("ai task crashed", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
-        _finish_retrying(sessions, task, "failed", "internal", 0, 0)
+        _finish_retrying(sessions, task, "failed", "internal", usage[0], usage[1])  # T-439: keep what was billed
     else:
         _finish_retrying(sessions, task, "done", None, tin, tout)
     finally:

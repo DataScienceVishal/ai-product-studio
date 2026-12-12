@@ -764,3 +764,22 @@ def test_t434_a_rerun_does_not_move_a_confirmed_pack_back_to_review(client, app,
     assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "drafting"
     rows = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
     assert [r["origin"] for r in rows] == ["user"], rows  # no model proposals were added to the confirmed pack
+
+
+def test_t439_a_lost_pack_moved_on_note_does_not_fail_the_task(client, app, db, monkeypatch):
+    """Review S2: the note write is best effort; a database error there leaves a correct drop as plain done."""
+    monkeypatch.setattr(runner, "FINAL_WRITE_BACKOFF", ())
+    _fail_first_model_call(monkeypatch)
+    pid = setup_pack(client)
+    assert client.post(f"/api/packs/{pid}/extract").status_code == 202
+    assert run(app)
+    db.query(TenderPack).update({"status": "review"}); db.commit()
+    assert client.post(f"/api/packs/{pid}/requirements", json={"text": "Describe your safeguarding policy.", "kind": "mandatory"}).status_code == 201
+    assert client.post(f"/api/packs/{pid}/confirm").status_code == 200
+    # a value longer than the 40-character error_code column makes only the note write raise (a DataError)
+    monkeypatch.setattr(runner, "PACK_MOVED_ON", "x" * 60)
+    assert runner.run_one(app.state.db.sessions, LEASE, provider=ScriptedFakeAI(), now=_after_delay())
+    status = tuple(_task_row(db, pid))
+    assert status == ("done", 2), status  # not failed/internal, not requeued
+    assert db.scalar(select(AITask.error_code).where(AITask.pack_id == pid, AITask.kind == "extract")) is None
+    assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "drafting"
