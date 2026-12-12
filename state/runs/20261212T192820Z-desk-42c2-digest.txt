@@ -1,0 +1,18 @@
+🧪 <b>Studio update</b> · Sat 12 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• A hostile file can't jam uploads any more; both reviews passed
+• Database outages now tested end to end; all 21 browser checks pass
+• Blocked attacks and upload crashes now show clearly in logs
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>About $5 a month, already approved; you set one GitHub switch. Only low security items left. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>🧭 Next</b>
+• Now: finishing a fix so drafts survive a brief database blip
+• Then: quieter logs during outages, small security tidy-ups
