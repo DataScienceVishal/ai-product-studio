@@ -1,6 +1,6 @@
 # Review: T-435 / T-432 (branch `p/sme-council-tender-drafting/T-435`, commit 583e1d21)
 
-Reviewer, 2026-12-12. Diff: `git diff main...HEAD` (runner.py +28/-2, parse_broker.py +33, 9 new tests, build note).
+Reviewer, 2026-12-12. Diff: `git diff main...HEAD` (runner.py +28/-2, parse_broker.py +33, 8 new tests, build note).
 
 ## Verdict: PASS
 
@@ -10,7 +10,7 @@ Reviewer, 2026-12-12. Diff: `git diff main...HEAD` (runner.py +28/-2, parse_brok
 
 ## Evidence
 - `.venv/bin/python -m pytest -q tests/test_tender_parse_broker.py tests/test_tender_ai.py` (Postgres accepting on /var/run/postgresql:5432): all passed, 0 failed (some pre-existing root-only skips).
-- `-rA -k` on the new tests: all 9 PASSED: `test_signal_name_known_unknown_and_nonnegative`, `test_worker_killed_by_signal_logs_its_name_on_the_shared_budget`, `test_normal_nonzero_exit_logs_no_signal_line`, `test_sigsys_is_logged_outside_the_quiet_budget_once_per_window`, `test_a_real_sigsys_death_reaches_the_sigsys_limiter`, `test_loop_error_backoff_doubles_and_is_capped`, `test_loop_error_log_is_one_line_per_window_with_suppressed_count`, `test_loop_backs_off_resets_on_success_and_stop_stays_responsive`. The 3 skips in that selection are pre-existing root/setpriv tests.
+- `-rA -k` on the new tests: all 8 new tests PASSED (5 broker, 3 runner): `test_signal_name_known_unknown_and_nonnegative`, `test_worker_killed_by_signal_logs_its_name_on_the_shared_budget`, `test_normal_nonzero_exit_logs_no_signal_line`, `test_sigsys_is_logged_outside_the_quiet_budget_once_per_window`, `test_a_real_sigsys_death_reaches_the_sigsys_limiter`, `test_loop_error_backoff_doubles_and_is_capped`, `test_loop_error_log_is_one_line_per_window_with_suppressed_count`, `test_loop_backs_off_resets_on_success_and_stop_stays_responsive`. The 3 skips in that selection are pre-existing root/setpriv tests.
 - Full suite not re-run (builder reports 13667 passed, 0 failed, 17m50s); the change is confined to two functions and the targeted files are green.
 
 ## Critical issues
@@ -24,5 +24,5 @@ A wall-clock kill now spends 2 lines of the shared 5/min budget (`worker killed 
 2. `runner.py:262`: with `poll_seconds=0` the back-off is always 0, so a DB outage becomes a hot loop (log is still limited). Production uses the 2.0 default and nothing passes `poll_seconds`, so this is theoretical; a floor such as `max(self.poll, 0.5)` for the base would close it.
 3. `runner.py:254`: `or _loop_log["last"] == float("-inf")` is redundant (`now - (-inf)` is `inf`); harmless.
 4. `test_loop_backs_off_resets_on_success_and_stop_stays_responsive` replaces `stop_event.wait`, so it checks the wait sequence but not real wake-up on `stop()`. `Event.wait` guarantees that, so acceptable; a 1-thread test calling `stop()` during a 30 s back-off and asserting join < 1 s would make the claim literal.
-5. Build note says 4 new tests in `test_tender_ai.py`; there are 3 (8 total plus `test_signal_name...` = 9 is right overall only if the broker file has 5, which it does). Correct the note.
+5. Build note says 4 new tests in `test_tender_ai.py`; there are 3 (8 new in total). Correct the note.
 6. Suppressed loop errors lose their tracebacks for up to 60 s, including errors of a different type than the one logged. Acceptable per task; worth a word in the runbook.
