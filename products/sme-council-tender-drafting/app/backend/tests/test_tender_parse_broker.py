@@ -486,7 +486,9 @@ def _env(d: Path) -> dict:
 
 def _broker_pid(d: Path) -> str:
     """The broker python process (not the sh restart loop around it)."""
-    out = subprocess.check_output(["pgrep", "-f", f"^{sys.executable} -I {d}/backend/app/tender/parse_broker.py "], text=True)
+    # No interpreter prefix: launch.sh resolves python3 from PATH, which need not be sys.executable (e.g. pytest run as
+    # .venv/bin/python). The script path and socket path are unique to this test's launch dir.
+    out = subprocess.check_output(["pgrep", "-f", f" -I {d}/backend/app/tender/parse_broker.py {d}/run/parse.sock "], text=True)
     return out.split()[0]
 
 
@@ -515,7 +517,7 @@ def test_launch_sh_leaves_the_app_with_no_capabilities_and_the_worker_as_10002(l
     assert (st.st_uid, st.st_gid, oct(st.st_mode & 0o7777)) == (10003, 10001, "0o2750")
     sk = os.stat(run / "parse.sock")
     assert (sk.st_uid, sk.st_gid, oct(sk.st_mode & 0o777)) == (10003, 10001, "0o660")
-    ps = subprocess.run(["ps", "-eo", "uid,args"], capture_output=True, text=True).stdout
+    ps = subprocess.run(["ps", "-ww", "-eo", "uid,args"], capture_output=True, text=True).stdout
     mine = [l for l in ps.splitlines() if str(run) in l]
     assert mine and all(l.split()[0] == "10003" for l in mine), mine  # the loop and the broker; no root, no parser
 
@@ -610,7 +612,11 @@ def test_clear_ambient_capabilities_carries_the_errno_when_refused(monkeypatch):
         def prctl(self, option, *args):
             ctypes.set_errno(errno.EPERM)
             return -1
-    monkeypatch.setattr(ctypes, "CDLL", lambda *a, **k: FakeLibc())
+
+    def fake_cdll(*a, **k):
+        assert k.get("use_errno") is True, "without use_errno=True ctypes.get_errno() would be stale"
+        return FakeLibc()
+    monkeypatch.setattr(ctypes, "CDLL", fake_cdll)
     with pytest.raises(OSError) as ei:
         pb.clear_ambient_capabilities()
     assert ei.value.errno == errno.EPERM and "PR_CAP_AMBIENT_CLEAR_ALL" in str(ei.value)
