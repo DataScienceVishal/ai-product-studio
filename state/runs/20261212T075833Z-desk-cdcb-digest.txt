@@ -1,0 +1,19 @@
+🧪 <b>Studio update</b> · Sat 12 Dec, 08:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Medium security fix on uploads done; review passed
+• Two more demo bugs fixed: no false "stuck" drafts, phone layout holds
+• Data exports can't overload the server or save empty files
+• 16 real-browser checks pass: offline, slow network, other firms blocked
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · B After last security fix · C Not yet
+<i>About $5 a month, already approved; you set one GitHub switch. Upload fix done, one low item left. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>🧭 Next</b>
+• Now: tests for AI timeouts, database outages and bad input
+• Then: last low security item and a sign-up abuse limit
