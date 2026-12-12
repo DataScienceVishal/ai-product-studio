@@ -307,6 +307,8 @@ describe("download helpers: session end (T-415)", () => {
     await expect(apiDownload("/api/packs/p1/export")).rejects.toMatchObject({ status: 403 });
     fetchMock.mockResolvedValue(raw(401, "not json"));
     await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ status: 401, code: "error" });
+    fetchMock.mockResolvedValue(raw(401, "not json"));
+    await expect(apiDownload("/api/packs/p1/export")).rejects.toMatchObject({ status: 401, code: "error" });
     expect(ended).not.toHaveBeenCalled();
   });
 });
