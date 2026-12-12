@@ -25,7 +25,7 @@ Scope: S1 to S3 from `reviews/T-424-review.md`. Reviewed `git diff origin/main..
 
 - Postgres 16 started on port 5444, then torn down. The Postgres on 5441 was not touched.
 - `pytest tests/test_errors_too_short_t425.py tests/test_tender_indic_evidence.py tests/test_field_labels_t417.py`: 18 passed.
-- Full backend suite: FULL_RESULT
+- Full backend suite (13697 collected): **13600 passed, 66 skipped, 31 xfailed, 0 failed** in 18m15s. The builder reported 13601 passed and 65 skipped; one extra environment-dependent skip here, and no failures.
 - Frontend: `npx vitest run`: 12 files, 352 passed. `npx tsc --noEmit -p .` exits 0.
 - No backend or e2e test asserts the old raw "should have at least" text (grep is empty).
 
