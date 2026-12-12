@@ -33,11 +33,11 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 
 | # | Case | Steps | Expected | Covered by | Status |
 |---|---|---|---|---|---|
-| F1 | AI timeout in the worker (extract, draft) | Fake AI raises TimeoutError; queue task | Task ends failed, pack not corrupted, friendly message, retry works | API `test_tender_ai.py` (failure codes, repair retry, lease); HUNT (browser, raised TimeoutError) | HUNT-RUN (B-3) |
+| F1 | AI timeout in the worker (extract, draft) | Fake AI raises TimeoutError; queue task | Task ends failed, pack not corrupted, friendly message, retry works | API `test_tender_ai.py` (failure codes, repair retry, lease); HUNT (browser, raised TimeoutError) | AUTO e2e `tender_inputs.cjs` (F1; hook in `e2e_app.py`) |
 | F2 | AI slow call and lease takeover | Worker killed mid-task | Task taken over once, then failed | API `test_tender_ai.py::test_lease_extends_per_call_and_a_killed_worker_is_taken_over` | COVERED-AUTO |
 | F3 | Database down while a task runs | Stop Postgres 15 s with draft task running, restart | Worker survives, UI explains, task finishes or fails clearly | API `test_platform.py::test_health_reports_database_down` (health only); HUNT | HUNT-RUN (B-4, B-5) |
 | F4 | Database down, user clicks | Reload during outage | Error page that says "try again", not "sign in" | HUNT | HUNT-RUN (B-4) |
-| F5 | Bad input (empty, whitespace, wrong type, 5000-char title, 110-char unbroken name) | Upload / create pack / sign up | Field-level plain message | API `test_text_input.py`, `test_tender_ingest.py`; HUNT | HUNT-RUN (B-6, B-8, B-9) |
+| F5 | Bad input (empty, whitespace, wrong type, 5000-char title, 110-char unbroken name) | Upload / create pack / sign up | Field-level plain message | API `test_text_input.py`, `test_tender_ingest.py`; HUNT | AUTO e2e `tender_inputs.cjs` (F5); GAP-F5a open (raw wording on a whitespace title) |
 | F6 | Offline / network drop on submit | Browser offline, Upload | "Can't reach the server" message, button usable again | HUNT | AUTO e2e `tender_regression.cjs` (F6) |
 | F7 | Slow network (3 s per API call) | Open packs page | Loading state, no error | HUNT | AUTO e2e `tender_regression.cjs` (F7) |
 
@@ -46,8 +46,8 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | # | Case | Expected | Covered by | Status |
 |---|---|---|---|---|
 | L1 | Curly quotes, accents, pound, en dash through the full flow | Preserved in checklist and .docx | E2E `tender_unicode.cjs` | COVERED-AUTO |
-| L2 | Hindi, Tamil, Urdu evidence as .txt and .docx; search in each script | Accepted, 1 page, search finds each | HUNT | HUNT-RUN, no bug |
-| L3 | Hindi + Tamil tender questions through extract, draft, check | Checklist shows text intact; word counts plausible | HUNT | HUNT-RUN (fake AI only; real-model quality on Indic is not tested) |
+| L2 | Hindi, Tamil, Urdu evidence as .txt and .docx; search in each script | Accepted, 1 page, search finds each | HUNT | AUTO API `test_tender_indic_evidence.py` (6 cases) |
+| L3 | Hindi + Tamil tender questions through extract, draft, check | Checklist shows text intact; word counts plausible | HUNT | COVERED-AUTO e2e `tender_export.cjs` (indic: Devanagari + Tamil through extract, draft, check, export; fake AI only) |
 | L4 | Indic signer name and company name in header and .docx | Rendered intact | E2E `tender_export.cjs` "tender export indic and double click": Devanagari+Tamil signer name in the header and Devanagari+Tamil company name in the title block, answers intact, checked in word/*.xml | COVERED-AUTO |
 | L5 | Urdu right-to-left layout (dir=auto) in drafts and checklist | Readable | E2E `tender_export.cjs` "tender urdu direction (L5)": the Urdu draft text element has `dir="auto"`. Unit tests `tender.dir.test.tsx` assert `dir="auto"` on the textareas, question text, source quote, evidence passage, claim quote and answer view | COVERED-AUTO |
 
@@ -59,10 +59,12 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | U2 | Double click: Upload, Create pack, Find requirements, Draft, Check, Sign off, Try sample | dblclick | One server request each | UNIT `tender.test.tsx` (buttons disabled while busy); HUNT | AUTO e2e `tender_regression.cjs` (U2: upload, create pack, find requirements, confirm, draft, check, sign off, sample; Export in `tender_export.cjs`) |
 | U3 | Double click Export | dblclick | One download or identical files | E2E `tender_export.cjs` "tender export indic and double click": dblclick on Export gives exactly 1 export request and 1 download (the busy button blocks the second click); a later fresh export has identical word/*.xml | COVERED-AUTO |
 | U4 | Expired session on action | Clear cookie, click Draft | Redirect to sign-in with a message | API `test_auth.py::test_expired_session_is_rejected`; HUNT | AUTO e2e `tender_regression.cjs` (U4: Upload, Create pack and Draft the answers) |
-| U5 | Session revoked in another tab, form half filled | Log out in tab 2, submit in tab 1 | Sign-in prompt; form content kept or user told | HUNT | HUNT-RUN (B-11) |
+| U5 | Session revoked in another tab, form half filled | Log out in tab 2, submit in tab 1 | Sign-in prompt; form content kept or user told | HUNT | AUTO e2e `tender_inputs.cjs` (U5) |
 | U6 | Refresh and direct link to every route | Open /packs, /pack?id= etc. directly | 200 and renders | API `test_spa.py` | COVERED-AUTO |
 
 ## 6. Not covered (honest list)
+
+Closed in T-398c: F1, F5, L2, L3, U5 (see `T-398c-build.md`). Still HUNT-RUN: F3, F4 (need Postgres stopped under a running server). GAP-F5a: a whitespace-only pack title shows "Pack title: String should have at least 1 character".
 
 Closed in T-398b: T2, F6, F7, U1, U2, U4 (AUTO, see `T-398b-build.md`). Still HUNT-RUN with no automated test: F1, F3, F4, F5, L2, L3, U5 (also C2, C8, C9, T1 browser parts).
 

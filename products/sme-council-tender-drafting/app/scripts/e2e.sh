@@ -7,6 +7,8 @@ db_url="${E2E_DATABASE_URL:-postgresql+psycopg://studio:studio@localhost:5432/st
 python="${PYTHON:-$here/backend/.venv/bin/python}"
 logs="${E2E_LOG_DIR:-$(mktemp -d)}"
 mkdir -p "$logs"
+export E2E_AI_FAIL_FLAG="$logs/ai_fail"  # F1 hook flag (e2e_app.py): private to this run
+rm -f "$E2E_AI_FAIL_FLAG"
 api_port="${E2E_API_PORT:-8000}"
 web_port="${E2E_WEB_PORT:-4173}"
 
@@ -40,6 +42,7 @@ ENV=dev DATABASE_URL="$db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.
 api_pid=$!
 web_pid=""
 cleanup() {  # stop both servers and wait (up to 10 s) until their ports are free, so a next run can start at once
+  rm -f "$E2E_AI_FAIL_FLAG"
   kill -- -"$api_pid" ${web_pid:+-"$web_pid"} 2>/dev/null || true
   for _ in $(seq 1 20); do
     port_free "$api_port" && port_free "$web_port" && return 0
@@ -65,7 +68,7 @@ fixtures="$logs/fixtures"
 "$python" "$here/tests/e2e/make_fixtures.py" "$fixtures"
 E2E_BASE_URL="http://127.0.0.1:$web_port" E2E_SCREENSHOT="$logs/tender-failure.png" E2E_FIXTURES="$fixtures" PYTHON="$python" \
   node "$here/tests/e2e/tender_flow.cjs" || status=$?
-for scenario in tender_refusal tender_limits tender_unicode tender_layout tender_export tender_regression; do  # one at a time: the server reads one upload at once
+for scenario in tender_refusal tender_limits tender_unicode tender_layout tender_export tender_regression tender_inputs; do  # one at a time: the server reads one upload at once
   one=0
   E2E_BASE_URL="http://127.0.0.1:$web_port" E2E_SCREENSHOT="$logs/$scenario-failure.png" E2E_FIXTURES="$fixtures" PYTHON="$python" \
     node "$here/tests/e2e/$scenario.cjs" || one=$?
