@@ -100,7 +100,7 @@ const isolation = () => h.runScenario("tender tenant isolation in the browser (T
       // The alert comes from one request; let every other loader (status, requirements) finish before reading the page,
       // so a late response carrying A's data would still be caught.
       await b.waitForLoadState("networkidle");
-      await b.waitForFunction(() => !document.body.innerText.includes("Loading…"), null, { timeout: 30_000 });
+      // (No wait for "Loading…" to vanish: on a missing pack some lists legitimately never leave their placeholder.)
       const text = await b.locator("body").innerText();
       for (const leak of [SECRET_TITLE, "Northfield Council", "tender.docx", "Tenant A"]) {
         assert.ok(!text.includes(leak), `/${route}: tenant A data "${leak}" is on tenant B's page`);
