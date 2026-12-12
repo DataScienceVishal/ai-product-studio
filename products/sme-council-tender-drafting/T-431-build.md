@@ -26,3 +26,6 @@ the 2 slots for ever.
 - Existing `test_worker_wall_timeout_is_enforced_by_the_broker` (no ids) still passes via the killpg path.
 - Test env note: created users 10001-10003 and a local Postgres in the sandbox so root tests run.
 
+
+## Full backend suite (fix round 1, final tree)
+tests=13742, failures=0, errors=0, skipped=92.
