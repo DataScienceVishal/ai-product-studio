@@ -1043,17 +1043,14 @@ def _uid_procs(uid: int) -> set[int]:
     return out
 
 
-@ROOT
-def test_wall_clock_kills_a_worker_of_another_uid_and_its_children(launch_tree):
-    """The production uid split: broker 10003 (CAP_SETUID and CAP_SETGID only, seccomp on), worker 10002. os.kill from the
-    broker is EPERM there, so before T-431 the sleeping worker outlived the 45 s clock and held a slot for ever."""
-    d = launch_tree
-    (d / "w.py").write_text(SLEEPER)
+def _run_under_broker_profile(d: Path, worker_src: str) -> None:
+    (d / "w.py").write_text(worker_src)
     (d / "driver.py").write_text(DRIVER)
     sock = d / "sock"
     sock.mkdir()
-    for p in (sock, d / "w.py", d / "driver.py"):
-        os.chmod(p, 0o777 if p == sock else 0o644)
+    os.chmod(sock, 0o777)
+    for f in ("w.py", "driver.py"):
+        os.chmod(d / f, 0o644)
     before = _uid_procs(10002)
     broker = subprocess.Popen([*BROKER_SETPRIV, sys.executable, "-I", str(d / "driver.py"), str(d / "backend/app/tender/parse_broker.py"),
                                str(sock / "p.sock"), str(d / "w.py")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd="/", env={})
@@ -1066,9 +1063,66 @@ def test_wall_clock_kills_a_worker_of_another_uid_and_its_children(launch_tree):
         while _uid_procs(10002) - before and time.monotonic() < deadline:
             time.sleep(0.1)
         assert _uid_procs(10002) - before == set()  # the worker and its sleeping child are both gone
-        assert broker.poll() is None  # the seccomp filter let the killer switch to the worker's ids and did not kill the broker
+        assert broker.poll() is None  # the seccomp filter let the killer thread switch its euid and did not kill the broker
     finally:
         broker.kill()
         broker.wait()
         for pid in _uid_procs(10002) - before:
             os.kill(pid, signal.SIGKILL)
+
+
+@ROOT
+def test_wall_clock_kills_a_worker_of_another_uid_and_its_children(launch_tree):
+    """The production uid split: broker 10003 (CAP_SETUID and CAP_SETGID only, seccomp on), worker 10002. os.kill from the
+    broker is EPERM there, so before T-431 the sleeping worker outlived the 45 s clock and held a slot for ever."""
+    _run_under_broker_profile(launch_tree, SLEEPER)
+
+
+# A hostile worker: it SIGSTOPs and SIGKILLs every process it may signal (anything of its own uid, i.e. a killer process
+# that ran as 10002), for the whole wall-clock window, then sleeps.
+STOPPER = r"""
+import os, signal, subprocess, sys, time
+subprocess.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(60)'])
+end = time.monotonic() + 3
+while time.monotonic() < end:
+    for p in os.listdir('/proc'):
+        if p.isdigit() and int(p) != os.getpid():
+            for sig in (signal.SIGSTOP, signal.SIGKILL):
+                try:
+                    os.kill(int(p), sig)
+                except OSError:
+                    pass
+            break
+    for p in os.listdir('/proc'):
+        if p.isdigit() and int(p) != os.getpid():
+            try:
+                os.kill(int(p), signal.SIGSTOP)
+            except OSError:
+                pass
+time.sleep(60)
+"""
+
+
+@ROOT
+def test_a_worker_that_stops_every_process_it_can_signal_is_still_killed(launch_tree):
+    _run_under_broker_profile(launch_tree, STOPPER)
+
+
+@ROOT
+def test_the_killer_threads_euid_change_is_per_thread(launch_tree):
+    d = launch_tree
+    code = (
+        "import importlib.util, sys, os\n"
+        "spec = importlib.util.spec_from_file_location('pb', sys.argv[1]); pb = importlib.util.module_from_spec(spec); spec.loader.exec_module(pb)\n"
+        "pb.make_undumpable(); pb.clear_ambient_capabilities(); pb.install_seccomp(10002, 10002)\n"
+        "k = pb._killer_for(10002)\n"
+        "print(k.error, k.tid, flush=True)\n"
+        "print(open('/proc/self/status').read().split('Uid:')[1].split('\\n')[0].split(), open(f'/proc/self/task/{k.tid}/status').read().split('Uid:')[1].split('\\n')[0].split())\n")
+    r = subprocess.run([*BROKER_SETPRIV, sys.executable, "-I", "-c", code, str(d / "backend/app/tender/parse_broker.py")],
+                       capture_output=True, text=True, cwd="/", env={})
+    assert r.returncode == 0, r.stderr
+    first, second = r.stdout.strip().splitlines()
+    assert first.split()[0] == "None"
+    main_uid, thread_uid = eval(second.replace("] [", "], ["))
+    assert main_uid == ["10003"] * 4  # the main thread and the other threads keep 10003
+    assert thread_uid == ["10003", "10002", "10003", "10002"]  # real and saved stay 10003; effective (and so fs) is 10002
