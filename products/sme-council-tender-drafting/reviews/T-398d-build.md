@@ -23,3 +23,9 @@ Full suite, two runs of `bash scripts/e2e.sh`: both exit 0, 21 E2E PASS lines ea
 ## Unverified
 - The slow-task message from T-397b (5 min) is not exercised, by design.
 - The proxy simulates a dropped/refused connection, not a Postgres that accepts connections but hangs (statement timeout path).
+
+## Review follow-up (C1, S1-S3)
+- F3 now waits for `/healthz` 503 after cutting the DB and only then releases the model, so the failed path is the normal one. The "worker alive" step handles both outcomes: on `done` it asserts every question has a draft, that Draft returns 409 `nothing_to_draft`, and queues a per-question redraft that must end `done`; on `failed` it clicks Draft again as before.
+- F4 "Try again while still down" waits for the `/api/auth/me` 503 response before asserting. `e2e.sh`: trap installed before the first `setsid`; clear error if the proxy port never listens.
+- Runs: `E2E_ONLY=tender_outage` 6 of 6 passed (F3 and F4 each time, the draft ended `failed (internal)` every time). Full suite once: exit 0, 21 E2E PASS, 0 FAIL.
+- Unverified: the `done` branch of F3 is not reached now that the race is closed, so its code is unexercised (written from the API contract: 409 nothing_to_draft, redraft 202).

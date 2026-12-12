@@ -35,6 +35,17 @@ with engine.connect() as conn:
     conn.execute(text(f'CREATE DATABASE "{sys.argv[2]}"'))
 PY
 
+api_pid=""; proxy_pid=""; web_pid=""
+cleanup() {  # stop the servers and the DB proxy and wait (up to 10 s) until their ports are free, so a next run can start at once
+  rm -f "$E2E_AI_FAIL_FLAG" "$E2E_AI_HOLD_FLAG" "$E2E_DB_DOWN_FLAG"
+  kill -- ${api_pid:+-"$api_pid"} ${proxy_pid:+-"$proxy_pid"} ${web_pid:+-"$web_pid"} 2>/dev/null || true
+  for _ in $(seq 1 20); do
+    port_free "$api_port" && port_free "$web_port" && port_free "$proxy_port" && return 0
+    sleep 0.5
+  done
+  echo "warning: servers still hold port $api_port, $web_port or $proxy_port after 10 s"
+}
+trap cleanup EXIT  # set before the first server starts
 # The API reaches Postgres through a local proxy that a scenario can cut (F3/F4); migrations and admin steps go direct.
 read -r db_host db_port < <("$python" -c 'import sys; from sqlalchemy.engine import make_url; u = make_url(sys.argv[1]); print(u.host or "127.0.0.1", u.port or 5432)' "$db_url")
 api_db_url="$("$python" -c 'import sys; from sqlalchemy.engine import make_url; print(make_url(sys.argv[1]).set(host="127.0.0.1", port=int(sys.argv[2])).render_as_string(hide_password=False))' "$db_url" "$proxy_port")"
@@ -42,23 +53,14 @@ cd "$here/backend"
 DATABASE_URL="$db_url" "$python" -m alembic upgrade head >"$logs/migrate.log" 2>&1
 setsid "$python" "$here/tests/e2e/db_proxy.py" "$E2E_DB_DOWN_FLAG" "$proxy_port" "$db_host" "$db_port" >"$logs/db_proxy.log" 2>&1 &
 proxy_pid=$!
+for _ in $(seq 1 20); do port_free "$proxy_port" || break; sleep 0.25; done  # wait until the proxy listens
+port_free "$proxy_port" && { echo "the database proxy did not start on port $proxy_port; see $logs/db_proxy.log"; cat "$logs/db_proxy.log"; exit 1; }
 ENV=dev DATABASE_URL="$api_db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
   CORS_ORIGINS="[\"http://127.0.0.1:$web_port\"]" AI_PROVIDER=fake BILLING_PROVIDER=mock LOG_LEVEL=INFO \
   REQUIRE_EMAIL_VERIFICATION=false MOCK_CHECKOUT_ENABLED=true AI_WORKER_THREADS=2 \
   AUTH_RATE_LIMIT_PER_MINUTE=100 SIGNUPS_PER_IP_PER_DAY=200 \
   setsid "$python" -m uvicorn e2e_app:app --app-dir "$here/tests/e2e" --host 127.0.0.1 --port "$api_port" >"$logs/api.log" 2>&1 &
 api_pid=$!
-web_pid=""
-cleanup() {  # stop the servers and the DB proxy and wait (up to 10 s) until their ports are free, so a next run can start at once
-  rm -f "$E2E_AI_FAIL_FLAG" "$E2E_AI_HOLD_FLAG" "$E2E_DB_DOWN_FLAG"
-  kill -- -"$api_pid" -"$proxy_pid" ${web_pid:+-"$web_pid"} 2>/dev/null || true
-  for _ in $(seq 1 20); do
-    port_free "$api_port" && port_free "$web_port" && port_free "$proxy_port" && return 0
-    sleep 0.5
-  done
-  echo "warning: servers still hold port $api_port, $web_port or $proxy_port after 10 s"
-}
-trap cleanup EXIT  # set as soon as a server runs
 cd "$here/frontend"
 npx vite build >"$logs/build.log" 2>&1  # always test the current code, never an old build
 API_URL="http://127.0.0.1:$api_port" setsid npx vite preview --host 127.0.0.1 --port "$web_port" --strictPort >"$logs/web.log" 2>&1 &

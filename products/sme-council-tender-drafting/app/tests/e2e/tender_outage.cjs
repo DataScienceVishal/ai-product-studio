@@ -56,6 +56,8 @@ const underTask = () => h.runScenario("tender database down under a running task
 
     step("F3: the database goes away, the model answers into the outage, 15 s pass");
     down();
+    // The proxy cuts connections within 0.1 s: let the model answer only once the outage is real, or the draft could commit first.
+    await until(page, "the API to notice the outage", 15_000, async () => (await apiAnswers("/healthz")) === 503);
     release();
     await page.waitForTimeout(OUTAGE_MS);
     assert.equal(await apiAnswers("/healthz"), 503, "health should report the database as down");
@@ -81,14 +83,22 @@ const underTask = () => h.runScenario("tender database down under a running task
     assert.equal((await h.call(page, "GET", "/api/packs")).status, 200, "packs list should work after the outage");
     assert.equal((await h.call(page, "GET", "/api/auth/me")).status, 200, "the session should still be valid after the outage");
 
-    step("F3: the same pack can be drafted again after the outage (the worker is alive)");
+    step("F3: the worker is alive: a new draft task runs to done after the outage");
     await page.goto(`${h.BASE}/pack?id=${packId}`);
-    await h.queueTask(page, "Draft the answers", "/draft");
+    const reqs = (await h.call(page, "GET", `/api/packs/${packId}/requirements`)).json.requirements;
+    if (draft.status === "done") {  // the commit landed before the cut: every question must really have a draft, and Draft has nothing left to do
+      for (const r of reqs) assert.ok((await h.call(page, "GET", `/api/requirements/${r.id}/draft`)).json.draft, `task is done but question ${r.id} has no draft`);
+      const refused = await h.call(page, "POST", `/api/packs/${packId}/draft`);
+      assert.equal(refused.status, 409, JSON.stringify(refused.json));
+      const redo = await h.call(page, "POST", `/api/requirements/${reqs[0].id}/redraft`);
+      assert.equal(redo.status, 202, JSON.stringify(redo.json));
+    } else {
+      await h.queueTask(page, "Draft the answers", "/draft");
+    }
     const again = await h.waitIdle(page, packId);
-    assert.ok(!again.tasks.some((t) => t.status === "queued" || t.status === "running"));
-    const latest = again.tasks.find((t) => t.kind === "draft" && t.id !== draft.id);
-    assert.ok(latest, `no new draft task in ${JSON.stringify(again.tasks)}`);
-    assert.equal(latest.status, "done", `the second draft ended as ${JSON.stringify(latest)}`);
+    const latest = again.tasks.find((t) => t.id !== draft.id);
+    assert.ok(latest, `no new task in ${JSON.stringify(again.tasks)}`);
+    assert.equal(latest.status, "done", `the new task ended as ${JSON.stringify(latest)}`);
   } finally {
     up();
     release();
@@ -117,7 +127,10 @@ const reload = () => h.runScenario("tender database down on reload (F4)", async 
     assert.equal(page.url(), url, "the URL changed (redirected to /login)");
 
     step("F4: Try again while still down keeps the outage page");
-    await page.getByRole("button", { name: "Try again" }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/api/auth/me") && r.status() === 503),
+      page.getByRole("button", { name: "Try again" }).click(),
+    ]);
     await alert.waitFor();
     await page.getByRole("button", { name: "Try again" }).waitFor();
     assert.equal(await page.getByLabel("Password").count(), 0);
