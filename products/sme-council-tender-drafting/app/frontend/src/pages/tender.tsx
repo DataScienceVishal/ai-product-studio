@@ -173,14 +173,15 @@ const FAILED_REASON: Record<string, string> = {
   rate_limited: "Too many requests just now. Wait a minute, then run it again.",
 };
 
-/** Codes that mean the model call timed out or could not be reached (the worker stores "internal" for any unexpected error). */
-const SLOW_CODES: ReadonlySet<string> = new Set(["internal", "timeout", "ai_unavailable"]);
+/** Codes that mean the model call timed out or could not be reached. "internal" (any other crash) is not one of them. */
+const SLOW_CODES: ReadonlySet<string> = new Set(["timeout", "ai_unavailable"]);
 
 /** Plain words for a failed task: known refusal codes get a reason, anything else keeps the generic text. */
 export function failedTaskText(kind: string, code: string | null | undefined): string {
   const step = TASK_LABEL[kind] ?? kind;
   if (code && FAILED_REASON[code]) return `The last step (${step}) did not run. ${FAILED_REASON[code]}`;
   if (code && SLOW_CODES.has(code)) return `The last step (${step}) did not finish: the AI service took too long to answer. You can run it again.`;
+  if (code === "internal") return `The last step (${step}) did not finish: something went wrong on our side. Please try again; if it keeps happening, contact support.`;
   return `The last step (${step}) did not finish. You can run it again.`; // never show a raw internal code
 }
 
@@ -487,9 +488,11 @@ function ChecklistPageView({ id }: { id: string }) {
       list.reload();
     } catch (err) { setProblem(errorText(err)); }
   };
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(false); // drives the button's busy look only
+  const inFlight = useRef(false); // the real guard: a ref changes at once, state only after a re-render
   const confirmAll = async () => {
-    if (confirming) return; // a double click must send one request
+    if (inFlight.current) return; // a double click must send one request
+    inFlight.current = true;
     setConfirming(true);
     setProblem(null);
     try {
@@ -498,7 +501,7 @@ function ChecklistPageView({ id }: { id: string }) {
       list.reload();
       await refresh();
     } catch (err) { setProblem(errorText(err)); }
-    setConfirming(false);
+    finally { inFlight.current = false; setConfirming(false); }
   };
   const flagged = rows.filter((r) => r.flags.length > 0).length;
   const lastExtract = status && !isBusy(status) ? status.tasks.find((t) => t.kind === "extract") : undefined;

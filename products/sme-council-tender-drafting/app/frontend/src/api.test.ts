@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reply, stubFetch } from "./test-utils";
-import { api, ApiError, formatPrice, isBillingEnabled, isMockBilling, loadClientConfig, SESSION_ENDED, setBillingProviderForTest, timeoutMs } from "./api";
+import { api, ApiError, apiErrorMessage, formatPrice, isBillingEnabled, isMockBilling, loadClientConfig, SESSION_ENDED, setBillingProviderForTest, timeoutMs } from "./api";
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -222,5 +222,25 @@ describe("loadClientConfig: billing_provider", () => {
     fetchMock.mockRejectedValueOnce(new TypeError("down"));
     await loadClientConfig();
     expect(isMockBilling()).toBe(false);
+  });
+});
+
+describe("T-405 S-3/S-4: field names on validation errors", () => {
+  const err = (fields: { field: string; problem: string }[]) => new ApiError(422, "invalid_input", "Some fields need fixing.", fields);
+  it("puts the field label in front of raw validator text", () => {
+    expect(apiErrorMessage(err([{ field: "q", problem: "Field required" }]))).toBe("Search: Field required");
+    expect(apiErrorMessage(err([{ field: "title", problem: "Field required" }]))).toBe("Pack title: Field required");
+  });
+  it("humanizes unknown fields, dropping list positions", () => {
+    expect(apiErrorMessage(err([{ field: "items.0.text", problem: "Input should be a valid string" }]))).toBe("Item text: Input should be a valid string");
+    expect(apiErrorMessage(err([{ field: "word_limit", problem: "Input should be a valid integer" }]))).toBe("Word limit: Input should be a valid integer");
+  });
+  it("leaves the server's own sentences alone", () => {
+    expect(apiErrorMessage(err([{ field: "q", problem: "Search is too long (at most 2000 characters)." }]))).toBe("Search is too long (at most 2000 characters).");
+    expect(apiErrorMessage(err([{ field: "", problem: "The request body is not valid JSON." }]))).toBe("The request body is not valid JSON.");
+  });
+  it("falls back to the generic message when no label can be built", () => {
+    expect(apiErrorMessage(err([{ field: "", problem: "Field required" }]))).toBe("Some fields need fixing.");
+    expect(apiErrorMessage(err([{ field: "0", problem: "Field required" }]))).toBe("Some fields need fixing.");
   });
 });

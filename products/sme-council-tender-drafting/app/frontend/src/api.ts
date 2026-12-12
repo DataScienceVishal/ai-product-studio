@@ -16,9 +16,39 @@ export class ApiError extends Error {
   }
 }
 
+/** Plain names for the fields users type (mirrors FIELD_LABELS in backend/app/errors.py). */
+const FIELD_LABELS: Record<string, string> = {
+  company_name: "Company name", title: "Pack title", buyer: "Buyer", q: "Search", email: "Email", password: "Password",
+  text: "Text", word_limit: "Word limit", name: "Name",
+};
+
+/** A label for a field path: known names first, else humanized ("items.0.text" -> "Item text"). "" when there is no name. */
+export function fieldLabel(field: string): string {
+  if (FIELD_LABELS[field]) return FIELD_LABELS[field];
+  const parts = field.split(".");
+  const words: string[] = [];
+  parts.forEach((part, i) => {
+    if (!part || /^\d+$/.test(part)) return;
+    const next = parts[i + 1];
+    words.push((next !== undefined && /^\d+$/.test(next) && part.length > 1 && part.endsWith("s") ? part.slice(0, -1) : part).replace(/_/g, " "));
+  });
+  const text = words.join(" ").trim();
+  return text ? text[0].toUpperCase() + text.slice(1) : "";
+}
+
+/** One field problem in plain words. The server's own sentences (finished sentences ending in a full stop)
+ *  pass through; raw validator text such as "Field required" gets the field label in front, or "Some fields need fixing."
+ *  when no label can be built. */
+function problemText(field: string, problem: string): string {
+  if (/[.!?]$/.test(problem)) return problem; // already a finished sentence from the server
+  const label = fieldLabel(field);
+  if (label && problem.toLowerCase().includes(label.toLowerCase())) return problem;
+  return label ? `${label}: ${problem}` : "Some fields need fixing.";
+}
+
 /** One readable message for an error: the field problems (each once) when the server named fields, else its message. */
 export function apiErrorMessage(err: ApiError): string {
-  const problems = [...new Set((err.fields ?? []).map((f) => f.problem.trim()).filter(Boolean))];
+  const problems = [...new Set((err.fields ?? []).filter((f) => f.problem.trim()).map((f) => problemText(f.field ?? "", f.problem.trim())))];
   return problems.length ? problems.join(" ") : err.message;
 }
 
