@@ -59,3 +59,44 @@ The tests use an injected or patched clock, not real sleeps (the cancelled-handl
 ## Re-check needs
 
 C1 fixed (server abort plus frontend guard), with tests, and the full suite green again with the counts reported.
+
+## Re-check 1 (round 2, head `0ad91c98`)
+
+Reviewer, 2026-12-12. Round-2 diff `53932b50..0ad91c98` (after the main merge): `routes/account.py`, `config.py`, the T-401 test file, `frontend/src/api.ts`, `api.test.ts`, `pages/app.tsx`, SECURITY.md.
+
+### Verdict: PASS
+
+C1 is fixed on both sides, and I verified it end to end on a real socket. S1, S3 and S4 are done. S2 is half done (a `max_seconds=None` case was added; there is still no case with rows just under the deadline), which is fine.
+
+### Evidence
+
+Environment: Python 3.13.18 venv, `pip install --require-hashes -r requirements-dev.txt` (FastAPI 0.165.0, Starlette 1.10.0, uvicorn 0.54.0, httpx 0.28.1, httptools 0.9.0, h11 0.16.0), local Postgres.
+
+| Check | Result |
+|---|---|
+| `tests/test_account_export_stream_t401.py` | **17 passed**, 16.1 s |
+| Full backend suite, `python -m pytest -q -p no:cacheprovider -W ignore --junitxml=...` | exit 0. junit: **tests 13,675, failures 0, errors 0, skipped 97, passed 13,578**, 940 s. That matches the r2 build note exactly. It is +7 over round 1 (13,668): 3 new tests here, plus 4 that came in with the main merge |
+| `npx vitest run` | **346 passed (346)**, 12 files |
+| `npx tsc --noEmit` | exit 0 |
+| Mutation: put back `return` at the deadline (the round-1 behaviour), in a scratch copy | **2 failed**: `test_stalled_stream_stops_at_the_deadline_and_frees_the_slot` and `test_truncated_stream_errors_instead_of_finishing`. 15 passed |
+
+**End-to-end abort under real uvicorn** (the builder's open concern). Probe: `reviews/T-413-recheck1-uvicorn-probe.py`. It runs `uvicorn.Server` in a thread with the real `create_app`, a throwaway database, `account_export_max_seconds=0.000001` and `account_export_chunk_rows=1`. It signs up over HTTP, then reads `GET /api/account/export` with an httpx stream and with curl:
+
+| uvicorn `http=` | cap | httpx | curl | server log |
+|---|---|---|---|---|
+| h11 | 1e-6 s | 200 chunked, then **`RemoteProtocolError: peer closed connection without sending complete message body (incomplete chunked read)`**, 324 bytes, not JSON | **exit 18** `transfer closed with outstanding read data remaining`, size 324 | WARNING cap, ERROR `unhandled error`, uvicorn `ASGI callable returned without completing response.` |
+| httptools (the production default) | 1e-6 s | same RemoteProtocolError, 324 bytes | **exit 18** | same |
+| h11 (control) | 500 s | 200, no error, 522 bytes, valid JSON | exit 0 | none |
+| httptools (control) | 500 s | 200, no error, 522 bytes, valid JSON | exit 0 | none |
+
+So the swallow in `RequestContext` (`app/main.py:157-164`) is harmless here. The app returns without the final `more_body: False` message, and uvicorn's "returned without completing response" path closes the transport, so the client never gets the `0\r\n\r\n` terminator. In each run the curl request came after the aborted httpx request, for the same tenant, and got a 200 rather than `429 export_in_progress`. That shows the slot is released on the abort path. The frontend `apiJsonDownload` turns both outcomes into an error and saves nothing: a rejected `response.text()` becomes `network`, and a body that does not parse becomes `export_incomplete`. Both have vitest cases.
+
+### Suggestions (not blocking)
+
+- **R2-S1. Lost "session ended" redirect on export.** `frontend/src/api.ts:132-155`: `apiJsonDownload` does not dispatch `SESSION_ENDED` on `401 not_signed_in`, which `api()` did (`api.ts:118-120`). An owner whose session expired now sees "Not signed in" text instead of being sent to sign-in. It is a one-line fix plus a vitest case.
+- **R2-S2. Log noise and access-log status.** An expected deadline produces a WARNING, then an ERROR `unhandled error` with a traceback, then uvicorn's ERROR line. The access log also records `status: 200` for the aborted request (`main.py:166`). Consider having `RequestContext` log `ExportDeadline` at WARNING without the traceback, and recording a distinct status (for example `499` or `aborted`) when the app raises after the response has started.
+- **R2-S3.** Round-1 S2 (a test with rows and a clock just under the deadline), S5 (redundant single-column indexes, non-concurrent build) and S6 (`_tenants` test-only) are still open. Keep them on the backlog.
+
+### Merge
+
+PASS. Green on the exact head: backend 13,675 / 0 failures, vitest 346 / 346, tsc clean.
