@@ -19,3 +19,7 @@ F6 and F7 found no bug; they are the cheapest to automate (Playwright offline / 
 Done: F1, F5, U5 (`tender_inputs.cjs`), L2 (`test_tender_indic_evidence.py`), L3 (already covered by `tender_export.cjs`).
 Left: F3, F4 (stop Postgres under a running API; needs a test hook or a separate harness that can restart the DB), C2, C8, C9, T1 browser parts.
 Open: GAP-F5a (whitespace pack title shows raw validator wording; fix `api.ts` message mapping, then change the soft GAP log in `tender_inputs.cjs` into an assertion). F1 note: a plain TimeoutError becomes code `internal`, so the reader sees "something went wrong on our side"; only coded timeouts say "took too long" (the Azure adapter's mapping is not exercised without live calls).
+
+## After slice 4 (T-398d)
+Done: F3, F4 (`app/tests/e2e/tender_outage.cjs`). The API reaches Postgres through `app/tests/e2e/db_proxy.py`; a flag file (`E2E_DB_DOWN_FLAG`) cuts and refuses connections, so the real cluster is never stopped. `E2E_AI_HOLD_FLAG` (hook in `e2e_app.py`) holds AI calls so a draft task stays running. `E2E_ONLY="tender_outage"` runs just that scenario through `scripts/e2e.sh`.
+Left: C2, C8, C9, T1 browser parts (see slice 3). Open finding: see `reviews/T-398d-build.md` (a task whose model call returns after the DB dropped ends `failed (internal)` instead of retrying).
