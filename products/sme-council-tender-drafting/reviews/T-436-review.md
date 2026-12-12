@@ -67,3 +67,31 @@ None.
 - **S5. Documented residual (build note).** If both settle tries fail, the ledger in `ai_usage` still misses the call: the
   reservation is abandoned at zero. The build note says so and the `ai_tasks` row now holds the true figure. I accept that
   for this task. If it matters later, a reconciliation job could compare `ai_tasks` totals with `ai_usage` per tenant.
+
+## Re-check 1 (diff bdc114da..b92349a7)
+
+**Verdict: PASS**
+
+- **Scope.** The diff has two changes. It adds `pack_moved_on` to `FLAG_TEXT` in frontend/src/pages/tender.tsx:407, and it
+  updates the wire-value pin in tests/test_tender_caps_t253.py:362-364, which now pins all three codes and the exact
+  `NOTE_CODES` set. Coordinator evidence: caps test 57 passed, Vitest 354 passed, build clean. I did not re-run anything,
+  since the full suite is running now.
+- **Wording.** "The checklist was confirmed while this extraction was running, so its new items were not added" is
+  accurate for the drop case. The drop fires when the pack is outside `PACK_STATES_BEFORE_CONFIRM`
+  (uploaded/extracting/review), and the user can only leave those states by confirming the checklist. "Running" is
+  slightly loose: the usual trigger is a T-434 requeue that was *waiting to retry* when the user confirmed. "...while this
+  extraction was still in progress..." would cover both cases. This is optional.
+- **Other places that list note codes.** I searched the backend and frontend.
+  - `FLAG_TEXT` is the per-requirement-row flag map. extract.py:479 only puts `cap_reached`/`backstop_reached` on rows, and
+    the drop path writes no rows, so `pack_moved_on` will never show as a row flag. The new entry is harmless dead copy. It
+    keeps the "every note code has text" guard satisfied, and if the code ever reaches the generic `flagText` fallback the
+    text is correct.
+  - The pack-level notices at tender.tsx:525-526 (`noteCode === "cap_reached"` / `"backstop_reached"` Alerts) have no
+    `pack_moved_on` branch. As a result the note is stored and visible over the API, but the UI says nothing. That is
+    acceptable, because the user caused the state change themselves (they confirmed) and nothing they did was lost: user,
+    edited and confirmed rows are untouched. `failedTaskText` (tender.tsx:174) only handles `failed` tasks, and this task
+    ends `done`, so it is unaffected.
+- **Suggestion R1 (non-blocking).** If you want the note to reach the user, add
+  `{noteCode === "pack_moved_on" && <Alert kind="info">An AI extraction finished after you confirmed the checklist; its
+  suggestions were not added.</Alert>}` next to tender.tsx:526, with one Vitest case. Check first that this block renders
+  for a confirmed pack; otherwise the copy belongs on the drafting view. None of this blocks the merge.
