@@ -45,7 +45,10 @@ def ask(path, payload: bytes, nfds=1, data=TEXT, timeout=20):
             s.settimeout(timeout)
             s.connect(path)
             anc = [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [f.fileno() for f in files]))] if files else []
-            s.sendmsg([payload], anc)
+            try:
+                s.sendmsg([payload], anc)
+            except (BrokenPipeError, ConnectionResetError):
+                return None  # the broker closed first (e.g. a rejected peer): the same as closing without a reply
             head = b""
             while len(head) < 4:
                 try:
@@ -484,14 +487,18 @@ def _env(d: Path) -> dict:
     return env
 
 
+def _ere(text: str) -> str:
+    """Escape POSIX extended-regex metacharacters for pgrep -f (re.escape would also escape '-' and '/', which ERE leaves
+    undefined)."""
+    return "".join("\\" + c if c in ".[]()*+?{}|^$\\" else c for c in text)
+
+
 def _broker_pid(d: Path) -> str:
     """The broker python process (not the sh restart loop around it)."""
     # No interpreter prefix: launch.sh resolves python3 from PATH, which need not be sys.executable (e.g. pytest run as
     # .venv/bin/python). The script path and socket path are unique to this test's launch dir.
-    # pgrep -f takes a POSIX extended regex: escape its metacharacters in the paths (re.escape would also escape '-' and
-    # '/', which ERE does not define). Exactly one process may match, or the test is not looking at the broker.
-    ere = lambda t: "".join("\\" + c if c in ".[]()*+?{}|^$\\" else c for c in t)
-    out = subprocess.check_output(["pgrep", "-f", f" -I {ere(str(d))}/backend/app/tender/parse_broker\\.py {ere(str(d))}/run/parse\\.sock "],
+    # Exactly one process may match, or the test is not looking at the broker.
+    out = subprocess.check_output(["pgrep", "-f", f" -I {_ere(str(d))}/backend/app/tender/parse_broker\\.py {_ere(str(d))}/run/parse\\.sock "],
                                   text=True)
     pids = out.split()
     assert len(pids) == 1, pids
