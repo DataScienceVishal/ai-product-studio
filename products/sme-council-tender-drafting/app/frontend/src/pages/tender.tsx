@@ -1,6 +1,6 @@
 // Review screens (S7). Static routes with the id in the query string (/pack?id=...), so the server needs no pattern routes (R7).
 // No price or plan text anywhere on these pages.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, apiDownload, apiErrorMessage, ApiError, type Me } from "../api";
 import { Alert, Button, Card, Field, Link, navigate } from "../ui";
 import { VerifyBanner } from "./app";
@@ -98,7 +98,7 @@ export function cutText(text: string, n: number): string {
   return parts.length > n ? parts.slice(0, n).join("") + "…" : text;
 }
 
-export type PackStatus = { pack: Pack; tasks: Task[] };
+export type PackStatus = { pack: Pack; tasks: Task[]; now?: string };
 export const isBusy = (s: PackStatus | null) =>
   !!s && (["extracting", "checking"].includes(s.pack.status) || s.tasks.some((t) => t.status === "queued" || t.status === "running"));
 
@@ -134,17 +134,24 @@ function NoId({ what }: { what: string }) {
   );
 }
 
-/** A task is claimed or heartbeats at least every few minutes; silence this long means a worker stalled and the lease will lapse (B-5). */
+/** A task is claimed or heartbeats at least every few minutes; silence this long (5 minutes) means a worker stalled and the lease will lapse (B-5). */
 export const SLOW_TASK_MS = 5 * 60_000;
+/** `now` is the current time on the same clock as `t.updated_at`: the server's, taken from the status payload (T-411, L5). */
 export const isSlowTask = (t: Task, now: number) => {
   const at = t.updated_at ? Date.parse(t.updated_at) : NaN;
   return Number.isFinite(at) && now - at > SLOW_TASK_MS;
+};
+/** The server's clock right now: the `now` it sent, moved on by the time that has passed here since it arrived. Falls back to this browser's clock. */
+export const serverNow = (sentAt: string | undefined, receivedAt: number, clientNow: number) => {
+  const sent = sentAt ? Date.parse(sentAt) : NaN;
+  return Number.isFinite(sent) ? sent + Math.max(0, clientNow - receivedAt) : clientNow;
 };
 export const SLOW_TASK_TEXT = "This is taking longer than usual; it will retry automatically.";
 
 function ProgressLine({ status }: { status: PackStatus | null }) {
   const [now, setNow] = useState(() => Date.now());
   const busy = !!status && isBusy(status);
+  const receivedAt = useMemo(() => Date.now(), [status]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!busy) return;
     setNow(Date.now());
@@ -156,7 +163,7 @@ function ProgressLine({ status }: { status: PackStatus | null }) {
   return (
     <Alert kind="info">
       {live ? TASK_LABEL[live.kind] ?? "Working" : STATUS_LABEL[status.pack.status]}… this page updates by itself.
-      {live && live.status === "running" && isSlowTask(live, now) && <> {SLOW_TASK_TEXT}</>}
+      {live && live.status === "running" && isSlowTask(live, serverNow(status.now, receivedAt, now)) && <> {SLOW_TASK_TEXT}</>}
     </Alert>
   );
 }

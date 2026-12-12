@@ -59,3 +59,19 @@ def test_question_text_never_changes_reason_codes(text):
     assert (ok_a, reason_codes(rs_a)) == (ok_b, reason_codes(rs_b))
     assert (ok_m, reason_codes(rs_m)) == (ok_n, reason_codes(rs_n))
     assert len(rs_a) == len(rs_b) and len(rs_m) == len(rs_n)
+
+
+def test_t411_devanagari_conjunct_is_not_cut_after_the_virama():
+    text = "a" * 49 + "क्ष"           # ka + virama + ssa
+    cut = safe_cut(text, 51)             # would end on the virama
+    assert cut == "a" * 49 and not cut.endswith("्")
+    assert safe_cut("a" * 48 + "क्षि", 52) == "a" * 48 + "क्षि"  # whole conjunct fits: kept
+
+
+def test_t411_england_flag_tag_sequence_kept_whole_or_dropped_whole():
+    flag = "\U0001F3F4" + "".join(chr(0xE0000 + ord(ch)) for ch in "gbeng") + "\U000E007F"
+    text = "a" * 10 + flag
+    assert safe_cut(text, len(text)) == text
+    for n in range(11, len(text)):
+        assert safe_cut(text, n) == "a" * 10, n  # never a bare black flag or a flag with half its tags
+    assert safe_cut(text + "b", len(text)) == text

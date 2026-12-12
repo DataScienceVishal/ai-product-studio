@@ -246,6 +246,14 @@ def test_cap_note_when_the_pack_is_already_full(client, app, db, monkeypatch):
     assert [t["error_code"] for t in tasks if t["kind"] == "extract"] == ["cap_reached"]
 
 
+def test_t411_status_payload_carries_the_server_clock(client):
+    from datetime import datetime, timezone
+    pid = setup_pack(client)
+    body = client.get(f"/api/packs/{pid}/status").json()
+    sent = datetime.fromisoformat(body["now"])
+    assert sent.tzinfo is not None and abs((datetime.now(timezone.utc) - sent).total_seconds()) < 30
+
+
 def test_cap_note_when_extraction_is_partly_capped(client, app, db, monkeypatch):
     monkeypatch.setattr(app.state.settings, "tender_max_requirements_per_pack", 2)
     pid = setup_pack(client)  # three questions
