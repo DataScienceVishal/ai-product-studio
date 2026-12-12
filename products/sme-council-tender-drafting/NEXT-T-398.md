@@ -14,3 +14,8 @@ F6 and F7 found no bug; they are the cheapest to automate (Playwright offline / 
 
 ## Verify
 `cd app && NODE_PATH=$(npm root -g) bash scripts/e2e.sh` (needs Postgres, `backend/.venv`, `frontend` npm ci).
+
+## After slice 3 (T-398c)
+Done: F1, F5, U5 (`tender_inputs.cjs`), L2 (`test_tender_indic_evidence.py`), L3 (already covered by `tender_export.cjs`).
+Left: F3, F4 (stop Postgres under a running API; needs a test hook or a separate harness that can restart the DB), C2, C8, C9, T1 browser parts.
+Open: GAP-F5a (whitespace pack title shows raw validator wording; fix `api.ts` message mapping, then change the soft GAP log in `tender_inputs.cjs` into an assertion). F1 note: a plain TimeoutError becomes code `internal`, so the reader sees "something went wrong on our side"; only coded timeouts say "took too long" (the Azure adapter's mapping is not exercised without live calls).
