@@ -159,3 +159,21 @@ reaped; giving up on it", which is rate-limited.
 Required: add one sentence to that bullet describing this residual and its bounds, and say that the log line is the
 signal to restart. Optionally, make the broker exit (the `sh` loop restarts it) when `_Killer.error` is set or a kill
 fails, so it fails closed. The code needs no other change for this gate.
+
+## Re-check 2 (head 26bba110, docs only): CHANGES (one wording fix)
+
+The numbers match the code, and the change since 75936f15 touches SECURITY.md only. Checked:
+- `MAX_CPU_SECONDS = 15` and `MAX_AS_BYTES = 512 MiB` in parse_worker.py.
+- The 5 s killer wait (`_KILL_WAIT = 5.0`) in parse_broker.py.
+- The 2-worker limit, and that abandoned workers do not count against it.
+- T-433 is referenced.
+
+One statement is wrong. "runs until its own limits end it (15 s CPU, 512 MiB memory)" suggests an abandoned worker has a
+bounded lifetime. It does not:
+- RLIMIT_CPU counts CPU time only, so a worker that sleeps or blocks is never ended by it.
+- RLIMIT_AS limits how much memory the process can have. It does not end the process.
+
+So an abandoned worker can stay alive indefinitely, holding up to 512 MiB. Required wording, or equivalent: "...abandons
+the worker, which can stay alive indefinitely (its limits cap it at 15 s of CPU and 512 MiB of memory but do not end an
+idle process); abandoned workers do not count against the 2-worker limit, so repeated failures could exhaust the
+container's memory until it restarts." Nothing else needs changing.
