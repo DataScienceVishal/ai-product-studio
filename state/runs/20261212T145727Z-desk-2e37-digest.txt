@@ -1,0 +1,19 @@
+🧪 <b>Studio update</b> · Sat 12 Dec, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Upload security finished: last item passed code and security review
+• One bad actor can't block sign-ups; starter app has it too
+• Redrafts stop at 50 versions, refused before any AI cost
+• New tests pass for timeouts, bad input and Hindi, Tamil, Urdu
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>About $5 a month, already approved; you set one GitHub switch. Last security fix is done, so old B now means yes. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>🧭 Next</b>
+• Now: tests for database outages, plus small review tidy-ups
+• Then: timed first-use test of the core job
