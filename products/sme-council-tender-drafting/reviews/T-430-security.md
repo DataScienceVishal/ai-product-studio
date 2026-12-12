@@ -20,3 +20,17 @@
 - **L1 (Low):** single shared 5/60 s log budget, no suppressed count; worker SIGSYS (-31, strong compromise signal) gets the generic rate-limited line, returncode not logged. Recommend logging termination signal, -31 outside budget, suppressed count per window. Board task.
 - **I1 (Info):** parse_worker.py ~103 comment "even to a piped core_pattern" is wrong (kernel ignores RLIMIT_CORE for pipe patterns except 1); real guard is PR_SET_DUMPABLE 0 set before stdin read. Fix comment/doc wording.
 - **I2 (Info):** 159 catches only forbidden id changes; absence of 159 is not absence of compromise. Add a clause to SECURITY.md.
+
+## Re-check 1 (head f03b37d7)
+
+**Verdict: PASS.** Requested SECURITY.md fixes made and accurate; new launch.sh branch safe; nothing new blocking.
+
+Diffed febd59ef..f03b37d7 without checkout. Full tests/test_tender_parse_broker.py as root at f03b37d7 (git archive export, deleted after): 70 passed in 46 s, incl. real launch.sh chain killed with SIGSYS (159 line) and SIGKILL ("killed by signal 9 (status 137)"). No leftover uid 10002/10003 processes.
+
+- M1 docs fixed: SECURITY.md:1180 says broker only "tries to enforce the 45 s wall clock", EPERM under uid separation (no CAP_KILL), points to T-431. "Trace and orphans" residual states the wall clock is not enforced, honest parses end at RLIMIT_CPU, a sleeping compromised worker can hold a slot indefinitely (two -> `busy`). False lines "cannot run on" and "even to a piped core_pattern on the host" gone from the app tree. Matches first-pass probe (EPERM; 8.0 s vs 0.5 s timeout).
+- I1 fixed: comment and doc credit PR_SET_DUMPABLE 0 (called right after set_limits(), before stdin read); RLIMIT_CORE ignored for piped core_pattern.
+- I2 fixed: "159 only catches forbidden uid/gid changes".
+- New branch `elif [ "$rc" -gt 128 ]` safe: `$rc` from `$?` integer, fixed single-quoted inner script, 159 checked first and not rate-limited. Tests cover 1/159/0/137; root test waits for a real connect.
+- T-431 and T-432 on the board.
+
+Info (non-blocking): SECURITY.md "Trace and orphans" omits the new "killed by signal N (status S)" format; parse_broker.py docstring line 13 still says it "enforces the worker's wall-clock and output limits itself" (fix under T-431); a broker self-exit >128 would read as "killed by signal" (broker only exits 0/1, harmless).
