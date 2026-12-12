@@ -1375,3 +1375,7 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 
 ## 2026-12-12T22:32Z run 0bcb: merged T-439
 - Merged T-439 (crash paths keep billed tokens, best-effort pack_moved_on write, settle retry pause, checklist notice) on reviewer PASS. Full suite was run on the branch tree; main's product tree had not changed since the branch base, so no rerun. Reviewer's non-blocking items raised as T-440 (low). Reversible.
+
+## 2026-12-12T22:38Z run 0bcb: T-385 time bar and walkthrough
+- The "core job" time bar is 10 minutes (DoD), not SPEC A9's 15; the stricter one wins. SPEC left unedited; this entry is the reconciliation. Reversible.
+- Merged the T-385 machine walkthrough (opt-in e2e only, no product code). It estimates the full demo job at ~29-33 min central, so the time-to-value gap is a product problem, not a measurement gap. Prioritised T-441 (upload limit, high) and T-443 (review burden) ahead of the checker lows. Reversible.
