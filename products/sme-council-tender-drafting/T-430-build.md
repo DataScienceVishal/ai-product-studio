@@ -18,3 +18,10 @@ Test evidence (Postgres 16 local, Python 3.13.18, root, test users 10001-10003 c
 Risk notes
 - The loop's `sh -c` script is read out of launch.sh by a regex in the test; reshaping the loop quoting needs the test regex updated (it fails loudly if not found).
 - Log limiter is one shared budget of 5/min across all limited lines, so a flood of one kind can hide another kind for the minute. A SIGSYS kill is not affected: it is logged by launch.sh, not the broker.
+
+## Fix round 1 (reviewer CHANGES, security M1/I1/I2)
+Code under test: `8f6a0546` (note commit on top only).
+- Flaky root restart test fixed: it now waits until a connect to parse.sock actually succeeds (a stale socket file no longer passes), 10 s allowance. `pytest -k killed_broker` run 45 times: 0 failures.
+- launch.sh loop: status > 128 other than 159 logs `killed by signal N (status S)`; loop test extended (137 case), SIGKILL root case expects it.
+- SECURITY.md: wall clock is NOT enforced under uid separation (broker has no CAP_KILL; M1, fix is T-431), orphan sentence and the "enforces the 45 s wall clock itself" sentence corrected, residual recorded; core-dump wording (PR_SET_DUMPABLE 0 is the real guard, RLIMIT_CORE a backup; comment in parse_worker.py fixed too); 159 only catches forbidden id changes.
+- Broker + health tests: 77 passed. Full backend suite (junit): tests=13747, failures=0, errors=0, skipped=92 (1513 s).
