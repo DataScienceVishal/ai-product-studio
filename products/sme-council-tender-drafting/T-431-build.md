@@ -21,3 +21,6 @@ the 2 slots for ever.
 - On main's run_worker it FAILS (TimeoutError in `ask`: the broker never replies, the worker is never killed). With the fix it passes.
 - Existing `test_worker_wall_timeout_is_enforced_by_the_broker` (no ids) still passes via the killpg path.
 - Test env note: created users 10001-10003 and a local Postgres in the sandbox so root tests run.
+
+## Full backend suite (final tree)
+`python -m pytest -q -p no:cacheprovider --junitxml=...` in `app/backend`: tests=13740, failures=0, errors=0, skipped=92 (13648 passed).
