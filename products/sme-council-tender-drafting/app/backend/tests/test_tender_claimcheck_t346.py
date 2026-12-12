@@ -602,6 +602,22 @@ def timed(claim, quote):
     return time.perf_counter() - t0
 
 
+def per_call(fn, min_elapsed=0.05, repeats=5):
+    """Best (minimum) per-call time of `fn`: each repeat loops `fn` until at least `min_elapsed` seconds have passed, then
+    divides. Looping makes a sub-millisecond call measurable; min-of-repeats discards scheduler stalls (T-410, S-1)."""
+    best = float("inf")
+    for _ in range(repeats):
+        calls, t0 = 0, time.perf_counter()
+        while True:
+            fn()
+            calls += 1
+            elapsed = time.perf_counter() - t0
+            if elapsed >= min_elapsed:
+                break
+        best = min(best, elapsed / calls)
+    return best
+
+
 def adversarial(n):
     return {
         "open-comparative": ("Turnover £2.97m (2023:" + " " * n)[:n],
@@ -625,9 +641,10 @@ def test_adversarial_inputs_are_fast(name, n):
 
 @pytest.mark.parametrize("name", list(adversarial(10)))
 def test_adversarial_inputs_scale_linearly(name):
-    small = max(timed(C1, adversarial(1000)[name]) for _ in range(3))
-    big = max(timed(C1, adversarial(5000)[name]) for _ in range(3))
-    assert big < 0.5 and big <= 12 * small + 0.05, (name, small, big)
+    small = per_call(lambda: blocks(C1, adversarial(1000)[name]))
+    big = per_call(lambda: blocks(C1, adversarial(5000)[name]))
+    # 5x the input: linear is about 5x, quadratic about 25x. Ratio-only, with a 0.2 ms floor on `small` (T-410, S-1).
+    assert big < 0.5 and big <= 12 * max(small, 2e-4), (name, small, big)
 
 
 def test_claim_padded_with_5000_spaces_is_fast():
@@ -911,7 +928,7 @@ def adversarial_b(n):
         "comparative-repeat": ("Turnover £2.97m (2023: £2.41m). " * n)[:n],
         "comparative-brackets": ("Turnover £2.97m " + "(2023: " * n)[:n],
         "status-repeat": ("Profit was stable. " * n)[:n],
-        "status-long-label": ("a " * n)[:n] + " was stable.",
+        "status-long-label": ("a " * n)[:n - 12] + " was stable.",   # 12 = len(" was stable."), so the suffix survives the [:1699] cut (T-410, S-2)
         "caption-repeat": ("Key financial figures " * n)[:n],
         "caption-newlines": ("Key financial figures\n" * n)[:n],
         "source-repeat": ("Source: audited accounts\n" * n)[:n],
@@ -938,16 +955,14 @@ def test_slice_b_adversarial_inputs_are_fast(name, n, f):
 def test_slice_b_adversarial_inputs_scale_linearly(name):
     def parse_time(n):
         q = adversarial_b(n)[name][:1699]
-        t0 = time.perf_counter()
-        for _ in range(5):
-            tp.parse_passage(q, 0, NOW)
-        return time.perf_counter() - t0
-    # min of repeats is the robust timing estimate: one CI scheduler stall in a single
-    # repeat (main CI run 48856863361: big 0.22 s vs small 0.003 s) must not fail the
-    # test, while a real quadratic term still shows in every repeat.
-    small = min(parse_time(400) for _ in range(5))
-    big = min(parse_time(1699) for _ in range(5))
-    assert big < 0.5 and big <= 12 * small + 0.05, (name, small, big)
+        return per_call(lambda: tp.parse_passage(q, 0, NOW))
+    # Per-call time (each repeat loops until >= 0.05 s has elapsed), min of 5 repeats: one CI scheduler stall in a single
+    # repeat (main CI run 48856863361: big 0.22 s vs small 0.003 s) must not fail the test, while a real quadratic term
+    # still shows in every repeat. 400 -> 1,699 chars is 4.25x: linear measures 2 to 4.8x, quadratic would be about 18x,
+    # so 9x separates them. No absolute slack, only a 0.05 ms floor on `small` (T-410, S-1).
+    small = parse_time(400)
+    big = parse_time(1699)
+    assert big < 0.5 and big <= 9 * max(small, 5e-5), (name, small, big)
 
 
 def test_t304_round5_5000_spaces_after_open_bracket_is_fast_and_blocks():
