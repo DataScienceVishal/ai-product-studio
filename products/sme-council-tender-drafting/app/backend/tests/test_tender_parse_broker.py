@@ -1286,13 +1286,13 @@ def fresh_sigsys():
     pb._sigsys_state.update(start=float("-inf"), suppressed=0)
 
 
-def _run_dying_worker(tmp_path, code: str):
+def _run_dying_worker(tmp_path, code: str, failure=None):
     script = tmp_path / "w.py"
     script.write_text(code)
     hdr = {"kind": "pdf", "max_pages": 1, "max_page_chars": 1, "max_file_chars": 1}
     fd = os.open(os.devnull, os.O_RDONLY)
     try:
-        return pb.run_worker(hdr, fd, worker=str(script), wall_timeout=10, max_output=1000)
+        return pb.run_worker(hdr, fd, worker=str(script), wall_timeout=10, max_output=1000, failure=failure)
     finally:
         os.close(fd)
 
@@ -1303,10 +1303,27 @@ def test_signal_name_known_unknown_and_nonnegative():
     assert pb.signal_name(1) is None and pb.signal_name(0) is None and pb.signal_name(None) is None
 
 
-def test_worker_killed_by_signal_logs_its_name_on_the_shared_budget(tmp_path, capsys, fresh_log_budget, fresh_sigsys):
-    assert _run_dying_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n") is None
+def test_worker_killed_by_signal_reports_its_name_without_its_own_log_line(tmp_path, capsys, fresh_log_budget, fresh_sigsys):
+    failure = {}
+    assert _run_dying_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n", failure) is None
+    assert failure == {"signal": "SIGTERM"}
+    assert "killed by" not in capsys.readouterr().err  # T-437: the caller writes the one line
+
+
+def test_killed_worker_spends_one_shared_budget_line_with_the_signal_name(tmp_path, capsys, fresh_log_budget, fresh_sigsys):
+    bad = tmp_path / "kill_worker.py"
+    bad.write_text("import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n")
+    b = start(tmp_path, worker=str(bad))
+    try:
+        for _ in range(12):
+            assert json.loads(ask(b.path, frame(GOOD))) == FAILED
+    finally:
+        b.close()
     err = capsys.readouterr().err
-    assert "worker killed by SIGTERM" in err and str(tmp_path) not in err
+    lines = [ln for ln in err.splitlines() if ln.startswith("parse_broker:") and "suppressed" not in ln]
+    assert len(lines) == pb._QUIET_LOG_MAX == 5, err  # one line per killed worker, not two
+    assert all("a worker failed" in ln and "(killed by SIGTERM)" in ln for ln in lines), err
+    assert str(tmp_path) not in err
 
 
 def test_normal_nonzero_exit_logs_no_signal_line(tmp_path, capsys, fresh_log_budget, fresh_sigsys):

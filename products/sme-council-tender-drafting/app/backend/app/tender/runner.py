@@ -24,6 +24,7 @@ from ..tender_models import AITask
 
 log = logging.getLogger("app.tender.runner")
 
+LOOP_BACKOFF_MIN = 0.5  # T-437: floor of the back-off base, so poll_seconds=0 still backs off on consecutive errors
 LOOP_BACKOFF_CAP = 30.0  # T-435: seconds, ceiling of the back-off after consecutive loop errors (a DB outage)
 LOOP_LOG_WINDOW = 60.0  # at most one "ai worker loop error" line per window per process
 _loop_log = {"last": float("-inf"), "suppressed": 0}
@@ -259,7 +260,7 @@ class Runner:
         if emit:
             note = f" ({suppressed} similar errors suppressed)" if suppressed else ""
             log.error("ai worker loop error%s", note, exc_info=True)  # inside the except block: traceback of this error
-        return min(self.poll * (2 ** min(failures - 1, 10)), max(LOOP_BACKOFF_CAP, self.poll))
+        return min(max(self.poll, LOOP_BACKOFF_MIN) * (2 ** min(failures - 1, 10)), max(LOOP_BACKOFF_CAP, self.poll))
 
     def _loop(self) -> None:
         failures = 0
