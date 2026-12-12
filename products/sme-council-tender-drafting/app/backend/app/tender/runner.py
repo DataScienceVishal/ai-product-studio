@@ -176,6 +176,17 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
     except TimeoutError:  # a deadline expired (on Python 3.11+ asyncio.TimeoutError is this same class)
         log.error("ai task timed out", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
         _finish_retrying(sessions, task, "failed", "timeout", 0, 0)
+    except SQLAlchemyError as error:
+        # T-434: the model may already have answered, but the handler's own database write hit a short outage. On the first
+        # attempt, put the task back in the queue: handlers are rerun-safe (a lease takeover reruns them, DESIGN 4.6), so a later
+        # poll repeats it once the database is back. A non-transient error, or the last allowed attempt, ends as before.
+        if _transient(error) and task.attempts < MAX_ATTEMPTS:
+            log.warning("ai task hit a transient database error; requeued", extra={"task": str(task.id), "kind": task.kind},
+                        exc_info=True)
+            _finish_retrying(sessions, task, "queued", None, 0, 0)
+        else:
+            log.error("ai task crashed", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
+            _finish_retrying(sessions, task, "failed", "internal", 0, 0)
     except Exception:
         log.error("ai task crashed", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
         _finish_retrying(sessions, task, "failed", "internal", 0, 0)
