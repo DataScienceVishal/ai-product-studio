@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reply, stubFetch } from "./test-utils";
-import { api, ApiError, apiErrorMessage, apiJsonDownload, formatPrice, isBillingEnabled, isMockBilling, loadClientConfig, SESSION_ENDED, setBillingProviderForTest, timeoutMs } from "./api";
+import { api, ApiError, apiDownload, apiErrorMessage, apiJsonDownload, formatPrice, isBillingEnabled, isMockBilling, loadClientConfig, SESSION_ENDED, setBillingProviderForTest, timeoutMs } from "./api";
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -276,5 +276,39 @@ describe("apiJsonDownload (T-413: a truncated export is an error, not a saved fi
   it("keeps the server's error for a refusal", async () => {
     fetchMock.mockResolvedValue(raw(429, '{"error":"export_in_progress","message":"An export is already running."}'));
     await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ status: 429, code: "export_in_progress" });
+  });
+});
+
+describe("download helpers: session end (T-415)", () => {
+  let ended: ReturnType<typeof vi.fn<() => void>>;
+  beforeEach(() => {
+    ended = vi.fn<() => void>();
+    window.addEventListener(SESSION_ENDED, ended);
+  });
+  afterEach(() => window.removeEventListener(SESSION_ENDED, ended));
+  const raw = (status: number, body: string) => new Response(body, { status, headers: { "Content-Type": "application/json" } });
+
+  it("apiJsonDownload sends an expired session back to sign-in", async () => {
+    fetchMock.mockResolvedValue(raw(401, '{"error":"not_signed_in","message":"Sign in."}'));
+    await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ status: 401, code: "not_signed_in" });
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("apiDownload sends an expired session back to sign-in", async () => {
+    fetchMock.mockResolvedValue(raw(401, '{"error":"not_signed_in","message":"Sign in."}'));
+    await expect(apiDownload("/api/packs/p1/export")).rejects.toMatchObject({ status: 401, code: "not_signed_in" });
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not end the session for other refusals", async () => {
+    fetchMock.mockResolvedValue(raw(401, '{"error":"wrong_password","message":"Wrong password."}'));
+    await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ status: 401 });
+    fetchMock.mockResolvedValue(raw(403, '{"error":"forbidden","message":"Owners only."}'));
+    await expect(apiDownload("/api/packs/p1/export")).rejects.toMatchObject({ status: 403 });
+    fetchMock.mockResolvedValue(raw(401, "not json"));
+    await expect(apiJsonDownload("/api/account/export")).rejects.toMatchObject({ status: 401, code: "error" });
+    fetchMock.mockResolvedValue(raw(401, "not json"));
+    await expect(apiDownload("/api/packs/p1/export")).rejects.toMatchObject({ status: 401, code: "error" });
+    expect(ended).not.toHaveBeenCalled();
   });
 });
