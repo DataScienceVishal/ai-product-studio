@@ -604,14 +604,15 @@ def timed(claim, quote):
 
 def per_call(fn, min_elapsed=0.05, repeats=5):
     """Best (minimum) per-call time of `fn`: each repeat loops `fn` until at least `min_elapsed` seconds have passed, then
-    divides. Looping makes a sub-millisecond call measurable; min-of-repeats discards scheduler stalls (T-410, S-1)."""
+    divides. Time is this thread's CPU time (`time.thread_time`), so other processes competing for the cores
+    do not inflate it; the timed code runs in-process (apply_rules / parse_passage, no subprocess). Looping makes a sub-millisecond call measurable; min-of-repeats discards scheduler stalls (T-410, S-1)."""
     best = float("inf")
     for _ in range(repeats):
-        calls, t0 = 0, time.perf_counter()
+        calls, t0 = 0, time.thread_time()
         while True:
             fn()
             calls += 1
-            elapsed = time.perf_counter() - t0
+            elapsed = time.thread_time() - t0
             if elapsed >= min_elapsed:
                 break
         best = min(best, elapsed / calls)
@@ -935,8 +936,8 @@ def adversarial_b(n):
         "stops": ("." * n),
         "stop-spaces": (". " * n)[:n],
         "colons": (":" * n),
-        "words-then-open": ("Turnover was " * n)[:n] + "£2.97m (2023:",
-        "caption-then-table": ("Key financial figures " * n)[:n] + "| Metric | 2023 | 2024 |",
+        "words-then-open": ("Turnover was " * n)[:n - 13] + "£2.97m (2023:",
+        "caption-then-table": ("Key financial figures " * n)[:n - 24] + "| Metric | 2023 | 2024 |",
     }
 
 
