@@ -6,12 +6,13 @@ import pytest
 from sqlalchemy import select
 
 from app.tender import cite, gate
+from app.tender.scripted_ai import ScriptedFakeAI
 from app.tender_models import AITask, Requirement
 
 from . import tender_files as tf
 from .conftest import sign_up, verify_email
 from .test_tender_draft import client, confirmed_pack, db, latest, run  # noqa: F401
-from .test_tender_extract import QUESTIONS, setup_pack
+from .test_tender_extract import setup_pack
 from .test_tender_ingest import make_pack, tender_url, up
 
 
@@ -479,7 +480,7 @@ def test_attested_versions_are_kept_and_cap_then_refuses(client, app, db, monkey
         db.add(ClaimAttestation(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), claim_id=uuid.uuid4(), draft_id=d.id,
                                 text_sha256=d.text_sha256, claim_span="x", note="n"))
     db.commit()
-    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})   # prunes the one unattested, non-latest? none left but v3 is latest
+    r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})   # v1, v2 attested and v3 is the latest: nothing can be pruned
     assert r.status_code == 409 and r.json()["error"] == "too_many_versions" and "attestations" in r.json()["message"]
     assert [d.version for d in _drafts(db, rid)][:2] == [ds[0].version, ds[1].version]
 
@@ -496,6 +497,7 @@ def test_exported_pack_versions_are_never_pruned(client, app, db, monkeypatch):
     db.add(ExportRecord(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), signoff_id=so.id, docx_sha256="0" * 64)); db.commit()
     r = client.put(f"/api/requirements/{rid}/draft", json={"text": "next"})
     assert r.status_code == 409 and "exported" in r.json()["message"] and len(_drafts(db, rid)) == 3
+    assert "support" not in r.json()["message"] and "new question" in r.json()["message"]  # no action we cannot offer
 
 
 def test_draft_text_size_limit_still_applies(client, app):
@@ -515,3 +517,85 @@ def test_requirement_evidence_shares_the_search_bucket(client, other, app, monke
         r = client.get(u)
         assert r.status_code == 429 and r.json()["error"] == "rate_limited" and "Retry-After" in r.headers
     assert other.get("/api/evidence/search?q=cleaning").status_code == 200     # other tenant unaffected
+
+
+def test_ai_redraft_prunes_the_oldest_version_like_a_user_save(client, app, db, monkeypatch):
+    """T-404: the AI path no longer bypasses the cap."""
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    monkeypatch.setattr(app.state.settings, "tender_draft_saves_per_minute", 1000)
+    _, rid = confirmed_pack(client, app)
+    for i in range(3):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    assert [d.version for d in _drafts(db, rid)] == [1, 2, 3]
+    assert client.post(f"/api/requirements/{rid}/redraft").status_code == 202
+    run(app)
+    db.expire_all()
+    assert [(d.version, d.author) for d in _drafts(db, rid)] == [(2, "user"), (3, "user"), (4, "ai")]
+
+
+def _attest_first_two(db, pid, rid):
+    from app.tender_models import ClaimAttestation
+    for d in _drafts(db, rid)[:2]:
+        db.add(ClaimAttestation(tenant_id=d.tenant_id, pack_id=uuid.UUID(pid), claim_id=uuid.uuid4(), draft_id=d.id,
+                                text_sha256=d.text_sha256, claim_span="x", note="n"))
+    db.commit()
+
+
+class _CountingAI(ScriptedFakeAI):
+    calls = 0
+
+    def complete(self, *a, **k):
+        type(self).calls += 1
+        return super().complete(*a, **k)
+
+
+def _tasks(db, pid):
+    return list(db.scalars(select(AITask).where(AITask.pack_id == uuid.UUID(pid), AITask.kind == "draft")))
+
+
+def test_redraft_at_a_full_attested_cap_is_409_and_queues_nothing(client, app, db, monkeypatch):
+    """T-404 S1: refused before any task is queued, so no model call is paid for."""
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(3):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    _attest_first_two(db, pid, rid)
+    _CountingAI.calls = 0
+    r = client.post(f"/api/requirements/{rid}/redraft")
+    assert r.status_code == 409 and r.json()["error"] == "too_many_versions" and "support" not in r.json()["message"]
+    run(app, _CountingAI())
+    assert _tasks(db, pid) == [] and _CountingAI.calls == 0 and len(_drafts(db, rid)) == 3
+
+
+def test_ai_task_queued_with_room_then_full_makes_no_model_call(client, app, db, monkeypatch):
+    """The handler checks again before the model: room can vanish between queuing and running."""
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(2):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    assert client.post(f"/api/requirements/{rid}/redraft").status_code == 202
+    client.put(f"/api/requirements/{rid}/draft", json={"text": "e2"})
+    _attest_first_two(db, pid, rid)
+    _CountingAI.calls = 0
+    run(app, _CountingAI())
+    db.expire_all()
+    task = _tasks(db, pid)[0]
+    assert task.status == "failed" and task.error_code == "too_many_versions"
+    assert _CountingAI.calls == 0 and len(_drafts(db, rid)) == 3
+
+
+def test_post_draft_cap_check_is_the_backstop_and_reports_tokens(client, app, db, monkeypatch):
+    from app.tender import draft as dr
+    monkeypatch.setattr(app.state.settings, "tender_max_draft_versions", 3)
+    pid, rid = confirmed_pack(client, app)
+    for i in range(2):
+        client.put(f"/api/requirements/{rid}/draft", json={"text": f"e{i}"})
+    assert client.post(f"/api/requirements/{rid}/redraft").status_code == 202
+    client.put(f"/api/requirements/{rid}/draft", json={"text": "e2"})
+    _attest_first_two(db, pid, rid)
+    monkeypatch.setattr(dr, "check_version_room", lambda *a, **k: None)  # simulate losing the race after the early check
+    run(app)
+    db.expire_all()
+    task = _tasks(db, pid)[0]
+    assert task.status == "failed" and task.error_code == "too_many_versions"
+    assert task.input_tokens > 0 and len(_drafts(db, rid)) == 3 and all(d.author == "user" for d in _drafts(db, rid))

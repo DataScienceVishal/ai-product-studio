@@ -170,6 +170,7 @@ function FailedTask({ status }: { status: PackStatus | null }) {
 const FAILED_REASON: Record<string, string> = {
   email_not_verified: "Confirm your email address, then run it again.",
   plan_required: "Your trial or plan has ended. Choose a plan, then run it again.",
+  too_many_versions: "This answer already has the most saved versions allowed. Copy your text into a new question or start a new pack.",
   rate_limited: "Too many requests just now. Wait a minute, then run it again.",
 };
 
@@ -179,6 +180,7 @@ const SLOW_CODES: ReadonlySet<string> = new Set(["timeout", "ai_unavailable"]);
 /** Plain words for a failed task: known refusal codes get a reason, anything else keeps the generic text. */
 export function failedTaskText(kind: string, code: string | null | undefined): string {
   const step = TASK_LABEL[kind] ?? kind;
+  if (code === "too_many_versions") return `The last step (${step}) did not save a new draft. ${FAILED_REASON[code]}`;
   if (code && FAILED_REASON[code]) return `The last step (${step}) did not run. ${FAILED_REASON[code]}`;
   if (code && SLOW_CODES.has(code)) return `The last step (${step}) did not finish: the AI service took too long to answer. You can run it again.`;
   if (code === "internal") return `The last step (${step}) did not finish: something went wrong on our side. Please try again; if it keeps happening, contact support.`;

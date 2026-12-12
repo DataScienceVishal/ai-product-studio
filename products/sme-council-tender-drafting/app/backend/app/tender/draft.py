@@ -474,13 +474,15 @@ def save_version(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, d
     return row
 
 
-def enforce_version_cap(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, cap: int) -> None:
-    """T-400: make room so that after one more save the question has at most `cap` versions. Prunes the oldest versions that
-    nothing in the audit refers to: never the latest, never one with an attestation (it must outlive the draft), and nothing at
-    all when the pack has an export record. Claim-check rows alone do not protect a version (they cascade with it; the
-    latest version's check is kept). If that cannot make room, 409."""
+def _cap_plan(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, cap: int) -> list:
+    """The versions that would be pruned to leave room for one more save (empty when there is room already). Raises the 409
+    when they cannot be found. Never the latest, never one with an attestation (it must outlive the draft), and none at all
+    when the pack has an export record. Claim-check rows alone do not protect a version (they cascade with it; the latest
+    version's check is kept). Export records name no draft version (only the pack, the sign-off and the file hash), so they
+    cannot protect "the exported ones" only; an exported pack is kept whole instead, which means it can reach a permanent 409
+    (see app/DATA.md)."""
     if db.scalar(select(func.count()).select_from(Draft).where(Draft.tenant_id == tenant_id, Draft.requirement_id == requirement_id)) < cap:
-        return
+        return []
     pack_id = db.scalar(select(Requirement.pack_id).where(Requirement.tenant_id == tenant_id, Requirement.id == requirement_id))
     exported = db.scalar(select(func.count()).select_from(ExportRecord).where(ExportRecord.tenant_id == tenant_id, ExportRecord.pack_id == pack_id))
     rows = list(db.execute(select(Draft.id, Draft.version).where(Draft.tenant_id == tenant_id, Draft.requirement_id == requirement_id)
@@ -495,9 +497,23 @@ def enforce_version_cap(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.
     if len(victims) < excess:
         why = ("this pack has been exported, so its saved versions are kept for the audit" if exported else
                "the older ones carry attestations, which are kept for the audit")
-        raise AppError(409, "too_many_versions", f"This answer has {len(rows)} saved versions, the most allowed, and none can be "
-                       f"removed because {why}. Copy your text into another question or ask support to archive old versions.")
-    db.execute(delete(Draft).where(Draft.tenant_id == tenant_id, Draft.id.in_(victims)))
+        raise AppError(409, "too_many_versions", f"This answer has {len(rows)} saved versions, the most allowed, and not enough "
+                       f"can be removed because {why}. To keep working, copy your text into a new question or start a new pack.")
+    return victims
+
+
+def check_version_room(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, cap: int) -> None:
+    """T-404: read-only twin of enforce_version_cap. Raises the same 409 when a save would be refused, so a redraft is
+    turned away before any AI task is queued or model call paid for."""
+    _cap_plan(db, tenant_id, requirement_id, cap)
+
+
+def enforce_version_cap(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, cap: int) -> None:
+    """T-400: make room so that after one more save the question has at most `cap` versions: delete the oldest versions that
+    `_cap_plan` finds nothing in the audit refers to, or 409. Used by user saves and AI redrafts alike (T-404)."""
+    victims = _cap_plan(db, tenant_id, requirement_id, cap)
+    if victims:
+        db.execute(delete(Draft).where(Draft.tenant_id == tenant_id, Draft.id.in_(victims)))
 
 
 def draftable(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID, target: uuid.UUID | None) -> list[Requirement]:
@@ -537,6 +553,12 @@ def draft_handler(sessions: sessionmaker, task: AITask, heartbeat, provider) -> 
         heartbeat()
         with sessions() as db:
             hits = search_evidence(db, task.tenant_id, rtext, limit=APP_PASSAGES, min_score=RETRIEVAL_FLOOR)
+            try:  # T-404: refuse before the model is paid for when the save could not be made (the check after is the backstop)
+                check_version_room(db, task.tenant_id, rid, settings.tender_max_draft_versions)
+            except AppError as error:
+                db.rollback()
+                error.task_tokens = (tin, tout)
+                raise
             db.rollback()
         try:
             d = draft_answer(rtext, limit, marks, hits, task.tenant_id, budget, provider=provider, sessions=sessions,
@@ -557,6 +579,12 @@ def draft_handler(sessions: sessionmaker, task: AITask, heartbeat, provider) -> 
             if db.scalar(select(Requirement.id).where(Requirement.tenant_id == task.tenant_id, Requirement.id == rid,
                                                       Requirement.status == "confirmed")) is None:
                 continue  # removed while drafting
+            try:  # T-404: the version cap applies to AI drafts too; a refusal ends the task with code too_many_versions
+                enforce_version_cap(db, task.tenant_id, rid, settings.tender_max_draft_versions)
+            except AppError as error:
+                db.rollback()
+                error.task_tokens = (tin, tout)  # this draft was paid for but is not saved
+                raise
             save_version(db, task.tenant_id, rid, d, author="ai", word_limit=limit)
             reopen_pack(db, task.tenant_id, task.pack_id)
             db.commit()

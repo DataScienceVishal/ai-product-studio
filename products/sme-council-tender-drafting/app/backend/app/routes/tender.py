@@ -522,6 +522,7 @@ def redraft(req_id: uuid.UUID, request: Request, me: Current = Depends(ai_allowe
         raise AppError(409, "not_draftable", "Only a confirmed question can be drafted.")
     # Take the queue lock before counting, so two concurrent redrafts cannot both pass the limit (T-189 nit 5).
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"draft:{pack.id}:{req_id}"})
+    _draft.check_version_room(db, me.tenant.id, req_id, request.app.state.settings.tender_max_draft_versions)  # T-404: 409 before queuing
     since = datetime.now(timezone.utc) - timedelta(days=1)
     made = db.scalar(select(func.count()).select_from(Draft).where(
         Draft.tenant_id == me.tenant.id, Draft.requirement_id == req_id, Draft.author == "ai", Draft.created_at > since))
