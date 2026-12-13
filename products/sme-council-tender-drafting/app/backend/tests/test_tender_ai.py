@@ -926,7 +926,6 @@ def test_t436_usage_note_is_reset_between_tasks(database, task_id):
 
 
 def test_t436_a_settle_lost_to_a_transient_error_is_retried_once(database, tenant, monkeypatch):
-    monkeypatch.setattr(llm_mod, "SETTLE_RETRY_PAUSE", 0)
     class FlakyBudget(MemBudget):
         def settle(self, handle, i, o, model, failed=False):
             if not self.settles and not getattr(self, "failed_once", False):
@@ -940,7 +939,6 @@ def test_t436_a_settle_lost_to_a_transient_error_is_retried_once(database, tenan
 
 
 def test_t436_a_settle_that_keeps_failing_still_notes_the_usage_for_the_task_row(database, tenant, monkeypatch):
-    monkeypatch.setattr(llm_mod, "SETTLE_RETRY_PAUSE", 0)
     from app.tender.llm import TASK_USAGE
     class DeadBudget(MemBudget):
         def settle(self, *a, **k):
@@ -1011,7 +1009,6 @@ def test_t439_settle_retry_pauses_before_the_second_try(database, tenant, monkey
 
 def test_t439_retry_against_the_real_app_budget_writes_one_row_with_the_actual_tokens(database, tenant, settings, monkeypatch):
     """Review S4(a): the first settle commits, then its acknowledgement is lost; the retry must not double-charge."""
-    monkeypatch.setattr(llm_mod, "SETTLE_RETRY_PAUSE", 0)
     sub = type("S", (), {"status": "active", "provider": None, "plan": "trial"})()
 
     class AckLost(AppBudget):
