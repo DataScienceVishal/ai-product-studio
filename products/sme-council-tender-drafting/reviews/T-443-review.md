@@ -79,3 +79,16 @@ task after a successful pack draft.
   heartbeat/reaper requeues or fails stale draft tasks within minutes.
 - **F-6 (process).** The build note says the full backend suite was not re-run after the cap-test fix. The separate full run should
   confirm this before merge.
+
+## Re-check 1 (C-1 only, diff cc09635b..d7e94e17): PASS
+
+- `tender.tsx:40-47`: `claimCheckReady` now returns false only while a `draft` task is queued or running. In every other case,
+  including no draft task, a failed draft task, or one that has aged out of the last 10, step 2 is enabled and the server decides.
+  This removes all three dead ends from C-1. The server's `drafting_incomplete` 409 is already shown on the page (F-5 frontend test).
+  Other busy states still disable the button through the existing `busy` flag, as before.
+- `checkWaitReason`: "Step 1 is still running" while drafting runs, and "Loading the pack..." before the status has loaded. Both are plain
+  English, and `aria-describedby` is still linked.
+- Tests: new `it.each` cases cover no draft task, a failed draft task, and a done draft task (all enabled, no hint), plus the running case
+  (disabled, hint linked). Ran `vitest run src/pages/tender.test.tsx` in a fresh worktree at d7e94e17: 118 passed. `tsc --noEmit`: clean.
+- Overall verdict: **PASS**, subject to the separate full backend run being green. Follow-ups F-1 to F-6 above still stand as non-blocking.
+  One small addition: when the pack is busy for another reason, the button is disabled with no hint. This was already the case before this branch.
