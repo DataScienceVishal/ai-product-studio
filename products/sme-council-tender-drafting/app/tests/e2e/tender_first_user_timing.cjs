@@ -145,7 +145,8 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
     // ---- 6 check the claims
     begin("6 Check the claims");
     await waitBg(async () => {
-      await Promise.all([page.waitForResponse((r) => r.url().endsWith("/check") && r.request().method() === "POST" && r.status() === 202), click(page.getByRole("button", { name: "Check the claims" }))]);
+      const [checkRes] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/check") && r.request().method() === "POST"), click(page.getByRole("button", { name: "Check the claims" }))]);
+      if (checkRes.status() !== 202) throw new Error(`Check the claims was refused: ${checkRes.status()} ${await checkRes.text()}`); // say why, not a 30 s timeout
       await idle(packId);
       await page.reload(); // the user would see the page refresh itself on its 3 s poll; reload replaces that wait
     });
@@ -178,7 +179,7 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
       const a = page.getByRole("button", { name: "Attest", exact: true });
       if (!(await a.count())) break;
       await click(a.first());
-      await type(page.getByLabel(/Source note/i).first(), "Checked against our own records by the account owner");
+      await type(page.getByLabel(/Where does this fact come from/i).first(), "Checked against our own records by the account owner");
       await click(page.getByRole("button", { name: "Attest this sentence" }));
       result.attest_clicked++;
       await page.waitForTimeout(400);
