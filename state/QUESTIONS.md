@@ -221,3 +221,10 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Options: A) You time the 2-question demo job yourself on recorded results, on the private link once Q-26 is a yes (no spend, about 30 min of your time) ⭐ B) Approve a small live-model cap (about $0.20) for the same try, so model waits are real C) Drop the stopwatch from the private-demo bar for now and report the machine estimate as the limit
 - Recommended: A, because it costs nothing, gives a real person's time on the job that will actually be demoed, and needs no new approval beyond Q-26.
 - If no answer: A after 12 hours (reversible). Nothing is timed until you choose to sit it; meanwhile the demo's limits sheet keeps saying "about 10 min for 2 questions, over 20 for a full pack (machine estimate)".
+
+## Q-28 (status: held, send only after Q-26 is answered A; queued by run 21c4 2026-12-13T11:45Z, T-448; spend cap, so no default)
+- Decision: Which AI token caps should the private Azure demo run with?
+- Context: A real 9-question pack needs about 78k tokens (about $0.075 at gpt-5-mini prices) but today a trial day allows only extraction plus about one answer. Details and checked numbers: products/sme-council-tender-drafting/reviews/T-448-cap-proposal.md (validator PASS).
+- Options: A) Keep today's caps; the full pack is shown from the pre-drafted Sample pack ($0 extra) B) Raise caps for the private demo only: global 98,000/day, trial share 100%, trial 98,000/day and 200,000/month; one full real pack a day, no new spend, worst case $6.08/month inside the approved $6.10 line; revert before any public trial ⭐ C) Size for a public trial of 3 packs a day: global 270,000/day, AI budget $17/month (worst case $16.74, about $10.64 above the approved line)
+- Recommended: B, because it lets a real pack finish live at no new spend. (Proposal file letters: A=A, B=option C, C=option D.)
+- If no answer: waits (spend setting); today's caps stay (A) and the studio works on other tasks.

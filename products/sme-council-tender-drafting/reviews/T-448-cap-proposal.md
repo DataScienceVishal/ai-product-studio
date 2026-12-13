@@ -51,7 +51,7 @@ Notes on D: against the $80 credit, about $21 is already used on models, leaving
 **Option C**, for the private demo deployment only. It finishes a real pack inside the approved $6.10 line (worst case $6.08, expected well under $1 for a few demo packs), so it needs no new money, only an operator decision to run the demo with these env values. Keep the default caps for any public trial. Do B later if public trial capacity is wanted, and D only with a real trial-demand signal after selling unlocks.
 
 ## Question for Vishal (send after Q-26 is answered; spend, so no default)
-**Q-?: For the private demo on Azure, which AI token caps should we run?**
+**Q-28: For the private demo on Azure, which AI token caps should we run?**
 - A. Keep today's caps. The live demo shows extraction plus about one drafted answer; the full pack is shown from the pre-drafted Sample pack. Cost: $0 extra, worst case $6.08 a month.
 - **C. (recommended) Raise the caps for the private demo only**: global 98,000 a day, trial share 100%, trial 98,000 a day and 200,000 a month. Usually one full real 9-question pack a day (an unusually long tender may stop on the last checks). Cost: no new spend, worst case $6.08 a month, about $0.075 a pack. Revert before any public trial.
 - D. Public trial sized for 3 packs a day: global 270,000 a day, AI budget raised to $17 a month. Worst case $16.74 a month (about $10.64 above the approved line), expected about $8.
