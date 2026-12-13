@@ -27,3 +27,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 
 - run 75cf (07:32Z): main backend suite green again (T-453): a frontend tidy-up had removed the plain-English text for one note code; restored. 13717 passed, 0 failed.
 - run 75cf (07:40Z): T-449 finished (trial-allowance startup warning, e2e env validation, missing tests); merged with full suite green (13721 passed). Lows in T-454.
+- run 75cf (07:52Z): three small tender fixes merged with full suite green (13724 passed): AI token accounting on failed tasks uses one source; a startup warning now goes through the redacting log formatter; the e2e script no longer echoes possibly-secret settings. Lows in T-455.
