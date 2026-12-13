@@ -138,6 +138,11 @@ class Settings(BaseSettings):
     # Azure OpenAI line in state/BUDGET.md, inside the studio's $80 credit. Raising it needs Vishal's approval.
     ai_monthly_budget_usd: float = Field(default=DEFAULT_MONTHLY_BUDGET_USD, gt=0, allow_inf_nan=False)
     ai_trial_share: float = 0.5  # all free trials together may use at most this share of the global budget
+    # T-447: the free trial's own allowance (billing.PLANS["trial"] holds the same defaults). Operator knobs for a demo or a
+    # pilot; the defaults are the approved ones. Still bounded at run time by the global daily cap and the trial share above
+    # (reserve() refuses past either), and refused at start when the daily figure could never fit inside them.
+    trial_ai_daily_tokens: int = Field(default=30_000, ge=1)
+    trial_ai_monthly_tokens: int = Field(default=100_000, ge=1)
     ai_concurrent_calls: int = 8  # in-process cap, so slow AI calls can't take every request thread
     ai_calls_per_tenant_at_once: int = 2
 
@@ -173,6 +178,16 @@ class Settings(BaseSettings):
                              f"{FRONTEND_TIMEOUT_MARGIN_SECONDS:g} s below FRONTEND_TIMEOUT_SECONDS "
                              f"({self.frontend_timeout_seconds:g}): the browser would give up before the AI call ends. "
                              "Lower the deadline, or raise FRONTEND_TIMEOUT_SECONDS (the browser reads it from /api/config)")
+        if self.trial_ai_daily_tokens > self.trial_ai_monthly_tokens:
+            raise ValueError(f"TRIAL_AI_DAILY_TOKENS ({self.trial_ai_daily_tokens}) can't exceed "
+                             f"TRIAL_AI_MONTHLY_TOKENS ({self.trial_ai_monthly_tokens})")
+        if not 0 < self.ai_trial_share <= 1:
+            raise ValueError("AI_TRIAL_SHARE must be above 0 and at most 1")
+        trial_pool = int(self.ai_global_daily_tokens * self.ai_trial_share)
+        # only an explicitly set figure is held to the pool: the default stays valid with the tiny global caps some cost-guard tests use
+        if "trial_ai_daily_tokens" in self.model_fields_set and self.trial_ai_daily_tokens > trial_pool:
+            raise ValueError(f"TRIAL_AI_DAILY_TOKENS ({self.trial_ai_daily_tokens}) can't exceed the trial pool "
+                             f"(AI_GLOBAL_DAILY_TOKENS x AI_TRIAL_SHARE = {trial_pool}): a tenant could never use it")
         if self.new_trials_hard_per_day < self.new_trials_per_day:
             raise ValueError(f"NEW_TRIALS_HARD_PER_DAY ({self.new_trials_hard_per_day}) must be at least "
                              f"NEW_TRIALS_PER_DAY ({self.new_trials_per_day}): the hard cap is the backstop above the soft alert")

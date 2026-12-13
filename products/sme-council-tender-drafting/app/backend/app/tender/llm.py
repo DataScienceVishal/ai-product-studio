@@ -84,8 +84,11 @@ class AppBudget:
         """Same limits as the starter's AI route: trials and limited providers get the trial plan and daily caps."""
         limited = sub.status == "trialing" or sub.provider in LIMITED_PROVIDERS
         plan = PLANS["trial"] if limited else PLANS.get(sub.plan, PLANS["trial"])
-        return cls(sessions, tenant_id, feature, monthly_cap=plan.ai_monthly_tokens,
-                   daily_cap=plan.ai_daily_tokens if limited else None, trial=limited,
+        monthly, daily = plan.ai_monthly_tokens, plan.ai_daily_tokens
+        if limited:  # T-447: the operator's trial allowance (config defaults equal the PLANS["trial"] figures)
+            monthly, daily = settings.trial_ai_monthly_tokens, settings.trial_ai_daily_tokens
+        return cls(sessions, tenant_id, feature, monthly_cap=monthly,
+                   daily_cap=daily if limited else None, trial=limited,
                    global_daily_cap=settings.ai_global_daily_tokens,
                    trial_pool_cap=int(settings.ai_global_daily_tokens * settings.ai_trial_share),
                    max_in_flight=settings.ai_calls_per_tenant_at_once)

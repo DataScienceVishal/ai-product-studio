@@ -600,3 +600,19 @@ def test_check_is_refused_after_a_partial_drafting_failure_t443(client, app, db)
     assert r.status_code == 409, r.text
     assert "drafting_incomplete" in json.dumps(r.json()) and "draft the answers again first" in json.dumps(r.json())
     assert db.scalar(select(AITask).where(AITask.pack_id == uuid.UUID(pid), AITask.kind == "claimcheck")) is None  # nothing queued
+
+
+def test_requirements_list_says_which_questions_are_drafted_t447(client, app, db):
+    pid, rid = confirmed_pack(client, app)
+    rows = {r["id"]: r for r in client.get(f"/api/packs/{pid}/requirements").json()["requirements"]}
+    assert rows[rid]["drafted"] is False
+    draft_now(client, app, pid)
+    rows = {r["id"]: r for r in client.get(f"/api/packs/{pid}/requirements").json()["requirements"]}
+    assert rows[rid]["drafted"] is True
+    from app.tender_models import Requirement
+    req = db.scalar(select(Requirement).where(Requirement.id == uuid.UUID(rid)))
+    db.add(Requirement(tenant_id=req.tenant_id, pack_id=req.pack_id, seq=98, ref="8", kind="question", text="Another question.",
+                       status="confirmed", origin="user"))
+    db.commit()
+    rows = client.get(f"/api/packs/{pid}/requirements").json()["requirements"]
+    assert sorted(r["drafted"] for r in rows) == [False, True]

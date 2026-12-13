@@ -12,8 +12,13 @@ const path = require("node:path");
 
 const BASE = process.env.E2E_BASE_URL || "http://127.0.0.1:4173";
 const ROOT = process.env.TENDER_PRODUCT_DIR || path.resolve(__dirname, "../../..");
-// E2E_TIMING_MODE=demo (default): the S04 demo pack and demo evidence. On ScriptedFakeAI's heuristic mode the S04 extraction is junk
-// (15 items, not the real 9 questions) and sign-off stays blocked, so this mode measures the UI path up to the block.
+// E2E_TIMING_MODE=demo (default): the S04 demo pack and demo evidence. ScriptedFakeAI's heuristic mode extracts 15 items from S04 (a real model
+// extracts about 9 questions), so drafting and checking all of them costs more tokens than the free trial's 30,000 a day. T-447: this mode
+// therefore needs the API started with a larger trial allowance (operator settings, defaults unchanged elsewhere):
+//   E2E_API_EXTRA_ENV="TRIAL_AI_DAILY_TOKENS=400000 TRIAL_AI_MONTHLY_TOKENS=1000000 AI_GLOBAL_DAILY_TOKENS=1000000" \
+//   E2E_ONLY=tender_first_user_timing bash scripts/e2e.sh
+// (AI_GLOBAL_DAILY_TOKENS is raised too because the trial pool is 50% of it and TRIAL_AI_DAILY_TOKENS may not exceed the pool; the fake AI costs nothing.)
+// Without it the run fails at "Check the claims" with the server's ai_daily_cap_reached / drafting_incomplete refusal: that failure is real, not hidden.
 // E2E_TIMING_MODE=clean: the e2e fixtures (2-question tender, 2 one-sentence evidence files, from E2E_FIXTURES) that the fake AI can
 // carry all the way to export: measures the draft/check/review/sign-off/export UI path end to end.
 const MODE = process.env.E2E_TIMING_MODE || "demo";
@@ -146,6 +151,10 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
     // ---- 6 check the claims
     begin("6 Check the claims");
     await waitBg(async () => {
+      // T-447: the button waits, with a visible reason, while a confirmed question has no draft: report that reason (usually the trial's daily AI cap), not a 30 s timeout
+      const checkBtn = page.getByRole("button", { name: "Check the claims" });
+      for (let i = 0; i < 24 && (await checkBtn.isDisabled()); i++) await page.waitForTimeout(250); // the page refreshes on its poll
+      if (await checkBtn.isDisabled()) throw new Error(`Check the claims is disabled: ${(await page.getByTestId("check-hint").innerText().catch(() => "no reason shown")).trim()} (see the script header: demo mode needs a larger trial allowance)`);
       const [checkRes] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/check") && r.request().method() === "POST"), click(page.getByRole("button", { name: "Check the claims" }))]);
       if (checkRes.status() !== 202) throw new Error(`Check the claims was refused: ${checkRes.status()} ${await checkRes.text()}`); // say why, not a 30 s timeout
       await idle(packId);
@@ -176,7 +185,7 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
     let cov = await read("coverage", "content");
     const blockMsg = async () => (await page.getByText("Sign-off is not possible yet:").count()) ? (await page.getByText("Sign-off is not possible yet:").first().locator("xpath=..").innerText()) : null;
     result.attest_clicked = 0;
-    for (let guard = 0; guard < 60; guard++) {
+    for (let guard = 0; guard < 500; guard++) {  // T-447: the fake AI's 15 junk items give well over 60 unsupported claims; attest every one (a real S04 pack has far fewer)
       const a = page.getByRole("button", { name: "Attest", exact: true });
       if (!(await a.count())) break;
       await click(a.first());

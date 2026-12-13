@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs the end-to-end test: fresh database, migrations, API on :8000, built frontend on :4173.
+# E2E_API_EXTRA_ENV: optional extra KEY=VALUE settings for the API process, space separated, e.g. the demo timing run's raised trial allowance.
 # Needs Postgres reachable at E2E_DATABASE_URL (a database the script can drop and create).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -55,6 +56,7 @@ setsid "$python" "$here/tests/e2e/db_proxy.py" "$E2E_DB_DOWN_FLAG" "$proxy_port"
 proxy_pid=$!
 for _ in $(seq 1 20); do port_free "$proxy_port" || break; sleep 0.25; done  # wait until the proxy listens
 port_free "$proxy_port" && { echo "the database proxy did not start on port $proxy_port; see $logs/db_proxy.log"; cat "$logs/db_proxy.log"; exit 1; }
+if [ -n "${E2E_API_EXTRA_ENV:-}" ]; then export $E2E_API_EXTRA_ENV; fi  # word-split on purpose: KEY=VALUE pairs
 ENV=dev DATABASE_URL="$api_db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
   CORS_ORIGINS="[\"http://127.0.0.1:$web_port\"]" AI_PROVIDER=fake BILLING_PROVIDER=mock LOG_LEVEL=INFO \
   REQUIRE_EMAIL_VERIFICATION=false MOCK_CHECKOUT_ENABLED=true AI_WORKER_THREADS=2 \

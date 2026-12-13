@@ -43,7 +43,6 @@ class CheckoutIn(BaseModel):
 
 @router.get("/plans")
 def plans(request: Request):
-    trial = PLANS["trial"]
     return {
         "plans": [{"id": p.id, "name": p.name, "price_pence": p.price_pence, "currency": p.currency,
                    "interval": p.interval, "ai_monthly_tokens": p.ai_monthly_tokens}
@@ -52,7 +51,8 @@ def plans(request: Request):
         # T-94: while the provider is in LIMITED_PROVIDERS every plan's AI use is capped at the trial allowance
         # (the AI routes), so the page must not promise the plan's own allowance yet.
         "ai_allowance": {"trial_sized": request.app.state.settings.billing_provider in LIMITED_PROVIDERS,
-                         "monthly_tokens": trial.ai_monthly_tokens, "daily_tokens": trial.ai_daily_tokens},
+                         "monthly_tokens": request.app.state.settings.trial_ai_monthly_tokens,
+                         "daily_tokens": request.app.state.settings.trial_ai_daily_tokens},
     }
 
 

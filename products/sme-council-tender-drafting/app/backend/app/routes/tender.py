@@ -412,7 +412,10 @@ def list_requirements(pack_id: uuid.UUID, me: Current = Depends(current), db: Se
                                                               Requirement.status != "removed").order_by(Requirement.seq))
     rows = list(rows)
     modes = source_modes(db, me.tenant.id, rows)
-    return {"requirements": [req_out(r, modes) for r in rows]}
+    # T-447 (reviewer S2): `drafted` lets the pack page explain why "Check the claims" waits (the server refuses it with 409 drafting_incomplete)
+    drafted = set(db.scalars(select(Draft.requirement_id).where(Draft.tenant_id == me.tenant.id,
+                                                                Draft.requirement_id.in_([r.id for r in rows])))) if rows else set()
+    return {"requirements": [{**req_out(r, modes), "drafted": r.id in drafted} for r in rows]}
 
 
 def _lock_pack(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID) -> TenderPack:
