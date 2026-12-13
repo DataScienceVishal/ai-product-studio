@@ -321,13 +321,26 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
   const reloadAll = () => { pack.reload(); docs.reload(); reqs.reload(); cov.reload(); };
   const flaggedFirst = flaggedRows(cov.data?.rows ?? []);
   const { status, busy, refresh } = usePackStatus(id, reloadAll);
+  // Also reload the requirements whenever the latest task's id or status changes, not only on busy -> idle.
+  const latestTask = status?.tasks[0];
+  const taskKey = latestTask ? `${latestTask.id}:${latestTask.status}` : "";
+  const seenTaskKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (status === null) return;
+    if (seenTaskKey.current !== null && seenTaskKey.current !== taskKey) reqs.reload();
+    seenTaskKey.current = taskKey;
+  }, [status, taskKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [problem, setProblem] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
 
   const act = async (path: string) => {
     setWorking(true);
     setProblem(null);
-    try { await api(`/api/packs/${id}/${path}`, { method: "POST" }); await refresh(); } catch (err) { setProblem(aiErrorText(err)); if (isUnverified403(err)) onMeStale?.(); }
+    try {
+      await api(`/api/packs/${id}/${path}`, { method: "POST" });
+      await refresh();
+      if (path === "draft") reqs.reload(); // a fast task can finish without a poll ever seeing it busy: refresh the `drafted` flags now
+    } catch (err) { setProblem(aiErrorText(err)); if (isUnverified403(err)) onMeStale?.(); }
     setWorking(false);
   };
   const upload = async (file: File | undefined) => {
