@@ -32,9 +32,12 @@ def test_l6_old_readings_kept_fail_closed():
 
 def test_l6_honest_cases_pass():
     assert not miss("we work with Tesco today")
-    assert not miss("we work with Tes​co today") or True   # splitting an honest name false-blocks today (fail closed)
-    assert not miss("we work with Tesco​ today")
-    assert not miss("our lead is Sarah​O'Brien", EV) or True
+    assert not miss("we work with Tesco\u200b today")
+    assert not miss("our lead is Sarah\u200bO'Brien", EV)
+
+
+def test_l6_split_honest_name_still_false_blocks_closed():
+    assert miss("we work with Tes\u200bco today")      # fails closed, same as main
 
 
 def test_l6_honest_zwsp_between_names_passes():
@@ -77,3 +80,38 @@ def test_l8_invented_with_footnote_blocks(tail):
 
 def test_l8_names_unchanged_without_marks():
     assert names_in("rated by Tom Jones and O'Brien") == ["Tom Jones", "O'Brien"]
+
+
+# ---- review M1: No characters and marks INSIDE a name must still block (they block on main) ----
+@pytest.mark.parametrize("name", ["Tom\u00b2kins", "As\u00b2da", "Tom\u00bdkins", "Tom\u2460kins", "Tom\u2070kins", "Tom\u2081kins",
+                                  "Tom\u2122kins", "As\u2122da", "Tom Jones\u00b2kins", "Tom Jones\u2122kins", "Tom\u00b2son Jones",
+                                  "Tom\U00010107kins"])
+def test_m1_split_by_no_or_mark_blocks(name):
+    assert miss(f"we work with {name} today")
+
+
+def test_m1_other_caps_run_sites_keep_triggering():
+    from app.tender.claimcheck import _CAPS_RUN
+    for sent in ("We partner with Tom\u00b2son Jones.", "We value Ab\u00b9c Defg.", "We value Tom\u00bd Jones.", "We partner with Tom Jones\u00b2kins."):
+        assert _CAPS_RUN.search(sent), sent
+
+
+def test_m1_honest_trailing_marks_still_pass():
+    assert not miss("we work with Tom Jones\u00b2 today")
+    assert not miss("we work with Trustpilot\u00b2 today")
+    assert not miss("we work with Tesco\u2122 today")
+
+
+# ---- review S1 / M2 ----
+@pytest.mark.parametrize("seq", ["\u00ad\u200b", "\u200b\u200b\u00ad", "\u200b\u2060\u200d"])
+def test_s1_run_of_format_chars_blocks(seq):
+    assert miss(f"we work with Tom{seq}kins today")
+    assert "Tomkins" in names_in(f"we work with Tom{seq}kins today")
+
+
+def test_m2_long_runs_are_linear():
+    import time
+    for text in ("\u200b" * 100_000, "a" + "\u200b" * 100_000, "Ab\u200b" * 30_000, "Ab\u00b2" * 30_000):
+        t = time.time()
+        names_missing(text, EV)
+        assert time.time() - t < 3

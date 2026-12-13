@@ -117,10 +117,30 @@ _UC = "A-Z" + "".join(c for c in map(chr, range(0xC0, 0x530)) if c.isupper())
 _APOS = "'\u2018\u2019\u02bc"
 # T-462 (L8): category No (superscripts, fractions) is not a name letter, and a name word ends before anything that is not a letter (a digit, a
 # footnote mark), so "Trustpilot²" reads "Trustpilot" and "Asda2" reads "Asda".
-_NO = "".join(re.escape(c) for c in map(chr, range(0x10000)) if unicodedata.category(c) == "No")
+_NO = "".join(re.escape(c) for c in map(chr, range(0x110000)) if unicodedata.category(c) == "No")
 _LET = rf"(?:(?![{_NO}])[^\W\d_])"
 _NAME_W = rf"(?:[A-Z][{_APOS}])?[{_UC}]{_LET}+(?!{_LET})"
-_CAPS_RUN = re.compile(rf"\b{_NAME_W}(?:\s+{_NAME_W})+")   # T-382: O'Brien joins a run
+_CAPS_RUN_NEW = re.compile(rf"\b{_NAME_W}(?:\s+{_NAME_W})+")   # T-382: O'Brien joins a run
+# T-462 (M1): main's pattern (No characters count as letters). A hidden-fact trigger must fire if EITHER matches, so a superscript or fraction
+# inside a name ("Tom Jones²kins") still triggers as it did before T-462.
+_NAME_W_OLD = rf"(?:[A-Z][{_APOS}])?[{_UC}][^\W\d_]+"
+_CAPS_RUN_OLD = re.compile(rf"\b{_NAME_W_OLD}(?:\s+{_NAME_W_OLD})+")
+
+
+class _CapsRuns:
+    def finditer(self, s):
+        seen = set()
+        for pat in (_CAPS_RUN_NEW, _CAPS_RUN_OLD):
+            for m in pat.finditer(s):
+                if m.span() not in seen:
+                    seen.add(m.span())
+                    yield m
+
+    def search(self, s, *a):
+        return _CAPS_RUN_NEW.search(s, *a) or _CAPS_RUN_OLD.search(s, *a)
+
+
+_CAPS_RUN = _CapsRuns()
 
 
 def strip_marks(s: str) -> str:
@@ -429,32 +449,34 @@ def _cf_to_space(s: str) -> str:
     return "".join(" " if unicodedata.category(c) == "Cf" else c for c in s)
 
 
+_CF = "".join(re.escape(c) for c in map(chr, range(0x110000)) if unicodedata.category(c) == "Cf")
+_JUNK = re.compile(f"[{_CF}{_NO}\u2122\u2120\u00ae]+")
+
+
 def _cf_context(s: str) -> str:
-    """T-462 (L6): a format character inside a word ("As<SHY>da", "Tom<ZWSP>kins") is deleted when a lower-case letter follows it (the word
-    is one word), else read as a space. An extra reading: it is unioned with the others, never replaces them."""
-    out = []
-    n = len(s)
-    for i, c in enumerate(s):
-        if unicodedata.category(c) == "Cf":
-            j = i + 1
-            while j < n and unicodedata.category(s[j]) == "Cf":
-                j += 1
-            out.append("" if j < n and s[j].islower() and out and out[-1].isalpha() else " ")
-        else:
-            out.append(c)
-    return "".join(out)
+    """T-462 (L6, M1): a run of format characters (zero-width and the like), superscripts, fractions, circled digits or (TM)/(SM)/(R) inside a
+    word ("As<SHY>da", "Tom<ZWSP>kins", "Tom\u00b2kins") is deleted when a letter comes before it and a lower-case letter after it (the word is one
+    word); otherwise a format character is read as a space and the rest is left as written. One decision per run, so linear. An extra reading:
+    it is unioned with the others, never replaces them."""
+    def fix(m):
+        i, j = m.start(), m.end()
+        if i and s[i - 1].isalpha() and j < len(s) and s[j].islower():
+            return ""
+        return "".join(" " if unicodedata.category(c) == "Cf" else c for c in m.group(0))
+    return _JUNK.sub(fix, s)
 
 
 def names_in(span: str) -> list[str]:
     """T-395 round 2: the names of two readings, unioned, so this never checks fewer names than the raw text gives: the raw text with each
     format character (zero-width and the like) read as a space, and the NFKC-folded text likewise (U+02BC as '). A name glued to a
     lowercase word or digit by a zero-width character ("the<ZWSP>Asda", "x(TM)Asda") is thus still read, and "Sarah<ZWSP>O'Brien" is two words."""
+    ctx = _cf_context(span)
     span = span.translate(_MARKS)
     raw = _cf_to_space(span).replace("\u02bc", "'")
     out = _names_in_one(raw)
     nfkc = unicodedata.normalize("NFKC", span)
     seen_texts = {raw}
-    for text in (_cf_to_space(nfkc), _cf_context(span), _cf_context(nfkc)):
+    for text in (_cf_to_space(nfkc), ctx, _cf_context(nfkc)):
         text = text.replace("\u02bc", "'")
         if text not in seen_texts:
             seen_texts.add(text)
@@ -468,7 +490,7 @@ def _names_in_one(span: str) -> list[str]:
     that is not the first of a sentence and not a stop word is returned too, so a single-word name is checked."""
     s = re.sub(r"\bFY\s?(?=\d)", " ", strip_marks(span))   # T-293: "FY2025/26" names a financial year, not an organisation
     out, seen = [], set()                  # seen: every word of every name in out (T-290: no re-splitting per word)
-    for m in _CAPS_RUN.finditer(s):
+    for m in _CAPS_RUN_NEW.finditer(s):
         words = m.group(0).split()
         if _starts_unit_at(s, m.start()):
             while words and words[0].casefold() in _COMMON_FIRST:
