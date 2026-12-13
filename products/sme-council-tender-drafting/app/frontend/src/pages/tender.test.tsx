@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
+import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -302,7 +302,7 @@ describe("evidence library", () => {
       "POST /api/evidence/documents": (init) => { const f = init.body as FormData; expect(f.get("category")).toBe("accreditation"); expect((f.get("file") as File).name).toBe("a.txt"); docs = [doc]; return reply(201, { passages: 3 }); } });
     render(<EvidencePage />);
     fireEvent.change(await screen.findByLabelText("Category"), { target: { value: "accreditation" } });
-    fireEvent.change(screen.getByLabelText(/^File/), { target: { files: [new File(["x"], "a.txt")] } });
+    fireEvent.change(screen.getByLabelText(/^Files/), { target: { files: [new File(["x"], "a.txt")] } });
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     expect((await screen.findByText(/3 passages are now available/))).toBeTruthy();
     expect(await screen.findByText("quality.txt")).toBeTruthy();
@@ -313,11 +313,150 @@ describe("evidence library", () => {
     serve({ "GET /api/evidence/documents": { documents: [] },
       "POST /api/evidence/documents": () => reply(429, { error: "upload_rate_limited", message: msg }) });
     render(<EvidencePage />);
-    fireEvent.change(await screen.findByLabelText(/^File/), { target: { files: [new File(["x"], "a.txt")] } });
+    fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: [new File(["x"], "a.txt")] } });
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(msg);
     expect(alert.textContent).not.toMatch(/Too many (AI )?(requests|attempts)/);
+  });
+  describe("many files at once (T-442)", () => {
+    const names = (n: number) => Array.from({ length: n }, (_, i) => new File([`x${i}`], `doc${i}.md`));
+    it("accepts several files and .md in the picker", async () => {
+      serve({ "GET /api/evidence/documents": { documents: [] } });
+      render(<EvidencePage />);
+      const input = (await screen.findByLabelText(/^Files/)) as HTMLInputElement;
+      expect(input.multiple).toBe(true);
+      expect(input.accept).toBe(".pdf,.docx,.txt,.md");
+    });
+    it("uploads each chosen file in turn with the category and shows a result per file", async () => {
+      const seen: string[] = [];
+      let inflight = 0, maxInflight = 0;
+      const m = serve({ "GET /api/evidence/documents": { documents: [] },
+        "POST /api/evidence/documents": async (init) => {
+          const f = init.body as FormData; seen.push(`${(f.get("file") as File).name}:${f.get("category")}`);
+          inflight++; maxInflight = Math.max(maxInflight, inflight); await new Promise((r) => setTimeout(r, 5)); inflight--;
+          const name = (f.get("file") as File).name;
+          return name === "doc1.md" ? reply(409, { error: "duplicate_document", message: "You've already uploaded that file." }) : reply(201, { passages: 2 });
+        } });
+      render(<EvidencePage />);
+      fireEvent.change(await screen.findByLabelText("Category"), { target: { value: "case_study" } });
+      fireEvent.change(screen.getByLabelText(/^Files/), { target: { files: names(3) } });
+      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+      expect(await screen.findByText(/Added 2 of 3 files: 4 passages/)).toBeTruthy();
+      expect(seen).toEqual(["doc0.md:case_study", "doc1.md:case_study", "doc2.md:case_study"]);
+      expect(maxInflight).toBe(1);
+      const list = within(screen.getByTestId("evidence-results"));
+      expect(list.getByText("doc1.md").parentElement!.textContent).toContain("already uploaded");
+      expect(list.getByText("doc0.md").parentElement!.textContent).toContain("Added (2 passages)");
+      expect(list.getByText("doc2.md").parentElement!.textContent).toContain("Added (2 passages)");
+      await waitFor(() => expect(calls(m, "GET /api/evidence/documents")).toBe(2));
+    });
+    it("a 429 stops the queue and says which files were not uploaded", async () => {
+      const msg = "You've reached the limit of 60 evidence uploads an hour. Try again in about 12 minutes.";
+      let n = 0;
+      const m = serve({ "GET /api/evidence/documents": { documents: [] },
+        "POST /api/evidence/documents": () => (++n === 2 ? reply(429, { error: "upload_rate_limited", message: msg }) : reply(201, { passages: 1 })) });
+      render(<EvidencePage />);
+      fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: names(4) } });
+      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain(msg);
+      expect(alert.textContent).toContain("2 files were not uploaded");
+      expect(calls(m, "POST /api/evidence/documents")).toBe(2);
+      const list = within(screen.getByTestId("evidence-results"));
+      expect(list.getByText("doc2.md").parentElement!.textContent).toContain("Not uploaded");
+      expect(list.getByText("doc3.md").parentElement!.textContent).toContain("Not uploaded");
+      expect(list.getByText("doc0.md").parentElement!.textContent).toContain("Added");
+    });
+    it("a too-large or unsupported file does not stop the others", async () => {
+      const m = serve({ "GET /api/evidence/documents": { documents: [] },
+        "POST /api/evidence/documents": (init) => (((init.body as FormData).get("file") as File).name === "big.pdf"
+          ? reply(413, { error: "too_large", message: "That file is over the 20 MB limit." }) : reply(201, { passages: 1 })) });
+      render(<EvidencePage />);
+      fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: [new File(["a"], "a.txt"), new File(["b"], "big.pdf"), new File(["c"], "pic.png"), new File(["d"], "d.md")] } });
+      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+      expect(await screen.findByText(/Added 2 of 4 files/)).toBeTruthy();
+      expect(calls(m, "POST /api/evidence/documents")).toBe(3); // pic.png never leaves the browser
+      const list = within(screen.getByTestId("evidence-results"));
+      expect(list.getByText("big.pdf").parentElement!.textContent).toContain("over the 20 MB limit");
+      expect(list.getByText("pic.png").parentElement!.textContent).toContain("not supported");
+    });
+    it("says how many files were not added next to the green notice when some are refused", async () => {
+      serve({ "GET /api/evidence/documents": { documents: [] },
+        "POST /api/evidence/documents": (init) => (((init.body as FormData).get("file") as File).name === "doc1.md" ? reply(409, { error: "duplicate_document", message: "dup" }) : reply(201, { passages: 1 })) });
+      render(<EvidencePage />);
+      fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: names(3) } });
+      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+      expect(await screen.findByText(/Added 2 of 3 files.*1 file was not added \(see below\)/)).toBeTruthy();
+    });
+    it("stops sending when the page is left mid-queue", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => { release = r; });
+      const m = serve({ "GET /api/evidence/documents": { documents: [] },
+        "POST /api/evidence/documents": async () => { await gate; return reply(201, { passages: 1 }); } });
+      const { unmount } = render(<EvidencePage />);
+      fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: names(3) } });
+      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+      await waitFor(() => expect(calls(m, "POST /api/evidence/documents")).toBe(1));
+      unmount(); release();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(calls(m, "POST /api/evidence/documents")).toBe(1);
+    });
+    it("stops the queue on a 401 like on a 429", async () => {
+      const m = serve({ "GET /api/evidence/documents": { documents: [] },
+        "POST /api/evidence/documents": () => reply(401, { error: "unauthenticated", message: "Please sign in." }) });
+      render(<EvidencePage />);
+      fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: names(3) } });
+      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("2 files were not uploaded");
+      expect(calls(m, "POST /api/evidence/documents")).toBe(1);
+    });
+    describe("busy server", () => {
+      const run = () => { uploadWait.scale = 0; };
+      afterEach(() => { uploadWait.scale = 1; });
+      it("waits and retries a file once on 503 tenant_busy", async () => {
+        run();
+        let n = 0;
+        const m = serve({ "GET /api/evidence/documents": { documents: [] },
+          "POST /api/evidence/documents": () => (++n === 1 ? reply(503, { error: "tenant_busy", message: "Still reading." }) : reply(201, { passages: 1 })) });
+        render(<EvidencePage />);
+        fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: names(2) } });
+        fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+        expect(await screen.findByText(/Added 2 of 2 files/)).toBeTruthy();
+        expect(calls(m, "POST /api/evidence/documents")).toBe(3);
+      });
+      it("stops the queue and lists the rest when it is still busy after the retry", async () => {
+        run();
+        const m = serve({ "GET /api/evidence/documents": { documents: [] },
+          "POST /api/evidence/documents": () => reply(503, { error: "busy", message: "The server is busy." }) });
+        render(<EvidencePage />);
+        fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: names(3) } });
+        fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+        expect((await screen.findByRole("alert")).textContent).toContain("2 files were not uploaded");
+        expect(calls(m, "POST /api/evidence/documents")).toBe(2);
+        expect(within(screen.getByTestId("evidence-results")).getByText("doc2.md").parentElement!.textContent).toContain("Not uploaded");
+      });
+    });
+    it("prevents the browser from opening a file dropped outside the zone while the page is shown", async () => {
+      serve({ "GET /api/evidence/documents": { documents: [] } });
+      const { unmount } = render(<EvidencePage />);
+      await screen.findByLabelText(/^Files/);
+      const ev = () => { const e = new Event("drop", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+      expect(ev()).toBe(true);
+      unmount();
+      expect(ev()).toBe(false);
+    });
+    it("takes files dropped on the evidence page and uploads them", async () => {
+      const m = serve({ "GET /api/evidence/documents": { documents: [] }, "POST /api/evidence/documents": () => reply(201, { passages: 1 }) });
+      render(<EvidencePage />);
+      const zone = await screen.findByTestId("evidence-dropzone");
+      fireEvent.dragOver(zone, { dataTransfer: { files: [] } });
+      fireEvent.drop(zone, { dataTransfer: { files: names(3) } });
+      expect((await screen.findByTestId("evidence-picked")).textContent).toContain("3 files chosen");
+      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+      expect(await screen.findByText(/Added 3 of 3 files/)).toBeTruthy();
+      expect(calls(m, "POST /api/evidence/documents")).toBe(3);
+    });
   });
   it("offers sample data on an empty library, calls the endpoint and opens the pack", async () => {
     const m = serve({ "GET /api/evidence/documents": { documents: [] },

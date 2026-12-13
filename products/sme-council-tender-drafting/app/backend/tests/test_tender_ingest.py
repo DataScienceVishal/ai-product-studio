@@ -93,6 +93,28 @@ def test_txt_accepted_for_evidence_only_and_strict(client):
     assert r.status_code == 422
 
 
+def test_markdown_accepted_for_evidence_like_txt_and_not_for_tenders(client):
+    """T-442 F-1: .md is plain UTF-8 text through the same sniff, parse worker and caps as .txt (the type is by bytes, not name)."""
+    body = ("# Quality Policy\n\n" + tf.words(150) + "\n\n## Environment\n\n- " + tf.words(100) + "\n").encode()
+    r = up(client, "/api/evidence/documents", body, "policy.md", category="policy")
+    assert r.status_code == 201, r.text
+    assert r.json()["filename"] == "policy.md" and r.json()["page_mode"] == "text_block" and r.json()["passages"] >= 1
+    assert r.json()["mime"] == "text/plain"
+    r = up(client, "/api/evidence/documents", body, "policy-copy.md")
+    assert r.status_code == 409 and r.json()["error"] == "duplicate_document"
+    r = up(client, "/api/evidence/documents", b"caf\xe9 " * 100, "latin.md")
+    assert r.status_code == 415 and r.json()["error"] == "unsupported_type"
+    r = up(client, "/api/evidence/documents", b"# T\n\nabc\x00def " * 50, "nul.md")
+    assert r.status_code == 415 and r.json()["error"] == "unsupported_type"
+    r = up(client, "/api/evidence/documents", b"\x89PNG\r\n\x1a\n" + b"\x00" * 100, "fake.md")
+    assert r.status_code == 415
+    r = up(client, "/api/evidence/documents", b"  \n\n  ", "blank.md")
+    assert r.status_code == 422 and r.json()["error"] == "no_text"
+    pid = make_pack(client)
+    r = up(client, tender_url(pid), b"# Tender\n\n" + body, "tender.md")  # tenders stay PDF or Word only
+    assert r.status_code == 415 and r.json()["error"] == "unsupported_tender_type"
+
+
 def test_filename_is_sanitised(client):
     r = up(client, "/api/evidence/documents", ("Policy words here. " * 20).encode(), "../../etc/passwd.txt")
     assert r.status_code == 201 and r.json()["filename"] == "passwd.txt"

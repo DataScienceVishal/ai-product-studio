@@ -35,12 +35,12 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
 
 (async () => {
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), "tender-first-user-"));
-  // The Evidence uploader accepts .pdf/.docx/.txt only; the demo evidence is .md, so a tester needs .txt copies (finding F-1).
+  // Since T-442 the Evidence uploader accepts .md and many files at once (findings F-1 and F-3), so the demo .md files are used as they are.
   // E2E_EVIDENCE_PICK="01,04,17" limits the library to those file numbers (default: all 32). Since T-441 the server allows 60 evidence
   // uploads an hour per firm (EVIDENCE_UPLOADS_PER_HOUR) plus 10 tender uploads (UPLOADS_PER_HOUR), separate buckets, so the full 32-file run fits (finding F-2).
   const pickList = (process.env.E2E_EVIDENCE_PICK || "").split(",").map((x) => x.trim()).filter(Boolean);
   const files = MODE === "clean" ? ["evidence1.txt", "evidence2.txt"] : fs.readdirSync(EVID).filter((f) => /^\d\d-.*\.md$/.test(f) && (!pickList.length || pickList.includes(f.slice(0, 2)))).sort();
-  for (const f of files) fs.copyFileSync(path.join(MODE === "clean" ? FIX : EVID, f), path.join(stage, f.replace(/\.md$/, ".txt")));
+  for (const f of files) fs.copyFileSync(path.join(MODE === "clean" ? FIX : EVID, f), path.join(stage, f));
 
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } })).newPage();
@@ -113,16 +113,17 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
     result.confirmed_items = m ? Number(m[1]) : null;
     end();
 
-    // ---- 4 evidence library, one file at a time (the picker takes a single file)
+    // ---- 4 evidence library: choose every file in one pick (the picker is multi-select since T-442), one Upload click
     begin("4 Upload evidence");
     await click(page.getByRole("link", { name: "Evidence", exact: true }));
     await page.getByRole("heading", { name: "Evidence library" }).waitFor();
     await read("evidence library (empty)");
-    for (const f of fs.readdirSync(stage).sort()) {
-      await pick(page.getByLabel(/^File/), path.join(stage, f));
-      await click(page.getByRole("button", { name: "Upload" }));
-      await page.getByText(f).first().waitFor();
-    }
+    const staged = fs.readdirSync(stage).sort();
+    await pick(page.getByLabel(/^Files/), staged.map((f) => path.join(stage, f)));
+    await click(page.getByRole("button", { name: "Upload" }));
+    await page.getByText(/^Added( \d+ of \d+ files)?:/).waitFor({ timeout: 300_000 });
+    if (await page.getByText(/not added \(see below\)|None of the \d+ files were added/).count()) throw new Error("some evidence files were refused: the timing run would measure a partial library");
+    for (const f of staged) await page.getByRole("listitem").filter({ hasText: f }).first().waitFor();
     result.evidence_files = fs.readdirSync(stage).length;
     end();
 

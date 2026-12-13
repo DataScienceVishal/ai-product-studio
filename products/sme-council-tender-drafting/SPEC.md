@@ -41,7 +41,7 @@ New work beyond the starter: PDF and DOCX text extraction with page references; 
 **Must**
 - Starter copy, with product objects and migration; billing, plans and prices switched off (no price shown in the app or demo).
 - Pack upload, text extraction with page references, and the requirement checklist with user edit.
-- Evidence library upload (DOCX, PDF, text), chunked and searchable, with item IDs.
+- Evidence library upload (DOCX, PDF, text and Markdown; many files at once), chunked and searchable, with item IDs.
 - Cited drafting with word-limit enforcement and gap markers.
 - Claim check with the block-on-unsupported rule, and a visible claims table.
 - Coverage check, reviewer sign-off with the firm-responsibility statement, Word export with inline citations and the evidence appendix.
