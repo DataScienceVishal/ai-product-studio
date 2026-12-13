@@ -165,6 +165,29 @@ def test_preflight_refuses_a_closed_group(tmp_path, capsys, monkeypatch):
     assert rc == 7 and "REFUSED" in out and "OK to start" not in out
 
 
+def test_run_refuses_a_closed_group_and_writes_nothing(tmp_path, capsys, monkeypatch):
+    """T-360 (review T-356 S2): the non-dry run() path returns 7 with the closed-group message, before any output dir or call."""
+    closed = L.Ledger(tmp_path / "t" / "ledger_q23.jsonl", cfg23(tmp_path))
+    assert closed.cfg.closed_groups
+    est = {"expected_usd": 0.01, "worst_usd": 0.02, "calls": 1}
+    monkeypatch.setattr(T.M, "parse_specs", lambda _s: ["x"])
+    monkeypatch.setattr(T, "load_items", lambda *_: [])
+    monkeypatch.setattr(T, "estimates", lambda *a, **k: est)
+
+    class Provider:                      # any call is a failure: a closed group must stop before the provider is used
+        cacheable = True
+
+        def __getattr__(self, name):
+            raise AssertionError(f"provider.{name} used")
+
+    out = tmp_path / "out"
+    args = types.SimpleNamespace(specs="x", items=None, out=str(out), dry=False, accept_worst_case=False)
+    rc = T.run(args, ledger=closed, provider=Provider())
+    err = capsys.readouterr().err
+    assert rc == 7 and "group sealed_t340 is closed" in err
+    assert not out.exists() and not (out / "dry").exists()
+
+
 def test_q19_still_requires_scored_preflight_worst(tmp_path):
     raw = json.loads(L.DEFAULT_CONFIG.read_text())
     del raw["scored_preflight_worst_usd"]
