@@ -72,11 +72,17 @@ async function waitIdle(page, packId) {
     step("3. upload evidence");
     await page.getByRole("link", { name: "Evidence", exact: true }).click();
     await page.getByRole("heading", { name: "Evidence library" }).waitFor();
-    for (const name of ["evidence1.txt", "evidence2.txt"]) {
-      await page.getByLabel(/^File/).setInputFiles(path.join(FIX, name));
-      await page.getByRole("button", { name: "Upload" }).click();
-      await page.getByText(name).first().waitFor();
+    const evidenceFiles = ["evidence1.txt", "evidence2.txt"];
+    // One multi-file pick, as a user does (T-442): the files upload one after another and the input is disabled meanwhile.
+    await page.getByLabel(/^Files/).setInputFiles(evidenceFiles.map((n) => path.join(FIX, n)));
+    await page.getByRole("button", { name: "Upload" }).click();
+    const uploads = page.getByTestId("evidence-results").getByRole("listitem");
+    for (const [i, name] of evidenceFiles.entries()) {
+      const row = uploads.nth(i);
+      await row.getByText(name).waitFor({ timeout: LONG });
+      await row.getByText(/Added \(\d+ passages?\)/).waitFor({ timeout: LONG }); // this file's own result, not just its name
     }
+    assert.equal(await uploads.count(), evidenceFiles.length);
 
     step("4. draft answers");
     await page.getByRole("link", { name: "Tender packs" }).or(page.getByRole("link", { name: "Dashboard" })).first().click().catch(() => {});
@@ -99,7 +105,11 @@ async function waitIdle(page, packId) {
     await page.getByRole("link", { name: "Open answer" }).first().click();
     await page.getByRole("columnheader", { name: "Verdict" }).waitFor({ timeout: LONG });
     const claims = await page.locator("body").innerText();
-    assert.match(claims, /\bSupported\b/);
+    assert.match(claims, /\b[1-9]\d* supported claims? \(no action needed\)/); // supported claims fold into one summary (T-443 F-9)
+    await page.getByTestId("supported-claims").waitFor();
+    // Flag-first page: the fake AI supports every claim, so nothing is flagged and there is no "To review" card.
+    assert.equal(await page.getByTestId("review-card").count(), 0, "review card shown with no flagged claims");
+    assert.doesNotMatch(claims, /To review:/);
     assert.doesNotMatch(claims, /unsupported|contradicted|not checked/i);
 
     step("6. coverage and sign-off");
