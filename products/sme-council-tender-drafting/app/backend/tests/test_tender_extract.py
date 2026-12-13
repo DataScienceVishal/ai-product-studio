@@ -783,3 +783,28 @@ def test_t439_a_lost_pack_moved_on_note_does_not_fail_the_task(client, app, db, 
     assert status == ("done", 2), status  # not failed/internal, not requeued
     assert db.scalar(select(AITask.error_code).where(AITask.pack_id == pid, AITask.kind == "extract")) is None
     assert client.get(f"/api/packs/{pid}/status").json()["pack"]["status"] == "drafting"
+
+
+def test_t440_a_failed_second_chunk_keeps_the_first_chunks_tokens_on_the_task(client, app, db, monkeypatch):
+    """T-439 review N1: error.task_tokens only holds the failing call; the task row must still carry every billed call."""
+    orig = ex.make_chunks
+    monkeypatch.setattr(ex, "make_chunks", lambda pages, size=2, overlap=1: orig(pages, 2, 1))
+    billed = []
+
+    class SecondChunkFails(ScriptedFakeAI):
+        def complete(self, system, user, max_output_tokens=1200, *, json_schema=None, effort=None):
+            if not billed:
+                res = super().complete(system, user, max_output_tokens, json_schema=json_schema, effort=effort)
+            else:
+                res = AIResult("not json", 7, 3, "fake")  # billed, but never valid, so the repair try fails too
+            billed.append((res.input_tokens, res.output_tokens))
+            return res
+    pid = setup_pack(client)
+    client.post(f"/api/packs/{pid}/extract")
+    run(app, SecondChunkFails())
+    task = db.execute(select(AITask).where(AITask.pack_id == pid, AITask.kind == "extract")).scalar_one()
+    db.refresh(task)
+    assert task.status == "failed" and task.error_code == "ai_invalid_output"
+    assert len(billed) == 3  # chunk 1, then chunk 2 and its repair try
+    assert (task.input_tokens, task.output_tokens) == (sum(b[0] for b in billed), sum(b[1] for b in billed))
+    assert task.input_tokens > 14  # more than the failing chunk's own two calls

@@ -259,3 +259,11 @@ def _ledger_anywhere(monkeypatch):
     from eval import ledger
 
     monkeypatch.setattr(ledger, "_TEST_ALLOW_ANYWHERE", True)
+
+
+@pytest.fixture(autouse=True)
+def _no_settle_retry_pause(monkeypatch):
+    """T-440: the settle retry waits SETTLE_RETRY_PAUSE seconds; no test should sleep for it (a test may set its own value)."""
+    from app.tender import llm
+
+    monkeypatch.setattr(llm, "SETTLE_RETRY_PAUSE", 0)
