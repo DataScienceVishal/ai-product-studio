@@ -4,7 +4,7 @@
 // Records per step: machine wall time, clicks, file picks, typed characters, words of on-screen text on the screens the user lands on.
 // Then computes a user-time estimate (low/central/high) from stated assumptions plus the recorded live-model time in reviews/A9-check.md.
 // Run: [E2E_EVIDENCE_PICK=01,04,..] E2E_ONLY=tender_first_user_timing bash scripts/e2e.sh   (needs Postgres; see reviews/T-385-results.md)
-// Env: E2E_TIMING_OUT = path for the JSON result (default ./first-user-timing.json); E2E_TIMING_DUMP = dir for per-screen text dumps.
+// Env: E2E_TIMING_OUT = path for the JSON result (default test-results/first-user-timing.json, gitignored); E2E_TIMING_DUMP = dir for per-screen text dumps.
 const { chromium } = require("playwright");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -20,8 +20,9 @@ const MODE = process.env.E2E_TIMING_MODE || "demo";
 const FIX = process.env.E2E_FIXTURES;
 const PACK = MODE === "clean" ? path.join(FIX, "tender.docx") : path.join(ROOT, "demo-data/packs/S04-cleaning-halls-and-toilets.docx");
 const EVID = path.join(ROOT, "demo-data/evidence");
-const OUT = process.env.E2E_TIMING_OUT || "first-user-timing.json";
+const OUT = process.env.E2E_TIMING_OUT || "test-results/first-user-timing.json";
 const DUMP = process.env.E2E_TIMING_DUMP || "";
+fs.mkdirSync(path.dirname(path.resolve(OUT)), { recursive: true });
 const LONG = 180_000;
 
 // ---- recorded live-model time (reviews/A9-check.md, eval/results/R2.jsonl run 5f6a, pack S04, 5 questions) ----
