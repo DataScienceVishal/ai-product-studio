@@ -26,3 +26,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run caf9: the backend test suite on main has 1 failing test since an earlier tender merge (a frontend wording row was removed that a guard test needs). Small fix queued as T-453, first in line for the next run.
 
 - run 75cf (07:32Z): main backend suite green again (T-453): a frontend tidy-up had removed the plain-English text for one note code; restored. 13717 passed, 0 failed.
+- run 75cf (07:40Z): T-449 finished (trial-allowance startup warning, e2e env validation, missing tests); merged with full suite green (13721 passed). Lows in T-454.
