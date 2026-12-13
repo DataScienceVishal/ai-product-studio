@@ -991,7 +991,8 @@ describe("unverified trial users and AI refusals (T-258)", () => {
 
   it("429 shows the per-minute message on the pack page and the draft page", async () => {
     at(`/pack?id=${PID}`);
-    serve(packTable("drafting", { [`POST /api/packs/${PID}/check`]: () => reply(429, { error: "rate_limited", message: "Too many attempts. Please wait a moment and try again." }) }));
+    serve(packTable("drafting", { [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "drafting" }), tasks: [{ id: "d1", kind: "draft", status: "done", error_code: null, attempts: 1 }] },
+      [`POST /api/packs/${PID}/check`]: () => reply(429, { error: "rate_limited", message: "Too many attempts. Please wait a moment and try again." }) }));
     const { unmount } = render(<PackPage me={makeMe()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Check the claims" }));
     expect(await screen.findByText("Too many AI requests in the last minute, try again shortly.")).toBeTruthy();
@@ -1001,6 +1002,65 @@ describe("unverified trial users and AI refusals (T-258)", () => {
     render(<DraftPage me={makeMe()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Redraft" }));
     expect(await screen.findByText("Too many AI requests in the last minute, try again shortly.")).toBeTruthy();
+  });
+
+  const draftTask = (status: string) => ({ id: "d1", kind: "draft", status, error_code: status === "failed" ? "internal" : null, attempts: 1 });
+  const stat = (st: string, tasks: unknown[]) => ({ [`GET /api/packs/${PID}/status`]: { pack: pack({ status: st }), tasks } });
+
+  it("T-443 F-7: the next steps are numbered 1, 2, 3 in order", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting", stat("drafting", [draftTask("done")])));
+    render(<PackPage me={makeMe()} />);
+    const list = await screen.findByRole("list", { name: "Steps, in order" });
+    const items = Array.from(list.querySelectorAll("li")).map((li) => li.textContent);
+    expect(items).toEqual(["1.Draft the answers", "2.Check the claims", "3.Coverage and sign-off"]);
+  });
+
+  it("T-443 F-7: Check the claims waits, with a visible reason, until drafting has finished", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting", stat("drafting", [])));
+    render(<PackPage me={makeMe()} />);
+    await screen.findByRole("button", { name: "Draft the answers" });
+    const check = screen.getByRole("button", { name: "Check the claims" });
+    expect((check as HTMLButtonElement).disabled).toBe(true);
+    const hint = screen.getByTestId("check-hint");
+    expect(hint.textContent).toMatch(/Do step 1 first/);
+    expect(check.getAttribute("aria-describedby")).toBe(hint.id);
+  });
+
+  it("T-443 F-7: Check the claims waits while drafting runs, and after a failed drafting task points back to step 1", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting", stat("drafting", [draftTask("running")])));
+    const { unmount } = render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(screen.getByTestId("check-hint").textContent).toMatch(/still running/));
+    expect(disabled("Check the claims")).toBe(true);
+    unmount();
+    serve(packTable("drafting", stat("drafting", [draftTask("failed")])));
+    render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(screen.getByTestId("check-hint").textContent).toMatch(/Drafting did not finish.*Draft the answers/));
+    expect(disabled("Check the claims")).toBe(true);
+  });
+
+  it("T-443 F-7: Check the claims is enabled, with no reason shown, once drafting is done or the pack is ready", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting", stat("drafting", [draftTask("done")])));
+    const { unmount } = render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(disabled("Check the claims")).toBe(false));
+    expect(screen.queryByTestId("check-hint")).toBeNull();
+    unmount();
+    serve(packTable("ready", stat("ready", [])));
+    render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(disabled("Check the claims")).toBe(false));
+  });
+
+  it("T-443 F-5: a 409 from the server (drafting not finished) is shown in plain words", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting", { ...stat("drafting", [draftTask("done")]),
+      [`POST /api/packs/${PID}/check`]: () => reply(409, { error: "drafting_incomplete", message: "Drafting has not finished: draft the answers again first. 2 questions still have no draft." }) }));
+    render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(disabled("Check the claims")).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Check the claims" }));
+    expect(await screen.findByText(/Drafting has not finished: draft the answers again first/)).toBeTruthy();
   });
 
   it("pack page: the disabled AI buttons point at the hint with aria-describedby", async () => {

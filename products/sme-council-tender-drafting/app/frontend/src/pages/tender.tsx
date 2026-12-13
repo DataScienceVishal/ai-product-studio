@@ -34,6 +34,22 @@ const isUnverified403 = (err: unknown) => err instanceof ApiError && err.status 
 /** True when the server will refuse AI work for this user (mirrors the backend rule: trial plan, verification required, address unverified). */
 export const aiHeld = (me?: Me | null) =>
   !!me && me.subscription.status === "trialing" && me.user.email_verification_required && !me.user.email_verified;
+const CHECK_HINT_ID = "check-hint";
+/** T-443 F-7: "Check the claims" is step 2. It is offered once drafting has finished: the pack is `ready` (everything checked), or
+ *  it is `drafting` with nothing running and the last drafting task succeeded. Before that (or after a failed drafting task) it waits. */
+export function claimCheckReady(s: PackStatus | null): boolean {
+  if (!s) return false;
+  if (s.pack.status === "ready") return true;
+  if (s.pack.status !== "drafting" || isBusy(s)) return false;
+  const lastDraft = s.tasks.find((t) => t.kind === "draft");
+  return !!lastDraft && lastDraft.status === "done";
+}
+export function checkWaitReason(s: PackStatus | null): string {
+  if (s && isBusy(s)) return "Step 1 is still running. Wait for it to finish.";
+  const lastDraft = s?.tasks.find((t) => t.kind === "draft");
+  if (lastDraft && lastDraft.status === "failed") return 'Drafting did not finish. Use "Draft the answers" again first.';
+  return 'Do step 1 first: use "Draft the answers".';
+}
 const AI_HINT = "Verify your email to use AI drafting.";
 const AI_HINT_ID = "ai-hint";
 const heldProps = (held: boolean) => (held ? { "aria-describedby": AI_HINT_ID } : {});
@@ -328,6 +344,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
   const p = status?.pack ?? pack.data;
   const state = p?.status ?? "";
   const hasDocs = (docs.data?.documents.length ?? 0) > 0;
+  const checkReady = claimCheckReady(status);
   const questions = (reqs.data?.requirements ?? []).filter((r) => r.kind === "question" && r.status === "confirmed");
   if (pack.error && !p) { // the pack did not load (not found, or another firm's): no actions to offer, only the error and the way back
     return (
@@ -369,14 +386,26 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
             <Button busy={working} disabled={busy || held || !hasDocs} {...heldProps(held)} onClick={() => act("extract")}>Find the requirements</Button>
           )}
           <Link to={`/checklist?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Review the checklist</Link>
-          {["drafting", "ready"].includes(state) && (
-            <>
-              <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={() => act("draft")}>Draft the answers</Button>
-              <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={() => act("check")}>Check the claims</Button>
-            </>
-          )}
-          <Link to={`/coverage?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Coverage and sign-off</Link>
         </div>
+        {!["drafting", "ready"].includes(state) && <div className="mt-3"><Link to={`/coverage?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Coverage and sign-off</Link></div>}
+        {["drafting", "ready"].includes(state) && (
+          <ol className="mt-4 space-y-3" aria-label="Steps, in order">
+            <li className="flex flex-wrap items-center gap-3">
+              <span aria-hidden="true" className="w-5 font-semibold text-slate-700">1.</span>
+              <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={() => act("draft")}>Draft the answers</Button>
+            </li>
+            <li className="flex flex-wrap items-center gap-3">
+              <span aria-hidden="true" className="w-5 font-semibold text-slate-700">2.</span>
+              <Button variant="secondary" busy={working} disabled={busy || held || !checkReady}
+                {...(held ? heldProps(held) : checkReady ? {} : { "aria-describedby": CHECK_HINT_ID })} onClick={() => act("check")}>Check the claims</Button>
+              {!checkReady && <span id={CHECK_HINT_ID} data-testid="check-hint" className="text-sm text-slate-700">{checkWaitReason(status)}</span>}
+            </li>
+            <li className="flex flex-wrap items-center gap-3">
+              <span aria-hidden="true" className="w-5 font-semibold text-slate-700">3.</span>
+              <Link to={`/coverage?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Coverage and sign-off</Link>
+            </li>
+          </ol>
+        )}
         <AiHint held={held && ["uploaded", "extracting", "review", "drafting", "ready"].includes(state)} />
         {!hasDocs && ["uploaded"].includes(state) && <p className="mt-3 text-sm text-slate-600">Upload the tender document to start.</p>}
       </Card>
