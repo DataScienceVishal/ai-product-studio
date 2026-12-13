@@ -166,8 +166,9 @@ def test_tokens_used_before_a_failure_are_kept_on_the_task(client, app, db):
         if len(calls) == 2:
             raise AppError(429, "ai_daily_cap_reached", "x")
         out = real(*a, **k)
-        out.input_tokens, out.output_tokens = 100, 50
+        first.append((out.input_tokens, out.output_tokens))  # T-440: the task keeps what the model really billed (runner usage)
         return out
+    first = []
     # a second confirmed question
     assert client.post(f"/api/packs/{pid}/requirements", json={"kind": "question", "text": "Describe your training.",
                                                                 "word_limit": 100}).status_code in (200, 201)
@@ -181,7 +182,8 @@ def test_tokens_used_before_a_failure_are_kept_on_the_task(client, app, db):
         dr_mod.draft_answer = orig
     db.expire_all()
     t = db.scalar(select(AITask).where(AITask.kind == "draft").order_by(AITask.created_at.desc()))
-    assert t.status == "failed" and t.error_code == "ai_daily_cap_reached" and (t.input_tokens, t.output_tokens) == (100, 50)
+    assert t.status == "failed" and t.error_code == "ai_daily_cap_reached"
+    assert first and first[0][0] > 0 and (t.input_tokens, t.output_tokens) == first[0]
 
 
 def test_tokens_spent_inside_a_draft_call_that_then_fails_are_kept_on_the_task(client, app, db):
