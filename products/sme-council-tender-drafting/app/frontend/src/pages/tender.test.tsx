@@ -241,11 +241,19 @@ describe("checklist", () => {
     expect(screen.queryByText(/finished after you confirmed the checklist/)).toBeNull();
   });
 
-  it("falls back to plain words for an unknown pack_moved_on row flag (T-446)", async () => {
+  it("shows plain English for a pack_moved_on row flag, not the code (T-446, T-453)", async () => {
     at(`/checklist?id=${PID}`);
     serve(list([req({ flags: ["pack_moved_on"] })]));
     render(<ChecklistPage />);
-    expect(await screen.findByText("pack moved on")).toBeTruthy();
+    expect(await screen.findByText(/suggestions were not added/)).toBeTruthy();
+    expect(screen.queryByText("pack moved on")).toBeNull();
+  });
+
+  it("falls back to plain words for an unknown row flag", async () => {
+    at(`/checklist?id=${PID}`);
+    serve(list([req({ flags: ["some_new_flag"] })]));
+    render(<ChecklistPage />);
+    expect(await screen.findByText("some new flag")).toBeTruthy();
   });
 
   it("shows plain text for the backstop_reached row flag, not the 'full' text (T-282)", async () => {
