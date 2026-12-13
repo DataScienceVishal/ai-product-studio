@@ -1016,30 +1016,24 @@ describe("unverified trial users and AI refusals (T-258)", () => {
     expect(items).toEqual(["1.Draft the answers", "2.Check the claims", "3.Coverage and sign-off"]);
   });
 
-  it("T-443 F-7: Check the claims waits, with a visible reason, until drafting has finished", async () => {
-    at(`/pack?id=${PID}`);
-    serve(packTable("drafting", stat("drafting", [])));
-    render(<PackPage me={makeMe()} />);
-    await screen.findByRole("button", { name: "Draft the answers" });
-    const check = screen.getByRole("button", { name: "Check the claims" });
-    expect((check as HTMLButtonElement).disabled).toBe(true);
-    const hint = screen.getByTestId("check-hint");
-    expect(hint.textContent).toMatch(/Do step 1 first/);
-    expect(check.getAttribute("aria-describedby")).toBe(hint.id);
-  });
-
-  it("T-443 F-7: Check the claims waits while drafting runs, and after a failed drafting task points back to step 1", async () => {
+  it("T-443 F-7: Check the claims waits, with a visible reason, only while a draft task runs", async () => {
     at(`/pack?id=${PID}`);
     serve(packTable("drafting", stat("drafting", [draftTask("running")])));
-    const { unmount } = render(<PackPage me={makeMe()} />);
-    await waitFor(() => expect(screen.getByTestId("check-hint").textContent).toMatch(/still running/));
-    expect(disabled("Check the claims")).toBe(true);
-    unmount();
-    serve(packTable("drafting", stat("drafting", [draftTask("failed")])));
     render(<PackPage me={makeMe()} />);
-    await waitFor(() => expect(screen.getByTestId("check-hint").textContent).toMatch(/Drafting did not finish.*Draft the answers/));
-    expect(disabled("Check the claims")).toBe(true);
+    await waitFor(() => expect(screen.getByTestId("check-hint").textContent).toMatch(/still running/));
+    const check = screen.getByRole("button", { name: "Check the claims" });
+    expect((check as HTMLButtonElement).disabled).toBe(true);
+    expect(check.getAttribute("aria-describedby")).toBe(screen.getByTestId("check-hint").id);
   });
+
+  it.each([["no draft task at all", []], ["the latest draft task failed", [draftTask("failed")]], ["the latest draft task is done", [draftTask("done")]]])(
+    "T-443 C-1: Check the claims is enabled with no reason when %s", async (_n, tasks) => {
+      at(`/pack?id=${PID}`);
+      serve(packTable("drafting", stat("drafting", tasks as unknown[])));
+      render(<PackPage me={makeMe()} />);
+      await waitFor(() => expect(disabled("Check the claims")).toBe(false));
+      expect(screen.queryByTestId("check-hint")).toBeNull();
+    });
 
   it("T-443 F-7: Check the claims is enabled, with no reason shown, once drafting is done or the pack is ready", async () => {
     at(`/pack?id=${PID}`);

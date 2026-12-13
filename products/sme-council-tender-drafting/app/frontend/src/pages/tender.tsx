@@ -35,20 +35,15 @@ const isUnverified403 = (err: unknown) => err instanceof ApiError && err.status 
 export const aiHeld = (me?: Me | null) =>
   !!me && me.subscription.status === "trialing" && me.user.email_verification_required && !me.user.email_verified;
 const CHECK_HINT_ID = "check-hint";
-/** T-443 F-7: "Check the claims" is step 2. It is offered once drafting has finished: the pack is `ready` (everything checked), or
- *  it is `drafting` with nothing running and the last drafting task succeeded. Before that (or after a failed drafting task) it waits. */
+/** T-443 F-7: "Check the claims" is step 2. It waits only while drafting is running; in any other case the button is enabled and the
+ *  server's 409 (drafting_incomplete) explains what is missing. */
 export function claimCheckReady(s: PackStatus | null): boolean {
   if (!s) return false;
-  if (s.pack.status === "ready") return true;
-  if (s.pack.status !== "drafting" || isBusy(s)) return false;
-  const lastDraft = s.tasks.find((t) => t.kind === "draft");
-  return !!lastDraft && lastDraft.status === "done";
+  return !s.tasks.some((t) => t.kind === "draft" && (t.status === "queued" || t.status === "running"));
 }
 export function checkWaitReason(s: PackStatus | null): string {
-  if (s && isBusy(s)) return "Step 1 is still running. Wait for it to finish.";
-  const lastDraft = s?.tasks.find((t) => t.kind === "draft");
-  if (lastDraft && lastDraft.status === "failed") return 'Drafting did not finish. Use "Draft the answers" again first.';
-  return 'Do step 1 first: use "Draft the answers".';
+  if (s && !claimCheckReady(s)) return "Step 1 is still running. Wait for it to finish.";
+  return "Loading the pack...";
 }
 const AI_HINT = "Verify your email to use AI drafting.";
 const AI_HINT_ID = "ai-hint";
