@@ -464,3 +464,77 @@ on `masked` before `_CAPS_RUN` in `_uncovered_invented`, or to extend `_CAPS_RUN
 - L1, L2 (closed for the invisible marks if M5 step 2 is taken; the visible ones stay open), L5, S5, S6, S7 and S8 carry over.
 
 No other fail-open regressions turned up beyond M5 and the accepted L10 rows. The fix is linear, and the tests that exist are meaningful.
+
+## Re-check 4 (head d333231d, M5 fix)
+
+**Verdict: PASS.** M5 is closed. Every mark-before-junk shape blocks on `names_missing`, and that includes my own variants beyond the
+builder's rows. The two additions beyond the suggested fix (the `_drop_marks_before_junk` pre-pass and the NFKC reading of the fixed text)
+are correct and linear. They never block less than the previous head, and every honest NFC name passes. The only rows where the branch
+exports and main blocks are in classes accepted earlier (L10, plus L2 for visible marks) or are toy fragments that predate this commit
+(L12 below). None of them is a medium fail-open.
+
+### Evidence
+
+- Worktree at `origin/p/sme-council-tender-drafting/T-462` d333231d. It is compared with origin/main 4ff1eb28 (the backend matches the
+  merge base) and with the previous head 5a22550e. Tests ran under local Postgres 16.
+- `pytest tests/test_tender_claimcheck_t462.py`: **109 passed**. All 11 files that call `names_in` / `names_missing` (`test_tender_build_docx`,
+  `test_tender_claimcheck`, `_t230 _t232 _t257 _t257b _t286 _t290 _t382 _t395 _t462`): **401 passed, 0 failed** (101 s).
+- **Grid** (6,480 probes on `names_missing` and `_uncovered_invented`, `We work with X today.`). The names are `Tom|kins`, `S|arah Jones`, `As|da`,
+  `Tesc|o`, `O'Br|ien` and `Jon|es`. There are 15 marks: CGJ, VS15, VS16, VS17, Mongolian FVS1, MVS, Khmer U+17B4, U+0301, U+0336, U+20DE,
+  U+0308, U+0300, U+0323, U+20DD and U+05B0. There are 9 junk characters: ™ ℠ ® ² ½ ¹ ZWSP ① ℡. There are 8 positions: mark before junk,
+  two marks before junk, marks on both sides, mark+ZWSP+junk, mark/junk/mark/junk, junk followed by an upper-case letter, mark only, and
+  mark+junk+space.
+
+| position | probes | branch blocks | main blocks |
+|---|---|---|---|
+| mark before junk (M5) | 810 | **809** | 541 |
+| two marks before junk | 810 | **810** | 552 |
+| marks on both sides | 810 | **809** | 541 |
+| mark, ZWSP, junk | 810 | **810** | 552 |
+| mark, junk, mark, junk | 810 | **809** | 541 |
+| junk then an upper-case letter | 810 | **810** | 630 |
+| mark only (L2) | 810 | 639 | 450 |
+| mark, junk, space | 810 | 515 | 541 |
+
+  The three misses are all `Ṣ℡arah Jones`, and that is open on main too: ℡ is not a junk character. There are 0 regressions against main on
+  `_uncovered_invented`. On `names_missing` there are 54 regressions against main, all in the `mark, junk, space` row with ™/℠
+  (`Tom<CGJ>™ kins`, `S̶™ arah Jones`, `As̶™ da`). Main blocks them only because it reads ™ as the letters `TM` (`['TM']`). The
+  unmarked `Tom™ kins` already passes on the branch, so this is the L10 class (a visible mark plus whitespace). Accepted.
+- **Random fuzz** (20,000 strings, 3–8 pieces mixing name fragments, the junk characters above, 12 marks and spaces). Head against the
+  previous head: **0** `_uncovered_invented` regressions and **2** `names_missing` regressions. Both regressions are
+  `½Jo<FVS1><CGJ>nes`-type strings, which now read `Jones`. `Jones` is in the evidence and main passes them too, so they are correct.
+  Head-only blocks: 482. Head against main: 1,352 regressions. In 73 of them main still blocks the junk-deleted text. Every one of those
+  73 is already present at 5a22550e (none is new in d333231d). They are either L2 (a visible mark inside the word, such as `℠To̶ki` or
+  `™️S̈nes`, where the plain `To̶ki` passes on main) or junk before an upper-case letter that splits stop-word or one-letter fragments
+  (`S¹As`, `To①O'nes`). Realistic names of that shape block: `Tom²O'Neill`, `Mc¹Donald`, `Mac™Donald`, `Al²Rashid`, `De™Vere`, `Le¹Roux`,
+  `Tesco™Asda`. Filed as L12.
+- **Honest names** (NFC draft, evidence holding them): `Núñez`, `Zoë`, `Zoë Núñez`, `O'Brien`, `O'Brien's team`, `Tesco™`, `Tesco`, `Tesco®`,
+  `Tesco℠`, `Trustpilot² today`, `L'Oréal`, `L’Oréal`, `L'Oréal™`, `José Ramírez`, `Björn Ångström`, `Søren`, `Zoë™`, `Núñez²`, `Tesco™<VS16>`,
+  `Tesco<VS16>™`, `Trustpilot²<CGJ>` and `Tesco® and Trustpilot™ reviews`. The branch blocks **0 of 24**, and main blocks 10 of them. With
+  the draft in NFD, `Nu`, `L'Ore`, `Rami` and `Bjo` false-block, and they do so on main too (L2, fails closed).
+- **Timing** (`names_missing` + `_uncovered_invented`, 10k / 40k / 100k characters, 11 shapes: `Tom`+CGJ×N+`™kins`, `Tom`+U+0301×N+`™kins`,
+  `Ab`+U+0301×N with no junk (the `[Mn]+` lookahead backtrack), `(a´™)*`, `Ab(´™)*`, `(Tom<CGJ>™<CGJ>kins )*`, `(Ab´^50™)*`, `Tom²´×N kins`,
+  `(T´™ o)*`, VS17×N, and `´^N ™^N`). From 10k to 100k the ratio is **7.6–13.4** for 10x the input, so growth is linear. The worst case is
+  0.70 s at 100k (`Ab`+U+0301×N). Main is 0.05 s there, so the constant factor is up to about 14x main (S8 widened). `_MN_BEFORE_JUNK`
+  is linear because of its lookbehind: only the start of a run of marks tries, and the backtrack inside a run of marks is O(run). The
+  callback's `_JUNK.match` runs only when a letter comes before the marks, and such scans cannot overlap.
+- **Mutations** (applied to the scratch worktree and then reverted; nothing was committed):
+  - Removing the `_drop_marks_before_junk` call: 4 failed.
+  - Removing `_INVIS_MN` from `_is_cf`: 1 failed.
+  - Removing the `nctx` and NFKC(`joined`) readings: 109 passed. The mutant survives, but the readings change behaviour: they add blocks
+    on 7 grid rows (`Ś™ arah Jones`, `Ś² arah Jones`) and on 72 fuzz rows. That is fail-closed and union-only, so it can never block
+    less.
+  - Removing the walk-back in `fix()`: 109 passed, and the behaviour is identical on all 26,480 probes. The pre-pass already removes every
+    mark that the walk-back would step over, because the two conditions are the same.
+
+### Follow-ups (low, file on merge)
+
+- **L10 (widened again).** `Tom<mark>™ kins` and `S̶™ arah Jones` (a mark, then junk, then whitespace) give 54 grid rows. Main blocks them
+  only by reading ™ as `TM`. Same rationale as L10.
+- **L12 (new, predates this commit).** Junk before an upper-case letter splits short or stop-word fragments that then pass (`S¹As`,
+  `To①O'nes`). Realistic surnames of that shape block. The fix would be a dictionary, or treating a 1–2 letter run between junk characters
+  as one word.
+- **S10 (test gap).** The NFKC readings in `names_in` are load-bearing but untested. Pin `Ś™ arah Jones` or a similar row. The walk-back in
+  `fix()` is redundant with `_drop_marks_before_junk`. Either keep it with a comment that says it is defensive, or drop it.
+- **S8 widened.** Up to about 14x main on long runs of marks (0.70 s at 100k). It is linear.
+- L1, L2 (visible marks; NFD `Núñez`, `L'Oréal`, `José Ramírez` false-block, fails closed), L5, L11, S5, S6 and S7 carry over.
