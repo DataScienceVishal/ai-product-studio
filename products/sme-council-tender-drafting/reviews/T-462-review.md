@@ -242,3 +242,129 @@ Add the rows above as tests. Before closing, rerun the fuzz (or an equivalent) s
 - **L9.** `names_missing("We work with ²Asda today.", EV)` is `[]` on both main and the branch: a leading No character hides the name
   because there is no `\b` between `²` and `A`. It is the same on main, so it is not a regression.
 - **S5 and S6 from round 1** stand as follow-ups. **L1, L2 and L5** are still open, as the build note says.
+
+## Re-check 2
+
+Reviewer: reviewer agent. Branch at 4b62a689 ("M3 fix"), compared with merge-base 9a028458 ("main" below; `claimcheck.py` has not changed
+on main since then). Probes ran in two detached worktrees, one process per tree, importing `app.tender.claimcheck` from each. Venv
+Python 3.12, local Postgres 16, `starter_test`.
+
+**Verdict: CHANGES.** M3 is closed for every probe in the round-1 and re-check-1 tables. The three spaced residuals are accepted as low.
+One narrow new fail-open of the M1/M3 kind remains: a **combining mark after the No/(TM) run** (M4 below). The fix is one character
+class.
+
+### Tests
+
+- `pytest tests/test_tender_claimcheck_t462.py -q -o addopts="" -rA`: **64 passed**, 1 warning, 12 s.
+- `pytest tests/test_tender_build_docx.py tests/test_tender_claimcheck.py _t230 _t232 _t257 _t257b _t286 _t290 _t382 _t395 _t462 -q -o addopts=""`
+  (every file that uses `names_in`, `names_missing`, `_CAPS_RUN` or `_cf_context`): **356 passed**, 1 warning, 63 s. The full suite was
+  not rerun here. The lead reruns it on the merged tree.
+
+### 1. M3 probes
+
+Every row in the re-check-1 M3 table now blocks on the branch, on `names_missing`: `Tom²Smith`, `Tom¹Kins`, `Tom½Kins`, `Tom①Kins`,
+`Tom𐄇Kins`, `Tom²³Kins`, `Sarah² Jones`, `Sarah²Jones`, `Sarah²<ZWSP>Jones`, `Tesco² Trustpilot`, `Jones² Tesco`, `Tom™Smith`,
+`Tom ™Kins` and `Tom™<SHY>Kins`. On the covered path, `_uncovered_invented("We partner with Tom Jones T²<ZWSP>omkins now.")` is True
+again. L9 (`²Asda`) now blocks too (`['Asda']`), although main lets it through.
+
+### 2. Fuzz, branch vs main (`names_missing` on the sentence, and `_uncovered_invented` with the inserted span as the missing span)
+
+**Run A: 97,464 claims.** Each one inserts one of 31 junk sequences into 14 names (10 invented, 4 in the evidence), at every offset
+(start, inside, end). Each insertion is tried with 0, 1 or 2 spaces or an NBSP after the junk, with or without a space before it, and in
+3 sentence frames, one of which puts it after `Tom Jones`. The junk is Cf (SHY, ZWSP, ZWNJ, ZWJ, WJ, LRM, RLM, BOM, U+2061, U+180E and the
+tag char U+E0041), No (² ¹ ³ ⁰ ⁴ ₁ ½ ⅓ ① 𐄇 ¼), ™ ℠ ® and mixed runs.
+
+**Run B: 51,296 claims.** The same scheme with combining and other marks: U+0301, U+034F CGJ, U+FE0F, U+0336, ᵀ, ˢ, Ⅻ, ©, PUA,
+U+2009, U+3164, ·, ․, ʼ, ’, `-`, and these mixed with ², ™ and ZWSP. Names include `O'Neill`, `Núñez`, `ASDA`, `McDonald` and
+`Tesco Extra`. There are also capitalised-word joins with junk and with space, NBSP or newline between the words.
+
+I sorted every claim where main blocks and the branch passes with one test: **with the junk deleted, or with the junk read as spaces,
+does main still block the text?** If it does not, the branch passes the same thing main already passes as plain text, so nothing new
+exports.
+
+| | main blocks, branch passes | still blocked on main after deleting or spacing the junk |
+|---|---|---|
+| A `names_missing` | 3,450 (2,580 on evidence names) | **0** |
+| A `_uncovered_invented` | 868 | **0** |
+| B `names_missing` | 1,620 | **108**: 92 contain a combining mark after the junk (M4). The other 16 are `Tom²Jones`-type honest fixes. |
+| B `_uncovered_invented` | 301 | **0** |
+
+The branch blocks and main passes on 5,250 claims in A and 816 in B. All of them fail closed.
+
+### 3. The builder's three residuals (decision: **accept as low**)
+
+`Tom² kins`, `Tom½ kins` and `Tom™ kins` belong to a class that the fuzz shows is wider than the three: `Tom ™kins`, `A ™sda`,
+`S ™arah Jones`, `To ™ mkins`, `Sarah² son` and `T²-omkins` / `T²'omkins` / `T²\nOmkins`. All of them return `[]` on the branch and block
+on main.
+
+I accept them as low for three reasons:
+1. Every one shows a visible mark **and** whitespace or punctuation, so a reader sees "Tom² kins", not "Tomkins".
+2. The plain text without the mark (`Tom kins`, `A sda`, `T-omkins`) already passes on main. On main these blocked only because the
+   mark was read as part of a word (`Tom²`, `TMsda`). The branch adds no way to export a name that plain text did not already allow.
+3. The fix would need a dictionary, because these cannot be told apart from the honest `Trustpilot² today` / `Tesco™ stores` that
+   T-462 sets out to stop false-blocking.
+
+They are filed as follow-up L10 below.
+
+### 4. Honest cases and performance
+
+- Branch `[]`, main blocks (the intended fixes): `Tesco™ today`, `Our Trustpilot² today is strong`, `Tesco® and Trustpilot™ reviews`,
+  `Tom Jones² and Sarah O'Brien³ chair it`, `Tesco¹ as a client`, `Trustpilot¹ users`, `Clients: Tesco¹ and Trustpilot².`
+- Still blocked, and main blocks them too, so this fails closed and is not a regression: `We hold an A² rating` (the branch reads
+  `Arating`), `Grade A¹ overall` and `Lot A¹ covers it`. `_frag_join` glues a 1–2 letter capital onto the next lower-case word.
+  Follow-up S7.
+- Timing of `names_missing` + `_uncovered_invented` on the whole span, best of 2 runs, branch (main in brackets):
+
+| shape | 16 KB | 64 KB | ratio |
+|---|---|---|---|
+| `ZWSP*N` | 0.013 s (0.006) | 0.050 s (0.025) | 3.7 |
+| `T² om ` repeated | 0.121 s (0.009) | 0.501 s (0.034) | 4.1 |
+| `Tom Jones T²<ZWSP>omkins ` repeated | 0.400 s (0.021) | 1.610 s (0.136) | 4.0 |
+| `Ab²  c ` repeated | 0.147 s (0.009) | 0.595 s (0.035) | 4.0 |
+| `A` + `² `*N + `a` | 0.091 s (0.008) | 0.388 s (0.036) | 4.2 |
+| `Tom²́kins ` repeated | 0.067 s (0.009) | 0.270 s (0.037) | 4.0 |
+| `A` + `™ `*N + `b` | 0.076 s (0.016) | 0.281 s (0.066) | 3.7 |
+| `Tom Jones Tesco ` repeated (one long run) | 0.269 s (0.017) | 1.040 s (0.066) | 3.9 |
+
+Runtime stays linear (ratio about 4 for 4x the input). The constant factor is up to 15x main because of the extra readings. That is
+acceptable at sentence size, and is follow-up S8.
+
+### M4 (must fix). claimcheck.py:453 (`_JUNK`): a combining mark right after a No/(TM) run splits an invented name
+
+`names_missing("We work with X today.", EV)`, EV as in round 1:
+
+| X (escapes as in Python) | main | branch |
+|---|---|---|
+| `Tom²͏kins` (CGJ: invisible, renders exactly as `Tom²kins`) | `['Tom²']` | **[]** |
+| `Tom²️kins` (VS16: invisible) | `['Tom²']` | **[]** |
+| `Tom™️kins` | `['TomTM']` | **[]** |
+| `Tom²́kins`, `Tom™́kins`, `Tom²̶kins`, `Tom²⃞kins`, `Tom²​́kins` | block | **[]** |
+| `As²́da`, `As²͏da`, `A²́sda`, `Tom S²́mith`, `Tom S²͏mith`, `O'N²́eill`, `N²́úñez`, `Tesco E²́xtra` | block | **[]** |
+| `S™́arah Jones` (`Sarah Jones` assembled from two people) | block | **[]** |
+
+**Why.** `_JUNK` covers Cf, No and the marks but not Mn/Me. In `Tom²<CGJ>kins` the run is just `²`, and the next character (CGJ) is
+not a letter. `_cf_context` therefore leaves `²` as it is, `_frag_join` does not fire, and `_NAME_W` (No excluded) reads only `Tom`, which
+is in the evidence. Main counted `²` as a letter and blocked `Tom²`. On the `Tom Jones` frame the covered path also turns False:
+`_uncovered_invented("We work with Tom Jones T²́omkins today.")` is True on main and False on the branch.
+
+Main already lets `Tom<CGJ>kins` through (L2). M4 is still a regression on this branch's own target, the M1/M3 class: `Tom²kins`
+blocks, and the same text with an invisible mark added does not.
+
+**Fix (additive).** Let combining marks (categories Mn and Me) continue a junk run, but not start one:
+`_JUNK = re.compile(f"[{J}](?:[{J}{_MN}])*")`, where `J` is the current class and `_MN` is built like `_NO` over `range(0x110000)`. Make the
+same change to `_FRAG_JOIN`'s junk class, and to the "token ends in junk" check in `_uncovered_invented`, which looks at
+`masked[te-1:te]` and so has to accept a trailing Mn after junk. Do not delete Mn anywhere else: a decomposed `Nũñez` read as
+`Nunez` would false-block. Add the rows above as tests, including the `_uncovered_invented` one. Rerun run B, or an equivalent, and
+confirm that the "still blocked on main after deleting or spacing the junk" column shows only the `Tom²Jones`-type honest rows.
+
+### Follow-ups (low, not blocking; file on merge)
+
+- **L10.** A visible mark plus whitespace or punctuation inside a name, for example `Tom² kins`, `Tom½ kins`, `Tom™ kins`,
+  `Tom ™kins`, `A ™sda`, `S ™arah Jones`, `T²-omkins` or `T²\nOmkins`, exports, while main blocks it by accident. The plain-text
+  equivalent passes on main. Accepted (section 3).
+- **S7.** `_frag_join` false-blocks honest short-capital footnotes (`A² rating` is read as `Arating`, `Lot A¹ covers`). This fails
+  closed and main also blocks these.
+- **S8.** The constant factor is 4–15x main on long junk-heavy inputs (1.6 s at 64 KB in the worst shape). It is linear. Cache
+  `match_tokens(_fold_names(evidence))` per evidence if it shows up in profiles.
+- **L2** is still open: an in-word combining mark with no junk, e.g. `Tom͏kins`, exports on main and on the branch.
+- **L1, L5, S5 and S6** carry over unchanged.
