@@ -15,3 +15,8 @@
 
 ## Tests
 See the end of this file for the counts from the final tree.
+
+## Results on the final tree
+- Backend full suite, `pytest tests -n 3` (Postgres 16 local): exit 0; 13,699 passed, 72 skipped, 31 xfailed, 0 failed (counted from the progress dots; the config prints no summary line). New: `test_markdown_accepted_for_evidence_like_txt_and_not_for_tenders`.
+- Frontend: vitest 362 passed in 12 files (5 new in "many files at once (T-442)"); `tsc --noEmit` clean; `vite build` ok.
+- Not run: the Playwright e2e (`tender_first_user_timing.cjs` was edited but not executed; no browser stack started).
