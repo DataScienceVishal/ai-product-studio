@@ -108,6 +108,8 @@ async function waitIdle(page, packId) {
     assert.match(claims, /\b[1-9]\d* supported claims? \(no action needed\)/); // supported claims fold into one summary (T-443 F-9)
     await page.getByTestId("supported-claims").waitFor();
     // Flag-first page: the fake AI supports every claim, so nothing is flagged and there is no "To review" card.
+    // Wait for the pack status and coverage to load first (T-452): the next-review line only renders once they have, so "no card" is then a real result.
+    await page.getByTestId("next-review").getByText("No other answers have flagged sentences.").waitFor({ timeout: LONG });
     assert.equal(await page.getByTestId("review-card").count(), 0, "review card shown with no flagged claims");
     assert.doesNotMatch(claims, /To review:/);
     assert.doesNotMatch(claims, /unsupported|contradicted|not checked/i);

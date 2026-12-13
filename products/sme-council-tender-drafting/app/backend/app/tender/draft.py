@@ -528,8 +528,9 @@ def undrafted_clause(tenant_id: uuid.UUID):
 
 
 def count_undrafted(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID) -> int:
-    q = confirmed_questions(tenant_id, pack_id).where(undrafted_clause(tenant_id))
-    return db.scalar(select(func.count()).select_from(q.subquery())) or 0
+    q = select(func.count(Requirement.id)).where(Requirement.tenant_id == tenant_id, Requirement.pack_id == pack_id,
+                                                 Requirement.status == "confirmed", Requirement.kind == "question", undrafted_clause(tenant_id))  # same filters as confirmed_questions
+    return db.scalar(q) or 0
 
 
 def draftable(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID, target: uuid.UUID | None) -> list[Requirement]:

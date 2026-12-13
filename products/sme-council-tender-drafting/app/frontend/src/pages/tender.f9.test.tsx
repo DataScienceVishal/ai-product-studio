@@ -541,12 +541,25 @@ describe("T-450: leftovers", () => {
     const card = await screen.findByTestId("review-card");
     expect(within(card).getByText("To review: 1 sentence")).toBeTruthy();
     expect(within(card).getAllByTestId("review-item")).toHaveLength(1);
-    const att = within(card).getByTestId("review-attested");
+    const att = screen.getByTestId("review-attested");  // T-452: listed outside the card
+    expect(within(card).queryByTestId("review-attested")).toBeNull();
     expect(att.textContent).toMatch(/We cleaned 500 schools\./);
     expect(att.textContent).toMatch(/Attested at sign-off/);
     expect(within(att).queryByRole("button")).toBeNull();
     // next link: the other answer still has one flagged sentence; this one's attested sentence is not counted for the link either
     expect(screen.getByRole("link", { name: "Next answer to review (1 left)" })).toBeTruthy();
+  });
+
+  it("6c (T-452): with every flagged sentence attested there is no review card, but the attested sentences are still listed", async () => {
+    at(`/draft?id=${RID}`);
+    serve(table({
+      [`GET /api/requirements/${RID}/claims`]: { draft_version: 2, checked: true, claims: [claim(2, "We cleaned 500 schools.", "unsupported")] },
+      [`GET /api/packs/${PID}/coverage`]: { ...cov([covRow(RID, 2, { unsupported: 1 })]), ...attest(["We cleaned 500 schools."]) },
+    }));
+    render(<DraftPage />);
+    const att = await screen.findByTestId("review-attested");
+    expect(att.textContent).toMatch(/We cleaned 500 schools\.[\s\S]*Attested at sign-off/);
+    expect(screen.queryByTestId("review-card")).toBeNull();
   });
 
   it("6: the next link and pack page count drop to nothing when everything left is attested", async () => {
@@ -570,7 +583,7 @@ describe("T-450: leftovers", () => {
     render(<DraftPage />);
     const card = await screen.findByTestId("review-card");
     expect(within(card).getAllByTestId("review-item")).toHaveLength(1); // seq 3 only
-    expect(within(card).getByTestId("review-attested").textContent).toMatch(/500 schools/);
+    expect(screen.getByTestId("review-attested").textContent).toMatch(/500 schools/);
     expect(screen.getByText(/1 claim is not supported/)).toBeTruthy(); // was 2 before attested claims were excluded
     const marks = within(screen.getByTestId("answer-text")).getAllByText(/./, { selector: "mark" });
     expect(marks.map((x) => x.textContent)).toEqual(["Our staff are vetted."]);
