@@ -1,6 +1,8 @@
-"""T-458/T-459: the fake AI claim check splits and attributes citations correctly. Driven through ScriptedFakeAI.complete()."""
+"""T-458/T-459/T-460: the fake AI claim check and draft split sentences and attribute citations correctly.
+Driven through ScriptedFakeAI.complete(), with prompts built by the real llm.build_user."""
 import json
 
+from app.tender import llm
 from app.tender.scripted_ai import ScriptedFakeAI
 
 PASSAGES = "[E-1] We hold ISO 9001 certification.\n[E-2] We employ 40 staff.\n[E-3] Our Leeds office, e.g. in Ltd. premises, has 12 desks."
@@ -8,8 +10,7 @@ SCHEMA = {"title": "ClaimcheckOutput"}
 
 
 def _run(draft: str, passages: str = PASSAGES) -> list[dict]:
-    user = (f"passages:\n<<<DATA-ab12>>>\n{passages}\n<<<END-ab12>>>\n"
-            f"draft:\n<<<DATA-cd34>>>\n{draft}\n<<<END-cd34>>>\n")
+    user = llm.build_user({"passages": passages, "draft": draft}, "ab12cd34")
     return json.loads(ScriptedFakeAI().complete("sys", user, json_schema=SCHEMA).text)["claims"]
 
 
@@ -69,3 +70,14 @@ def test_real_sentence_end_still_splits():
     # a sentence that ends with an abbreviation-free full stop followed by a capital is a boundary; so is "Ltd." before a capital
     c = _run("We trade as Foo Ltd. We employ 40 staff [E-2].")
     assert len(c) == 2
+
+
+def test_fake_draft_uses_same_sentence_split_and_keeps_abbreviations_intact():
+    """_sentences also feeds the fake draft heuristic (_draft takes the first sentence of each passage)."""
+    passages = ("[E-1] Our Leeds office, e.g. in Ltd. premises, has 12 desks. We hold ISO 9001.\n"
+                "[E-2] We employ approx. 40 staff in the region. We trade as Foo Ltd.")
+    user = llm.build_user({"passages": passages}, "ab12cd34")
+    out = json.loads(ScriptedFakeAI().complete("sys", user, json_schema={"title": "DraftOutput"}).text)
+    assert out["answer"] == ("Our Leeds office, e.g. in Ltd. premises, has 12 desks. [E-1] "
+                             "We employ approx. 40 staff in the region. [E-2]")
+    assert out["used_ids"] == [1, 2]
