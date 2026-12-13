@@ -111,7 +111,7 @@ def test_markdown_accepted_for_evidence_like_txt_and_not_for_tenders(client):
     r = up(client, "/api/evidence/documents", b"  \n\n  ", "blank.md")
     assert r.status_code == 422 and r.json()["error"] == "no_text"
     pid = make_pack(client)
-    r = up(client, tender_url(pid), body, "tender.md")  # tenders stay PDF or Word only
+    r = up(client, tender_url(pid), b"# Tender\n\n" + body, "tender.md")  # tenders stay PDF or Word only
     assert r.status_code == 415 and r.json()["error"] == "unsupported_tender_type"
 
 
