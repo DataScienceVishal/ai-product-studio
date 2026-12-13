@@ -200,7 +200,7 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
     usage = [0, 0]  # T-436: what the model billed so far, kept by run_task (see llm.TASK_USAGE)
     token = TASK_USAGE.set(usage)
     try:
-        tin, tout = handler(sessions, task, lambda: extend_lease(sessions, task, lease), provider)
+        handler_tin, handler_tout = handler(sessions, task, lambda: extend_lease(sessions, task, lease), provider)
     except LeaseLost:
         log.warning("ai task lease lost; another worker owns it", extra={"task": str(task.id)})
     except AppError as error:  # budget refusals, truncation, invalid output: fixed codes, no document text
@@ -230,6 +230,11 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
         log.error("ai task crashed", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)
         _finish_retrying(sessions, task, "failed", "internal", usage[0], usage[1])  # T-439: keep what was billed
     else:
+        # T-455: the success path records `usage` too, so it matches the error path. The handler's own tally should be equal.
+        tin, tout = usage
+        if handler_tin != tin or handler_tout != tout:
+            log.warning("ai task result tokens differ from billed usage", extra={
+                "task": str(task.id), "kind": task.kind, "usage": list(usage), "handler_tokens": [handler_tin, handler_tout]})
         _finish_retrying(sessions, task, "done", None, tin, tout)
     finally:
         TASK_USAGE.reset(token)

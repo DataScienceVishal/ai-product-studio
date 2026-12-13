@@ -109,9 +109,19 @@ def test_plans_endpoint_allowance_reflects_an_override(new_client, app):
     assert body["ai_allowance"]["daily_tokens"] == 40_000 and body["ai_allowance"]["monthly_tokens"] == 150_000
 
 
-def test_t454_create_app_logs_startup_warnings_after_setup_logging():
-    # T-454: the pool warning must go through the JSON/redacting formatter, so create_app logs it after setup_logging
-    import inspect
-    from app import main
-    src = inspect.getsource(main.create_app)
-    assert 0 < src.index("setup_logging(settings.log_level)") < src.index("log_startup_warnings(settings)")
+def test_t454_create_app_logs_startup_warnings_through_the_json_formatter(capfd):
+    # T-454/T-455: behaviour, not source order. The warning must come out of create_app as one JSON line from logger app.config.
+    import json
+    import logging
+    from app.main import create_app
+    root = logging.getLogger()
+    saved, level = list(root.handlers), root.level
+    try:
+        application = create_app(Settings(**BASE, ai_global_daily_tokens=50_000, log_level="INFO"))
+        application.state.db.dispose()
+        lines = [json.loads(line) for line in capfd.readouterr().out.splitlines() if line.startswith("{")]
+    finally:
+        root.handlers[:] = saved
+        root.setLevel(level)
+    warned = [entry for entry in lines if entry["logger"] == "app.config" and entry["level"] == "WARNING"]
+    assert len(warned) == 1 and "trial pool" in warned[0]["msg"] and "request_id" in warned[0]

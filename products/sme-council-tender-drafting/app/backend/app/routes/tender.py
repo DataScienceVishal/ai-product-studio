@@ -645,9 +645,7 @@ def queue_check(pack_id: uuid.UUID, request: Request, me: Current = Depends(ai_a
                                                             AITask.status.in_(("queued", "running"))))
     if drafting is not None:
         raise AppError(409, "drafting_running", "Drafting has not finished: wait for it to end, then check the claims.")
-    undrafted = db.scalar(select(func.count()).select_from(Requirement).where(
-        Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id, Requirement.status == "confirmed",
-        Requirement.kind == "question", Requirement.id.not_in(select(Draft.requirement_id).where(Draft.tenant_id == me.tenant.id))))
+    undrafted = _draft.count_undrafted(db, me.tenant.id, pack_id)  # T-445 F-1: same rule as draft.draftable
     if undrafted:
         raise AppError(409, "drafting_incomplete", "Drafting has not finished: draft the answers again first. "
                        f"{undrafted} question{'' if undrafted == 1 else 's'} still {'has' if undrafted == 1 else 'have'} no draft.")

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
+import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -1172,6 +1172,32 @@ describe("unverified trial users and AI refusals (T-258)", () => {
     for (const name of ["Draft the answers", "Check the claims"]) {
       expect(screen.getByRole("button", { name }).getAttribute("aria-describedby")).toBe(hint.id);
     }
+  });
+
+  it("T-445 F-3: while the AI hold and the wait-for-step-1 hint both show, the check button is described by both", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting", stat("drafting", [draftTask("running")])));
+    render(<PackPage me={unverified()} />);
+    const ai = await screen.findByTestId("ai-hint");
+    const wait = await screen.findByTestId("check-hint");
+    expect(screen.getByRole("button", { name: "Check the claims" }).getAttribute("aria-describedby")).toBe(`${ai.id} ${wait.id}`);
+    expect(screen.getByRole("button", { name: "Draft the answers" }).getAttribute("aria-describedby")).toBe(ai.id);
+  });
+
+  it("T-445 F-3: checkDescribedBy names only the hints that are visible", () => {
+    expect(checkDescribedBy(false, true)).toBeUndefined();
+    expect(checkDescribedBy(true, true)).toBe("ai-hint");
+    expect(checkDescribedBy(false, false)).toBe("check-hint");
+    expect(checkDescribedBy(true, false)).toBe("ai-hint check-hint");
+  });
+
+  it("T-445 F-4: the steps list and the questions list keep list semantics (preflight removes list-style) and show written numbers", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting"));
+    render(<PackPage me={makeMe()} />);
+    const steps = await screen.findByRole("list", { name: "Steps, in order" });
+    expect(steps.getAttribute("role")).toBe("list");
+    expect(steps.textContent).toMatch(/1\..*2\..*3\./);
   });
 
   it("pack page: verified users get no aria-describedby on the AI buttons", async () => {
