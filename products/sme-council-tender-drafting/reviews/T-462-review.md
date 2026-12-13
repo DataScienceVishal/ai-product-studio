@@ -137,3 +137,108 @@ Tripling N makes it about 9 times slower, so it is quadratic. All other shapes s
 
 **CHANGES.** M1 (new fail-open from No characters and ™/℠ inside a name, including the `_uncovered_invented` path) and M2
 (quadratic `_cf_context`) must be fixed. The honest-case fixes for L6, L7 and L8 work and should be kept.
+
+## Re-check 1
+
+Reviewer: reviewer agent. Branch at f50f2d2f (head b3275277, note only), compared with merge-base 9a028458 ("main" below). Probes ran in
+two detached worktrees, one process per tree, importing `app.tender.claimcheck` from each. Venv Python 3.12, local Postgres 16.
+
+**Verdict: CHANGES.** M1 as written in round 1, M2, and S1 to S4 are fixed. A fuzz of the same class of input finds more fail-opens
+of the M1 kind: a No character or (TM)/(SM) between a letter and an **upper-case** letter, or between two capitalised words. These
+names block on main and export on the branch (M3 below).
+
+### Tests
+
+- `pytest tests/test_tender_build_docx.py tests/test_tender_claimcheck.py tests/test_tender_claimcheck_t230.py _t232 _t257 _t257b _t286
+  _t290 _t382 _t395 _t462 -q -o addopts=""` (every test file that uses `names_in`, `names_missing`, `_CAPS_RUN` or `_cf_context`):
+  **338 passed**, 1 warning, 34 s.
+- `test_tender_claimcheck_t462.py` on the branch: **46 passed**. The same file on main: **22 failed, 24 passed**, so the new tests check the change.
+
+### 1. Round-1 M1 probes (`names_missing("We work with X today.", EV)`, EV as in round 1)
+
+All of them block now. On main some of them export.
+
+| X | main | branch |
+|---|---|---|
+| `Tom²kins`, `Tom½kins`, `Tom①kins`, `Tom⁰kins`, `Tom₁kins`, `Tom™kins`, `Tom℠kins` | block | `Tomkins` |
+| `As²da`, `As™da` | block | `Asda` |
+| `Tom Jones²kins`, `Tom Jones™kins` | block | `Tom Joneskins` |
+| `Tom²son Jones` | block | `Tomson Jones` |
+| `Tom<SHY><ZWSP>kins`, `Tom<SHY><ZWSP><WJ><ZWJ>kins`, `Tom<ZWSP>kins`, `Tom<WJ>kins`, `Tom<ZWJ>kins`, `As<SHY>da`, `Tom®kins` | **[] (exports)** | `Tomkins` / `Asda` |
+| `Tom𐄇kins` (astral No), `Tom²<SHY>kins`, `Tom™<ZWSP>kins`, `Asda²<ZWSP>` | block | block |
+
+The round-1 sites table now gives: `Tom²son Jones` 1 trigger / True, `Tom Jones²kins` 2 / True, `Ab¹c Defg` 1 / True. `Tom½ Jones`
+gives 1 / False, which is the honest case the change intends (Tom Jones is in the evidence).
+
+### 2. `_CAPS_RUN` union
+
+The fuzz below found **0** inputs where `fact_triggers` returns fewer hits or `_CAPS_RUN.search` misses where main hits. The union holds
+for *triggers*. `_uncovered_invented` can still return False where main returns True, because it calls the changed `names_missing` on
+main's run (see M3).
+
+### 3. Timing (`names_missing` + `fact_triggers`, 16 KB vs 64 KB)
+
+| shape | 16 K | 64 K | ratio |
+|---|---|---|---|
+| `ZWSP*N` | 0.009 s | 0.028 s | 3.2 |
+| `a`+`ZWSP*N` | 0.007 s | 0.029 s | 4.1 |
+| `Ab<ZWSP>` repeated | 0.049 s | 0.203 s | 4.1 |
+| `Ab<SHY><ZWSP>c ` repeated | 0.040 s | 0.166 s | 4.1 |
+| `Ab²c ` repeated | 0.046 s | 0.184 s | 4.0 |
+| `Tom™kins ` repeated | 0.042 s | 0.170 s | 4.0 |
+| mixed SHY/²/ZWSP/™ | 0.028 s | 0.110 s | 4.0 |
+| `A`+`²*N` | 0.013 s | 0.048 s | 3.9 |
+
+The runtime is linear, so M2 is fixed. Round 1 measured 8.6 s for 10 K ZWSPs.
+
+### 4. S1 to S4 and honest cases
+
+- S1 fixed: runs of Cf block.
+- S2 fixed: no `or True` is left.
+- S3 fixed: `_NO` and `_CF` cover `range(0x110000)`.
+- S4 fixed: the build note is corrected.
+- These honest texts now give `[]` (main false-blocks the first eight): `Tesco™`, `Tesco℠`, `Trustpilot²`, `Trustpilot½`, `Tom Jones¹`,
+  `Tesco²³`, `Tom Jones™ and Tesco®`, claim `Tesco` with evidence `client Tesco™`. These were already `[]` and still are: `Tesco®`,
+  `Tom Jones<ZWSP> and Tesco`, `Sarah<ZWSP>O'Brien`, `<LRM>Tesco<LRM>`.
+
+### Fuzz: branch vs main
+
+There were 3,120 claims. Each one inserts one of 24 junk sequences into 8 names at every offset, either alone or after `Tom Jones`,
+and adds word-pair joins for 6 pairs × 4 layouts. Evidence is EV.
+
+- On 339 claims the branch blocks and main does not. Every one is fail-closed.
+- On 107 claims `names_missing` blocks on main and is empty on the branch. On 44 claims `_uncovered_invented` is True on main and False
+  on the branch.
+- Of those 115 rows, **29 are intended** honest fixes (`Tom² Jones`, `Tom™ Jones`, `Tom²Jones`, where Tom Jones is in the evidence).
+  **86 export an invented name.**
+
+### M3 (must fix). claimcheck.py:460-466 (`_cf_context.fix`) and 503: No characters or (TM)/(SM) before an upper-case letter split an invented name
+
+The probes give `names_missing("We work with X today.", EV)`. Main blocks each one, and the branch returns `[]`:
+
+| X | main | branch | why |
+|---|---|---|---|
+| `Tom²Smith`, `Tom¹Kins`, `Tom½Kins`, `Tom①Kins`, `Tom𐄇Kins`, `Tom²³Kins` | `Tom²Smith` ... | **[]** | `Smith`/`Kins` is never read. `\b` fails after `²` because `²` is `\w`. The context fold keeps the run because the next letter is upper case. |
+| `Sarah² Jones`, `Sarah²Jones`, `Sarah²<ZWSP>Jones`, `Tesco² Trustpilot`, `Jones² Tesco` | `Sarah² Jones` ... | **[]** | The run breaks at `²`, so each word is checked alone and found in the evidence. This is the "name assembled from two people" case that `test_name_not_assembled_from_two_people` (T-382) forbids. |
+| `Tom™Smith`, `Tom ™Kins`, `Tom™<SHY>Kins` | `TomTMSmith` ... | **[]** | The same, through the (TM) mapping. |
+
+The `_uncovered_invented` path (covered sentence) fails in the same way. For example, `We partner with Tom Jones T²<ZWSP>omkins now.`
+is True on main and False on the branch. `names_missing` on main's run `Tom Jones T²` now returns `[]`. The full-sentence
+`names_missing` still blocks this one (`Tom Jones Tomkins`). On the covered path, though, the sentence goes through without
+`_hidden_fact`.
+
+**Fix (additive).** In `_cf_context.fix`, a run that is not deleted should become **one space** whenever a letter follows it
+directly or after whitespace, instead of keeping the No/mark characters. Then `Tom²Smith` reads `Tom Smith`, `Sarah² Jones` reads
+`Sarah  Jones` (one run), and `Trustpilot² today` still reads `Trustpilot  today`, so L8 stays fixed.
+
+In `_uncovered_invented`, extend each `_CAPS_RUN` match to the end of its whitespace-delimited token before you call `names_missing`,
+so that main's truncated run `…T²` is checked as `…T²<ZWSP>omkins`.
+
+Add the rows above as tests. Before closing, rerun the fuzz (or an equivalent) so that the only branch-only passes left are the honest
+`Tom Jones` cases.
+
+### New lows (follow-ups, not blocking)
+
+- **L9.** `names_missing("We work with ²Asda today.", EV)` is `[]` on both main and the branch: a leading No character hides the name
+  because there is no `\b` between `²` and `A`. It is the same on main, so it is not a regression.
+- **S5 and S6 from round 1** stand as follow-ups. **L1, L2 and L5** are still open, as the build note says.
