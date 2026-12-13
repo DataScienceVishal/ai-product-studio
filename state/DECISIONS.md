@@ -1379,5 +1379,8 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 ## 2026-12-12T22:38Z run 0bcb: T-385 time bar and walkthrough
 - The "core job" time bar is 10 minutes (DoD), not SPEC A9's 15; the stricter one wins. SPEC left unedited; this entry is the reconciliation. Reversible.
 - Merged the T-385 machine walkthrough (opt-in e2e only, no product code). It estimates the full demo job at ~29-33 min central, so the time-to-value gap is a product problem, not a measurement gap. Prioritised T-441 (upload limit, high) and T-443 (review burden) ahead of the checker lows. Reversible.
+
+## 2026-12-12T23:30Z run 85ed: T-441 upload limit design
+- Evidence uploads get their own hourly bucket (`evidence_uploads_per_hour`, default 60) separate from tender uploads (`uploads_per_hour` stays 10). Abuse stays capped by the existing pages/day, chars/day and evidence-library caps. A 429 on upload now says it is an hourly limit and how many minutes to wait. Reversible (one setting).
 - 23:40Z: reviewer CHANGES C-1 (bigger evidence bucket lets one tenant hold the parse slot ~45 min/hour with slow or refused files). Fix chosen: both pre-parse daily-cap refusal and a tight `upload_failures_per_hour` (10) bucket for failed/timed-out parses. The earlier "other caps cover abuse" reasoning was wrong for parse time.
 - 23:55Z correction: the 23:30Z entry's claim that the daily caps cover abuse was wrong for parse time; see DESIGN.md abuse row on the T-441 branch. Re-check 1 found post-parse refusals uncharged (C-1b); fixing by charging any post-parse refusal and not charging infrastructure failures.
