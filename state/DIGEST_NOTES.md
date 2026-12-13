@@ -24,3 +24,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 668a: T-450 merged (1019ccea): one-click fixes now refuse when the sentence edge is doubtful (initials, "Region B."), attested claims stop counting as flagged, and sentences carried from the last check are marked as such. Browser e2e for the new draft page still to run (T-451).
 - run caf9: T-451 done. The browser e2e on main had gone red after the new review page and multi-file upload (two out-of-date test checks, no product bug). Fixed and merged (7b8f87a3), reviewer PASS, full e2e 21/21 twice. New estimate for the A9 stopwatch: the 9-question demo job is about 21-25 min for a first-time user (was ~30), still over the 10-minute bar; the 2-question job is the realistic sub-10 demo.
 - run caf9: the backend test suite on main has 1 failing test since an earlier tender merge (a frontend wording row was removed that a guard test needs). Small fix queued as T-453, first in line for the next run.
+
+- run 75cf (07:32Z): main backend suite green again (T-453): a frontend tidy-up had removed the plain-English text for one note code; restored. 13717 passed, 0 failed.
