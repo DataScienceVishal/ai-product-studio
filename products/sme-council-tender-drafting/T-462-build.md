@@ -19,3 +19,14 @@ Code: `app/backend/app/tender/claimcheck.py`. Tests: `app/backend/tests/test_ten
 
 ## Not done
 - L1 (`_UC` coverage), L2 (combining marks), L5 (un-folded `masked` text at the other `_CAPS_RUN` uses) are still open.
+
+## Round 2 fixes
+
+M3 (review re-check 1): No characters and (TM)/(SM) before an upper-case letter or between capitalised words made an invented name export.
+- `_cf_context.fix`: a run that is not deleted becomes one space when a letter follows it directly or after whitespace (`Tom²Smith` reads `Tom Smith`, `Sarah² Jones` reads one run).
+- New `_frag_join` reading in `names_in`: a one- or two-letter capital fragment, junk, then a lower-case letter reads as one word (`T² omkins` reads `Tomkins`). Longer words are not joined, so `Trustpilot² today` stays honest.
+- `_uncovered_invented`: each hit run is also checked up to the end of its whitespace-delimited token (and across junk plus spaces into a following lower-case fragment), once per token, so it stays linear.
+- Tests: 20+ M3 rows added to `tests/test_tender_claimcheck_t462.py`.
+- Fuzz (24 junk sequences x 8 names x every offset, alone and after `Tom Jones`, plus word-pair joins; 4,123 claims, branch vs origin/main, both `names_missing` and `_uncovered_invented`): new exports 3 on `names_missing`, 0 on `_uncovered_invented` (round 1 head: 174 and 40). The 3 are `Tom² kins`, `Tom½ kins`, `Tom™ kins`: a full evidence name, a mark, a space and a lower-case fragment, which cannot be told from the intended honest `Trustpilot² today` without a dictionary. Branch-only blocks: 377 (fail closed). No regression against the round 1 head.
+- Timing (names_missing plus `_uncovered_invented`, 16 KB vs 64 KB): ratio 3.9 to 4.2.
+- Full backend suite: 13836 passed, 73 skipped, 31 xfailed, 0 failed (1257 s).

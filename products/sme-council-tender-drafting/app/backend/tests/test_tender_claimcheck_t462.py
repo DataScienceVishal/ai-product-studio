@@ -115,3 +115,45 @@ def test_m2_long_runs_are_linear():
         t = time.time()
         names_missing(text, EV)
         assert time.time() - t < 3
+
+
+# ---- M3 (review re-check 1): No characters / (TM) before an upper-case letter or between capitalised words must not hide an invented name ----
+@pytest.mark.parametrize("name", [
+    "Tom²Smith", "Tom¹Kins", "Tom½Kins", "Tom①Kins", "Tom\U00010107Kins", "Tom²³Kins",
+    "Sarah² Jones", "Sarah²Jones", "Sarah²​Jones", "Tesco² Trustpilot", "Jones² Tesco",
+    "Tom™Smith", "Tom ™Kins", "Tom™­Kins",
+])
+def test_m3_junk_before_capital_still_blocks(name):
+    assert miss(f"We work with {name} today.")
+
+
+def test_m3_honest_fixes_stay_fixed():
+    assert not miss("We work with Tom² Jones today.")
+    assert not miss("We work with Tesco™ today.")
+    assert not miss("We work with Trustpilot² today.")
+
+
+def test_m3_uncovered_invented_covered_sentence_path():
+    from app.tender.claimcheck import _uncovered_invented
+    for junk in ("\u00b2", "\u00bd", "\u00b9"):
+        c = f"T{junk}\u200bomkins"
+        d = f"We partner with Tom Jones {c} now."
+        i = d.index(c)
+        assert _uncovered_invented(d, 0, len(d), [(i, i + len(c))], EV), junk
+
+
+def test_m3_fragment_split_by_mark_and_space_blocks():
+    for t in ("T² omkins", "S™ arah Jones", "A² sda", "Tom Jones T™ omkins"):
+        assert miss(f"We work with {t} today."), t
+
+
+def test_m3_timing_linear():
+    import time
+    def run(n):
+        t = time.perf_counter()
+        miss("Tom² " * (n // 6) + "Smith² " * 0 + "A² " * (n // 3))
+        names_missing("T²​" * (n // 3), EV)
+        return time.perf_counter() - t
+    run(2000)
+    a = min(run(16000) for _ in range(3)); b = min(run(64000) for _ in range(3))
+    assert b / max(a, 1e-4) < 8

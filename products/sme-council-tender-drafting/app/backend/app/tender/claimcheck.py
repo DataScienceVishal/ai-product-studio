@@ -462,8 +462,22 @@ def _cf_context(s: str) -> str:
         i, j = m.start(), m.end()
         if i and s[i - 1].isalpha() and j < len(s) and s[j].islower():
             return ""
+        k = j
+        while k < len(s) and s[k].isspace():
+            k += 1
+        if k < len(s) and s[k].isalpha():   # T-462 (M3): a letter follows (directly or after spaces): one space, so "Tom\u00b2Smith" reads "Tom Smith"
+            return " "
         return "".join(" " if unicodedata.category(c) == "Cf" else c for c in m.group(0))
     return _JUNK.sub(fix, s)
+
+
+_FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?)(?:[{_CF}{_NO}\u2122\u2120\u00ae]+\s*)+(?=[a-z])")
+
+
+def _frag_join(s: str) -> str:
+    """T-462 (M3): a one- or two-letter capital fragment ("T", "To") followed by junk and then a lower-case letter ("T\u00b2 omkins") is read as one
+    word ("Tomkins"). A longer word ("Trustpilot\u00b2 today") is not joined, so the honest footnote stays honest."""
+    return _FRAG_JOIN.sub(r"\1", s)
 
 
 def names_in(span: str) -> list[str]:
@@ -471,12 +485,13 @@ def names_in(span: str) -> list[str]:
     format character (zero-width and the like) read as a space, and the NFKC-folded text likewise (U+02BC as '). A name glued to a
     lowercase word or digit by a zero-width character ("the<ZWSP>Asda", "x(TM)Asda") is thus still read, and "Sarah<ZWSP>O'Brien" is two words."""
     ctx = _cf_context(span)
+    joined = _frag_join(span).translate(_MARKS)   # before the marks are turned into spaces
     span = span.translate(_MARKS)
     raw = _cf_to_space(span).replace("\u02bc", "'")
     out = _names_in_one(raw)
     nfkc = unicodedata.normalize("NFKC", span)
     seen_texts = {raw}
-    for text in (_cf_to_space(nfkc), ctx, _cf_context(nfkc)):
+    for text in (_cf_to_space(nfkc), ctx, _cf_context(nfkc), joined, _frag_join(nfkc)):
         text = text.replace("\u02bc", "'")
         if text not in seen_texts:
             seen_texts.add(text)
@@ -4097,7 +4112,28 @@ def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scop
     if any(hit(m) and not (figures_in(_fig_text(masked, m), evidence) if scope is None else _num_in_context(masked, m, scope))
            for m in _NUM.finditer(masked)):
         return True
-    return any(hit(m) and names_missing(m.group(0), evidence) for m in _CAPS_RUN.finditer(masked))
+    ext: dict[int, int] = {}   # T-462 (M3): token end -> start of the first hit run in it; one check per token, so linear
+    for m in _CAPS_RUN.finditer(masked):
+        if not hit(m):
+            continue
+        if names_missing(m.group(0), evidence):
+            return True
+        te = m.end()
+        while te < len(masked) and not masked[te].isspace():
+            te += 1
+        if te > m.end() or _JUNK.fullmatch(masked[te - 1:te] or " "):
+            if _JUNK.fullmatch(masked[te - 1:te] or " "):   # token ends in junk: a lower-case fragment after spaces belongs to the name ("T\u00b2 omkins")
+                k = te
+                while k < len(masked) and masked[k].isspace():
+                    k += 1
+                if k < len(masked) and masked[k].islower():
+                    te = k
+                    while te < len(masked) and not masked[te].isspace():
+                        te += 1
+            ext.setdefault(te, m.start())
+    # T-462 (M3): a run can stop at a No character or mark ("Tom Jones T\u00b2<ZWSP>omkins" -> "Tom Jones T\u00b2"); the text up to the end of its
+    # whitespace-delimited token is checked too, as the name reads there
+    return any(names_missing(masked[st:te], evidence) for te, st in ext.items())
 
 
 _LABEL_SMALL = frozenset("a an and of the for to in on at by with or & vs".split())
