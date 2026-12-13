@@ -33,6 +33,8 @@ class TenderPack(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="uploaded")
     confirmed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # T-393: true only for the pack the demo seed writes (never settable through the API); the UI shows a banner for it.
+    is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_text("false"))
     created_at: Mapped[datetime] = _created()
 
 

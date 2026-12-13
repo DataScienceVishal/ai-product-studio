@@ -131,3 +131,36 @@ def test_claim_attestations_migration_upgrades_and_downgrades(scratch_url):
         assert "claim_attestations" not in inspect(engine).get_table_names()
     finally:
         engine.dispose()
+
+
+def test_pack_is_sample_migration_backfills_old_sample_packs_and_downgrades(scratch_url):
+    """T-393: 0022 adds tender_packs.is_sample (non-null, default false) and flags packs whose buyer is the old marker."""
+    config = _config(scratch_url)
+    command.upgrade(config, "0021")
+    engine = create_engine(scratch_url)
+    try:
+        assert "is_sample" not in {c["name"] for c in inspect(engine).get_columns("tender_packs")}
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL session_replication_role = replica"))  # skip the tenant FK: only the packs matter here
+            for title, buyer in (("old sample", "Fictional council (sample data)"), ("real", "Harrow Council"),
+                                 ("lookalike", "Fictional council (sample data) ")):
+                conn.execute(text("INSERT INTO tender_packs (id, tenant_id, title, buyer, status, created_at) "
+                                  "VALUES (gen_random_uuid(), gen_random_uuid(), :t, :b, 'drafting', now())"), {"t": title, "b": buyer})
+        command.upgrade(config, "head")
+        column = {c["name"]: c for c in inspect(engine).get_columns("tender_packs")}["is_sample"]
+        assert column["nullable"] is False
+        with engine.connect() as conn:
+            flags = dict(conn.execute(text("SELECT title, is_sample FROM tender_packs")).all())
+            conn.execute(text("SET LOCAL session_replication_role = replica"))
+            conn.execute(text("INSERT INTO tender_packs (id, tenant_id, title, buyer, status, created_at) "
+                              "VALUES (gen_random_uuid(), gen_random_uuid(), 'new', '', 'uploaded', now())"))
+            assert conn.execute(text("SELECT is_sample FROM tender_packs WHERE title = 'new'")).scalar() is False
+            conn.rollback()
+        assert flags == {"old sample": True, "real": False, "lookalike": False}
+        command.check(config)
+        command.downgrade(config, "0021")
+        assert "is_sample" not in {c["name"] for c in inspect(engine).get_columns("tender_packs")}
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM tender_packs")).scalar() == 3
+    finally:
+        engine.dispose()

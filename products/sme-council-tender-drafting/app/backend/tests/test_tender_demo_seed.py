@@ -218,3 +218,33 @@ def test_two_parallel_loads_make_one_pack(owner_client, app, db):
     assert {o for o in out if len(o) != 36} <= {"sample_data_exists", "tenant_busy"}
     db.expire_all()
     assert count(db, TenderPack) == 1 and count(db, SourceDocument, kind="evidence") == 32
+
+
+def test_sample_flag_comes_from_the_column_not_the_buyer(owner_client, db):
+    """T-393: the banner marker is TenderPack.is_sample. The seed sets it; the buyer text alone does not."""
+    pid = owner_client.post("/api/sample-data").json()["pack_id"]
+    row = db.get(TenderPack, pid)
+    assert row.is_sample is True and row.buyer == demo_seed.SAMPLE_BUYER
+    assert owner_client.get(f"/api/packs/{pid}").json()["sample"] is True
+    # a buyer edited away from the marker string keeps the flag; the flag, not the string, decides
+    row.buyer = "Someone else"
+    db.commit()
+    assert owner_client.get(f"/api/packs/{pid}").json()["sample"] is True
+    assert not hasattr(__import__("app.routes.tender", fromlist=["x"]), "SAMPLE_BUYER")
+
+
+def test_user_cannot_set_is_sample_through_the_api(owner_client, db):
+    """T-393: a pack created through the API is never a sample, whatever the body says, and the buyer marker string does not make it one."""
+    body = {"title": "Mine", "buyer": demo_seed.SAMPLE_BUYER, "is_sample": True, "sample": True}
+    r = owner_client.post("/api/packs", json=body)
+    assert r.status_code in (200, 201), r.text
+    assert r.json()["sample"] is False
+    assert db.get(TenderPack, r.json()["id"]).is_sample is False
+    assert owner_client.get(f"/api/packs/{r.json()['id']}").json()["sample"] is False
+    assert owner_client.get("/api/packs").json()["packs"][0]["sample"] is False
+    # no route offers a pack update that could carry the flag
+    pid = r.json()["id"]
+    for method in ("put", "patch"):
+        resp = getattr(owner_client, method)(f"/api/packs/{pid}", json={"is_sample": True})
+        assert resp.status_code in (404, 405, 422), (method, resp.status_code)
+    assert db.get(TenderPack, pid).is_sample is False

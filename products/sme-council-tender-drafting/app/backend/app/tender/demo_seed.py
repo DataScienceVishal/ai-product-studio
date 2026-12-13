@@ -49,7 +49,7 @@ class SampleDataError(Exception):
 
 
 MODEL_LABEL = "scripted-demo (offline, not a live AI run)"
-SAMPLE_BUYER = "Fictional council (sample data)"  # same value as routes.tender.SAMPLE_BUYER
+SAMPLE_BUYER = "Fictional council (sample data)"  # display string only; the sample marker is TenderPack.is_sample (T-393)
 
 
 def recorded() -> dict:
@@ -117,7 +117,7 @@ def load_sample_data(db: Session, settings: Settings, tenant_id, user_id) -> dic
             next_no += len(passages)
             passages_total += len(passages)
         db.add(EvidenceCounter(tenant_id=tenant_id, next_no=next_no))
-        pack = TenderPack(tenant_id=tenant_id, title=data["pack"]["title"], buyer=SAMPLE_BUYER,
+        pack = TenderPack(tenant_id=tenant_id, title=data["pack"]["title"], buyer=SAMPLE_BUYER, is_sample=True,
                           status=data["pack_status"], confirmed_by=user_id, confirmed_at=datetime.now(timezone.utc))
         db.add(pack)
         db.flush()
