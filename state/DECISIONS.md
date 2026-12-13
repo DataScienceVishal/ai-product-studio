@@ -1410,3 +1410,5 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 
 - 2026-12-13T11:05Z run 20ae: merged T-458 (f0b888c6) on reviewer PASS; product tree identical to the builder-tested tree (main moved only in state files), so no second full suite. Review lows filed as T-459. Reversible.
 - 2026-12-13T11:46Z run 21c4 (T-448): recommend private-demo AI caps (global 98,000/day, AI_TRIAL_SHARE 1.0, TRIAL_AI_DAILY_TOKENS 98,000, TRIAL_AI_MONTHLY_TOKENS 200,000, budget $6.10) over a public-trial sizing; no settings changed in code. Q-28 held until Q-26 is answered, because caps only matter once the demo is deployed. Reversible.
+
+- 2026-12-13T13:20Z run 160e: merged T-459 (bfe093a2) on reviewer PASS (reviews/T-459-review.md); main had no product changes since the branch base and the merged product tree equals the builder-tested tree (full backend 13746 pass, vitest 452, e2e flag-first PASS), so no second full suite. Review lows filed as T-460. Reversible.

@@ -8,3 +8,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 
 - run 20ae (11:05Z): tender T-458 merged: the undrafted-answer count and the draftable list now share one rule (cannot drift), and the demo fake AI handles citations after a full stop. Backend 13741 passed / 0 failed, 449 frontend tests, 22/22 end-to-end. Follow-ups in T-459 (low).
 - run 21c4 (11:46Z): T-448 done: a full real 9-question tender pack costs about $0.075 on gpt-5-mini (half the earlier $0.16 guess). Proposal: raise caps for the private demo only, no new spend (worst case $6.08/month in the $6.10 line). Q-28 is ready to send once Q-26 (deploy) is a yes.
+
+- run 160e (13:20Z): T-459 merged: the offline fake AI no longer splits sentences at 'e.g.', 'Ltd.', 'approx.'; flag-first Rewrite now tested on a multi-sentence answer; new tests prove pages reset when you switch pack. All tests green. Small leftovers filed as T-460.
