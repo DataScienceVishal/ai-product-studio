@@ -527,6 +527,28 @@ describe("evidence library", () => {
     await screen.findByText("quality.txt");
     expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
   });
+  it("hides the sample button until the user is known to be an owner (T-393b)", async () => {
+    serve({ "GET /api/evidence/documents": { documents: [] } });
+    const { unmount } = render(<EvidencePage me={null} />);
+    await screen.findByText("Nothing here yet.");
+    expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
+    unmount();
+    render(<EvidencePage />);
+    await screen.findByText("Nothing here yet.");
+    expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
+  });
+  it("clears the upload notice when sample data is loaded from the Evidence page (T-393b)", async () => {
+    uploadWait.scale = 0; const names = (n: number) => Array.from({ length: n }, (_, i) => new File([`x${i}`], `doc${i}.md`));
+    serve({ "GET /api/evidence/documents": { documents: [] }, "POST /api/evidence/documents": () => reply(201, { passages: 1 }),
+      "POST /api/sample-data": () => reply(409, { error: "sample_data_exists", message: "Your evidence library already has documents, so sample data was not loaded." }) });
+    render(<EvidencePage me={makeMe()} />);
+    fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: names(1) } });
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    expect(await screen.findByText(/are now available to cite/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try with sample data" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("already has documents");
+    expect(screen.queryByText(/are now available to cite/)).toBeNull();
+  });
   it("needs a file before uploading", async () => {
     serve({ "GET /api/evidence/documents": { documents: [] } });
     render(<EvidencePage />);
@@ -1480,8 +1502,8 @@ describe("T-393 sample data on the empty Packs page and the draft model label", 
   });
 
   it("draftModelLabel is honest about scripted, offline and live drafts and says nothing for a human edit", () => {
-    expect(draftModelLabel({ author: "ai", model: "scripted-demo (offline, not a live AI run)" })).toMatch(/not by live AI/);
-    expect(draftModelLabel({ author: "ai", model: "fake" })).toMatch(/not by live AI/);
+    expect(draftModelLabel({ author: "ai", model: "scripted-demo (offline, not a live AI run)" })).toBe("Recorded sample draft: written by an offline scripted stand-in, not by live AI.");
+    expect(draftModelLabel({ author: "ai", model: "fake" })).toBe("Offline stand-in draft: not written by live AI.");
     expect(draftModelLabel({ author: "ai", model: "gpt-5-mini" })).toBe("Drafted by model: gpt-5-mini.");
     expect(draftModelLabel({ author: "user", model: "gpt-5-mini" })).toBeNull();
     expect(draftModelLabel({ author: "ai", model: null })).toBeNull();
