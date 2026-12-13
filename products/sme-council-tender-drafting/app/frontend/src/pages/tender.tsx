@@ -316,7 +316,10 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
   const pack = useLoad(() => api<Pack>(`/api/packs/${id}`), [id]);
   const docs = useLoad(() => api<{ documents: Doc[] }>(`/api/packs/${id}/documents`), [id]);
   const reqs = useLoad(() => api<{ requirements: Req[] }>(`/api/packs/${id}/requirements`), [id]);
-  const reloadAll = () => { pack.reload(); docs.reload(); reqs.reload(); };
+  const covId = ["drafting", "ready", "signed", "exported"].includes(pack.data?.status ?? "") ? id : "";
+  const cov = useCoverageQuiet(covId);
+  const reloadAll = () => { pack.reload(); docs.reload(); reqs.reload(); cov.reload(); };
+  const flaggedFirst = flaggedRows(cov.data?.rows ?? []);
   const { status, busy, refresh } = usePackStatus(id, reloadAll);
   const [problem, setProblem] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -403,6 +406,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
             <li className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">3.</span>
               <Link to={`/coverage?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Coverage and sign-off</Link>
+              {flaggedFirst.length > 0 && <Link to={`/draft?id=${flaggedFirst[0].requirement_id}`} className="rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm font-semibold text-red-900 hover:bg-red-100">Review flagged sentences ({flaggedFirst.reduce((n, r) => n + blockingCount(r), 0)})</Link>}
             </li>
           </ol>
         )}
@@ -818,11 +822,122 @@ export function AnswerText({ text, claims }: { text: string; claims: Claim[] }) 
   return <p dir="auto" className="whitespace-pre-wrap leading-relaxed text-slate-900" data-testid="answer-text">{parts}</p>;
 }
 
+// ---------- T-443 F-9: flag-first review helpers (pure, unit-tested) ----------
+const MARKERS = String.raw`(?:[ \t]*\[\s*E-[0-9]+(?:\s*[,;]\s*(?:E-)?[0-9]+)*\s*\])*`;
+const CLOSERS = String.raw`["')”’\]]*`;
+const ABBREVIATIONS = new Set(["e.g", "i.e", "nos", "mr", "mrs", "ms", "dr", "vs", "approx", "cf"]); // always an abbreviation
+/** Words that can also end a sentence ("within 30 min.", "We answered no."): a stop after them counts as an abbreviation only when the next word starts lower case or with a digit. */
+const SOFT_ABBREVIATIONS = new Set(["no", "min", "max", "st", "est", "co", "ref", "fig", "etc", "inc", "ltd", "plc"]);
+/** A single capital before a stop is a label, not an initial, after these words ("Appendix A.", "Plan B."). */
+const LABEL_WORDS = new Set(["appendix", "annex", "schedule", "lot", "plan", "part", "section", "option", "table", "figure", "item", "group", "class", "grade", "tier", "level", "vitamin", "type", "category", "phase", "stage", "package", "zone", "area", "site", "block", "wing", "unit", "form", "volume", "chapter", "clause", "exhibit", "attachment", "document", "sheet", "page", "band", "bay", "grid"]);
+/** True when the full stop at index `i` ends a known abbreviation ("e.g.", "Ltd.", "No.") or a capital initial ("J. Smith"), so it is not a sentence end. */
+function isAbbreviationStop(text: string, i: number): boolean {
+  if (text[i] !== ".") return false;
+  const m = /([\p{L}][\p{L}.]*)$/u.exec(text.slice(Math.max(0, i - 8), i));
+  if (!m) return false;
+  const word = m[1].toLowerCase();
+  if (ABBREVIATIONS.has(word)) return true;
+  if (SOFT_ABBREVIATIONS.has(word)) return /^\s+[\p{Ll}\p{N}]/u.test(text.slice(i + 1, i + 4));
+  if (/^\p{Lu}$/u.test(m[1]) && /^\s+\p{Lu}/u.test(text.slice(i + 1, i + 4))) {
+    const prev = /([\p{L}]+)\s+$/u.exec(text.slice(Math.max(0, i - 20), i - 1)); // the word before the letter
+    return !(prev && LABEL_WORDS.has(prev[1].toLowerCase()));
+  }
+  return false;
+}
+/** Index of the last . ! ? in a run of stops that starts at `from` (the stop that decides abbreviation handling). */
+const stopRunEnd = (text: string, from: number) => { let i = from; while (/[.!?\u061f\u0964\u3002\uff01\uff1f]/.test(text[i + 1] ?? "")) i++; return i; };
+/** Sentence stops: Latin, Arabic and Devanagari ones need whitespace after them; CJK full-width ones do not. */
+const BACK_STOP = String.raw`[.!?\u061f\u0964]+${CLOSERS}${MARKERS}[ \t]+|[\u3002\uff01\uff1f]+${CLOSERS}${MARKERS}[ \t]*`;
+const FWD_STOP = String.raw`[.!?\u061f\u0964]+${CLOSERS}(?=\s|$|\[)|[\u3002\uff01\uff1f]+${CLOSERS}`;
+const CJK_END = /[\u3000-\u9fff\uff00-\uffef]$/;
+
+/**
+ * The sentence that holds `span`: `{start, end}` into `text` (end exclusive), or null when the span is not in the text.
+ * Finds the span like AnswerText does (first indexOf), then widens it to the sentence: back to just after the previous
+ * . ! ? (and any [E-n] markers after it) followed by whitespace, or to the previous newline, or the start; forward to the
+ * next . ! ? plus any [E-n] markers right after it, or to the newline, or the end. A newline always ends a sentence.
+ * Limits: a full stop after an abbreviation that is not in the short built-in lists (Dr, e.g., Ltd, No., initials...) is read as
+ * a sentence end, and so is a stop inside a quotation. Text with no stops is one sentence per line. The user sees the exact
+ * sentence before anything is saved, and the server re-checks the new version anyway.
+ */
+export function sentenceAround(text: string, span: string): { start: number; end: number } | null {
+  if (!span) return null;
+  const a = text.indexOf(span);
+  if (a < 0) return null;
+  const b = a + span.length;
+  let start = 0;
+  const back = new RegExp(String.raw`${BACK_STOP}|\n[ \t]*`, "g");
+  const before = text.slice(0, a);
+  for (let m = back.exec(before); m; m = back.exec(before)) {
+    if (m[0][0] !== "\n" && isAbbreviationStop(before, stopRunEnd(before, m.index))) continue;
+    start = m.index + m[0].length;
+  }
+  const nl = text.indexOf("\n", b);
+  const lineEnd = nl < 0 ? text.length : nl;
+  let end = lineEnd;
+  const own = /[.!?\u061f\u0964\u3002\uff01\uff1f]+["')\u201d\u2019\]]*$/.exec(span); // the span already ends with its own full stop
+  if (own && !isAbbreviationStop(text, b - own[0].length + stopRunEnd(own[0], 0))) end = b;
+  else {
+    const fwd = new RegExp(FWD_STOP, "g");
+    fwd.lastIndex = b;
+    for (let m = fwd.exec(text); m && m.index < lineEnd; m = fwd.exec(text)) {
+      if (isAbbreviationStop(text, stopRunEnd(text, m.index))) continue;
+      end = m.index + m[0].length;
+      break;
+    }
+  }
+  if (end < lineEnd) end += new RegExp(`^${MARKERS}`).exec(text.slice(end, lineEnd))![0].length;
+  return { start, end: Math.min(end, lineEnd) };
+}
+
+/** Joins the text either side of a cut or rewritten sentence: no doubled spaces, no blank line left behind, other paragraphs untouched. */
+function joinAround(before: string, middle: string, after: string): string {
+  const b = before.replace(/[ \t]+$/, "");
+  const a = after.replace(/^[ \t]+/, "");
+  if (middle) return `${b}${b === "" || /\n$/.test(b) ? "" : " "}${middle}${a === "" || /^\n/.test(a) ? "" : " "}${a}`;
+  if (b.trim() === "") return a.replace(/^\s+/, "");
+  if (a.trim() === "") return b.replace(/\s+$/, "");
+  const nb = /\n*$/.exec(b)![0].length;
+  const na = /^\n*/.exec(a)![0].length;
+  if (nb === 0 && na === 0) return `${b}${CJK_END.test(b) ? "" : " "}${a}`; // the cut was mid-line: close the gap with one space
+  return `${b.slice(0, b.length - nb)}${"\n".repeat(Math.max(nb, na))}${a.slice(na)}`; // the cut emptied a line: keep one paragraph gap
+}
+
+/** The text with the sentence around `span` removed, or null when the span is not found. */
+export function removeSentence(text: string, span: string): string | null {
+  const r = sentenceAround(text, span);
+  return r ? joinAround(text.slice(0, r.start), "", text.slice(r.end)) : null;
+}
+/** The text with the sentence around `span` replaced by `replacement` (trimmed), or null when the span is not found. */
+export function replaceSentence(text: string, span: string, replacement: string): string | null {
+  const r = sentenceAround(text, span);
+  return r ? joinAround(text.slice(0, r.start), replacement.trim(), text.slice(r.end)) : null;
+}
+
+/** Number of blocking (not supported, not opinion) claims in a coverage row. */
+export const blockingCount = (row: { claims: Record<string, number> }) =>
+  Object.entries(row.claims ?? {}).reduce((n, [verdict, k]) => n + (BLOCKING(verdict) ? k : 0), 0);
+/** Answers with flagged sentences, in question order. */
+export const flaggedRows = <R extends { seq: number; claims: Record<string, number> }>(rows: R[]): R[] =>
+  rows.filter((r) => blockingCount(r) > 0).sort((x, y) => x.seq - y.seq);
+/** The next answer to review after `currentId` (by seq, wrapping round to earlier ones) and how many other answers are flagged. */
+export function nextToReview<R extends { requirement_id: string; seq: number; claims: Record<string, number> }>(rows: R[], currentId: string): { row: R | null; left: number } {
+  const queue = flaggedRows(rows).filter((r) => r.requirement_id !== currentId);
+  const cur = rows.find((r) => r.requirement_id === currentId);
+  const after = cur ? queue.find((r) => r.seq > cur.seq) : undefined;
+  return { row: after ?? queue[0] ?? null, left: queue.length };
+}
+
+/** Coverage for a pack, loaded quietly: a failure only means no review shortcuts are shown. */
+function useCoverageQuiet(packId: string) {
+  return useLoad(() => packId ? api<Coverage>(`/api/packs/${packId}/coverage`).catch(() => null) : Promise.resolve(null), [packId]);
+}
+
 type DraftReply = { requirement: Req; draft: Draft | null; versions: { version: number; author: string; word_count: number }[] };
 
 export function DraftPage({ me, onMeStale }: { me?: Me | null; onMeStale?: () => void } = {}) {
   const id = queryId();
-  return UUID.test(id) ? <DraftPageView id={id} me={me} onMeStale={onMeStale} /> : <NoId what="Answer" />;
+  return UUID.test(id) ? <DraftPageView key={id} id={id} me={me} onMeStale={onMeStale} /> : <NoId what="Answer" />;
 }
 
 function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeStale?: () => void }) {
@@ -832,33 +947,93 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   const citedKey = (data.data?.draft?.cited_ids ?? []).join(",");
   const passages = useLoad(() => citedKey ? api<{ passages: Passage[] }>(`/api/evidence/passages?ids=${citedKey}`) : Promise.resolve({ passages: [] }), [citedKey]);
   const packId = data.data?.requirement.pack_id ?? "";
-  const { status, busy, refresh } = usePackStatus(packId, () => { data.reload(); claims.reload(); });
+  const cov = useCoverageQuiet(packId);
+  const { status, busy, refresh } = usePackStatus(packId, () => { data.reload(); claims.reload(); cov.reload(); });
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const [carried, setCarried] = useState<Claim[] | null>(null); // all claims from the last check (minus the fixed one), kept while the fixed version is unchecked
+  const [awaiting, setAwaiting] = useState<number | null>(null); // draft version just fixed: no more one-click fixes until the new version has loaded
+  const [fixed, setFixed] = useState(false);
+  const [rewriting, setRewriting] = useState<number | null>(null);
+  const [rewriteText, setRewriteText] = useState("");
+  const [lost, setLost] = useState<number | null>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
+  const focusNote = useRef(false);
 
   const d = data.data?.draft ?? null;
   const req = data.data?.requirement;
   const locked = ["signed", "exported"].includes(status?.pack.status ?? "");
   const act = async (fn: () => Promise<unknown>) => {
     setWorking(true); setProblem(null);
-    try { await fn(); } catch (err) { setProblem(errorText(err)); }
+    try { await fn(); } catch (err) {
+      setProblem(errorText(err));
+      if (err instanceof ApiError && err.status === 409) { data.reload(); claims.reload(); cov.reload(); } // someone saved first: show the latest text
+    }
     setWorking(false);
   };
   const save = () => act(async () => {
     await api(`/api/requirements/${id}/draft`, { method: "PUT", body: { text, base_version: d?.version ?? 0 } });
-    setEditing(false); data.reload(); claims.reload();
+    setCarried(null); setFixed(false); // the old check says nothing about hand-edited text
+    setEditing(false); data.reload(); claims.reload(); cov.reload();
   });
   const aiAct = async (fn: () => Promise<unknown>) => {
     setWorking(true); setProblem(null);
     try { await fn(); } catch (err) { setProblem(aiErrorText(err)); if (isUnverified403(err)) onMeStale?.(); }
     setWorking(false);
   };
-  const redraft = () => aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); await refresh(); });
+  const redraft = () => aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); setCarried(null); setFixed(false); await refresh(); });
   const check = () => aiAct(async () => { await api(`/api/packs/${packId}/check`, { method: "POST" }); await refresh(); });
   const overLimit = !!d && d.word_limit != null && d.word_count > d.word_limit;
   const unresolved = (claims.data?.claims ?? []).filter((c) => BLOCKING(c.verdict)).length;
+  // T-443 F-9: the flagged sentences to review. The server's list counts only for the draft version it checked; after a
+  // one-click fix the new version has no claims yet, so the other flagged sentences from the last check stay on screen.
+  const serverFresh = !!(d && claims.data && claims.data.draft_version === d.version && (claims.data.checked || claims.data.claims.length > 0));
+  const allClaims = (serverFresh ? claims.data!.claims : (carried ?? []).filter((c) => d && c.span && d.text.includes(c.span)));
+  const flagged = allClaims.filter((c) => BLOCKING(c.verdict) && c.span);
+  const checkedNow = !!(serverFresh && claims.data!.checked);
+  useEffect(() => { if (checkedNow) { setCarried(null); setFixed(false); } }, [checkedNow]);
+  useEffect(() => { if (awaiting !== null && (d?.version !== awaiting || data.error)) setAwaiting(null); }, [d?.version, awaiting, data.error]);
+  useEffect(() => { if (focusNote.current && noteRef.current) { focusNote.current = false; noteRef.current.focus(); } }, [d?.version, fixed]);
+  const reviewItems = d ? flagged.map((c) => {
+    const r = sentenceAround(d.text, c.span);
+    // B1: one click is only offered when it cannot hit the wrong text: the wording occurs once, and the sentence holds no other claim's text
+    let unsafe: string | null = null;
+    if (r) {
+      if (d.text.split(c.span).length - 1 > 1) unsafe = "This wording appears more than once in the answer, so one click could change the wrong place. Use Edit to change it by hand.";
+      else if (allClaims.some((o) => { const i = o.seq === c.seq || !o.span ? -1 : d.text.indexOf(o.span); return i >= 0 && i < r.end && i + o.span.length > r.start; }))
+        unsafe = "This sentence shares text with another checked claim, so one click could remove more than you want. Use Edit to change it by hand.";
+    }
+    return { claim: c, sentence: r ? d.text.slice(r.start, r.end).trim() : null, at: r ? d.text.indexOf(c.span) - r.start : 0, unsafe };
+  }) : [];
+  const canFix = !!d && !!status && !locked && !editing && awaiting !== d.version;
+  const fix = (item: (typeof reviewItems)[number], newText: string | null) => {
+    if (!d) return;
+    if (newText === null) { setLost(item.claim.seq); return; }
+    if (newText.trim() === "") { setProblem("That would leave the answer empty. Rewrite the sentence instead, or use Redraft."); return; }
+    setLost(null);
+    void act(async () => {
+      await api(`/api/requirements/${id}/draft`, { method: "PUT", body: { text: newText, base_version: d.version } });
+      setCarried(allClaims.filter((c) => c.seq !== item.claim.seq));
+      setAwaiting(d.version); setFixed(true); setRewriting(null); focusNote.current = true;
+      data.reload(); claims.reload(); cov.reload();
+    });
+  };
+  const next = nextToReview(cov.data?.rows ?? [], id);
+
+  const supported = (claims.data?.claims ?? []).filter((c) => c.verdict === "supported");
+  const claimRow = (c: Claim) => {
+    const v = verdictOf(c.verdict);
+    return (
+      <tr key={c.seq} data-verdict={c.verdict} className={`border-b border-slate-200 align-top ${c.verdict === "supported" ? "" : c.verdict === "unchecked" || c.verdict === "opinion" ? "bg-amber-50" : "bg-red-50"}`}>
+        <td className="py-2 pr-3"><bdi>{c.span}</bdi></td>
+        <td className="pr-3"><Badge tone={v.tone}>{v.label}</Badge></td>
+        <td className="pr-3">{c.cited_ids.map((n) => `E-${n}`).join(", ")}{c.evidence_quote && <q dir="auto" className="block text-slate-600">{c.evidence_quote}</q>}</td>
+        <td><bdi>{c.reason}</bdi></td>
+      </tr>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -870,6 +1045,53 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
       <ProgressLine status={status} />
       {req && <Card><p dir="auto" className="whitespace-pre-wrap text-slate-900">{req.text}</p></Card>}
       {data.data && !d && <Alert kind="info">No answer has been drafted yet. Use "Draft the answers" on the pack page.</Alert>}
+      {d && !!status && !locked && (fixed || reviewItems.length > 0) && (
+        <section className="rounded-lg border border-red-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="review-title" data-testid="review-card">
+          <div ref={noteRef} tabIndex={-1} aria-labelledby="review-title" className="outline-none">
+            <h2 id="review-title" className="text-lg font-semibold">{reviewItems.length > 0 ? `To review: ${reviewItems.length} sentence${reviewItems.length === 1 ? "" : "s"}` : "No flagged sentences left. This version has not been checked yet: press Check the claims."}</h2>
+            {fixed && <p className="mt-2 text-sm text-blue-900" role="status" data-testid="fixed-note">Fixed sentences are re-checked when you press Check the claims.</p>}
+          </div>
+          {reviewItems.length > 0 && (
+            <ul className="mt-4 space-y-4">
+              {reviewItems.map(({ claim: c, sentence, at, unsafe }) => {
+                const v = verdictOf(c.verdict);
+                const label = (sentence ?? c.span).slice(0, 60);
+                const tone = c.verdict === "unchecked" ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200";
+                return (
+                  <li key={c.seq} data-testid="review-item" data-verdict={c.verdict} className={`rounded-md border p-3 ${tone}`}>
+                    <p dir="auto" className="whitespace-pre-wrap text-slate-900 wrap-anywhere" data-testid="review-sentence">
+                      {sentence === null ? <bdi>{c.span}</bdi> : <bdi>{sentence.slice(0, at)}<strong className="underline decoration-red-600">{c.span}</strong>{sentence.slice(at + c.span.length)}</bdi>}
+                    </p>
+                    <p className="mt-2 text-sm"><Badge tone={v.tone}>{v.label}</Badge> <bdi>{c.reason}</bdi></p>
+                    {c.evidence_quote && <q dir="auto" className="mt-1 block text-sm text-slate-700">{c.evidence_quote}</q>}
+                    {sentence === null && <p className="mt-2 text-sm text-slate-800">This sentence could not be found in the current text. Use Edit to change the answer by hand.</p>}
+                    {sentence !== null && unsafe && canFix && <p className="mt-2 text-sm text-slate-800" data-testid="review-unsafe">{unsafe}</p>}
+                    {lost === c.seq && <p className="mt-2 text-sm text-red-800" role="alert">The sentence could not be found, so nothing was changed. Use Edit to fix the answer by hand.</p>}
+                    {canFix && sentence !== null && !unsafe && rewriting !== c.seq && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button variant="danger" busy={working} disabled={working} aria-label={`Remove this sentence: ${label}`} onClick={() => fix(reviewItems.find((x) => x.claim.seq === c.seq)!, removeSentence(d.text, c.span))}>Remove this sentence</Button>
+                        <Button variant="secondary" disabled={working} aria-label={`Rewrite this sentence: ${label}`} onClick={() => { setRewriting(c.seq); setRewriteText(sentence); setLost(null); }}>Rewrite this sentence</Button>
+                      </div>
+                    )}
+                    {canFix && sentence !== null && !unsafe && rewriting === c.seq && (
+                      <div className="mt-3 space-y-2">
+                        <Field id={`rewrite-${c.seq}`} label={`Your wording for: ${label}`} value={rewriteText} onChange={setRewriteText} multiline />
+                        <div className="flex flex-wrap gap-2">
+                          <Button busy={working} disabled={working} aria-label={`Save the rewrite: ${label}`} onClick={() => fix(reviewItems.find((x) => x.claim.seq === c.seq)!, replaceSentence(d.text, c.span, rewriteText))}>Save</Button>
+                          <Button variant="secondary" disabled={working} onClick={() => setRewriting(null)}>Cancel</Button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+      {d && cov.data && (next.row ? (
+        <p className="text-sm" data-testid="next-review"><Link to={`/draft?id=${next.row.requirement_id}`}>Next answer to review ({next.left} left)</Link></p>
+      ) : <p className="text-sm text-slate-700" data-testid="next-review">No other answers have flagged sentences.</p>)}
       {d && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card title={`Draft (version ${d.version}, ${d.author === "ai" ? "AI" : "edited by you"})`}>
@@ -923,20 +1145,17 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead><tr className="border-b border-slate-300"><th className="py-2 pr-3">Claim</th><th className="pr-3">Verdict</th><th className="pr-3">Evidence</th><th>Why</th></tr></thead>
-                <tbody>
-                  {claims.data.claims.map((c) => {
-                    const v = verdictOf(c.verdict);
-                    return (
-                      <tr key={c.seq} data-verdict={c.verdict} className={`border-b border-slate-200 align-top ${c.verdict === "supported" ? "" : c.verdict === "unchecked" || c.verdict === "opinion" ? "bg-amber-50" : "bg-red-50"}`}>
-                        <td className="py-2 pr-3"><bdi>{c.span}</bdi></td>
-                        <td className="pr-3"><Badge tone={v.tone}>{v.label}</Badge></td>
-                        <td className="pr-3">{c.cited_ids.map((n) => `E-${n}`).join(", ")}{c.evidence_quote && <q dir="auto" className="block text-slate-600">{c.evidence_quote}</q>}</td>
-                        <td>{c.reason}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
+                <tbody>{claims.data.claims.filter((c) => c.verdict !== "supported").map(claimRow)}</tbody>
               </table>
+              {claims.data.claims.some((c) => c.verdict === "supported") && (
+                <details className="mt-3" data-testid="supported-claims">
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-800">{supported.length} supported claim{supported.length === 1 ? "" : "s"} (no action needed)</summary>
+                  <table className="mt-2 w-full text-left text-sm">
+                    <thead className="sr-only"><tr><th>Claim</th><th>Verdict</th><th>Evidence</th><th>Why</th></tr></thead>
+                    <tbody>{supported.map(claimRow)}</tbody>
+                  </table>
+                </details>
+              )}
             </div>
           )}
         </Card>
