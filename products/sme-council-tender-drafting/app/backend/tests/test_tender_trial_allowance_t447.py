@@ -3,7 +3,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.billing import PLANS
-from app.config import Settings
+from app.config import Settings, log_startup_warnings
 from app.models import AIUsage, Tenant
 from app.tender.llm import AppBudget
 from app.errors import AppError
@@ -88,15 +88,18 @@ def test_an_over_pool_override_from_the_environment_is_refused(monkeypatch):
 
 def test_default_above_the_pool_logs_one_warning_but_is_accepted(caplog):
     with caplog.at_level("WARNING", logger="app.config"):
-        Settings(**BASE, ai_global_daily_tokens=50_000)  # pool 25_000 < default 30_000
+        s = Settings(**BASE, ai_global_daily_tokens=50_000)  # pool 25_000 < default 30_000
+        assert [r for r in caplog.records if r.name == "app.config"] == []  # T-454: nothing before setup_logging
+        log_startup_warnings(s)
     msgs = [r.getMessage() for r in caplog.records if r.name == "app.config"]
     assert len(msgs) == 1 and "30000" in msgs[0] and "25000" in msgs[0] and "pool" in msgs[0]
 
 
-def test_no_warning_when_the_default_fits_or_the_value_is_explicit(caplog):
+def test_no_warning_when_the_default_or_an_explicit_value_fits_the_pool(caplog):
+    # an explicit value above the pool never gets here: it is refused (test_an_over_pool_override_from_the_environment_is_refused)
     with caplog.at_level("WARNING", logger="app.config"):
-        Settings(**BASE)
-        Settings(**BASE, trial_ai_daily_tokens=40_000)
+        log_startup_warnings(Settings(**BASE))
+        log_startup_warnings(Settings(**BASE, trial_ai_daily_tokens=40_000))
     assert [r for r in caplog.records if r.name == "app.config"] == []
 
 
@@ -104,3 +107,11 @@ def test_plans_endpoint_allowance_reflects_an_override(new_client, app):
     app.state.settings = Settings(**BASE, trial_ai_daily_tokens=40_000, trial_ai_monthly_tokens=150_000)
     body = new_client().get("/api/billing/plans").json()
     assert body["ai_allowance"]["daily_tokens"] == 40_000 and body["ai_allowance"]["monthly_tokens"] == 150_000
+
+
+def test_t454_create_app_logs_startup_warnings_after_setup_logging():
+    # T-454: the pool warning must go through the JSON/redacting formatter, so create_app logs it after setup_logging
+    import inspect
+    from app import main
+    src = inspect.getsource(main.create_app)
+    assert 0 < src.index("setup_logging(settings.log_level)") < src.index("log_startup_warnings(settings)")

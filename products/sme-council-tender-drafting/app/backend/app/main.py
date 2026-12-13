@@ -15,7 +15,7 @@ from . import __version__, errors, spa
 from .tender.runner import Runner
 from .ai import AIProvider, AISlots, TripStore, build_provider, build_worker_provider
 from .billing import BillingProvider, build_billing
-from .config import Settings
+from .config import Settings, log_startup_warnings
 from .db import Database
 from .email import EmailSender, OutboxEmail
 from .logs import end_request_fields, request_id_var, setup_logging, start_request_fields
@@ -175,6 +175,7 @@ def create_app(settings: Settings | None = None, *, ai: AIProvider | None = None
                extra_routers: tuple = ()) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
+    log_startup_warnings(settings)  # T-454: after setup_logging, so it uses the redacting formatter
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

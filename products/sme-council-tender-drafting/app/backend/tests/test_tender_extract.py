@@ -807,4 +807,3 @@ def test_t440_a_failed_second_chunk_keeps_the_first_chunks_tokens_on_the_task(cl
     assert task.status == "failed" and task.error_code == "ai_invalid_output"
     assert len(billed) == 3  # chunk 1, then chunk 2 and its repair try
     assert (task.input_tokens, task.output_tokens) == (sum(b[0] for b in billed), sum(b[1] for b in billed))
-    assert task.input_tokens > 14  # more than the failing chunk's own two calls

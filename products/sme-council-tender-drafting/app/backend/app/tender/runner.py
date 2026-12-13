@@ -204,9 +204,13 @@ def run_one(sessions: sessionmaker, lease: timedelta, handlers: dict[str, Handle
     except LeaseLost:
         log.warning("ai task lease lost; another worker owns it", extra={"task": str(task.id)})
     except AppError as error:  # budget refusals, truncation, invalid output: fixed codes, no document text
-        # T-440: `usage` holds every billed call of this attempt (all go through llm._note_usage), so it is never below what
-        # `error.task_tokens` (the failing run_task call only) holds; the max keeps a handler's own figure if it ever were higher.
-        tin, tout = max(error.task_tokens[0], usage[0]), max(error.task_tokens[1], usage[1])
+        # T-440/T-446: `usage` holds every billed call of this attempt (all go through llm._note_usage) and is the one source
+        # recorded. `error.task_tokens` is a handler's own tally (for drafts it also counts earlier drafts of this attempt), so
+        # it should never be higher; if it is, keep `usage` and log the mismatch (counts only) rather than mix the two.
+        tin, tout = usage
+        if error.task_tokens[0] > tin or error.task_tokens[1] > tout:
+            log.warning("ai task error tokens above billed usage", extra={
+                "task": str(task.id), "kind": task.kind, "usage": list(usage), "error_tokens": list(error.task_tokens)})
         _finish_retrying(sessions, task, "failed", error.code[:40], tin, tout)
     except TimeoutError:  # a deadline expired (on Python 3.11+ asyncio.TimeoutError is this same class)
         log.error("ai task timed out", extra={"task": str(task.id), "kind": task.kind}, exc_info=True)

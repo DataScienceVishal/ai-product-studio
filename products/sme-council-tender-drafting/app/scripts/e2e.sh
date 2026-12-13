@@ -57,9 +57,13 @@ proxy_pid=$!
 for _ in $(seq 1 20); do port_free "$proxy_port" || break; sleep 0.25; done  # wait until the proxy listens
 port_free "$proxy_port" && { echo "the database proxy did not start on port $proxy_port; see $logs/db_proxy.log"; cat "$logs/db_proxy.log"; exit 1; }
 # KEY=VALUE pairs, split on purpose and applied to the API command only (not exported); globbing off so a value can't expand
+# T-454: refuse a newline (read -a would silently drop everything after it); never echo a word back, it may hold a secret value
+if [[ "${E2E_API_EXTRA_ENV:-}" == *$'\n'* ]]; then echo "E2E_API_EXTRA_ENV: contains a newline; use spaces between KEY=VALUE words" >&2; exit 2; fi
 set -f; extra_env=(); [ -n "${E2E_API_EXTRA_ENV:-}" ] && read -r -a extra_env <<<"$E2E_API_EXTRA_ENV"; set +f
+i=0
 for kv in ${extra_env[@]+"${extra_env[@]}"}; do  # each word must be KEY=VALUE, or env(1) would run it as a command or read it as an option
-  [[ $kv =~ ^[A-Z_][A-Z0-9_]*= ]] || { echo "E2E_API_EXTRA_ENV: '$kv' is not KEY=VALUE (KEY must match ^[A-Z_][A-Z0-9_]*\$; values cannot contain spaces)" >&2; exit 2; }
+  i=$((i + 1))
+  [[ $kv =~ ^[A-Z_][A-Z0-9_]*= ]] || { echo "E2E_API_EXTRA_ENV: word $i is not KEY=VALUE (KEY must match ^[A-Z_][A-Z0-9_]*\$; values cannot contain spaces)" >&2; exit 2; }
 done
 env ${extra_env[@]+"${extra_env[@]}"} ENV=dev DATABASE_URL="$api_db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
   CORS_ORIGINS="[\"http://127.0.0.1:$web_port\"]" AI_PROVIDER=fake BILLING_PROVIDER=mock LOG_LEVEL=INFO \
