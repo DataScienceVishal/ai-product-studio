@@ -115,7 +115,11 @@ _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3
 # word is any upper-case Latin, Greek or Cyrillic letter, the rest of it any letter. U+02BC is folded to ' by `_fold_names`, U+2019 by `match_tokens`.
 _UC = "A-Z" + "".join(c for c in map(chr, range(0xC0, 0x530)) if c.isupper())
 _APOS = "'\u2018\u2019\u02bc"
-_NAME_W = rf"(?:[A-Z][{_APOS}])?[{_UC}][^\W\d_]+"
+# T-462 (L8): category No (superscripts, fractions) is not a name letter, and a name word ends before anything that is not a letter (a digit, a
+# footnote mark), so "Trustpilot²" reads "Trustpilot" and "Asda2" reads "Asda".
+_NO = "".join(re.escape(c) for c in map(chr, range(0x10000)) if unicodedata.category(c) == "No")
+_LET = rf"(?:(?![{_NO}])[^\W\d_])"
+_NAME_W = rf"(?:[A-Z][{_APOS}])?[{_UC}]{_LET}+(?!{_LET})"
 _CAPS_RUN = re.compile(rf"\b{_NAME_W}(?:\s+{_NAME_W})+")   # T-382: O'Brien joins a run
 
 
@@ -411,9 +415,13 @@ def _starts_unit_at(s: str, pos: int) -> bool:
     return bool(_UNIT_END.search(s, j, pos))
 
 
+_MARKS = str.maketrans({"\u2122": " ", "\u2120": " ", "\u00ae": " "})   # T-462 (L7): (TM), (SM), (R) are marks, not letters (NFKC would turn them into TM / SM)
+
+
 def _fold_names(s: str) -> str:
-    """T-395: NFKC, no format characters, and U+02BC as '  (U+2019 is kept, so names are reported as written; match_tokens folds it). Applied to both sides of the name test."""
-    s = unicodedata.normalize("NFKC", s)
+    """T-395: NFKC, no format characters, and U+02BC as '  (U+2019 is kept, so names are reported as written; match_tokens folds it). Applied to both sides of the name test.
+    T-462: the marks (TM), (SM), (R) are read as spaces first, so "Tesco(TM)" in the evidence is "Tesco"."""
+    s = unicodedata.normalize("NFKC", s.translate(_MARKS))
     return "".join(c for c in s if unicodedata.category(c) != "Cf").replace("\u02bc", "'")
 
 
@@ -421,15 +429,36 @@ def _cf_to_space(s: str) -> str:
     return "".join(" " if unicodedata.category(c) == "Cf" else c for c in s)
 
 
+def _cf_context(s: str) -> str:
+    """T-462 (L6): a format character inside a word ("As<SHY>da", "Tom<ZWSP>kins") is deleted when a lower-case letter follows it (the word
+    is one word), else read as a space. An extra reading: it is unioned with the others, never replaces them."""
+    out = []
+    n = len(s)
+    for i, c in enumerate(s):
+        if unicodedata.category(c) == "Cf":
+            j = i + 1
+            while j < n and unicodedata.category(s[j]) == "Cf":
+                j += 1
+            out.append("" if j < n and s[j].islower() and out and out[-1].isalpha() else " ")
+        else:
+            out.append(c)
+    return "".join(out)
+
+
 def names_in(span: str) -> list[str]:
     """T-395 round 2: the names of two readings, unioned, so this never checks fewer names than the raw text gives: the raw text with each
     format character (zero-width and the like) read as a space, and the NFKC-folded text likewise (U+02BC as '). A name glued to a
     lowercase word or digit by a zero-width character ("the<ZWSP>Asda", "x(TM)Asda") is thus still read, and "Sarah<ZWSP>O'Brien" is two words."""
+    span = span.translate(_MARKS)
     raw = _cf_to_space(span).replace("\u02bc", "'")
     out = _names_in_one(raw)
-    folded = _cf_to_space(unicodedata.normalize("NFKC", span)).replace("\u02bc", "'")
-    if folded != raw:
-        out += [n for n in _names_in_one(folded) if n not in out]
+    nfkc = unicodedata.normalize("NFKC", span)
+    seen_texts = {raw}
+    for text in (_cf_to_space(nfkc), _cf_context(span), _cf_context(nfkc)):
+        text = text.replace("\u02bc", "'")
+        if text not in seen_texts:
+            seen_texts.add(text)
+            out += [n for n in _names_in_one(text) if n not in out]
     return out
 
 
@@ -449,7 +478,7 @@ def _names_in_one(span: str) -> list[str]:
             seen.update(words)
     # one-word names and names split by a lowercase word ("Tesco", "University of Bristol"): every other capitalised word
     # that does not start a sentence and is not a stop word is checked on its own
-    for m in re.finditer(rf"\b{_NAME_W}\b", s):   # T-382: O'Brien / D'Arcy are one name (match_tokens keeps "o'brien")
+    for m in re.finditer(rf"\b{_NAME_W}", s):   # T-382: O'Brien / D'Arcy are one name (match_tokens keeps "o'brien")
         w = m.group(0)
         if w in seen or w.casefold() in _STOP or _starts_unit_at(s, m.start()):
             continue
