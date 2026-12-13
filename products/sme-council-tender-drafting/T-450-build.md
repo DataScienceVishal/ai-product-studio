@@ -14,6 +14,14 @@ Branch `p/sme-council-tender-drafting/T-450`. Files: `app/frontend/src/pages/ten
 6. **Attested claims**: coverage already carries `attestable[].attestation_id`, so no backend change was needed. An attested flagged claim is not counted in "To review", gets no buttons and shows "Attested at sign-off". The next link and the pack page's "Review flagged sentences (N)" subtract attested claims (`attestedCounts`, optional arg on `blockingCount`, `flaggedRows`, `nextToReview`). Matching is by requirement id and exact span. Tests added. Limit: the attested sentence only appears inside the review card, which shows when something else needs review or after a fix.
 7. **Carried items underlined** in the draft text with `title="from the last check"`, `data-carried`, a paler dotted-underline style. Done (low risk: they only show while the server result is not fresh for this version). Test added.
 
+## Review round 1 fixes (review e269d168)
+- B1: `locateSentence` backward walk now classifies stops against the full text, so a span starting right after an initial or label ("Smith who has 20 years." after "John J.") is doubtful and gets no one-click. Tests for both reviewer examples, a label case, an initial after a lower-case word, and sure ends.
+- Attested claims matched by claim seq (not span), only when the server result is fresh for this version.
+- The "not supported" alert and the red highlights exclude attested claims.
+- Carried underline has a visible legend line ("Dotted underline: flagged at the last check, not re-checked yet."); unchecked carried items stay amber.
+- Not done: review non-blocking 3 (attested list shown outside the card).
+- Counts now: 13 files, 442 tests passed; tsc clean; build OK.
+
 ## Skips
 - E2E (`tender_limits.cjs`) not run: needs Postgres/CI.
 

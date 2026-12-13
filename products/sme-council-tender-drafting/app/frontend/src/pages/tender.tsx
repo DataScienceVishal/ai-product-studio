@@ -832,7 +832,7 @@ export function AnswerText({ text, claims, carried = [] }: { text: string; claim
   let at = 0;
   marks.forEach((m, i) => {
     if (m.a > at) parts.push(<span key={`p${i}`}>{chips(text.slice(at, m.a), `p${i}`)}</span>);
-    parts.push(<mark key={`m${i}`} data-verdict={m.tone} {...(m.old ? { "data-carried": "true", title: "from the last check" } : {})} className={m.old ? "bg-red-100 underline decoration-dotted decoration-red-700" : m.tone === "unchecked" || m.tone === "opinion" ? "bg-amber-200" : "bg-red-200"}>{chips(text.slice(m.a, m.b), `m${i}`)}</mark>);
+    parts.push(<mark key={`m${i}`} data-verdict={m.tone} {...(m.old ? { "data-carried": "true", title: "from the last check" } : {})} className={m.old ? `underline decoration-dotted ${m.tone === "unchecked" ? "bg-amber-100 decoration-amber-700" : "bg-red-100 decoration-red-700"}` : m.tone === "unchecked" || m.tone === "opinion" ? "bg-amber-200" : "bg-red-200"}>{chips(text.slice(m.a, m.b), `m${i}`)}</mark>);
     at = m.b;
   });
   parts.push(<span key="end">{chips(text.slice(at), "end")}</span>);
@@ -904,7 +904,7 @@ export function locateSentence(text: string, span: string): { start: number; end
   const before = text.slice(0, a);
   for (let m = back.exec(before); m; m = back.exec(before)) {
     if (m[0][0] !== "\n") {
-      const k = abbreviationStop(before, stopRunEnd(before, m.index));
+      const k = abbreviationStop(text, stopRunEnd(before, m.index)); // full text: the word after the stop may be the span itself
       if (k === "maybe") doubt = true;
       if (k !== "no") continue;
     }
@@ -1037,20 +1037,21 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   const redraft = () => aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); setCarried(null); setFixed(false); await refresh(); });
   const check = () => aiAct(async () => { await api(`/api/packs/${packId}/check`, { method: "POST" }); await refresh(); });
   const overLimit = !!d && d.word_limit != null && d.word_count > d.word_limit;
-  const unresolved = (claims.data?.claims ?? []).filter((c) => BLOCKING(c.verdict)).length;
-  // T-443 F-9: the flagged sentences to review. The server's list counts only for the draft version it checked; after a
+    // T-443 F-9: the flagged sentences to review. The server's list counts only for the draft version it checked; after a
   // one-click fix the new version has no claims yet, so the other flagged sentences from the last check stay on screen.
   const serverFresh = !!(d && claims.data && claims.data.draft_version === d.version && (claims.data.checked || claims.data.claims.length > 0));
   const allClaims = (serverFresh ? claims.data!.claims : (carried ?? []).filter((c) => d && c.span && d.text.includes(c.span)));
   const flagged = allClaims.filter((c) => BLOCKING(c.verdict) && c.span);
+  const attestedNow = new Set(serverFresh ? (cov.data?.attestable ?? []).filter((a) => a.requirement_id === id && a.attestation_id).map((a) => a.seq) : []);
+  const unresolved = (claims.data?.claims ?? []).filter((c) => BLOCKING(c.verdict) && !(serverFresh && attestedNow.has(c.seq))).length;
+  const liveMarks = (claims.data?.claims ?? []).filter((c) => !(serverFresh && attestedNow.has(c.seq)));
   const checkedNow = !!(serverFresh && claims.data!.checked);
   useEffect(() => { if (checkedNow) { setCarried(null); setFixed(false); } }, [checkedNow]);
   useEffect(() => { if (awaiting !== null && (d?.version !== awaiting || data.error)) setAwaiting(null); }, [d?.version, awaiting, data.error]);
   useEffect(() => { if (refocus !== null && rewriting === null) { document.getElementById(`rewrite-btn-${refocus}`)?.focus(); setRefocus(null); } }, [refocus, rewriting]);
   useEffect(() => { if (focusNote.current && noteRef.current) { focusNote.current = false; noteRef.current.focus(); } }, [d?.version, fixed]);
-  const attestedSpans = new Set((cov.data?.attestable ?? []).filter((a) => a.requirement_id === id && a.attestation_id).map((a) => a.span));
-  const attestedFlagged = d ? flagged.filter((c) => attestedSpans.has(c.span)) : [];
-  const reviewItems = d ? flagged.filter((c) => !attestedSpans.has(c.span)).map((c) => {
+  const attestedFlagged = d ? flagged.filter((c) => attestedNow.has(c.seq)) : [];
+  const reviewItems = d ? flagged.filter((c) => !attestedNow.has(c.seq)).map((c) => {
     const r = locateSentence(d.text, c.span);
     // B1: one click is only offered when it cannot hit the wrong text: the wording occurs once, and the sentence holds no other claim's text
     let unsafe: string | null = null;
@@ -1171,7 +1172,8 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
                   <Button variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>
                 </div>
               </div>
-            ) : <AnswerText text={d.text} claims={claims.data?.claims ?? []} carried={serverFresh ? [] : flagged} />}
+            ) : <AnswerText text={d.text} claims={liveMarks} carried={serverFresh ? [] : flagged} />}
+            {!editing && !serverFresh && flagged.some((c) => d.text.includes(c.span)) && <p className="mt-2 text-sm text-slate-700" data-testid="carried-legend">Dotted underline: flagged at the last check, not re-checked yet.</p>}
             <p className="mt-3 text-sm text-slate-600">
               {d.word_count} word{d.word_count === 1 ? "" : "s"}{d.word_limit ? ` of ${d.word_limit}` : ""}
               {overLimit && <> <Badge tone="red">Over the limit</Badge></>}

@@ -81,6 +81,17 @@ describe("sentenceAround / removeSentence / replaceSentence", () => {
       expect(locateSentence(t, sp)?.doubt).toBe(false);
     }
   });
+  it("T-450 B1: a whole-sentence span that starts right after an initial or label is classified against the full text", () => {
+    expect(locateSentence("Contact John J. Smith who has 20 years. End.", "Smith who has 20 years.")?.doubt).toBe(true);
+    expect(locateSentence("Contact Smith, J. Brown has 40 staff.", "Brown has 40 staff.")?.doubt).toBe(true);
+    expect(locateSentence("We cover Region B. Our 40 staff [E-1] help.", "Our 40 staff [E-1] help.")?.doubt).toBe(true);
+    expect(removeSentence("Contact John J. Smith who has 20 years. End.", "Smith who has 20 years.")).toBe("End."); // doubtful, but the pure helper still merges: the card is what withholds
+    // an initial after a lower-case word is part of the sentence, so the sentence starts before it
+    expect(locateSentence("Founded by J. Smith has 40 staff. End.", "Smith has 40 staff.")).toMatchObject({ start: 0, doubt: false });
+    // an honest sure end still works
+    expect(locateSentence("We hold ISO 9001. Our staff are vetted.", "Our staff are vetted.")).toEqual({ start: 18, end: 39, doubt: false });
+    expect(locateSentence("See Appendix A. Our 40 staff help.", "Our 40 staff help.")).toMatchObject({ start: 16, doubt: false });
+  });
   it("T-450: a doubt earlier in the text does not matter once a sure sentence start follows it", () => {
     expect(locateSentence("Region B. Our team. We hold ISO 9001.", "ISO 9001")?.doubt).toBe(false);
     expect(locateSentence("Region B. Our team.\nWe hold ISO 9001.", "ISO 9001")?.doubt).toBe(false);
@@ -521,7 +532,7 @@ describe("T-450: leftovers", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Rewrite this sentence: We cleaned/ })));
   });
 
-  const attest = (spans: string[]) => ({ attestable: spans.map((span, i) => ({ claim_id: `c${i}`, requirement_id: RID, ref: "Q2", seq: i + 1, span, draft_text_sha256: "h", attestation_id: `a${i}` })) });
+  const attest = (spans: string[]) => ({ attestable: spans.map((span, i) => ({ claim_id: `c${i}`, requirement_id: RID, ref: "Q2", seq: i + 2, span, draft_text_sha256: "h", attestation_id: `a${i}` })) });
 
   it("6: an attested claim is not counted as flagged, gets no one-click, and says so", async () => {
     at(`/draft?id=${RID}`);
@@ -543,6 +554,35 @@ describe("T-450: leftovers", () => {
     serve(table({ [`GET /api/packs/${PID}/coverage`]: { ...cov([covRow(RID, 2, { unsupported: 1 }), covRow(R3, 3, { unsupported: 1 })]), attestable: [{ claim_id: "x", requirement_id: R3, ref: "Q3", seq: 1, span: "s", draft_text_sha256: "h", attestation_id: "a" }] } }));
     render(<DraftPage />);
     expect(await screen.findByText("No other answers have flagged sentences.")).toBeTruthy();
+  });
+
+  it("B1 in the card: a whole-sentence span after an initial gets no one-click", async () => {
+    at(`/draft?id=${RID}`);
+    stateful({ text: "Contact John J. Smith who has 20 years. End.", claims: [claim(1, "Smith who has 20 years.", "unsupported")] });
+    render(<DraftPage />);
+    expect((await screen.findByTestId("review-unsafe")).textContent).toMatch(/cannot tell exactly/);
+    expect(screen.queryByRole("button", { name: /Remove this sentence/ })).toBeNull();
+  });
+
+  it("6b: two claims with the same span: only the attested seq moves to Attested; alert and highlights drop it", async () => {
+    at(`/draft?id=${RID}`);
+    serve(table({ [`GET /api/packs/${PID}/coverage`]: { ...cov([covRow(RID, 2, { unsupported: 2 })]), attestable: [{ claim_id: "c", requirement_id: RID, ref: "Q2", seq: 2, span: "We cleaned 500 schools.", draft_text_sha256: "h", attestation_id: "a" }] } }));
+    render(<DraftPage />);
+    const card = await screen.findByTestId("review-card");
+    expect(within(card).getAllByTestId("review-item")).toHaveLength(1); // seq 3 only
+    expect(within(card).getByTestId("review-attested").textContent).toMatch(/500 schools/);
+    expect(screen.getByText(/1 claim is not supported/)).toBeTruthy(); // was 2 before attested claims were excluded
+    const marks = within(screen.getByTestId("answer-text")).getAllByText(/./, { selector: "mark" });
+    expect(marks.map((x) => x.textContent)).toEqual(["Our staff are vetted."]);
+  });
+
+  it("7b: a visible legend explains the carried underline", async () => {
+    at(`/draft?id=${RID}`);
+    stateful({ text: three, claims: flaggedThree });
+    render(<DraftPage />);
+    expect(screen.queryByTestId("carried-legend")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /Remove this sentence: Alpha/ }));
+    expect((await screen.findByTestId("carried-legend")).textContent).toMatch(/flagged at the last check, not re-checked yet/);
   });
 
   it("7: carried items are underlined in the draft text with a distinct style and the title 'from the last check'", async () => {
