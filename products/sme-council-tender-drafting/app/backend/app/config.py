@@ -22,6 +22,10 @@ MAX_TIMEOUT_SECONDS = 600.0  # the frontend also clamps to this (a larger setTim
 log = logging.getLogger("app.config")
 
 
+def _trial_pool(settings: "Settings") -> int:
+    return int(settings.ai_global_daily_tokens * settings.ai_trial_share)
+
+
 class Settings(BaseSettings):
     # hide_input_in_errors: a validation error must never echo the settings (API key, deployment name) into the logs
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
@@ -187,15 +191,13 @@ class Settings(BaseSettings):
                              f"TRIAL_AI_MONTHLY_TOKENS ({self.trial_ai_monthly_tokens})")
         if not 0 < self.ai_trial_share <= 1:
             raise ValueError("AI_TRIAL_SHARE must be above 0 and at most 1")
-        trial_pool = int(self.ai_global_daily_tokens * self.ai_trial_share)
+        trial_pool = _trial_pool(self)
         # only an explicitly set figure is held to the pool: the default stays valid with the tiny global caps some cost-guard tests use
         if "trial_ai_daily_tokens" in self.model_fields_set and self.trial_ai_daily_tokens > trial_pool:
             raise ValueError(f"TRIAL_AI_DAILY_TOKENS ({self.trial_ai_daily_tokens}) can't exceed the trial pool "
                              f"(AI_GLOBAL_DAILY_TOKENS x AI_TRIAL_SHARE = {trial_pool}): a tenant could never use it")
-        elif self.trial_ai_daily_tokens > trial_pool:
-            # T-447 S2: the unset default is accepted, so tell the operator trials are bound by the pool, not by the allowance
-            log.warning("the default trial daily allowance (%d tokens) is above the trial pool (%d = AI_GLOBAL_DAILY_TOKENS x AI_TRIAL_SHARE): "
-                        "trials are limited by the pool", self.trial_ai_daily_tokens, trial_pool)
+        # T-447 S2: an unset default above the pool is accepted; log_startup_warnings() tells the operator (T-454: after
+        # setup_logging, so the line goes through the JSON/redacting formatter instead of plain stderr)
         if self.new_trials_hard_per_day < self.new_trials_per_day:
             raise ValueError(f"NEW_TRIALS_HARD_PER_DAY ({self.new_trials_hard_per_day}) must be at least "
                              f"NEW_TRIALS_PER_DAY ({self.new_trials_per_day}): the hard cap is the backstop above the soft alert")
@@ -231,3 +233,11 @@ class Settings(BaseSettings):
             if self.ai_provider == "azure" and not self.azure_openai_endpoint:
                 raise ValueError("AZURE_OPENAI_ENDPOINT must be set when AI_PROVIDER=azure")
         return self
+
+
+def log_startup_warnings(settings: Settings) -> None:
+    """Warnings about accepted-but-odd settings, logged once by create_app after setup_logging (T-454). Counts only."""
+    pool = _trial_pool(settings)
+    if "trial_ai_daily_tokens" not in settings.model_fields_set and settings.trial_ai_daily_tokens > pool:
+        log.warning("the default trial daily allowance (%d tokens) is above the trial pool (%d = AI_GLOBAL_DAILY_TOKENS x "
+                    "AI_TRIAL_SHARE): trials are limited by the pool", settings.trial_ai_daily_tokens, pool)

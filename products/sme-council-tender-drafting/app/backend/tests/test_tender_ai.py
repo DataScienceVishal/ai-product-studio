@@ -340,6 +340,38 @@ def test_runner_failure_codes_and_missing_handler(database, task_id):
     assert _row(database, task_id).error_code == "no_handler"
 
 
+def test_t446_runner_records_billed_usage_and_warns_when_error_tokens_are_higher(database, task_id, caplog):
+    import logging
+    from app.errors import AppError
+
+    def boom(sessions, task, hb, provider):
+        llm_mod.TASK_USAGE.get()[:] = [5, 2]  # what llm._note_usage would have billed
+        error = AppError(429, "ai_daily_cap_reached", "x")
+        error.task_tokens = (50, 1)  # a handler tally above the billed usage: must not be recorded
+        raise error
+    with caplog.at_level(logging.WARNING, logger="app.tender.runner"):
+        runner_mod.run_one(database.sessions, LEASE, {"draft": boom})
+    row = _row(database, task_id)
+    assert (row.error_code, row.input_tokens, row.output_tokens) == ("ai_daily_cap_reached", 5, 2)
+    hits = [r for r in caplog.records if r.getMessage() == "ai task error tokens above billed usage"]
+    assert len(hits) == 1 and hits[0].usage == [5, 2] and hits[0].error_tokens == [50, 1]
+
+
+def test_t446_runner_does_not_warn_when_error_tokens_fit_usage(database, task_id, caplog):
+    import logging
+    from app.errors import AppError
+
+    def boom(sessions, task, hb, provider):
+        llm_mod.TASK_USAGE.get()[:] = [9, 4]
+        error = AppError(429, "ai_daily_cap_reached", "x")
+        error.task_tokens = (9, 4)
+        raise error
+    with caplog.at_level(logging.WARNING, logger="app.tender.runner"):
+        runner_mod.run_one(database.sessions, LEASE, {"draft": boom})
+    assert (_row(database, task_id).input_tokens, _row(database, task_id).output_tokens) == (9, 4)
+    assert not [r for r in caplog.records if r.getMessage() == "ai task error tokens above billed usage"]
+
+
 def test_lease_extends_per_call_and_a_killed_worker_is_taken_over(database, task_id):
     claimed = runner_mod.claim_next(database.sessions, timedelta(seconds=30))
     assert claimed.id == task_id and claimed.attempts == 1

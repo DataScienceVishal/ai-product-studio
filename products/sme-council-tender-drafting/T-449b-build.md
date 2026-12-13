@@ -20,3 +20,6 @@ Frontend vitest: 13 files, 443 tests, all pass. Backend full suite (`pytest test
 `tests/test_tender_caps_t253.py::test_every_note_code_has_plain_english_flag_text_in_the_frontend` fails: `pack_moved_on` is in
 `runner.NOTE_CODES` but T-446 removed its `FLAG_TEXT` entry from `tender.tsx`. I did not touch `tender.tsx`. Fix: either add a
 FLAG_TEXT entry or have the test skip `PACK_MOVED_ON`.
+
+## After merge (run 75cf, 2026-12-13T07:39Z)
+Main merged in (T-453 fix): full backend suite 13721 passed / 73 skipped / 31 xfailed / 0 failed; vitest 444/444; tsc clean. Merged to main f4f1c9b5.
