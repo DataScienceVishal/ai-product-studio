@@ -12,8 +12,13 @@ const path = require("node:path");
 
 const BASE = process.env.E2E_BASE_URL || "http://127.0.0.1:4173";
 const ROOT = process.env.TENDER_PRODUCT_DIR || path.resolve(__dirname, "../../..");
-// E2E_TIMING_MODE=demo (default): the S04 demo pack and demo evidence. On ScriptedFakeAI's heuristic mode the S04 extraction is junk
-// (15 items, not the real 9 questions) and sign-off stays blocked, so this mode measures the UI path up to the block.
+// E2E_TIMING_MODE=demo (default): the S04 demo pack and demo evidence. ScriptedFakeAI's heuristic mode extracts 15 items from S04 (a real model
+// extracts about 9 questions), so drafting and checking all of them costs more tokens than the free trial's 30,000 a day. T-447: this mode
+// therefore needs the API started with a larger trial allowance (operator settings, defaults unchanged elsewhere):
+//   E2E_API_EXTRA_ENV="TRIAL_AI_DAILY_TOKENS=400000 TRIAL_AI_MONTHLY_TOKENS=1000000 AI_GLOBAL_DAILY_TOKENS=1000000" \
+//   E2E_ONLY=tender_first_user_timing bash scripts/e2e.sh
+// (AI_GLOBAL_DAILY_TOKENS is raised too because the trial pool is 50% of it and TRIAL_AI_DAILY_TOKENS may not exceed the pool; the fake AI costs nothing.)
+// Without it the run fails at "Check the claims" with the server's ai_daily_cap_reached / drafting_incomplete refusal: that failure is real, not hidden.
 // E2E_TIMING_MODE=clean: the e2e fixtures (2-question tender, 2 one-sentence evidence files, from E2E_FIXTURES) that the fake AI can
 // carry all the way to export: measures the draft/check/review/sign-off/export UI path end to end.
 const MODE = process.env.E2E_TIMING_MODE || "demo";

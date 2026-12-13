@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
+import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -417,6 +417,7 @@ describe("evidence library", () => {
       unmount(); release();
       await handled; // the first upload has now returned; the queue would send the next file within a few microtask turns
       for (let i = 0; i < 50; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0)); // also covers a send scheduled through a macrotask (e.g. a setTimeout(0) between files)
       expect(calls(m, "POST /api/evidence/documents")).toBe(1);
     });
     it("stops the queue on a 401 like on a 429", async () => {
@@ -1051,6 +1052,35 @@ describe("unverified trial users and AI refusals (T-258)", () => {
       await waitFor(() => expect(disabled("Check the claims")).toBe(false));
       expect(screen.queryByTestId("check-hint")).toBeNull();
     });
+
+  it("T-447 S2: Check the claims waits, with a visible reason, while a confirmed question has no draft", async () => {
+    at(`/pack?id=${PID}`);
+    const q = (id: string, drafted: boolean) => req({ id, kind: "question", status: "confirmed", drafted } as never);
+    serve(packTable("drafting", { ...stat("drafting", [draftTask("done")]),
+      [`GET /api/packs/${PID}/requirements`]: { requirements: [q("a", true), q("b", false), q("c", false)] } }));
+    render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(screen.getByTestId("check-hint").textContent).toMatch(/2 confirmed questions have no draft yet/));
+    const check = screen.getByRole("button", { name: "Check the claims" });
+    expect((check as HTMLButtonElement).disabled).toBe(true);
+    expect(check.getAttribute("aria-describedby")).toBe(screen.getByTestId("check-hint").id);
+  });
+
+  it("T-447 S2: undraftedCount counts only confirmed questions that are explicitly undrafted", () => {
+    const r = (o: object) => req(o as never);
+    expect(undraftedCount(undefined)).toBe(0);
+    expect(undraftedCount([r({ kind: "question", status: "confirmed", drafted: false }), r({ kind: "question", status: "proposed", drafted: false }),
+      r({ kind: "pass_fail", status: "confirmed", drafted: false }), r({ kind: "question", status: "confirmed", drafted: true }),
+      r({ kind: "question", status: "confirmed" })])).toBe(1);
+  });
+
+  it("T-447 S2: Check the claims is enabled when every confirmed question has a draft", async () => {
+    at(`/pack?id=${PID}`);
+    serve(packTable("drafting", { ...stat("drafting", [draftTask("done")]),
+      [`GET /api/packs/${PID}/requirements`]: { requirements: [req({ kind: "question", status: "confirmed", drafted: true } as never)] } }));
+    render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(disabled("Check the claims")).toBe(false));
+    expect(screen.queryByTestId("check-hint")).toBeNull();
+  });
 
   it("T-443 F-7: Check the claims is enabled, with no reason shown, once drafting is done or the pack is ready", async () => {
     at(`/pack?id=${PID}`);

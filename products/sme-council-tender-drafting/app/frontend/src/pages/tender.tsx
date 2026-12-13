@@ -12,7 +12,7 @@ export type Task = { id: string; kind: string; status: string; error_code: strin
 export type Req = {
   id: string; pack_id: string; seq: number; ref: string; kind: string; text: string; word_limit: number | null; marks: number | null;
   source_page: number | null; source_page_label?: string; source_quote: string | null; quote_verified: boolean; origin: string; status: string; flags: string[];
-  edited: boolean;
+  edited: boolean; drafted?: boolean;
 };
 export type Draft = {
   id: string; version: number; text: string; word_count: number; word_limit: number | null; cited_ids: number[];
@@ -41,8 +41,12 @@ export function claimCheckReady(s: PackStatus | null): boolean {
   if (!s) return false;
   return !s.tasks.some((t) => t.kind === "draft" && (t.status === "queued" || t.status === "running"));
 }
-export function checkWaitReason(s: PackStatus | null): string {
+/** T-447 (reviewer S2): confirmed questions with no draft. The server answers 409 drafting_incomplete while there are any. */
+export const undraftedCount = (reqs: Req[] | undefined) =>
+  (reqs ?? []).filter((r) => r.kind === "question" && r.status === "confirmed" && r.drafted === false).length;
+export function checkWaitReason(s: PackStatus | null, undrafted = 0): string {
   if (s && !claimCheckReady(s)) return "Step 1 is still running. Wait for it to finish.";
+  if (s && undrafted > 0) return `${undrafted} confirmed question${undrafted === 1 ? " has" : "s have"} no draft yet. Run step 1 again to draft ${undrafted === 1 ? "it" : "them"}.`;
   return "Loading the pack...";
 }
 const AI_HINT = "Verify your email to use AI drafting.";
@@ -339,7 +343,8 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
   const p = status?.pack ?? pack.data;
   const state = p?.status ?? "";
   const hasDocs = (docs.data?.documents.length ?? 0) > 0;
-  const checkReady = claimCheckReady(status);
+  const undrafted = undraftedCount(reqs.data?.requirements);
+  const checkReady = claimCheckReady(status) && undrafted === 0;
   const questions = (reqs.data?.requirements ?? []).filter((r) => r.kind === "question" && r.status === "confirmed");
   if (pack.error && !p) { // the pack did not load (not found, or another firm's): no actions to offer, only the error and the way back
     return (
@@ -393,7 +398,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">2.</span>
               <Button variant="secondary" busy={working} disabled={busy || held || !checkReady}
                 {...(held ? heldProps(held) : checkReady ? {} : { "aria-describedby": CHECK_HINT_ID })} onClick={() => act("check")}>Check the claims</Button>
-              {!checkReady && <span id={CHECK_HINT_ID} data-testid="check-hint" className="text-sm text-slate-700">{checkWaitReason(status)}</span>}
+              {!checkReady && <span id={CHECK_HINT_ID} data-testid="check-hint" className="text-sm text-slate-700">{checkWaitReason(status, undrafted)}</span>}
             </li>
             <li className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">3.</span>

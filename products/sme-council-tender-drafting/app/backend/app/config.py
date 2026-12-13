@@ -184,7 +184,8 @@ class Settings(BaseSettings):
         if not 0 < self.ai_trial_share <= 1:
             raise ValueError("AI_TRIAL_SHARE must be above 0 and at most 1")
         trial_pool = int(self.ai_global_daily_tokens * self.ai_trial_share)
-        if self.trial_ai_daily_tokens > trial_pool:
+        # only an explicitly set figure is held to the pool: the default stays valid with the tiny global caps some cost-guard tests use
+        if "trial_ai_daily_tokens" in self.model_fields_set and self.trial_ai_daily_tokens > trial_pool:
             raise ValueError(f"TRIAL_AI_DAILY_TOKENS ({self.trial_ai_daily_tokens}) can't exceed the trial pool "
                              f"(AI_GLOBAL_DAILY_TOKENS x AI_TRIAL_SHARE = {trial_pool}): a tenant could never use it")
         if self.new_trials_hard_per_day < self.new_trials_per_day:

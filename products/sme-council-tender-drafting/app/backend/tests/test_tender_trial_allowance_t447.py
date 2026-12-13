@@ -56,6 +56,7 @@ def test_invalid_values_are_refused_at_start(kw):
 
 def test_the_pool_bound_is_inclusive_and_a_bigger_global_cap_lifts_it():
     Settings(**BASE, trial_ai_daily_tokens=49_000)
+    Settings(**BASE, ai_global_daily_tokens=1_000)  # the unset default is not held to a tiny pool (cost-guard tests)
     Settings(**BASE, trial_ai_daily_tokens=80_000, trial_ai_monthly_tokens=300_000, ai_global_daily_tokens=200_000)
 
 

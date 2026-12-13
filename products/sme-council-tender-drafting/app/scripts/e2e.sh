@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs the end-to-end test: fresh database, migrations, API on :8000, built frontend on :4173.
+# E2E_API_EXTRA_ENV: optional extra KEY=VALUE settings for the API process, space separated, e.g. the demo timing run's raised trial allowance.
 # Needs Postgres reachable at E2E_DATABASE_URL (a database the script can drop and create).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -58,7 +59,7 @@ port_free "$proxy_port" && { echo "the database proxy did not start on port $pro
 ENV=dev DATABASE_URL="$api_db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
   CORS_ORIGINS="[\"http://127.0.0.1:$web_port\"]" AI_PROVIDER=fake BILLING_PROVIDER=mock LOG_LEVEL=INFO \
   REQUIRE_EMAIL_VERIFICATION=false MOCK_CHECKOUT_ENABLED=true AI_WORKER_THREADS=2 \
-  AUTH_RATE_LIMIT_PER_MINUTE=100 SIGNUPS_PER_IP_PER_DAY=200 \
+  AUTH_RATE_LIMIT_PER_MINUTE=100 SIGNUPS_PER_IP_PER_DAY=200 ${E2E_API_EXTRA_ENV:-} \
   setsid "$python" -m uvicorn e2e_app:app --app-dir "$here/tests/e2e" --host 127.0.0.1 --port "$api_port" >"$logs/api.log" 2>&1 &
 api_pid=$!
 cd "$here/frontend"
