@@ -564,6 +564,9 @@ const CATEGORY_LABEL: Record<string, string> = {
   policy: "Policy", case_study: "Case study", accreditation: "Accreditation", social_value: "Social value", company_facts: "Company facts", past_bid: "Past bid",
 };
 
+type UploadResult = { name: string; state: "waiting" | "uploading" | "done" | "refused" | "not_uploaded"; passages?: number; message?: string };
+const EVIDENCE_TYPE = /\.(pdf|docx|txt|md)$/i;
+
 export function EvidencePage({ me }: { me?: Me | null } = {}) {
   const { data, error, reload } = useLoad(() => api<{ documents: Doc[] }>("/api/evidence/documents"), []);
   const [category, setCategory] = useState("policy");
@@ -584,21 +587,55 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
     setLoadingSample(false);
   };
 
+  // T-442: many files at once (multi-select or drag and drop), uploaded one after another against the per-file endpoint.
+  // One at a time on purpose: the server parses one file per tenant at a time (a second request would get tenant_busy).
+  const [picked, setPicked] = useState<File[]>([]);
+  const [results, setResults] = useState<UploadResult[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const choose = (files: File[]) => { setPicked(files); setResults([]); setProblem(null); setNotice(null); };
+
   const upload = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const input = e.currentTarget.elements.namedItem("evidence-file") as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) { setProblem("Choose a file first."); return; }
+    if (picked.length === 0) { setProblem("Choose a file first."); return; }
     setWorking(true); setProblem(null); setNotice(null);
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("category", category);
-      const res = await api<{ passages: number }>("/api/evidence/documents", { method: "POST", form });
-      setNotice(`Added: ${res.passages} passage${res.passages === 1 ? "" : "s"} are now available to cite.`);
-      input.value = "";
-      reload();
-    } catch (err) { setProblem(errorText(err)); }
+    const files = picked;
+    const out: UploadResult[] = files.map((f) => ({ name: f.name, state: "waiting" }));
+    const show = () => setResults([...out]);
+    show();
+    let passages = 0, added = 0, lastProblem: string | null = null;
+    for (let i = 0; i < files.length; i++) {
+      out[i] = { name: files[i].name, state: "uploading" }; show();
+      try {
+        if (!EVIDENCE_TYPE.test(files[i].name)) throw new Error("That file type is not supported. Use PDF, Word (.docx), text (.txt) or Markdown (.md).");
+        const form = new FormData();
+        form.append("file", files[i]);
+        form.append("category", category);
+        const res = await api<{ passages: number }>("/api/evidence/documents", { method: "POST", form });
+        passages += res.passages; added += 1;
+        out[i] = { name: files[i].name, state: "done", passages: res.passages };
+      } catch (err) {
+        const message = err instanceof ApiError ? errorText(err) : err instanceof Error ? err.message : errorText(err);
+        lastProblem = message;
+        out[i] = { name: files[i].name, state: "refused", message };
+        if (err instanceof ApiError && err.status === 429) { // the hourly limit: the rest would be refused too
+          for (let j = i + 1; j < files.length; j++) out[j] = { name: files[j].name, state: "not_uploaded", message: "Not uploaded: the upload limit was reached." };
+          setProblem(`${message} ${files.length - i - 1 > 0 ? `${files.length - i - 1} file${files.length - i - 1 === 1 ? " was" : "s were"} not uploaded (listed below).` : ""}`.trim());
+          lastProblem = null;
+          break;
+        }
+      }
+      show();
+    }
+    show();
+    if (files.length === 1) {
+      if (added === 1) setNotice(`Added: ${passages} passage${passages === 1 ? "" : "s"} are now available to cite.`);
+      else if (lastProblem) setProblem(lastProblem);
+    } else if (added > 0) {
+      setNotice(`Added ${added} of ${files.length} files: ${passages} passage${passages === 1 ? "" : "s"} are now available to cite.`);
+    }
+    if (added > 0) { if (fileInput.current) fileInput.current.value = ""; setPicked([]); reload(); }
+    else if (files.length > 1 && lastProblem) setProblem(`None of the ${files.length} files were added.`);
     setWorking(false);
   };
   const remove = async (id: string) => {
@@ -621,9 +658,17 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
       {notice && <Alert kind="success">{notice}</Alert>}
       <Card title="Add evidence">
         <form onSubmit={upload} className="space-y-4">
-          <div>
-            <label htmlFor="evidence-file" className="block text-sm font-medium text-slate-800">File (PDF, Word or text)</label>
-            <input id="evidence-file" name="evidence-file" type="file" accept=".pdf,.docx,.txt" className="mt-1 block text-sm" />
+          <div
+            data-testid="evidence-dropzone"
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); if (!working) choose(Array.from(e.dataTransfer?.files ?? [])); }}
+            className={`rounded-md border-2 border-dashed p-4 ${dragging ? "border-blue-600 bg-blue-50" : "border-slate-300"}`}>
+            <label htmlFor="evidence-file" className="block text-sm font-medium text-slate-800">Files (PDF, Word, text or Markdown)</label>
+            <input id="evidence-file" name="evidence-file" ref={fileInput} type="file" multiple accept=".pdf,.docx,.txt,.md" disabled={working}
+              onChange={(e) => choose(Array.from(e.currentTarget.files ?? []))} className="mt-1 block text-sm" />
+            <p className="mt-1 text-sm text-slate-600">Select several files, or drop them here. They upload one after another with the category below.</p>
+            {picked.length > 0 && results.length === 0 && <p className="mt-2 text-sm text-slate-800" data-testid="evidence-picked">{picked.length} file{picked.length === 1 ? "" : "s"} chosen.</p>}
           </div>
           <div>
             <label htmlFor="evidence-category" className="block text-sm font-medium text-slate-800">Category</label>
@@ -633,13 +678,25 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
           </div>
           <Button type="submit" busy={working}>Upload</Button>
         </form>
+        {results.length > 0 && (
+          <ul className="mt-4 divide-y divide-slate-200 text-sm" data-testid="evidence-results" aria-live="polite">
+            {results.map((r, i) => (
+              <li key={`${i}-${r.name}`} className="flex flex-wrap gap-2 py-2">
+                <span className="min-w-0 wrap-anywhere font-medium">{r.name}</span>
+                <span className={r.state === "done" ? "text-green-800" : r.state === "refused" || r.state === "not_uploaded" ? "text-red-800" : "text-slate-600"}>
+                  {r.state === "waiting" ? "Waiting" : r.state === "uploading" ? "Uploading…" : r.state === "done" ? `Added (${r.passages} passage${r.passages === 1 ? "" : "s"})` : r.message}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
       <Card title="In your library">
         {!data ? <p className="text-slate-600">Loading…</p> : data.documents.length === 0 ? (
           <div className="space-y-3">
             <p className="text-slate-700">Nothing here yet.</p>
             <div data-testid="evidence-empty">
-              <p className="text-sm text-slate-700">Upload your firm's own documents with "Add evidence" above: policies, case studies, accreditations, social value commitments and past bids (PDF, Word or text). Each passage gets a number like [E-1]. The drafter may only answer from these passages, so a thin library means more NEEDS FIRM INPUT gaps.</p>
+              <p className="text-sm text-slate-700">Upload your firm's own documents with "Add evidence" above: policies, case studies, accreditations, social value commitments and past bids (PDF, Word, text or Markdown). You can add many files at once. Each passage gets a number like [E-1]. The drafter may only answer from these passages, so a thin library means more NEEDS FIRM INPUT gaps.</p>
             </div>
             {(!me || me.user.role === "owner") && (
               <div>
