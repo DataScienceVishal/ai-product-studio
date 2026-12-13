@@ -16,7 +16,15 @@
 ## Tests
 See the end of this file for the counts from the final tree.
 
+## Review round 1 fixes (reviews/T-442-review.md, CHANGES)
+- Critical 1: `tender_regression.cjs` (3 places) and `tender_inputs.cjs` (2) now use `getByLabel(/^Files/)`.
+- Medium 2: a `cancelled` ref (set on unmount) is checked before each file and after each await, so leaving the page stops the queue. A 401 stops the queue like a 429 and lists the files not uploaded.
+- Medium 3: a 503 `busy` (waits 5 s) or `tenant_busy` (30 s, capped at 10 s) waits and retries that file once; if still busy the queue stops and lists the rest. (The wait is by error code, since ApiError does not carry the Retry-After header; `uploadWait.scale` lets tests skip it.) A client timeout or network error is not retried: only a refusal on that file, the queue goes on.
+- Low 4: the green notice now ends "m files were not added (see below)". Low 5: `dragover` and `drop` are prevented at window level only while EvidencePage is mounted (tested). Low 6 and 7 done: drag-enter/leave counter, and the native input is cleared after a drop. Low 9: the timing script now throws if any file was not added.
+- Not done: low 8 (aria-describedby and a live "n files chosen" line).
+
 ## Results on the final tree
-- Backend full suite, `pytest tests -n 3` (Postgres 16 local): exit 0; 13,699 passed, 72 skipped, 31 xfailed, 0 failed (counted from the progress dots; the config prints no summary line). New: `test_markdown_accepted_for_evidence_like_txt_and_not_for_tenders`.
-- Frontend: vitest 362 passed in 12 files (5 new in "many files at once (T-442)"); `tsc --noEmit` clean; `vite build` ok.
-- Not run: the Playwright e2e (`tender_first_user_timing.cjs` was edited but not executed; no browser stack started).
+- Backend full suite, `pytest tests -n 3` (Postgres 16 local): exit 0; 13,699 passed, 72 skipped, 31 xfailed, 0 failed (dots counted; the config prints no summary line).
+- Frontend: vitest 368 passed in 12 files (11 new T-442 tests); `tsc --noEmit` clean; `vite build` ok. One full run under load showed 1 failing test I did not capture; 3 reruns were 368/368. Possible timing flake in a new test (default 1 s findBy under load).
+- Playwright e2e (Chromium from /opt/pw-browsers, fake AI): `E2E_ONLY="tender_regression tender_inputs" bash scripts/e2e.sh` exit 0, all scenarios PASS (F6, U4, U2 x2, F5 x2, U5, F1 and the rest of those two files).
+- `tender_first_user_timing` demo mode, DEFAULT limits: step 4 passed: all 32 .md files picked at once, one Upload click, 32 uploaded in 2.0 s machine time, no 429 (this covers the T-444 first item for the upload side). The scenario then FAILED at step 8 (sign-off) with `locator.fill` timeout waiting for `getByLabel(/Source note/i)` in the attestation form (script line 181). That is outside the uploader (the page only shows "Source note:" as plain text, not a labelled field); not changed by T-442, left for T-444.
