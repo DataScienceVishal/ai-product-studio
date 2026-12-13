@@ -66,3 +66,52 @@ There are two problems. The sentence finder sometimes takes in the neighbouring 
 ## Security
 
 There is no new endpoint and no authorization change. User text is rendered as React text (no `dangerouslySetInnerHTML`), so there is no XSS. Coverage is loaded with the same tenant-scoped API. Nothing new is sent to the AI. No secrets are touched.
+
+## Re-check 1 (branch at 6942ef90)
+
+**Verdict: PASS.** Both blocking findings are fixed and covered by tests. No backend, gate or claim-check file changed.
+
+Evidence on the final tree (app/frontend):
+- `npm test`: **13 files, 425 tests passed, 0 failed** (415 before plus 10 new).
+- `npx tsc --noEmit`: clean.
+- `npm run build`: OK (index JS 330.05 kB, gzip 99.39 kB).
+
+**B1 fixed.** I re-ran the probe with the original rows plus new edge cases:
+
+| Text | Sentence the card now shows and removes |
+|---|---|
+| `See Appendix A. We hold ISO 9001 [E-1]. ...` | `We hold ISO 9001 [E-1].` |
+| `We serve Plan B. Our 40 staff [E-2] help. End.` | `Our 40 staff [E-2] help.` |
+| `We respond within 30 min. We have 40 staff [E-3]. ...` | `We respond within 30 min.` |
+| `We answered no. We have 40 staff [E-3].` | `We answered no.` |
+| `We met Option C. Then 40 staff [E-2] joined.` | `Then 40 staff [E-2] joined.` |
+| `We hold grade A. Staff 40 [E-1]. End.` | `We hold grade A.` |
+
+Cases that must not split still hold together: `Founded in 2010 by J. Smith, ...`, `Acme Ltd. is based in Leeds`, `approx. £2m`, `No. 5 depot`, `ref. 12 applies`. Paragraph removal is unchanged.
+
+There is also a new safety guard: one-click Remove or Rewrite is withheld, with a plain reason and Edit offered instead, when:
+- the span occurs more than once in the text, or
+- the chosen sentence overlaps another claim's span, supported claims included.
+
+This catches any merge the heuristics still miss whenever the neighbouring sentence carries a claim.
+
+**B2 fixed.**
+- Edit-save and Redraft clear the carried claims.
+- Carried claims are filtered at render to those whose text is still in the answer.
+- A fresh checked result still clears them through the `checkedNow` effect.
+- Tests cover a second fix (new `base_version`), Edit clearing, Redraft clearing and dropping missing text.
+
+**Non-blocking items taken (verified in the diff):**
+- (1) An `awaiting` state keeps the one-click buttons disabled until the fixed version loads.
+- (2) A 409 reloads the draft, claims and coverage.
+- (3) The heading for "nothing left" now says the version is not checked yet.
+- (4) The card is hidden until pack status loads, and on signed or exported packs.
+- (5) The coverage link refreshes after a check.
+- (8, part) The focus region is named by `aria-labelledby`.
+
+**Remaining non-blocking items (fine to merge; track them):**
+- (a) The overlap guard uses the first occurrence of the other claims' spans. If another claim's span also appears inside this sentence while its first occurrence is elsewhere, the guard does not fire. This is rare, and the other claim's text survives elsewhere.
+- (b) A label word not in `LABEL_WORDS` (for example "Region B. Our ...") can still merge two sentences. The overlap guard covers this when the neighbour holds a claim. With rule-6 unchecked detection, fact-bearing sentences nearly always do.
+- (c) Original items 6 (attested claims counted as flagged, and a fix cancels the attestation), 7 (carried items not underlined) and Cancel focus return are deferred.
+- (d) There is no explicit test for "a fresh check clears the carried items" or for the next-link refresh after a check.
+- (e) E2E (`app/scripts/e2e.sh`) still needs one run in CI before or at merge, because supported rows now sit inside a closed `<details>`.
