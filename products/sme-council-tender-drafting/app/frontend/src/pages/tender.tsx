@@ -565,6 +565,10 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 type UploadResult = { name: string; state: "waiting" | "uploading" | "done" | "refused" | "not_uploaded"; passages?: number; message?: string };
+/** T-442: seconds to wait before retrying a file the server could not read yet (Retry-After 5 / 30 s, capped at 10 s). `scale` lets tests skip the wait. */
+export const uploadWait = { scale: 1 };
+const BUSY_WAIT_S: Record<string, number> = { busy: 5, tenant_busy: 10 };
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const EVIDENCE_TYPE = /\.(pdf|docx|txt|md)$/i;
 
 export function EvidencePage({ me }: { me?: Me | null } = {}) {
@@ -593,7 +597,17 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
   const [results, setResults] = useState<UploadResult[]>([]);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const choose = (files: File[]) => { setPicked(files); setResults([]); setProblem(null); setNotice(null); };
+  const drag = useRef(0);
+  const choose = (files: File[], fromDrop = false) => { if (fromDrop && fileInput.current) fileInput.current.value = ""; setPicked(files); setResults([]); setProblem(null); setNotice(null); };
+
+  const cancelled = useRef(false);
+  useEffect(() => { cancelled.current = false; return () => { cancelled.current = true; }; }, []);
+  // A file dropped outside the zone would make the browser open it and leave the app: stop that while this page is shown.
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    window.addEventListener("dragover", stop); window.addEventListener("drop", stop);
+    return () => { window.removeEventListener("dragover", stop); window.removeEventListener("drop", stop); };
+  }, []);
 
   const upload = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -601,41 +615,58 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
     setWorking(true); setProblem(null); setNotice(null);
     const files = picked;
     const out: UploadResult[] = files.map((f) => ({ name: f.name, state: "waiting" }));
-    const show = () => setResults([...out]);
+    const show = () => { if (!cancelled.current) setResults([...out]); };
     show();
-    let passages = 0, added = 0, lastProblem: string | null = null;
+    let passages = 0, added = 0, refused = 0, lastProblem: string | null = null, stopped: string | null = null;
+    const send = async (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("category", category);
+      return api<{ passages: number }>("/api/evidence/documents", { method: "POST", form });
+    };
     for (let i = 0; i < files.length; i++) {
+      if (cancelled.current) return; // the page was left: stop quietly, nothing more is sent
       out[i] = { name: files[i].name, state: "uploading" }; show();
       try {
         if (!EVIDENCE_TYPE.test(files[i].name)) throw new Error("That file type is not supported. Use PDF, Word (.docx), text (.txt) or Markdown (.md).");
-        const form = new FormData();
-        form.append("file", files[i]);
-        form.append("category", category);
-        const res = await api<{ passages: number }>("/api/evidence/documents", { method: "POST", form });
+        let res: { passages: number };
+        try { res = await send(files[i]); }
+        catch (err) {
+          const wait = err instanceof ApiError && err.status === 503 ? BUSY_WAIT_S[err.code] : undefined;
+          if (wait === undefined) throw err;
+          await sleep(wait * 1000 * uploadWait.scale); // the server was busy reading another file: wait, then one more try
+          if (cancelled.current) return;
+          res = await send(files[i]);
+        }
         passages += res.passages; added += 1;
         out[i] = { name: files[i].name, state: "done", passages: res.passages };
       } catch (err) {
         const message = err instanceof ApiError ? errorText(err) : err instanceof Error ? err.message : errorText(err);
-        lastProblem = message;
+        lastProblem = message; refused += 1;
         out[i] = { name: files[i].name, state: "refused", message };
-        if (err instanceof ApiError && err.status === 429) { // the hourly limit: the rest would be refused too
-          for (let j = i + 1; j < files.length; j++) out[j] = { name: files[j].name, state: "not_uploaded", message: "Not uploaded: the upload limit was reached." };
-          setProblem(`${message} ${files.length - i - 1 > 0 ? `${files.length - i - 1} file${files.length - i - 1 === 1 ? " was" : "s were"} not uploaded (listed below).` : ""}`.trim());
-          lastProblem = null;
+        const status = err instanceof ApiError ? err.status : 0;
+        const why = status === 429 ? "the upload limit was reached" : status === 401 ? "your session ended" : status === 503 && err instanceof ApiError && BUSY_WAIT_S[err.code] !== undefined ? "the server is still busy reading a file" : null;
+        if (why) { // the rest would be refused too: stop and say which files were not uploaded
+          for (let j = i + 1; j < files.length; j++) out[j] = { name: files[j].name, state: "not_uploaded", message: `Not uploaded: ${why}.` };
+          const left = files.length - i - 1;
+          stopped = `${message} ${left > 0 ? `${left} file${left === 1 ? " was" : "s were"} not uploaded (listed below).` : ""}`.trim();
+          show();
           break;
         }
       }
       show();
     }
+    if (cancelled.current) return;
     show();
+    if (stopped) setProblem(stopped);
     if (files.length === 1) {
       if (added === 1) setNotice(`Added: ${passages} passage${passages === 1 ? "" : "s"} are now available to cite.`);
-      else if (lastProblem) setProblem(lastProblem);
+      else if (lastProblem && !stopped) setProblem(lastProblem);
     } else if (added > 0) {
-      setNotice(`Added ${added} of ${files.length} files: ${passages} passage${passages === 1 ? "" : "s"} are now available to cite.`);
-    }
+      const notAdded = files.length - added;
+      setNotice(`Added ${added} of ${files.length} files: ${passages} passage${passages === 1 ? "" : "s"} are now available to cite.${notAdded > 0 ? ` ${notAdded} file${notAdded === 1 ? " was" : "s were"} not added (see below).` : ""}`);
+    } else if (lastProblem && !stopped) setProblem(`None of the ${files.length} files were added.`);
     if (added > 0) { if (fileInput.current) fileInput.current.value = ""; setPicked([]); reload(); }
-    else if (files.length > 1 && lastProblem) setProblem(`None of the ${files.length} files were added.`);
     setWorking(false);
   };
   const remove = async (id: string) => {
@@ -660,9 +691,10 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
         <form onSubmit={upload} className="space-y-4">
           <div
             data-testid="evidence-dropzone"
+            onDragEnter={() => { drag.current += 1; setDragging(true); }}
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => { e.preventDefault(); setDragging(false); if (!working) choose(Array.from(e.dataTransfer?.files ?? [])); }}
+            onDragLeave={() => { drag.current = Math.max(0, drag.current - 1); if (drag.current === 0) setDragging(false); }}
+            onDrop={(e) => { e.preventDefault(); drag.current = 0; setDragging(false); if (!working) choose(Array.from(e.dataTransfer?.files ?? []), true); }}
             className={`rounded-md border-2 border-dashed p-4 ${dragging ? "border-blue-600 bg-blue-50" : "border-slate-300"}`}>
             <label htmlFor="evidence-file" className="block text-sm font-medium text-slate-800">Files (PDF, Word, text or Markdown)</label>
             <input id="evidence-file" name="evidence-file" ref={fileInput} type="file" multiple accept=".pdf,.docx,.txt,.md" disabled={working}

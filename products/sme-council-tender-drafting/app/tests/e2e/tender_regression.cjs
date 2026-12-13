@@ -26,7 +26,7 @@ const offline = () => h.runScenario("tender offline on submit (F6)", async ({ pa
   step("F6: Upload on the Evidence page while offline");
   await page.goto(`${h.BASE}/evidence`);
   await page.getByRole("heading", { name: "Evidence library" }).waitFor();
-  await page.getByLabel("File (PDF, Word or text)").setInputFiles(evidence);
+  await page.getByLabel(/^Files/).setInputFiles(evidence);
   await context.setOffline(true);
   await page.getByRole("button", { name: "Upload" }).click();
   await page.getByRole("alert").filter({ hasText: OFFLINE }).waitFor();
@@ -135,7 +135,7 @@ const expired = () => h.runScenario("tender expired session on action (U4)", asy
 
   step("U4: clear the cookies, then click Upload on the Evidence page");
   await page.goto(`${h.BASE}/evidence`);
-  await page.getByLabel("File (PDF, Word or text)").setInputFiles(path.join(h.FIX, "evidence1.txt"));
+  await page.getByLabel(/^Files/).setInputFiles(path.join(h.FIX, "evidence1.txt"));
   await context.clearCookies();
   await page.getByRole("button", { name: "Upload" }).click();
   await page.waitForURL(/\/login\?reason=session-ended/);
@@ -192,7 +192,7 @@ const dblclick = () => h.runScenario("tender double click on actions (U2)", asyn
   await h.signUp(page, "Double Click Ltd");
   step("U2: Upload (evidence)");
   await page.goto(`${h.BASE}/evidence`);
-  await page.getByLabel("File (PDF, Word or text)").setInputFiles(path.join(h.FIX, "evidence1.txt"));
+  await page.getByLabel(/^Files/).setInputFiles(path.join(h.FIX, "evidence1.txt"));
   await page.getByRole("button", { name: "Upload" }).dblclick();
   await page.getByText(/Added: \d+ passages? (is|are) now available to cite\./).waitFor();
   await settle("upload", 1, "Upload");

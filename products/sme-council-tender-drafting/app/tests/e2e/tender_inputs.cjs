@@ -76,7 +76,7 @@ const badInput = () => h.runScenario("tender bad input (F5)", async ({ page, ste
     await page.getByRole("heading", { name: "Evidence library" }).waitFor();
     const png = path.join(tmp, "not-evidence.png");
     fs.writeFileSync(png, Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"));
-    await page.getByLabel("File (PDF, Word or text)").setInputFiles(png);
+    await page.getByLabel(/^Files/).setInputFiles(png);
     await page.getByRole("button", { name: "Upload" }).click();
     msg = await alertText(page);
     assert.match(msg, /PDF|Word|text/i, `the message does not say what is accepted: ${msg}`);
@@ -86,7 +86,7 @@ const badInput = () => h.runScenario("tender bad input (F5)", async ({ page, ste
     step("F5: an empty .txt on Evidence is refused in plain words");
     const empty = path.join(tmp, "empty-evidence.txt");
     fs.writeFileSync(empty, "");
-    await page.getByLabel("File (PDF, Word or text)").setInputFiles(empty);
+    await page.getByLabel(/^Files/).setInputFiles(empty);
     await page.getByRole("button", { name: "Upload" }).click();
     msg = await alertText(page);
     assert.doesNotMatch(msg, RAW, `raw text shown: ${msg}`);

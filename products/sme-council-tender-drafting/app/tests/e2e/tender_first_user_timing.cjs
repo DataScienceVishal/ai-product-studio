@@ -122,6 +122,7 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
     await pick(page.getByLabel(/^Files/), staged.map((f) => path.join(stage, f)));
     await click(page.getByRole("button", { name: "Upload" }));
     await page.getByText(/^Added( \d+ of \d+ files)?:/).waitFor({ timeout: 300_000 });
+    if (await page.getByText(/not added \(see below\)|None of the \d+ files were added/).count()) throw new Error("some evidence files were refused: the timing run would measure a partial library");
     for (const f of staged) await page.getByRole("listitem").filter({ hasText: f }).first().waitFor();
     result.evidence_files = fs.readdirSync(stage).length;
     end();
