@@ -31,6 +31,10 @@ Each is a known edge in the rule checks. Some let an invented claim through, som
 - 0 of 10 in T-341 was on simple, short drafts. Do not promise it.
 - Fix route: edit or delete the sentence; the owner may attest an `unsupported` one. `contradicted` and `unchecked` sentences can never be attested (`DESIGN.md` 4.5).
 
+## The sample pack stops before export
+- The sample pack ("Try with sample data") stops at sign-off: 4 questions are undrafted (4.4(b), 4.5, 4.6, 4.8) and 2 drafts are blocked (4.2(a), 4.3). Sign-off is refused until every question is answered and nothing blocks, and "Export Word document" appears only after sign-off.
+- So export cannot be shown from sample data. Showing it needs live drafting on the undrafted questions (metered, not offline) or a real-pack run. Its drafts and checks are recorded with a scripted stand-in, not live AI, and the app says so (banner and Draft page label) (`app/backend/app/tender/sample/recorded_s04.json`, `reviews/T-394-check.md`).
+
 ## What the user must still do
 - Read every answer against its source before signing; the tool is not zero risk (`gtm/SALES-SHEET.md`).
 - The account owner signs off and states the firm, not the software, is responsible for every statement (`gate.py` lines 44 to 46).

@@ -124,7 +124,7 @@ export default function App() {
         : billing && path === "/billing/mock-portal" ? <MockPortal />
         : path === "/settings" ? <Settings me={me} onDeleted={() => setMe(null)} />
         : path === "/team" ? <Team me={me} />
-        : path === "/packs" ? <PacksPage />
+        : path === "/packs" ? <PacksPage me={me} />
         : path === "/pack" ? <PackPage me={me} onMeStale={refreshQuiet} />
         : path === "/checklist" ? <ChecklistPage />
         : path === "/evidence" ? <EvidencePage me={me} />

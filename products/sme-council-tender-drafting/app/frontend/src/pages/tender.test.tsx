@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
+import { draftModelLabel, SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -1447,5 +1447,57 @@ describe("first-run empty states (T-383)", () => {
     render(<CoveragePage me={makeMe()} />);
     await screen.findByTestId("cov-1");
     expect(screen.queryByTestId("coverage-empty-drafts")).toBeNull();
+  });
+});
+
+describe("T-393 sample data on the empty Packs page and the draft model label", () => {
+  it("empty Packs page offers Try with sample data to an owner, calls the endpoint and opens the pack", async () => {
+    const m = serve({ "GET /api/packs": { packs: [] }, "POST /api/sample-data": () => reply(201, { pack_id: PID }) });
+    render(<PacksPage me={makeMe()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try with sample data" }));
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe(`/pack?id=${PID}`));
+    expect(calls(m, "POST /api/sample-data")).toBe(1);
+  });
+
+  it("shows the server's message when the empty Packs page sample load is refused", async () => {
+    serve({ "GET /api/packs": { packs: [] }, "POST /api/sample-data": () => reply(409, { error: "sample_data_exists", message: "Your evidence library already has documents, so sample data was not loaded." }) });
+    render(<PacksPage me={makeMe()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try with sample data" }));
+    expect(await screen.findByText(/already has documents/)).toBeTruthy();
+  });
+
+  it("hides the sample button on the Packs page from a non-owner and when packs exist", async () => {
+    const member = makeMe(); member.user.role = "member";
+    serve({ "GET /api/packs": { packs: [] } });
+    const { unmount } = render(<PacksPage me={member} />);
+    await screen.findByTestId("packs-empty");
+    expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
+    unmount();
+    serve({ "GET /api/packs": { packs: [pack()] } });
+    render(<PacksPage me={makeMe()} />);
+    await screen.findByRole("link", { name: "Cleaning tender" });
+    expect(screen.queryByRole("button", { name: "Try with sample data" })).toBeNull();
+  });
+
+  it("draftModelLabel is honest about scripted, offline and live drafts and says nothing for a human edit", () => {
+    expect(draftModelLabel({ author: "ai", model: "scripted-demo (offline, not a live AI run)" })).toMatch(/not by live AI/);
+    expect(draftModelLabel({ author: "ai", model: "fake" })).toMatch(/not by live AI/);
+    expect(draftModelLabel({ author: "ai", model: "gpt-5-mini" })).toBe("Drafted by model: gpt-5-mini.");
+    expect(draftModelLabel({ author: "user", model: "gpt-5-mini" })).toBeNull();
+    expect(draftModelLabel({ author: "ai", model: null })).toBeNull();
+  });
+
+  it("renders the model label on the Draft page", async () => {
+    at(`/draft?id=${RID}`);
+    const d = { id: "dr", requirement_id: RID, version: 1, text: "We hold ISO 9001 [E-4].", word_count: 5, word_limit: 300, retrieved_ids: [4], cited_ids: [4],
+      outside_ids: [], gap_count: 0, flags: [], author: "ai", status: "checked_ok", model: "scripted-demo (offline, not a live AI run)", created_at: "x" };
+    serve({ [`GET /api/requirements/${RID}/draft`]: { requirement: req({ status: "confirmed" }), draft: d, versions: [{ version: 1, author: "ai", word_count: 5 }] },
+      [`GET /api/requirements/${RID}/claims`]: { draft_version: 1, checked: true, claims: [] },
+      "GET /api/evidence/passages?ids=4": { passages: [] },
+      [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "drafting", sample: true }), tasks: [] } });
+    render(<DraftPage />);
+    const label = await screen.findByTestId("draft-model");
+    expect(label.textContent).toMatch(/Recorded sample draft/);
+    expect(label.textContent).toMatch(/not by live AI/);
   });
 });
