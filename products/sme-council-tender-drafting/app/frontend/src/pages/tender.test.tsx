@@ -389,17 +389,34 @@ describe("evidence library", () => {
       fireEvent.click(screen.getByRole("button", { name: "Upload" }));
       expect(await screen.findByText(/Added 2 of 3 files.*1 file was not added \(see below\)/)).toBeTruthy();
     });
+    it("describes the file input by the hint and announces how many files are chosen", async () => {
+      serve({ "GET /api/evidence/documents": { documents: [] } });
+      render(<EvidencePage />);
+      const input = await screen.findByLabelText(/^Files/);
+      const hint = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+      expect(hint?.textContent).toContain("Select several files");
+      const live = screen.getByTestId("evidence-picked");
+      expect(live.getAttribute("aria-live")).toBe("polite");
+      expect(live.textContent).toBe("");
+      fireEvent.change(input, { target: { files: names(1) } });
+      expect(live.textContent).toBe("1 file chosen.");
+      fireEvent.change(input, { target: { files: names(3) } });
+      expect(live.textContent).toBe("3 files chosen.");
+    });
     it("stops sending when the page is left mid-queue", async () => {
       let release!: () => void;
       const gate = new Promise<void>((r) => { release = r; });
+      let finished!: () => void;
+      const handled = new Promise<void>((r) => { finished = r; });
       const m = serve({ "GET /api/evidence/documents": { documents: [] },
-        "POST /api/evidence/documents": async () => { await gate; return reply(201, { passages: 1 }); } });
+        "POST /api/evidence/documents": async () => { await gate; finished(); return reply(201, { passages: 1 }); } });
       const { unmount } = render(<EvidencePage />);
       fireEvent.change(await screen.findByLabelText(/^Files/), { target: { files: names(3) } });
       fireEvent.click(screen.getByRole("button", { name: "Upload" }));
       await waitFor(() => expect(calls(m, "POST /api/evidence/documents")).toBe(1));
       unmount(); release();
-      await new Promise((r) => setTimeout(r, 30));
+      await handled; // the first upload has now returned; the queue would send the next file within a few microtask turns
+      for (let i = 0; i < 50; i++) await Promise.resolve();
       expect(calls(m, "POST /api/evidence/documents")).toBe(1);
     });
     it("stops the queue on a 401 like on a 429", async () => {

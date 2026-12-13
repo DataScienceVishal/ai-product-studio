@@ -721,10 +721,10 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
             onDrop={(e) => { e.preventDefault(); drag.current = 0; setDragging(false); if (!working) choose(Array.from(e.dataTransfer?.files ?? []), true); }}
             className={`rounded-md border-2 border-dashed p-4 ${dragging ? "border-blue-600 bg-blue-50" : "border-slate-300"}`}>
             <label htmlFor="evidence-file" className="block text-sm font-medium text-slate-800">Files (PDF, Word, text or Markdown)</label>
-            <input id="evidence-file" name="evidence-file" ref={fileInput} type="file" multiple accept=".pdf,.docx,.txt,.md" disabled={working}
+            <input id="evidence-file" name="evidence-file" ref={fileInput} type="file" multiple accept=".pdf,.docx,.txt,.md" disabled={working} aria-describedby="evidence-file-hint"
               onChange={(e) => choose(Array.from(e.currentTarget.files ?? []))} className="mt-1 block text-sm" />
-            <p className="mt-1 text-sm text-slate-600">Select several files, or drop them here. They upload one after another with the category below.</p>
-            {picked.length > 0 && results.length === 0 && <p className="mt-2 text-sm text-slate-800" data-testid="evidence-picked">{picked.length} file{picked.length === 1 ? "" : "s"} chosen.</p>}
+            <p id="evidence-file-hint" className="mt-1 text-sm text-slate-600">Select several files, or drop them here. They upload one after another with the category below.</p>
+            <p className="mt-2 text-sm text-slate-800" role="status" aria-live="polite" data-testid="evidence-picked">{picked.length > 0 && results.length === 0 ? `${picked.length} file${picked.length === 1 ? "" : "s"} chosen.` : ""}</p>
           </div>
           <div>
             <label htmlFor="evidence-category" className="block text-sm font-medium text-slate-800">Category</label>
