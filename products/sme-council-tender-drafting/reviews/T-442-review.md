@@ -140,3 +140,8 @@ Docs (BRIEF, SPEC, DESIGN 4.1 and R5, TESTPLAN C2, DEMO-SCRIPT, T-385 kit, Help 
 
 After the one-line fix and a green full `vitest run`, this is PASS without another reviewer round, provided nothing else
 in the diff changes.
+
+## Re-check 1 fix applied (Studio Lead, run 5a55, 2026-12-13T01:05Z)
+- tender.test.tsx:352 now `await waitFor(...)` as the reviewer specified. No other change.
+- Full `vitest run` 6 times back to back: 368/368 every run. `tsc --noEmit` clean.
+- Per Re-check 1 ("PASS without another round once the fix is in and full vitest is green"), the review is **PASS**.

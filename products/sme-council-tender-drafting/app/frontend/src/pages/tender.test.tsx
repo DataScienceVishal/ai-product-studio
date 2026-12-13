@@ -349,7 +349,7 @@ describe("evidence library", () => {
       expect(list.getByText("doc1.md").parentElement!.textContent).toContain("already uploaded");
       expect(list.getByText("doc0.md").parentElement!.textContent).toContain("Added (2 passages)");
       expect(list.getByText("doc2.md").parentElement!.textContent).toContain("Added (2 passages)");
-      expect(calls(m, "GET /api/evidence/documents")).toBe(2);
+      await waitFor(() => expect(calls(m, "GET /api/evidence/documents")).toBe(2));
     });
     it("a 429 stops the queue and says which files were not uploaded", async () => {
       const msg = "You've reached the limit of 60 evidence uploads an hour. Try again in about 12 minutes.";
