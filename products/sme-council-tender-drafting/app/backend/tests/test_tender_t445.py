@@ -171,7 +171,9 @@ E2E = Path(__file__).resolve().parents[2] / "scripts" / "e2e.sh"
 
 
 def _validation_line() -> str:
-    return next(line for line in E2E.read_text().splitlines() if line.startswith('if [[ "${E2E_API_EXTRA_ENV:-}"'))
+    line = next((x for x in E2E.read_text().splitlines() if x.startswith('if [[ "${E2E_API_EXTRA_ENV:-}"')), None)
+    assert line is not None, f"{E2E} no longer has a line starting with 'if [[ \"${{E2E_API_EXTRA_ENV:-}}\"' (the newline check); update _validation_line"
+    return line
 
 
 @pytest.mark.parametrize("value,rc", [("A=1 B=2", 0), ("", 0), ("A=1\r", 2), ("A=1\nB=2", 2), ("A=1\r\nB=2", 2)])

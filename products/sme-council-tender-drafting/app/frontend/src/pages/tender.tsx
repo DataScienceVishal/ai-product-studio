@@ -409,7 +409,8 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
         </div>
         {!["drafting", "ready"].includes(state) && <div className="mt-3"><Link to={`/coverage?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Coverage and sign-off</Link></div>}
         {["drafting", "ready"].includes(state) && (
-          <ol role="list" className="mt-4 space-y-3" aria-label="Steps, in order">  {/* T-445 F-4: numbers are written out (preflight removes list-style); role keeps list semantics in Safari */}
+          // T-445 F-4: numbers are written out (preflight removes list-style); role keeps list semantics in Safari
+          <ol role="list" className="mt-4 space-y-3" aria-label="Steps, in order">
             <li className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">1.</span>
               <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={() => act("draft")}>Draft the answers</Button>
@@ -418,7 +419,8 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">2.</span>
               <Button variant="secondary" busy={working} disabled={busy || held || !checkReady}
                 aria-describedby={checkDescribedBy(held, checkReady)} onClick={() => act("check")}>Check the claims</Button>
-              {!checkReady && <span id={CHECK_HINT_ID} data-testid="check-hint" className="text-sm text-slate-700">{checkWaitReason(status, undrafted)}</span>}
+              {/* T-457 L1: the wrapper is always rendered, so a screen reader announces the hint when it changes or goes away */}
+              <span role="status" aria-live="polite">{!checkReady && <span id={CHECK_HINT_ID} data-testid="check-hint" className="text-sm text-slate-700">{checkWaitReason(status, undrafted)}</span>}</span>
             </li>
             <li className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">3.</span>
@@ -1043,7 +1045,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   const redraft = () => aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); setCarried(null); setFixed(false); await refresh(); });
   const check = () => aiAct(async () => { await api(`/api/packs/${packId}/check`, { method: "POST" }); await refresh(); });
   const overLimit = !!d && d.word_limit != null && d.word_count > d.word_limit;
-    // T-443 F-9: the flagged sentences to review. The server's list counts only for the draft version it checked; after a
+  // T-443 F-9: the flagged sentences to review. The server's list counts only for the draft version it checked; after a
   // one-click fix the new version has no claims yet, so the other flagged sentences from the last check stay on screen.
   const serverFresh = !!(d && claims.data && claims.data.draft_version === d.version && (claims.data.checked || claims.data.claims.length > 0));
   const allClaims = (serverFresh ? claims.data!.claims : (carried ?? []).filter((c) => d && c.span && d.text.includes(c.span)));
@@ -1153,16 +1155,17 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
               })}
             </ul>
           )}
-          {attestedFlagged.length > 0 && (
-            <ul className="mt-4 space-y-2" data-testid="attested-list">
-              {attestedFlagged.map((c) => (
-                <li key={c.seq} data-testid="review-attested" className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-slate-900">
-                  <bdi>{c.span}</bdi> <Badge tone="green">Attested at sign-off</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
+      )}
+      {/* T-452: attested sentences are listed even when the review card is not shown (nothing left to review) */}
+      {d && !!status && !locked && attestedFlagged.length > 0 && (
+        <ul className="space-y-2" data-testid="attested-list" aria-label="Sentences attested at sign-off">
+          {attestedFlagged.map((c) => (
+            <li key={c.seq} data-testid="review-attested" className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-slate-900">
+              <bdi>{c.span}</bdi> <Badge tone="green">Attested at sign-off</Badge>
+            </li>
+          ))}
+        </ul>
       )}
       {d && cov.data && (next.row ? (
         <p className="text-sm" data-testid="next-review"><Link to={`/draft?id=${next.row.requirement_id}`}>Next answer to review ({next.left} left)</Link></p>

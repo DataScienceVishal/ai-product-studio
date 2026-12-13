@@ -126,3 +126,13 @@ describe("normalise (trailing slashes)", () => {
     expect(normalise(input)).toBe(expected);
   });
 });
+
+describe("usePath re-renders on a query-only change (T-452)", () => {
+  it("a render that reads ?id= sees the new id after navigate() from one answer to the next", () => {
+    at("/draft?id=A");
+    const seen: string[] = [];
+    renderHook(() => { usePath(); seen.push(new URLSearchParams(window.location.search).get("id") ?? ""); });
+    act(() => navigate("/draft?id=B"));
+    expect(seen[seen.length - 1]).toBe("B");
+  });
+});
