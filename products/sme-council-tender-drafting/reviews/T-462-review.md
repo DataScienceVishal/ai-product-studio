@@ -368,3 +368,99 @@ confirm that the "still blocked on main after deleting or spacing the junk" colu
   `match_tokens(_fold_names(evidence))` per evidence if it shows up in profiles.
 - **L2** is still open: an in-word combining mark with no junk, e.g. `Tom͏kins`, exports on main and on the branch.
 - **L1, L5, S5 and S6** carry over unchanged.
+
+## Re-check 3 (head db12ef5d, M4 fix)
+
+**Verdict: CHANGES.** M4 as written is closed: a combining mark **after** a No or (TM) run no longer splits a name. Its mirror image is
+still open, though, and it regresses against main: a combining mark **before** ™/℠ (`Tom<CGJ>™kins`, which renders as `Tom™kins`).
+This falls in the same class and severity that re-check 2 ruled must-fix. Re-check 2 should have listed it alongside M4, and I missed
+it then.
+
+### Evidence
+
+- Worktree at `origin/p/sme-council-tender-drafting/T-462` db12ef5d. Main is compared at origin/main 56c42461. Its backend is identical to
+  the merge base 9a028458 (`git diff --stat` on `app/backend/app` is empty).
+- `pytest tests/test_tender_claimcheck_t462.py t395 t382 t290`: **140 passed**. `test_tender_claimcheck_t462.py` on its own: 83 passed. That
+  includes `test_m3_timing_linear`.
+- Every `tests/*claimcheck*` / `*name*` file (77 files, local Postgres 16): **10419 passed, 59 skipped, 30 xfailed, 0 failed**
+  (637 s).
+- Attack grid, `names_missing("We work with X today.", EV)`. The junk characters are `² ½ ™ ® ℠ ¹`. The marks are CGJ U+034F, VS15, VS16, VS17
+  U+E0100, U+0301, U+0336, U+20DE, U+0308 and U+0300. The 19 templates put marks single, doubled or tripled after the junk; mix No and Mn
+  (`Tom²M²Mkins`); add ZWSP before or after the mark; use the `As/A/S…Jones/Tom S/O'N/N…úñez` frames; place the mark before an upper case
+  letter (`Tom²MKins`, `Tom²MMSmith`); put it at the start or end of the name (`²MTomkins`, `Tomkins²M`); add whitespace (`Tom²M kins`); and put
+  the mark **before** the junk (`TomM²kins`, `TomM²Mkins`). That gives 1,026 probes:
+
+| class | probes | branch blocks | main blocks |
+|---|---|---|---|
+| mark(s) after junk, no whitespace (all of M4, plus start, end, upper case, ZWSP and mixed No+Mn) | 864 | **864** | 837 |
+| `Tom<junk><mark> kins` (mark, then a space) | 54 | 9 | 54 |
+| mark before `™`/`℠` (`TomM™kins`, `TomM™Mkins`) | 36 | **0** | 36 |
+| mark before `² ½ ¹ ®` | 72 | 0 | 0 |
+
+- Honest cases pass on the branch (main blocks most of them): `Tesco™`, `Trustpilot²`, `Tesco™<VS16>`, `Tesco™<VS15>`, `Trustpilot²<CGJ>`,
+  `Tesco®́`, `Tom Jones²<VS16>`, `Sarah O'Brien³<CGJ>`, `Tesco<VS16>™`, `Tesco™<VS16> and Trustpilot²<CGJ>`. With evidence that holds
+  them, `Zoë`, `Núñez`, `O'Brien's`, decomposed `Zoë`, `Zoë™` and `Núñez²` pass. The fully decomposed `Núñez` false-blocks as `Nu` on
+  both branch and main (L2, fails closed).
+- Timing of `max(names_missing, _uncovered_invented)` at 4k and then 16k. The ratio is about 4 for 4x the input, so growth is linear:
+  `Tom²`+U+0301×N+`kins` (0.004 s, then 0.013 s), `Tom`+CGJ×N+`™kins` (0.005 s, then 0.019 s), `(Tom²<CGJ>kins )*` (0.011 s, then 0.043 s),
+  `(Ab²<CGJ>)*` as one token (0.015 s, then 0.059 s), `Tom Jones T²`+CGJ×N+` omkins` (0.004 s, then 0.017 s), and `(Ab²`+U+0301×50+` )*` (0.006 s,
+  then 0.025 s). Main runs 3–7x faster, and the growth is linear there too. `_ends_in_junk` walks back only over the marks just before
+  the token end, so it adds no quadratic term.
+- Mutation testing ran on a scratch copy of the product, and none of these changes was committed:
+  - Reverting `_JUNK` to `[{_JUNK_START}]+` gives **9 failed**, so the M4 tests bite.
+  - Removing the walk-back over Mn in `_ends_in_junk` leaves 83 passed (it survives).
+  - Reverting `_FRAG_JOIN`'s junk class leaves 83 passed (it survives).
+  - Both surviving mutants change behaviour, and both fail open on `T²<CGJ> omkins`, `T²́ omkins` and `A²<CGJ> sda`. With the `_FRAG_JOIN`
+    mutant, `names_missing` turns `[]`. With the `_ends_in_junk` mutant, `_uncovered_invented` on the `Tom Jones` frame turns False. Main
+    blocks all of these, and the branch head blocks them. The behaviour is right but no test pins it (S9).
+
+### M5 (must fix). claimcheck.py:457-476 (`_JUNK` / `_cf_context.fix`): a combining mark before ™/℠ splits an invented name
+
+| X in `We work with X today.` | main | branch |
+|---|---|---|
+| `Tom<CGJ>™kins`, `Tom<VS16>™kins`, `Tom<VS15>™kins`, `Tom<VS17>™kins` (invisible mark; renders `Tom™kins`) | `['TMkins']` | **[]** |
+| `Toḿ™kins`, `Tom̶™kins`, `Tom⃞™kins`, `Tom̈™kins`, `Tom̀™kins` | block | **[]** |
+| `Tom<CGJ>℠kins` and the other ℠ rows | `['SMkins']` | **[]** |
+| `Tom<CGJ>™<CGJ>kins` and the other ™/℠ rows with a mark on both sides | block | **[]** |
+| `S<CGJ>™arah Jones` | `['TMarah Jones']` | **[]** (`_hidden_fact` is True on the uncovered path; `names_missing` is not) |
+
+**Why.** A mark may continue a junk run but never starts one. In `Tom<CGJ>™kins` the run is `™` alone, and the character before it,
+`s[i-1]`, is the CGJ, which is not a letter. So `fix()` does not delete the run, and `™` is read as a space (`_MARKS`). That gives `Tom`
+and `kins`, and `Tom` is in the evidence. Main read `™` as the letters `TM` and blocked `TMkins`. `Tom<CGJ>²kins` is open on main too
+(72 rows, none of them blocking on either side). Because those rows are the same shape on this branch's own target, close them with the
+same fix.
+
+**Fix.** Make both parts additive:
+1. In `_cf_context.fix`, find the base character before the run by stepping back over Mn/Me from `i-1`, and test that base with
+   `.isalpha()`. Do the same in `_FRAG_JOIN`, by letting `[{_MN}]*` sit between the fragment and the junk class. Do **not** add a leading
+   `[{_MN}]*` to the `_JUNK` regex. On a long run of marks that are not followed by junk, `re.sub` would retry that prefix at every
+   position and become quadratic. The walk-back is linear, because the marks before a run belong to no other run: a run would have
+   swallowed them.
+2. The walk-back alone turns `Tom<CGJ>™kins` into `Tom<CGJ>kins`, which is L2 and is read as `Tom`. So also treat the default-ignorable
+   combining marks as format characters everywhere `_CF` is used (`_CF`, `_fold_names`, `_cf_to_space`). Those marks are U+034F CGJ,
+   U+17B4–17B5, U+180B–180D, U+180F, VS1–16 U+FE00–FE0F and VS17–256 U+E0100–E01EF. They are invisible, so the readers already treat them
+   as ZWSP, and this also closes L2 for the invisible marks. Leave visible marks (U+0301 and so on) as they are, so that `José` and `Zoë`
+   are unchanged.
+
+Add the M5 rows as tests, including the `²/½/¹/®` mark-before rows and `Tom<CGJ>kins` itself. Re-assert the honest list above, plus
+`Tesco<VS16>™`.
+
+### Judgement on `T™<VS16>omkins` on the covered path: accept as low (L11)
+
+`_uncovered_invented("We work with Tom Jones T™omkins today.")` is False on main and on the branch **with no mark at all**. So are
+`T™<VS16>omkins`, `T™<CGJ>omkins`, `T™ omkins`, `TM™omkins` and `T℠/®` (135 of 216 covered-path probes are open on both, and none
+regresses). `fact_triggers` returns only `Tom Jones` there, so the full run `Tom Jones T` never reaches the name test. The cause is not
+T-462's junk handling, and the plain text `names_missing` still blocks with `Tom Jones Tomkins`. The ™ is visible in the middle of a word.
+This is pre-existing and not a regression, so I file it as low and do not require a fix in T-462. The suggested fix is to run `_frag_join`
+on `masked` before `_CAPS_RUN` in `_uncovered_invented`, or to extend `_CAPS_RUN` over junk followed by a lower-case letter.
+
+### Accepted and low (file on merge)
+
+- **L10 (widened).** `Tom<junk><mark> kins` (45 probes that block on main) is the L10 class plus a mark: a visible mark and then
+  whitespace. Accepted for the same reasons as L10.
+- **L11.** The covered path ignores a single capital followed by ™/℠/® (`Tom Jones T™omkins`, which is open on main too). See above.
+- **S9 (test gap).** The `_ends_in_junk` walk-back and the `_MN` class in `_FRAG_JOIN` are untested; both mutants survive. Add
+  `names_missing` and `_uncovered_invented` rows for `T²<CGJ> omkins`, `T²́ omkins` and `A²<CGJ> sda`.
+- L1, L2 (closed for the invisible marks if M5 step 2 is taken; the visible ones stay open), L5, S5, S6, S7 and S8 carry over.
+
+No other fail-open regressions turned up beyond M5 and the accepted L10 rows. The fix is linear, and the tests that exist are meaningful.
