@@ -214,3 +214,10 @@ Status moves through: open → sent <UTC> → answered | defaulted.
 - Options: A) Yes: you set the GitHub repository variable STUDIO_AZURE_APPROVED=yes, the deploy workflow runs from main (steps in products/sme-council-tender-drafting/HANDOVER.md section 8), and the demo uses sample data only B) (retired 2026-12-12T14:59Z; was "Wait until the last low security item (T-407) is fixed, then deploy"; T-407 is merged, so B now means A) C) Not yet; keep demoing locally
 - Recommended: A, because a stable private URL is the last big G4 gap and sample data carries no customer risk
 - If no answer: waits (ask-first: spend and Azure); the studio works on the review-page follow-ups (T-445, T-452, T-455) and the checker lows meanwhile
+
+## Q-27 (status: open; queued by run a3c6 2026-12-13T08:30Z, T-456; reversible, no spend in the recommended option)
+- Decision: Who times a first-time try of the tender demo's core job, so the "under 10 minutes" bar (DoD, SPEC A9) can be closed?
+- Context: Machine estimates (no person timed yet): full 9-question job about 21 to 25 min after the faster review page, still over 10; the 2-question demo job about 9.6 min. One-page kit: products/sme-council-tender-drafting/reviews/T-385-stopwatch-kit.md.
+- Options: A) You time the 2-question demo job yourself on recorded results, on the private link once Q-26 is a yes (no spend, about 30 min of your time) ⭐ B) Approve a small live-model cap (about $0.20) for the same try, so model waits are real C) Drop the stopwatch from the private-demo bar for now and report the machine estimate as the limit
+- Recommended: A, because it costs nothing, gives a real person's time on the job that will actually be demoed, and needs no new approval beyond Q-26.
+- If no answer: A after 12 hours (reversible). Nothing is timed until you choose to sit it; meanwhile the demo's limits sheet keeps saying "about 10 min for 2 questions, over 20 for a full pack (machine estimate)".
