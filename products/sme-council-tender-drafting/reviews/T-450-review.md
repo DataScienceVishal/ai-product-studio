@@ -66,3 +66,43 @@ const k = abbreviationStop(before, stopRunEnd(before, m.index));
 - There is no new endpoint and no new data source. `attestable` comes from the existing tenant-scoped coverage route.
 - The new code adds no `dangerouslySetInnerHTML`. Spans render as text inside `<bdi>`/`<mark>`.
 - The overlap guard is O(claims × occurrences) on short answers, which is negligible.
+
+## Re-check 1 (branch at 2506b5c7)
+
+**Verdict: PASS.** B1 is fixed and tested, and non-blocking 1 and 2 are done. Non-blocking 3 is deferred, as the build note says, and is fine to track.
+
+Evidence on the final tree (app/frontend, fresh worktree):
+- `npm test`: **13 files, 442 passed**, 0 failed (4 new).
+- `npx tsc --noEmit`: clean.
+- `npm run build`: OK (index JS 332.18 kB, gzip 100.11 kB).
+
+**B1 fixed.** `locateSentence` now classifies each backward stop against the full text (L907). I re-ran the probe through the card's three guards plus `removeSentence`:
+
+| Text | Span | Result |
+|---|---|---|
+| `Contact John J. Smith who has 20 years. ...` | `Smith who has 20 years.` | withheld (doubt) |
+| `Contact Smith, J. Brown has 40 staff. End.` | `Brown has 40 staff.` | withheld (doubt) |
+| `Our lead is Mr J. Smith. ...` | `Smith.` | withheld (doubt) |
+| `Founded in 2010 by J. Smith, we have 40 staff [E-1]. End.` | `Smith, we have 40 staff [E-1].` | one-click removes the whole sentence (`by J.` is an initial), leaves `End.` |
+| `Ask for A. Smith. We have 40 staff.` | `Smith.` | removes `Ask for A. Smith.` (whole sentence) |
+| `We cover Region B. Our 40 staff [E-2] help. End.` | either sentence | withheld (doubt), as the rule intends |
+| `We won Lot C.` / `We serve Plan B.` / `See Appendix A.` + next sentence | either sentence, whole-sentence spans | correct sentence only |
+| F-9 table rows 1 to 6, plus `by J. Smith, we grow`, `Acme Ltd. is`, `approx. 2m`, `No. 5 depot` | as before | unchanged and correct |
+| Repeated other-claim spans (`Our staff hold ISO 9001` twice; `Alpha 10 vans` twice) | | withheld (overlap) |
+| Duplicate span | | withheld (dup) |
+
+No probe now deletes text outside the claim's true sentence or leaves a fragment.
+
+**Non-blocking 1 done.** Attested claims are matched on `attestable[].seq === claim.seq` for this requirement, and only when the server result is fresh for this version. Test 6b covers two claims with the same span where only seq 2 is attested: one review item, and one attested item.
+
+**Non-blocking 2 done.**
+- The "not supported" alert excludes attested claims ("1 claim is not supported", tested).
+- `AnswerText` gets `liveMarks` without attested claims (tested).
+- Card, alert, highlights, next link and pack page now agree.
+
+**Non-blocking 4 done.** There is a visible legend line (`carried-legend`, tested). Carried `unchecked` items stay amber with a dotted underline.
+
+**Remaining, non-blocking:**
+- (a) Item 3: the attested list is shown only inside the card. Track it.
+- (b) The comment before `attestedNow` (around L1040) lost its indentation in the edit. Cosmetic.
+- (c) E2E (`e2e.sh` / `tender_limits.cjs`) still needs one CI run at merge.
