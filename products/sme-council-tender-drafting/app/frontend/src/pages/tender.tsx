@@ -450,7 +450,6 @@ const FLAG_TEXT: Record<string, string> = {
   limit_conflict: "Limits disagree", duplicate: "Possible duplicate", low_confidence: "Low confidence",
   text_truncated: "The question was cut at 4000 characters; read the original", cap_reached: "The checklist is full, so some items were not added",
   backstop_reached: "This pack has reached its overall item limit, so some items were not added",
-  pack_moved_on: "The checklist was confirmed while this extraction was still in progress, so its new items were not added",
 };
 const flagText = (f: string) => FLAG_TEXT[f] ?? f.replace(/_/g, " ");
 
@@ -562,6 +561,8 @@ function ChecklistPageView({ id }: { id: string }) {
   const flagged = rows.filter((r) => r.flags.length > 0).length;
   const lastExtract = status && !isBusy(status) ? status.tasks.find((t) => t.kind === "extract") : undefined;
   const noteCode = lastExtract?.status === "done" ? lastExtract.error_code : null;
+  // pack_moved_on only matters until drafting has produced answers (T-446): hide it once any requirement is drafted.
+  const hasDrafts = rows.some((r) => r.drafted === true);
 
   return (
     <div className="space-y-6">
@@ -570,7 +571,7 @@ function ChecklistPageView({ id }: { id: string }) {
       <ProgressLine status={status} />
       {noteCode === "cap_reached" && <Alert kind="info">{capNoticeText(rows.filter((r) => r.status !== "removed").length)}</Alert>}
       {noteCode === "backstop_reached" && <Alert kind="info">{backstopNoticeText}</Alert>}
-      {noteCode === "pack_moved_on" && <Alert kind="info">An AI extraction finished after you confirmed the checklist, so its suggestions were not added. Your items are unchanged.</Alert>}
+      {noteCode === "pack_moved_on" && !hasDrafts && <Alert kind="info">An AI extraction finished after you confirmed the checklist, so its suggestions were not added. Your items are unchanged.</Alert>}
       {list.error && <Alert>{list.error}</Alert>}
       {problem && <Alert>{problem}</Alert>}
       {confirmed && <Alert kind="success">{confirmed}</Alert>}
