@@ -1098,6 +1098,24 @@ describe("unverified trial users and AI refusals (T-258)", () => {
     expect(screen.queryByTestId("check-hint")).toBeNull();
   });
 
+  it("T-449 N2: a change of the latest task's id or status reloads the requirements with no POST; the same key does not", async () => {
+    at(`/pack?id=${PID}`);
+    let statusTask = draftTask("done"); // d1:done, never busy
+    const q = req({ id: "a", kind: "question", status: "confirmed", drafted: true } as never);
+    const m = serve(packTable("drafting", {
+      [`GET /api/packs/${PID}/status`]: () => reply(200, { pack: pack({ status: "drafting" }), tasks: [statusTask] }),
+      [`POST /api/packs/${PID}/check`]: () => reply(200, { status: "queued" }),
+      [`GET /api/packs/${PID}/requirements`]: { requirements: [q] } }));
+    render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(calls(m, `GET /api/packs/${PID}/requirements`)).toBe(1));
+    const click = async (n: number) => { fireEvent.click(screen.getByRole("button", { name: "Check the claims" })); await waitFor(() => expect(calls(m, `POST /api/packs/${PID}/check`)).toBe(n)); await new Promise((r) => setTimeout(r, 30)); };
+    await click(1); // status refetched with the same key d1:done: no reload (act() reloads only after a draft POST)
+    expect(calls(m, `GET /api/packs/${PID}/requirements`)).toBe(1);
+    statusTask = { ...draftTask("done"), id: "d2" }; // a new task, never seen busy
+    await click(2);
+    await waitFor(() => expect(calls(m, `GET /api/packs/${PID}/requirements`)).toBe(2));
+  });
+
   it("T-447 S2: undraftedCount counts only confirmed questions that are explicitly undrafted", () => {
     const r = (o: object) => req(o as never);
     expect(undraftedCount(undefined)).toBe(0);
