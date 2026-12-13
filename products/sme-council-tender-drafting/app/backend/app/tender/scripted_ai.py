@@ -29,8 +29,25 @@ def parse_blocks(user: str) -> dict[str, str]:
     return {m.group(1): m.group(3) for m in _BLOCK.finditer(user)}
 
 
+def _joins_abbrev(prev: str, nxt: str) -> bool:
+    """The full stop after `prev` belongs to an abbreviation ("e.g.", "i.e.", "Ltd.", "No. 5", "approx."), so `nxt` continues the sentence.
+    Reuses the real path's rules: planclaims._joins (T-373 C1) and draft's abbreviation list (lower-case continuation, as draft.split_sentences)."""
+    from . import draft, planclaims  # lazy: draft pulls in the whole task runner, which may import this module
+    if planclaims._joins(prev, nxt) or draft._EXAMPLE.search(prev):
+        return True
+    return bool(draft._ABBREV.search(prev)) and nxt[:1].isalnum() and not nxt[:1].isupper()
+
+
 def _sentences(text: str) -> list[str]:
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+    out: list[str] = []
+    for piece in (p.strip() for p in re.split(r"(?<=[.!?])\s+", text.strip())):
+        if not piece:
+            continue
+        if out and _joins_abbrev(out[-1], piece):
+            out[-1] += " " + piece
+        else:
+            out.append(piece)
+    return out
 
 
 def _claim_sentences(text: str) -> list[str]:
