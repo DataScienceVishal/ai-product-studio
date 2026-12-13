@@ -106,3 +106,96 @@ ZWSP-joined 'Ab'*1e5   299999 chars 0.045s
 'Zoë1 '*1e5            500000 chars 0.090s
 evidence "Tesco's "*1e5 800000 chars 0.206s
 ```
+
+## Re-check 1 (round 2)
+
+Reviewer: reviewer agent. Reviewed branch head 43b82141 (code commit 2fe920ff, `names_in` now unions two readings with Cf
+read as a space; U+2018 added to `_APOS`). Compared against main 0e4670ee and round-1 code f7ae3a96.
+
+### Verdict: PASS
+
+C1 is fixed. Every glued-name probe that exported on round 1 now blocks, the same as main. The union of readings can only
+add names compared with the raw reading, so round 2 never checks fewer names than main does. I found no invented name that
+main blocks and this branch exports. The honest ZWSP-between-names case passes again, and L4 is fixed. Runtime is linear.
+The remaining items are low and fail closed, or they are gaps main already has. Carry them to a follow-up task.
+
+### Probe table
+
+`names_missing(claim, "Our lead Tom Jones runs it with Tesco.")` for invented names. Honest rows use the evidence shown.
+Result columns are main / round 1 / round 2. `[]` on an invented row means it exports.
+
+| kind | claim | main | r1 | r2 |
+|---|---|---|---|---|
+| inv | `the<ZWSP>Asda` | Asda | **[]** | Asda |
+| inv | `with<WJ U+2060>Asda` | Asda | **[]** | Asda |
+| inv | `2<ZWSP>Asda` | Asda | **[]** | Asda |
+| inv | `x(TM U+2122)Asda` | Asda | **[]** | Asda |
+| inv | `the<SHY>Asda`, `<LRM>`, `<RLM>`, `<RLO>Asda<PDF>`, `<BOM>`, `<ZWJ>`, `<U+180E>`, `<U+2061>`, `<tag U+E0041>`, `<ZWSP><ZWSP><SHY>` | Asda | **[]** | Asda (all) |
+| inv | `Our lead<ZWSP>Asda` | Asda | **[]** | Asda |
+| inv | `Tom<ZWSP>Smith` | Smith | TomSmith | Tom Smith |
+| inv | `Sarah<ZWSP>O'Neill` | Sarah, O'Neill | SarahO, Neill | Sarah O'Neill |
+| inv | `Mur<ZWSP>phy` / `Tes<SHY>cos` / `Jo<SHY>nes<ZWSP>worth` / `Tom Jo<ZWSP>hnson` | Mur / Tes / Jo / Tom Jo | full name | Mur / Tes / Jo / Tom Jo (blocks) |
+| inv | `As<SHY>da`, `As<ZWSP>da` | **[]** | Asda | **[]** (same as main, see L6) |
+| inv | `Tom<ZWSP>kins`, `Tom<SHY>kins` (Tom in evidence) | **[]** | Tomkins | **[]** (same as main, see L6) |
+| inv | fullwidth `Ａsda`, Cyrillic `Аsda`, `Tеsco` (Cyrillic e), Greek `Αsda` | [] | blocks | blocks |
+| inv | `Zoë Núñez`, `Łukasz`, `Émile` | [] | blocks | blocks |
+| inv | `Murphy’s` / `Murphy‘s` team | Murphy | Murphy | Murphy |
+| inv | `O’Neill` / `O‘Neill` | O’Neill / Neill | same | O’Neill / O‘Neill |
+| inv | `<RLO>ztruM<PDF>` (visually "Murtz") | [] | [] | [] (out of scope: bidi-reversed text has no capital start) |
+| hon | `Sarah<ZWSP>O'Brien` vs `Sarah O'Brien` | [] | **SarahO, Brien** | [] |
+| hon | `Sarah<WJ>O’Brien` vs `Sarah O'Brien` | [] | **block** | [] |
+| hon | `Run by O‘Brien‘s team.` vs `Run by O'Brien.` | Brien | Brien | [] (L4 fixed) |
+| hon | `Run by O'Brien.` vs `O‘Brien‘s team` / `O’Brien’s team` | O'Brien | [] | [] |
+| hon | `<LRM>Tesco<LRM>`, `OʼBrien`, `Ｔesco`, `Łukasz Nowak`, `Анна`, `Zoë Núñez` | [] | [] | [] |
+| hon | `Tes<SHY>co` / `Tes<ZWSP>co` vs `Tesco` | Tes | [] | Tes (false block, same as main, fails closed) |
+| hon | `Zoe+U+0308 Nu+U+0301n+U+0303ez` (decomposed) vs composed | Nu | [] | Nu (same as main, L2) |
+| hon | `Tesco™` vs `Tesco` | [] | TescoTM | **TescoTM** (L7, new in round 1) |
+| hon | `Trustpilot²` vs `Trustpilot` | [] | [] | **Trustpilot²** (L8, new in round 2) |
+| hon | `Tesco™` vs `Tesco™`, `Microsoft Teams™` vs same, `Xero℠` vs same | block | block | block (pre-existing, L7) |
+
+Each probe ran against the main, f7ae3a96 and 43b82141 backends in separate worktrees.
+
+### Runtime
+
+`names_missing` on the branch with the two readings (one NFKC + two regex passes per reading):
+
+```
+'Ab​'*1e5            300000 chars 0.196s
+'​'*3e5              300000 chars 0.085s
+'the​Asda '*5e4      450000 chars 0.161s
+'x™Asda '*5e4        350000 chars 0.149s
+'Ab '*1e5                 300000 chars 0.170s
+'Ваня '*1e5               500000 chars 0.306s
+"O'"*1e5+'Brien'          200005 chars 0.071s
+'A'+'ﬁ'*1e5          100001 chars 0.056s
+```
+
+Linear, with no pathological case.
+
+### Tests
+
+Local Postgres 16, venv from `requirements-dev.txt` plus pytest-xdist.
+- `pytest tests/test_tender_claimcheck_t395.py tests/test_tender_claimcheck_t382*.py`: **36 passed in 18.96 s**.
+- `pytest tests/test_tender_claimcheck*.py -n 8` (75 files): exit 0, junit `tests=10417 failures=0 errors=0 skipped=89` (skipped counts the
+  59 skips and 30 xfails), so **10328 passed, 0 failed** in 290 s. That is round 1's 10322 plus the 6 new round-2 tests.
+
+### Must-fix
+
+None.
+
+### Lows for a follow-up task (all fail closed or already on main)
+
+- L6 (on main; round 1 had closed it, round 2 reopens it): a format character inside a word splits it. An invented name
+  whose first part is a stop word or is in the evidence then exports: `As<SHY>da` gives `As` (stop word), and
+  `Tom<ZWSP>kins` gives `Tom` (in evidence). Fix: use a context-aware fold for the claim. Delete a Cf character when both
+  neighbours are letters and the next one is lower case (`As­da` becomes `Asda`). Otherwise read it as a space
+  (`the​Asda`, `Sarah​O'Brien`). Use this as a third reading in the union. The build note's Leftovers line ("a ZWSP
+  inside a name joins the words (blocks)") describes round 1 and is now stale. Correct it.
+- L7 (new in round 1, still present): NFKC turns `™`/`℠` into `TM`/`SM` glued to the name. Claim `Tesco™` against evidence `Tesco` false-blocks as
+  `TescoTM`. `Tesco™` on both sides already blocks on main. Fix: map U+2122, U+2120 and U+00AE to a
+  space before NFKC on both sides.
+- L8 (new in round 2): `[^\W\d_]` also matches category No characters such as superscripts and fractions. On the raw
+  reading `Trustpilot²` is extracted as one name and false-blocks against evidence `Trustpilot`. On main and round 1
+  the trailing `\b` failed there and nothing was extracted. Fix: exclude No from the name letters and let the word end
+  before a digit or superscript (`(?![^\W\d_])` instead of the trailing `\b`). This also closes L3 (`Asda¹`, `Asda2`).
+- L1, L2, L3, L5 from round 1 and P2-P4 stay open as written above.
