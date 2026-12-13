@@ -24,13 +24,15 @@ export function takeToken(): string {
 export const normalise = (p: string) => p.replace(/\/+$/, "") || "/"; // /verify-email/ is /verify-email
 
 export function usePath(): string {
-  const [path, setPath] = useState(normalise(window.location.pathname));
+  // T-452: the state holds path AND query, so a move from /draft?id=A to /draft?id=B re-renders the page (pages read ?id= while rendering).
+  // Tracking only the path left "Next answer to review" on the old answer with the new address in the bar.
+  const [, setLocation] = useState(window.location.pathname + window.location.search);
   useEffect(() => {
-    const onChange = () => setPath(normalise(window.location.pathname));
+    const onChange = () => setLocation(window.location.pathname + window.location.search);
     window.addEventListener("popstate", onChange);
     return () => window.removeEventListener("popstate", onChange);
   }, []);
-  return path;
+  return normalise(window.location.pathname);
 }
 
 export function Link({ to, children, className }: { to: string; children: ReactNode; className?: string }) {

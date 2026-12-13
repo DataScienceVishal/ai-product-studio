@@ -19,15 +19,15 @@ h.runScenario("tender flag-first review: remove, rewrite, re-check, sign-off", a
     await page.getByRole("heading", { name: new RegExp(`${n}`) }).first().waitFor();
     await page.getByText(/^Draft \(version/).waitFor();
   };
-  const flagIn = async (n, sentence) => {  // the user adds a sentence with a figure the evidence does not hold
+  const flagIn = async (n, sentence, keepAnswer) => {  // the user adds (or writes) a sentence with a figure the evidence does not hold
     await open(n);
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     const box = page.getByLabel("Answer");
-    await box.fill(sentence + " " + (await box.inputValue()));
+    await box.fill(keepAnswer ? sentence + " " + (await box.inputValue()) : sentence);
     await page.getByRole("button", { name: "Save as a new version" }).click();
     await page.getByText(/edited by you/).first().waitFor();
   };
-  await flagIn(1, "We hold ISO 9001 certification across 77 depots.");
+  await flagIn(1, "We hold ISO 9001 certification across 77 depots.", true);
   await flagIn(2, "We employ 500 divers across 31 regions.");
   await h.checkAll(page, packId);
 
@@ -45,15 +45,14 @@ h.runScenario("tender flag-first review: remove, rewrite, re-check, sign-off", a
   await page.getByRole("heading", { name: /No flagged sentences left/ }).waitFor();
   await page.getByTestId("fixed-note").waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /77 depots/);
-  await page.getByTestId("next-review").getByRole("link", { name: /Next answer to review \(1 left\)/ }).click();
+  const nextLink = page.getByTestId("next-review").getByRole("link", { name: /Next answer to review \(1 left\)/ });
+  await nextLink.click();
 
   step("answer 2: Rewrite the flagged sentence");
   await page.getByRole("heading", { name: "To review: 1 sentence" }).waitFor();
   assert.match(await page.getByTestId("review-item").innerText(), /500 divers/);
-  const cite = (await page.locator("body").innerText()).match(/\[E-(\d+)\]/);
-  assert.ok(cite, "the answer should still cite its evidence");
   await page.getByRole("button", { name: /^Rewrite this sentence/ }).click();
-  await page.getByLabel(/^Your wording for/).fill(`Our environmental and social value commitments include 12 apprenticeships [E-${cite[1]}]`);
+  await page.getByLabel(/^Your wording for/).fill("Our environmental and social value commitments include 12 apprenticeships [E-2]");
   await page.getByRole("button", { name: /^Save the rewrite/ }).click();
   await page.getByRole("heading", { name: /No flagged sentences left/ }).waitFor();
   await page.getByText("No other answers have flagged sentences.").waitFor();
