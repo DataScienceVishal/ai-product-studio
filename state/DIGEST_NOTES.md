@@ -15,3 +15,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 1116 (01:19-02:25Z): **T-443 slice 1 merged (79550a5b)**, tender product. Pack page now shows the steps in order (1 Draft, 2 Check, 3 Coverage and sign-off); "Check the claims" no longer silently does nothing after a partial draft, it says to draft again; the garbled sign-off message is plain English. Reviewer PASS after one fix; backend suite green, frontend 375 vitest pass. Left on T-443: the bigger "faster review" design (F-9). Lows in T-445.
 
 - run ff7b: T-440 merged to main: when an AI extract fails part-way, the task now keeps the tokens already billed for earlier chunks (was undercounting cost). Reviewer PASS, full suite green on the merged tree.
+
+- run b968 (03:50Z): T-444 merged. First-user timing script now passes end to end in clean mode (8.8 s machine time); demo mode with the 32-file sample stops at drafting because the trial's 30k tokens/day cap runs out on 15 questions. That may also hit a real first-day trial, so T-447 checks it next.
