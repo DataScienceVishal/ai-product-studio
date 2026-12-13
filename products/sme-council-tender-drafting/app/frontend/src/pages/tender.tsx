@@ -451,6 +451,9 @@ const FLAG_TEXT: Record<string, string> = {
   limit_conflict: "Limits disagree", duplicate: "Possible duplicate", low_confidence: "Low confidence",
   text_truncated: "The question was cut at 4000 characters; read the original", cap_reached: "The checklist is full, so some items were not added",
   backstop_reached: "This pack has reached its overall item limit, so some items were not added",
+  // Fallback only (T-453): pack_moved_on is a task note shown as the checklist Alert, not a row flag. Kept so every
+  // runner.NOTE_CODES code has plain words (test_every_note_code_has_plain_english_flag_text_in_the_frontend).
+  pack_moved_on: "An AI extraction finished after you confirmed the checklist, so its suggestions were not added",
 };
 const flagText = (f: string) => FLAG_TEXT[f] ?? f.replace(/_/g, " ");
 
