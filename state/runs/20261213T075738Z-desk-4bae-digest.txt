@@ -1,0 +1,22 @@
+🧪 <b>Studio update</b> · Sun 13 Dec, 08:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Firms can now upload their whole evidence library at once
+• Review page now leads with flagged sentences and one-click fixes
+• A brief database blip no longer breaks a running draft
+• AI cost tracking now counts tokens from failed or retried tasks
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>About $5 a month, already approved; you set one GitHub switch. All the app fixes it waited for are done. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>⚠️ One problem</b>
+• Full demo job: about 21–25 minutes for a first-timer; target 10
+
+<b>🧭 Next</b>
+• Now: small fixes to the new review page and its tests
+• Then: small claim-checker accuracy fixes
