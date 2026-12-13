@@ -1,0 +1,21 @@
+🧪 <b>Studio update</b> · Sun 13 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Claim-checker now catches made-up names with accents or lookalike letters
+• It no longer wrongly flags honest names like O'Brien's team
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>About $5 a month, already approved; you set one GitHub switch. No reply → stays local.</i>
+
+<b>2. Who times a first try of the 2-question demo job?</b>
+A You time it, free ⭐ · B Live AI, about $0.20 · C Skip, use estimate
+<i>Goal under 10 minutes; machine guess 9.6. A uses the private link from 1. No reply → A at 03:05.</i>
+
+Tap a button, or just reply <b>1A</b> or <b>2A</b>.
+
+<b>🧭 Next</b>
+• Now: final check on names split by invisible characters
+• Then: more small claim-checker fixes
