@@ -114,9 +114,15 @@ def test_ai_task_cap_covers_draft_redraft_and_check(client, app, monkeypatch):
     assert client.post(f"/api/packs/{pid}/confirm").status_code == 200                                         # one to draft
     monkeypatch.setattr(app.state.settings, "tender_max_live_ai_tasks", 1)
     assert client.post(f"/api/packs/{setup_pack(client)}/extract").status_code == 202                          # fills the slot
-    for url in (f"/api/packs/{pid}/draft", f"/api/requirements/{rid}/redraft", f"/api/packs/{pid}/check"):
+    # T-443: the check route now refuses (409) while a question has no draft, so only the draft and redraft routes see the cap here
+    for url in (f"/api/packs/{pid}/draft", f"/api/requirements/{rid}/redraft"):
         r = client.post(url)
         assert r.status_code == 429 and r.json()["error"] == "ai_queue_full", (url, r.text)
+    # the check route reaches the cap once every question has a draft
+    second = next(q["id"] for q in client.get(f"/api/packs/{pid}/requirements").json()["requirements"] if q["id"] != rid)
+    assert client.put(f"/api/requirements/{second}/draft", json={"text": "We hold ISO 14001."}).status_code == 201
+    r = client.post(f"/api/packs/{pid}/check")
+    assert r.status_code == 429 and r.json()["error"] == "ai_queue_full", r.text
 
 
 # ---------- rate limits on the heavy routes ----------
