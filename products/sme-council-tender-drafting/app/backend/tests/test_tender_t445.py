@@ -62,13 +62,15 @@ def test_t445_f1_only_confirmed_questions_count(database, two_tenants):
         assert draft_mod.count_undrafted(db, tenant, pack) == 0 and draft_mod.draftable(db, tenant, pack, None) == []
 
 
-def test_t445_f2_a_draft_of_another_tenant_does_not_hide_a_question(database, two_tenants):
-    # the NOT EXISTS is scoped by tenant: a (impossible in practice) foreign draft row for the same requirement id must not count
+def test_t445_f2_another_tenants_drafts_and_questions_do_not_change_the_count(database, two_tenants):
     tenant, other = two_tenants
     pack, ids = _pack_with_questions(database, tenant)
-    _add_draft(database, other, ids[0])
+    other_pack, other_ids = _pack_with_questions(database, other)
+    _add_draft(database, other, other_ids[0])
     with database.sessions() as db:
         assert draft_mod.count_undrafted(db, tenant, pack) == 3
+        assert draft_mod.count_undrafted(db, other, other_pack) == 2
+        assert draft_mod.count_undrafted(db, tenant, other_pack) == 0  # a pack of another tenant is not visible
 
 
 def test_t445_f2_the_query_uses_not_exists(database, two_tenants):

@@ -117,7 +117,7 @@ def test_t454_create_app_logs_startup_warnings_through_the_json_formatter(capfd)
     root = logging.getLogger()
     saved, level = list(root.handlers), root.level
     try:
-        application = create_app(Settings(**BASE, ai_global_daily_tokens=50_000, log_level="INFO"))
+        application = create_app(Settings(**{**BASE, "log_level": "INFO"}, ai_global_daily_tokens=50_000))
         application.state.db.dispose()
         lines = [json.loads(line) for line in capfd.readouterr().out.splitlines() if line.startswith("{")]
     finally:
