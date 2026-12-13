@@ -151,6 +151,10 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
     // ---- 6 check the claims
     begin("6 Check the claims");
     await waitBg(async () => {
+      // T-447: the button waits, with a visible reason, while a confirmed question has no draft: report that reason (usually the trial's daily AI cap), not a 30 s timeout
+      const checkBtn = page.getByRole("button", { name: "Check the claims" });
+      for (let i = 0; i < 24 && (await checkBtn.isDisabled()); i++) await page.waitForTimeout(250); // the page refreshes on its poll
+      if (await checkBtn.isDisabled()) throw new Error(`Check the claims is disabled: ${(await page.getByTestId("check-hint").innerText().catch(() => "no reason shown")).trim()} (see the script header: demo mode needs a larger trial allowance)`);
       const [checkRes] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/check") && r.request().method() === "POST"), click(page.getByRole("button", { name: "Check the claims" }))]);
       if (checkRes.status() !== 202) throw new Error(`Check the claims was refused: ${checkRes.status()} ${await checkRes.text()}`); // say why, not a 30 s timeout
       await idle(packId);
@@ -181,7 +185,7 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
     let cov = await read("coverage", "content");
     const blockMsg = async () => (await page.getByText("Sign-off is not possible yet:").count()) ? (await page.getByText("Sign-off is not possible yet:").first().locator("xpath=..").innerText()) : null;
     result.attest_clicked = 0;
-    for (let guard = 0; guard < 60; guard++) {
+    for (let guard = 0; guard < 500; guard++) {  // T-447: the fake AI's 15 junk items give well over 60 unsupported claims; attest every one (a real S04 pack has far fewer)
       const a = page.getByRole("button", { name: "Attest", exact: true });
       if (!(await a.count())) break;
       await click(a.first());
