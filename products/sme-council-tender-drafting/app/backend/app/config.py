@@ -1,6 +1,7 @@
 """Settings come only from environment variables (or a local, gitignored .env)."""
 from __future__ import annotations
 
+import logging
 import secrets
 from typing import Literal
 from urllib.parse import urlparse
@@ -16,6 +17,9 @@ MIN_WEBHOOK_SECRET = 32
 REASONING_EFFORTS = ("low", "medium", "high", "xhigh")
 FRONTEND_TIMEOUT_MARGIN_SECONDS = 2.0
 MAX_TIMEOUT_SECONDS = 600.0  # the frontend also clamps to this (a larger setTimeout overflows and fires at once)
+
+
+log = logging.getLogger("app.config")
 
 
 class Settings(BaseSettings):
@@ -188,6 +192,10 @@ class Settings(BaseSettings):
         if "trial_ai_daily_tokens" in self.model_fields_set and self.trial_ai_daily_tokens > trial_pool:
             raise ValueError(f"TRIAL_AI_DAILY_TOKENS ({self.trial_ai_daily_tokens}) can't exceed the trial pool "
                              f"(AI_GLOBAL_DAILY_TOKENS x AI_TRIAL_SHARE = {trial_pool}): a tenant could never use it")
+        elif self.trial_ai_daily_tokens > trial_pool:
+            # T-447 S2: the unset default is accepted, so tell the operator trials are bound by the pool, not by the allowance
+            log.warning("the default trial daily allowance (%d tokens) is above the trial pool (%d = AI_GLOBAL_DAILY_TOKENS x AI_TRIAL_SHARE): "
+                        "trials are limited by the pool", self.trial_ai_daily_tokens, trial_pool)
         if self.new_trials_hard_per_day < self.new_trials_per_day:
             raise ValueError(f"NEW_TRIALS_HARD_PER_DAY ({self.new_trials_hard_per_day}) must be at least "
                              f"NEW_TRIALS_PER_DAY ({self.new_trials_per_day}): the hard cap is the backstop above the soft alert")

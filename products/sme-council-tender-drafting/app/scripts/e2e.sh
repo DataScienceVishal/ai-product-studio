@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the end-to-end test: fresh database, migrations, API on :8000, built frontend on :4173.
-# E2E_API_EXTRA_ENV: optional extra KEY=VALUE settings for the API process, space separated, e.g. the demo timing run's raised trial allowance.
+# E2E_API_EXTRA_ENV: optional extra KEY=VALUE settings for the API process, space separated (values cannot contain spaces; each word must be KEY=VALUE), e.g. the demo timing run's raised trial allowance.
 # Needs Postgres reachable at E2E_DATABASE_URL (a database the script can drop and create).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -58,7 +58,10 @@ for _ in $(seq 1 20); do port_free "$proxy_port" || break; sleep 0.25; done  # w
 port_free "$proxy_port" && { echo "the database proxy did not start on port $proxy_port; see $logs/db_proxy.log"; cat "$logs/db_proxy.log"; exit 1; }
 # KEY=VALUE pairs, split on purpose and applied to the API command only (not exported); globbing off so a value can't expand
 set -f; extra_env=(); [ -n "${E2E_API_EXTRA_ENV:-}" ] && read -r -a extra_env <<<"$E2E_API_EXTRA_ENV"; set +f
-env "${extra_env[@]}" ENV=dev DATABASE_URL="$api_db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
+for kv in ${extra_env[@]+"${extra_env[@]}"}; do  # each word must be KEY=VALUE, or env(1) would run it as a command or read it as an option
+  [[ $kv =~ ^[A-Z_][A-Z0-9_]*= ]] || { echo "E2E_API_EXTRA_ENV: '$kv' is not KEY=VALUE (KEY must match ^[A-Z_][A-Z0-9_]*\$; values cannot contain spaces)" >&2; exit 2; }
+done
+env ${extra_env[@]+"${extra_env[@]}"} ENV=dev DATABASE_URL="$api_db_url" COOKIE_SECURE=false APP_BASE_URL="http://127.0.0.1:$web_port" \
   CORS_ORIGINS="[\"http://127.0.0.1:$web_port\"]" AI_PROVIDER=fake BILLING_PROVIDER=mock LOG_LEVEL=INFO \
   REQUIRE_EMAIL_VERIFICATION=false MOCK_CHECKOUT_ENABLED=true AI_WORKER_THREADS=2 \
   AUTH_RATE_LIMIT_PER_MINUTE=100 SIGNUPS_PER_IP_PER_DAY=200 \

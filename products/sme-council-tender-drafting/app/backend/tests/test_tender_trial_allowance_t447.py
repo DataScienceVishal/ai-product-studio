@@ -74,3 +74,33 @@ def test_the_raised_daily_cap_is_what_reserve_enforces(database):
     with pytest.raises(AppError) as e:
         default.hold(10_000)         # 25_000 + 10_000 > 30_000
     assert e.value.code == "ai_daily_cap_reached"
+
+
+def test_an_over_pool_override_from_the_environment_is_refused(monkeypatch):
+    monkeypatch.setenv("TRIAL_AI_DAILY_TOKENS", "60000")  # pool is 98_000 x 0.5 = 49_000
+    with pytest.raises(ValidationError, match="trial pool"):
+        Settings(**BASE)
+    monkeypatch.setenv("TRIAL_AI_DAILY_TOKENS", "30000")
+    monkeypatch.setenv("AI_GLOBAL_DAILY_TOKENS", "50000")  # pool 25_000
+    with pytest.raises(ValidationError, match="trial pool"):
+        Settings(**BASE)
+
+
+def test_default_above_the_pool_logs_one_warning_but_is_accepted(caplog):
+    with caplog.at_level("WARNING", logger="app.config"):
+        Settings(**BASE, ai_global_daily_tokens=50_000)  # pool 25_000 < default 30_000
+    msgs = [r.getMessage() for r in caplog.records if r.name == "app.config"]
+    assert len(msgs) == 1 and "30000" in msgs[0] and "25000" in msgs[0] and "pool" in msgs[0]
+
+
+def test_no_warning_when_the_default_fits_or_the_value_is_explicit(caplog):
+    with caplog.at_level("WARNING", logger="app.config"):
+        Settings(**BASE)
+        Settings(**BASE, trial_ai_daily_tokens=40_000)
+    assert [r for r in caplog.records if r.name == "app.config"] == []
+
+
+def test_plans_endpoint_allowance_reflects_an_override(new_client, app):
+    app.state.settings = Settings(**BASE, trial_ai_daily_tokens=40_000, trial_ai_monthly_tokens=150_000)
+    body = new_client().get("/api/billing/plans").json()
+    assert body["ai_allowance"]["daily_tokens"] == 40_000 and body["ai_allowance"]["monthly_tokens"] == 150_000
