@@ -1421,3 +1421,5 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 - 2026-12-13T15:50Z run d1b6: merged T-395 (names_in possessive evidence tokens, Unicode/mixed-script names fail closed, raw+folded readings) to main 2f628530 on reviewer PASS re-check 1 and full backend suite green on the merged tree (13772/0). Review lows filed as T-462 rather than blocking the merge, since all fail closed or match main. Reversible.
 
 - 2026-12-13T17:05Z run 2dd9: T-462 not merged this run: reviewer round 1 found a new fail-open (superscripts/™ inside a word split names) and quadratic runtime; builder fixed both (f50f2d2f, full suite 13818/0). Re-check left to the next run rather than merging past the 45-minute mark. Reversible.
+
+- 2026-12-13T18:12Z run 7299: T-462 left 3 residual space-separated cases ('Tom² kins') unblocked pending reviewer re-check 2; they look identical to the intended honest fix 'Trustpilot² today', blocking needs a word list. Reversible: reviewer may require blocking.
