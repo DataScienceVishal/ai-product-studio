@@ -3,3 +3,5 @@
 Runs add one line per notable result. The Desk clears this back to the header after sending.
 - Run a3c6 (08:30Z): T-456 done, new Q-27 (who times the tender core job; A recommended: Vishal times the 2-question demo on recorded results once Q-26 is a yes, no spend). Send it with Q-26.
 - Run a3c6: T-445 (review page shared undrafted rule, a11y, stuck-draft reaper proven by tests) and T-455 (runner records billed usage on success too) merged e71447ea; reviewer PASS, full suite green.
+
+- run 906e (2026-12-13T09:57Z): tender product got its first browser test of the flag-first review page (To review, one-click Remove/Rewrite, Next answer, re-check, sign-off). It caught a real bug: "Next answer to review" changed the address bar but kept showing the old answer. Fixed and merged (fa7bc508); all 22 browser scenarios pass.
