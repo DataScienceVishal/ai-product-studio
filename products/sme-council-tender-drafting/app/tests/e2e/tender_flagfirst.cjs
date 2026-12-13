@@ -55,7 +55,7 @@ h.runScenario("tender flag-first review: remove, rewrite, re-check, sign-off", a
   assert.equal(await page.getByTestId("review-item").count(), 1, "only the added sentence is flagged; the drafted one stays clean");
   assert.match(await page.getByTestId("review-item").innerText(), /500 divers/);
   await page.getByRole("button", { name: /^Rewrite this sentence/ }).click();
-  await page.getByLabel(/^Your wording for/).fill("Our environmental and social value commitments include 12 apprenticeships [E-2]");
+  await page.getByLabel(/^Your wording for/).fill("Our environmental and social value commitments include 12 apprenticeships. [E-2]");
   await page.getByRole("button", { name: /^Save the rewrite/ }).click();
   await page.getByRole("heading", { name: /No flagged sentences left/ }).waitFor();
   await page.getByText("No other answers have flagged sentences.").waitFor();
@@ -63,8 +63,8 @@ h.runScenario("tender flag-first review: remove, rewrite, re-check, sign-off", a
   assert.match(await page.locator("body").innerText(), /12 apprenticeships/);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const final2 = await page.getByLabel("Answer").inputValue();
-  assert.ok(final2.split(/(?<=[.!?\]])\s+/).length >= 2, `answer 2 should still be multi-sentence: ${final2}`);
-  assert.match(final2, /^Our environmental and social value commitments include 12 apprenticeships \[E-2\]/);
+  assert.ok(final2.includes("recycling 90 percent"), `answer 2 should still be multi-sentence: ${final2}`);
+  assert.match(final2, /^Our environmental and social value commitments include 12 apprenticeships\. \[E-2\] Our environmental .*recycling 90 percent/);
   await page.getByRole("button", { name: /Cancel/ }).click();
 
   step("re-check: no flags anywhere and the sign-off opens");
