@@ -120,3 +120,29 @@ Every one of these runs a full parse, then raises an `AppError` that is not char
 - **S-7:** when the parse broker is down, every upload fails as `parse_failed` and is charged. Ten real users' uploads during an outage would lock that firm out of uploading for an hour after the broker recovers. Consider not charging when the parse failed for an infrastructure reason. That would need a separate refusal code such as `parse_unavailable`, or a flag on `Refused`.
 - **S-8:** `test_ratelimit_redis.py::test_peek_records_nothing_in_redis_and_in_memory` uses `_limiter(server) if "_limiter" in globals() else ...`. `_limiter` does not exist in that module, so build the fakeredis limiter directly.
 - **S-9:** the run-85ed entry in `state/DECISIONS.md` still says abuse is covered by the daily caps. Append a correction on main (DESIGN.md already has the corrected reasoning).
+
+## Re-check 2 (head c7b2c0fc)
+
+### Verdict: PASS
+
+### What changed, and checked
+- **C-1b:** everything after `parse_upload` returns now sits in `try: ... except AppError: charge upload-failed; raise` (`routes/tender.py`).
+  - Every refusal after the parse is now charged: tender `image_only`, the `duplicate_document` and `pack_too_large` checks under the lock, `page_limit` and `char_limit` when the file would go over the cap, `evidence_library_full`, and the `IntegrityError` backstop.
+  - None of `busy`, `tenant_busy` or `parse_unavailable` can come from that block, so no exclusion is needed there.
+  - The new test reproduces my Re-check 1 probe: two "would go over the cap" refusals, then `upload_rate_limited` without a parse. It passes.
+- **S-7, the new `parse_unavailable` 503:**
+  - `run_worker` returns it only on our-side failures, and the route doesn't charge them. The cases are: the worker can't start (`OSError` or `ValueError` from Popen or a bad uid/gid), the input file can't be created, the broker is unreachable or not set up, the socket is served by the wrong uid, and the broker closes early (`OSError` in `_recv_exact`).
+  - **Could an uploader force the uncharged path?** I traced the broker (`parse_broker.py` `handle` and `run_worker`). The document only reaches the worker through the fd. A worker crash, timeout, oversize output or seccomp kill makes the broker reply `FAILED` (charged `parse_failed`). It doesn't close the socket. A broker reply that is late past the app's deadline raises `TimeoutError`, which is caught first and charged. A broker connect timeout is also caught first and charged; that's a deliberate choice and acceptable.
+  - So a document can't land in the uncharged code, and the C-1 bypass is closed.
+- **Changed tests in `test_tender_ingest.py` and `test_tender_parse_broker.py`:** the expectations match the code.
+  - The worker failing to start, a bad uid, the input file failing to create, the broker being down, the wrong broker uid and an unset broker uid all give `parse_unavailable`.
+  - In `test_bad_broker_replies_are_parse_failed`, a reply under 4 bytes or a truncated body (closed early, an `OSError`) gives `parse_unavailable`. Oversize, bad JSON and non-dict replies still give `parse_failed`.
+  - Each test still asserts that the system fails closed: no fallback to an in-process worker, and no descriptor sent to the wrong uid.
+- **Frontend:** the upload paths show the server's message for any status (`errorText` calls `apiErrorMessage`, which falls back to `err.message`), and nothing special-cases 503. So the user sees "We can't read files right now. Please try again in a few minutes." That's sensible; no change is needed.
+- **S-8:** the peek test now builds the fakeredis limiter directly.
+- **Tests:** I reran `test_tender_ingest`, `test_tender_parse_broker`, `test_ratelimit_redis` and `test_tender_caps_t253`: 281 passed, 0 failed. I didn't rerun vitest because there's no `node_modules` here; the builder reports 357 passed.
+
+### Nits (non-blocking, fine to merge without)
+- In `routes/tender.py` the `except AppError as err:` binding is unused; `except AppError:` is enough.
+- The trailing comment on `ingest.RETRY_AFTER` mentions only the 5 and 30 values. Add that `parse_unavailable` is 60.
+- QA should still run the 32-file browser e2e (`tender_first_user_timing`, demo mode, default limits) after the merge to confirm F-2 is closed end to end.
