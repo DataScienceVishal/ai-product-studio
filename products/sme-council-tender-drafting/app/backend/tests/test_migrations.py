@@ -2,6 +2,7 @@
 import os
 import secrets
 import time
+import uuid
 
 import psycopg
 import pytest
@@ -137,23 +138,24 @@ def test_pack_is_sample_migration_backfills_old_sample_packs_and_downgrades(scra
     """T-393: 0022 adds tender_packs.is_sample (non-null, default false) and flags packs whose buyer is the old marker."""
     config = _config(scratch_url)
     command.upgrade(config, "0021")
+    tenant_id = uuid.uuid4()
     engine = create_engine(scratch_url)
     try:
         assert "is_sample" not in {c["name"] for c in inspect(engine).get_columns("tender_packs")}
         with engine.begin() as conn:
-            conn.execute(text("SET LOCAL session_replication_role = replica"))  # skip the tenant FK: only the packs matter here
+            # A real tenant row satisfies the packs' tenant FK (no superuser-only session_replication_role needed).
+            conn.execute(text("INSERT INTO tenants (id, name, created_at) VALUES (:id, 'Migration test tenant', now())"), {"id": tenant_id})
             for title, buyer in (("old sample", "Fictional council (sample data)"), ("real", "Harrow Council"),
                                  ("lookalike", "Fictional council (sample data) ")):
                 conn.execute(text("INSERT INTO tender_packs (id, tenant_id, title, buyer, status, created_at) "
-                                  "VALUES (gen_random_uuid(), gen_random_uuid(), :t, :b, 'drafting', now())"), {"t": title, "b": buyer})
+                                  "VALUES (gen_random_uuid(), :tid, :t, :b, 'drafting', now())"), {"tid": tenant_id, "t": title, "b": buyer})
         command.upgrade(config, "head")
         column = {c["name"]: c for c in inspect(engine).get_columns("tender_packs")}["is_sample"]
         assert column["nullable"] is False
         with engine.connect() as conn:
             flags = dict(conn.execute(text("SELECT title, is_sample FROM tender_packs")).all())
-            conn.execute(text("SET LOCAL session_replication_role = replica"))
             conn.execute(text("INSERT INTO tender_packs (id, tenant_id, title, buyer, status, created_at) "
-                              "VALUES (gen_random_uuid(), gen_random_uuid(), 'new', '', 'uploaded', now())"))
+                              "VALUES (gen_random_uuid(), :tid, 'new', '', 'uploaded', now())"), {"tid": tenant_id})
             assert conn.execute(text("SELECT is_sample FROM tender_packs WHERE title = 'new'")).scalar() is False
             conn.rollback()
         assert flags == {"old sample": True, "real": False, "lookalike": False}
