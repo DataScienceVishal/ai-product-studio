@@ -41,9 +41,34 @@ Email-in or upload of PCN, extraction, a job-record matcher (CSV from the fleet'
 ## Score (validator)
 | Pain /20 | Pay /20 | AI /15 | Reach /10 | Build /15 | Competition /10 | Risk /10 | Total /100 |
 |---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| 10 | 5 | 7 | 6 | 11 | 2 | 5 | **46** |
 
 Scout pre-score guess: Pain 9, Pay 6, AI 10, Reach 6, Build 11, Competition 5, Risk 5 = about 52. Ceiling about 58.
 
+### Validator scoring (T-461, 2026-12-13, sources accessed 2026-12-13; "summary" = search-result summary)
+
+| Criterion | Score | Held by contact | Reason |
+|---|---|---|---|
+| Pain /20 | 10 | 4 | Volume is real and growing: 10,195,456 PCNs from London boroughs, LLCS and TfL in 2025/26, up 7% (Fleet News, summary, https://www.fleetnews.co.uk/news/pcn-rise-with-101-million-tickets-issued-in-a-year); BVRLA figures in the scout file; FleetCheck publicly calls the system too varied (GB News, summary). Contesting works when done: London parking appeals about 49% allowed in 2024-25 (10,496 of 21,246, my arithmetic from the ETA report summary, https://www.londontribunals.gov.uk/sites/default/files/Adjudicators%20Annual%20Report%202024%2025.docx). But only about 56,000 London appeals reached the tribunal in 2025-26 against 10.2 million PCNs (summary, RUCAT/London Tribunals), and there is no per-fleet cost or hours figure for small fleets. |
+| Pay /20 | 5 | 4 | Only Alphabet's GBP 14.40 admin per fine, which is a fee for paying or transferring, not for contesting. Logistics UK and FORS charge an unpublished admin fee; OASIS FileSmart a flat licence (no price, summary, https://www.oasisgroup.com/wp-content/uploads/2025/11/104H_Managing-fleet-PCNs.pdf). No price for drafted representations anywhere. |
+| AI /15 | 7 | 0 | Reading a PCN and picking a ground is exactly what free consumer AI tools already do; matching to job records is a deterministic join on time and registration. |
+| Reach /10 | 6 | 2 | Small van fleets are many but diffuse; trade bodies (Logistics UK, FORS) sell their own PCN service, so they are competitors more than channels. |
+| Build /15 | 11 | 0 | Simple stack, mock-mode demo with synthetic PCNs and public tribunal decisions. Council-by-council rules add upkeep. |
+| Competition /10 | 2 | 0 | Free AI appeal drafters already exist: Which? appeal-letter tool, Parksy (reads the ticket, checks grounds, drafts, routes council vs private), Resolvo, PCN Appeal Assistant, Sevenoaks District Council's own AI phone assistant that writes the appeal, RBKC's "Chatbot Max" (summary, https://www.sevenoaks.gov.uk/news/article/402/ai_help_appealing_parking_fines , https://www.rbkc.gov.uk/parking-permissions/parking-fines-and-penalty-charge-notices-pcns/help-your-penalty-charge-notice-pcn/challenge-your-pcn-chatbot-max , https://www.producthunt.com/posts/pcn-appeal-assistant). Fleet side: Logistics UK PCN service does appeals, OASIS FileSmart covers the full PCN lifecycle, Chevin FleetWave tracks fines. The only wedge is "fleet size under 100", which is not evidenced as unserved (Logistics UK serves members of any size). |
+| Risk /10 | 5 | 0 | Legal-advice adjacency (statutory grounds, tribunal route) is close to the off-limits line; driver identity and telematics location data per notice; councils' own AI assistants set the free baseline. |
+| **Total** | **46** | **10** | |
+| **Desk ceiling** | about 52 | | Pain +3 and Pay +3 at most from more desk sources. Full contact-held points give 56. |
+
+**Verdict: KILL (first attempt; desk ceiling about 52, below 70).**
+
+Reason: the drafting step is already free. Councils themselves (Sevenoaks, RBKC) and consumer tools (Which?, Parksy, Resolvo) read the notice and write the representation with AI, and the fleet side (Logistics UK appeals, OASIS FileSmart, FleetWave) already manages the lifecycle. The fleet's real loss comes from the leasing company paying or transferring before the fleet sees the notice, which is a process and contract problem, not an AI one. No one publishes a price for contesting, so Pay rests on a GBP 14.40 admin fee for not contesting. Legal-advice adjacency adds risk.
+
+Lessons:
+- When the public sector itself ships the AI (council appeal assistants), the consumer-grade version of the job is free and the business version needs a different wedge.
+- Tribunal win rates look like pain but measure only the tiny share that is contested (about 56,000 of 10.2 million in London); they show nothing about whether fleets would pay to contest more.
+
+What would revive it: a published per-PCN contesting fee or a fleet survey showing hours lost per vehicle, plus evidence that leasing companies would route notices to a third-party desk before paying (contract change), plus a re-score of 70 or more.
+
 ## Gate log
 - 2026-12-13 T-461 scout: written at G0. Not scored.
+- 2026-12-13 T-461 validator: scored 46, KILL on first attempt (desk ceiling about 52). Move to `state/ideas/killed/`.

@@ -43,9 +43,34 @@ CSV and PDF ingest, matcher, mismatch classifier, dispute drafts, month-end repo
 ## Score (validator)
 | Pain /20 | Pay /20 | AI /15 | Reach /10 | Build /15 | Competition /10 | Risk /10 | Total /100 |
 |---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| 6 | 4 | 5 | 7 | 11 | 2 | 8 | **43** |
 
 Scout pre-score guess: Pain 7, Pay 6, AI 7, Reach 7, Build 11, Competition 3, Risk 7 = about 48. Ceiling about 55. Weakest of the three.
 
+### Validator scoring (T-461, 2026-12-13, sources accessed 2026-12-13; "summary" = search-result summary)
+
+| Criterion | Score | Held by contact | Reason |
+|---|---|---|---|
+| Pain /20 | 6 | 4 | Every source is a vendor (RobosizeME, invoicedataextraction, smartorder.ai, Phacet Labs, eviivo). The 8-hours-a-month figure comes from an enterprise-stack vendor about larger hotels. Only one anecdotal complaint of commission charged on an uncharged no-show (sikayetvar, summary). |
+| Pay /20 | 4 | 3 | No price for the job for small properties; Otelier, RobosizeME and smartorder.ai are quote-only; eviivo bundles it. |
+| AI /15 | 5 | 0 | Most mismatches are deterministic joins on reservation number and amount. Prevention is a checkbox: Booking.com removes commission on a no-show if the property marks it (and waives the fee) in the extranet within about 48 hours, and invoice changes must be made within 48 hours of check-out (summary, https://www.littlehotelier.com/blog/running-your-property/booking-com-receipt , https://helpcentre.littlehotelier.com/en/articles/9303299-report-a-booking-com-reservation-as-a-no-show-or-payment-invalid). The dispute letter is a short template. |
+| Reach /10 | 7 | 2 | Small UK hotels and B&Bs are listed publicly and through tourism associations. |
+| Build /15 | 11 | 0 | Simple ingest, matcher and drafts; demoable on synthetic data. No OTA invoice API, so upload only. |
+| Competition /10 | 2 | 0 | The small-property PMS and channel managers already push no-shows to Booking.com from inside the PMS (Little Hotelier, NightsBridge, SiteMinder, SabeeApp, Hostaway, Guesty, summary), eviivo sells reconciliation and publishes a 2026 UK invoice and reconciliation guide (https://eviivo.com/wp-content/uploads/2026/01/Invoice-and-reconciliation-Guide-2026-UK.pdf), and AI vendors (smartorder.ai, Phacet Labs, invoicedataextraction) write about and sell the job. No wedge evidenced against the PMS the property already pays for. |
+| Risk /10 | 8 | 0 | Guest names and booking data, moderate; no regulated area. |
+| **Total** | **43** | **9** | |
+| **Desk ceiling** | about 48 | | Pain +2, Pay +2, Competition +1 at most. Full contact-held points give 52. |
+
+**Verdict: KILL (first attempt; desk ceiling about 48, below 70).**
+
+Reason: the main loss is prevented upstream, not recovered downstream. Booking.com waives commission on a no-show the property marks in the extranet within about 48 hours, and the small-property PMS and channel managers (Little Hotelier, NightsBridge, SiteMinder, eviivo) already send those flags and match payouts. What is left is a deterministic month-end join with a template dispute, so AI is close to decorative. All pain evidence is vendor-authored, and there is no price for the job.
+
+Lessons:
+- Check whether the platform offers a prevention control (a no-show flag, a correction window) before scoring a recovery product; recovery is only worth selling when prevention is impossible.
+- Pain evidence written by a vendor about enterprise hotels doesn't transfer to 5 to 40-room properties.
+
+What would revive it: an independent hotelier survey or forum evidence of material commission overcharges after correct extranet use, a published price for recovery, and a segment whose PMS doesn't sync no-shows; plus a re-score of 70 or more.
+
 ## Gate log
 - 2026-12-13 T-461 scout: written at G0. Not scored.
+- 2026-12-13 T-461 validator: scored 43, KILL on first attempt (desk ceiling about 48). Move to `state/ideas/killed/`.
