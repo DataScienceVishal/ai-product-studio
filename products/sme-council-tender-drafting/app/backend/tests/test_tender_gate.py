@@ -143,3 +143,15 @@ def test_an_unknown_pack_status_fails_closed():
     for status in ("drafting", "checking", "weird", "", "Ready"):
         ok, reasons = export_allowed(GatePack(status), reqs, drafts, claims, signoff, live)
         assert not ok and "pack_not_ready" in reason_codes(reasons), status
+
+
+def test_pack_not_ready_reason_is_plain_english_for_every_state_t443():
+    pack, reqs, drafts, claims, signoff, live = build(good_state())
+    for status in ("drafting", "checking", "weird", "", "Ready"):
+        ok, reasons = export_allowed(GatePack(status), reqs, drafts, claims, signoff, live)
+        msg = next(r for r in reasons if r.startswith("pack_not_ready:")).split(":", 1)[1].strip()
+        assert not ok and msg.endswith(".") and "not one export" not in msg and "state '" not in msg, (status, msg)
+        assert msg[0].isupper()
+    _, r = export_allowed(GatePack("drafting"), reqs, drafts, claims, signoff, live)
+    assert ("pack_not_ready: Drafting is still running (or did not finish). Draft the answers again, "
+            "then check the claims, before exporting.") in r

@@ -575,3 +575,28 @@ def test_t434_a_non_requeued_failure_still_leaves_checking(client, app, db, monk
     assert run(app, Judge(honest))
     assert _task_row(db, pid) == ("failed", 2)
     assert pack_status(client, pid) == "drafting"
+
+
+# ---------- T-443 F-5: no silent 202 from "Check the claims" ----------
+
+def test_check_is_refused_while_drafting_is_still_running_t443(client, app):
+    pid, rid = confirmed_pack(client, app)
+    assert client.post(f"/api/packs/{pid}/draft").status_code == 202  # queued, not yet run
+    r = client.post(f"/api/packs/{pid}/check")
+    assert r.status_code == 409, r.text
+    body = r.json()
+    assert "drafting_running" in json.dumps(body) and "Drafting has not finished" in json.dumps(body)
+
+
+def test_check_is_refused_after_a_partial_drafting_failure_t443(client, app, db):
+    pid, rid = confirmed_pack(client, app)
+    draft_now(client, app, pid)
+    from app.tender_models import Requirement
+    req = db.scalar(select(Requirement).where(Requirement.id == uuid.UUID(rid)))
+    db.add(Requirement(tenant_id=req.tenant_id, pack_id=req.pack_id, seq=99, ref="9", kind="question", text="Second question with no draft.",
+                       status="confirmed", origin="user"))
+    db.commit()
+    r = client.post(f"/api/packs/{pid}/check")
+    assert r.status_code == 409, r.text
+    assert "drafting_incomplete" in json.dumps(r.json()) and "draft the answers again first" in json.dumps(r.json())
+    assert db.scalar(select(AITask).where(AITask.pack_id == uuid.UUID(pid), AITask.kind == "claimcheck")) is None  # nothing queued

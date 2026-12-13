@@ -637,6 +637,17 @@ def queue_check(pack_id: uuid.UUID, request: Request, me: Current = Depends(ai_a
                                                         AITask.status.in_(("queued", "running"))))
     if live is not None:
         return task_out(live)
+    # T-443 F-5: never a silent 202 while drafting runs or after it fell short; say so and point back to "Draft the answers".
+    drafting = db.scalar(scoped(AITask, me.tenant.id).where(AITask.pack_id == pack_id, AITask.kind == "draft",
+                                                            AITask.status.in_(("queued", "running"))))
+    if drafting is not None:
+        raise AppError(409, "drafting_running", "Drafting has not finished: wait for it to end, then check the claims.")
+    undrafted = db.scalar(select(func.count()).select_from(Requirement).where(
+        Requirement.tenant_id == me.tenant.id, Requirement.pack_id == pack_id, Requirement.status == "confirmed",
+        Requirement.kind == "question", Requirement.id.not_in(select(Draft.requirement_id).where(Draft.tenant_id == me.tenant.id))))
+    if undrafted:
+        raise AppError(409, "drafting_incomplete", "Drafting has not finished: draft the answers again first. "
+                       f"{undrafted} question{'' if undrafted == 1 else 's'} still {'has' if undrafted == 1 else 'have'} no draft.")
     if not _check.to_check(db, me.tenant.id, pack_id, None):
         raise AppError(409, "nothing_to_check", "Every answer has been checked, or nothing has been drafted yet.")
     _ai_slot(request, db, me.tenant.id)

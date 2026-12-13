@@ -174,6 +174,18 @@ def drafts_digest(requirements: Iterable[GateReq], drafts: Iterable[GateDraft], 
     return sha("\n".join(parts))
 
 
+_NOT_READY_TEXT = {
+    "drafting": "Drafting is still running (or did not finish). Draft the answers again, then check the claims, before exporting.",
+    "checking": "The claim check is still running. Wait for it to finish before exporting.",
+}
+
+
+def pack_not_ready_text(status: str) -> str:
+    """Plain words for a pack in a state export is not allowed from (T-443 F-6). Known states get their own advice; any
+    other state gets a general sentence that never prints the internal status."""
+    return _NOT_READY_TEXT.get(status, "This pack is not ready to export yet. Finish drafting, check the claims, then sign off.")
+
+
 def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequence[GateDraft],
                    claims: Sequence[GateClaim], signoff: GateSignoff | None, live_evidence_ids: Iterable[int],
                    statement_version: str = STATEMENT_VERSION) -> tuple[bool, list[str]]:
@@ -182,7 +194,7 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
     if pack.status in PACK_STATES_BEFORE_CONFIRM:
         reasons.append("not_confirmed: the checklist has not been confirmed")
     elif pack.status not in PACK_STATES_EXPORTABLE:
-        reasons.append(f"pack_not_ready: the pack is in state '{pack.status}', not one export is allowed from")
+        reasons.append(f"pack_not_ready: {pack_not_ready_text(pack.status)}")
     questions = [r for r in requirements if r.status == "confirmed" and r.kind == "question"]
     latest = latest_drafts(drafts)
     by_draft: dict[str, list[GateClaim]] = {}
