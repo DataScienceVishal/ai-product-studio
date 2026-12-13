@@ -35,3 +35,10 @@ The code changes are correct and all tests pass. One blocker before merge: two g
 - S1. The "stops sending" test can still miss a regression if, after unmount, the queue's next send ever goes through a macrotask (for example a `setTimeout(0)` added between files). A comment noting that assumption, or a final `await new Promise(r => setTimeout(r, 0))` after the microtask loop, would make the test less fragile at almost no cost.
 - S2. The builder's own observation: the pack still offers "Check the claims" while drafting is incomplete, and the server then returns 409. That is a small UX gap: disable the button, or explain why, when any question is undrafted. Put it on the board with the separate demo-mode cap task.
 - S3. Consider making the script's screenshot path follow `E2E_TIMING_OUT`'s directory explicitly, and default both to `test-results/` (this is the same fix as C1).
+
+## Re-check 1 (commit 46695866): PASS
+
+- `git diff 968759f2..46695866` changes 3 files: it deletes `app/frontend/first-user-timing.json` and `app/frontend/first-user-timing.png`, and edits `app/tests/e2e/tender_first_user_timing.cjs` (+3/-2). Nothing else changed since this review. No other product code was touched, so the earlier vitest, tsc and pytest results still apply.
+- In the script, the default `OUT` is now `test-results/first-user-timing.json`, and `fs.mkdirSync(path.dirname(path.resolve(OUT)), { recursive: true })` creates the folder before anything is written. The screenshot path comes from `OUT`, so the screenshot now goes to the same folder.
+- `node --check` passes. `git check-ignore -v app/frontend/test-results/first-user-timing.json` shows it is ignored by `.gitignore:29:test-results/`. `git ls-files | grep first-user-timing` lists only the script itself.
+- C1 is resolved. **Verdict: PASS.** Suggestions S1 and S2 are still open, and neither blocks the merge.
