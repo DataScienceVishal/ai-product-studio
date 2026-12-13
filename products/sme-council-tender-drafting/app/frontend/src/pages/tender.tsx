@@ -818,11 +818,108 @@ export function AnswerText({ text, claims }: { text: string; claims: Claim[] }) 
   return <p dir="auto" className="whitespace-pre-wrap leading-relaxed text-slate-900" data-testid="answer-text">{parts}</p>;
 }
 
+// ---------- T-443 F-9: flag-first review helpers (pure, unit-tested) ----------
+const MARKERS = String.raw`(?:[ \t]*\[\s*E-[0-9]+(?:\s*[,;]\s*(?:E-)?[0-9]+)*\s*\])*`;
+const CLOSERS = String.raw`["')”’\]]*`;
+const ABBREVIATIONS = new Set(["e.g", "i.e", "etc", "no", "nos", "mr", "mrs", "ms", "dr", "st", "vs", "approx", "inc", "ltd", "co", "plc", "cf", "fig", "ref", "est", "max", "min"]);
+/** True when the full stop at index `i` ends a known abbreviation ("e.g.", "Ltd.", "No.") or a capital initial ("J. Smith"), so it is not a sentence end. */
+function isAbbreviationStop(text: string, i: number): boolean {
+  if (text[i] !== ".") return false;
+  const m = /([\p{L}][\p{L}.]*)$/u.exec(text.slice(Math.max(0, i - 8), i));
+  if (!m) return false;
+  if (ABBREVIATIONS.has(m[1].toLowerCase())) return true;
+  return /^\p{Lu}$/u.test(m[1]) && /^\s+\p{Lu}/u.test(text.slice(i + 1, i + 4));
+}
+/** Index of the last . ! ? in a run of stops that starts at `from` (the stop that decides abbreviation handling). */
+const stopRunEnd = (text: string, from: number) => { let i = from; while (/[.!?]/.test(text[i + 1] ?? "")) i++; return i; };
+
+/**
+ * The sentence that holds `span`: `{start, end}` into `text` (end exclusive), or null when the span is not in the text.
+ * Finds the span like AnswerText does (first indexOf), then widens it to the sentence: back to just after the previous
+ * . ! ? (and any [E-n] markers after it) followed by whitespace, or to the previous newline, or the start; forward to the
+ * next . ! ? plus any [E-n] markers right after it, or to the newline, or the end. A newline always ends a sentence.
+ * Limits: a full stop after an abbreviation that is not in the short built-in list (Ltd, No., Dr, e.g., initials...) is read as
+ * a sentence end, and so is a stop inside a quotation. Text with no stops is one sentence per line. The user sees the exact
+ * sentence before anything is saved, and the server re-checks the new version anyway.
+ */
+export function sentenceAround(text: string, span: string): { start: number; end: number } | null {
+  if (!span) return null;
+  const a = text.indexOf(span);
+  if (a < 0) return null;
+  const b = a + span.length;
+  let start = 0;
+  const back = new RegExp(String.raw`[.!?]+${CLOSERS}${MARKERS}[ \t]+|\n[ \t]*`, "g");
+  const before = text.slice(0, a);
+  for (let m = back.exec(before); m; m = back.exec(before)) {
+    if (m[0][0] !== "\n" && isAbbreviationStop(before, stopRunEnd(before, m.index))) continue;
+    start = m.index + m[0].length;
+  }
+  const nl = text.indexOf("\n", b);
+  const lineEnd = nl < 0 ? text.length : nl;
+  let end = lineEnd;
+  const own = /[.!?]+["')”’\]]*$/.exec(span); // the span already ends with its own full stop
+  if (own && !isAbbreviationStop(text, b - own[0].length + stopRunEnd(own[0], 0))) end = b;
+  else {
+    const fwd = new RegExp(String.raw`[.!?]+${CLOSERS}(?=\s|$|\[)`, "g");
+    fwd.lastIndex = b;
+    for (let m = fwd.exec(text); m && m.index < lineEnd; m = fwd.exec(text)) {
+      if (isAbbreviationStop(text, stopRunEnd(text, m.index))) continue;
+      end = m.index + m[0].length;
+      break;
+    }
+  }
+  if (end < lineEnd) end += new RegExp(`^${MARKERS}`).exec(text.slice(end, lineEnd))![0].length;
+  return { start, end: Math.min(end, lineEnd) };
+}
+
+/** Joins the text either side of a cut or rewritten sentence: no doubled spaces, no blank line left behind, other paragraphs untouched. */
+function joinAround(before: string, middle: string, after: string): string {
+  const b = before.replace(/[ \t]+$/, "");
+  const a = after.replace(/^[ \t]+/, "");
+  if (middle) return `${b}${b === "" || /\n$/.test(b) ? "" : " "}${middle}${a === "" || /^\n/.test(a) ? "" : " "}${a}`;
+  if (b.trim() === "") return a.replace(/^\s+/, "");
+  if (a.trim() === "") return b.replace(/\s+$/, "");
+  const nb = /\n*$/.exec(b)![0].length;
+  const na = /^\n*/.exec(a)![0].length;
+  if (nb === 0 && na === 0) return `${b} ${a}`; // the cut was mid-line: close the gap with one space
+  return `${b.slice(0, b.length - nb)}${"\n".repeat(Math.max(nb, na))}${a.slice(na)}`; // the cut emptied a line: keep one paragraph gap
+}
+
+/** The text with the sentence around `span` removed, or null when the span is not found. */
+export function removeSentence(text: string, span: string): string | null {
+  const r = sentenceAround(text, span);
+  return r ? joinAround(text.slice(0, r.start), "", text.slice(r.end)) : null;
+}
+/** The text with the sentence around `span` replaced by `replacement` (trimmed), or null when the span is not found. */
+export function replaceSentence(text: string, span: string, replacement: string): string | null {
+  const r = sentenceAround(text, span);
+  return r ? joinAround(text.slice(0, r.start), replacement.trim(), text.slice(r.end)) : null;
+}
+
+/** Number of blocking (not supported, not opinion) claims in a coverage row. */
+export const blockingCount = (row: { claims: Record<string, number> }) =>
+  Object.entries(row.claims ?? {}).reduce((n, [verdict, k]) => n + (BLOCKING(verdict) ? k : 0), 0);
+/** Answers with flagged sentences, in question order. */
+export const flaggedRows = <R extends { seq: number; claims: Record<string, number> }>(rows: R[]): R[] =>
+  rows.filter((r) => blockingCount(r) > 0).sort((x, y) => x.seq - y.seq);
+/** The next answer to review after `currentId` (by seq, wrapping round to earlier ones) and how many other answers are flagged. */
+export function nextToReview<R extends { requirement_id: string; seq: number; claims: Record<string, number> }>(rows: R[], currentId: string): { row: R | null; left: number } {
+  const queue = flaggedRows(rows).filter((r) => r.requirement_id !== currentId);
+  const cur = rows.find((r) => r.requirement_id === currentId);
+  const after = cur ? queue.find((r) => r.seq > cur.seq) : undefined;
+  return { row: after ?? queue[0] ?? null, left: queue.length };
+}
+
+/** Coverage for a pack, loaded quietly: a failure only means no review shortcuts are shown. */
+function useCoverageQuiet(packId: string) {
+  return useLoad(() => packId ? api<Coverage>(`/api/packs/${packId}/coverage`).catch(() => null) : Promise.resolve(null), [packId]);
+}
+
 type DraftReply = { requirement: Req; draft: Draft | null; versions: { version: number; author: string; word_count: number }[] };
 
 export function DraftPage({ me, onMeStale }: { me?: Me | null; onMeStale?: () => void } = {}) {
   const id = queryId();
-  return UUID.test(id) ? <DraftPageView id={id} me={me} onMeStale={onMeStale} /> : <NoId what="Answer" />;
+  return UUID.test(id) ? <DraftPageView key={id} id={id} me={me} onMeStale={onMeStale} /> : <NoId what="Answer" />;
 }
 
 function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeStale?: () => void }) {
