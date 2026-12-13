@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
+import app.routes.tender as rt
 from app.models import AIUsage, Tenant, User
 from app.tender import demo_seed
 from app.tender_models import AITask, Claim, Draft, EvidenceItem, Requirement, SourceDocument, TenderPack
@@ -230,7 +231,7 @@ def test_sample_flag_comes_from_the_column_not_the_buyer(owner_client, db):
     row.buyer = "Someone else"
     db.commit()
     assert owner_client.get(f"/api/packs/{pid}").json()["sample"] is True
-    assert not hasattr(__import__("app.routes.tender", fromlist=["x"]), "SAMPLE_BUYER")
+    assert not hasattr(rt, "SAMPLE_BUYER")
 
 
 def test_user_cannot_set_is_sample_through_the_api(owner_client, db):

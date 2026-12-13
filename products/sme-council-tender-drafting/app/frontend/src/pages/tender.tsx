@@ -79,7 +79,8 @@ export const SAMPLE_BANNER = "Sample pack: the checklist was entered by hand, an
 /** T-393: which model wrote an AI draft, said honestly. The recorded sample and the offline stand-in are not live AI. */
 export function draftModelLabel(d: Pick<Draft, "author" | "model">): string | null {
   if (d.author !== "ai" || !d.model) return null;
-  if (/^scripted/i.test(d.model) || d.model === "fake") return `Recorded sample draft (${d.model}): written by an offline scripted stand-in, not by live AI.`;
+  if (/^scripted/i.test(d.model)) return "Recorded sample draft: written by an offline scripted stand-in, not by live AI.";
+  if (d.model === "fake") return "Offline stand-in draft: not written by live AI.";
   return `Drafted by model: ${d.model}.`;
 }
 export function SampleBanner({ pack }: { pack?: Pack | null }) {
@@ -636,12 +637,12 @@ const EVIDENCE_TYPE = /\.(pdf|docx|txt|md)$/i;
 
 /** T-381, T-393: an owner with an empty library can load the fictional Harrowmere evidence and one recorded pack. No AI runs.
  * Shared by the empty Evidence library and the empty Packs page; both call the same endpoint. */
-export function SampleDataAction({ me, onProblem }: { me?: Me | null; onProblem?: (m: string | null) => void }) {
+export function SampleDataAction({ me, onProblem, onStart }: { me?: Me | null; onProblem?: (m: string | null) => void; onStart?: () => void }) {
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  if (me && me.user.role !== "owner") return null;
+  if (!me || me.user.role !== "owner") return null;
   const load = async () => {
-    setLoading(true); setProblem(null); onProblem?.(null);
+    setLoading(true); setProblem(null); onProblem?.(null); onStart?.();
     try {
       const res = await api<{ pack_id: string }>("/api/sample-data", { method: "POST" });
       navigate(`/pack?id=${res.pack_id}`);
@@ -805,7 +806,7 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
             <div data-testid="evidence-empty">
               <p className="text-sm text-slate-700">Upload your firm's own documents with "Add evidence" above: policies, case studies, accreditations, social value commitments and past bids (PDF, Word, text or Markdown). You can add many files at once. Each passage gets a number like [E-1]. The drafter may only answer from these passages, so a thin library means more NEEDS FIRM INPUT gaps.</p>
             </div>
-            <SampleDataAction me={me} onProblem={setProblem} />
+            <SampleDataAction me={me} onProblem={setProblem} onStart={() => setNotice(null)} />
           </div>
         ) : (
           <ul className="divide-y divide-slate-200">
