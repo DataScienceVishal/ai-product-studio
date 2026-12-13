@@ -1,6 +1,8 @@
 // E2E (T-452): the flag-first review in a real browser, on ScriptedFakeAI (fixtures in $E2E_FIXTURES, the same two questions as tender_flow).
 // The fake AI marks a sentence "unsupported" when its figures or names are not in the cited passage, so an edited-in sentence that
 // cites nothing is flagged. Two answers are flagged: one is fixed with Remove this sentence, one with Rewrite; then re-check and sign off.
+// T-459: answer 2 keeps its drafted sentence(s) and has the flagged one added in front, so Rewrite runs on a multi-sentence answer
+// (the fake claim check handles a cite after the full stop and abbreviations) and must leave the other sentence untouched.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const h = require("./helpers.cjs");
@@ -28,7 +30,7 @@ h.runScenario("tender flag-first review: remove, rewrite, re-check, sign-off", a
     await page.getByText(/edited by you/).first().waitFor();
   };
   await flagIn(1, "We hold ISO 9001 certification across 77 depots.", true);
-  await flagIn(2, "We employ 500 divers across 31 regions.");
+  await flagIn(2, "We employ 500 divers across 31 regions.", true);
   await h.checkAll(page, packId);
 
   step("answer 1: the review card lists one flagged sentence and links to the next answer");
@@ -50,6 +52,7 @@ h.runScenario("tender flag-first review: remove, rewrite, re-check, sign-off", a
 
   step("answer 2: Rewrite the flagged sentence");
   await page.getByRole("heading", { name: "To review: 1 sentence" }).waitFor();
+  assert.equal(await page.getByTestId("review-item").count(), 1, "only the added sentence is flagged; the drafted one stays clean");
   assert.match(await page.getByTestId("review-item").innerText(), /500 divers/);
   await page.getByRole("button", { name: /^Rewrite this sentence/ }).click();
   await page.getByLabel(/^Your wording for/).fill("Our environmental and social value commitments include 12 apprenticeships [E-2]");
@@ -57,6 +60,12 @@ h.runScenario("tender flag-first review: remove, rewrite, re-check, sign-off", a
   await page.getByRole("heading", { name: /No flagged sentences left/ }).waitFor();
   await page.getByText("No other answers have flagged sentences.").waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /500 divers/);
+  assert.match(await page.locator("body").innerText(), /12 apprenticeships/);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const final2 = await page.getByLabel("Answer").inputValue();
+  assert.ok(final2.split(/(?<=[.!?\]])\s+/).length >= 2, `answer 2 should still be multi-sentence: ${final2}`);
+  assert.match(final2, /^Our environmental and social value commitments include 12 apprenticeships \[E-2\]/);
+  await page.getByRole("button", { name: /Cancel/ }).click();
 
   step("re-check: no flags anywhere and the sign-off opens");
   await h.checkAll(page, packId);
