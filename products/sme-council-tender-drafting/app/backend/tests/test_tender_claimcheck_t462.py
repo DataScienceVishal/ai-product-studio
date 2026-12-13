@@ -192,3 +192,65 @@ def test_m4_honest_cases_still_pass():
     for e in (ev, evd):
         assert not names_missing("We work with José and Zoë and Tesco™ today.", e)
         assert not names_missing("We work with José and Zoë today.", e)
+
+
+# ---- M5 (review re-check 3): a combining mark before TM/SM/superscripts splits an invented name; S9: pin the walk-backs ----
+_CGJ, _VS16, _VS15, _VS17, _ACUTE = "͏", "️", "︎", "\U000e0100", "́"
+_M5_BLOCK = [
+    f"Tom{_CGJ}™kins", f"Tom{_VS16}™kins", f"Tom{_VS15}™kins", f"Tom{_VS17}™kins", "Toḿ™kins", "Tom̶™kins",
+    "Tom⃞™kins", "Tom̈™kins", "Tom̀™kins", f"Tom{_CGJ}℠kins", f"Tom{_VS16}℠kins", f"Tom{_CGJ}™{_CGJ}kins",
+    f"S{_CGJ}™arah Jones", f"Tom{_CGJ}²kins", f"Tom{_CGJ}½kins", f"Tom{_CGJ}¹kins", f"Tom{_CGJ}®kins", "Toḿ²kins",
+    "Toḿ®kins", f"Tom{_CGJ}kins",
+]
+
+
+@pytest.mark.parametrize("x", _M5_BLOCK)
+def test_m5_mark_before_junk_blocks(x):
+    assert miss(f"We work with {x} today."), x
+
+
+def test_m5_honest_cases_pass():
+    for t in ("Tesco™", f"Tesco™{_VS16}", f"Tesco™{_VS15}", "Trustpilot²", f"Trustpilot²{_CGJ}", "Tesco®́", f"Tesco{_VS16}™"):
+        assert not miss(f"We work with {t} today."), t
+    ev = "Our lead Zoë and Núñez and Sarah O'Brien's team chair it. Tesco is a client."
+    evd = ev.replace("ë", "ë")
+    for e in (ev, evd):
+        for t in ("Zoë", "Núñez", "O'Brien's", "Zoë™"):
+            assert not names_missing(f"We work with {t} today.", e), (t, e == evd)
+    assert not names_missing("We work with Zoë today.", ev)
+
+
+_S9 = ["T²͏ omkins", "T²́ omkins", "A²͏ sda"]
+
+
+@pytest.mark.parametrize("x", _S9)
+def test_s9_fragment_plus_mark_blocks_both_paths(x):
+    from app.tender.claimcheck import _uncovered_invented
+    assert miss(f"We work with {x} today."), x
+    d = f"We work with Tom Jones {x} today."
+    i = d.index(x)
+    assert _uncovered_invented(d, 0, len(d), [(i, i + 2)], EV), x
+
+
+def test_s9_ends_in_junk_walkback_is_load_bearing(monkeypatch):
+    from app.tender import claimcheck as cc
+    x = "T²\u0301 omkins"
+    d = f"We work with Tom Jones {x} today."
+    i = d.index(x)
+    assert cc._uncovered_invented(d, 0, len(d), [(i, i + 2)], EV)
+    monkeypatch.setattr(cc, "_ends_in_junk", lambda s, i: bool(i > 0 and cc._JUNK_CH.fullmatch(s[i - 1])))
+    assert not cc._uncovered_invented(d, 0, len(d), [(i, i + 2)], EV)   # the mutant fails open, so the test above pins the walk-back
+
+
+def test_m5_timing_linear():
+    import time
+    def run(n):
+        t = time.perf_counter()
+        miss("Tom" + _CGJ * n + "™kins")
+        miss("Tom²" + _ACUTE * n + "kins")
+        miss("Ab" + _ACUTE * n + " ")
+        miss("(Tom²" + _CGJ + "kins )" * (n // 8))
+        return time.perf_counter() - t
+    run(2000)
+    a = min(run(16000) for _ in range(3)); b = min(run(64000) for _ in range(3))
+    assert b / max(a, 1e-4) < 8

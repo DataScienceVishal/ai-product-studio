@@ -438,18 +438,26 @@ def _starts_unit_at(s: str, pos: int) -> bool:
 _MARKS = str.maketrans({"\u2122": " ", "\u2120": " ", "\u00ae": " "})   # T-462 (L7): (TM), (SM), (R) are marks, not letters (NFKC would turn them into TM / SM)
 
 
+# T-462 (M5): invisible combining marks (CGJ, Mongolian/Khmer inherent vowels and selectors, variation selectors) are read as format characters
+_INVIS_MN = frozenset([0x034F, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, *range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0)])
+
+
+def _is_cf(c: str) -> bool:
+    return unicodedata.category(c) == "Cf" or ord(c) in _INVIS_MN
+
+
 def _fold_names(s: str) -> str:
     """T-395: NFKC, no format characters, and U+02BC as '  (U+2019 is kept, so names are reported as written; match_tokens folds it). Applied to both sides of the name test.
     T-462: the marks (TM), (SM), (R) are read as spaces first, so "Tesco(TM)" in the evidence is "Tesco"."""
     s = unicodedata.normalize("NFKC", s.translate(_MARKS))
-    return "".join(c for c in s if unicodedata.category(c) != "Cf").replace("\u02bc", "'")
+    return "".join(c for c in s if not _is_cf(c)).replace("\u02bc", "'")
 
 
 def _cf_to_space(s: str) -> str:
-    return "".join(" " if unicodedata.category(c) == "Cf" else c for c in s)
+    return "".join(" " if _is_cf(c) else c for c in s)
 
 
-_CF = "".join(re.escape(c) for c in map(chr, range(0x110000)) if unicodedata.category(c) == "Cf")
+_CF = "".join(re.escape(c) for c in map(chr, range(0x110000)) if _is_cf(c))
 _MN = "".join(re.escape(c) for c in map(chr, range(0x110000)) if unicodedata.category(c) in ("Mn", "Me"))
 _JUNK_START = f"{_CF}{_NO}\u2122\u2120\u00ae"
 # T-462 (M4): a combining mark (Mn/Me: CGJ, variation selectors, accents) may continue a junk run but never starts one, so a decomposed
@@ -469,25 +477,46 @@ def _ends_in_junk(s: str, i: int) -> bool:
     return bool(_JUNK_CH.fullmatch(s[k]))
 
 
+_MN_BEFORE_JUNK = re.compile(f"(?<![{_MN}])[{_MN}]+(?=[{_JUNK_START}])")   # only the start of a run of marks may try, so linear
+
+
+def _drop_marks_before_junk(s: str) -> str:
+    """T-462 (M5): visible combining marks between a letter and a junk run that a lower-case letter follows ("Tom\u0336\u2122kins") are dropped, so
+    the word reads whole. Marks anywhere else are untouched ("Zoe\u0308\u2122 " stays)."""
+    def f(m):
+        i = m.start()
+        if i and s[i - 1].isalpha():
+            e = _JUNK.match(s, m.end()).end()
+            if e < len(s) and s[e].islower():
+                return ""
+        return m.group(0)
+    return _MN_BEFORE_JUNK.sub(f, s)
+
+
 def _cf_context(s: str) -> str:
     """T-462 (L6, M1): a run of format characters (zero-width and the like), superscripts, fractions, circled digits or (TM)/(SM)/(R) inside a
     word ("As<SHY>da", "Tom<ZWSP>kins", "Tom\u00b2kins") is deleted when a letter comes before it and a lower-case letter after it (the word is one
     word); otherwise a format character is read as a space and the rest is left as written. One decision per run, so linear. An extra reading:
     it is unioned with the others, never replaces them."""
+    s = _drop_marks_before_junk(s)
+
     def fix(m):
         i, j = m.start(), m.end()
-        if i and s[i - 1].isalpha() and j < len(s) and s[j].islower():
+        b = i - 1
+        while b >= 0 and _MN_CH.fullmatch(s[b]):   # T-462 (M5): step back over combining marks to the base letter (linear: those marks belong to no other run)
+            b -= 1
+        if b >= 0 and s[b].isalpha() and j < len(s) and s[j].islower():
             return ""
         k = j
         while k < len(s) and s[k].isspace():
             k += 1
         if k < len(s) and s[k].isalpha():   # T-462 (M3): a letter follows (directly or after spaces): one space, so "Tom\u00b2Smith" reads "Tom Smith"
             return " "
-        return "".join(" " if unicodedata.category(c) == "Cf" else c for c in m.group(0))
+        return "".join(" " if _is_cf(c) else c for c in m.group(0))
     return _JUNK.sub(fix, s)
 
 
-_FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?)(?:[{_JUNK_START}][{_JUNK_START}{_MN}]*\s*)+(?=[a-z])")
+_FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?[{_MN}]*)(?:[{_JUNK_START}][{_JUNK_START}{_MN}]*\s*)+(?=[a-z])")
 
 
 def _frag_join(s: str) -> str:
@@ -507,7 +536,8 @@ def names_in(span: str) -> list[str]:
     out = _names_in_one(raw)
     nfkc = unicodedata.normalize("NFKC", span)
     seen_texts = {raw}
-    for text in (_cf_to_space(nfkc), ctx, _cf_context(nfkc), joined, _frag_join(nfkc)):
+    nctx = unicodedata.normalize("NFKC", ctx)   # T-462 (M5): the fixed text composed ("Tom\u0301kins" is one word "Toḿkins")
+    for text in (_cf_to_space(nfkc), ctx, _cf_context(nfkc), joined, _frag_join(nfkc), nctx, unicodedata.normalize("NFKC", joined)):
         text = text.replace("\u02bc", "'")
         if text not in seen_texts:
             seen_texts.add(text)
