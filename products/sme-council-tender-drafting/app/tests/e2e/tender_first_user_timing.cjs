@@ -3,7 +3,7 @@
 // reach every screen by clicking visible links/buttons (no internal URLs), type into labelled fields.
 // Records per step: machine wall time, clicks, file picks, typed characters, words of on-screen text on the screens the user lands on.
 // Then computes a user-time estimate (low/central/high) from stated assumptions plus the recorded live-model time in reviews/A9-check.md.
-// Run: [UPLOADS_PER_HOUR=1000] [E2E_EVIDENCE_PICK=01,04,..] E2E_ONLY=tender_first_user_timing bash scripts/e2e.sh   (needs Postgres; see reviews/T-385-results.md)
+// Run: [E2E_EVIDENCE_PICK=01,04,..] E2E_ONLY=tender_first_user_timing bash scripts/e2e.sh   (needs Postgres; see reviews/T-385-results.md)
 // Env: E2E_TIMING_OUT = path for the JSON result (default ./first-user-timing.json); E2E_TIMING_DUMP = dir for per-screen text dumps.
 const { chromium } = require("playwright");
 const fs = require("node:fs");
@@ -36,8 +36,8 @@ function end() { cur.machine_s = (Date.now() - cur.t0) / 1000; delete cur.t0; }
 (async () => {
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), "tender-first-user-"));
   // The Evidence uploader accepts .pdf/.docx/.txt only; the demo evidence is .md, so a tester needs .txt copies (finding F-1).
-  // E2E_EVIDENCE_PICK="01,04,17" limits the library to those file numbers (default: all 32). The default server allows 10 uploads
-  // an hour per firm (UPLOADS_PER_HOUR), the tender document counts as one, so a full 32-file run needs UPLOADS_PER_HOUR=1000 (finding F-2).
+  // E2E_EVIDENCE_PICK="01,04,17" limits the library to those file numbers (default: all 32). Since T-441 the server allows 60 evidence
+  // uploads an hour per firm (EVIDENCE_UPLOADS_PER_HOUR) plus 10 tender uploads (UPLOADS_PER_HOUR), separate buckets, so the full 32-file run fits (finding F-2).
   const pickList = (process.env.E2E_EVIDENCE_PICK || "").split(",").map((x) => x.trim()).filter(Boolean);
   const files = MODE === "clean" ? ["evidence1.txt", "evidence2.txt"] : fs.readdirSync(EVID).filter((f) => /^\d\d-.*\.md$/.test(f) && (!pickList.length || pickList.includes(f.slice(0, 2)))).sort();
   for (const f of files) fs.copyFileSync(path.join(MODE === "clean" ? FIX : EVID, f), path.join(stage, f.replace(/\.md$/, ".txt")));

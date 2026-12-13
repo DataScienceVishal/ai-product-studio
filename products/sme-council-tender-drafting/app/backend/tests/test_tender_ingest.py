@@ -229,7 +229,97 @@ def test_pack_size_and_rate_and_pages_per_day_limits(new_client, app, settings):
     app.state.settings.upload_pages_per_day = 1000
     app.state.settings.uploads_per_hour = 2
     r = up(c, tender_url(pid), tf.pdf([["Fourth doc " * 9]]))  # second upload this hour (first was d1, d2 and d3 counted too)
-    assert r.status_code == 429 and r.json()["error"] == "rate_limited"
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    assert "2 tender uploads an hour" in r.json()["message"] and "minute" in r.json()["message"]
+
+
+def _ev(n):
+    return ("Heading One\n\n" + tf.words(150, f"evrate{n}")).encode()
+
+
+def test_evidence_and_tender_upload_buckets_are_separate(new_client, app):
+    app.state.settings.uploads_per_hour = 1
+    app.state.settings.evidence_uploads_per_hour = 3
+    c = new_client(); sign_up(c)
+    pid = make_pack(c)
+    assert up(c, tender_url(pid), tf.pdf([["First tender document with plenty of selectable text. " * 3]])).status_code == 201
+    # tender bucket exhausted, evidence still flows
+    for n in range(3):
+        assert up(c, "/api/evidence/documents", _ev(n), f"e{n}.txt").status_code == 201
+    r = up(c, tender_url(pid), tf.pdf([["Second tender document, different text entirely. " * 3]]))
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    # and the other way round: evidence bucket exhausted is its own refusal
+    r = up(c, "/api/evidence/documents", _ev(99), "e99.txt")
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    assert "limit of 3 evidence uploads an hour" in r.json()["message"]
+
+
+def test_singular_noun_when_limit_is_one(app):
+    app.state.limiter.check_upload_hourly("t441-one", 1, "evidence uploads")
+    with pytest.raises(AppError) as ei:
+        app.state.limiter.check_upload_hourly("t441-one", 1, "evidence uploads")
+    assert "limit of 1 evidence upload an hour" in ei.value.message
+
+
+def test_failed_parses_are_charged_and_refused_before_parsing(new_client, app, monkeypatch):
+    app.state.settings.upload_failures_per_hour = 3
+    c = new_client(); sign_up(c)
+    parsed = []
+    real = ingest.parse_upload
+    monkeypatch.setattr(ingest, "parse_upload", lambda *a, **k: (parsed.append(1), real(*a, **k))[1])
+    for n in range(3):
+        r = up(c, "/api/evidence/documents", b"%PDF-1.4 junk " + str(n).encode(), f"bad{n}.pdf")
+        assert r.status_code in (415, 422), r.text
+    assert len(parsed) == 3
+    r = up(c, "/api/evidence/documents", _ev(1), "good.txt")  # even a good file waits: the failed bucket is full
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    assert "3 failed uploads an hour" in r.json()["message"] and "Retry-After" in r.headers
+    assert len(parsed) == 3  # refused before a parse slot was used
+
+
+def test_successful_uploads_do_not_charge_the_failed_bucket(new_client, app):
+    app.state.settings.upload_failures_per_hour = 1
+    c = new_client(); sign_up(c)
+    for n in range(3):
+        assert up(c, "/api/evidence/documents", _ev(n), f"ok{n}.txt").status_code == 201
+
+
+def test_over_daily_caps_refuses_before_parsing(new_client, app, monkeypatch):
+    c = new_client(); sign_up(c)
+    assert up(c, "/api/evidence/documents", _ev(1), "a.txt").status_code == 201
+    parsed = []
+    real = ingest.parse_upload
+    monkeypatch.setattr(ingest, "parse_upload", lambda *a, **k: (parsed.append(1), real(*a, **k))[1])
+    app.state.settings.upload_pages_per_day = 1  # one page already stored today: at the cap
+    r = up(c, "/api/evidence/documents", _ev(2), "b.txt")
+    assert r.status_code == 429 and r.json()["error"] == "page_limit" and not parsed
+    app.state.settings.upload_pages_per_day = 100000
+    app.state.settings.upload_chars_per_day = 1
+    r = up(c, "/api/evidence/documents", _ev(3), "c.txt")
+    assert r.status_code == 429 and r.json()["error"] == "char_limit" and not parsed
+
+
+def test_evidence_upload_limit_refuses_at_limit_plus_one_with_clear_message(new_client, app):
+    app.state.settings.evidence_uploads_per_hour = 2
+    c = new_client(); sign_up(c)
+    for n in range(2):
+        assert up(c, "/api/evidence/documents", _ev(n), f"e{n}.txt").status_code == 201
+    r = up(c, "/api/evidence/documents", _ev(5), "e5.txt")
+    body = r.json()
+    assert r.status_code == 429 and body["error"] == "upload_rate_limited"
+    assert int(r.headers["Retry-After"]) >= 1
+    m = re.search(r"limit of 2 evidence uploads an hour\. Try again in about (\d+) minutes?\.", body["message"])
+    assert m and 1 <= int(m.group(1)) <= 60
+
+
+def test_other_rate_limited_callers_keep_the_generic_message(app):
+    import pytest as _p
+    from app.errors import AppError
+    lim = app.state.limiter
+    lim.check("t441-generic", 1, 60.0)
+    with _p.raises(AppError) as ei:
+        lim.check("t441-generic", 1, 60.0)
+    assert ei.value.code == "rate_limited" and "Too many attempts" in ei.value.message
 
 
 # ---------- chunking and numbering ----------
@@ -939,13 +1029,13 @@ def test_worker_uid_switch_refused_fails_closed(monkeypatch):
         raise PermissionError("uid switch refused")
     monkeypatch.setattr(ingest.subprocess, "Popen", refuse)
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
-    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_unavailable"}
 
 
 @pytest.mark.parametrize("bad", ["nope", "-5", "10002.5"])
-def test_invalid_worker_uid_is_parse_failed_not_500(monkeypatch, bad):
+def test_invalid_worker_uid_is_parse_unavailable_not_500(monkeypatch, bad):
     monkeypatch.setenv("PARSE_WORKER_UID", bad)
-    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_unavailable"}
 
 
 def test_quota_is_clamped_to_the_text_returned():
@@ -1141,7 +1231,7 @@ def test_uid_switch_refused_names_setuid_not_chown(monkeypatch, caplog):
         raise PermissionError("uid switch refused")
     monkeypatch.setattr(ingest.subprocess, "Popen", refuse)
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
-    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_failed"}
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_unavailable"}
     assert "CAP_SETUID" in caplog.text and "CAP_CHOWN" not in caplog.text
 
 
@@ -1149,7 +1239,7 @@ def test_input_file_creation_failure_is_parse_failed(monkeypatch):
     def boom(*a, **k):
         raise OSError("no space left")
     monkeypatch.setattr(ingest.tempfile, "TemporaryFile", boom)
-    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_failed"}
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_unavailable"}
 
 
 def test_word_and_text_page_count_is_the_quota_while_citations_use_stored_pieces(client, db):
@@ -1291,3 +1381,31 @@ def test_worker_process_line_logged_once_and_wrong_uid_refused(monkeypatch, capl
 def test_real_worker_reports_its_uid_and_run_worker_strips_it():
     r = ingest.run_worker("txt", b"A plain sentence that is long enough to keep as a text page of the tender.", 60)
     assert r["ok"] is True and "_proc" not in r
+
+
+def test_post_parse_refusals_are_charged_to_the_failed_bucket(new_client, app, monkeypatch):
+    app.state.settings.upload_failures_per_hour = 2
+    c = new_client(); sign_up(c)
+    assert up(c, "/api/evidence/documents", _ev(1), "a.txt").status_code == 201  # 1 page stored
+    app.state.settings.upload_pages_per_day = 2
+    parsed = []
+    real = ingest.parse_upload
+    monkeypatch.setattr(ingest, "parse_upload", lambda *a, **k: (parsed.append(1), real(*a, **k))[1])
+    big = lambda n: ("Heading\n\n" + tf.words(2400, f"big{n}")).encode()
+    assert len(big(0)) > 8100  # three pages by the text page count (4000 characters each)
+    for n in range(2):  # would go over the daily cap (1 + 3 > 2): parsed, then refused, and charged
+        r = up(c, "/api/evidence/documents", big(n), f"big{n}.txt")
+        assert r.status_code == 429 and r.json()["error"] == "page_limit", r.text
+    assert len(parsed) == 2
+    r = up(c, "/api/evidence/documents", big(9), "big9.txt")
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    assert "2 failed uploads an hour" in r.json()["message"] and len(parsed) == 2
+
+
+def test_parse_service_down_is_a_503_and_not_charged(new_client, app, monkeypatch):
+    app.state.settings.upload_failures_per_hour = 1
+    c = new_client(); sign_up(c)
+    monkeypatch.setattr(ingest, "run_worker", lambda *a, **k: {"ok": False, "code": "parse_unavailable"})
+    for n in range(3):
+        r = up(c, "/api/evidence/documents", _ev(n), f"d{n}.txt")
+        assert r.status_code == 503 and r.json()["error"] == "parse_unavailable" and "Retry-After" in r.headers

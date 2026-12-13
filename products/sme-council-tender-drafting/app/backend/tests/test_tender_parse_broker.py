@@ -24,6 +24,7 @@ TEXT = b"Some plain policy text that is long enough to count as text for the ten
 BACKEND = Path(__file__).resolve().parent.parent
 APP_DIR = BACKEND.parent
 FAILED = {"ok": False, "code": "parse_failed"}
+UNAVAILABLE = {"ok": False, "code": "parse_unavailable"}  # our side (broker down, bad reply, wrong uid): not the file
 
 
 def _upload(data: bytes):
@@ -284,11 +285,11 @@ def test_concurrent_workers_are_capped_and_extras_refused(tmp_path):
 
 # ---------- the app-side client ----------
 
-def test_broker_down_is_parse_failed_and_never_runs_the_worker_in_process(monkeypatch, tmp_path):
+def test_broker_down_is_parse_unavailable_and_never_runs_the_worker_in_process(monkeypatch, tmp_path):
     monkeypatch.setenv("PARSE_BROKER_SOCKET", str(tmp_path / "nothing.sock"))
     monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
     monkeypatch.setattr(ingest.subprocess, "Popen", lambda *a, **k: pytest.fail("fell back to a direct worker"))
-    assert ingest.run_worker("txt", TEXT, 60) == FAILED
+    assert ingest.run_worker("txt", TEXT, 60) == {"ok": False, "code": "parse_unavailable"}
 
 
 def _fake_server(tmp_path, reply: bytes, hold=0.0):
@@ -321,7 +322,8 @@ def _fake_server(tmp_path, reply: bytes, hold=0.0):
 def test_bad_broker_replies_are_parse_failed(monkeypatch, tmp_path, reply):
     monkeypatch.setenv("PARSE_BROKER_SOCKET", _fake_server(tmp_path, reply))
     monkeypatch.delenv("PARSE_WORKER_UID", raising=False)
-    assert ingest.run_worker("txt", TEXT, 60) == FAILED
+    closed_early = len(reply) < 4 or reply == struct.pack(">I", 5) + b"ab"  # an OSError on our side, not a bad document
+    assert ingest.run_worker("txt", TEXT, 60) == (UNAVAILABLE if closed_early else FAILED)
 
 
 def test_a_broker_that_never_answers_times_out(monkeypatch, tmp_path):
@@ -394,7 +396,7 @@ def test_a_socket_served_by_another_uid_gets_no_descriptor(monkeypatch, tmp_path
     t.start()
     monkeypatch.setenv("PARSE_BROKER_SOCKET", path)
     monkeypatch.setenv("PARSE_BROKER_UID", str(os.getuid() + 1))
-    assert ingest.run_worker("txt", TEXT, 60) == FAILED
+    assert ingest.run_worker("txt", TEXT, 60) == UNAVAILABLE
     t.join(3)
     assert got and (got[0] is None or got[0][0] == b"")  # nothing was sent
 
@@ -402,7 +404,7 @@ def test_a_socket_served_by_another_uid_gets_no_descriptor(monkeypatch, tmp_path
 def test_an_unset_broker_uid_fails_closed(monkeypatch, broker):
     monkeypatch.setenv("PARSE_BROKER_SOCKET", broker.path)
     monkeypatch.delenv("PARSE_BROKER_UID")
-    assert ingest.run_worker("txt", TEXT, 60) == FAILED
+    assert ingest.run_worker("txt", TEXT, 60) == UNAVAILABLE
 
 
 def test_a_saturated_broker_answers_busy_and_the_app_maps_it(tmp_path, monkeypatch):

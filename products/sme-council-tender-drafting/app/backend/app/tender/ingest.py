@@ -40,11 +40,12 @@ REFUSALS: dict[str, tuple[int, str]] = {
     "image_only": (422, "Scanned pages are not supported in this demo. Upload a file with selectable text."),
     "busy": (503, "Another file is being read right now. Please try again in a minute."),
     "tenant_busy": (503, "One of your files is still being read. Please try again in a minute."),
+    "parse_unavailable": (503, "We can't read files right now. Please try again in a few minutes."),
     "parse_failed": (422, "We couldn't read that file. Check it opens normally and try again."),
 }
 
 
-RETRY_AFTER = {"busy": 5, "tenant_busy": 30}  # matches security._busy (5) and the tenant AI-slot 503 (30)
+RETRY_AFTER = {"busy": 5, "tenant_busy": 30, "parse_unavailable": 60}  # matches security._busy (5) and the tenant AI-slot 503 (30)
 
 
 class Refused(Exception):
@@ -186,10 +187,10 @@ def run_worker(kind: str, data: bytes, max_pages: int, max_page_chars: int = 20_
             except (OSError, ValueError):  # ValueError: an invalid uid or gid in the configuration (see worker_ids)
                 log.exception("parse worker could not start (the parse broker is unreachable, or a uid or gid that is not "
                               "valid, or CAP_SETUID and CAP_SETGID are missing); the parse fails closed. See SECURITY.md")
-                return {"ok": False, "code": "parse_failed"}
+                return {"ok": False, "code": "parse_unavailable"}  # our side is broken, not the file: not charged to the tenant
     except OSError:
         log.exception("could not create the private input file for the parse worker")
-        return {"ok": False, "code": "parse_failed"}
+        return {"ok": False, "code": "parse_unavailable"}
     if out is None:
         return {"ok": False, "code": "parse_failed"}
     try:

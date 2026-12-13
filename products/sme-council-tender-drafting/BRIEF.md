@@ -84,7 +84,7 @@ Each part: what it does, key code, trade-offs, and what the user sees when it fa
 
 ### 4.1 Ingest (upload and read)
 - Magic-byte sniffing (PDF, DOCX; plain text for evidence only), then a sandboxed child process parses it with memory, CPU and wall-clock limits and an empty environment (`DESIGN.md` 4.1; `app/backend/app/tender/parse_worker.py`, `app/backend/app/tender/ingest.py`).
-- Limits in `app/backend/app/config.py` lines 42 to 52: 15 MB per file, 60 pages per file, 40 MB per pack, 10 uploads an hour and 300 pages a day per tenant.
+- Limits in `app/backend/app/config.py` lines 42 to 52: 15 MB per file, 60 pages per file, 40 MB per pack, 10 tender uploads an hour (`uploads_per_hour`), 60 evidence uploads an hour (`evidence_uploads_per_hour`, its own bucket, T-441) and 300 pages a day per tenant.
 - Only page text is stored, not the file (`DESIGN.md` section 7). Scanned image-only pages: the tender is refused (`DESIGN.md` 4.1).
 - Failure the user sees: a clear 4xx such as `page_too_dense` or `parse_failed`, never a 500.
 
