@@ -230,6 +230,24 @@ describe("checklist", () => {
     expect(screen.queryByText(/The checklist is full/)).toBeNull();
   });
 
+  it("hides the pack_moved_on notice once drafting has produced answers (T-446)", async () => {
+    at(`/checklist?id=${PID}`);
+    serve({ ...list([req({ status: "confirmed", drafted: true })]),
+      [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "drafting" }),
+        tasks: [{ id: "t1", kind: "extract", status: "done", error_code: "pack_moved_on", attempts: 2 }] } });
+    render(<ChecklistPage />);
+    await screen.findAllByText(/Describe your quality system/);
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText(/finished after you confirmed the checklist/)).toBeNull();
+  });
+
+  it("falls back to plain words for an unknown pack_moved_on row flag (T-446)", async () => {
+    at(`/checklist?id=${PID}`);
+    serve(list([req({ flags: ["pack_moved_on"] })]));
+    render(<ChecklistPage />);
+    expect(await screen.findByText("pack moved on")).toBeTruthy();
+  });
+
   it("shows plain text for the backstop_reached row flag, not the 'full' text (T-282)", async () => {
     at(`/checklist?id=${PID}`);
     serve(list([req({ flags: ["backstop_reached"] })]));
