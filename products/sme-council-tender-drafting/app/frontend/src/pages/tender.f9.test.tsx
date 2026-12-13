@@ -56,6 +56,19 @@ describe("sentenceAround / removeSentence / replaceSentence", () => {
     expect(removeSentence("Rated 4.5 stars by Dr. Smith. Bad one. End.", "Bad one")).toBe("Rated 4.5 stars by Dr. Smith. End.");
     expect(removeSentence("Founded by J. Smith in 1999, we grow. Bad one.", "Bad one")).toBe("Founded by J. Smith in 1999, we grow.");
   });
+  it("B1: a label or a sentence-final abbreviation ends the sentence (reviewer's probe table)", () => {
+    expect(removeSentence("See Appendix A. We hold ISO 9001 [E-1]. Staff are vetted [E-2].", "ISO 9001")).toBe("See Appendix A. Staff are vetted [E-2].");
+    expect(removeSentence("We serve Plan B. Our 40 staff [E-2] help. End.", "40 staff")).toBe("We serve Plan B. End.");
+    expect(removeSentence("We respond within 30 min. We have 40 staff [E-3]. Founded 2010 [E-1].", "within 30 min")).toBe("We have 40 staff [E-3]. Founded 2010 [E-1].");
+    expect(removeSentence("We answered no. We have 40 staff [E-3].", "answered no")).toBe("We have 40 staff [E-3].");
+    expect(removeSentence("Up to 5 max. We have 40 staff [E-3].", "Up to 5 max")).toBe("We have 40 staff [E-3].");
+    expect(removeSentence("Lot C. Bad one here. Ok.", "Bad one")).toBe("Lot C. Ok.");
+    expect(removeSentence("Part of Acme Ltd. We hold ISO 9001 [E-1].", "ISO 9001")).toBe("Part of Acme Ltd.");
+  });
+  it("B1: a soft abbreviation followed by a lower-case word or number is still not a sentence end", () => {
+    expect(removeSentence("See no. 5 for details. Bad one. End.", "Bad one")).toBe("See no. 5 for details. End.");
+    expect(removeSentence("Our staff, eg. cleaners etc. and drivers, are vetted. Bad one.", "Bad one")).toBe("Our staff, eg. cleaners etc. and drivers, are vetted.");
+  });
   it("handles a span that is only part of a long sentence and one with ! and ?", () => {
     expect(removeSentence("Ready? Yes, we cleaned 500 schools in Leeds, and more! Done.", "500 schools")).toBe("Ready? Done.");
   });
@@ -208,14 +221,14 @@ describe("draft page: to-review card", () => {
     expect(calls(m, `PUT /api/requirements/${RID}/draft`)).toHaveLength(0);
   });
 
-  it("hides the fix buttons when the pack is signed or exported", async () => {
+  it("hides the whole card when the pack is signed or exported", async () => {
     at(`/draft?id=${RID}`);
     serve(table({ [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "signed" }), tasks: [] } }));
     render(<DraftPage />);
-    await screen.findByTestId("review-card");
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Remove this sentence/ })).toBeNull());
+    await screen.findByTestId("passage-4");
+    await waitFor(() => expect(screen.queryByTestId("review-card")).toBeNull());
+    expect(screen.queryByRole("button", { name: /Remove this sentence/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Rewrite this sentence/ })).toBeNull();
-    expect(screen.getAllByTestId("review-item")).toHaveLength(2); // still readable
   });
 
   it("hides the fix buttons while the whole draft is being edited", async () => {
@@ -303,5 +316,108 @@ describe("pack page: review flagged sentences", () => {
     render(<PackPage />);
     await screen.findByRole("link", { name: "Coverage and sign-off" });
     expect(screen.queryByRole("link", { name: /Review flagged sentences/ })).toBeNull();
+  });
+});
+
+describe("B1/B2: one-click safety and carried claims", () => {
+  const stateful = (initial: { text: string; claims: unknown[] }) => {
+    const st = { version: 2, text: initial.text, checked: true, claims: initial.claims as unknown[], puts: [] as { text: string; base_version: number }[] };
+    const m = serve(table({
+      [`GET /api/requirements/${RID}/draft`]: () => reply(200, { requirement: req, draft: draft({ version: st.version, text: st.text }), versions: [] }),
+      [`GET /api/requirements/${RID}/claims`]: () => reply(200, { draft_version: st.version, checked: st.checked, claims: st.claims }),
+      [`PUT /api/requirements/${RID}/draft`]: (init) => { const b = JSON.parse(init.body as string); st.puts.push(b); st.version += 1; st.text = b.text; st.checked = false; st.claims = []; return reply(201, draft({ version: st.version })); },
+      [`POST /api/requirements/${RID}/redraft`]: () => { st.version += 1; st.text = "A fresh redraft. We cleaned 500 schools."; st.checked = false; st.claims = []; return reply(202, {}); },
+    }));
+    return { st, m };
+  };
+  const three = "Alpha is unproven. Beta is unproven. Gamma is unproven.";
+  const flaggedThree = [claim(1, "Alpha is unproven.", "unsupported"), claim(2, "Beta is unproven.", "unsupported"), claim(3, "Gamma is unproven.", "contradicted")];
+
+  it("offers no one-click fix when the wording occurs twice, and says why", async () => {
+    at(`/draft?id=${RID}`);
+    stateful({ text: "Our turnover is 2m [E-1]. Later: Our turnover is 2m in 2019.", claims: [claim(1, "Our turnover is 2m", "unsupported")] });
+    render(<DraftPage />);
+    expect(await screen.findByTestId("review-unsafe")).toBeTruthy();
+    expect(screen.getByTestId("review-unsafe").textContent).toMatch(/more than once/);
+    expect(screen.queryByRole("button", { name: /Remove this sentence/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Rewrite this sentence/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+  });
+
+  it("offers no one-click fix when the sentence holds another claim's text", async () => {
+    at(`/draft?id=${RID}`);
+    stateful({ text: "See Appendix A. We hold ISO 9001 [E-1]. Staff are vetted.", claims: [claim(1, "Staff are vetted.", "unsupported"), { ...claim(2, "See Appendix A. We hold ISO 9001 [E-1].", "supported", ""), cited_ids: [1] }, claim(3, "ISO 9001", "unsupported")] });
+    render(<DraftPage />);
+    await screen.findByTestId("review-card");
+    const items = screen.getAllByTestId("review-item");
+    expect(within(items[0]).getByRole("button", { name: /Remove this sentence/ })).toBeTruthy(); // "Staff are vetted." is clear of the others
+    expect(within(items[1]).queryByRole("button", { name: /Remove this sentence/ })).toBeNull(); // ISO 9001 sits inside the supported claim
+    expect(within(items[1]).getByTestId("review-unsafe").textContent).toMatch(/another checked claim/);
+  });
+
+  it("a second fix uses the new base_version and carries the remaining items", async () => {
+    at(`/draft?id=${RID}`);
+    const { st } = stateful({ text: three, claims: flaggedThree });
+    render(<DraftPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /Remove this sentence: Alpha/ }));
+    await waitFor(() => expect(screen.getByText("To review: 2 sentences")).toBeTruthy());
+    fireEvent.click(await screen.findByRole("button", { name: /Remove this sentence: Beta/ }));
+    await waitFor(() => expect(st.puts).toHaveLength(2));
+    expect(st.puts).toEqual([{ text: "Beta is unproven. Gamma is unproven.", base_version: 2 }, { text: "Gamma is unproven.", base_version: 3 }]);
+    await waitFor(() => expect(screen.getByText("To review: 1 sentence")).toBeTruthy());
+  });
+
+  it("the heading does not imply the answer is clean when the last flagged sentence is fixed", async () => {
+    at(`/draft?id=${RID}`);
+    stateful({ text: three, claims: [flaggedThree[0]] });
+    render(<DraftPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /Remove this sentence: Alpha/ }));
+    expect(await screen.findByText(/No flagged sentences left\. This version has not been checked yet: press Check the claims\./)).toBeTruthy();
+  });
+
+  it("Edit and save after a fix clears the carried items", async () => {
+    at(`/draft?id=${RID}`);
+    stateful({ text: three, claims: flaggedThree });
+    render(<DraftPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /Remove this sentence: Alpha/ }));
+    await waitFor(() => expect(screen.getByText("To review: 2 sentences")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Answer"), { target: { value: "Beta is unproven. Gamma is unproven. Extra." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
+    await waitFor(() => expect(screen.queryByTestId("review-card")).toBeNull());
+    expect(screen.queryByRole("button", { name: /Remove this sentence/ })).toBeNull();
+  });
+
+  it("Redraft after a fix clears the carried items", async () => {
+    at(`/draft?id=${RID}`);
+    const { m } = stateful({ text: three, claims: flaggedThree });
+    const orig = m.getMockImplementation()!;
+    m.mockImplementation(async (path: string, init: RequestInit = {}) => (path === `/api/packs/${PID}/status` ? reply(200, { pack: pack(), tasks: [] }) : orig(path, init)));
+    render(<DraftPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /Remove this sentence: Alpha/ }));
+    await waitFor(() => expect(screen.getByText("To review: 2 sentences")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Redraft" }));
+    await waitFor(() => expect(screen.queryByTestId("review-card")).toBeNull());
+  });
+
+  it("drops carried items whose text is no longer in the answer", async () => {
+    at(`/draft?id=${RID}`);
+    // the server's own stale claims differ from the text: "Gamma" is not in the text after the fix
+    const { st } = stateful({ text: "Alpha is unproven. Beta is unproven.", claims: [flaggedThree[0], flaggedThree[1], flaggedThree[2]] });
+    render(<DraftPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /Remove this sentence: Alpha/ }));
+    await waitFor(() => expect(st.puts).toHaveLength(1));
+    await waitFor(() => expect(screen.getByText("To review: 1 sentence")).toBeTruthy()); // Beta only, Gamma was never in the text
+    expect(screen.queryByText(/Gamma/)).toBeNull();
+  });
+
+  it("reloads the draft and claims when the save is refused with 409", async () => {
+    at(`/draft?id=${RID}`);
+    const m = serve(table({ [`PUT /api/requirements/${RID}/draft`]: () => reply(409, { error: "stale_version", message: "Reload and edit the latest version." }) }));
+    render(<DraftPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /Remove this sentence: We cleaned/ }));
+    expect(await screen.findByText(/Reload and edit the latest version/)).toBeTruthy();
+    await waitFor(() => expect(calls(m, `GET /api/requirements/${RID}/draft`).length).toBeGreaterThanOrEqual(2));
+    expect(calls(m, `GET /api/requirements/${RID}/claims`).length).toBeGreaterThanOrEqual(2);
   });
 });
