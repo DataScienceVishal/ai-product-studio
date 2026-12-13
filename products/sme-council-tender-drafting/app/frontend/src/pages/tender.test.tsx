@@ -1065,6 +1065,21 @@ describe("unverified trial users and AI refusals (T-258)", () => {
     expect(check.getAttribute("aria-describedby")).toBe(screen.getByTestId("check-hint").id);
   });
 
+  it("T-449: a draft task that is never seen busy still refreshes the drafted flags after the draft POST", async () => {
+    at(`/pack?id=${PID}`);
+    const q = (drafted: boolean) => req({ id: "a", kind: "question", status: "confirmed", drafted } as never);
+    let posted = false;
+    const m = serve(packTable("drafting", { ...stat("drafting", [draftTask("done")]),
+      [`POST /api/packs/${PID}/draft`]: () => { posted = true; return reply(200, { status: "queued" }); },
+      [`GET /api/packs/${PID}/requirements`]: () => reply(200, { requirements: [q(posted)] }) }));
+    render(<PackPage me={makeMe()} />);
+    await waitFor(() => expect(screen.getByTestId("check-hint").textContent).toMatch(/1 confirmed question has no draft yet/));
+    fireEvent.click(screen.getByRole("button", { name: "Draft the answers" }));
+    await waitFor(() => expect(calls(m, `POST /api/packs/${PID}/draft`)).toBe(1));
+    await waitFor(() => expect(disabled("Check the claims")).toBe(false)); // status never showed a busy task
+    expect(screen.queryByTestId("check-hint")).toBeNull();
+  });
+
   it("T-447 S2: undraftedCount counts only confirmed questions that are explicitly undrafted", () => {
     const r = (o: object) => req(o as never);
     expect(undraftedCount(undefined)).toBe(0);
