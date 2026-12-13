@@ -24,3 +24,9 @@ No existing fixture gained a block; widening is kept.
 - P3: evidence-side run test is a substring of `hay` that drops newlines/pipes/full stops.
 - P4: sentence-initial one-word names are never checked (T-230 design).
 - Lower-case-only invented names and non-Latin-script-only names (e.g. wholly Cyrillic) starting a word are extracted only if upper-case; wholly CJK names have no case and are not extracted.
+
+## Round 2 (review C1, L4)
+- `names_in` now reads two texts and unions the names: (a) raw with every format character (category Cf) replaced by a SPACE, U+02BC as ', and (b) the NFKC form likewise. It never checks fewer names than the raw text gives. "the<ZWSP>Asda", "with<WJ>Asda", "2<ZWSP>Asda" and "x(TM)Asda" are checked again; "Sarah<ZWSP>O'Brien" is two words and passes against "Sarah O'Brien". The evidence side still deletes format characters (an honest name hidden by one is found).
+- L4: U+2018 added to the apostrophe prefix class.
+- Tests added (6, in test_tender_claimcheck_t395.py): the 4 glued-name probes, the ZWSP-between-names case, U+2018.
+- Results: t395 + t382 files 36 passed. Full backend suite (`pytest tests -n 3 -q`, counted from dots): 13772 passed, 73 skipped, 31 xfailed, 0 failed (the claimcheck files are part of it; no failures there).
