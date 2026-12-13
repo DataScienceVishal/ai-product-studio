@@ -45,7 +45,7 @@ REFUSALS: dict[str, tuple[int, str]] = {
 }
 
 
-RETRY_AFTER = {"busy": 5, "tenant_busy": 30, "parse_unavailable": 60}  # matches security._busy (5) and the tenant AI-slot 503 (30)
+RETRY_AFTER = {"busy": 5, "tenant_busy": 30, "parse_unavailable": 60}  # seconds: busy 5 matches security._busy; tenant_busy 30 matches the tenant AI-slot 503; parse_unavailable 60 (parser could not run)
 
 
 class Refused(Exception):

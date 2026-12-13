@@ -1,0 +1,519 @@
+{
+  "mode": "clean",
+  "when": "2026-12-13T03:22:57.507Z",
+  "result": {
+    "status": "PASS",
+    "blocked_at": null,
+    "checklist_items": 2,
+    "question_items": 2,
+    "confirmed_items": 2,
+    "evidence_files": 2,
+    "answers": 2,
+    "attest_clicked": 0,
+    "block_reason_after_attest": null,
+    "export_file": "Halls-and-toilets-cleaning-draft.docx"
+  },
+  "live_basis": {
+    "extract_s": 30.79,
+    "per_question_draft_and_check_s": 31.201999999999998
+  },
+  "assumptions": {
+    "wpm": [
+      240,
+      220,
+      200
+    ],
+    "readUi": [
+      0.3,
+      0.5,
+      1
+    ],
+    "readContent": [
+      0.5,
+      0.8,
+      1
+    ],
+    "clickS": [
+      2,
+      2.5,
+      3
+    ],
+    "pickS": [
+      4,
+      6,
+      10
+    ],
+    "typeWpm": [
+      50,
+      40,
+      30
+    ],
+    "pollS": [
+      1.5,
+      1.5,
+      3
+    ],
+    "liveFactor": [
+      0.8,
+      1,
+      1.5
+    ],
+    "attestS": [
+      0,
+      25,
+      40
+    ]
+  },
+  "question_count": 2,
+  "steps": [
+    {
+      "name": "1 Sign up",
+      "clicks": 2,
+      "picks": 0,
+      "chars": 80,
+      "readWords": {
+        "ui": 85,
+        "content": 0
+      },
+      "screens": [
+        {
+          "label": "arrival (sign in)",
+          "kind": "ui",
+          "words": 12
+        },
+        {
+          "label": "signup form",
+          "kind": "ui",
+          "words": 35
+        },
+        {
+          "label": "home after sign-up",
+          "kind": "ui",
+          "words": 38
+        }
+      ],
+      "notes": [],
+      "machine_s": 0.365,
+      "wait_s": 0
+    },
+    {
+      "name": "2 Create pack and upload tender",
+      "clicks": 2,
+      "picks": 1,
+      "chars": 49,
+      "readWords": {
+        "ui": 124,
+        "content": 0
+      },
+      "screens": [
+        {
+          "label": "packs page (first task)",
+          "kind": "ui",
+          "words": 93
+        },
+        {
+          "label": "pack page",
+          "kind": "ui",
+          "words": 31
+        }
+      ],
+      "notes": [],
+      "machine_s": 0.459,
+      "wait_s": 0
+    },
+    {
+      "name": "3 Find requirements and confirm checklist",
+      "clicks": 3,
+      "picks": 0,
+      "chars": 0,
+      "readWords": {
+        "ui": 0,
+        "content": 98
+      },
+      "screens": [
+        {
+          "label": "checklist",
+          "kind": "content",
+          "words": 98
+        }
+      ],
+      "notes": [],
+      "machine_s": 3.449,
+      "wait_s": 3.3
+    },
+    {
+      "name": "4 Upload evidence",
+      "clicks": 2,
+      "picks": 1,
+      "chars": 0,
+      "readWords": {
+        "ui": 172,
+        "content": 0
+      },
+      "screens": [
+        {
+          "label": "evidence library (empty)",
+          "kind": "ui",
+          "words": 172
+        }
+      ],
+      "notes": [],
+      "machine_s": 0.308,
+      "wait_s": 0
+    },
+    {
+      "name": "5 Draft the answers",
+      "clicks": 3,
+      "picks": 0,
+      "chars": 0,
+      "readWords": {
+        "ui": 72,
+        "content": 72
+      },
+      "screens": [
+        {
+          "label": "pack page before drafting",
+          "kind": "ui",
+          "words": 72
+        },
+        {
+          "label": "pack page after drafting",
+          "kind": "content",
+          "words": 72
+        }
+      ],
+      "notes": [],
+      "machine_s": 1.049,
+      "wait_s": 0.9
+    },
+    {
+      "name": "6 Check the claims",
+      "clicks": 1,
+      "picks": 0,
+      "chars": 0,
+      "readWords": {
+        "ui": 0,
+        "content": 22
+      },
+      "screens": [
+        {
+          "label": "pack page after check",
+          "kind": "content",
+          "words": 22
+        }
+      ],
+      "notes": [],
+      "machine_s": 2.784,
+      "wait_s": 2.8
+    },
+    {
+      "name": "7 Review the answers",
+      "clicks": 2,
+      "picks": 0,
+      "chars": 0,
+      "readWords": {
+        "ui": 0,
+        "content": 210
+      },
+      "screens": [
+        {
+          "label": "answer 1",
+          "kind": "content",
+          "words": 115
+        },
+        {
+          "label": "answer 2",
+          "kind": "content",
+          "words": 95
+        }
+      ],
+      "notes": [],
+      "machine_s": 0.288,
+      "wait_s": 0
+    },
+    {
+      "name": "8 Coverage, flagged claims, sign-off",
+      "clicks": 3,
+      "picks": 0,
+      "chars": 13,
+      "readWords": {
+        "ui": 0,
+        "content": 167
+      },
+      "screens": [
+        {
+          "label": "coverage",
+          "kind": "content",
+          "words": 167
+        }
+      ],
+      "notes": [],
+      "machine_s": 0.268,
+      "wait_s": 0
+    },
+    {
+      "name": "9 Export Word document",
+      "clicks": 1,
+      "picks": 0,
+      "chars": 0,
+      "readWords": {
+        "ui": 0,
+        "content": 0
+      },
+      "screens": [],
+      "notes": [],
+      "machine_s": 0.087,
+      "wait_s": 0
+    }
+  ],
+  "machine_total_s": 9.1,
+  "estimate": {
+    "low": {
+      "rows": [
+        {
+          "step": "1 Sign up",
+          "read_s": 6.4,
+          "act_s": 23.2,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 29.6
+        },
+        {
+          "step": "2 Create pack and upload tender",
+          "read_s": 9.3,
+          "act_s": 19.8,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 29.1
+        },
+        {
+          "step": "3 Find requirements and confirm checklist",
+          "read_s": 12.3,
+          "act_s": 6,
+          "live_model_s": 26.1,
+          "judge_s": 0,
+          "total_s": 44.4
+        },
+        {
+          "step": "4 Upload evidence",
+          "read_s": 12.9,
+          "act_s": 8,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 20.9
+        },
+        {
+          "step": "5 Draft the answers",
+          "read_s": 14.4,
+          "act_s": 6,
+          "live_model_s": 26.5,
+          "judge_s": 0,
+          "total_s": 46.9
+        },
+        {
+          "step": "6 Check the claims",
+          "read_s": 2.8,
+          "act_s": 2,
+          "live_model_s": 26.5,
+          "judge_s": 0,
+          "total_s": 31.2
+        },
+        {
+          "step": "7 Review the answers",
+          "read_s": 26.3,
+          "act_s": 4,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 30.3
+        },
+        {
+          "step": "8 Coverage, flagged claims, sign-off",
+          "read_s": 20.9,
+          "act_s": 9.1,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 30
+        },
+        {
+          "step": "9 Export Word document",
+          "read_s": 0,
+          "act_s": 2,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 2
+        }
+      ],
+      "total_s": 264.4,
+      "total_min": 4.4,
+      "excl_live_wait_min": 3.1
+    },
+    "central": {
+      "rows": [
+        {
+          "step": "1 Sign up",
+          "read_s": 11.6,
+          "act_s": 29,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 40.6
+        },
+        {
+          "step": "2 Create pack and upload tender",
+          "read_s": 16.9,
+          "act_s": 25.7,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 42.6
+        },
+        {
+          "step": "3 Find requirements and confirm checklist",
+          "read_s": 21.4,
+          "act_s": 7.5,
+          "live_model_s": 32.3,
+          "judge_s": 0,
+          "total_s": 61.2
+        },
+        {
+          "step": "4 Upload evidence",
+          "read_s": 23.5,
+          "act_s": 11,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 34.5
+        },
+        {
+          "step": "5 Draft the answers",
+          "read_s": 25.5,
+          "act_s": 7.5,
+          "live_model_s": 32.7,
+          "judge_s": 0,
+          "total_s": 65.7
+        },
+        {
+          "step": "6 Check the claims",
+          "read_s": 4.8,
+          "act_s": 2.5,
+          "live_model_s": 32.7,
+          "judge_s": 0,
+          "total_s": 40
+        },
+        {
+          "step": "7 Review the answers",
+          "read_s": 45.8,
+          "act_s": 5,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 50.8
+        },
+        {
+          "step": "8 Coverage, flagged claims, sign-off",
+          "read_s": 36.4,
+          "act_s": 11.4,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 47.8
+        },
+        {
+          "step": "9 Export Word document",
+          "read_s": 0,
+          "act_s": 2.5,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 2.5
+        }
+      ],
+      "total_s": 385.7,
+      "total_min": 6.4,
+      "excl_live_wait_min": 4.8
+    },
+    "high": {
+      "rows": [
+        {
+          "step": "1 Sign up",
+          "read_s": 25.5,
+          "act_s": 38,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 63.5
+        },
+        {
+          "step": "2 Create pack and upload tender",
+          "read_s": 37.2,
+          "act_s": 35.6,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 72.8
+        },
+        {
+          "step": "3 Find requirements and confirm checklist",
+          "read_s": 29.4,
+          "act_s": 9,
+          "live_model_s": 49.2,
+          "judge_s": 0,
+          "total_s": 87.6
+        },
+        {
+          "step": "4 Upload evidence",
+          "read_s": 51.6,
+          "act_s": 16,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 67.6
+        },
+        {
+          "step": "5 Draft the answers",
+          "read_s": 43.2,
+          "act_s": 9,
+          "live_model_s": 49.8,
+          "judge_s": 0,
+          "total_s": 102
+        },
+        {
+          "step": "6 Check the claims",
+          "read_s": 6.6,
+          "act_s": 3,
+          "live_model_s": 49.8,
+          "judge_s": 0,
+          "total_s": 59.4
+        },
+        {
+          "step": "7 Review the answers",
+          "read_s": 63,
+          "act_s": 6,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 69
+        },
+        {
+          "step": "8 Coverage, flagged claims, sign-off",
+          "read_s": 50.1,
+          "act_s": 14.2,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 64.3
+        },
+        {
+          "step": "9 Export Word document",
+          "read_s": 0,
+          "act_s": 3,
+          "live_model_s": 0,
+          "judge_s": 0,
+          "total_s": 3
+        }
+      ],
+      "total_s": 589.2,
+      "total_min": 9.8,
+      "excl_live_wait_min": 7.3
+    }
+  },
+  "vs_10min": [
+    true,
+    true,
+    true
+  ],
+  "vs_15min": [
+    true,
+    true,
+    true
+  ]
+}

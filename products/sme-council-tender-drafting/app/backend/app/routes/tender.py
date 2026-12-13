@@ -295,7 +295,7 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
         log.info("document parsed", extra={"document_id": str(doc.id), "kind": kind, "pages": len(parsed.pages),
                                            "passages": len(passages)})
         return doc_out(doc) | {"passages": len(passages)}
-    except AppError as err:
+    except AppError:
         request.app.state.limiter.hit(f"upload-failed:{tenant_id}", s.upload_failures_per_hour, 3600.0)
         raise
 
