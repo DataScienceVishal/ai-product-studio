@@ -33,6 +33,20 @@ def _sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
 
 
+def _claim_sentences(text: str) -> list[str]:
+    """Sentences for the fake claim check. A citation that follows the full stop ('text. [E-2] More') belongs to the sentence
+    before it (as in cite.LEAD), so it is moved back onto that sentence instead of heading the next one."""
+    out: list[str] = []
+    for seg in _sentences(text):
+        lead = cite.LEAD.match(seg)
+        if lead and out:
+            out[-1] = f"{out[-1]} {lead.group(0).strip()}"
+            seg = seg[lead.end():].strip()
+        if seg:
+            out.append(seg)
+    return out
+
+
 def _extract(blocks: dict[str, str]) -> dict:
     items, page = [], 1
     for line in blocks.get("chunk", "").splitlines():
@@ -66,11 +80,11 @@ def _draft(blocks: dict[str, str]) -> dict:
 def _claimcheck(blocks: dict[str, str]) -> dict:
     passages = _passages(blocks.get("passages", ""))
     claims = []
-    for sentence in _sentences(blocks.get("draft", "")):
+    for sentence in _claim_sentences(blocks.get("draft", "")):
         cited = cite.cited_ids(sentence)
         body = re.sub(r"\s*" + cite.CITE.pattern, "", sentence).strip()
         source = " ".join(passages.get(n, "") for n in cited)
-        facts = re.findall(r"\d[\d,.]*|\b[A-Z][A-Za-z0-9]+\b", body)
+        facts = [f.rstrip(".,") for f in re.findall(r"\d[\d,.]*|\b[A-Z][A-Za-z0-9]+\b", body)]
         ok = bool(cited) and all(f in source for f in facts)
         claims.append({"span": body, "kind": "factual", "cited_ids": cited, "verdict": "supported" if ok else "unsupported",
                        "evidence_quote": source[:200] if ok else None,

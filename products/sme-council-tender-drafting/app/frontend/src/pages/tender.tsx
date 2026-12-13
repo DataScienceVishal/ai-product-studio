@@ -311,7 +311,7 @@ export function PacksPage() {
 // ---------- /pack?id= ----------
 export function PackPage({ me, onMeStale }: { me?: Me | null; onMeStale?: () => void } = {}) {
   const id = queryId();
-  return UUID.test(id) ? <PackPageView id={id} me={me} onMeStale={onMeStale} /> : <NoId what="Tender pack" />;
+  return UUID.test(id) ? <PackPageView key={id} id={id} me={me} onMeStale={onMeStale} /> : <NoId what="Tender pack" />;
 }
 
 function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeStale?: () => void }) {
@@ -522,7 +522,7 @@ function ReqRow({ r, locked, onChanged }: { r: Req; locked: boolean; onChanged: 
 
 export function ChecklistPage() {
   const id = queryId();
-  return UUID.test(id) ? <ChecklistPageView id={id} /> : <NoId what="Checklist" />;
+  return UUID.test(id) ? <ChecklistPageView key={id} id={id} /> : <NoId what="Checklist" />;
 }
 
 /** Pack-level note when the last extraction dropped items because the checklist was full (T-261). */
@@ -1357,7 +1357,7 @@ const reasonCode = (r: string) => r.split(":", 1)[0];
 
 export function CoveragePage({ me }: { me?: Me | null } = {}) {
   const id = queryId();
-  return UUID.test(id) ? <CoveragePageView id={id} me={me} /> : <NoId what="Coverage" />;
+  return UUID.test(id) ? <CoveragePageView key={id} id={id} me={me} /> : <NoId what="Coverage" />;
 }
 
 export const EMAIL_IN_EXPORT = "Your account email will be printed in the header of the exported Word file, next to the name you type, so anyone who receives the file will see it.";
