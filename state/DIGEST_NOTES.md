@@ -10,3 +10,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 21c4 (11:46Z): T-448 done: a full real 9-question tender pack costs about $0.075 on gpt-5-mini (half the earlier $0.16 guess). Proposal: raise caps for the private demo only, no new spend (worst case $6.08/month in the $6.10 line). Q-28 is ready to send once Q-26 (deploy) is a yes.
 
 - run 160e (13:20Z): T-459 merged: the offline fake AI no longer splits sentences at 'e.g.', 'Ltd.', 'approx.'; flag-first Rewrite now tested on a multi-sentence answer; new tests prove pages reset when you switch pack. All tests green. Small leftovers filed as T-460.
+- run 7881 (2026-12-13T13:29Z): fresh idea round (T-461): 3 new ideas (SSIP accreditation packs, fleet parking-fine appeals, hotel OTA commission disputes), all killed by the validator (best 55/100). In each, the body that runs the process already gives the fix away. Still 0 ideas at the 70 bar.

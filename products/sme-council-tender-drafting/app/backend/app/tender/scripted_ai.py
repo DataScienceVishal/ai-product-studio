@@ -32,7 +32,7 @@ def parse_blocks(user: str) -> dict[str, str]:
 def _joins_abbrev(prev: str, nxt: str) -> bool:
     """The full stop after `prev` belongs to an abbreviation ("e.g.", "i.e.", "Ltd.", "No. 5", "approx."), so `nxt` continues the sentence.
     Reuses the real path's rules: planclaims._joins (T-373 C1) and draft's abbreviation list (lower-case continuation, as draft.split_sentences)."""
-    from . import draft, planclaims  # lazy: draft pulls in the whole task runner, which may import this module
+    from . import draft, planclaims  # lazy: keeps the fake light (no DB/billing stack at import) and cycle-safe; draft does not import scripted_ai today
     if planclaims._joins(prev, nxt) or draft._EXAMPLE.search(prev):
         return True
     return bool(draft._ABBREV.search(prev)) and nxt[:1].isalnum() and not nxt[:1].isupper()
