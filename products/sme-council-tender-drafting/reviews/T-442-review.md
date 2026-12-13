@@ -88,3 +88,55 @@ Docs (BRIEF, SPEC, DESIGN 4.1 and R5, TESTPLAN C2, DEMO-SCRIPT, T-385 kit, Help 
 - No new types beyond UTF-8 text: the client regex is advisory only; the server sniff is authoritative and its test covers
   binary, Latin-1, NUL and PNG bytes named `.md`.
 - Limits: each file is still one request through the same hourly and failure buckets; nothing batches or bypasses them.
+
+## Re-check 1 (head 79d7eea9)
+
+**Verdict: CHANGES** (one test-only fix: a timing flake in a round-1 T-442 test; the product code now passes review)
+
+### Fixes verified (by reading `git diff db6dff20..79d7eea9`)
+
+- Critical 1: fixed. `tender_regression.cjs` (lines 29, 138, 195) and `tender_inputs.cjs` (79, 89) use `getByLabel(/^Files/)`.
+  The builder reports `E2E_ONLY="tender_regression tender_inputs" scripts/e2e.sh` exit 0. The F5 PNG case now gets the
+  in-browser message, which still matches `/PDF|Word|text/i`.
+- Medium 2: fixed. `cancelled` ref is set in effect cleanup (reset on mount, so StrictMode double-mount is safe), checked
+  before each file, after the busy wait and after the loop; `show()` skips setState once unmounted. 401 stops the queue
+  and lists the rest. Tested (unmount after first POST: no further POST; 401: 1 POST, "2 files were not uploaded").
+- Medium 3: fixed in substance. 503 `busy` waits 5 s, `tenant_busy` 10 s (capped below the server's 30 s; acceptable,
+  and if still busy the queue stops and lists the rest rather than spraying refusals). Timeout or network errors are not
+  retried and do not stop the queue, as documented in the build note. Accepted as low risk: a timed-out file can leave
+  the next file to hit `tenant_busy`, which now waits and retries once.
+- Lows 4, 5, 6, 7, 9: fixed. The notice says "m files were not added (see below)". Window `dragover`/`drop` are
+  prevented only while the page is mounted (tested, listeners removed on unmount). A drag-enter/leave counter is in. The
+  input is cleared after a drop. The timing script throws on a partial library.
+- Low 8 (aria-describedby, live "n files chosen"): not done. Still a suggestion, not blocking.
+- The `tender_first_user_timing` step 8 failure (`getByLabel(/Source note/i)` in sign-off) is outside this diff. It is
+  correctly left to T-444.
+
+### Flakiness check (reviewer runs)
+
+- `vitest run src/pages/tender.test.tsx`: 5 sequential runs, **111/111 each**. 3 runs in parallel (load): 111/111 each.
+- Full `vitest run`: 9 runs, **2 had 1 failure** (I captured one):
+  `tender.test.tsx > evidence library > many files at once (T-442) > uploads each chosen file in turn with the category and shows a result per file`,
+  `AssertionError: expected 1 to be 2` at line 352: `expect(calls(m, "GET /api/evidence/documents")).toBe(2);`.
+- `tsc --noEmit`: clean.
+
+### Critical (re-check)
+
+1. **Timing flake at `app/frontend/src/pages/tender.test.tsx:352`.** `upload()` calls `setNotice(...)` and `reload()`
+   in the same tick. `reload` only bumps `useLoad`'s `tick`, and the GET is sent from a passive `useEffect` after the
+   commit. `findByText(/Added 2 of 3 files/)` can resolve after that commit but before the effect has run, so under load
+   the GET count is still 1. This is a test bug, not a product bug. It matters because the merge gate needs green tests,
+   and this flake will turn later runs red at random. Fix (one line):
+   `await waitFor(() => expect(calls(m, "GET /api/evidence/documents")).toBe(2));`
+   The single-file test at line 309 is safe: it first awaits `quality.txt`, which only appears after the second GET.
+
+### Timing notes on the other new tests (not flaky, but weak)
+
+- "stops sending when the page is left mid-queue" waits a fixed 30 ms and asserts POST count stays 1. Under load it can
+  pass even if the cancel were broken (it fails safe, never flakes red). Optional hardening: after `release()`, await
+  the first POST's promise plus a microtask flush, or assert on a spy that the loop exited.
+- The busy-retry tests set `uploadWait.scale = 0` and reset it in `afterEach`. That is fine. The module-level mutable
+  export is only a test hook.
+
+After the one-line fix and a green full `vitest run`, this is PASS without another reviewer round, provided nothing else
+in the diff changes.
