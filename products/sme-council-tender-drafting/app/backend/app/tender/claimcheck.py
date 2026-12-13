@@ -450,7 +450,23 @@ def _cf_to_space(s: str) -> str:
 
 
 _CF = "".join(re.escape(c) for c in map(chr, range(0x110000)) if unicodedata.category(c) == "Cf")
-_JUNK = re.compile(f"[{_CF}{_NO}\u2122\u2120\u00ae]+")
+_MN = "".join(re.escape(c) for c in map(chr, range(0x110000)) if unicodedata.category(c) in ("Mn", "Me"))
+_JUNK_START = f"{_CF}{_NO}\u2122\u2120\u00ae"
+# T-462 (M4): a combining mark (Mn/Me: CGJ, variation selectors, accents) may continue a junk run but never starts one, so a decomposed
+# "Jose\u0301" is untouched while "Tom\u00b2\u034Fkins" is one run
+_JUNK = re.compile(f"[{_JUNK_START}][{_JUNK_START}{_MN}]*")
+_JUNK_CH = re.compile(f"[{_JUNK_START}]")
+_MN_CH = re.compile(f"[{_MN}]")
+
+
+def _ends_in_junk(s: str, i: int) -> bool:
+    """True when s[i-1] is junk, or a combining mark that follows a junk run (T-462 M4). The walk back covers only the marks directly before, so linear per token."""
+    if i <= 0 or i > len(s):
+        return False
+    k = i - 1
+    while k > 0 and _MN_CH.fullmatch(s[k]):
+        k -= 1
+    return bool(_JUNK_CH.fullmatch(s[k]))
 
 
 def _cf_context(s: str) -> str:
@@ -471,7 +487,7 @@ def _cf_context(s: str) -> str:
     return _JUNK.sub(fix, s)
 
 
-_FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?)(?:[{_CF}{_NO}\u2122\u2120\u00ae]+\s*)+(?=[a-z])")
+_FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?)(?:[{_JUNK_START}][{_JUNK_START}{_MN}]*\s*)+(?=[a-z])")
 
 
 def _frag_join(s: str) -> str:
@@ -4121,8 +4137,8 @@ def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scop
         te = m.end()
         while te < len(masked) and not masked[te].isspace():
             te += 1
-        if te > m.end() or _JUNK.fullmatch(masked[te - 1:te] or " "):
-            if _JUNK.fullmatch(masked[te - 1:te] or " "):   # token ends in junk: a lower-case fragment after spaces belongs to the name ("T\u00b2 omkins")
+        if te > m.end() or _ends_in_junk(masked, te):
+            if _ends_in_junk(masked, te):   # token ends in junk: a lower-case fragment after spaces belongs to the name ("T\u00b2 omkins")
                 k = te
                 while k < len(masked) and masked[k].isspace():
                     k += 1

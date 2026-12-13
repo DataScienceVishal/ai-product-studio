@@ -157,3 +157,38 @@ def test_m3_timing_linear():
     run(2000)
     a = min(run(16000) for _ in range(3)); b = min(run(64000) for _ in range(3))
     assert b / max(a, 1e-4) < 8
+
+
+# ---- M4 (review re-check 2): a combining mark after a No/(TM) run must not split an invented name ----
+_M4_BLOCK = [
+    "Tom²͏kins", "Tom²️kins", "Tom™️kins", "Tom™́kins", "Tom²́kins",
+    "Tom²̶kins", "Tom²⃞kins", "Tom²​́kins", "As²́da", "As²͏da", "A²́sda",
+    "Tom S²́mith", "Tom S²͏mith", "O'N²́eill", "N²́úñez", "Tesco E²́xtra",
+    "S™́arah Jones",
+]
+
+
+@pytest.mark.parametrize("x", _M4_BLOCK)
+def test_m4_combining_mark_after_junk_blocks(x):
+    assert miss(f"We work with {x} today."), x
+
+
+def test_m4_uncovered_invented_path():
+    from app.tender.claimcheck import _uncovered_invented
+    for c in ("T\u00b2\u0301omkins", "T\u00b2\u034fomkins", "T\u00b2\ufe0fomkins"):
+        d = f"We work with Tom Jones {c} today."
+        i = d.index(c)
+        assert _uncovered_invented(d, 0, len(d), [(i, i + len(c))], EV), c
+    d = "We work with Tom Jones T²́omkins today."
+    i = d.index("T²")
+    assert _uncovered_invented(d, 0, len(d), [(i, i + 2)], EV)
+
+
+def test_m4_honest_cases_still_pass():
+    assert not miss("We work with Tesco™ today.")
+    assert not miss("We work with Trustpilot² today.")
+    ev = "Our lead José and Zoë chair it. Tesco is a client."
+    evd = "Our lead José and Zoë chair it. Tesco is a client."
+    for e in (ev, evd):
+        assert not names_missing("We work with José and Zoë and Tesco™ today.", e)
+        assert not names_missing("We work with José and Zoë today.", e)
