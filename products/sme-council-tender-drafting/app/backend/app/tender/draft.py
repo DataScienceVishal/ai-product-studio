@@ -516,9 +516,15 @@ def enforce_version_cap(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.
         db.execute(delete(Draft).where(Draft.tenant_id == tenant_id, Draft.id.in_(victims)))
 
 
+def _confirmed_question_filters(tenant_id: uuid.UUID, pack_id: uuid.UUID) -> tuple:
+    """T-458: the one list of filters that defines a confirmed question, shared by `confirmed_questions` and `count_undrafted`
+    so the count and the draftable set cannot drift."""
+    return (Requirement.tenant_id == tenant_id, Requirement.pack_id == pack_id,
+            Requirement.status == "confirmed", Requirement.kind == "question")
+
+
 def confirmed_questions(tenant_id: uuid.UUID, pack_id: uuid.UUID):
-    return select(Requirement).where(Requirement.tenant_id == tenant_id, Requirement.pack_id == pack_id,
-                                     Requirement.status == "confirmed", Requirement.kind == "question")
+    return select(Requirement).where(*_confirmed_question_filters(tenant_id, pack_id))
 
 
 def undrafted_clause(tenant_id: uuid.UUID):
@@ -528,8 +534,7 @@ def undrafted_clause(tenant_id: uuid.UUID):
 
 
 def count_undrafted(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID) -> int:
-    q = select(func.count(Requirement.id)).where(Requirement.tenant_id == tenant_id, Requirement.pack_id == pack_id,
-                                                 Requirement.status == "confirmed", Requirement.kind == "question", undrafted_clause(tenant_id))  # same filters as confirmed_questions
+    q = select(func.count(Requirement.id)).where(*_confirmed_question_filters(tenant_id, pack_id), undrafted_clause(tenant_id))
     return db.scalar(q) or 0
 
 
