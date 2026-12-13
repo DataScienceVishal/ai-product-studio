@@ -14,7 +14,7 @@ Branch `p/sme-council-tender-drafting/T-449b`.
    fetched again; a status refetch with the same key does not reload. Mutation check: removing the reload in the effect makes it fail.
 
 ## Results
-See the counts in the hand-back message (vitest: 13 files, 443 tests pass; backend: see below).
+Frontend vitest: 13 files, 443 tests, all pass. Backend full suite (`pytest tests -n 3 -q`, ~19 min): 13720 passed, 1 failed (the known main failure below), 73 skipped, 31 xfailed (counted from the progress dots; the summary line was not printed in -q mode).
 
 ## Known failure on main, not from this change
 `tests/test_tender_caps_t253.py::test_every_note_code_has_plain_english_flag_text_in_the_frontend` fails: `pack_moved_on` is in
