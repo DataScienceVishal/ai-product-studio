@@ -115,8 +115,32 @@ _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3
 # word is any upper-case Latin, Greek or Cyrillic letter, the rest of it any letter. U+02BC is folded to ' by `_fold_names`, U+2019 by `match_tokens`.
 _UC = "A-Z" + "".join(c for c in map(chr, range(0xC0, 0x530)) if c.isupper())
 _APOS = "'\u2018\u2019\u02bc"
-_NAME_W = rf"(?:[A-Z][{_APOS}])?[{_UC}][^\W\d_]+"
-_CAPS_RUN = re.compile(rf"\b{_NAME_W}(?:\s+{_NAME_W})+")   # T-382: O'Brien joins a run
+# T-462 (L8): category No (superscripts, fractions) is not a name letter, and a name word ends before anything that is not a letter (a digit, a
+# footnote mark), so "Trustpilot²" reads "Trustpilot" and "Asda2" reads "Asda".
+_NO = "".join(re.escape(c) for c in map(chr, range(0x110000)) if unicodedata.category(c) == "No")
+_LET = rf"(?:(?![{_NO}])[^\W\d_])"
+_NAME_W = rf"(?:[A-Z][{_APOS}])?[{_UC}]{_LET}+(?!{_LET})"
+_CAPS_RUN_NEW = re.compile(rf"\b{_NAME_W}(?:\s+{_NAME_W})+")   # T-382: O'Brien joins a run
+# T-462 (M1): main's pattern (No characters count as letters). A hidden-fact trigger must fire if EITHER matches, so a superscript or fraction
+# inside a name ("Tom Jones²kins") still triggers as it did before T-462.
+_NAME_W_OLD = rf"(?:[A-Z][{_APOS}])?[{_UC}][^\W\d_]+"
+_CAPS_RUN_OLD = re.compile(rf"\b{_NAME_W_OLD}(?:\s+{_NAME_W_OLD})+")
+
+
+class _CapsRuns:
+    def finditer(self, s):
+        seen = set()
+        for pat in (_CAPS_RUN_NEW, _CAPS_RUN_OLD):
+            for m in pat.finditer(s):
+                if m.span() not in seen:
+                    seen.add(m.span())
+                    yield m
+
+    def search(self, s, *a):
+        return _CAPS_RUN_NEW.search(s, *a) or _CAPS_RUN_OLD.search(s, *a)
+
+
+_CAPS_RUN = _CapsRuns()
 
 
 def strip_marks(s: str) -> str:
@@ -411,25 +435,113 @@ def _starts_unit_at(s: str, pos: int) -> bool:
     return bool(_UNIT_END.search(s, j, pos))
 
 
+_MARKS = str.maketrans({"\u2122": " ", "\u2120": " ", "\u00ae": " "})   # T-462 (L7): (TM), (SM), (R) are marks, not letters (NFKC would turn them into TM / SM)
+
+
+# T-462 (M5): invisible combining marks (CGJ, Mongolian/Khmer inherent vowels and selectors, variation selectors) are read as format characters
+_INVIS_MN = frozenset([0x034F, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, *range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0)])
+
+
+def _is_cf(c: str) -> bool:
+    return unicodedata.category(c) == "Cf" or ord(c) in _INVIS_MN
+
+
 def _fold_names(s: str) -> str:
-    """T-395: NFKC, no format characters, and U+02BC as '  (U+2019 is kept, so names are reported as written; match_tokens folds it). Applied to both sides of the name test."""
-    s = unicodedata.normalize("NFKC", s)
-    return "".join(c for c in s if unicodedata.category(c) != "Cf").replace("\u02bc", "'")
+    """T-395: NFKC, no format characters, and U+02BC as '  (U+2019 is kept, so names are reported as written; match_tokens folds it). Applied to both sides of the name test.
+    T-462: the marks (TM), (SM), (R) are read as spaces first, so "Tesco(TM)" in the evidence is "Tesco"."""
+    s = unicodedata.normalize("NFKC", s.translate(_MARKS))
+    return "".join(c for c in s if not _is_cf(c)).replace("\u02bc", "'")
 
 
 def _cf_to_space(s: str) -> str:
-    return "".join(" " if unicodedata.category(c) == "Cf" else c for c in s)
+    return "".join(" " if _is_cf(c) else c for c in s)
+
+
+_CF = "".join(re.escape(c) for c in map(chr, range(0x110000)) if _is_cf(c))
+_MN = "".join(re.escape(c) for c in map(chr, range(0x110000)) if unicodedata.category(c) in ("Mn", "Me"))
+_JUNK_START = f"{_CF}{_NO}\u2122\u2120\u00ae"
+# T-462 (M4): a combining mark (Mn/Me: CGJ, variation selectors, accents) may continue a junk run but never starts one, so a decomposed
+# "Jose\u0301" is untouched while "Tom\u00b2\u034Fkins" is one run
+_JUNK = re.compile(f"[{_JUNK_START}][{_JUNK_START}{_MN}]*")
+_JUNK_CH = re.compile(f"[{_JUNK_START}]")
+_MN_CH = re.compile(f"[{_MN}]")
+
+
+def _ends_in_junk(s: str, i: int) -> bool:
+    """True when s[i-1] is junk, or a combining mark that follows a junk run (T-462 M4). The walk back covers only the marks directly before, so linear per token."""
+    if i <= 0 or i > len(s):
+        return False
+    k = i - 1
+    while k > 0 and _MN_CH.fullmatch(s[k]):
+        k -= 1
+    return bool(_JUNK_CH.fullmatch(s[k]))
+
+
+_MN_BEFORE_JUNK = re.compile(f"(?<![{_MN}])[{_MN}]+(?=[{_JUNK_START}])")   # only the start of a run of marks may try, so linear
+
+
+def _drop_marks_before_junk(s: str) -> str:
+    """T-462 (M5): visible combining marks between a letter and a junk run that a lower-case letter follows ("Tom\u0336\u2122kins") are dropped, so
+    the word reads whole. Marks anywhere else are untouched ("Zoe\u0308\u2122 " stays)."""
+    def f(m):
+        i = m.start()
+        if i and s[i - 1].isalpha():
+            e = _JUNK.match(s, m.end()).end()
+            if e < len(s) and s[e].islower():
+                return ""
+        return m.group(0)
+    return _MN_BEFORE_JUNK.sub(f, s)
+
+
+def _cf_context(s: str) -> str:
+    """T-462 (L6, M1): a run of format characters (zero-width and the like), superscripts, fractions, circled digits or (TM)/(SM)/(R) inside a
+    word ("As<SHY>da", "Tom<ZWSP>kins", "Tom\u00b2kins") is deleted when a letter comes before it and a lower-case letter after it (the word is one
+    word); otherwise a format character is read as a space and the rest is left as written. One decision per run, so linear. An extra reading:
+    it is unioned with the others, never replaces them."""
+    s = _drop_marks_before_junk(s)
+
+    def fix(m):
+        i, j = m.start(), m.end()
+        b = i - 1
+        while b >= 0 and _MN_CH.fullmatch(s[b]):   # T-462 (M5): step back over combining marks to the base letter (linear: those marks belong to no other run)
+            b -= 1
+        if b >= 0 and s[b].isalpha() and j < len(s) and s[j].islower():
+            return ""
+        k = j
+        while k < len(s) and s[k].isspace():
+            k += 1
+        if k < len(s) and s[k].isalpha():   # T-462 (M3): a letter follows (directly or after spaces): one space, so "Tom\u00b2Smith" reads "Tom Smith"
+            return " "
+        return "".join(" " if _is_cf(c) else c for c in m.group(0))
+    return _JUNK.sub(fix, s)
+
+
+_FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?[{_MN}]*)(?:[{_JUNK_START}][{_JUNK_START}{_MN}]*\s*)+(?=[a-z])")
+
+
+def _frag_join(s: str) -> str:
+    """T-462 (M3): a one- or two-letter capital fragment ("T", "To") followed by junk and then a lower-case letter ("T\u00b2 omkins") is read as one
+    word ("Tomkins"). A longer word ("Trustpilot\u00b2 today") is not joined, so the honest footnote stays honest."""
+    return _FRAG_JOIN.sub(r"\1", s)
 
 
 def names_in(span: str) -> list[str]:
     """T-395 round 2: the names of two readings, unioned, so this never checks fewer names than the raw text gives: the raw text with each
     format character (zero-width and the like) read as a space, and the NFKC-folded text likewise (U+02BC as '). A name glued to a
     lowercase word or digit by a zero-width character ("the<ZWSP>Asda", "x(TM)Asda") is thus still read, and "Sarah<ZWSP>O'Brien" is two words."""
+    ctx = _cf_context(span)
+    joined = _frag_join(span).translate(_MARKS)   # before the marks are turned into spaces
+    span = span.translate(_MARKS)
     raw = _cf_to_space(span).replace("\u02bc", "'")
     out = _names_in_one(raw)
-    folded = _cf_to_space(unicodedata.normalize("NFKC", span)).replace("\u02bc", "'")
-    if folded != raw:
-        out += [n for n in _names_in_one(folded) if n not in out]
+    nfkc = unicodedata.normalize("NFKC", span)
+    seen_texts = {raw}
+    nctx = unicodedata.normalize("NFKC", ctx)   # T-462 (M5): the fixed text composed ("Tom\u0301kins" is one word "Toḿkins")
+    for text in (_cf_to_space(nfkc), ctx, _cf_context(nfkc), joined, _frag_join(nfkc), nctx, unicodedata.normalize("NFKC", joined)):
+        text = text.replace("\u02bc", "'")
+        if text not in seen_texts:
+            seen_texts.add(text)
+            out += [n for n in _names_in_one(text) if n not in out]
     return out
 
 
@@ -439,7 +551,7 @@ def _names_in_one(span: str) -> list[str]:
     that is not the first of a sentence and not a stop word is returned too, so a single-word name is checked."""
     s = re.sub(r"\bFY\s?(?=\d)", " ", strip_marks(span))   # T-293: "FY2025/26" names a financial year, not an organisation
     out, seen = [], set()                  # seen: every word of every name in out (T-290: no re-splitting per word)
-    for m in _CAPS_RUN.finditer(s):
+    for m in _CAPS_RUN_NEW.finditer(s):
         words = m.group(0).split()
         if _starts_unit_at(s, m.start()):
             while words and words[0].casefold() in _COMMON_FIRST:
@@ -449,7 +561,7 @@ def _names_in_one(span: str) -> list[str]:
             seen.update(words)
     # one-word names and names split by a lowercase word ("Tesco", "University of Bristol"): every other capitalised word
     # that does not start a sentence and is not a stop word is checked on its own
-    for m in re.finditer(rf"\b{_NAME_W}\b", s):   # T-382: O'Brien / D'Arcy are one name (match_tokens keeps "o'brien")
+    for m in re.finditer(rf"\b{_NAME_W}", s):   # T-382: O'Brien / D'Arcy are one name (match_tokens keeps "o'brien")
         w = m.group(0)
         if w in seen or w.casefold() in _STOP or _starts_unit_at(s, m.start()):
             continue
@@ -4046,7 +4158,28 @@ def _uncovered_invented(draft: str, a: int, b: int, missing, evidence: str, scop
     if any(hit(m) and not (figures_in(_fig_text(masked, m), evidence) if scope is None else _num_in_context(masked, m, scope))
            for m in _NUM.finditer(masked)):
         return True
-    return any(hit(m) and names_missing(m.group(0), evidence) for m in _CAPS_RUN.finditer(masked))
+    ext: dict[int, int] = {}   # T-462 (M3): token end -> start of the first hit run in it; one check per token, so linear
+    for m in _CAPS_RUN.finditer(masked):
+        if not hit(m):
+            continue
+        if names_missing(m.group(0), evidence):
+            return True
+        te = m.end()
+        while te < len(masked) and not masked[te].isspace():
+            te += 1
+        if te > m.end() or _ends_in_junk(masked, te):
+            if _ends_in_junk(masked, te):   # token ends in junk: a lower-case fragment after spaces belongs to the name ("T\u00b2 omkins")
+                k = te
+                while k < len(masked) and masked[k].isspace():
+                    k += 1
+                if k < len(masked) and masked[k].islower():
+                    te = k
+                    while te < len(masked) and not masked[te].isspace():
+                        te += 1
+            ext.setdefault(te, m.start())
+    # T-462 (M3): a run can stop at a No character or mark ("Tom Jones T\u00b2<ZWSP>omkins" -> "Tom Jones T\u00b2"); the text up to the end of its
+    # whitespace-delimited token is checked too, as the name reads there
+    return any(names_missing(masked[st:te], evidence) for te, st in ext.items())
 
 
 _LABEL_SMALL = frozenset("a an and of the for to in on at by with or & vs".split())

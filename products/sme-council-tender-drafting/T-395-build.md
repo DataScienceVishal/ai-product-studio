@@ -20,7 +20,7 @@ No existing fixture gained a block; widening is kept.
 13766 passed, 73 skipped, 31 xfailed, 0 failed (from progress dots; no summary line in -q). Head commit: see `git log -1` of the branch (code commit e398f1aa; this note committed after).
 
 ## Leftovers (not done)
-- P2: zero-width-split names across words, hyphen-joined (Smith-O'Brien) and cell-split names (words checked one by one). Note Cf characters are now stripped in the claim, so a ZWSP inside a name joins the words (blocks), but a ZWSP between two names ("Sarah<ZWSP>O'Brien") now reads as one token and blocks; hyphen and pipe splits are unchanged.
+- P2: hyphen-joined (Smith-O'Brien) and cell-split names (words checked one by one) are unchanged. Format characters (Cf): since round 2 each is read as a SPACE (union with the NFKC reading), so a ZWSP between two names ("Sarah<ZWSP>O'Brien") is two words and passes, and a name glued to a lowercase word by one is still read. A Cf INSIDE one name ("As<SHY>da") still split it: fixed in T-462 (context-aware fold as an extra reading).
 - P3: evidence-side run test is a substring of `hay` that drops newlines/pipes/full stops.
 - P4: sentence-initial one-word names are never checked (T-230 design).
 - Lower-case-only invented names and non-Latin-script-only names (e.g. wholly Cyrillic) starting a word are extracted only if upper-case; wholly CJK names have no case and are not extracted.
