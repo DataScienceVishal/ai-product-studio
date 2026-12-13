@@ -13,5 +13,5 @@ Branch `p/sme-council-tender-drafting/T-460` from origin/main. Not merged. No pr
 
 ## Tests
 - `cd app/backend && TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localhost:5432/tender_test .venv/bin/python -m pytest -o addopts="" -q -p no:cacheprovider tests/test_scripted_ai_claimcheck.py`: 8 passed.
-- Full backend (a superset of the reviewer's targeted set): same env, `.venv/bin/python -m pytest -o addopts="" -p no:cacheprovider -n 4 -q`: 13746 passed, 73 skipped, 31 xfailed, 0 failed, 0 errors in 510s. (T-459 build: 13746 passed, 72 skipped; the +1 skip is environmental or a data-dependent skip, not added by this change, which adds one test and no skip marks.) Total 13746 equal to the T-459 count because the T-459 count already included 7 renamed tests; this adds 1, so the skip difference is likely a count basis difference (dots counted vs summary).
+- Full backend (a superset of the reviewer's targeted set): same env, `.venv/bin/python -m pytest -o addopts="" -p no:cacheprovider -n 4 -q`: 13746 passed, 73 skipped, 31 xfailed, 0 failed, 0 errors in 510s. The T-459 build note reported 13746 passed / 72 skipped, counted from progress dots (not a pytest summary), so the counts are not strictly comparable. I did not investigate the difference; this change adds one test and no skip marks.
 - Frontend and e2e not run: no frontend or e2e files changed.
