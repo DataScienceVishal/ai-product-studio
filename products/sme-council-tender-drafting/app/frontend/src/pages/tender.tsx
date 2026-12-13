@@ -16,7 +16,7 @@ export type Req = {
 };
 export type Draft = {
   id: string; version: number; text: string; word_count: number; word_limit: number | null; cited_ids: number[];
-  outside_ids: number[]; gap_count: number; flags: string[]; author: string; status: string;
+  outside_ids: number[]; gap_count: number; flags: string[]; author: string; status: string; model?: string | null;
 };
 export type Claim = { seq: number; span: string; kind: string; cited_ids: number[]; verdict: string; evidence_quote: string; reason: string };
 export type Passage = { display_no: number; label: string; document: string; page_from: number; page_to: number; page_label?: string; heading: string | null; removed: boolean; text: string };
@@ -76,6 +76,12 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 }
 
 export const SAMPLE_BANNER = "Sample pack: the checklist was entered by hand, and the drafts and claim checks were recorded offline with a scripted stand-in, not by live AI. Start a real pack to see live results.";
+/** T-393: which model wrote an AI draft, said honestly. The recorded sample and the offline stand-in are not live AI. */
+export function draftModelLabel(d: Pick<Draft, "author" | "model">): string | null {
+  if (d.author !== "ai" || !d.model) return null;
+  if (/^scripted/i.test(d.model) || d.model === "fake") return `Recorded sample draft (${d.model}): written by an offline scripted stand-in, not by live AI.`;
+  return `Drafted by model: ${d.model}.`;
+}
 export function SampleBanner({ pack }: { pack?: Pack | null }) {
   return pack?.sample ? <Alert kind="info">{SAMPLE_BANNER}</Alert> : null;
 }
@@ -234,7 +240,7 @@ export function usePackStatus(packId: string, onSettled?: () => void) {
 }
 
 // ---------- /packs ----------
-export function PacksPage() {
+export function PacksPage({ me }: { me?: Me | null } = {}) {
   const { data, error, reload } = useLoad(() => api<{ packs: Pack[] }>("/api/packs"), []);
   const [title, setTitle] = useState("");
   const [buyer, setBuyer] = useState("");
@@ -275,7 +281,8 @@ export function PacksPage() {
               <li>Upload a tender document (PDF or Word with selectable text) in "Start a new pack" below.</li>
               <li>Then add your own evidence in the <Link to="/evidence">Evidence library</Link>. Drafts may only cite what is there.</li>
             </ol>
-            <p className="text-sm text-slate-700">Just looking? The account owner can use the "Try with sample data" button on the Evidence library to load a made-up firm and one recorded pack. <Link to="/evidence">Go to the Evidence library</Link>.</p>
+            <p className="text-sm text-slate-700">Just looking? The account owner can load a made-up firm and one recorded pack with "Try with sample data" below, or from the <Link to="/evidence">Evidence library</Link>.</p>
+            <SampleDataAction me={me} />
           </div>
         ) : (
           <ul className="divide-y divide-slate-200">
@@ -627,6 +634,30 @@ const BUSY_WAIT_S: Record<string, number> = { busy: 5, tenant_busy: 10 };
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const EVIDENCE_TYPE = /\.(pdf|docx|txt|md)$/i;
 
+/** T-381, T-393: an owner with an empty library can load the fictional Harrowmere evidence and one recorded pack. No AI runs.
+ * Shared by the empty Evidence library and the empty Packs page; both call the same endpoint. */
+export function SampleDataAction({ me, onProblem }: { me?: Me | null; onProblem?: (m: string | null) => void }) {
+  const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (me && me.user.role !== "owner") return null;
+  const load = async () => {
+    setLoading(true); setProblem(null); onProblem?.(null);
+    try {
+      const res = await api<{ pack_id: string }>("/api/sample-data", { method: "POST" });
+      navigate(`/pack?id=${res.pack_id}`);
+      return;
+    } catch (err) { setProblem(errorText(err)); onProblem?.(errorText(err)); }
+    setLoading(false);
+  };
+  return (
+    <div data-testid="sample-data-action">
+      <p className="mb-2 text-sm text-slate-700">Want to see how it works first? Load a made-up firm (Harrowmere Facilities Ltd, fictional), its evidence library and one tender pack with a hand-entered checklist and some drafts and claim checks recorded offline with a scripted stand-in (not live AI). Nothing is sent to an AI, and you can delete it all afterwards.</p>
+      <Button type="button" variant="secondary" busy={loading} onClick={load}>Try with sample data</Button>
+      {problem && !onProblem && <Alert>{problem}</Alert>}
+    </div>
+  );
+}
+
 export function EvidencePage({ me }: { me?: Me | null } = {}) {
   const { data, error, reload } = useLoad(() => api<{ documents: Doc[] }>("/api/evidence/documents"), []);
   const [category, setCategory] = useState("policy");
@@ -634,18 +665,6 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
   const [notice, setNotice] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [loadingSample, setLoadingSample] = useState(false);
-
-  // T-381: an owner with an empty library can load the fictional Harrowmere evidence and one recorded pack. No AI runs.
-  const loadSample = async () => {
-    setLoadingSample(true); setProblem(null); setNotice(null);
-    try {
-      const res = await api<{ pack_id: string }>("/api/sample-data", { method: "POST" });
-      navigate(`/pack?id=${res.pack_id}`);
-      return;
-    } catch (err) { setProblem(errorText(err)); }
-    setLoadingSample(false);
-  };
 
   // T-442: many files at once (multi-select or drag and drop), uploaded one after another against the per-file endpoint.
   // One at a time on purpose: the server parses one file per tenant at a time (a second request would get tenant_busy).
@@ -786,12 +805,7 @@ export function EvidencePage({ me }: { me?: Me | null } = {}) {
             <div data-testid="evidence-empty">
               <p className="text-sm text-slate-700">Upload your firm's own documents with "Add evidence" above: policies, case studies, accreditations, social value commitments and past bids (PDF, Word, text or Markdown). You can add many files at once. Each passage gets a number like [E-1]. The drafter may only answer from these passages, so a thin library means more NEEDS FIRM INPUT gaps.</p>
             </div>
-            {(!me || me.user.role === "owner") && (
-              <div>
-                <p className="mb-2 text-sm text-slate-700">Want to see how it works first? Load a made-up firm (Harrowmere Facilities Ltd, fictional), its evidence library and one tender pack with a hand-entered checklist and some drafts and claim checks recorded offline with a scripted stand-in (not live AI). Nothing is sent to an AI, and you can delete it all afterwards.</p>
-                <Button type="button" variant="secondary" busy={loadingSample} onClick={loadSample}>Try with sample data</Button>
-              </div>
-            )}
+            <SampleDataAction me={me} onProblem={setProblem} />
           </div>
         ) : (
           <ul className="divide-y divide-slate-200">
@@ -1173,6 +1187,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
       {d && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card title={`Draft (version ${d.version}, ${d.author === "ai" ? "AI" : "edited by you"})`}>
+            {draftModelLabel(d) && <p className="mb-2 text-xs text-slate-600" data-testid="draft-model">{draftModelLabel(d)}</p>}
             {editing ? (
               <div className="space-y-3">
                 <Field id="draft-text" label="Answer" value={text} onChange={setText} multiline />
