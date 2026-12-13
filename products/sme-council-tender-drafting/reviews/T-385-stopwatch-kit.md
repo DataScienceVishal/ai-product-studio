@@ -7,7 +7,7 @@ Purpose: close DoD row "New user completes the core job ... under 10 minutes" an
 
 ## Before the tester arrives (do not time this)
 1. Live model on, within the approved cap (this needs a live run; the machine estimate never used one). Fresh company account is not made for them: they create it.
-2. Hand them: the app address; the file `demo-data/packs/S04-cleaning-halls-and-toilets.docx`; a folder with the evidence as `.txt` copies (make with `for f in demo-data/evidence/[0-9]*.md; do cp "$f" "out/$(basename "${f%.md}").txt"; done`; the uploader refuses `.md`). Use **8 files** to stay inside the 10-uploads-an-hour limit (e.g. 01, 04, 05, 06, 08, 11, 14, 17), or ask the builder to raise the limit first. Do a second run with all 32 only after the limit is lifted.
+2. Hand them: the app address; the file `demo-data/packs/S04-cleaning-halls-and-toilets.docx`; the evidence folder `demo-data/evidence/` as it is (the uploader accepts `.md` and many files at once since T-442: select them all in one go, or drag them onto the Evidence page). Use **8 files** to stay inside the 10-uploads-an-hour limit (e.g. 01, 04, 05, 06, 08, 11, 14, 17), or ask the builder to raise the limit first. Do a second run with all 32 only after the limit is lifted.
 3. Pre-decide: email verification. If the account needs a verification email, use a mailbox the tester can open and **stop the clock while they fetch the link**, and write that pause down.
 4. Screen recording on, stopwatch visible to you not to them, a note sheet.
 
