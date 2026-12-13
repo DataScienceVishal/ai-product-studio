@@ -58,7 +58,7 @@ for _ in $(seq 1 20); do port_free "$proxy_port" || break; sleep 0.25; done  # w
 port_free "$proxy_port" && { echo "the database proxy did not start on port $proxy_port; see $logs/db_proxy.log"; cat "$logs/db_proxy.log"; exit 1; }
 # KEY=VALUE pairs, split on purpose and applied to the API command only (not exported); globbing off so a value can't expand
 # T-454: refuse a newline (read -a would silently drop everything after it); never echo a word back, it may hold a secret value
-if [[ "${E2E_API_EXTRA_ENV:-}" == *$'\n'* ]]; then echo "E2E_API_EXTRA_ENV: contains a newline; use spaces between KEY=VALUE words" >&2; exit 2; fi
+if [[ "${E2E_API_EXTRA_ENV:-}" == *$'\n'* || "${E2E_API_EXTRA_ENV:-}" == *$'\r'* ]]; then echo "E2E_API_EXTRA_ENV: contains a newline or carriage return; use spaces between KEY=VALUE words" >&2; exit 2; fi
 set -f; extra_env=(); [ -n "${E2E_API_EXTRA_ENV:-}" ] && read -r -a extra_env <<<"$E2E_API_EXTRA_ENV"; set +f
 i=0
 for kv in ${extra_env[@]+"${extra_env[@]}"}; do  # each word must be KEY=VALUE, or env(1) would run it as a command or read it as an option

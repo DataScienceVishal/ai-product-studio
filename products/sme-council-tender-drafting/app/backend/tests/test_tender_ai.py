@@ -312,6 +312,13 @@ def task_id(database, tenant):
         return task.id
 
 
+def _billed(tin, tout):
+    """T-455: the runner records the billed usage that run_task notes in TASK_USAGE; a fake handler must note it too."""
+    usage = llm_mod.TASK_USAGE.get()
+    usage[0] += tin; usage[1] += tout
+    return tin, tout
+
+
 def _row(database, task_id) -> AITask:
     with database.sessions() as db:
         return db.get(AITask, task_id)
@@ -319,7 +326,7 @@ def _row(database, task_id) -> AITask:
 
 def test_runner_runs_a_task_and_records_tokens(database, task_id):
     beats = []
-    handlers = {"draft": lambda sessions, task, heartbeat, provider: (heartbeat(), beats.append(1), (7, 3))[2]}
+    handlers = {"draft": lambda sessions, task, heartbeat, provider: (heartbeat(), beats.append(1), _billed(7, 3))[2]}
     assert runner_mod.run_one(database.sessions, LEASE, handlers)
     row = _row(database, task_id)
     assert (row.status, row.input_tokens, row.output_tokens, row.attempts, row.lease_until) == ("done", 7, 3, 1, None)
@@ -578,7 +585,7 @@ def _flaky_commit(monkeypatch, fails):
 
 def test_b5_final_write_fails_then_succeeds_task_ends_done_once(database, task_id, monkeypatch):
     state = _flaky_commit(monkeypatch, 2)
-    handlers = {"draft": lambda sessions, task, heartbeat, provider: (7, 3)}
+    handlers = {"draft": lambda sessions, task, heartbeat, provider: _billed(7, 3)}
     assert runner_mod.run_one(database.sessions, LEASE, handlers)
     row = _row(database, task_id)
     assert (row.status, row.attempts, row.input_tokens, row.output_tokens, row.lease_until) == ("done", 1, 7, 3, None)
@@ -617,7 +624,7 @@ def test_b5_a_write_that_landed_but_looked_failed_adds_tokens_once(database, tas
         return out
     monkeypatch.setattr(runner_mod, "_finish", landed_then_error)
     monkeypatch.setattr(runner_mod, "FINAL_WRITE_BACKOFF", (0,))
-    runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: (7, 3)})
+    runner_mod.run_one(database.sessions, LEASE, {"draft": lambda s, t, h, p: _billed(7, 3)})
     row = _row(database, task_id)
     assert (row.status, row.input_tokens, row.output_tokens, row.attempts) == ("done", 7, 3, 1)
 
@@ -757,7 +764,7 @@ def test_t434_transient_handler_error_on_attempt_1_requeues_then_reruns_to_done(
         calls.append(task.attempts)
         if len(calls) == 1:
             raise _db_down()
-        return (5, 2)
+        return _billed(5, 2)
     assert runner_mod.run_one(database.sessions, LEASE, {"draft": handler})
     row = _row(database, task_id)
     assert (row.status, row.error_code, row.attempts, row.input_tokens) == ("queued", None, 1, 0)

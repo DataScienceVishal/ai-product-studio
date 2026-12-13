@@ -14,7 +14,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, exists, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..ai import AIUnavailable, reservation_estimate
@@ -516,13 +516,27 @@ def enforce_version_cap(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.
         db.execute(delete(Draft).where(Draft.tenant_id == tenant_id, Draft.id.in_(victims)))
 
 
+def confirmed_questions(tenant_id: uuid.UUID, pack_id: uuid.UUID):
+    return select(Requirement).where(Requirement.tenant_id == tenant_id, Requirement.pack_id == pack_id,
+                                     Requirement.status == "confirmed", Requirement.kind == "question")
+
+
+def undrafted_clause(tenant_id: uuid.UUID):
+    """T-445 F-1/F-2: the one rule for "this confirmed question has no draft". A correlated NOT EXISTS (not NOT IN), so it uses the
+    index on drafts.requirement_id and stays bounded by the pack."""
+    return ~exists().where(Draft.tenant_id == tenant_id, Draft.requirement_id == Requirement.id)
+
+
+def count_undrafted(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID) -> int:
+    q = confirmed_questions(tenant_id, pack_id).where(undrafted_clause(tenant_id))
+    return db.scalar(select(func.count()).select_from(q.subquery())) or 0
+
+
 def draftable(db: Session, tenant_id: uuid.UUID, pack_id: uuid.UUID, target: uuid.UUID | None) -> list[Requirement]:
-    q = select(Requirement).where(Requirement.tenant_id == tenant_id, Requirement.pack_id == pack_id,
-                                  Requirement.status == "confirmed", Requirement.kind == "question")
+    q = confirmed_questions(tenant_id, pack_id)
     if target is not None:
         return list(db.scalars(q.where(Requirement.id == target)))
-    has = select(Draft.requirement_id).where(Draft.tenant_id == tenant_id)
-    return list(db.scalars(q.where(Requirement.id.not_in(has)).order_by(Requirement.seq).limit(MAX_PER_TASK)))
+    return list(db.scalars(q.where(undrafted_clause(tenant_id)).order_by(Requirement.seq).limit(MAX_PER_TASK)))
 
 
 _settings = None

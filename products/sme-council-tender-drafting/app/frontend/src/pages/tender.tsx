@@ -52,6 +52,9 @@ export function checkWaitReason(s: PackStatus | null, undrafted = 0): string {
 const AI_HINT = "Verify your email to use AI drafting.";
 const AI_HINT_ID = "ai-hint";
 const heldProps = (held: boolean) => (held ? { "aria-describedby": AI_HINT_ID } : {});
+/** T-445 F-3: the check button is described by every hint that is on screen: the AI hold hint and/or the "wait for step 1" hint. */
+export const checkDescribedBy = (held: boolean, checkReady: boolean): string | undefined =>
+  [held ? AI_HINT_ID : null, checkReady ? null : CHECK_HINT_ID].filter(Boolean).join(" ") || undefined;
 function AiHint({ held }: { held: boolean }) {
   return held ? <p id={AI_HINT_ID} className="mt-3 text-sm text-slate-700" data-testid="ai-hint">{AI_HINT}</p> : null;
 }
@@ -406,7 +409,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
         </div>
         {!["drafting", "ready"].includes(state) && <div className="mt-3"><Link to={`/coverage?id=${id}`} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">Coverage and sign-off</Link></div>}
         {["drafting", "ready"].includes(state) && (
-          <ol className="mt-4 space-y-3" aria-label="Steps, in order">
+          <ol role="list" className="mt-4 space-y-3" aria-label="Steps, in order">  {/* T-445 F-4: numbers are written out (preflight removes list-style); role keeps list semantics in Safari */}
             <li className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">1.</span>
               <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={() => act("draft")}>Draft the answers</Button>
@@ -414,7 +417,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
             <li className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">2.</span>
               <Button variant="secondary" busy={working} disabled={busy || held || !checkReady}
-                {...(held ? heldProps(held) : checkReady ? {} : { "aria-describedby": CHECK_HINT_ID })} onClick={() => act("check")}>Check the claims</Button>
+                aria-describedby={checkDescribedBy(held, checkReady)} onClick={() => act("check")}>Check the claims</Button>
               {!checkReady && <span id={CHECK_HINT_ID} data-testid="check-hint" className="text-sm text-slate-700">{checkWaitReason(status, undrafted)}</span>}
             </li>
             <li className="flex flex-wrap items-center gap-3">
@@ -430,7 +433,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
 
       {questions.length > 0 && (
         <Card title="Questions">
-          <ol className="space-y-2">
+          <ol role="list" className="space-y-2">
             {questions.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-3">
                 <span className="text-slate-800"><strong>{r.ref || `Q${r.seq}`}</strong> <span dir="auto">{r.text.slice(0, 160)}{r.text.length > 160 ? "…" : ""}</span></span>
