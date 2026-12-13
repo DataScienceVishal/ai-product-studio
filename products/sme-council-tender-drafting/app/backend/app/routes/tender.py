@@ -195,6 +195,10 @@ def upload_evidence_document(request: Request, file: UploadFile = File(...), cat
     return _ingest(request, db, me, file, kind="evidence", pack=None, category=category)
 
 
+# Refusals that did not spend a parse slot on a bad file: a busy parser, or the parse service itself being down.
+UNCHARGED_REFUSALS = ("busy", "tenant_busy", "parse_unavailable")
+
+
 def _check_daily_caps_before_parse(db: Session, s, tenant_id) -> None:
     """Refuse with the same 429s as the post-parse check when the tenant is already at or over today's caps."""
     since = datetime.now(timezone.utc) - timedelta(days=1)
@@ -242,54 +246,58 @@ def _ingest(request: Request, db: Session, me: Current, file: UploadFile, *, kin
                                      max_file_chars=s.upload_max_file_chars)
     except ingest.Refused as refusal:
         log.info("upload refused", extra={"code": refusal.code, "kind": kind})
-        if refusal.code not in ("busy", "tenant_busy"):  # a refused or timed-out parse spent a parse slot: charge it
+        if refusal.code not in UNCHARGED_REFUSALS:  # a refused or timed-out parse spent a parse slot: charge it
             request.app.state.limiter.hit(f"upload-failed:{tenant_id}", s.upload_failures_per_hour, 3600.0)
         raise AppError(refusal.status, refusal.code, refusal.message,
                        headers={"Retry-After": str(refusal.retry_after)} if refusal.retry_after else None)
-    if kind == "tender" and any(ingest.is_image_only_page(parsed.kind, p["text"]) for p in parsed.pages):
-        raise AppError(*_refusal("image_only"))
-    # Serialise this tenant's uploads for the checks and the write, so the size and page caps cannot be overshot by
-    # parallel requests (the lock is released at commit or rollback).
-    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"upload:{tenant_id}"})
-    if db.scalar(scoped(SourceDocument, tenant_id).where(SourceDocument.sha256 == sha,
-                                                         SourceDocument.deleted_at.is_(None))) is not None:
-        raise AppError(409, "duplicate_document", "You've already uploaded that file.")
-    _check_pack_size(db, s, tenant_id, pack_id, len(data))
-    since = datetime.now(timezone.utc) - timedelta(days=1)
-    pages_today = db.scalar(select(func.coalesce(func.sum(SourceDocument.page_count), 0))
-                            .where(SourceDocument.tenant_id == tenant_id, SourceDocument.created_at > since))
-    if pages_today + parsed.quota_pages > s.upload_pages_per_day:
-        raise AppError(429, "page_limit", "You've reached today's page limit for uploads. Try again tomorrow.")
-    new_chars = sum(len(p["text"]) for p in parsed.pages)
-    chars_today = db.scalar(select(func.coalesce(func.sum(DocumentPage.char_count), 0))
-                            .join(SourceDocument, SourceDocument.id == DocumentPage.document_id)
-                            .where(DocumentPage.tenant_id == tenant_id, SourceDocument.created_at > since))
-    if chars_today + new_chars > s.upload_chars_per_day:
-        raise AppError(429, "char_limit", "You've reached today's text limit for uploads. Try again tomorrow.")
-    if kind == "evidence":
-        _check_evidence_library(db, s, tenant_id, len(data), new_chars)
-    doc = SourceDocument(tenant_id=tenant_id, kind=kind, pack_id=pack_id,
-                         filename=ingest.clean_filename(file.filename), category=category, sha256=sha, mime=parsed.mime,
-                         page_count=parsed.quota_pages, page_mode=parsed.page_mode, size_bytes=len(data),
-                         status="parsed", created_by=user_id)
-    db.add(doc)
-    try:
-        db.flush()
-        db.add_all(DocumentPage(tenant_id=tenant_id, document_id=doc.id, page_no=i, text=p["text"],
-                                char_count=len(p["text"]), image_only=ingest.is_image_only_page(parsed.kind, p["text"]))
-                  for i, p in enumerate(parsed.pages, start=1))
-        passages = chunk_pages(parsed.pages) if kind == "evidence" else []
-        numbers = next_numbers(db, tenant_id, len(passages))
-        db.add_all(EvidenceItem(tenant_id=tenant_id, display_no=no, document_id=doc.id, page_from=p.page_from,
-                                page_to=p.page_to, heading=p.heading, text=p.text)
-                   for no, p in zip(numbers, passages))
-        db.commit()
-    except IntegrityError:  # backstop: the unique (tenant, sha256) decides
-        db.rollback()
-        raise AppError(409, "duplicate_document", "You've already uploaded that file.")
-    log.info("document parsed", extra={"document_id": str(doc.id), "kind": kind, "pages": len(parsed.pages),
-                                       "passages": len(passages)})
-    return doc_out(doc) | {"passages": len(passages)}
+    try:  # the parse ran: any refusal from here on also spent a parse slot, so it is charged like a failed parse
+        if kind == "tender" and any(ingest.is_image_only_page(parsed.kind, p["text"]) for p in parsed.pages):
+            raise AppError(*_refusal("image_only"))
+        # Serialise this tenant's uploads for the checks and the write, so the size and page caps cannot be overshot by
+        # parallel requests (the lock is released at commit or rollback).
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"upload:{tenant_id}"})
+        if db.scalar(scoped(SourceDocument, tenant_id).where(SourceDocument.sha256 == sha,
+                                                             SourceDocument.deleted_at.is_(None))) is not None:
+            raise AppError(409, "duplicate_document", "You've already uploaded that file.")
+        _check_pack_size(db, s, tenant_id, pack_id, len(data))
+        since = datetime.now(timezone.utc) - timedelta(days=1)
+        pages_today = db.scalar(select(func.coalesce(func.sum(SourceDocument.page_count), 0))
+                                .where(SourceDocument.tenant_id == tenant_id, SourceDocument.created_at > since))
+        if pages_today + parsed.quota_pages > s.upload_pages_per_day:
+            raise AppError(429, "page_limit", "You've reached today's page limit for uploads. Try again tomorrow.")
+        new_chars = sum(len(p["text"]) for p in parsed.pages)
+        chars_today = db.scalar(select(func.coalesce(func.sum(DocumentPage.char_count), 0))
+                                .join(SourceDocument, SourceDocument.id == DocumentPage.document_id)
+                                .where(DocumentPage.tenant_id == tenant_id, SourceDocument.created_at > since))
+        if chars_today + new_chars > s.upload_chars_per_day:
+            raise AppError(429, "char_limit", "You've reached today's text limit for uploads. Try again tomorrow.")
+        if kind == "evidence":
+            _check_evidence_library(db, s, tenant_id, len(data), new_chars)
+        doc = SourceDocument(tenant_id=tenant_id, kind=kind, pack_id=pack_id,
+                             filename=ingest.clean_filename(file.filename), category=category, sha256=sha, mime=parsed.mime,
+                             page_count=parsed.quota_pages, page_mode=parsed.page_mode, size_bytes=len(data),
+                             status="parsed", created_by=user_id)
+        db.add(doc)
+        try:
+            db.flush()
+            db.add_all(DocumentPage(tenant_id=tenant_id, document_id=doc.id, page_no=i, text=p["text"],
+                                    char_count=len(p["text"]), image_only=ingest.is_image_only_page(parsed.kind, p["text"]))
+                      for i, p in enumerate(parsed.pages, start=1))
+            passages = chunk_pages(parsed.pages) if kind == "evidence" else []
+            numbers = next_numbers(db, tenant_id, len(passages))
+            db.add_all(EvidenceItem(tenant_id=tenant_id, display_no=no, document_id=doc.id, page_from=p.page_from,
+                                    page_to=p.page_to, heading=p.heading, text=p.text)
+                       for no, p in zip(numbers, passages))
+            db.commit()
+        except IntegrityError:  # backstop: the unique (tenant, sha256) decides
+            db.rollback()
+            raise AppError(409, "duplicate_document", "You've already uploaded that file.")
+        log.info("document parsed", extra={"document_id": str(doc.id), "kind": kind, "pages": len(parsed.pages),
+                                           "passages": len(passages)})
+        return doc_out(doc) | {"passages": len(passages)}
+    except AppError as err:
+        request.app.state.limiter.hit(f"upload-failed:{tenant_id}", s.upload_failures_per_hour, 3600.0)
+        raise
 
 
 def _check_evidence_library(db: Session, s, tenant_id: uuid.UUID, size: int, chars: int) -> None:

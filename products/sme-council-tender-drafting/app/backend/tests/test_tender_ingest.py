@@ -1029,13 +1029,13 @@ def test_worker_uid_switch_refused_fails_closed(monkeypatch):
         raise PermissionError("uid switch refused")
     monkeypatch.setattr(ingest.subprocess, "Popen", refuse)
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
-    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_unavailable"}
 
 
 @pytest.mark.parametrize("bad", ["nope", "-5", "10002.5"])
-def test_invalid_worker_uid_is_parse_failed_not_500(monkeypatch, bad):
+def test_invalid_worker_uid_is_parse_unavailable_not_500(monkeypatch, bad):
     monkeypatch.setenv("PARSE_WORKER_UID", bad)
-    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_failed"}
+    assert ingest.run_worker("txt", b"Some plain policy text that is long enough.", 60) == {"ok": False, "code": "parse_unavailable"}
 
 
 def test_quota_is_clamped_to_the_text_returned():
@@ -1231,7 +1231,7 @@ def test_uid_switch_refused_names_setuid_not_chown(monkeypatch, caplog):
         raise PermissionError("uid switch refused")
     monkeypatch.setattr(ingest.subprocess, "Popen", refuse)
     monkeypatch.setenv("PARSE_WORKER_UID", "10002")
-    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_failed"}
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_unavailable"}
     assert "CAP_SETUID" in caplog.text and "CAP_CHOWN" not in caplog.text
 
 
@@ -1239,7 +1239,7 @@ def test_input_file_creation_failure_is_parse_failed(monkeypatch):
     def boom(*a, **k):
         raise OSError("no space left")
     monkeypatch.setattr(ingest.tempfile, "TemporaryFile", boom)
-    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_failed"}
+    assert ingest.run_worker("txt", b"x" * 100, 60) == {"ok": False, "code": "parse_unavailable"}
 
 
 def test_word_and_text_page_count_is_the_quota_while_citations_use_stored_pieces(client, db):
@@ -1381,3 +1381,31 @@ def test_worker_process_line_logged_once_and_wrong_uid_refused(monkeypatch, capl
 def test_real_worker_reports_its_uid_and_run_worker_strips_it():
     r = ingest.run_worker("txt", b"A plain sentence that is long enough to keep as a text page of the tender.", 60)
     assert r["ok"] is True and "_proc" not in r
+
+
+def test_post_parse_refusals_are_charged_to_the_failed_bucket(new_client, app, monkeypatch):
+    app.state.settings.upload_failures_per_hour = 2
+    c = new_client(); sign_up(c)
+    assert up(c, "/api/evidence/documents", _ev(1), "a.txt").status_code == 201  # 1 page stored
+    app.state.settings.upload_pages_per_day = 2
+    parsed = []
+    real = ingest.parse_upload
+    monkeypatch.setattr(ingest, "parse_upload", lambda *a, **k: (parsed.append(1), real(*a, **k))[1])
+    big = lambda n: ("Heading\n\n" + tf.words(2400, f"big{n}")).encode()
+    assert len(big(0)) > 8100  # three pages by the text page count (4000 characters each)
+    for n in range(2):  # would go over the daily cap (1 + 3 > 2): parsed, then refused, and charged
+        r = up(c, "/api/evidence/documents", big(n), f"big{n}.txt")
+        assert r.status_code == 429 and r.json()["error"] == "page_limit", r.text
+    assert len(parsed) == 2
+    r = up(c, "/api/evidence/documents", big(9), "big9.txt")
+    assert r.status_code == 429 and r.json()["error"] == "upload_rate_limited"
+    assert "2 failed uploads an hour" in r.json()["message"] and len(parsed) == 2
+
+
+def test_parse_service_down_is_a_503_and_not_charged(new_client, app, monkeypatch):
+    app.state.settings.upload_failures_per_hour = 1
+    c = new_client(); sign_up(c)
+    monkeypatch.setattr(ingest, "run_worker", lambda *a, **k: {"ok": False, "code": "parse_unavailable"})
+    for n in range(3):
+        r = up(c, "/api/evidence/documents", _ev(n), f"d{n}.txt")
+        assert r.status_code == 503 and r.json()["error"] == "parse_unavailable" and "Retry-After" in r.headers

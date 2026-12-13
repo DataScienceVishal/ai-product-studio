@@ -20,6 +20,13 @@ Branch `p/sme-council-tender-drafting/T-441`, from main.
 - New tests: failed parses charged and refused before parsing (parse call count unchanged), successes do not charge, over-daily-cap refused before parsing (pages and chars), singular text, peek in memory and fakeredis.
 - The 32-file browser e2e was not rerun (QA to pick up).
 
+## Review round 2 (re-check 1: C-1b, S-7, S-8)
+- C-1b: the whole post-parse section of `_ingest` (image_only, duplicate and pack size under the lock, page_limit / char_limit going over the cap, evidence library full, commit) is wrapped; any `AppError` there charges `upload-failed:{tenant}` before re-raising. Test: `upload_failures_per_hour=2`, `upload_pages_per_day=2`, one page stored, two 3-page uploads refused `page_limit` (parsed), the third refused `upload_rate_limited` with the parser not called.
+- S-7: infrastructure failures (broker unreachable, broker closed early or wrong uid, worker cannot start, private input file cannot be created) now return code `parse_unavailable` (503, Retry-After 60) from `run_worker`, listed in `UNCHARGED_REFUSALS` with `busy` / `tenant_busy`, so an outage cannot lock a firm out. Timeouts, bad broker JSON, oversize output and bad files stay `parse_failed` and are charged. A connect timeout to the broker is a `TimeoutError`, so it is treated as a timeout (charged). Existing tests that asserted `parse_failed` for these infrastructure cases were updated. Test: parse service down gives 503 three times with `upload_failures_per_hour=1`.
+- S-8: the peek test builds the fakeredis limiter directly.
+- S-9 (DECISIONS.md correction on main) not done here: it is a main-branch state file.
+
 ## Results (final tree)
-- Backend full suite `-n 3`: 13696 passed, 72 skipped, 31 xfailed, 0 failed (counted from progress dots).
+- Backend full suite `-n 3`: 13698 passed, 72 skipped, 31 xfailed, 0 failed (counted from progress dots).
 - Frontend: vitest 357 passed, tsc clean, build OK.
+- The 32-file browser e2e was not rerun (QA to pick up).

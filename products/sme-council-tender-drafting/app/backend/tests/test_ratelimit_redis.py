@@ -516,8 +516,7 @@ def test_cancelled_request_task_still_gets_cancelled_error_when_future_is_cancel
 
 
 def test_peek_records_nothing_in_redis_and_in_memory(server):
-    for limiter in (_limiter(server) if "_limiter" in globals() else RateLimiter(
-            redis_client=fakeredis.FakeRedis(server=server)), RateLimiter()):
+    for limiter in (RateLimiter(redis_client=fakeredis.FakeRedis(server=server)), RateLimiter()):
         assert limiter.hit("p", 1, 3600.0, peek=True) is None
         assert limiter.hit("p", 1, 3600.0, peek=True) is None  # still nothing recorded
         assert limiter.hit("p", 1, 3600.0) is None
