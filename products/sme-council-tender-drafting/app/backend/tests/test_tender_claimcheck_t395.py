@@ -54,3 +54,19 @@ def test_homoglyph_name_not_in_evidence_blocks_even_with_latin_twin_present():
 
 def test_accent_difference_is_not_a_new_name():
     assert cc.names_missing("Our lead Zoë Núñez runs it.", "Our lead Zoe Nunez runs it.") == []
+
+
+# ---- round 2 (review C1): a format character must never hide a name or split an honest one ----
+@pytest.mark.parametrize("claim", ["We supply the​Asda stores.", "We work with⁠Asda stores.", "We supply 2​Asda stores.",
+                                   "We supply x™Asda stores."])
+def test_glued_name_is_still_checked(claim):
+    assert "Asda" in " ".join(cc.names_in(claim))
+    assert cc.names_missing(claim, "We supply Tesco stores.") != []
+
+
+def test_zwsp_between_names_is_not_a_false_block():
+    assert cc.names_missing("Sarah​O'Brien leads.", "Sarah O'Brien leads.") == []
+
+
+def test_u2018_apostrophe_prefix():
+    assert cc.names_missing("Sarah O‘Brien leads.", "Sarah O'Brien leads.") == []

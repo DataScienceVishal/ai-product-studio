@@ -114,7 +114,7 @@ _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3
 # T-395: a name may hold any Unicode letter (Núñez, Zoë, L'Oréal, a Cyrillic look-alike inside a Latin name): the capital that starts a
 # word is any upper-case Latin, Greek or Cyrillic letter, the rest of it any letter. U+02BC is folded to ' by `_fold_names`, U+2019 by `match_tokens`.
 _UC = "A-Z" + "".join(c for c in map(chr, range(0xC0, 0x530)) if c.isupper())
-_APOS = "'\u2019\u02bc"
+_APOS = "'\u2018\u2019\u02bc"
 _NAME_W = rf"(?:[A-Z][{_APOS}])?[{_UC}][^\W\d_]+"
 _CAPS_RUN = re.compile(rf"\b{_NAME_W}(?:\s+{_NAME_W})+")   # T-382: O'Brien joins a run
 
@@ -417,11 +417,27 @@ def _fold_names(s: str) -> str:
     return "".join(c for c in s if unicodedata.category(c) != "Cf").replace("\u02bc", "'")
 
 
+def _cf_to_space(s: str) -> str:
+    return "".join(" " if unicodedata.category(c) == "Cf" else c for c in s)
+
+
 def names_in(span: str) -> list[str]:
+    """T-395 round 2: the names of two readings, unioned, so this never checks fewer names than the raw text gives: the raw text with each
+    format character (zero-width and the like) read as a space, and the NFKC-folded text likewise (U+02BC as '). A name glued to a
+    lowercase word or digit by a zero-width character ("the<ZWSP>Asda", "x(TM)Asda") is thus still read, and "Sarah<ZWSP>O'Brien" is two words."""
+    raw = _cf_to_space(span).replace("\u02bc", "'")
+    out = _names_in_one(raw)
+    folded = _cf_to_space(unicodedata.normalize("NFKC", span)).replace("\u02bc", "'")
+    if folded != raw:
+        out += [n for n in _names_in_one(folded) if n not in out]
+    return out
+
+
+def _names_in_one(span: str) -> list[str]:
     """Proper names in a span: each run of capitalised words, markers ignored. A sentence-initial common word ("We", "Our",
     "The") is not part of a name and is dropped from the front of a run that starts the span. Every other capitalised word
     that is not the first of a sentence and not a stop word is returned too, so a single-word name is checked."""
-    s = re.sub(r"\bFY\s?(?=\d)", " ", _fold_names(strip_marks(span)))   # T-293: "FY2025/26" names a financial year, not an organisation
+    s = re.sub(r"\bFY\s?(?=\d)", " ", strip_marks(span))   # T-293: "FY2025/26" names a financial year, not an organisation
     out, seen = [], set()                  # seen: every word of every name in out (T-290: no re-splitting per word)
     for m in _CAPS_RUN.finditer(s):
         words = m.group(0).split()
