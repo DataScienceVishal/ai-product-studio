@@ -111,7 +111,12 @@ _BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
 _NUM = re.compile(r"(£)?(\d[\d,]*(?:\.\d+)?)(%)?")
 _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3,5}|\bCHAS\b|\bSafe\s?Contractor\b|\bBICSc\b|"
                    r"\bConstructionline\b|\bCyber\s+Essentials(?:\s+Plus)?\b|\bSSIP\b|\bOHSAS\s?\d+|\bPAS\s?\d+")
-_CAPS_RUN = re.compile(r"\b(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+(?:\s+(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+)+")   # T-382: O'Brien joins a run
+# T-395: a name may hold any Unicode letter (Núñez, Zoë, L'Oréal, a Cyrillic look-alike inside a Latin name): the capital that starts a
+# word is any upper-case Latin, Greek or Cyrillic letter, the rest of it any letter. U+02BC is folded to ' by `_fold_names`, U+2019 by `match_tokens`.
+_UC = "A-Z" + "".join(c for c in map(chr, range(0xC0, 0x530)) if c.isupper())
+_APOS = "'\u2019\u02bc"
+_NAME_W = rf"(?:[A-Z][{_APOS}])?[{_UC}][^\W\d_]+"
+_CAPS_RUN = re.compile(rf"\b{_NAME_W}(?:\s+{_NAME_W})+")   # T-382: O'Brien joins a run
 
 
 def strip_marks(s: str) -> str:
@@ -406,11 +411,17 @@ def _starts_unit_at(s: str, pos: int) -> bool:
     return bool(_UNIT_END.search(s, j, pos))
 
 
+def _fold_names(s: str) -> str:
+    """T-395: NFKC, no format characters, and U+02BC as '  (U+2019 is kept, so names are reported as written; match_tokens folds it). Applied to both sides of the name test."""
+    s = unicodedata.normalize("NFKC", s)
+    return "".join(c for c in s if unicodedata.category(c) != "Cf").replace("\u02bc", "'")
+
+
 def names_in(span: str) -> list[str]:
     """Proper names in a span: each run of capitalised words, markers ignored. A sentence-initial common word ("We", "Our",
     "The") is not part of a name and is dropped from the front of a run that starts the span. Every other capitalised word
     that is not the first of a sentence and not a stop word is returned too, so a single-word name is checked."""
-    s = re.sub(r"\bFY\s?(?=\d)", " ", strip_marks(span))   # T-293: "FY2025/26" names a financial year, not an organisation
+    s = re.sub(r"\bFY\s?(?=\d)", " ", _fold_names(strip_marks(span)))   # T-293: "FY2025/26" names a financial year, not an organisation
     out, seen = [], set()                  # seen: every word of every name in out (T-290: no re-splitting per word)
     for m in _CAPS_RUN.finditer(s):
         words = m.group(0).split()
@@ -422,7 +433,7 @@ def names_in(span: str) -> list[str]:
             seen.update(words)
     # one-word names and names split by a lowercase word ("Tesco", "University of Bristol"): every other capitalised word
     # that does not start a sentence and is not a stop word is checked on its own
-    for m in re.finditer(r"\b(?:[A-Z]['\u2019])?[A-Z][A-Za-z]+\b", s):   # T-382: O'Brien / D'Arcy are one name (match_tokens keeps "o'brien")
+    for m in re.finditer(rf"\b{_NAME_W}\b", s):   # T-382: O'Brien / D'Arcy are one name (match_tokens keeps "o'brien")
         w = m.group(0)
         if w in seen or w.casefold() in _STOP or _starts_unit_at(s, m.start()):
             continue
@@ -2068,8 +2079,9 @@ def names_missing(span: str, evidence: str) -> list[str]:
     """Proper names of `span` that the evidence text does not hold. Matching is case-insensitive. A multi-word name passes only
     when the whole run is in the evidence or every word is a role title or generic heading (GENERIC_CAPS); a one-word name
     passes when it is in the evidence, a generic word or in SINGLE_ONLY_CAPS."""
-    hay = _text(match_tokens(evidence))
+    hay = _text(match_tokens(_fold_names(evidence)))
     have = set(hay.split())
+    have |= {w.removesuffix("'s") for w in have if w.endswith("'s")}   # T-395 S1: "O'Brien's team" in the evidence holds O'Brien
 
     def generic(w):
         return w in GENERIC_CAPS or w.removesuffix("'s") in GENERIC_CAPS or w.removesuffix("s") in GENERIC_CAPS
