@@ -3,3 +3,4 @@
 Runs add one line per notable result. The Desk clears this back to the header after sending.
 
 - run 2196 (19:19-19:50Z): T-462 (tender name checker) re-check 3 confirmed the last hole is closed but found its mirror image: an invisible mark placed just before ™ ('Tom™kins' with a hidden character) let an invented name through. Fixed (d333231d), full suite green (13881 passed / 0 failed). Waiting for re-check 4, then merge.
+- run 17ea (20:19-21:00Z): T-462 (tender name checker: hidden characters and ™/² marks can no longer split an invented name so it slips through) passed its 4th review and is merged to main (0bed388e); full suite green on the merged tree (13881 passed / 0 failed). Leftover edge cases are low and parked as T-463.
