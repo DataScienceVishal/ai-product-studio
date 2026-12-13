@@ -1423,3 +1423,5 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 - 2026-12-13T17:05Z run 2dd9: T-462 not merged this run: reviewer round 1 found a new fail-open (superscripts/™ inside a word split names) and quadratic runtime; builder fixed both (f50f2d2f, full suite 13818/0). Re-check left to the next run rather than merging past the 45-minute mark. Reversible.
 
 - 2026-12-13T18:12Z run 7299: T-462 left 3 residual space-separated cases ('Tom² kins') unblocked pending reviewer re-check 2; they look identical to the intended honest fix 'Trustpilot² today', blocking needs a word list. Reversible: reviewer may require blocking.
+
+- 2026-12-13T19:02Z run d529 | T-462: accepted reviewer re-check 2 call that 'Tom² kins' / 'Tom½ kins' / 'Tom™ kins' with a space (L10) stay a low follow-up (same text without the mark already passes on main); M4 (combining mark after ²/½/™ splits an invented name) fixed before merge. Reversible.

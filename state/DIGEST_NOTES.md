@@ -7,3 +7,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 2dd9 (17:05Z): tender T-462 built, waiting on one reviewer re-check: the name checker now catches invented names split by hidden characters (soft hyphens, zero-width spaces, superscripts, ™), and stops falsely flagging 'Tesco™' or 'Trustpilot²'. Round 1 review caught a new loophole and a slow path; both fixed. Full backend 13818 pass / 0 fail.
 
 - run 7299 (2026-12-13 17:19-18:12Z): T-462 (names checker: hidden characters inside names) reviewer re-check 1 found one more way an invented name could slip through (a superscript or ™ before a capital letter); builder fixed it (4b62a689, full backend suite 13836 pass / 0 fail). Waiting for reviewer re-check 2, then merge.
+
+- run d529 (18:19-19:02Z): T-462 (tender claim checker, names split by invisible/odd characters) re-check 2 found one more hole (a combining mark after ², ½ or ™ let an invented name through). Fixed (db12ef5d), fuzzed 74.6k claims with no new leaks, full suite green (13855 passed). Waiting for re-check 3, then merge.
