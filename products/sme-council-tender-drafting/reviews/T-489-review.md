@@ -30,3 +30,14 @@ Reviewer: reviewer agent, 2026-12-14. Scope: `git diff main...08b1932a` (5 files
 
 ## Security / performance
 No new endpoints, no new data flows, no new dependencies. The readonly textarea renders user text through React (escaped). The refresh on 409 is one batch of four GETs per failed save, so no cost or loop concern.
+
+## Re-check 1 (head 4f9f9f38)
+
+**Verdict: PASS**
+
+- C-1 fixed. `act(fn, unsaved?)`: `save` passes `text` and `fix` passes `newText`. `lostText` is set only when `unsaved` is given, so a `pack_locked` from any other caller cannot show stale editor text. The new vitest case ("a one-click fix that hits pack_locked shows the fix text, not the editor text") clicks "Remove this sentence" against a 409 `pack_locked` and expects the box to show "We deliver on time.". It is a real regression test: put back the 4ad2ff80 `tender.tsx` and it fails (1 failed, 40 passed in tender.t489.test.tsx). With the fix it passes.
+- S-1: `lostText` is cleared on Edit, after a successful save and after a successful fix. S-3: the message is now set once and the `conflict` reload covers both 409s, so other 409s still reload as before. S-4: the paragraph no longer repeats "signed off elsewhere".
+- S-2: the fixture now has 38 cases, and every one of the 29 Python `isspace()` code points appears in at least one (checked by script; none missing). All 38 give `gate.count_words == draft.count_words == count`. `PY_SPACE` unchanged: the exhaustive scan still gives the same 29 code points.
+- Frontend: vitest 17 files, 549 passed. `tsc -b` exit 0. `npm run build` OK.
+- Backend: `pytest tests/test_tender_word_count_parity.py` against local Postgres 16: 38 passed.
+- Still open (not blocking): add the two-tab sign-off case to the Playwright E2E plan (S-5).
