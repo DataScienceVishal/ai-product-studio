@@ -799,22 +799,28 @@ def quote_run_capped(quote: str, passages: list[str]) -> bool:
 def _signed_cells_only(span: str, source: str) -> bool:
     """T-302: an unsigned plain figure of the claim ("employs 30 staff") that the source holds only as signed whole table cells
     ("| -30 |", "| \u2013 30 |", "| +30 |", "| 30- |"). The figure tests read digits and ignore the sign, so a signed cell backed the
-    unsigned claim; fail closed. A figure that also occurs unsigned anywhere in the source, or that the claim signs itself
-    ("Week -6", "minus 30"), is left to the other tests."""
-    by_key: dict[tuple, list[re.Match]] | None = None   # T-321: the source's plain figures by (digits, percent), built once, not per claim figure
+    unsigned claim; fail closed. A figure that also occurs unsigned anywhere in the source is left to the other tests.
+    T-305: a figure the claim signs itself ("Week -6", "minus 30") is checked too: the source's cells for it must not ALL be signed
+    cells of another class ("+30" against "| -30 |"); and a pound figure of the claim, or a source pound cell ("-\u00a330", "\u00a3-30",
+    "(\u00a330)", "\u00b130"), counts as well. Only ever adds blocks to the T-302 test."""
+    by_key: dict[tuple, list[re.Match]] | None = None   # T-321: the source's figures by (digits, percent), built once, not per claim figure
     verdict: dict[tuple, bool] = {}
     for m in _NUM.finditer(strip_marks(span)):
-        if m.group(1) or _claim_signed(m):
-            continue
+        ccls = _claim_sign_class(m)
         if by_key is None:
             by_key = {}
             for x in _NUM.finditer(source):
-                if not x.group(1):
-                    by_key.setdefault((x.group(2), x.group(3)), []).append(x)
-        key = (m.group(2), m.group(3))
+                by_key.setdefault((x.group(2), x.group(3)), []).append(x)
+        key = (m.group(2), m.group(3), ccls, bool(m.group(1)))
         if key not in verdict:
-            same = by_key.get(key)
-            verdict[key] = bool(same) and all(_signed_cell(source, x) for x in same)
+            allx = by_key.get((m.group(2), m.group(3)), [])
+
+            def other(x: re.Match) -> bool:   # a signed cell of a class other than the claim's
+                c = _signed_cell_class(source, x)
+                return c is not None and c != ccls
+            plain = [x for x in allx if not x.group(1)]
+            # the T-302 test (plain claim figure, plain source figures only) or the T-305 one over all source figures (pound ones too)
+            verdict[key] = (not m.group(1) and bool(plain) and all(other(x) for x in plain)) or (bool(allx) and all(other(x) for x in allx))
         if verdict[key]:
             return True
     return False
@@ -1488,7 +1494,7 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
         key = _fig_key(s, m)
         if not any(k == key and (not (sl or sr) or (cr & sr) or (cl & sl) or (cr & sl if not slc else False) or (cl & sr if not clc else False))
                    for m2, k, (sl, sr, slc) in scope_figs
-                   if not (_signed_cell(sc, m2) and not _claim_signed(m))):   # T-302: a signed cell does not back an unsigned figure
+                   if _cell_backs(sc, m2, _claim_sign_class(m))):   # T-302/T-305: a signed cell backs only a figure signed in the same class
             return False
     return True
 
@@ -1525,7 +1531,7 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
         a = cuts[j - 1]
         b = cuts[j] if j < len(cuts) else len(src)
         return {_fy_key(m) for m in _FY_TOKEN.finditer(src, a, b) if _fy_ok(m)}
-    cand = [(_fig_key(src, m2), _near_words(src, m2, label=True), m2.start(), _signed_cell(src, m2)) for m2 in _NUM.finditer(src)
+    cand = [(_fig_key(src, m2), _near_words(src, m2, label=True), m2.start(), _signed_cell_class(src, m2)) for m2 in _NUM.finditer(src)
             if not any(a <= m2.start() < b for a, b in fy)]
     drop = lambda ws: {w for w in ws if w not in _STOP_STEMS}  # noqa: E731
     skipped_ref = weak = False
@@ -1555,12 +1561,12 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
         if not cr:
             continue
         key = _fig_key(s, m)
-        csg = _claim_signed(m)
+        csg = _claim_sign_class(m)
         memo_key = (key, frozenset(cr), csg)   # T-321: the verdict for a figure depends on these only, so a repeated figure is judged once
         if memo_key not in verdicts:
-            same = [(sl, sr, slc, pos) for (sl, sr, slc), pos, sgn in cand_by_key.get(key, ()) if not (sgn and not csg)]
+            same = [(sl, sr, slc, pos) for (sl, sr, slc), pos, sgn in cand_by_key.get(key, ()) if sgn is None or sgn == csg]   # T-305: a signed cell backs only the same sign class
             if not same:
-                verdicts[memo_key] = None
+                verdicts[memo_key] = (False, False) if cand_by_key.get(key) else None   # T-305 C1: candidates all dropped by sign class: fail closed
             else:
                 ok = [(cr & sr) or (not slc and cr & sl) for sl, sr, slc, pos in same
                       if (not (sl or sr) or (cr & sr) or (not slc and cr & sl))
@@ -1993,21 +1999,76 @@ _CELL_SIGN_R = re.compile(rf"\s*(?:%\s*)?{_SIGN}\s*(?:\||$)")
 def _claim_signed(m: re.Match) -> bool:
     """T-302: the claim figure of `m` carries its own sign ("Week -6", "(-30)", "minus 30"). A symbol sign counts only when it touches the digits and follows the start, a
     space or "(": "12-30", "12 - 30" and "Eastvale \u2014 30 staff" are unsigned; "minus 30" counts.
-    T-321: the same as searching `m.string[:m.start()]`, through a window: a sign cue spans at most 3 characters at the end, and
-    "minus" takes a whitespace run plus 6 (`pos`/`endpos` keep `^` and `$` exact)."""
+    T-305: the answer of `_claim_sign_class` (also unsigned: "12 -30", a sign after a number and a space)."""
+    return _claim_sign_class(m) is not None
+
+
+_MINUS_CH = "-\u2212\u2013\u2014\u2012\u2010\ufe63\uff0d"
+_SIGN_EXT = rf"[{_MINUS_CH}+]"
+_CELL_L = re.compile(rf"(?:^|\|)\s*(?P<par>\(\s*)?(?P<pm>\u00b1\s*)?(?:(?P<w>(?i:minus))\s+|(?P<s>{_SIGN_EXT})\s*)?(?:\u00a3\s*)?(?:(?P<s2>{_SIGN_EXT})\s*)?$")
+_CELL_R = re.compile(rf"\s*(?:%\s*)?(?:(?P<s>{_SIGN_EXT})\s*)?(?P<par>\)\s*)?(?:\||$)")
+_SIGN_BACK = _MINUS_CH + "+\u00b1(\u00a3"
+
+
+def _sign_cls(ch: str) -> str:
+    return "+" if ch == "+" else "-"
+
+
+def _claim_sign_class(m: re.Match) -> str | None:
+    """T-305: the sign class of the claim figure of `m` ("-" for minus-like or "minus", "+" for plus), or None when unsigned;
+    it is not None exactly when `_claim_signed(m)`."""
     s, st = m.string, m.start()
-    return _SIGNED_PRE.search(s, max(0, st - 4), st) is not None \
-        or _MINUS_PRE.search(s, max(0, _skip_back_ws(s, st) - 6), st) is not None
+    if _SIGNED_PRE.search(s, max(0, st - 4), st) is not None:
+        if st >= 2 and s[st - 2].isspace():
+            j = _skip_back_ws(s, st - 1)
+            if j > 0 and (s[j - 1].isdigit() or s[j - 1] == "%"):
+                return None   # T-305 F1: "employs 12 -30 staff" is a sloppy range, the sign is not the figure's own
+        return _sign_cls(s[st - 1])
+    if _MINUS_PRE.search(s, max(0, _skip_back_ws(s, st) - 6), st) is not None:
+        return "-"
+    return None
+
+
+def _signed_cell_class(text: str, m: re.Match) -> str | None:
+    """T-305: None when the figure of `m` is not a whole table cell with a sign mark, else "-" (minus-like), "+" or "x" (a mark that
+    is no plain sign: "\u00b130", "(30)", mixed "-30+"; it never equals a claim sign class, so it backs no figure: fail closed).
+    The cell may hold a pound sign between the mark and the digits ("-\u00a330", "\u00a3-30"). A superset of the T-302 `_signed_cell`
+    (the same cells, plus "\u00b1", "(30)", "(-30)", pound-sign shapes and the U+2012, U+2010, U+FE63, U+FF0D minus signs)."""
+    st, en = m.start(), m.end()
+    k = _skip_back_ws(text, st)
+    for _ in range(5):
+        if k > 0 and text[k - 1] in _SIGN_BACK:
+            k = _skip_back_ws(text, k - 1)
+        elif k >= 5 and text[k - 5:k].casefold() == "minus":
+            k = _skip_back_ws(text, k - 5)
+        else:
+            break
+    lo = max(0, k - 1)
+    ml = _CELL_L.search(text, lo, st)
+    mr = _CELL_R.match(text, en)
+    if ml is None or mr is None:
+        return None
+    marks = [c for c in ((_sign_cls(ml.group("s")) if ml.group("s") else None), ("-" if ml.group("w") else None),
+                         (_sign_cls(ml.group("s2")) if ml.group("s2") else None),
+                         (_sign_cls(mr.group("s")) if mr.group("s") else None)) if c]
+    if ml.group("par") or ml.group("pm") or mr.group("par"):
+        marks.append("x")
+    if not marks:
+        return None
+    return marks[0] if all(c == marks[0] for c in marks) else "x"
 
 
 def _signed_cell(text: str, m: re.Match) -> bool:
-    """T-302: the figure of `m` is a whole table cell of `text` with a sign before or after it ("| -30 |", "| \u2013 30 |", "| 30- |", "| +30 |").
-    T-321: windows and start positions instead of slices of the whole prefix and suffix; the answer is the old one."""
-    st, en = m.start(), m.end()
-    i = _skip_back_ws(text, st)
-    lo = max(0, _skip_back_ws(text, i - 1 if i > 0 and text[i - 1] in "-+\u2212\u2013\u2014" else i) - 1)
-    return _SIGNED_L.search(text, lo, st) is not None and _CELL_END.match(text, en) is not None \
-        or _BARE_L.search(text, max(0, i - 1), st) is not None and _CELL_SIGN_R.match(text, en) is not None
+    """T-302: the figure of `m` is a whole table cell of `text` with a sign before or after it ("| -30 |", "| \u2013 30 |", "| 30- |", "| +30 |")
+    (T-305: or any other sign mark, see `_signed_cell_class`)."""
+    return _signed_cell_class(text, m) is not None
+
+
+def _cell_backs(text: str, m2: re.Match, claim_cls: str | None) -> bool:
+    """T-305: the source figure `m2` may back a claim figure of sign class `claim_cls`: a plain figure always (as before), a signed cell only
+    when the claim signs itself with the same class ('+30' is not backed by '| -30 |')."""
+    c = _signed_cell_class(text, m2)
+    return c is None or c == claim_cls
 
 
 def _bare_cell(m: re.Match, scope: str) -> bool:
@@ -2021,10 +2082,10 @@ def _bare_cell(m: re.Match, scope: str) -> bool:
     pct = r"\s*%" if m.group(3) else ""
     # T-302: a signed cell ("-30", "\u2013 30", "+30", "30-") is not the unsigned figure 30 (fail closed); it matches only a claim figure that
     # itself carries a sign ("Week -6", "minus 30").
-    sg = _SIGN
-    claim_signed = _claim_signed(m)
-    sign = rf"(?:{sg}\s*)?" if claim_signed else ""
-    tsign = rf"(?:\s*{sg})?" if claim_signed else ""
+    cls = _claim_sign_class(m)   # T-305: the cell sign must be of the claim's class ("+30" is not backed by "| -30 |")
+    sg = ("[" + _MINUS_CH + "]") if cls == "-" else r"\+"
+    sign = rf"(?:{sg}\s*)?" if cls else ""
+    tsign = rf"(?:\s*{sg})?" if cls else ""
     if re.search(rf"(?:^|\|)\s*{sign}{d}{pct}{tsign}\s*(?=\||$)", scope):
         return True
     return not pct and re.search(rf"(?:^|\|)\s*(?:{d}\s*(?:/|of|out\s+of)\s*\d+|\d+\s*(?:/|of|out\s+of)\s*{d})\s*(?=\||$)", scope) is not None

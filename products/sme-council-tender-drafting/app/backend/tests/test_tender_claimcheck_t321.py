@@ -54,8 +54,9 @@ def test_near_words_signed_and_column_prefix_helpers_match_old():
             figs += 1
             for label in (False, True):
                 assert cc._near_words(text, m, label=label) == old._old_near_words(text, m, label=label), (text, m.span(), label)
-            assert cc._claim_signed(m) == old._old_claim_signed(m), (text, m.span())
-            assert cc._signed_cell(text, m) == old._old_signed_cell(text, m), (text, m.span())
+            # T-305: `_claim_signed` is a subset of the old answer (F1: no sign after a number and a space); `_signed_cell` a superset (exotic signed cells)
+            assert cc._claim_signed(m) <= old._old_claim_signed(m), (text, m.span())
+            assert cc._signed_cell(text, m) >= old._old_signed_cell(text, m), (text, m.span())
             assert cc._digit_slash_before(text, m.start()) == bool(re.search(r"\d\s*/\s*$", text[:m.start()])), (text, m.span())
             assert bool(cc._SLASH_DIGIT.match(text, m.end())) == bool(re.match(r"\s*/\s*\d", text[m.end():])), (text, m.span())
             assert cc._first_stem(text, m.end()) == cc._first_stem(text[m.end():]), (text, m.span())
@@ -115,8 +116,8 @@ def test_hand_picked_inputs_match_old(text):
     for m in cc._NUM.finditer(text):
         for label in (False, True):
             assert cc._near_words(text, m, label=label) == old._old_near_words(text, m, label=label)
-        assert cc._claim_signed(m) == old._old_claim_signed(m)
-        assert cc._signed_cell(text, m) == old._old_signed_cell(text, m)
+        assert cc._claim_signed(m) <= old._old_claim_signed(m)   # T-305: a subset (F1)
+        assert cc._signed_cell(text, m) >= old._old_signed_cell(text, m)   # T-305: a superset (exotic signed cells)
 
 
 # ---- (2) apply_rules on the adversarial spans -------------------------------------------------------------------------------
