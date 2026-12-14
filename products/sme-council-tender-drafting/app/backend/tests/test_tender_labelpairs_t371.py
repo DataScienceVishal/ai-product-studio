@@ -152,4 +152,6 @@ def test_evidence_growth_near_linear():
         return min(out)
 
     small, big = best(16), best(64)
-    assert big < max(small, 0.01) * 12, (small, big)     # 4x the evidence: linear is ~4x, a quadratic term would be ~16x
+    # with small under 10 ms the floor makes this an absolute bound (0.12 s, 4x or more headroom under load), not a ratio; with a larger small it is the
+    # ratio (4x the evidence: linear is ~4x, a quadratic term would be ~16x, bound 12x)
+    assert big < max(small, 0.01) * 12, (small, big)

@@ -32,6 +32,7 @@ _WORD = re.compile(r"[^\W_]+")
 _CITE = re.compile(r"\[[A-Za-z]{1,4}-?\d{1,4}\]")
 _CLAUSE = re.compile(r"(?<!\d),|,(?!\d)|[;:()\[\]]|[.!?](?=\s|\Z)|\s(?:and|but|while|whereas|from|to|than|against|versus|vs|compared|then)\s", re.I)
 _WS = " \t\r\n\f\v"
+_TAILWORD = re.compile(r"[ \t]+([^\W\d_][\w'\u2019-]*)")
 
 
 def _key(m: re.Match) -> str:
@@ -73,6 +74,8 @@ class Pair:
     p_words: list[str]            # the label reading used for a pair the claim names (strict: fewer words)
     unitable: list[str] | None = None   # the label's words when its first word may be the previous value's unit
     heading: list[str] | None = None    # first pair of a run: the gap words in front of the label reading (a heading, a company name)
+    hyear: frozenset[int] | None = None  # T-371b F2: the year heading (a line that is only a year, or a year word in front of the label) this pair sits under
+    tail: list[str] | None = None        # T-371b F3: the words after the value up to a sentence end ("Note: 6 staff left."): prose, not a unit or a next label
 
 
 def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
@@ -84,10 +87,12 @@ def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
     cur: list[Pair] = []
     start = 0            # start of the gap to read the next label from
     first = True         # no pair of the current run precedes (the label may carry heading words)
+    cur_hy: frozenset[int] | None = None   # year heading in effect for the pairs that follow (reset when a run closes)
     i = 0
 
     def close():
-        nonlocal cur
+        nonlocal cur, cur_hy
+        cur_hy = None
         if 2 <= len(cur) <= CAP_PAIRS:
             seen: dict[str, list[tuple[str, ...]]] = {}
             for pr in cur:
@@ -138,16 +143,50 @@ def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
         else:
             q, p = [words[-LABEL_WORDS:]], words[-LABEL_WORDS:]
         key = None if _composite(text, m) else _key(m)
+        if not year:
+            hy = _year_heading(gap, cuts, words)
+            if hy is not None:
+                cur_hy = hy
         head = None
         if first:      # everything in front of the label reading is heading (company or council name, summary title)
             head = (gap[:cuts[-1].end()].split() if cuts else []) + words[:max(0, len(words) - len(p))] if not year else gap.split()
-        cur.append(Pair(key, m.start(), year, q, p, words if (q and len(q) == 2) else None, head))
+        cur.append(Pair(key, m.start(), year, q, p, words if (q and len(q) == 2) else None, head, None if year else cur_hy, _prose_tail(text, m)))
         start, first = _value_end(text, m), False
         if len(cur) > CAP_PAIRS:
             cur = []        # too long to trust; the next pairs start a new run (this one is dropped by close's cap check)
     close()
     starts = {p.vstart for r in runs for p in r}
     return (runs, starts) if runs else None
+
+
+def _year_heading(gap: str, cuts: list, words: list[str]) -> frozenset[int] | None:
+    """T-371b F2: the year a label sits under. Raw text: the line in front of the label is only a year (`2021` or `FY2021/22`). Flat text:
+    a year word in front of the label words ("... 2022 Staff: 22", "2022 Net profit: 5"). None when there is none (the previous heading stays)."""
+    if cuts and gap[cuts[-1].start()] == "\n":
+        a = cuts[-2].end() if len(cuts) > 1 else 0
+        line = gap[a:cuts[-1].start()].strip()
+        if line and _YEAR_WORD.match(line):
+            return _years(line)
+    for j in range(len(words) - 2, -1, -1):
+        if _YEAR_WORD.match(words[j]):
+            return _years(words[j])
+    return None
+
+
+def _prose_tail(text: str, m: re.Match) -> list[str] | None:
+    """T-371b F3: the 2 to 4 alphabetic words that follow a value and end in a full stop (`Note: 6 staff left.`), else None. A unit ("hours"),
+    a next label or a table cell never ends that way, so such a pair is a sentence that happens to follow a colon."""
+    e = _value_end(text, m)
+    out: list[str] = []
+    while len(out) < 5:
+        w = _TAILWORD.match(text, e)
+        if not w:
+            break
+        out.append(w.group(1))
+        e = w.end()
+    if 2 <= len(out) <= 4 and e < len(text) and text[e] in ".!?" and (e + 1 >= len(text) or text[e + 1] in _WS):
+        return out
+    return None
 
 
 def _value_end(text: str, m: re.Match) -> int:
@@ -211,10 +250,12 @@ def unbacked(span: str, quote: str, pool: list[str] | None = None, stem=None, st
     return False
 
 
-def _figure_index(texts, read_) -> tuple[set[str], dict[str, list[tuple[list[Pair], Pair]]]]:
+def _figure_index(texts, read_) -> tuple[set[str], dict[str | None, list[tuple[list[Pair], Pair]]]]:
     """One pass over the evidence (T-371 F1): the figure keys with at least one occurrence that is not a pair value in a run (composite,
     prose, or a text that is not read), and for each key the (run, pair) holders in evidence order. Keeps `_figure_blocked` linear in
     text + claim figures instead of rescanning every text per claim figure."""
+    # id(t) is safe: `texts` is equality-deduped and `read_` holds those same objects, alive for the whole call. A caller that built `read_` from
+    # copies would make every text look unread (all its figures "free"): that only removes blocks, but silently.
     starts_of = {id(t): r[1] for t, r in read_}
     free: set[str] = set()
     for t in texts:
@@ -222,7 +263,7 @@ def _figure_index(texts, read_) -> tuple[set[str], dict[str, list[tuple[list[Pai
         for m in _FIG.finditer(t):
             if _composite(t, m) or m.start() not in starts:
                 free.add(_key(m))
-    holders: dict[str, list[tuple[list[Pair], Pair]]] = {}
+    holders: dict[str | None, list[tuple[list[Pair], Pair]]] = {}
     for _t, (runs, _starts) in read_:
         for run in runs:
             for p in run:
@@ -230,7 +271,7 @@ def _figure_index(texts, read_) -> tuple[set[str], dict[str, list[tuple[list[Pai
     return free, holders
 
 
-def _figure_blocked(span: str, fm: re.Match, index, stem, stop) -> bool:
+def _figure_blocked(span: str, fm: re.Match, index: tuple[set[str], dict[str | None, list[tuple[list[Pair], Pair]]]], stem, stop) -> bool:
     key = _key(fm)
     # 1. every occurrence of the figure in the evidence must be the value of a pair in a run; else it is backed elsewhere
     free, by_key = index
@@ -240,6 +281,12 @@ def _figure_blocked(span: str, fm: re.Match, index, stem, stop) -> bool:
     if not holders:
         return False
     a, b = _clause_of(span, fm.start())
+    # 1b. (T-371b F3) a pair that is really a sentence after a colon ("Note: 6 staff left.") backs a claim whose words next to the figure repeat it
+    tails = [p.tail for _, p in holders if p.tail]
+    if tails:
+        cwt = _claim_stems(span, fm, a, b, stem, stop)
+        if any(cwt & _lstems(t, stem, stop) for t in tails):
+            return False
     # 2. the claim's year (one year token in the clause, not the figure itself)
     ys = [m for m in _YEAR.finditer(span, a, b) if not (m.start() <= fm.start() < m.end())]
     is_year_fig = bool(_YEAR.fullmatch(fm.group(2)))
@@ -250,6 +297,10 @@ def _figure_blocked(span: str, fm: re.Match, index, stem, stop) -> bool:
             return True
     if any(p.year is not None for _, p in holders):
         return False
+    # 2b. (T-371b F2) year-block layout: every pair holding the figure sits under a year heading other than the claim's, and the claim's year has its
+    # own pair of the same label in the run, holding another value
+    if len(year_set) == 1 and not is_year_fig and _year_block_blocked(span, fm, key, next(iter(year_set)), holders, a, b, stem, stop):
+        return True
     # 3. a non-year label: the claim words next to the figure name another pair of the run better than the pairs that hold it
     cw0 = _claim_stems(span, fm, a, b, stem, stop)
     if not cw0:
@@ -267,6 +318,23 @@ def _figure_blocked(span: str, fm: re.Match, index, stem, stop) -> bool:
         qs = max(len(cw & _lstems(ws, stem, stop)) for q in run if q.key == key and q.year is None for ws in q.q_words)
         best = max((len(cw & _lstems(q.p_words, stem, stop)) for q in run if q.key != key and q.year is None), default=0)
         if best < 1 or best <= qs:
+            return False
+    return True
+
+
+def _no_years(ws: list[str]) -> list[str]:
+    return [w for w in ws if not _YEAR_WORD.match(w)]
+
+
+def _year_block_blocked(span, fm, key, y, holders, a, b, stem, stop) -> bool:
+    if not all(p.hyear for _, p in holders) or any(_ymatch(p.hyear, y) for _, p in holders):
+        return False
+    cw = _claim_stems(span, fm, a, b, stem, stop)
+    for run, h in holders:
+        hl = _lstems(_no_years(h.p_words), stem, stop)
+        if not hl or not (cw & hl):
+            return False       # the claim does not name the label of the pair that holds the figure: not read
+        if not any(q.hyear and _ymatch(q.hyear, y) and q.key != key and q.year is None and _lstems(_no_years(q.p_words), stem, stop) == hl for q in run):
             return False
     return True
 
