@@ -159,6 +159,29 @@ def test_apply_rules_time_grows_linearly():
         assert big <= 12 * max(small, 0.02), (unit, small, big)
 
 
+def test_apply_rules_16_to_64kb_ratio_is_near_linear():
+    """T-360 (review T-356 S1): the 8 to 32 KB test above lets a modest quadratic term through (32 KB about 1 s). This one
+    compares 16 KB with 64 KB, where a quadratic term has 4x the room to show.
+
+    Bound 8x. Linear growth gives 4x (less, because of fixed cost) and pure quadratic 16x; 8x is their geometric mean, so a
+    noisy box has to double the linear ratio before it fails. For a cost L + q at 16 KB where q is quadratic, the ratio is
+    (4L + 16q) / (L + q), which passes 8x only when q is under L / 2: a quadratic share of half the linear cost is caught
+    (the 8 to 32 KB test needed about 4x the linear cost). Best of 3 per size, interleaved so load hits both sizes alike,
+    and a ratio over the bound is re-measured once before failing, so only growth that repeats fails."""
+    def ratio(unit: str) -> tuple[float, float]:
+        small, big = [], []
+        for _ in range(3):
+            small.append(_apply(unit, 16_000)[0])
+            big.append(_apply(unit, 64_000)[0])
+        return min(small), min(big)
+
+    for unit in ("2025 ", "2025 / "):
+        small, big = ratio(unit)
+        if big > 8 * max(small, 0.02):
+            small, big = ratio(unit)
+        assert big <= 8 * max(small, 0.02), (unit, small, big)
+
+
 @pytest.mark.parametrize("unit", ["2025 ", "2025 / ", "12 vans, ", "up 5 ", "a: 3 "])
 def test_near_words_walk_is_bounded_by_the_text(monkeypatch, unit):
     """`_last_sep` walks back from a figure to the previous separator; a figure's own digit is one, so the walks do not overlap."""
