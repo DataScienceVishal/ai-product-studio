@@ -11,3 +11,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 3ce4: T-360 merged (tighter near-linear timing test at 64 KB, closed-group eval test, ledger hook documented). Suite 13886 pass.
 
 - run ff84 (2026-12-14T00:44Z): tender claim checker speed fix merged (T-371 F1). A huge pathological claim now checks in 0.12 s instead of 3.2 s; same verdicts on 60,720 test cases. Full suite green (13,890 pass).
+
+- run 63b0 (01:19-02:20Z): tender claim checker: invented claims that quote the wrong year from a "2021 / 2022" style block now get blocked (T-371b, merged 3b261cc6). An attempted fix for one honest false block was dropped after review found it let invented claims through twice; that honest case stays blocked (safe side). Full suite green (13,954 pass / 0 fail).
