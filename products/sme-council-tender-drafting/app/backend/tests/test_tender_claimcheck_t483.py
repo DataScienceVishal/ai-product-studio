@@ -20,6 +20,16 @@ HONEST_EXPORT = [
     " (excess £250,000).", " (excess £2 500).", " (excess £12 500 staff).",
 ]
 
+STRAY = ["£5,m", "5,m", "£5,000,k", "£5,.000m", "£5,,000,000", "£5,000,,000", "£5,,000k"]
+STRAY_BLOCK = [f"{o}{w} {f})." if o == " (" else f"{o}{w} {f}." for o in (" (", " [", " - ") for w in ("excess", "deductible", "reserve", "uninsured", "pending", "staff")
+               for f in STRAY]
+STRAY_BLOCK = [t.replace(" [", " [", 1).replace(")", "]", 1) if t.startswith(" [") else t for t in STRAY_BLOCK]
+
+
+@pytest.mark.parametrize("tail", STRAY_BLOCK)
+def test_stray_separator_fails_closed(tail):
+    assert not exported(tail)
+
 
 @pytest.mark.parametrize("tail", SEP_BLOCK)
 def test_separator_spelling_of_cited_figure_blocks(tail):
