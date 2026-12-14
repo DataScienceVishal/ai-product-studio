@@ -46,6 +46,9 @@ BLOCK += [
     " (excess £5,000k).", " (excess £5.0m).", " (excess £5 m).", " (excess £5m per claim).", " [deductible £5m].", " — deductible £5m.",
     " (aggregate £5m) (excess).", " (aggregate £5m; excess).", " (aggregate £5m) and excess.", " (cover £5m per claim) (excess).",
     " (aggregate £5m), excess.",
+    # T-477 C1: end marker inside the still-open restatement bracket
+    " (cover £5m.) excess.", " (cover £5m.) (excess).", " (aggregate £5m.) not held.", " (cover £5m | excess).",
+    " (cover £5m\nexcess).", " (cover £5m. pending).",
     " (self-insured).", " (foo £5m).", " (unknown £5m).", " (aggregate excess £5m).",
     " (lapsed 5m).",   # side effect of the S2 value check (same value as the cited figure, any word not on the allow-list)
     " (excess 5m).", " - excess 5m.", " (excess 5 million).", " (excess 5,000k).", " (deductible 5m).", " [reserve 5m].", " (EXCESS 5M).",

@@ -1090,13 +1090,17 @@ _UNIT_MULT = {"": 1, "k": 10**3, "m": 10**6, "million": 10**6, "bn": 10**9}
 
 # T-477: a restatement is clean only when the bracket closes right after the figure and the clause then ends ("(aggregate \u00a35m)." but
 # not "(aggregate \u00a35m) (excess)." or "(aggregate \u00a35m; excess)"): the value check alone used to block those rows by side effect
-_RESTATE_END = re.compile(r"\s*(?:[)\]]\s*)?(?:$|\.(?!\w)|\|)")
+# C1 fix: an opened bracket must close before any end marker (no "." / "|" / line end inside it), and a "." may not sit right before a close bracket.
+# `$` has no re.M: the passage is split into lines upstream.
+_RESTATE_END_BRACKET = re.compile(r"\s*[)\]]\s*(?:$|\.(?!\w)|\|)")
+_RESTATE_END_DASH = re.compile(r"\s*(?:$|\.(?![\w)\]])|\|)")
 
 
 def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str], text: str) -> bool:
     """T-477: True when the `_AFTER_WORD_FIG` match `w` repeats the cited figure (same value, same or no currency sign) after a word
     that is not a restatement word, or after a restatement word with anything but a clean clause end behind it."""
-    if w.group(1).lower() in _RESTATE_W and _RESTATE_END.match(text, w.end()):
+    end_re = _RESTATE_END_DASH if w.group(0).lstrip()[0] not in "([" else _RESTATE_END_BRACKET
+    if w.group(1).lower() in _RESTATE_W and end_re.match(text, w.end()):
         return False
     if w.group(2) and w.group(2) != claim_key[0]:
         return False
