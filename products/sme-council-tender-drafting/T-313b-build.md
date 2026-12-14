@@ -9,7 +9,7 @@ Branch `p/sme-council-tender-drafting/T-313b`, from main 32de4004.
 4. **ADR.** `ADR/0002-signer-attestation.md` amendment: removed-signer attestation counts (intended), revert steps for packs left `ready` (fail closed). Lazy re-judge NOT built (GET with side effect; documented instead). DESIGN.md line updated.
 
 ## Tests
-New: `tests/test_tender_t313b.py` (18 cases), migration test in `tests/test_migrations.py`, changes in `test_tender_t312.py` and `test_tender_t313.py`.
+New: `tests/test_tender_t313b.py` (20 cases), migration test in `tests/test_migrations.py`, changes in `test_tender_t312.py` and `test_tender_t313.py`.
 Full suite, exact branch tree: `cd app/backend && TEST_DATABASE_URL=postgresql+psycopg://studio:studio@localhost:5432/tender_test python -m pytest -q -n 3 -o addopts="" -p no:cacheprovider` -> **13976 passed, 73 skipped, 37 xfailed, 0 failed** (526 s), Python 3.12, Postgres 16.
 Frontend untouched (the coverage API shape is unchanged), vitest not run.
 
