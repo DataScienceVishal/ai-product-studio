@@ -556,7 +556,7 @@ function ChecklistPageView({ id }: { id: string }) {
   const [limit, setLimit] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<string | null>(null);
-  const locked = ["signed", "exported"].includes(status?.pack.status ?? "");
+  const locked = !status || ["signed", "exported"].includes(status.pack.status); // T-481: not loaded yet counts as locked
   const rows = list.data?.requirements ?? [];
 
   const add = async (e: React.FormEvent) => {
@@ -1046,7 +1046,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
 
   const d = data.data?.draft ?? null;
   const req = data.data?.requirement;
-  const locked = ["signed", "exported"].includes(status?.pack.status ?? "");
+  const locked = !status || ["signed", "exported"].includes(status.pack.status); // T-481: not loaded yet counts as locked
   const act = async (fn: () => Promise<unknown>) => {
     setWorking(true); setProblem(null);
     try { await fn(); } catch (err) {
