@@ -141,3 +141,18 @@ def test_one_mark_per_base_counts_and_a_stack_counts_once():
     assert attest_note("abcdefghij\u0301k") == "abcdefghij\u0301k"           # 11 bases + the mark of one of them = 12
     with pytest.raises(AppError):
         attest_note("abcdefghi" + "j\u0301\u0302\u0300")                      # 10 bases, a stack of three marks counts once: 11
+
+
+def test_disclosure_question_cell_falls_back_to_the_text_for_a_ref_less_question(client, app, db):
+    from app.tender_models import Requirement
+    pid, rid = pack_with(client, app)
+    req = db.get(Requirement, uuid.UUID(rid))
+    req.ref = ""
+    db.commit()
+    text = req.text
+    assert attest(client, pid, target(client, pid)).status_code == 201
+    assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
+    d = Document(io.BytesIO(client.get(f"/api/packs/{pid}/export").content))
+    tbl = next(t for t in d.tables if t.rows[0].cells[0].text == "Question")
+    assert tbl.rows[1].cells[0].text == text[:300]
+    assert text[:300] in [p.text for p in d.paragraphs]  # same wording as the body heading

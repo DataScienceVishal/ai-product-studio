@@ -147,6 +147,11 @@ def _fix_zip(data: bytes) -> bytes:
     return out.getvalue()
 
 
+def _question_label(r) -> str:
+    """How a question is named in the document: its ref, then the text (the body heading's wording for a ref-less question)."""
+    return clean((f"{r.ref}  {r.text}" if r.ref else r.text)[:300])
+
+
 def _disclosure(doc, rows: Rows) -> None:
     """Every sentence a named signer attested as true without evidence, with who and the source they gave (ADR 0002)."""
     doc.add_heading("Disclosure: sentences signed as true without evidence", 1)
@@ -162,7 +167,7 @@ def _disclosure(doc, rows: Rows) -> None:
     for a, email in ordered:
         r = req_of.get(a.draft_id)
         cells = table.add_row().cells
-        cells[0].text = clean(r.ref if r and r.ref else "")
+        cells[0].text = _question_label(r) if r else ""
         cells[1].text = clean(a.claim_span.strip())
         cells[2].text = clean(email or "an account since removed")
         cells[3].text = clean(a.note)
@@ -201,8 +206,7 @@ def render(rows: Rows) -> bytes:
                                 for d in rows.drafts)
     for r in sorted((r for r in rows.requirements if r.status == "confirmed" and r.kind == "question"), key=lambda r: r.seq):
         d = latest[str(r.id)]
-        head = f"{r.ref}  " if r.ref else ""
-        doc.add_heading(clean(f"{head}{r.text}"[:300]), 1)
+        doc.add_heading(_question_label(r), 1)
         words = gate.count_words(d.text)
         doc.add_paragraph(f"Word limit: {r.word_limit}; words: {words}" if r.word_limit else f"Words: {words}").runs[0].font.size = Pt(9)
         for para in clean(d.text).split("\n"):
