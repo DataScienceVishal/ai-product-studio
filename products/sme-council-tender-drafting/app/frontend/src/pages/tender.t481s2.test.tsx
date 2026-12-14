@@ -62,7 +62,9 @@ describe("draft editor word count (T-481 s2)", () => {
     const w = screen.getByTestId("over-limit-warning");
     expect(w.textContent).toMatch(/Over the 150-word limit by 1/);
     expect(w.textContent).toMatch(/You can save, but the pack cannot be exported/);
-    expect(screen.getByRole("status").textContent).toContain("151 words");
+    expect(screen.getByTestId("edit-count").textContent).toContain("151 words");
+    expect(screen.getByTestId("edit-count").getAttribute("role")).toBeNull();
+    expect(screen.getByRole("status").textContent).toMatch(/Over the 150-word limit by 1/);
   });
 });
 

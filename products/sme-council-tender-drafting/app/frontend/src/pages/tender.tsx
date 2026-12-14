@@ -262,10 +262,16 @@ function EditCount({ text, limit }: { text: string; limit: number | null }) {
   const n = countWords(text);
   const over = limit != null && n > limit;
   return (
-    <p id="draft-text-count" role="status" data-testid="edit-count" className={`text-sm ${over ? "text-red-800 font-medium" : "text-slate-600"}`}>
-      {n} word{n === 1 ? "" : "s"}{limit != null ? ` of ${limit}` : ""}
-      {over && <span data-testid="over-limit-warning">. Over the {limit}-word limit by {n - limit}. You can save, but the pack cannot be exported until this answer is within the limit.</span>}
-    </p>
+    <>
+      {/* The running count is only the field's description; announcing it on every keystroke would spam screen readers. */}
+      <p id="draft-text-count" data-testid="edit-count" className={`text-sm ${over ? "text-red-800 font-medium" : "text-slate-600"}`}>
+        {n} word{n === 1 ? "" : "s"}{limit != null ? ` of ${limit}` : ""}
+      </p>
+      {/* Always mounted so the status region exists before the warning appears; it only changes when crossing the limit or the margin changes. */}
+      <p role="status" className="text-sm font-medium text-red-800">
+        {over && <span data-testid="over-limit-warning">Over the {limit}-word limit by {n - limit}. You can save, but the pack cannot be exported until this answer is within the limit.</span>}
+      </p>
+    </>
   );
 }
 
