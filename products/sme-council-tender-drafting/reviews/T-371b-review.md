@@ -73,3 +73,18 @@ This is probe A7: main blocks it, the branch exports it. I count it as **ambiguo
 F2 is unchanged and still has no fail-open. A9 (`2021` heading with a `staff in post.` tail, wrong year claimed) now blocks correctly, where main lets it through.
 
 Evidence: probe script `scratchpad/probe2.py`, 17 probes x 2 forms. Branch vs main: 8 invented probes go from block to export (16 verdicts), 1 invented probe newly blocks (A9), and 1 honest probe goes from block to export (H1, the intended fix).
+
+## Re-check 2 (head eb458681): PASS
+
+The builder dropped the F3 sentence-tail rescue. The branch is now the F2 year-heading binding plus nits S1, S2 and S4. H04 is a strict xfail, and T1 to T7 and A1 to A9 are in the invented set.
+
+- **No tail rescue left:** in `git diff origin/main...eb458681 -- '*.py'`, the only line mentioning "tail" is the H04 xfail reason. `Pair.tail`, `_prose_tail`, `_TAILWORD` and step 1b/3a are all gone.
+- **Tests:** the three labelpairs files (t365, t371, t371b) give **314 passed, 7 xfailed** (H11 plus the strict H04 xfails). Run in a fresh detached worktree with `/home/user/venv-t371b`. I did not rerun the full suite; the builder reports 13954 passed / 0 failed.
+- **Probes vs main** (probe.py 27, probe2.py 17, and a new probe3.py with 14 extra F2 cases; 58 probes x raw/flat): **0 invented block->export, 0 honest changes.** 7 invented probes go from export to block (T4 and T12 flat; A9; F1, F4, F6, F7).
+- **New F2 probes:**
+  - Now blocked: a text line between the year heading and the pairs (F1), a year-first claim "In 2021 staff numbered 22" (F6), reverse year order (F7), and a claim naming two years (F4).
+  - Honest cases still export: year-first (F10), `2021/22` (F11), a heading in prose (F12), "Founded 2009." in front of the blocks (F13), and no year in the claim (F14).
+  - Not bound, the same as main, so no leak is introduced: the same year twice (F3), a bare `2021/22` heading without `FY` (F5), and a mixed heading with an inline year label (F8).
+- **Non-blocking follow-ups:**
+  1. Bind a bare `2021/22` heading line (F5). Today only `FY2021/22` is bound in this layout.
+  2. Colon headings and year columns (T10, T14) are still not covered; see S1 above.
