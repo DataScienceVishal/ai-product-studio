@@ -233,19 +233,31 @@ export function usePackStatus(packId: string, onSettled?: () => void) {
   const wasBusy = useRef(false);
   const settled = useRef(onSettled);
   settled.current = onSettled;
+  const [error, setError] = useState(false);
   const fetchStatus = useCallback(async () => {
     const s = await api<PackStatus>(`/api/packs/${packId}/status`);
     setStatus(s);
+    setError(false);
     return s;
   }, [packId]);
-  useEffect(() => { if (UUID.test(packId)) fetchStatus().catch(() => undefined); }, [packId, fetchStatus]);
+  useEffect(() => { if (UUID.test(packId)) fetchStatus().catch(() => setError(true)); }, [packId, fetchStatus]);
   const busy = isBusy(status);
   useEffect(() => {
     if (wasBusy.current && !busy) settled.current?.();
     wasBusy.current = busy;
   }, [busy]);
   usePoll(async () => isBusy(await fetchStatus()), busy);
-  return { status, busy, refresh: fetchStatus };
+  return { status, busy, error: error && !status, refresh: fetchStatus };
+}
+
+/** T-481: edit controls stay hidden until the pack status loads, so say so when it cannot. */
+function StatusError({ refresh }: { refresh: () => Promise<unknown> }) {
+  return (
+    <Alert>
+      Could not load the pack status.{" "}
+      <Button type="button" variant="secondary" onClick={() => { refresh().catch(() => undefined); }}>Retry</Button>
+    </Alert>
+  );
 }
 
 // ---------- /packs ----------
@@ -550,13 +562,13 @@ export const backstopNoticeText =
 
 function ChecklistPageView({ id }: { id: string }) {
   const list = useLoad(() => api<{ requirements: Req[] }>(`/api/packs/${id}/requirements`), [id]);
-  const { status, refresh } = usePackStatus(id, () => list.reload());
+  const { status, error: statusError, refresh } = usePackStatus(id, () => list.reload());
   const [text, setText] = useState("");
   const [kind, setKind] = useState("question");
   const [limit, setLimit] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<string | null>(null);
-  const locked = ["signed", "exported"].includes(status?.pack.status ?? "");
+  const locked = !status || ["signed", "exported"].includes(status.pack.status); // T-481: not loaded yet counts as locked
   const rows = list.data?.requirements ?? [];
 
   const add = async (e: React.FormEvent) => {
@@ -598,6 +610,7 @@ function ChecklistPageView({ id }: { id: string }) {
       {noteCode === "backstop_reached" && <Alert kind="info">{backstopNoticeText}</Alert>}
       {noteCode === "pack_moved_on" && !hasDrafts && <Alert kind="info">An AI extraction finished after you confirmed the checklist, so its suggestions were not added. Your items are unchanged.</Alert>}
       {list.error && <Alert>{list.error}</Alert>}
+      {statusError && <StatusError refresh={refresh} />}
       {problem && <Alert>{problem}</Alert>}
       {confirmed && <Alert kind="success">{confirmed}</Alert>}
       {flagged > 0 && <Alert kind="info">{flagged} item{flagged === 1 ? " has" : "s have"} an amber flag. Check those against the tender document before you confirm.</Alert>}
@@ -1029,7 +1042,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   const passages = useLoad(() => citedKey ? api<{ passages: Passage[] }>(`/api/evidence/passages?ids=${citedKey}`) : Promise.resolve({ passages: [] }), [citedKey]);
   const packId = data.data?.requirement.pack_id ?? "";
   const cov = useCoverageQuiet(packId);
-  const { status, busy, refresh } = usePackStatus(packId, () => { data.reload(); claims.reload(); cov.reload(); });
+  const { status, busy, error: statusError, refresh } = usePackStatus(packId, () => { data.reload(); claims.reload(); cov.reload(); });
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -1046,7 +1059,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
 
   const d = data.data?.draft ?? null;
   const req = data.data?.requirement;
-  const locked = ["signed", "exported"].includes(status?.pack.status ?? "");
+  const locked = !status || ["signed", "exported"].includes(status.pack.status); // T-481: not loaded yet counts as locked
   const act = async (fn: () => Promise<unknown>) => {
     setWorking(true); setProblem(null);
     try { await fn(); } catch (err) {
@@ -1136,6 +1149,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
       <SampleBanner pack={status?.pack} />
       {held && me && <VerifyBanner me={me} />}
       {data.error && <Alert>{data.error}</Alert>}
+      {statusError && <StatusError refresh={refresh} />}
       {problem && <Alert>{problem}</Alert>}
       <ProgressLine status={status} />
       {req && <Card><p dir="auto" className="whitespace-pre-wrap text-slate-900">{req.text}</p></Card>}
