@@ -234,7 +234,10 @@ describe("App with prices off (billing_enabled false, T-185)", () => {
     expect(document.body.textContent).not.toMatch(/\bplan\b|bill you|payment provider/i);
     expect(document.body.textContent).toMatch(/tender and evidence documents you upload/);
     expect(document.body.textContent).toMatch(/up to 90 days for the audit trail/);
-    expect(document.body.textContent).toMatch(/attests a sentence[^.]*account email, the sentence and the source note/);  // T-314 Sec N2
+    expect(document.body.textContent).toMatch(/attests a sentence[^.]*account email[^,]*, the sentence and the source note/);  // T-314 Sec N2
+    expect(document.body.textContent).toMatch(/signing account's email address/); // T-314 S4
+    expect(document.body.textContent).toMatch(/\(or says the account has since been removed\)/); // T-314b
+    expect(document.body.textContent).toMatch(/appendix of the exported file also lists the names of the evidence files and the passages quoted/);
     expect(document.body.textContent).toMatch(/Backups hold deleted data for up to 7 days/); // T-265 S5
     cleanup();
     window.history.replaceState({}, "", "/");

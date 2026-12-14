@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { draftModelLabel, SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED } from "./tender";
+import { draftModelLabel, SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED, ATTEST_DRAFT_CHANGED } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -1299,6 +1299,67 @@ describe("unverified trial users and AI refusals (T-258)", () => {
   });
 });
 
+describe("re-check and redraft warn about attestations (T-314b S7)", () => {
+  const A = (n: number, req = RID) => ({ id: `a${n}`, claim_id: `c${n}`, requirement_id: req, span: "s", note: "n", signer_email: "o@x.test", created_at: "2026-12-01T10:00:00Z" });
+  const covWith = (atts: unknown[]) => ({ pack: pack({ status: "drafting" }), rows: [], attestable: [], attestations: atts, export: { allowed: false, reasons: [] }, statement: { version: "v1", text: "S" }, signoff: null, notice: "n" });
+  const table = (atts: unknown[]) => ({
+    [`GET /api/requirements/${RID}/draft`]: { requirement: req({ status: "confirmed" }), draft: { id: "dr", requirement_id: RID, version: 1, text: "Answer", word_count: 1, word_limit: 5,
+      retrieved_ids: [], cited_ids: [], outside_ids: [], gap_count: 0, flags: [], author: "ai", status: "ok", model: "m", created_at: "x" }, versions: [] },
+    [`GET /api/requirements/${RID}/claims`]: { draft_version: 1, checked: true, claims: [] },
+    [`GET /api/packs/${PID}/coverage`]: covWith(atts),
+    [`GET /api/packs/${PID}/status`]: { pack: pack({ status: "drafting" }), tasks: [] },
+    [`POST /api/packs/${PID}/check`]: {}, [`POST /api/requirements/${RID}/redraft`]: {} });
+  const OTHER = "77777777-7777-4777-8777-777777777777";
+
+  it("Check the claims does not prompt even with attestations (a re-check voids none)", async () => {
+    at(`/draft?id=${RID}`);
+    const m = serve(table([A(1), A(2, OTHER)]));
+    const conf = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<DraftPage me={makeMe()} />);
+    await waitFor(() => expect(calls(m, `GET /api/packs/${PID}/coverage`)).toBe(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Check the claims" }));
+    await waitFor(() => expect(calls(m, `POST /api/packs/${PID}/check`)).toBe(1));
+    expect(conf).not.toHaveBeenCalled();
+    conf.mockRestore();
+  });
+
+  it("Redraft counts only this answer's attestations", async () => {
+    at(`/draft?id=${RID}`);
+    const m = serve(table([A(1), A(2, OTHER)]));
+    const conf = vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<DraftPage me={makeMe()} />);
+    await waitFor(() => expect(calls(m, `GET /api/packs/${PID}/coverage`)).toBe(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Redraft" }));
+    expect(conf.mock.calls[0][0]).toMatch(/^1 attestation will need redoing after this redraft\./);
+    await waitFor(() => expect(calls(m, `POST /api/requirements/${RID}/redraft`)).toBe(1));
+    conf.mockRestore();
+  });
+
+  it("the draft page claims table isolates span and reason with <bdi> (T-314b S3)", async () => {
+    at(`/draft?id=${RID}`);
+    const rlo = "We hold \u202eISO 9001\u202c certification.";
+    const t = table([]) as Record<string, Record<string, unknown>>;
+    t[`GET /api/requirements/${RID}/claims`] = { draft_version: 1, checked: true, claims: [{ seq: 1, span: rlo, verdict: "supported", cited_ids: [1], evidence_quote: "q", reason: "why \u202e" }] };
+    serve(t);
+    render(<DraftPage me={makeMe()} />);
+    const tr = (await screen.findAllByText((_c, el) => el?.tagName === "BDI" && el.textContent === rlo))[0].closest("tr")!;
+    expect(tr.querySelectorAll("bdi").length).toBe(2);
+    expect(tr.querySelector("td bdi")!.textContent).toBe(rlo);
+  });
+
+  it("no prompt when there are no attestations", async () => {
+    at(`/draft?id=${RID}`);
+    const m = serve(table([]));
+    const conf = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<DraftPage me={makeMe()} />);
+    await waitFor(() => expect(calls(m, `GET /api/packs/${PID}/coverage`)).toBe(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Check the claims" }));
+    await waitFor(() => expect(calls(m, `POST /api/packs/${PID}/check`)).toBe(1));
+    expect(conf).not.toHaveBeenCalled();
+    conf.mockRestore();
+  });
+});
+
 describe("attestation of unsupported claims (T-312 slice 2)", () => {
   const CID = "33333333-3333-4333-8333-333333333333";
   const AID = "44444444-4444-4444-8444-444444444444";
@@ -1339,7 +1400,7 @@ describe("attestation of unsupported claims (T-312 slice 2)", () => {
     expect(screen.queryByTestId("att-previous")).toBeNull();
   });
 
-  it.each([[422, "invalid_note", "Say where the fact comes from, server text."], [409, "draft_changed", "The answer changed since you looked at it."],
+  it.each([[422, "invalid_note", "Say where the fact comes from, server text."], [409, "claim_not_attestable", "That sentence can no longer be attested."],
     [404, "not_found", "That claim doesn't exist."], [403, "forbidden", "Only the account owner can do that."]])("shows a %i from the server clearly", async (status, error, message) => {
     at(`/coverage?id=${PID}`);
     const m = serve(tbl(cov(), { [ATT]: () => reply(status, { error, message }) }));
@@ -1391,8 +1452,52 @@ describe("attestation of unsupported claims (T-312 slice 2)", () => {
     for (const el of spans) { expect(el.tagName).toBe("BDI"); expect(el.textContent).toBe(rlo); }
   });
 
+  it("isolates the span in the opinion list with <bdi> (T-314b S3)", async () => {
+    at(`/coverage?id=${PID}`);
+    const rlo = "We are \u202ethe best\u202c firm.";
+    serve(tbl(cov({ attestable: [], opinions: [{ requirement_id: RID, ref: "Q1", seq: 1, span: rlo, reason: "opinion" }] })));
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    const li = (await screen.findByTestId("opinion-list")).querySelector("li")!;
+    const el = li.querySelector("bdi");
+    expect(el).not.toBeNull();
+    expect(el!.textContent).toBe(rlo);
+  });
+
+  it.each(["draft_changed", "draft_not_latest"])("a 409 %s keeps a card-level message after the reload drops the claim (T-314b R-S1)", async (code) => {
+    at(`/coverage?id=${PID}`);
+    let gone = false;
+    const m = serve({ [`GET /api/packs/${PID}/coverage`]: () => reply(200, gone ? cov({ attestable: [item({ claim_id: "99999999-9999-4999-8999-999999999999" })] }) : cov()),
+      [`GET /api/packs/${PID}/status`]: { pack: pack(), tasks: [] },
+      [ATT]: () => { gone = true; return reply(409, { error: code, message: "server text" }); } });
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    fireEvent.change(await open(), { target: { value: "Payroll export Nov 2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Attest this sentence" }));
+    const card = await screen.findByTestId("attest-card-error");
+    expect(card.textContent).toContain(ATTEST_DRAFT_CHANGED);
+    await waitFor(() => expect(calls(m, `GET /api/packs/${PID}/coverage`)).toBe(2));
+    expect(screen.queryByTestId(`attestable-${CID}`)).toBeNull(); // the claim the error was about is gone
+    expect(screen.getByTestId("attest-card-error")).toBeTruthy(); // the message is still there
+  });
+
+  it("a 404 keeps a card-level message even when the reload leaves nothing to list (T-314b R-S1)", async () => {
+    at(`/coverage?id=${PID}`);
+    let gone = false;
+    serve({ [`GET /api/packs/${PID}/coverage`]: () => reply(200, gone ? cov({ attestable: [], attestations: [] }) : cov()),
+      [`GET /api/packs/${PID}/status`]: { pack: pack(), tasks: [] },
+      [ATT]: () => { gone = true; return reply(404, { error: "not_found", message: "That claim doesn't exist." }); } });
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    fireEvent.change(await open(), { target: { value: "Payroll export Nov 2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Attest this sentence" }));
+    expect((await screen.findByTestId("attest-card-error")).textContent).toMatch(/That claim doesn't exist\. The list below is up to date\./);
+    await waitFor(() => expect(screen.queryByTestId(`attestable-${CID}`)).toBeNull());
+    expect(screen.getByTestId("attest-card-error")).toBeTruthy();
+  });
+
   it("warning names the account email, and the earlier-attested hint does not say it 'counts again' (T-314 Sec N2, S2)", () => {
     expect(ATTEST_WARNING).toMatch(/account email/);
+    expect(ATTEST_WARNING).toMatch(/redrafting the answer cancels/);
+    expect(ATTEST_WARNING).not.toMatch(/running the check/);
+    expect(PREVIOUSLY_ATTESTED).toMatch(/Check the note still holds/);
     expect(ATTEST_WARNING).not.toMatch(/Your name/);
     expect(PREVIOUSLY_ATTESTED).not.toMatch(/counts again/);
   });
