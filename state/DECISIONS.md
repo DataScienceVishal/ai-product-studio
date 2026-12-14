@@ -1437,3 +1437,5 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 - 2026-12-14T00:44Z run ff84: picked T-371 F1 (labelpairs figure index, perf) over the remaining regex lows: concrete, measurable and low risk. Merged 53650e71 on reviewer PASS; reviewer suggestions S1-S4 left on T-371 as low nits. (reversible)
 
 - 2026-12-14T01:30Z run 63b0: ff84 ended without clearing its T-371 claim (commit said release); took it over for F2/F3 per the ff84 priority note (checker lows next, T-371 F2-F4 first). F3 (honest blocks) first, F2 (year-block leak) if time. (reversible)
+
+- 2026-12-14T01:55Z run 63b0: T-371b F3 sentence-tail rescue failed review twice (C1, C2: invented claims exported that main blocks). Dropped it; H04 honest block stays as a strict xfail (fail-closed side). Shipping F2 year-heading binding + nits only. (reversible)
