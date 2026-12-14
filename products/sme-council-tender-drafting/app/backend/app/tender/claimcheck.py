@@ -1062,13 +1062,23 @@ _CONN = (r"(?:(?:is|was|are)\s+)?(?:of\s+up\s+to|up\s+to|of|at|limited\s+to|wort
 # the cover span ends before the product word, so the gap may start with "insurance" / "cover" / "policy" ("insurance cover of up to")
 _STRICT_GAP = re.compile(r"(?i)(?:(?:insurance|policy|cover(?:age)?)(?:\s+(?:insurance|policy|cover(?:age)?))*\s*)?"
                          r"(?:|" + _CONN + "|" + _LIM_NP + ")")
-# T-297 F2: the words right after the figure. A limit qualifier may follow directly; an opening bracket or dash licenses only a
+# T-297 F2 / T-298: the words right after the figure. A limit qualifier may follow directly; an opening bracket or dash licenses only a
 # qualifier, a closing bracket or a further figure ("(any one claim)", "(excess £250)", "(2024)" are honest; "(excess)", "- in reserve",
 # "[deductible]" are not). "," stays as before (borderline).
+# One-word-before-figure rule (T-298 F2b): after an opener at most ONE word may come before the figure, and then the figure must carry
+# a currency sign or a unit (m / k / bn / million): "(excess £250)", "(excess 250k)" are honest; "(expired 2023)", "(sought 2025)" and
+# "(from 2027)" are not. A bare figure with no word before it ("(2024)", "(2024/25)", "(1 policy)", "(£250 excess)") stays honest.
+# A bracketed qualifier must close the bracket and not open another ("(per claim; excess)", "(per claim) (excess)" and "(aggregate
+# excess)" block); a dash qualifier is unchanged. The value check (a figure after a word that equals the cited figure) is in `_bound_cover`.
 _QUAL = (r"per\s+(?:claim|occurrence|event)\b|(?:for\s+)?(?:each|every|any\s+one)\s+(?:and\s+every\s+)?(?:claim|occurrence|event)\b|"
          r"in\s+(?:the\s+)?aggregate\b|aggregate\b|limit\b|of\s+indemnity\b|cover\b|coverage\b")
+_FIG_UNIT = r"\d[\d,]*(?:\.\d+)?\s*(?:m|k|bn|million)\b"
+_OPEN_FIG = (r"(?:\w+\s+(?:[\u00a3$\u20ac]\d|" + _FIG_UNIT + r")|[\u00a3$\u20ac]?\d)")
 _STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]]|\band\b|\bor\b|\bplus\b|&|" + _QUAL +
-                           r"|[\-\u2013\u2014(\[]\s*(?:[)\]]|(?:\w+\s+)?[\u00a3$\u20ac]?\d|" + _QUAL + r"))")
+                           r"|[(\[]\s*(?:[)\]]|" + _OPEN_FIG + r"|(?:" + _QUAL + r")\s*[)\]](?!\s*[(\[]))"
+                           r"|[\-\u2013\u2014]\s*(?:" + _OPEN_FIG + r"|" + _QUAL + r"))")
+# T-298 F2b value check: "(excess £5m)" after a claim figure of £5m is the same figure in another role
+_AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*[^\W\d_]+\s+(\u00a3?\d[\d,]*(?:\.\d+)?\s*(?:m|k|bn|million)?\b)")
 
 
 def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str] | None:
@@ -1111,6 +1121,11 @@ def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str]
             g = re.sub(r"\s+", " ", gap.strip(" \t:(-\u2013\u2014"))
             if not _STRICT_GAP.fullmatch(g) or not _STRICT_AFTER.match(text, fend):
                 return None
+            w = _AFTER_WORD_FIG.match(text, fend)
+            if w:
+                f2 = _NUM.match(w.group(1))
+                if f2 and _fig_key(w.group(1), f2) == _fig_key(text, m):
+                    return None   # T-298 F2b: "(excess £5m)": the cited figure again, in a non-limit role
     if back is not None:
         o = fwd_any if strict else fwd   # T-297 F1: the unguarded forward cover only licenses on the strict side
         return back if o is None or o[2] == back else None
