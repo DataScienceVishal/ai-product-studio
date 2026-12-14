@@ -426,7 +426,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
             <li className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">2.</span>
               <Button variant="secondary" busy={working} disabled={busy || held || !checkReady}
-                aria-describedby={checkDescribedBy(held, checkReady)} onClick={() => act("check")}>Check the claims</Button>
+                aria-describedby={checkDescribedBy(held, checkReady)} onClick={() => { if (confirmRedo((cov.data?.attestations ?? []).length, "re-check")) act("check"); }}>Check the claims</Button>
               {/* T-457 L1: the wrapper is always rendered, so a screen reader announces the hint when it changes or goes away */}
               <span role="status" aria-live="polite">{!checkReady && <span id={CHECK_HINT_ID} data-testid="check-hint" className="text-sm text-slate-700">{checkWaitReason(status, undrafted)}</span>}</span>
             </li>
@@ -1057,8 +1057,8 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
     try { await fn(); } catch (err) { setProblem(aiErrorText(err)); if (isUnverified403(err)) onMeStale?.(); }
     setWorking(false);
   };
-  const redraft = () => aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); setCarried(null); setFixed(false); await refresh(); });
-  const check = () => aiAct(async () => { await api(`/api/packs/${packId}/check`, { method: "POST" }); await refresh(); });
+  const redraft = () => confirmRedo((cov.data?.attestations ?? []).filter((a) => a.requirement_id === id).length, "redraft") && aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); setCarried(null); setFixed(false); await refresh(); });
+  const check = () => confirmRedo((cov.data?.attestations ?? []).length, "re-check") && aiAct(async () => { await api(`/api/packs/${packId}/check`, { method: "POST" }); await refresh(); });
   const overLimit = !!d && d.word_limit != null && d.word_count > d.word_limit;
   // T-443 F-9: the flagged sentences to review. The server's list counts only for the draft version it checked; after a
   // one-click fix the new version has no claims yet, so the other flagged sentences from the last check stay on screen.
@@ -1282,6 +1282,12 @@ export function attestNoteProblem(raw: string): string | null {
   return null;
 }
 export const ATTEST_WARNING = "Attesting says you know this sentence is true although the evidence does not show it. Your account email, this sentence and your note go into the exported Word file. Editing the answer or running the check again cancels the attestation.";
+export const ATTEST_DRAFT_CHANGED = "The draft changed while you were attesting. The list below is up to date; attest again if needed.";
+/** T-314b S7: asks before an action that voids attestations. Only asks when n > 0. The count is what the coverage read lists, so it is 0 (no prompt) until that has loaded. */
+export function confirmRedo(n: number, what: string): boolean {
+  if (n <= 0) return true;
+  return window.confirm(`${n} attestation${n === 1 ? "" : "s"} will need redoing after this ${what}. Continue?`);
+}
 export const PREVIOUSLY_ATTESTED = "Attested earlier. Check the note still holds before you sign off.";
 
 /** Owner-only attestation of unsupported claims. Everything from the server is rendered as text (React escaping only). */
@@ -1293,25 +1299,28 @@ function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string
   const [open, setOpen] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<{ claim: string; msg: string } | null>(null);
+  const [cardMsg, setCardMsg] = useState<string | null>(null); // T-314b R-S1: a 404/409 reload removes the claim row, so its message lives on the card
   const [busy, setBusy] = useState(false);
   const listed = new Set(items.map((i) => i.attestation_id).filter(Boolean) as string[]);
   const orphans = atts.filter((a) => !listed.has(a.id));
-  if (items.length === 0 && atts.length === 0) return null;
+  if (items.length === 0 && atts.length === 0 && !cardMsg) return null;
 
   const fail = (claim: string, err: unknown) => {
     const status = err instanceof ApiError ? err.status : 0;
-    const base = errorText(err);
-    const msg = status === 403 ? "Only the account owner can attest a sentence. Ask the owner of your account."
-      : status === 404 ? `${base} The screen was reloaded.`
-      : status === 409 ? `${base} The screen was reloaded.` : base;
-    setProblem({ claim, msg });
-    if (status === 404 || status === 409) { setOpen(null); reload(); }
+    const code = err instanceof ApiError ? err.code : "";
+    if (status === 404 || status === 409) {
+      setProblem(null);
+      setCardMsg(code === "draft_changed" || code === "draft_not_latest" ? ATTEST_DRAFT_CHANGED : `${errorText(err)} The list below is up to date.`);
+      setOpen(null); reload();
+      return;
+    }
+    setProblem({ claim, msg: status === 403 ? "Only the account owner can attest a sentence. Ask the owner of your account." : errorText(err) });
   };
   const submit = async (e: React.FormEvent, it: Attestable) => {
     e.preventDefault();
     const bad = attestNoteProblem(text);
     if (bad) { setProblem({ claim: it.claim_id, msg: bad }); return; }
-    setBusy(true); setProblem(null);
+    setBusy(true); setProblem(null); setCardMsg(null);
     try {
       await api(`/api/packs/${packId}/claims/${it.claim_id}/attest`, { method: "POST", body: { note: text.trim(), draft_text_sha256: it.draft_text_sha256 } });
       setOpen(null); setText(""); reload();
@@ -1320,7 +1329,7 @@ function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string
   };
   const withdraw = async (a: Attestation) => {
     if (!window.confirm("Withdraw this attestation? The sentence will block export again until it is fixed or attested.")) return;
-    setBusy(true); setProblem(null);
+    setBusy(true); setProblem(null); setCardMsg(null);
     try { await api(`/api/packs/${packId}/attestations/${a.id}`, { method: "DELETE" }); reload(); }
     catch (err) { fail(a.claim_id, err); }
     setBusy(false);
@@ -1336,6 +1345,7 @@ function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string
   return (
     <Card title="Sentences the check could not support">
       <p className="mb-2 text-sm text-slate-700">The checker found no evidence for these sentences. Fix or remove them, or the account owner can sign them as true and say where the fact comes from. {ATTEST_WARNING}</p>
+      {cardMsg && <div className="mb-3" data-testid="attest-card-error"><Alert>{cardMsg}</Alert></div>}
       {!owner && <div data-testid="owner-only-attest"><Alert kind="info">Only the account owner can attest a sentence. You can see what has been attested.</Alert></div>}
       <ul className="space-y-4" data-testid="attestable-list">
         {items.map((it) => {
