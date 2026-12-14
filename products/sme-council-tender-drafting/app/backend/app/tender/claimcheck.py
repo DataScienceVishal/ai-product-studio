@@ -516,13 +516,19 @@ def _cf_context(s: str) -> str:
     return _JUNK.sub(fix, s)
 
 
-_FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?[{_MN}]*)(?:[{_JUNK_START}][{_JUNK_START}{_MN}]*\s*)+(?=[a-z])")
+_FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?[{_MN}]*)[{_JUNK_START}][{_JUNK_START}{_MN}\s]*(?=[a-z])")
+
+
+# T-463: _FRAG_JOIN above had a nested quantifier ((junk, spaces)+ with junk inside) that was exponential on "To"+junk*N (22 junk: 3 s); now one flat class, same language.
+# T-463 (L12): the same fragment followed by junk DIRECTLY (no space) and an upper-case letter ("S\u00b9As", "To\u2460O'nes") is one word too: its
+# parts alone are a one-letter and a stop word, which are never checked. Another reading, unioned, so it only adds blocks. No space: "Mr\u2122 Smith" is untouched.
+_FRAG_JOIN_UC = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?[{_MN}]*)[{_JUNK_START}][{_JUNK_START}{_MN}]*(?=[{_UC}])")
 
 
 def _frag_join(s: str) -> str:
     """T-462 (M3): a one- or two-letter capital fragment ("T", "To") followed by junk and then a lower-case letter ("T\u00b2 omkins") is read as one
     word ("Tomkins"). A longer word ("Trustpilot\u00b2 today") is not joined, so the honest footnote stays honest."""
-    return _FRAG_JOIN.sub(r"\1", s)
+    return _FRAG_JOIN_UC.sub(r"\1", _FRAG_JOIN.sub(r"\1", s))
 
 
 def names_in(span: str) -> list[str]:
