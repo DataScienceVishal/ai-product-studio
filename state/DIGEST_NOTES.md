@@ -9,3 +9,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - **2026-12-14T12:14Z run a6b6:** T-476 (T-305 review leftovers) built on its branch. The reviewer caught that the planned S4 tidy-up (narrowing the minus-sign set in `_bare_cell`) would let some reference-code claims through that main blocks: 4,352 of 147,840 fuzz cases. It was not merged. The fix (keep the wide set and pin it with tests) is queued in NEXT-T-476.md for the next run.
 
 - Run 73a5 (2026-12-14): T-476 merged. Tender claim-checker sign code tidied with no behaviour change; reviewer caught one "tidy" that would have let some invented ref-code figures through, which was reverted and pinned by 264 new tests. Full suite green (14,717 passed, 0 failed).
+
+- Run a206 (2026-12-14 13:19Z): T-298 slice 1 built on branch (checker leak: '(expired 2023)', '(excess £5m)' style bracket tails no longer let invented insurance claims export); harness 0 new invented exports, 0 honest lost. Awaiting reviewer gate next run. T-476 still claimed by run 73a5 (fix on branch, re-check pending).
