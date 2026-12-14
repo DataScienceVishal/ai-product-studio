@@ -77,3 +77,51 @@ Checks that did not regress: A7 (`Complaints: 10 working days Stage two: ...`, w
 
 `python -m pytest -q -n 4 tests/test_tender_labelpairs_t365.py tests/test_*claimcheck*.py`: exit 0, 10749 passed, 59 skipped, 30 xfailed, 0 failed.
 The suite is green, but green tests do not clear C1: no existing test covers a sibling-label noun gap on the new code path.
+
+## Re-check 1 (head e970c872): CHANGES
+
+The round-2 fix: a word counts as a unit lead only when the chain's last value (the one with no label after it) "carries a word". It closes A1-A6,
+A11 and A12 as written: they block on main and on the branch in all 4 forms, and they are now in the invented twins. But the condition is "**any** word
+after the last value". It is not "the same unit word". The last value's gap also runs past the newline and past the end of the table into whatever text
+follows. So almost every real passage meets the condition, and C1 comes back.
+
+### C1b. Any text after the table re-opens the sibling-noun fail-open (`claimcheck.py` `_unit_leads`, about lines 1696-1718, the `if aw:` branch)
+
+New invented probes, base `Fleet\nDepots: 4\nVans North: 12\nVans South: 9`, claim "We run 4 vans." (the figure of Depots with the noun of the
+sibling labels). Results per form are raw/flat/chunked/formfeed (B = blocks, e = exports):
+
+| id | what follows the last value | main | branch |
+|---|---|---|---|
+| B1 | ` vans` (builder's named residual) | BBBB | **eeee** |
+| B4 | `\nSource: fleet register 2025` | BBBB | **eeee** |
+| B5 | `\nAll vehicles are Euro 6 compliant.` | BBBB | **eeee** |
+| B6 | `\n\nOur depots operate seven days a week.` | BBBB | **eeee** |
+| B7 | ` in total` | BBBB | **eeee** |
+| B9 | `\nVehicle policy\nAll vans are tracked.` | BBBB | **eeee** |
+| B10 | 4-row chain, last `Vans East: 7 approx` | BBBB | **eeee** |
+| B13 | flat prose `Fleet summary. Depots: 4 Vans North: 12 Vans South: 9 Electric vans are on order.` | BBBB | **eeee** |
+| B2 | "We have 3 staff." / `...Staff South: 45 total` | BBBB | **eeee** |
+| B3 | "We employ 25 engineers." / `...Engineers electrical: 40 (approx)` | BBBB | **eeee** |
+| B8 | "We hold 8 contracts." / `...Contracts highways: 6 (as at March)` | BBBB | **eeee** |
+| B11 | "We have 12 offices." / `Vans: 12 Offices Alpha: 3 Offices Beta: 2 Total headcount 140` | BBBB | **eeee** |
+
+Only B12 (a pipe-delimited row ending in `| Notes`) still blocks. B4, B5, B6 and B9 are the most serious. A source line, a following sentence or
+the next heading after a small `label: value` list is the normal shape of an uploaded council or supplier document. With these, the A-series inventions
+export again, even in the raw form with a blank line between. The added A twins pass only because each passage ends exactly at the last figure.
+A9 (the odd `4\nhours Urgent repairs:` layout) now exports too. It is borderline and not counted.
+
+The honest H11 passage still exports, and so does H3 (H11 plus a `Source:` line). The intended fix works.
+
+**Fix direction:**
+- Require the last value's trailing word to be the **same stem** as the lead word (H11: `20 days` vs lead `hours` would then fail, so allow it
+  if the trailing word is itself a lead word or a unit). Or, simpler and fail-closed, use a closed list of time and quantity unit words (hours,
+  days, working days, weeks, months, minutes, years, %, ...) as the only words that may be kept.
+- Bound the last value's gap to its own line or cell (stop at a newline in raw form and at a sentence end), and only count the **first** word
+  after the value.
+- Add B1-B11 and B13 as invented twins in 4 forms. All of them block on main today.
+
+### Tests (e970c872)
+`python -m pytest -q -n 4 tests/test_tender_labelpairs_t365.py tests/test_*claimcheck*.py`: 10781 passed, 59 skipped, 30 xfailed, 0 failed.
+Performance is unchanged: one linear pass, and `_ends_colon` is now checked first, which is cheaper. Review S3 (reuse `_GAP_WORD`) is done.
+
+### Verdict after Re-check 1: CHANGES (C1b)
