@@ -157,6 +157,18 @@ H11_INV = [
     ("A6", "We hold 8 contracts.", "Portfolio\nBoroughs: 8\nContracts housing: 14\nContracts highways: 6"),
     ("A11", "We have 2 managers.", "Team\nSites: 2 Managers North: 3 Managers South: 4 Managers East: 5"),
     ("A12", "We have 30 vehicles.", "Assets\nStaff: 30 Vehicles owned: 12 Vehicles leased: 8"),
+    ("B1", "We run 4 vans.", "Fleet\nDepots: 4\nVans North: 12\nVans South: 9 vans"),            # T-371c re-check: trailing word on the last value
+    ("B2", "We have 3 staff.", "Organisation\nSites: 3\nStaff North: 40\nStaff South: 45 total"),
+    ("B3", "We employ 25 engineers.", "Workforce\nManagers: 25\nEngineers gas: 60\nEngineers electrical: 40 (approx)"),
+    ("B4", "We run 4 vans.", "Fleet\nDepots: 4\nVans North: 12\nVans South: 9\nSource: fleet register 2025"),
+    ("B5", "We run 4 vans.", "Fleet\nDepots: 4\nVans North: 12\nVans South: 9\nAll vehicles are Euro 6 compliant."),
+    ("B6", "We run 4 vans.", "Fleet\nDepots: 4\nVans North: 12\nVans South: 9\n\nOur depots operate seven days a week."),
+    ("B7", "We run 4 vans.", "Fleet\nDepots: 4\nVans North: 12\nVans South: 9 in total"),
+    ("B8", "We hold 8 contracts.", "Portfolio\nBoroughs: 8\nContracts housing: 14\nContracts highways: 6 (as at March)"),
+    ("B9", "We run 4 vans.", "Fleet\nDepots: 4\nVans North: 12\nVans South: 9\nVehicle policy\nAll vans are tracked."),
+    ("B10", "We run 4 vans.", "Fleet\nDepots: 4\nVans North: 12\nVans South: 9\nVans East: 7 approx"),
+    ("B11", "We have 12 offices.", "Staff\nVans: 12 Offices Alpha: 3 Offices Beta: 2 Total headcount 140"),
+    ("B13", "We run 4 vans.", "Fleet summary. Depots: 4 Vans North: 12 Vans South: 9 Electric vans are on order."),
     ("V08", "We attend emergency repairs within 4 urgent hours.", "Target\nEmergency repairs: 4 Urgent hours: 24 Routine hours: 20"),
 ]
 

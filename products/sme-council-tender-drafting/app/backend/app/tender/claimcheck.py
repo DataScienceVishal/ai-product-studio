@@ -1692,14 +1692,16 @@ def _gap_words(t: str) -> list[str]:
     return _GAP_WORD.findall(t)
 
 
+_TIME_UNIT_WORDS = "second minute min hour hr day week fortnight month quarter year".split()   # T-371c: closed list; no other word is a unit
+
+
 @functools.lru_cache(maxsize=16)
 def _unit_leads(text: str) -> frozenset[str]:
-    """T-371c: stems of words that start the gap between a label's value and the next label in two or more places of one chain of
-    `label: value` pairs, with different words after them ("Emergency repairs: 4 hours Urgent repairs: 24 hours Routine repairs: 20 days":
-    "hours" is the unit of the values, not a label word), AND the chain's last value, the one with no label after it, also carries a word
-    ("20 days"). A noun shared by sibling labels ("Vans North: 12 Vans South: 9") leaves the last value bare, so it is not listed.
+    """T-371c: stems of time-unit words (closed list `_TIME_UNIT_WORDS`) that start the gap between a label's value and the next label in two or
+    more places with different words after them ("Emergency repairs: 4 hours Urgent repairs: 24 hours Routine repairs: 20 days": "hours" is the
+    unit of both values). Any other word ("Vans North: 12 Vans South: 9") is a label word and is never listed, whatever follows it.
     One linear pass over the figures of the text."""
-    out: set[str] = set()
+    units = {_stem(w) for w in _TIME_UNIT_WORDS}
     seen: dict[str, set[tuple[str, ...]]] = {}
     for m in _NUM.finditer(text):
         if not _ends_colon(text, m.start()):
@@ -1707,15 +1709,12 @@ def _unit_leads(text: str) -> frozenset[str]:
         sc = _scale_at(m, text)
         end = sc.end() if sc else m.end()
         ms = _SEP_RX.search(text, end)
-        aw = [_stem(x.casefold()) for x in _gap_words(text[end:ms.start() if ms else len(text)])]
-        if ms and _LABEL_VAL.match(text, ms.start()):
-            if len(aw) >= 2:
-                seen.setdefault(aw[0], set()).add(tuple(aw[1:]))
+        if not ms or not _LABEL_VAL.match(text, ms.start()):
             continue
-        if aw:    # the chain's last value carries a word: the lead words of the chain may be units
-            out.update(k for k, v in seen.items() if len(v) >= 2)
-        seen = {}
-    return frozenset(out)
+        aw = [_stem(x.casefold()) for x in _gap_words(text[end:ms.start()])]
+        if len(aw) >= 2 and aw[0] in units:
+            seen.setdefault(aw[0], set()).add(tuple(aw[1:]))
+    return frozenset(k for k, v in seen.items() if len(v) >= 2)
 
 
 def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tuple[set[str], set[str], bool]:
