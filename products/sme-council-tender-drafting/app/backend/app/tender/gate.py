@@ -180,7 +180,10 @@ _NOT_READY_TEXT = {
 }
 
 
-_CHECK_FAILED_TEXT = "The last claim check did not pass. Fix the flagged claims and check the claims again before exporting."
+# every answer has a draft, but "drafting" can follow a failed check, an edit after ready, removed evidence or a running
+# redraft (draft.reopen_pack, claimcheck), so the text must be true for all of them
+_CHECK_FAILED_TEXT = ("The answers changed or the last claim check did not pass. Wait for any redraft to finish, fix the flagged "
+                      "claims, then check the claims again before exporting.")
 
 
 def pack_not_ready_text(status: str) -> str:
@@ -202,7 +205,7 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
         pass
     elif pack.status not in PACK_STATES_EXPORTABLE:
         if pack.status == "drafting" and questions and all(r.id in latest for r in questions):
-            # B-481-1: a failed claim check puts the pack back to "drafting" although nothing runs and every answer has a draft
+            # B-481-1: not "still running" when every answer has a draft (see _CHECK_FAILED_TEXT)
             reasons.append(f"pack_not_ready: {_CHECK_FAILED_TEXT}")
         else:
             reasons.append(f"pack_not_ready: {pack_not_ready_text(pack.status)}")

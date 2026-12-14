@@ -154,8 +154,8 @@ def test_pack_not_ready_reason_is_plain_english_for_every_state_t443():
         assert msg[0].isupper()
     # B-481-1: every answer has a draft, so "drafting" means the last claim check did not pass, not that drafting runs
     _, r = export_allowed(GatePack("drafting"), reqs, drafts, claims, signoff, live)
-    assert ("pack_not_ready: The last claim check did not pass. Fix the flagged claims and check the claims again "
-            "before exporting.") in r
+    assert ("pack_not_ready: The answers changed or the last claim check did not pass. Wait for any redraft to finish, "
+            "fix the flagged claims, then check the claims again before exporting.") in r
     assert not any("still running" in x for x in r)
     # a missing draft keeps the old text
     _, r = export_allowed(GatePack("drafting"), reqs, drafts[:-1], claims, signoff, live)
