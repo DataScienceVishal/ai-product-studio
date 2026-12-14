@@ -281,12 +281,6 @@ def _figure_blocked(span: str, fm: re.Match, index: tuple[set[str], dict[str | N
     if not holders:
         return False
     a, b = _clause_of(span, fm.start())
-    # 1b. (T-371b F3) a pair that is really a sentence after a colon ("Note: 6 staff left.") backs a claim whose words next to the figure repeat it
-    tails = [p.tail for _, p in holders if p.tail]
-    if tails:
-        cwt = _claim_stems(span, fm, a, b, stem, stop)
-        if any(cwt & _lstems(t, stem, stop) for t in tails):
-            return False
     # 2. the claim's year (one year token in the clause, not the figure itself)
     ys = [m for m in _YEAR.finditer(span, a, b) if not (m.start() <= fm.start() < m.end())]
     is_year_fig = bool(_YEAR.fullmatch(fm.group(2)))
@@ -301,6 +295,18 @@ def _figure_blocked(span: str, fm: re.Match, index: tuple[set[str], dict[str | N
     # own pair of the same label in the run, holding another value
     if len(year_set) == 1 and not is_year_fig and _year_block_blocked(span, fm, key, next(iter(year_set)), holders, a, b, stem, stop):
         return True
+    # 3a. (T-371b F3) a pair that is really a sentence after a colon ("Note: 6 staff left.") next to a pair whose label is the sentence's first word
+    # ("Staff: 52"): the claim attaches that word to the figure, so the figure is backed by its own sentence. Runs after the year checks, and only for
+    # this shape: any other tail ("last year", "hours of report", "across sites") leaves main's label and year protections in place.
+    cwt = None
+    for run, h in holders:
+        if not h.tail:
+            continue
+        if cwt is None:
+            cwt = _claim_stems(span, fm, a, b, stem, stop)
+        u = _lstems(h.tail[:1], stem, stop)
+        if u and u <= cwt and any(q is not h and q.year is None and u <= _lstems(q.p_words, stem, stop) for q in run):
+            return False
     # 3. a non-year label: the claim words next to the figure name another pair of the run better than the pairs that hold it
     cw0 = _claim_stems(span, fm, a, b, stem, stop)
     if not cw0:

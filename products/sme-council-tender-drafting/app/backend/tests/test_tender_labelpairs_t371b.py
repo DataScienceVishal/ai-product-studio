@@ -30,6 +30,11 @@ F3_HON = [
 F3_INV = [
     ("H04-i1", "We have 52 offices.", "Note: 6 staff left. Staff: 52 Offices: 3"),
     ("H04-i2", "We have 3 staff.", "Note: 6 staff left. Staff: 52 Offices: 3"),
+    ("T1", "Our profit was \u00a31.2m last year.", "Turnover: \u00a31.2m last year. Profit: \u00a30.3m last year."),
+    ("T2", "We have 52 sites.", "Staff: 52 across sites. Sites: 3 Vans: 9"),
+    ("T3", "We employed 22 people in 2021.", "Staff 2021: 18 people employed. Staff 2022: 22 people employed."),
+    ("T5", "Our turnover was \u00a30.3m last year.", "Turnover: \u00a31.2m last year. Profit: \u00a30.3m last year."),
+    ("T7", "Graffiti is removed within 24 hours.", "Response targets\nFly-tipping removal: 24 hours of report.\nGraffiti removal: 72 hours of report.\nDead animal removal: 48 hours"),
     ("H04-i3", "Our graffiti removal target is 48 hours.", "Response targets\nFly-tipping removal: 24 hours\nGraffiti removal: 72 hours\nDead animal removal: 48 hours"),
 ]
 # invented (F2): the wrong year is claimed for a value under a year heading
