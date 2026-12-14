@@ -1,0 +1,127 @@
+[
+ {
+  "name": "plain",
+  "text": "one two three",
+  "count": 3
+ },
+ {
+  "name": "bom",
+  "text": "a \ufeff x",
+  "count": 2
+ },
+ {
+  "name": "bom_glued",
+  "text": "a\ufeffb",
+  "count": 1
+ },
+ {
+  "name": "nel",
+  "text": "a\u0085b",
+  "count": 2
+ },
+ {
+  "name": "fs",
+  "text": "a\u001cb",
+  "count": 2
+ },
+ {
+  "name": "gs",
+  "text": "a\u001db",
+  "count": 2
+ },
+ {
+  "name": "rs",
+  "text": "a\u001eb",
+  "count": 2
+ },
+ {
+  "name": "us",
+  "text": "a\u001fb",
+  "count": 2
+ },
+ {
+  "name": "vt",
+  "text": "a\u000bb",
+  "count": 2
+ },
+ {
+  "name": "ff",
+  "text": "a\fb",
+  "count": 2
+ },
+ {
+  "name": "nbsp",
+  "text": "a\u00a0b",
+  "count": 2
+ },
+ {
+  "name": "ogham",
+  "text": "a\u1680b",
+  "count": 2
+ },
+ {
+  "name": "enquad",
+  "text": "a\u2000b",
+  "count": 2
+ },
+ {
+  "name": "hairsp",
+  "text": "a\u200ab",
+  "count": 2
+ },
+ {
+  "name": "zwsp",
+  "text": "a\u200bb",
+  "count": 1
+ },
+ {
+  "name": "ls",
+  "text": "a\u2028b",
+  "count": 2
+ },
+ {
+  "name": "ps",
+  "text": "a\u2029b",
+  "count": 2
+ },
+ {
+  "name": "nnbsp",
+  "text": "a\u202fb",
+  "count": 2
+ },
+ {
+  "name": "mmsp",
+  "text": "a\u205fb",
+  "count": 2
+ },
+ {
+  "name": "ideo",
+  "text": "a\u3000b",
+  "count": 2
+ },
+ {
+  "name": "mvs",
+  "text": "a\u180eb",
+  "count": 1
+ },
+ {
+  "name": "word_joiner",
+  "text": "a\u2060b",
+  "count": 1
+ },
+ {
+  "name": "bom_only_token",
+  "text": "a \ufeff b",
+  "count": 2
+ },
+ {
+  "name": "markers",
+  "text": "We hold [E-1] ISO 9001 [E-2, E-3] - done.",
+  "count": 5
+ },
+ {
+  "name": "empty",
+  "text": "",
+  "count": 0
+ }
+]

@@ -253,8 +253,10 @@ export function usePackStatus(packId: string, onSettled?: () => void) {
 /** T-481 s2: words as the server counts them (backend tender/gate.py count_words): [E-n] markers dropped, then whitespace-separated
  * tokens that hold at least one letter or digit. */
 const CITE_RE = /\[\s*E-[0-9]+(?:\s*[,;]\s*(?:E-)?[0-9]+)*\s*\]/g;
+// B-488-1: JS `\s` is not Python's str.split() whitespace (it has U+FEFF, lacks U+0085 and U+001C-U+001F), so spell the Python set out.
+const PY_SPACE = /[\t\n\v\f\r\u001c-\u001f \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/;
 export function countWords(text: string): number {
-  return text.replace(CITE_RE, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return text.replace(CITE_RE, " ").split(PY_SPACE).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
 
 /** T-481 s2: live count under the draft editor; over the limit it says what the limit blocks (saving is allowed, export is not). */
@@ -1079,6 +1081,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   const cov = useCoverageQuiet(packId);
   const { status, busy, error: statusError, refresh } = usePackStatus(packId, () => { data.reload(); claims.reload(); cov.reload(); });
   const [editing, setEditing] = useState(false);
+  const [lostText, setLostText] = useState<string | null>(null); // B-488-2: unsaved text from an editor closed by a sign-off elsewhere
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -1099,6 +1102,10 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
     setWorking(true); setProblem(null);
     try { await fn(); } catch (err) {
       setProblem(errorText(err));
+      if (err instanceof ApiError && err.status === 409 && err.code === "pack_locked") {
+        // B-488-2: signed off elsewhere. Close the editor, keep the typed text visible and copyable, refresh the pack status.
+        setProblem("This pack was signed off elsewhere."); setLostText(text); setEditing(false); refresh().catch(() => undefined); data.reload(); claims.reload(); cov.reload();
+      } else
       if (err instanceof ApiError && err.status === 409) { data.reload(); claims.reload(); cov.reload(); } // someone saved first: show the latest text
     }
     setWorking(false);
@@ -1260,6 +1267,12 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
                 </div>
               </div>
             ) : <AnswerText text={d.text} claims={liveMarks} carried={serverFresh ? [] : flagged} />}
+            {!editing && lostText !== null && (
+              <div className="mt-3 space-y-2" data-testid="lost-edit">
+                <p className="text-sm text-slate-800">This pack was signed off elsewhere, so your edit was not saved. Your text is kept below so you can copy it. Reopen the pack to change the answer.</p>
+                <textarea readOnly aria-label="Your unsaved text" value={lostText} rows={6} className="w-full rounded border border-slate-300 bg-slate-50 p-2 text-sm" onFocus={(e) => e.currentTarget.select()} />
+              </div>
+            )}
             {!editing && !serverFresh && flagged.some((c) => d.text.includes(c.span)) && <p className="mt-2 text-sm text-slate-700" data-testid="carried-legend">Dotted underline: flagged at the last check, not re-checked yet.</p>}
             <p className="mt-3 text-sm text-slate-600">
               {d.word_count} word{d.word_count === 1 ? "" : "s"}{d.word_limit ? ` of ${d.word_limit}` : ""}
