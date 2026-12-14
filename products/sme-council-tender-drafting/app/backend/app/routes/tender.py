@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -683,6 +684,9 @@ class AttestIn(BaseModel):
     draft_text_sha256: str = Field(min_length=64, max_length=64)  # the hash of the draft text the signer was looking at
 
 
+_IGNORABLE_MARKS = re.compile("[\u034f\u17b4\u17b5\u180b-\u180d\u180f\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+
+
 def attest_note(raw: str) -> str:
     """The where-the-fact-comes-from note (T-312): trimmed, at least 12 visible characters, at most 500, at least 3 letters,
     no control or format characters (categories Cc, Cf, Zl, Zp; Cc covers the C1 range U+0080-U+009F such as NEL and CSI).
@@ -692,11 +696,16 @@ def attest_note(raw: str) -> str:
     import unicodedata
     from ..textsafe import _FILLERS, LINE_BAD, is_blank
     note = "" if is_blank(raw) else raw.strip()
+    # T-472 L1: default-ignorable marks (CGJ, Khmer inherent vowels, Mongolian and general variation selectors) draw nothing, so
+    # a source note never needs them; refused outright like Cf. L2: at most 3 marks in a row after a base (Vietnamese, Indic).
     # Cf (zero-width, bidi overrides, BOM), Zl and Zp (line and paragraph separators) could reorder or hide text in the
     # buyer's file or get past the one-line rule; the minimum counts visible characters only.
-    bad = LINE_BAD.search(note) or any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp") for ch in note)
-    visible, has_base, mark_counted = 0, False, False
+    bad = LINE_BAD.search(note) or _IGNORABLE_MARKS.search(note) or any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp") for ch in note)
+    visible, has_base, mark_counted, run = 0, False, False, 0
     for ch in note:
+        run = run + 1 if unicodedata.category(ch) in ("Mn", "Me") else 0
+        if run > 3:
+            bad = True
         if ch.isspace() or ch in _FILLERS:
             has_base = False
         elif unicodedata.category(ch) in ("Mn", "Me"):
@@ -894,7 +903,8 @@ def attest_claim(pack_id: uuid.UUID, claim_id: uuid.UUID, body: AttestIn, reques
         # T-313b: only the active-attestation unique index means "already attested"; any other violation (a composite foreign key
         # when a claim or draft was removed at the same time) is not, so it is logged by name and re-raised as a 500.
         if getattr(getattr(e.orig, "diag", None), "constraint_name", None) != "uq_claim_attestations_active":
-            log.error("attest hit an unexpected integrity error", extra={"pack_id": str(pack_id), "claim_id": str(claim.id)})
+            log.error("attest hit an unexpected integrity error", extra={"pack_id": str(pack_id), "claim_id": str(claim.id),
+                                                                       "constraint": getattr(getattr(e.orig, "diag", None), "constraint_name", None)})
             raise
         raise AppError(409, "already_attested", "This sentence is already attested.")
     log.info("claim attested", extra={"pack_id": str(pack_id), "claim_id": str(claim.id), "attestation_id": str(row.id),

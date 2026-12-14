@@ -156,3 +156,34 @@ def test_disclosure_question_cell_falls_back_to_the_text_for_a_ref_less_question
     tbl = next(t for t in d.tables if t.rows[0].cells[0].text == "Question")
     assert tbl.rows[1].cells[0].text == text[:300]
     assert text[:300] in [p.text for p in d.paragraphs]  # same wording as the body heading
+
+
+# ---------- T-472: invisible marks (L1) and mark stacking (L2) ----------
+@pytest.mark.parametrize("note", [
+    "".join(c + "͏" for c in "abcdef"),                 # combining grapheme joiner
+    "".join(c + "️" for c in "abcdef"),                 # VS16
+    "".join(c + "︀" for c in "abcdef"),                 # VS1
+    "".join(c + "\U000e0100" for c in "abcdef"),             # VS17
+    "".join(c + "᠋" for c in "abcdef"),                 # Mongolian FVS1
+    "".join(c + "឴" for c in "abcdef"),                 # Khmer inherent vowel
+    "Payroll export͏ Nov 2026",                          # even one, in an otherwise long note
+    "abcdefghijkl" + "́" * 488,                         # L2: 500 code points, 12 letters
+    "".join(c + "́" * 40 for c in "abcdefghijkl"),
+    "Payroll export Nov 2026" + "́" * 4,                # four in a row
+])
+def test_t472_invisible_marks_and_mark_stacks_are_refused(note):
+    with pytest.raises(AppError) as e:
+        attest_note(note)
+    assert e.value.code == "invalid_note"
+
+
+@pytest.mark.parametrize("note", [
+    "Café résumé Nov 2026",
+    "Payroll export Nov 2026",
+    "บัญชีเงินเดือน",
+    "वेतन निर्यात नवंबर",
+    "Tiếng Việt bảng lương",         # Vietnamese precomposed
+    "abcdefghij" + "ệ́",                    # three marks in a row is the limit
+])
+def test_t472_honest_notes_still_pass(note):
+    assert attest_note(note) == note

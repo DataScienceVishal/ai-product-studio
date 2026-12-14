@@ -1288,9 +1288,17 @@ export type Attestation = { id: string; claim_id: string; requirement_id: string
 export const ATTEST_NOTE_HELP = "Say where the fact comes from, in 12 to 500 characters on one line, for example: Payroll export Nov 2026.";
 export function attestNoteProblem(raw: string): string | null {
   const note = raw.trim();
-  const visible = [...note].filter((ch) => !/[\s\p{Cf}]/u.test(ch)).length;
-  const letters = [...note].filter((ch) => /\p{L}/u.test(ch)).length;
-  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(note) || visible < 12 || note.length > 500 || letters < 3) return ATTEST_NOTE_HELP;
+  // T-472: same rules as the server. Default-ignorable marks are refused (L1) and more than 3 marks in a row are refused (L2).
+  if (/[\u034f\u17b4\u17b5\u180b-\u180d\u180f\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/u.test(note) || /[\p{Mn}\p{Me}]{4}/u.test(note)) return ATTEST_NOTE_HELP;
+  // each base counts one and at most one mark after it counts one more (the server's rule)
+  let visible = 0, hasBase = false, markCounted = false, letters = 0;
+  for (const ch of note) {
+    if (/\p{L}/u.test(ch)) letters++;
+    if (/[\s\p{Cf}]/u.test(ch)) hasBase = false;
+    else if (/[\p{Mn}\p{Me}]/u.test(ch)) { if (hasBase && !markCounted) { visible++; markCounted = true; } }
+    else { visible++; hasBase = true; markCounted = false; }
+  }
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}\p{Cs}]/u.test(note) || visible < 12 || [...note].length > 500 || letters < 3) return ATTEST_NOTE_HELP;
   return null;
 }
 export const ATTEST_WARNING = "Attesting says you know this sentence is true although the evidence does not show it. Your account email, this sentence and your note go into the exported Word file. Editing or redrafting the answer cancels the attestation.";
