@@ -14,3 +14,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 
 - run 63b0 (01:19-02:20Z): tender claim checker: invented claims that quote the wrong year from a "2021 / 2022" style block now get blocked (T-371b, merged 3b261cc6). An attempted fix for one honest false block was dropped after review found it let invented claims through twice; that honest case stays blocked (safe side). Full suite green (13,954 pass / 0 fail).
 - run 07b8 (02:19-03:13Z): tried T-371 F4 (one honest tender sentence falsely blocked when units sit between label rows). Three fix attempts, each caught by the reviewer letting invented claims through; dropped, the checker stays strict. Lesson: label/value recall fixes keep leaking, so the studio is moving off checker lows.
+
+- run 0ed0 (03:55Z): tender attestation screens tidied (T-314 done, merged 7d4eec54). Errors on attest/withdraw no longer vanish after a reload; Redraft warns how many attestations need redoing; the help text and privacy notice draft now say exactly what cancels an attestation and what the exported file shows. 13954 backend + 467 frontend tests green.
