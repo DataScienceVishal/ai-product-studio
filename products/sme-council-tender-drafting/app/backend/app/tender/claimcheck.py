@@ -467,6 +467,21 @@ _JUNK_CH = re.compile(f"[{_JUNK_START}]")
 _MN_CH = re.compile(f"[{_MN}]")
 
 
+# T-475: speed guards. Every one only skips a regex substitution that provably cannot match, so the result is identical. _GUARDS exists so the
+# equivalence test can run the unguarded path as the reference.
+_GUARDS = True
+
+
+def _no_junk(s: str) -> bool:
+    """T-475: True when s holds no _JUNK_START character at all. Every character of _JUNK_START (Cf, _INVIS_MN, No, U+2122, U+2120, U+00AE) is
+    non-ASCII (asserted below), so an ASCII string has none; otherwise one scan of the one-character class _JUNK_CH decides. _MN_BEFORE_JUNK,
+    _JUNK, _FRAG_JOIN and _FRAG_JOIN_UC each need a _JUNK_START character to match, so none of them can match when this is True."""
+    return _GUARDS and (s.isascii() or _JUNK_CH.search(s) is None)
+
+
+assert not any(_JUNK_CH.match(chr(c)) for c in range(128)), "T-475: _no_junk relies on _JUNK_START being non-ASCII"
+
+
 def _ends_in_junk(s: str, i: int) -> bool:
     """True when s[i-1] is junk, or a combining mark that follows a junk run (T-462 M4). The walk back covers only the marks directly before, so linear per token."""
     if i <= 0 or i > len(s):
@@ -483,6 +498,9 @@ _MN_BEFORE_JUNK = re.compile(f"(?<![{_MN}])[{_MN}]+(?=[{_JUNK_START}])")   # onl
 def _drop_marks_before_junk(s: str) -> str:
     """T-462 (M5): visible combining marks between a letter and a junk run that a lower-case letter follows ("Tom\u0336\u2122kins") are dropped, so
     the word reads whole. Marks anywhere else are untouched ("Zoe\u0308\u2122 " stays)."""
+    if _no_junk(s):   # T-475: _MN_BEFORE_JUNK needs a junk character after the marks
+        return s
+
     def f(m):
         i = m.start()
         if i and s[i - 1].isalpha():
@@ -499,6 +517,8 @@ def _cf_context(s: str) -> str:
     word); otherwise a format character is read as a space and the rest is left as written. One decision per run, so linear. An extra reading:
     it is unioned with the others, never replaces them."""
     s = _drop_marks_before_junk(s)
+    if _no_junk(s):   # T-475: _JUNK starts with a junk character, so with none present it matches nothing and sub returns s
+        return s
 
     def fix(m):
         i, j = m.start(), m.end()
@@ -528,6 +548,8 @@ _FRAG_JOIN_UC = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?[{_MN}]*)[{_JUNK_START}
 def _frag_join(s: str) -> str:
     """T-462 (M3): a one- or two-letter capital fragment ("T", "To") followed by junk and then a lower-case letter ("T\u00b2 omkins") is read as one
     word ("Tomkins"). A longer word ("Trustpilot\u00b2 today") is not joined, so the honest footnote stays honest."""
+    if _no_junk(s):   # T-475: both patterns need a junk character right after the fragment
+        return s
     return _FRAG_JOIN_UC.sub(r"\1", _FRAG_JOIN.sub(r"\1", s))
 
 
