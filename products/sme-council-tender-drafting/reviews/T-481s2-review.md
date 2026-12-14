@@ -85,3 +85,22 @@ The server stays authoritative because export is gated on the backend, so this i
   - Both `StatusError` call sites (lines 642 and 1181) get the change.
 - **`Field.describedBy`:** an optional prop, used only by the textarea branch. No other callers change.
 - **Security:** no new endpoints, no `dangerouslySetInnerHTML`, and the user text is rendered as React text.
+
+## Re-check 1 (head b510e630)
+
+**Verdict: PASS**
+
+**C1 is fixed** (`app/frontend/src/pages/tender.tsx`, `EditCount`, lines 261 to 276):
+- The running count `<p id="draft-text-count">` no longer has `role="status"`. It stays the textarea's `aria-describedby` target, so the count is read when the field gets focus and is not announced on every keystroke.
+- A separate `<p role="status">` is always mounted and holds only the over-limit warning. The live region exists before its content appears, so the first crossing is announced reliably. When the answer is within the limit, the region is empty and takes no visual space.
+- The test now asserts three things: the count is in `edit-count`; `edit-count` has no `role`; and the `status` role holds the "Over the 150-word limit by 1" text.
+
+**Evidence** (scratch worktree at b510e630, node_modules symlinked):
+- `npx vitest run`: 16 files, 508 tests passed.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: built OK (JS 336.44 kB, gzip 101.46 kB).
+- `git diff --stat origin/main...HEAD`: only `app/frontend/src` (tender.tsx, ui.tsx, tender.t481s2.test.tsx) plus the build note and this review. No backend, migration or config changes.
+
+**No new issues.**
+
+One non-blocking note (S5): while the answer is over the limit, each added or removed word changes "by N", so the status region re-announces once per word. That is much less noise than before, and it only happens in the error state. If users find it chatty, a later slice could limit the region to "Over the limit" and keep the margin in the visible count.
