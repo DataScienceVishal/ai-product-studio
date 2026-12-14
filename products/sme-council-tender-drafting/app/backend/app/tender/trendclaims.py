@@ -16,6 +16,14 @@ from __future__ import annotations
 import re
 from decimal import Decimal, InvalidOperation
 
+
+def unit_key(word: str) -> str:
+    """T-486 (T-485 L1): dictionary key for a word an (?i) pattern matched. Python's case-insensitive matching also accepts the Turkish
+    dotless/dotted i ("m\u0131ll\u0131on", "M\u0130LL\u0130ON"), which casefold() does not map back to "i"; without this the lookup raised KeyError
+    and the whole draft went unchecked. The Kelvin sign and long s already casefold to "k" and "s"."""
+    return word.casefold().replace("i\u0307", "i").replace("\u0131", "i")
+
+
 CAP = 6000          # characters of any one passage or span read
 TOL = Decimal("0.02")   # relative tolerance on a claimed ratio: doubled = [1.96, 2.04]
 TOL_K3 = Decimal("0.06")   # T-357: relative tolerance for k >= 3 (quadrupled over 4.2x = 5% off is honest rounding; 3.5x for tripled is 17% off and blocks)
@@ -58,7 +66,7 @@ def _val(tok: str) -> tuple[Decimal, str] | None:
     if wm:
         base = _val(wm.group(1))
         if base:
-            return base[0] * {"million": Decimal(10) ** 6, "thousand": Decimal(1000), "billion": Decimal(10) ** 9}[wm.group(2).casefold()], base[1]
+            return base[0] * {"million": Decimal(10) ** 6, "thousand": Decimal(1000), "billion": Decimal(10) ** 9}[unit_key(wm.group(2))], base[1]
     unit = "%" if t.endswith("%") else "£" if t.startswith("£") else "n"
     t = t.rstrip("%").lstrip("£")
     mult = Decimal(1)
@@ -251,7 +259,7 @@ def multipliers(span: str) -> list[tuple[str, Decimal]]:
     for m in _NUMFACTOR.finditer(s):
         out.append(("up", Decimal(m.group(1))))
     for m in re.finditer(r"(?i)\b(two|three|four|five|six|seven|eight|nine|ten)\s+times\s+(?:as|the|more|higher|larger|greater)\b", s):
-        out.append(("up", Decimal(_WORDN[m.group(1).casefold()])))
+        out.append(("up", Decimal(_WORDN[unit_key(m.group(1))])))
     return list(dict.fromkeys(out))[:6]
 
 
@@ -264,7 +272,7 @@ def _anchor(span: str):
     s = span[:CAP]
     m = _YEARSTO.search(s)
     if m:
-        n = m.group(1).casefold()
+        n = unit_key(m.group(1))
         n = int(n) if n.isdigit() else _WORDN[n]
         return ("span", int(m.group(2)) - n, int(m.group(2)))
     m = _SINCE.search(s)
