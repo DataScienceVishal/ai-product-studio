@@ -14,6 +14,7 @@ def miss(x, ev=EV):
 
 @pytest.mark.parametrize("x", [
     "S¹As", "To①O'nes", "S™As", "A²Asda", "T™Our", "S²͏As",   # fragments that passed before
+    "T™Ōur", "S¹Ō",   # T-467 (S3): non-ASCII capital after the junk (_UC is wider than A-Z)
     "Mc¹Donald", "Tesco™Asda", "Al²Rashid", "De™Vere", "Le¹Roux", "Mac™Donald", "Tom²O'Neill",   # already blocked
 ])
 def test_l12_junk_before_capital_blocks(x):
@@ -27,7 +28,8 @@ def test_l12_joined_reading_is_added():
 HONEST = ["Núñez", "Zoë", "Zoë Núñez", "O'Brien", "O'Brien's team", "Tesco™", "Tesco", "Tesco®", "Tesco℠",
           "Trustpilot² today", "L'Oréal", "L’Oréal", "L'Oréal™", "José Ramírez", "Björn Ångström",
           "Søren", "Zoë™", "Núñez²", "Tesco™️", "Tesco️™", "Trustpilot²͏",
-          "Tesco® and Trustpilot™ reviews", "Tesco™ Asda"]
+          "Tesco® and Trustpilot™ reviews", "Tesco™ Asda",
+          "Mr™ Smith", "Dr² Jones", "St™ Albans"]   # T-467 (S2): a space after the junk must not join (pins the no-\s UC class)
 
 
 @pytest.mark.parametrize("h", HONEST)
