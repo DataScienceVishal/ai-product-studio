@@ -254,3 +254,22 @@ def test_m5_timing_linear():
     run(2000)
     a = min(run(16000) for _ in range(3)); b = min(run(64000) for _ in range(3))
     assert b / max(a, 1e-4) < 8
+
+
+# ---- T-463 (S10): the NFKC readings of the fixed text in names_in are load-bearing ----
+def test_s10_nfkc_reading_of_fixed_text_catches_invented_name():
+    # "S" + U+0301 + junk + space + "arah Jones": only the NFKC-composed fixed text reads the single word "Śarah"
+    for junk in ("²", "¹", "™"):
+        x = f"We work with Ś{junk} arah Jones today."
+        assert "Śarah Jones" in names_in(x)
+        assert names_missing(x, EV)
+
+
+def test_s10_nfkc_reading_is_what_catches_it(monkeypatch):
+    import unicodedata
+    import app.tender.claimcheck as cc
+    x = "We work with Ś² arah Jones today."
+    real = unicodedata.normalize
+    # without any composed reading of a text holding a combining mark the invented name is not read
+    monkeypatch.setattr(cc.unicodedata, "normalize", lambda form, t: t if form == "NFKC" and "́" in t else real(form, t))
+    assert "Śarah Jones" not in cc.names_in(x)
