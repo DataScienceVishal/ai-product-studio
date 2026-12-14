@@ -96,3 +96,34 @@ Please add regression tests for the three reproducers above. Also add a property
 ## Readability and honest cost
 
 The sign-class model is clear: `-`, `+` and `x` for "a mark that is no plain sign". `x` never equals a claim class, so it backs nothing, and that is fail-closed by construction. Probe 3 shows the branch costs honest claims nothing. The docstrings carry the reasoning. Apart from C1, the change is well built.
+
+## Re-check 1 (head 90c6a22c)
+
+**Verdict: PASS.** C1 is fixed.
+
+**The code change.** The only code change since 3abed79c is the one line I proposed, at `claimcheck.py` l.1569:
+
+```python
+verdicts[memo_key] = (False, False) if cand_by_key.get(key) else None
+```
+
+The rest of the commit adds 40 `test_c1_` tests and build notes. When candidates exist and the sign class drops all of them, `_counts_ok_in` now fails closed. It can only add blocks.
+
+**Evidence.** Main is at 7f74f1ae; it holds board commits only and the same `claimcheck.py`. I re-ran the same probes and compared main with the head.
+
+| Probe | Placements | main blocks, head exports | New blocks |
+|---|---|---|---|
+| Random fuzz | 66,936 | **0** (was 6) | 10,280 |
+| Targeted grid | 83,600 | **0** (was 480) | 18,720 |
+| Builder's T-305 probe | 750 | 0 | 278 (honest newly blocked: 0) |
+
+**Honest-claim cost: none.** The honest set blocks 314 of 460 placements on main and 314 of 460 on the head. 0 placements differ.
+
+**Tests on the head.**
+- `test_tender_claimcheck_t305.py`: **105 passed**
+- `test_tender_claimcheck_t302.py`: **82 passed**
+- `test_tender_claimcheck_t321.py`: **78 passed**
+
+**Full suite.** I did not re-run it. The change touches only `_counts_ok_in`, my fuzz covers that path, and it found nothing reaching other code. The builder's full run on 90c6a22c stands: 14162 passed, 0 failed. The previous full run on e0cb98a1 was 14122 passed; the difference is the 40 new tests.
+
+**Still open.** Suggestions S1-S5 are not blocking. The `apply_rules`-level property test suggested under C1 is still worth adding.
