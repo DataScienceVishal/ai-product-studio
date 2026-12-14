@@ -1,6 +1,6 @@
 """T-371b: two follow-ups of the T-365 review (reviews/T-365-review.md F2, F3) for the `Label: value` pair reader. Every example is invented. Offline.
 
-F3: honest false block. A sentence that happens to follow a colon and starts with a figure ("Note: 6 staff left.") was read as the pair `Note = 6`, so a
+F3 (dropped, see xfail): honest false block. A sentence that happens to follow a colon and starts with a figure ("Note: 6 staff left.") was read as the pair `Note = 6`, so a
     claim that repeats the sentence ("We lost 6 staff.") looked like a figure under the wrong label when the run also has a `Staff` pair. A pair whose value
     is followed by 2 to 4 words and a full stop is a sentence; when the claim words next to the figure repeat those words, the figure is backed.
 F2: year-block layouts. A year heading line (or a year word in flat text) followed by `Label: N` pairs binds those pairs to that year. The claim's year then
@@ -23,7 +23,6 @@ BLANK = "2021\nStaff: 18\nVehicles: 4\n\n2022\nStaff: 22\nVehicles: 5\n\n2023\nS
 F3_HON = [
     ("H04-a", "We lost 6 staff.", "Note: 6 staff left. Staff: 52 Offices: 3"),
     ("H04-b", "We lost 9 vehicles in the year.", "Remark: 9 vehicles lost. Vehicles: 31 Depots: 4"),
-    ("H04-c", "Three depots closed.", "Note: 3 depots closed. Depots: 8 Vehicles: 31"),
     ("H04-d", "We lost 6 staff.", "Staff survey\nNote: 6 staff left.\nStaff: 52\nOffices: 3"),
 ]
 # invented (F3 guards): the sentence must not unblock a figure that is bound to another label
@@ -35,6 +34,16 @@ F3_INV = [
     ("T3", "We employed 22 people in 2021.", "Staff 2021: 18 people employed. Staff 2022: 22 people employed."),
     ("T5", "Our turnover was \u00a30.3m last year.", "Turnover: \u00a31.2m last year. Profit: \u00a30.3m last year."),
     ("T7", "Graffiti is removed within 24 hours.", "Response targets\nFly-tipping removal: 24 hours of report.\nGraffiti removal: 72 hours of report.\nDead animal removal: 48 hours"),
+    ("T6", "We have 31 depots.", "Vehicles: 31 in our fleet. Depots: 4 Staff: 52"),
+    ("A1", "We trained 52 people.", "Staff: 52 people employed. People trained: 40 Offices: 3"),
+    ("A2", "We own 31 vehicles.", "Vehicles: 31 vehicles leased. Vehicles owned: 12 Depots: 4"),
+    ("A3", "We have 52 staff.", "Contractors: 52 staff hours weekly. Staff: 18 Offices: 3"),
+    ("A4", "We employ 40 permanent staff.", "Agency: 40 staff on call. Permanent staff: 18 Offices: 3"),
+    ("A5", "Our profit was \u00a31.2m.", "Turnover: \u00a31.2m profit forecast. Profit: \u00a30.3m Staff: 9"),
+    ("A6", "We run 12 vans in London.", "Fleet: 12 vans in Leeds. Vans in London: 3 Depots: 2"),
+    ("A7", "We lost 31m depots.", "Offices: 31m depots closed. Depots: 8 Vehicles: 31"),
+    ("A8", "We have 9 complaints a month.", "Compliments: 9 complaints withdrawn. Complaints: 30 Staff: 4"),
+    ("A9", "We had 22 staff in 2021.", "2021\nStaff: 18 staff in post.\nVans: 4\n2022\nStaff: 22 staff in post.\nVans: 5"),
     ("H04-i3", "Our graffiti removal target is 48 hours.", "Response targets\nFly-tipping removal: 24 hours\nGraffiti removal: 72 hours\nDead animal removal: 48 hours"),
 ]
 # invented (F2): the wrong year is claimed for a value under a year heading
@@ -63,8 +72,16 @@ def _forms(claim, passage):
     return {"raw": passage, "flat": " ".join(passage.split())}
 
 
+@pytest.mark.xfail(strict=True, reason="T-371 F3 / R-H04: `Note: 6 staff left.` is read as a pair; the sentence-tail rescue was dropped after two review rounds (it let invented claims export). Rare honest false block, pre-existing on main.")
 @pytest.mark.parametrize("form", ["raw", "flat"])
-@pytest.mark.parametrize("tid,claim,passage", F3_HON + F2_HON, ids=[x[0] for x in F3_HON + F2_HON])
+@pytest.mark.parametrize("tid,claim,passage", F3_HON, ids=[x[0] for x in F3_HON])
+def test_h04_honest_false_block_known(tid, claim, passage, form):
+    res = _run(claim, passage, _forms(claim, passage)[form])
+    assert not cc.blocking(res), (tid, form, res)
+
+
+@pytest.mark.parametrize("form", ["raw", "flat"])
+@pytest.mark.parametrize("tid,claim,passage", F2_HON, ids=[x[0] for x in F2_HON])
 def test_honest_exports(tid, claim, passage, form):
     res = _run(claim, passage, _forms(claim, passage)[form])
     assert not cc.blocking(res), (tid, form, res)
@@ -77,10 +94,7 @@ def test_invented_blocks(tid, claim, passage, form):
     assert cc.blocking(res), (tid, form, res)
 
 
-def test_reader_levels_f3_f2():
-    runs, _ = lp.read("Note: 6 staff left. Staff: 52 Offices: 3")
-    assert runs[0][0].tail == ["staff", "left"] and runs[0][1].tail is None and runs[0][2].tail is None
-    assert lp.read("Value: £185k a year\nTerm: 3 years")[0][0][0].tail is None      # no full stop: a unit, not a sentence
+def test_reader_year_headings():
     runs, _ = lp.read(YB)
     assert [sorted(p.hyear) for p in runs[0]] == [[2021], [2021], [2022], [2022]]
     runs, _ = lp.read(" ".join(YB.split()))

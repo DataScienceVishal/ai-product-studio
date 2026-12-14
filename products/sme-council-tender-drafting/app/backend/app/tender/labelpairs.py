@@ -32,7 +32,6 @@ _WORD = re.compile(r"[^\W_]+")
 _CITE = re.compile(r"\[[A-Za-z]{1,4}-?\d{1,4}\]")
 _CLAUSE = re.compile(r"(?<!\d),|,(?!\d)|[;:()\[\]]|[.!?](?=\s|\Z)|\s(?:and|but|while|whereas|from|to|than|against|versus|vs|compared|then)\s", re.I)
 _WS = " \t\r\n\f\v"
-_TAILWORD = re.compile(r"[ \t]+([^\W\d_][\w'\u2019-]*)")
 
 
 def _key(m: re.Match) -> str:
@@ -75,7 +74,6 @@ class Pair:
     unitable: list[str] | None = None   # the label's words when its first word may be the previous value's unit
     heading: list[str] | None = None    # first pair of a run: the gap words in front of the label reading (a heading, a company name)
     hyear: frozenset[int] | None = None  # T-371b F2: the year heading (a line that is only a year, or a year word in front of the label) this pair sits under
-    tail: list[str] | None = None        # T-371b F3: the words after the value up to a sentence end ("Note: 6 staff left."): prose, not a unit or a next label
 
 
 def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
@@ -150,7 +148,7 @@ def read(text: str) -> tuple[list[list[Pair]], set[int]] | None:
         head = None
         if first:      # everything in front of the label reading is heading (company or council name, summary title)
             head = (gap[:cuts[-1].end()].split() if cuts else []) + words[:max(0, len(words) - len(p))] if not year else gap.split()
-        cur.append(Pair(key, m.start(), year, q, p, words if (q and len(q) == 2) else None, head, None if year else cur_hy, _prose_tail(text, m)))
+        cur.append(Pair(key, m.start(), year, q, p, words if (q and len(q) == 2) else None, head, None if year else cur_hy))
         start, first = _value_end(text, m), False
         if len(cur) > CAP_PAIRS:
             cur = []        # too long to trust; the next pairs start a new run (this one is dropped by close's cap check)
@@ -170,22 +168,6 @@ def _year_heading(gap: str, cuts: list, words: list[str]) -> frozenset[int] | No
     for j in range(len(words) - 2, -1, -1):
         if _YEAR_WORD.match(words[j]):
             return _years(words[j])
-    return None
-
-
-def _prose_tail(text: str, m: re.Match) -> list[str] | None:
-    """T-371b F3: the 2 to 4 alphabetic words that follow a value and end in a full stop (`Note: 6 staff left.`), else None. A unit ("hours"),
-    a next label or a table cell never ends that way, so such a pair is a sentence that happens to follow a colon."""
-    e = _value_end(text, m)
-    out: list[str] = []
-    while len(out) < 5:
-        w = _TAILWORD.match(text, e)
-        if not w:
-            break
-        out.append(w.group(1))
-        e = w.end()
-    if 2 <= len(out) <= 4 and e < len(text) and text[e] in ".!?" and (e + 1 >= len(text) or text[e + 1] in _WS):
-        return out
     return None
 
 
@@ -295,18 +277,6 @@ def _figure_blocked(span: str, fm: re.Match, index: tuple[set[str], dict[str | N
     # own pair of the same label in the run, holding another value
     if len(year_set) == 1 and not is_year_fig and _year_block_blocked(span, fm, key, next(iter(year_set)), holders, a, b, stem, stop):
         return True
-    # 3a. (T-371b F3) a pair that is really a sentence after a colon ("Note: 6 staff left.") next to a pair whose label is the sentence's first word
-    # ("Staff: 52"): the claim attaches that word to the figure, so the figure is backed by its own sentence. Runs after the year checks, and only for
-    # this shape: any other tail ("last year", "hours of report", "across sites") leaves main's label and year protections in place.
-    cwt = None
-    for run, h in holders:
-        if not h.tail:
-            continue
-        if cwt is None:
-            cwt = _claim_stems(span, fm, a, b, stem, stop)
-        u = _lstems(h.tail[:1], stem, stop)
-        if u and u <= cwt and any(q is not h and q.year is None and u <= _lstems(q.p_words, stem, stop) for q in run):
-            return False
     # 3. a non-year label: the claim words next to the figure name another pair of the run better than the pairs that hold it
     cw0 = _claim_stems(span, fm, a, b, stem, stop)
     if not cw0:
