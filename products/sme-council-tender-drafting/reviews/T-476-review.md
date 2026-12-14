@@ -72,3 +72,29 @@ On main, the wide `_MINUS_CH` set makes `_bare_cell` True for a `‒30` cell. `_
 
 1. Revert the S4 set to `_MINUS_CH` (C1). Re-run `T-476-probe/fz1.py` on main and the branch: block->export must be 0.
 2. Add the reference-code grid row (C2).
+
+## Re-check 1 (branch head 4798812a, main 73fb7163)
+
+**Verdict: PASS**
+
+| Item | Result |
+|---|---|
+| C1 (S4 narrowed minus set) | **Resolved.** `_bare_cell` is now code-identical to main; the only diff in the function body is the new 4-line comment |
+| C2 (grid missed ref-code claims) | **Resolved.** 264-row ref-code grid added; it catches the C1 mutant (96 failures) |
+| Comment accuracy | Accurate: `_counts_ok_in` (l.1554-1556) uses `_bare_cell` to set `weak` for ref-code claims; the 4,352/147,840 figure matches my original fuzz |
+| S1-S3 | Still behaviour-neutral (probes byte-identical below). S2 is now written as `if cls else ""` inline, same values as main |
+| New issues | None |
+
+### Evidence
+
+- Function diff: `diff <(main _bare_cell) <(branch _bare_cell)` shows only the added comment lines (`sg = ("[" + _MINUS_CH + "]") if cls == "-" else r"\+"`, `sign`/`tsign` empty when `cls` is empty, as on main).
+- `reviews/T-476-probe/fz1.py`, run from `app/backend` on both trees: 73,920 rows each, **byte-identical** (sha256 `75a519a7...821ed` on both). So block->export = 0 and new blocks = 0 across 147,840 placements (was 4,352 block->export).
+- `reviews/T-305-probe.py`: 375 rows, byte-identical main vs branch. `reviews/T-302-probe.py`: 116 rows, byte-identical.
+- `tests/test_tender_claimcheck_t476.py` on the branch (`TEST_DATABASE_URL=.../tender_test_rev`): **555 passed, 2 xfailed** (55 s).
+- All claimcheck tests on the branch (`pytest -n 8 -o addopts="" tests/ -k claimcheck`): **11,174 passed, 59 skipped, 32 xfailed, 0 failed** (364 s). Full suite not re-run here; the lead has one in progress.
+- Mutation check: copied the product dir to a scratch dir, re-applied the narrowed set `r"[-−–—]"` in `_bare_cell`, ran the same file: **96 failures, all in `test_ref_code_claims_block_against_minus_cells`, 0 elsewhere**. That matches the lead's figure and shows the new rows pin C1 (U+2012/U+2010/U+FE63/U+FF0D cells x 4 claim signs x 3 claims x 2 headers = 96).
+
+### Notes (non-blocking, carried over)
+
+- The previous suggestions still stand (S3 walrus/`id(x)` keying; one strict xfail for an unreadable claim minus such as `‒30` vs a `30` cell). Neither blocks merge.
+- The t321 / t346 timing flakes remain a separate task, as noted above.
