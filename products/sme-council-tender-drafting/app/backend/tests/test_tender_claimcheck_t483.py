@@ -20,7 +20,8 @@ HONEST_EXPORT = [
     " (excess £250,000).", " (excess £2 500).", " (excess £12 500 staff).",
 ]
 
-STRAY = ["£5,m", "5,m", "£5,000,k", "£5,.000m", "£5,,000,000", "£5,000,,000", "£5,,000k"]
+STRAY = ["£5,m", "5,m", "£5,000,k", "£5,.000m", "£5,,000,000", "£5,000,,000", "£5,,000k",
+         "£5, m", "5, m", "£5,\u00a0m", "£5,\tm", "£5,000, k"]   # re-check 1 C2: whitespace before the unit
 STRAY_BLOCK = [f"{o}{w} {f})." if o == " (" else f"{o}{w} {f}." for o in (" (", " [", " - ") for w in ("excess", "deductible", "reserve", "uninsured", "pending", "staff")
                for f in STRAY]
 STRAY_BLOCK = [t.replace(" [", " [", 1).replace(")", "]", 1) if t.startswith(" [") else t for t in STRAY_BLOCK]

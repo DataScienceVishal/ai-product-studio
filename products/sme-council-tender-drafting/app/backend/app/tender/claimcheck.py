@@ -1090,7 +1090,8 @@ _RESTATE_W = frozenset("aggregate overall total limit limits cover coverage inde
 _GROUP_SEP = "[ \u00a0\u2009\u202f'\u2019]"
 _AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d+(?:[.,]\d+)*(?:" + _GROUP_SEP + r"\d{3}(?:[.,]\d+)*)*)\s*(m|k|bn|million)?\b")
 _UK_FIG = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
-_STRAY_SEP_AFTER = re.compile(r"(?i)[,.]+(?:\d|(?:m|k|bn|million)\b)")
+# T-483 re-check 1 C2: whitespace may sit between the stray separator and the unit ("5, m", NBSP, tab); the digit branch stays tight.
+_STRAY_SEP_AFTER = re.compile(r"(?i)[,.]+(?:\d|\s*(?:m|k|bn|million)\b)")
 _GROUP_SEP_BETWEEN = re.compile(r"(?<=\d)" + _GROUP_SEP + r"(?=\d{3}(?!\d))")
 _AMBIG_DOT3 = re.compile(r"\d{1,3}\.\d{3}")          # "5.000": UK 5.000 or continental 5,000 (ambiguous on purpose)
 _AMBIG_COMMA3 = re.compile(r"\d{1,3},\d{3}")          # "0,005" with a unit: UK 5 thousand-units or continental 0.005 units
