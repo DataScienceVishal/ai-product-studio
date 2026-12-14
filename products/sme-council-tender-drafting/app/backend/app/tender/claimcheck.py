@@ -32,7 +32,7 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Literal
 
 from pydantic import BaseModel
@@ -1078,7 +1078,28 @@ _STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]]|\band\b|\bor\b|\bplus\b|&|" +
                            r"|[(\[]\s*(?:[)\]]|" + _OPEN_FIG + r"|(?:" + _QUAL + r")\s*[)\]](?!\s*[(\[]))"
                            r"|[\-\u2013\u2014]\s*(?:" + _OPEN_FIG + r"|" + _QUAL + r"))")
 # T-298 F2b value check: "(excess £5m)" after a claim figure of £5m is the same figure in another role
-_AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*[^\W\d_]+\s+(\u00a3?\d[\d,]*(?:\.\d+)?\s*(?:m|k|bn|million)?\b)")
+# T-477 S1b: only a word from the restatement allow-list ("(aggregate \u00a35m)", "(cover \u00a35m)", "(PL \u00a35m)", "(total \u00a35m)") lets the
+# cited figure be repeated; any other word ("excess", "deductible", "reserve", "uninsured", an unknown word) keeps blocking. An allow-list,
+# not a block-list of role words, so a new role word fails closed.
+_RESTATE_W = frozenset("aggregate overall total limit limits cover coverage indemnity insured policy pl el pli eli".split())
+# T-477 S2: the bracketed figure may carry no currency sign ("(excess 5m)"): it is compared by value, and a sign-less figure counts as the
+# claim's currency. A different sign ("$5m", "\u20ac5m") never reaches here (the pattern takes \u00a3 only): documented borderline.
+_AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d[\d,]*(?:\.\d+)?)\s*(m|k|bn|million)?\b")
+_UNIT_MULT = {"": 1, "k": 10**3, "m": 10**6, "million": 10**6, "bn": 10**9}
+
+
+def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str]) -> bool:
+    """T-477: True when the `_AFTER_WORD_FIG` match `w` repeats the cited figure (same value, same or no currency sign) after a word
+    that is not a restatement word."""
+    if w.group(1).lower() in _RESTATE_W:
+        return False
+    if w.group(2) and w.group(2) != claim_key[0]:
+        return False
+    try:
+        val = Decimal(w.group(3).replace(",", "")) * _UNIT_MULT[w.group(4).lower() if w.group(4) else ""]
+        return val == Decimal(claim_key[1])
+    except (InvalidOperation, ValueError):
+        return False
 
 
 def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str] | None:
@@ -1122,10 +1143,8 @@ def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str]
             if not _STRICT_GAP.fullmatch(g) or not _STRICT_AFTER.match(text, fend):
                 return None
             w = _AFTER_WORD_FIG.match(text, fend)
-            if w:
-                f2 = _NUM.match(w.group(1))
-                if f2 and _fig_key(w.group(1), f2) == _fig_key(text, m):
-                    return None   # T-298 F2b: "(excess £5m)": the cited figure again, in a non-limit role
+            if w and _same_fig_other_role(w, _fig_key(text, m)):
+                return None   # T-298 F2b / T-477: "(excess £5m)", "(excess 5m)": the cited figure again, in a non-limit role
     if back is not None:
         o = fwd_any if strict else fwd   # T-297 F1: the unguarded forward cover only licenses on the strict side
         return back if o is None or o[2] == back else None
