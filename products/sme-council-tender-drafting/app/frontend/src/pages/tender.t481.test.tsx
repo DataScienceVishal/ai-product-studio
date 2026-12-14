@@ -1,5 +1,5 @@
 // T-481 (B-479-1): edit controls stay hidden until the pack status has loaded, then follow the pack status.
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reply, stubFetch } from "../test-utils";
 import { ChecklistPage, DraftPage } from "./tender";
@@ -13,24 +13,30 @@ const draft = { id: "dr", requirement_id: RID, version: 1, text: "We hold ISO 90
 const cov = { pack: pack("review"), rows: [], export: { allowed: false, reasons: [] }, statement: { version: "1", text: "s" }, signoff: null, notice: "" };
 
 /** The status request stays pending unless `status` is given. */
-function serve(status?: string) {
-  const m = stubFetch();
+let m: ReturnType<typeof stubFetch>;
+function serve(status?: string | 500) {
+  m = stubFetch();
   const table: Record<string, unknown> = {
     [`/api/requirements/${RID}/draft`]: { requirement: req, draft, versions: [] },
     [`/api/requirements/${RID}/claims`]: { draft_version: 1, checked: true, claims: [] },
     [`/api/packs/${PID}/coverage`]: cov,
-    [`/api/packs/${PID}`]: pack(status ?? "review"),
+    [`/api/packs/${PID}`]: pack(typeof status === "string" ? status : "review"),
     [`/api/packs/${PID}/documents`]: { documents: [] },
     [`/api/packs/${PID}/requirements`]: { requirements: [req] },
   };
   m.mockImplementation((async (path: string) => {
-    if (path === `/api/packs/${PID}/status`) return status ? reply(200, { pack: pack(status), tasks: [] }) : new Promise(() => {});
+    if (path === `/api/packs/${PID}/status`) return status === 500 ? reply(500, { error: "boom" }) : status ? reply(200, { pack: pack(status), tasks: [] }) : new Promise(() => {});
     if (!(path in table)) throw new Error(`unexpected call ${path}`);
     return reply(200, table[path]);
   }) as never);
 }
 afterEach(() => { vi.restoreAllMocks(); });
 
+/** The status request was made and its reply has been rendered. */
+const statusLoaded = async () => {
+  await waitFor(() => expect(m.mock.calls.some(([p]) => String(p) === `/api/packs/${PID}/status`)).toBe(true));
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+};
 const draftControls = () => ["Edit", "Redraft", "Check the claims"].map((n) => screen.queryByRole("button", { name: n }));
 const listControls = () => ["Confirm the checklist", "Edit"].map((n) => screen.queryByRole("button", { name: new RegExp(n) }));
 
@@ -52,7 +58,7 @@ describe("answer page edit controls vs pack status (T-481)", () => {
     at(`/draft?id=${RID}`); serve("signed");
     render(<DraftPage />);
     expect(await screen.findByText(/We hold ISO 9001/)).toBeTruthy();
-    await new Promise((r) => setTimeout(r, 50));
+    await statusLoaded();
     expect(draftControls().every((b) => b === null)).toBe(true);
   });
 });
@@ -74,7 +80,26 @@ describe("checklist page edit controls vs pack status (T-481)", () => {
     at(`/checklist?id=${PID}`); serve("signed");
     render(<ChecklistPage />);
     expect(await screen.findByText(/Describe your quality system/)).toBeTruthy();
-    await new Promise((r) => setTimeout(r, 50));
+    await statusLoaded();
     expect(listControls().every((b) => b === null)).toBe(true);
+  });
+});
+
+describe("status request fails (T-481)", () => {
+  it.each([
+    ["answer page", `/draft?id=${RID}`, DraftPage, "Edit"],
+    ["checklist page", `/checklist?id=${PID}`, ChecklistPage, "Confirm the checklist"],
+  ] as const)("%s: shows an alert, hides controls, and Retry brings them back", async (_n, url, Page, control) => {
+    at(url); serve(500);
+    render(<Page />);
+    expect(await screen.findByText(/Could not load the pack status/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: new RegExp(control) })).toBeNull();
+    // the next status request succeeds with an open pack
+    const before = m.getMockImplementation()!;
+    m.mockImplementation((async (path: string, init?: RequestInit) =>
+      path === `/api/packs/${PID}/status` ? reply(200, { pack: pack("review"), tasks: [] }) : before(path, init)) as never);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: new RegExp(control) })).toBeTruthy();
+    expect(screen.queryByText(/Could not load the pack status/)).toBeNull();
   });
 });
