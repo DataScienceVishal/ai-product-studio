@@ -18,3 +18,7 @@ Branch `p/sme-council-tender-drafting/T-463` (from origin/main). Not merged. Onl
 
 ## Left, and why
 Nothing in scope is left. Out-of-scope leftovers (L1, L2, L5, L10, L11, S5-S9) were not touched. Evidence side: a mark glued to a name in the evidence (`Núñez²`) makes the draft's `Núñez` block. This is the same on main and fails closed, so it was not changed.
+
+## Full backend suite
+Run on the code of head 65a076c9 (the later commits only touch this note), as 4 parallel pytest shards by file (165 test files, each shard with its own Postgres 16 database), Python 3.13:
+**14,019 passed, 73 skipped, 37 xfailed, 0 failed, 0 errors** (shards: 2301/15/0, 3292/11/12, 3671/37/11, 4755/10/14 for passed/skipped/xfailed).
