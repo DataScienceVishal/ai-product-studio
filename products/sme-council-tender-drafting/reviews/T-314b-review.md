@@ -54,3 +54,15 @@ The T-312 review's S7 premise ("a re-check on unchanged text invalidates every a
 2. C2: correct `ATTEST_WARNING` (tender.tsx:1284) so it does not say re-running the check cancels an attestation.
 
 Verdict: CHANGES
+
+## Re-check 1 (head e48837ca, 2026-12-14)
+
+The fix commit e48837ca changes `tender.tsx`, `tender.test.tsx` and `pages/app.tsx`.
+
+- **C1 fixed.** Both "Check the claims" buttons call `act("check")` / `aiAct(...)` directly again (tender.tsx:429, :1061). The Redraft prompt and its per-answer count are unchanged. The test at tender.test.tsx:1314 now serves two attestations, clicks Check, and asserts the POST goes out with `confirm` never called. On f1b35db2 this test fails, because the prompt returns false and no POST is sent.
+- **C2 fixed.** `ATTEST_WARNING` (tender.tsx:1284) now ends "Editing or redrafting the answer cancels the attestation." The test asserts `/redrafting the answer cancels/` and that `/running the check/` does not appear.
+- **Help answer (pages/app.tsx:329), "Editing or redrafting the answer cancels it": confirmed against the backend.** A hand edit (`edit_draft`, routes/tender.py:620) and a redraft (`draft_handler`, draft.py:608) both call `save_version`, which always adds version max+1 (draft.py:461-467). `effective_attestations` (export.py:118-121) counts an attestation only while its claim is on the **latest** draft, so either action stops it counting. The old row stays as history, which "cancels" describes well enough for users. Neither the frontend nor the backend has any other copy that says a re-check cancels an attestation. The "Why is my export blocked?" answer is unchanged and still correct.
+- **Results:** `npx vitest run`: 14 files, **467 passed**, 0 failed. `npx tsc -b`: clean.
+- Suggestions S1 to S4 stay open. None of them blocks.
+
+Verdict: PASS
