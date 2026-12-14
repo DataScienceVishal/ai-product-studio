@@ -183,7 +183,7 @@ def _spoken(s: str) -> str:
     def dec(m: re.Match) -> str:
         whole = m.group(1)
         whole = whole if whole.isdigit() else str(_word_value(whole))
-        frac = "".join(x if x.isdigit() else str(_NUM_WORDS_VAL[x.casefold()]) for x in m.group(2).split())
+        frac = "".join(x if x.isdigit() else str(_NUM_WORDS_VAL[trendclaims.unit_key(x)]) for x in m.group(2).split())
         return f"{whole}.{frac}"
     s = _SPOKEN_DEC.sub(dec, s)
     s = _SPOKEN_HUNDRED.sub(lambda m: str(100 * (1 if m.group(1).casefold() == "a" else _word_value(m.group(1)))), s)
@@ -357,7 +357,7 @@ def _scaled(m: re.Match, s: str) -> str:
     d = m.group(2).replace(",", "").rstrip(".")
     sc = _scale_at(m, s)
     if sc and d:
-        v = Decimal(d) * _SCALES[sc.group(1).lower()]
+        v = Decimal(d) * _SCALES[trendclaims.unit_key(sc.group(1))]
         return str(int(v)) if v == v.to_integral_value() else format(v.normalize(), "f")
     return d
 
@@ -1126,7 +1126,10 @@ def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str], text: str
         return True
     if stray and not unit_word:     # T-483 C1/C2/C3: "5,m", "5, m", "5,000, k": the unit after the stray separator is the figure's unit
         unit_word = stray.group("u")
-    mult = _UNIT_MULT[unit_word.lower() if unit_word else ""]
+    # T-486 (T-485 L1): Turkish i forms map back via unit_key; any other unknown case form blocks this figure instead of raising.
+    mult = _UNIT_MULT.get(trendclaims.unit_key(unit_word) if unit_word else "")
+    if mult is None:
+        return True
     raw = _GROUP_SEP_BETWEEN.sub(",", w.group(3))     # T-483: "5 000 000" / "5'000'000" -> the UK "5,000,000"
     readings = [raw.replace(",", "")]
     unit = bool(unit_word)
@@ -3589,7 +3592,7 @@ def _val(ft: str) -> float | None:
     if not m:
         return None
     try:
-        return float(m.group(1).replace(",", "")) * _SCALE_V[(m.group(2) or "").lower()]
+        return float(m.group(1).replace(",", "")) * _SCALE_V[trendclaims.unit_key(m.group(2) or "")]
     except (ValueError, KeyError):
         return None
 
