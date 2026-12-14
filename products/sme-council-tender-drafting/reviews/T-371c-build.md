@@ -4,18 +4,12 @@
 `_near_words(label=True)` in `app/backend/app/tender/claimcheck.py` blanked the whole after-gap of a figure that is a label's value and is followed by
 another `label: value`. "Emergency repairs: 4 hours Urgent repairs: 24 hours" gave "4" no right-hand words, so the count test could not match the claim's unit "hours" and blocked an honest claim.
 
-## Change (narrow, generic, no probe strings)
-- New `_unit_leads(text)` (lru-cached, one linear pass over the figures): stems of words that lead the gap between a label value and the next label in
-  two or more places with different words after them ("hours" before "Urgent repairs" and before "Routine repairs"). Same idea as the labelpairs repeated-first-word unit rule.
-- In `_near_words`, in the label-next case, the gap is still dropped, except its first word when the gap has 2+ words and that word is in `_unit_leads(text)`. Only that one word is kept.
-- A single-word gap ("12 Offices: 3") is never kept, and a word that leads one gap only is never kept, so a neighbouring label never lends its word as a unit.
-- Block-only direction preserved: nothing was added to any allow path outside this unit word.
+## Change (round 2, after review C1)
+- `_unit_leads(text)` (lru-cached, linear): within one chain of `label: value` pairs, a word is a unit lead only when it starts the gap before the next label in 2+ places with different words after it AND the chain's last value (no label after it) also carries a word ("20 days"). A noun shared by sibling labels ("Vans North: 12 / Vans South: 9", last value bare) is never listed.
+- `_near_words` keeps only that one word, and only when the gap has 2+ words. `_gap_words` regex is reused by the `w` lambda (review S3).
+- Residual: sibling labels whose last value also carries a trailing word ("Vans North: 12 Vans South: 9 vans") would still read "Vans" as a unit.
 
-## Tests (`tests/test_tender_labelpairs_t365.py`)
-- Strict xfail removed; `test_h11_twin` plus H11 now in the HON twins (4 forms).
-- Honest twins U01-U05 (raw, flat, chunked, form feed) must export. Invented twins V01-V08 (wrong unit, wrong figure, another label's figure, another label's figure with wrong unit, unit borrowed from a neighbouring label, "Urgent hours" borrowed) must block in all four forms.
-- Check without the fix: 17 tests fail (H11 and U01/U02/U05); V01-V08 pass both ways, so the invented twins are not made to pass by the fix.
-- Labelpairs file: 303 passed. Full backend suite on the final code head: 14011 passed, 73 skipped, 36 xfailed, 0 failed (477 s, `-n 4`). No currently blocked invented probe in labelpairs/claimcheck tests started to export.
-
-## Residual risk
-A text whose gaps repeat a first word with different labels ("4 Offices Alpha: 3 Offices Beta: 2") would treat "Offices" as a unit; this is the same limit the labelpairs unit rule has. Reviewer: look at `_unit_leads` and the `_near_words` branch.
+## Tests
+- Strict xfail removed. H11 in HON twins plus `test_h11_twin`; honest U01-U05 and invented V01-V08 as before.
+- Added the reviewer's invented probes A1-A6, A11, A12 to the invented set (4 forms each): all block. On the c922fd67 code they fail (32 failures), so they go through the new path.
+- Labelpairs file: 335 passed. Full backend suite on the final head: 14043 passed, 73 skipped, 36 xfailed, 0 failed (498 s, `-n 4`).

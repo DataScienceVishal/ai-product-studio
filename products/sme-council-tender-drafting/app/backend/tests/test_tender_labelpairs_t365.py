@@ -149,6 +149,14 @@ H11_INV = [
     ("V05", "We attend emergency repairs within 24 days.", H11_PASSAGE),                      # another label's figure, wrong unit
     ("V06", "We have 12 offices.", "Staff\nVans: 12 Offices: 3 Depots: 2"),                   # unit borrowed from the next label
     ("V07", "We attend routine repairs within 20 hours.", H11_PASSAGE),                       # unit of the neighbour
+    ("A1", "We run 4 vans.", "Fleet\nDepots: 4\nVans North: 12\nVans South: 9"),                 # T-371c review: shared noun of sibling labels
+    ("A2", "We have 3 staff.", "Organisation\nSites: 3\nStaff North: 40\nStaff South: 45"),
+    ("A3", "We have 12 offices.", "Staff\nVans: 12 Offices Alpha: 3 Offices Beta: 2"),
+    ("A4", "We have 4 offices.", "Estate\nRegions: 4 Offices Alpha: 3 Offices Beta: 2"),
+    ("A5", "We employ 25 engineers.", "Workforce\nManagers: 25\nEngineers gas: 60\nEngineers electrical: 40"),
+    ("A6", "We hold 8 contracts.", "Portfolio\nBoroughs: 8\nContracts housing: 14\nContracts highways: 6"),
+    ("A11", "We have 2 managers.", "Team\nSites: 2 Managers North: 3 Managers South: 4 Managers East: 5"),
+    ("A12", "We have 30 vehicles.", "Assets\nStaff: 30 Vehicles owned: 12 Vehicles leased: 8"),
     ("V08", "We attend emergency repairs within 4 urgent hours.", "Target\nEmergency repairs: 4 Urgent hours: 24 Routine hours: 20"),
 ]
 
