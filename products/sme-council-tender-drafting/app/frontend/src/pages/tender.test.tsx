@@ -957,12 +957,26 @@ describe("T-405 S-2: confirm guard works within one tick", () => {
 });
 
 describe("failedTaskText AI allowance codes (T-468 F-2)", () => {
-  it.each(["ai_daily_cap_reached", "ai_cap_reached", "ai_trial_pool_reached", "ai_budget_reached"])("%s says the work is kept and when to retry", (code) => {
+  it.each(["ai_daily_cap_reached", "ai_cap_reached", "ai_trial_pool_reached", "ai_budget_reached"])("%s stops early and says the work is kept for a draft task", (code) => {
     const text = failedTaskText("draft", code);
     expect(text).toMatch(/stopped early/);
-    expect(text).toMatch(/already written are kept/);
+    expect(text).toMatch(/Answers already written are kept\.$/);
     expect(text).not.toMatch(/ai_|You can run it again\.$/);
     expect(text).not.toBe(failedTaskText("draft", "something_else"));
+  });
+  it.each(["extract", "claimcheck"])("a failed %s task does not claim answers are kept", (kind) => {
+    for (const code of ["ai_daily_cap_reached", "ai_cap_reached", "ai_trial_pool_reached", "ai_budget_reached"]) {
+      expect(failedTaskText(kind, code)).not.toMatch(/kept/);
+    }
+  });
+  it("the budget message is neutral: no promise of tomorrow", () => {
+    const text = failedTaskText("draft", "ai_budget_reached");
+    expect(text).toMatch(/paused/);
+    expect(text).toMatch(/contact support/);
+    expect(text).not.toMatch(/tomorrow|resets/i);
+  });
+  it("the monthly message says UTC", () => {
+    expect(failedTaskText("draft", "ai_cap_reached")).toContain("1st (UTC)");
   });
 });
 

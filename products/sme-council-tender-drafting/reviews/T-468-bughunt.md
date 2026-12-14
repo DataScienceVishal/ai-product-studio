@@ -55,3 +55,10 @@ Evidence: vitest `failedTaskText AI allowance codes (T-468 F-2)` (4 cases) added
 - `app/backend/tests/test_tender_bughunt_t468.py` (5 tests)
 - `app/frontend/src/pages/tender.test.tsx` (4 cases)
 - `app/tests/e2e/tender_t468.cjs` (3 browser scenarios: stale flag, double click, expired session Remove and Rewrite, 375px). Not yet added to the scenario list in `scripts/e2e.sh`; run with `E2E_ONLY=tender_t468 ./scripts/e2e.sh`.
+
+## T-469
+- Failure wording (tender.tsx): `ai_budget_reached` is now neutral (AI service paused, try later or contact support; it is also raised by the guard trip and fail-closed path). "Answers already written are kept" is added only for a `draft` task, not extract or claimcheck. Monthly cap says "1st (UTC)". Vitest cases added for all three.
+- Fixtures: `client`/`db` are defined differently in several test files (draft, extract, claimcheck, demo_seed), so moving them into conftest.py would clash; left as imports.
+- e2e: `tender_t468` registered in scripts/e2e.sh. The silent `if (card.count())` guard was hiding that the step never ran (the first flag is already removed by then, and the other flagged sample answers have no Remove button). The double click is now its own scenario with hard assertions (exactly 1 PUT).
+- Risk: two clicks in the same JS tick (no render between) send 2 saves, because the busy state is not set yet. A real double click (~40ms apart) sends 1. Consider a ref-based guard in `fix()` if this matters.
+- Results: vitest 475/475, tsc clean, e2e tender_t468 4/4 pass.

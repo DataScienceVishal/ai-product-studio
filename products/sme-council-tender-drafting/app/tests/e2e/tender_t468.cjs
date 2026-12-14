@@ -51,16 +51,21 @@ await h.runScenario("T-468 review page: stale flag, double click, expired sessio
   noRaw(body);
   assert.ok(puts.length > before, "no save request was made");
   assert.match(body, /changed|reload|latest|newer/i, `no plain message for a stale fix: ${body.slice(0, 600)}`);
+});
 
+await h.runScenario("T-468 double click on Remove sends one save", async ({ page, step }) => {
+  const { reqId } = await setup(page, "Hunt Dbl Ltd");
+  const puts = [];
+  page.on("request", (r) => { if (r.method() === "PUT" && /\/draft$/.test(new URL(r.url()).pathname)) puts.push(r.url()); });
   step("double click on Remove sends one save");
-  await page.goto(url);
-  const card = page.getByTestId("review-card");
-  if (await card.count()) {
-    const n = puts.length;
-    await page.getByRole("button", { name: /^Remove this sentence/ }).first().dblclick();
-    await page.waitForTimeout(1500);
-    assert.ok(puts.length - n <= 1, `double click sent ${puts.length - n} saves`);
-  }
+  await page.goto(`${h.BASE}/draft?id=${reqId}`);
+  await page.getByTestId("review-card").waitFor({ timeout: h.LONG });  // hard assertion: fails if the card never shows
+  const remove = page.getByRole("button", { name: /^Remove this sentence/ }).first();
+  await remove.waitFor({ timeout: h.LONG });
+  // a real double click is two clicks ~40ms apart; page.dblclick() cannot finish because the button changes after the first
+  await remove.evaluate(async (b) => { b.click(); await new Promise((r) => setTimeout(r, 40)); b.click(); });
+  await page.waitForTimeout(1500);
+  assert.equal(puts.length, 1, `double click sent ${puts.length} saves, expected exactly 1`);
 });
 
 await h.runScenario("T-468 expired session on the review page: Remove", async ({ page, context, step }) => {
