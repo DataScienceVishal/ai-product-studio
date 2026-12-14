@@ -8,3 +8,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run cc52: T-393 slice 2 merged: offline drafts are now labelled honestly (recorded sample vs offline stand-in vs live model).
 - run cde1 (22:19-22:47Z): T-393 test hygiene merged: the database migration test now runs without superuser rights (it would have failed on a normal hosted database), and a frontend test no longer leaks a setting into later tests. Reviewer PASS, full suite green (13900 passed / 0 failed). Remaining T-393 items need an approved AI spend cap.
 - run 3ce4: scout round 21 (T-464) checked 15 new ideas; none survived (each had a cheap or free incumbent, e.g. FRS 102 leases from ~£20/mo, umbrella checks free). Nothing to rank. Details: state/ideas/T-464-scout.md.
+- run 3ce4: T-360 merged (tighter near-linear timing test at 64 KB, closed-group eval test, ledger hook documented). Suite 13886 pass.
