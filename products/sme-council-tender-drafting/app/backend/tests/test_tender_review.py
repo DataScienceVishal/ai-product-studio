@@ -93,7 +93,7 @@ def test_signoff_reruns_the_gate_on_the_server_even_if_the_pack_says_ready(clien
     db.execute(TenderPack.__table__.update().values(status="ready"))  # a stale or wrong flag
     db.commit()
     r = client.post(f"/api/packs/{pid}/signoff", json=SIGN)
-    assert r.status_code == 409 and r.json()["error"] == "export_blocked" and "claims_blocked" in r.json()["message"]
+    assert r.status_code == 409 and r.json()["error"] == "export_blocked" and "claims_blocked" in r.json()["codes"]
     db.expire_all()
     assert db.scalar(select(Signoff)) is None and db.scalar(select(TenderPack.status)) == "ready"
 

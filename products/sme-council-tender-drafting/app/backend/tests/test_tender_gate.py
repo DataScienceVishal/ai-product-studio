@@ -162,3 +162,26 @@ def test_pack_not_ready_reason_is_plain_english_for_every_state_t443():
     assert ("pack_not_ready: Drafting is still running (or did not finish). Draft the answers again, "
             "then check the claims, before exporting.") in r
     assert any(x.startswith("missing_draft") for x in r)
+
+
+def test_never_checked_pack_does_not_say_a_check_did_not_pass_b4886():
+    pack, reqs, drafts, claims, signoff, live = build(good_state())
+    from dataclasses import replace
+    unchecked = [replace(d, check_sha256=None) for d in drafts]
+    _, r = export_allowed(GatePack("drafting"), reqs, unchecked, claims, signoff, live)
+    msg = next(x for x in r if x.startswith("pack_not_ready:"))
+    assert "No claim check has run yet." in msg and "did not pass" not in msg
+    # one earlier version was checked (then the answer was edited): the "did not pass" text stays
+    edited = [*drafts[:-1], replace(drafts[-1], check_sha256=None)]
+    _, r = export_allowed(GatePack("drafting"), reqs, edited, claims, signoff, live)
+    assert any("did not pass" in x for x in r)
+
+
+def test_reasons_message_is_plain_english_b4885():
+    from app.tender.gate import reasons_message
+    m = reasons_message("Export is blocked:", [
+        "pack_not_ready: Drafting is still running.", "not_checked: the latest answer to question Q1 has no claim check for its current text",
+        "no_signoff: the pack has not been signed off", "no_signoff: the pack has not been signed off"])
+    assert m == ("Export is blocked: Drafting is still running. The latest answer to question Q1 has no claim check for its "
+                 "current text. The pack has not been signed off.")
+    assert not any(c in m for c in ("pack_not_ready", "not_checked", "no_signoff", "not_signed", "'drafting'"))

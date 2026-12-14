@@ -25,7 +25,9 @@ h.runScenario("tender export refused", async ({ page, context, step }) => {
   const early = await h.call(page, "GET", `/api/packs/${packId}/export`);
   assert.equal(early.status, 409);
   assert.equal(early.json.error, "export_blocked");
-  assert.match(early.json.message, /no_signoff/);
+  assert.ok(early.json.codes.includes("no_signoff"), JSON.stringify(early.json));  // B-488-5: the message itself is plain English
+  assert.doesNotMatch(early.json.message, /no_signoff|pack_not_ready|not_checked|not_signed/);
+  assert.match(early.json.message, /not been signed off/);
 
   step("2. sign off, then a reopen made elsewhere voids it: the stale page's export is refused with a message");
   await page.getByLabel(/I have read this statement/).check();

@@ -73,7 +73,8 @@ def test_export_is_deterministic(client, app):
 def test_export_refused_without_sign_off(client, app, db):
     pid, _ = ready_pack(client, app)
     r = client.get(f"/api/packs/{pid}/export")
-    assert r.status_code == 409 and r.json()["error"] == "export_blocked" and "no_signoff" in r.json()["message"]
+    assert r.status_code == 409 and r.json()["error"] == "export_blocked" and "no_signoff" in r.json()["codes"]
+    assert "no_signoff" not in r.json()["message"] and "The pack has not been signed off." in r.json()["message"]
     assert db.scalar(select(ExportRecord)) is None
 
 
@@ -81,7 +82,7 @@ def test_export_refused_after_evidence_soft_delete(client, app, db):
     pid, _ = signed_pack(client, app)
     client.delete(f"/api/documents/{evidence_doc(client)[0]['id']}")
     r = client.get(f"/api/packs/{pid}/export")
-    assert r.status_code == 409 and "evidence_removed" in r.json()["message"]
+    assert r.status_code == 409 and "evidence_removed" in r.json()["codes"]
     assert db.scalar(select(ExportRecord)) is None
 
 
@@ -300,5 +301,19 @@ def test_exported_pack_refuses_edits_and_redownload_fails_after_evidence_removal
     assert client.patch(f"/api/requirements/{rid}", json={"text": "y"}).status_code == 409
     client.delete(f"/api/documents/{evidence_doc(client)[0]['id']}")
     r = client.get(f"/api/packs/{pid}/export")
-    assert r.status_code == 409 and "evidence_removed" in r.json()["message"]
+    assert r.status_code == 409 and "evidence_removed" in r.json()["codes"]
     assert pack_status(client, pid) == "exported"
+
+
+def test_export_blocked_message_is_plain_english_after_reopen_and_edit_b4885(client, app, db):
+    pid, rid = signed_pack(client, app)
+    assert client.post(f"/api/packs/{pid}/reopen").status_code == 200
+    db.execute(Draft.__table__.update().values(check_sha256=None))  # the answer was edited after reopen: no claim check
+    db.execute(TenderPack.__table__.update().values(status="drafting"))
+    db.commit()
+    r = client.get(f"/api/packs/{pid}/export")
+    j = r.json()
+    assert r.status_code == 409 and j["error"] == "export_blocked" and isinstance(j["codes"], list) and "no_signoff" in j["codes"]
+    for raw in ("pack_not_ready", "not_checked", "no_signoff", "not_signed", "'drafting'", "'ready'"):
+        assert raw not in j["message"], j["message"]
+    assert j["message"].startswith("Export is blocked: ")

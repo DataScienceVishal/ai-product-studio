@@ -251,7 +251,7 @@ def build(db: Session, tenant_id, pack_id) -> tuple[bytes, Rows]:
     rows = load_rows(db, tenant_id, pack_id)
     allowed, reasons = gate.export_allowed(*gate_inputs(rows), gate.STATEMENT_VERSION)
     if rows.pack.status not in ("signed", "exported"):
-        reasons = [*reasons, f"not_signed: the pack is '{rows.pack.status}', not signed off"]
+        reasons = [*reasons, "no_signoff: the pack has not been signed off"]
     if reasons or not allowed or rows.signoff is None:
         raise ExportRefused(reasons or ["no_signoff: the pack has not been signed off"])
     data = render(rows)
