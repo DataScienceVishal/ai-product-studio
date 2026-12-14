@@ -1,0 +1,19 @@
+🧪 <b>Studio update</b> · Mon 14 Dec, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Newest tender code passed its security check; two small fixes made
+• Made-up insurance details like "(expired 2023)" are now caught
+• Claims with the wrong plus or minus sign now get caught
+• Claim checker 10x faster; all 14,769 tests passing again
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>The last big step for the demo. About $5 a month, already approved; you set one GitHub switch. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>🧭 Next</b>
+• Now: stop honest notes like "(renewed 2024)" being flagged
+• After your yes: deploy it, then set its AI limits
