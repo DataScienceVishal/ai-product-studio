@@ -32,3 +32,6 @@ stay in EXPORT/gain tests and pass. t298 file: 100 passed, 13 xfailed (was 94 pa
 ## Not changed
 Review suggestions S1 (`£5.000.000`, `5,0m` still export on main and branch), S2 (comment on `$`: added in code), S3 (gen_r298 closes extension: covered
 by grid_c1.py instead).
+
+## Suite (exact tree pushed, `cd app/backend && python3 -m pytest -o addopts="" -q -n 4`)
+**14,817 passed, 73 skipped, 52 xfailed, 0 failed** in 614 s (Postgres 16 local).
