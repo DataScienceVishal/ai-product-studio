@@ -1,0 +1,38 @@
+# T-371b build: labelpairs F3 (honest false block) and F2 (year blocks), nits S1 S2 S4
+
+Branch `p/sme-council-tender-drafting/T-371b`, from `origin/main` (f6170c08). Files: `app/backend/app/tender/labelpairs.py`, `tests/test_tender_labelpairs_t371b.py` (new), `tests/test_tender_labelpairs_t371.py` (S2 comment).
+
+## F3: a sentence after a colon is not a label value (R-H04)
+`Note: 6 staff left. Staff: 52 Offices: 3` was read as the run Note=6, Staff=52, Offices=3, so the honest claim "We lost 6 staff." looked like the figure 6 bound to the wrong label (Staff names it better).
+- `Pair.tail` (new): the 2 to 4 alphabetic words after the value that end in a full stop followed by a space or the end. A unit ("24 hours"), a next label or a table cell never ends that way. Bounded scan of at most 5 words, so reading stays linear.
+- `_figure_blocked` step 1b: when a holder of the figure has a `tail` and the claim words next to the figure share a stem with it, the figure is backed by its own sentence and the claim is not blocked. Generic: no word list, no probe text.
+- Block-removing only for claims that repeat the sentence. Invented guards that must still block (all pass): `We have 52 offices.` and `We have 3 staff.` against the same note, and the X05 hours case (one-word tail, no full stop).
+- R-H05 ("Founded in 2009, we employ N people"): I could not reproduce a block with `labelpairs.unbacked` or the full rules on 40+ variants (flat, raw, heading, Founded: pairs, year-led claims). Every variant that holds the figure in prose exports on main already, because a figure that also stands in prose is "free". Without the original passage I did not guess a rule. Not fixed, please attach the exact R-H05 text if it is still blocking. Variants are in the scratch notes only; the closest block I found (`Founded: 2009 People: 12 Employees: 52`, claim "we employ 52 people") is an ambiguous label tie, not an honest case.
+
+## F2: year-block layouts (R-I15)
+- `Pair.hyear` (new): the year heading a pair sits under. Raw text: the line before the label is only a year token (`2021`, `FY2021/22`); flat text: a year word in front of the label words. It stays in effect for the following pairs until the next heading and resets when a run closes (`_year_heading`).
+- `_figure_blocked` step 2b (`_year_block_blocked`): block only when all of these hold: the claim has one year in the figure's clause and the figure is not itself a year; every holder of the figure has a `hyear` and none matches the claim's year; the claim words name the holder's label; and the run has a pair of the same label (year tokens ignored) under the claim's year that holds another value. Anything missing returns "not blocked".
+- Only adds blocks. Year headed with a colon (`2021:`) splits runs and is not bound (fail closed).
+
+## Nits
+- S1: comment in `_figure_index` on why `id(t)` is safe.
+- S2: comment of `test_evidence_growth_near_linear` now says the floor makes it an absolute 0.12 s bound when small is under 10 ms.
+- S4: `_figure_blocked`'s `index` is typed, and the holders dict key is `str | None`.
+
+## Verdict comparison vs main (f6170c08), raw and flat
+Probe set: 104 probes x 2 forms = 208 verdicts: the 36 T-365 twins, EXTRA_INV/EXTRA_HON, R2_HON/R2_INV, the 23 T-361 plan-claim twins, and the 23 new T-371b probes (reviews/T-365-review.md R-H04 and R-I15 families).
+- honest block->export: 6 (H04-a, H04-b, H04-d, raw and flat).
+- invented export->block: 14 (I15-a to I15-g, raw and flat).
+- invented block->export: **0**. Honest export->block: **0**. Other changes: 0.
+- Grid 1 (T-371 random generator, seeds 371, 1, 2, 30,000 each = 90,000 cases): 0 verdict differences (4,306 blocked on both). It has no year headings or notes, so it checks that nothing else moved.
+- Grid 2 (20,000 seeded year-block layouts, raw and flat, truth known by construction; 18,602 usable): honest claims 6,902: 64 blocked on both main and branch (the identical 64: flat first-label "Net profit" cases, pre-existing, not touched), 0 new. Invented claims 11,700: blocked 92 on main, 4,010 on branch. 0 invented block->export, 0 honest export->block.
+- T-346 run_attack was not rerun (labelpairs verdicts there are covered by the twin and grid sets above).
+
+## Tests
+- `tests/test_tender_labelpairs_t371b.py`: 42 passed (honest exports, invented blocks, reader unit checks, "claim must name the label"). On main the F3 honest probes and all F2 invented probes fail, so they are real flips.
+- labelpairs files together (t365, t371, t371b): 292 passed, 1 xfailed (the strict H11, pre-existing).
+- Full backend suite on head 1ccae102 (code identical to the final head; the later commit only adds this note): `python -m pytest -n 3 -o addopts="" -q` in app/backend, venv `/home/user/venv-t371b`, local Postgres 16: **13932 passed, 73 skipped, 31 xfailed, 0 failed** in 497 s.
+
+## Risky, for the reviewer
+- F2 step 2b: a sticky year heading in flat text can come from prose ("... as at 2022 Staff: 22"). It needs a second heading year holding the same label with another value and a claim naming that label with the other year, so honest exposure is a claim that mixes years, e.g. "Since 2021 staff have grown to 22".
+- F3 step 1b: a sentence tail that shares a stem with the claim unblocks that figure; the other figures of the claim are still checked.
