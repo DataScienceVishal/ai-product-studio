@@ -2086,14 +2086,13 @@ def _bare_cell(m: re.Match, scope: str) -> bool:
     # T-302: a signed cell ("-30", "\u2013 30", "+30", "30-") is not the unsigned figure 30 (fail closed); it matches only a claim figure that
     # itself carries a sign ("Week -6", "minus 30").
     cls = _claim_sign_class(m)   # T-305: the cell sign must be of the claim's class ("+30" is not backed by "| -30 |")
-    sign = tsign = ""
-    if cls:
-        # S4 (T-476): the claim side reads only "-", U+2212, U+2013, U+2014 as a sign, so a "-" class cell is matched with that same
-        # narrow set, not the wider _MINUS_CH: a cell sign this check cannot read on the claim side is not allowed to back the claim
-        # here (U+2012, U+2010, U+FE63, U+FF0D cells fall through to the other tests). Same outcomes as the wide set on the T-476 grid and probes.
-        sg = r"[-\u2212\u2013\u2014]" if cls == "-" else r"\+"
-        sign = rf"(?:{sg}\s*)?"
-        tsign = rf"(?:\s*{sg})?"
+    # S4 (T-476): keep the WIDE _MINUS_CH set here even though the claim side reads only "-", U+2212, U+2013, U+2014 as a sign.
+    # Narrowing it looks tidier but is not behaviour-neutral: _counts_ok_in relies on this cell test to mark a figure weak, so
+    # ref-code claims such as "REF-0042 changed by -30" against a U+2012/U+FF0D "30" cell would stop blocking (reviewer fuzz:
+    # 4,352/147,840 placements moved block->export). Pinned by the ref-code rows in tests/test_tender_claimcheck_t476.py.
+    sg = ("[" + _MINUS_CH + "]") if cls == "-" else r"\+"
+    sign = rf"(?:{sg}\s*)?" if cls else ""
+    tsign = rf"(?:\s*{sg})?" if cls else ""
     if re.search(rf"(?:^|\|)\s*{sign}{d}{pct}{tsign}\s*(?=\||$)", scope):
         return True
     return not pct and re.search(rf"(?:^|\|)\s*(?:{d}\s*(?:/|of|out\s+of)\s*\d+|\d+\s*(?:/|of|out\s+of)\s*{d})\s*(?=\||$)", scope) is not None

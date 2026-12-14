@@ -111,3 +111,20 @@ def test_known_30_plus_blocks_against_30_plus_cell():
 @pytest.mark.xfail(strict=True, reason="T-305 known limit: 'minus 30' against a '-30' cell under a column that is not the claim's blocks, as on main")
 def test_known_minus_word_blocks_under_mismatched_column():
     assert _both("Eastvale staffing fell by minus 30 [E-2].", _tab("-30", "Staff")) == (False, False)
+
+
+# ---- S4 (T-476 review): ref-code claims against every minus-like cell block, as on main ----
+# Narrowing the cell minus set in `_bare_cell` to the four claim-side signs moved these (U+2012, U+2010, U+FE63, U+FF0D cells) from
+# block to export, because `_counts_ok_in` uses that cell test to mark the figure weak. Main blocks all 264 placements below.
+REF_CLAIMS = ["REF-0042 changed by {s}30 [E-2].", "REF-0042 staffing {s}30 [E-2].", "Eastvale REF-0042 changed by {s}30 [E-2]."]
+REF_CELLS = [f"{e}30" for e in MINUS_LIKE] + ["30", "+30", "30-"]
+REF_GRID = [(c.format(s=s), cell, h) for c in REF_CLAIMS for s in READ_AS_SIGN for cell in REF_CELLS for h in ("Change", "Staff")]
+
+
+def test_ref_grid_size():
+    assert len(REF_GRID) == 264
+
+
+@pytest.mark.parametrize("claim,cell,head", REF_GRID)
+def test_ref_code_claims_block_against_minus_cells(claim, cell, head):
+    assert _both(claim, _tab(cell, head)) == (True, True)
