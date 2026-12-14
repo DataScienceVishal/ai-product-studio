@@ -1286,10 +1286,14 @@ export type Attestation = { id: string; claim_id: string; requirement_id: string
 
 /** Client mirror of the backend `attest_note` (T-312). The server is authoritative and its 422 message is shown as is. */
 export const ATTEST_NOTE_HELP = "Say where the fact comes from, in 12 to 500 characters on one line, with no hidden characters, for example: Payroll export Nov 2026.";
+/** T-473/T-474: the note as the server stores it: variation selectors removed (they count zero), then trimmed. The client checks
+ * and sends this string, so the server's 2000-character raw cap never sees selector padding the client already discarded. */
+export function cleanAttestNote(raw: string): string {
+  return raw.replace(/[\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, "").trim();
+}
 export function attestNoteProblem(raw: string): string | null {
-  // T-473: variation selectors are removed first (they count zero), like the server. Mirror of `attest_note` and its
-  // _IGNORABLE_MARKS / _FILLERS in app/backend/app/routes/tender.py and textsafe.py: change both together.
-  const note = raw.replace(/[\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, "").trim();
+  // Mirror of `attest_note` and its _IGNORABLE_MARKS / _FILLERS in app/backend/app/routes/tender.py and textsafe.py: change both together.
+  const note = cleanAttestNote(raw);
   // T-472: same rules as the server. Default-ignorable marks are refused (L1) and more than 3 marks in a row are refused (L2).
   if (/[\u034f\u17b4\u17b5\u180b-\u180d\u180f]/u.test(note) || /[\p{Mn}\p{Me}]{4}/u.test(note)) return ATTEST_NOTE_HELP;
   // each base counts one and at most one mark after it counts one more (the server's rule)
@@ -1344,7 +1348,7 @@ function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string
     if (bad) { setProblem({ claim: it.claim_id, msg: bad }); return; }
     setBusy(true); setProblem(null); setCardMsg(null);
     try {
-      await api(`/api/packs/${packId}/claims/${it.claim_id}/attest`, { method: "POST", body: { note: text.trim(), draft_text_sha256: it.draft_text_sha256 } });
+      await api(`/api/packs/${packId}/claims/${it.claim_id}/attest`, { method: "POST", body: { note: cleanAttestNote(text), draft_text_sha256: it.draft_text_sha256 } });
       setOpen(null); setText(""); reload();
     } catch (err) { fail(it.claim_id, err); }
     setBusy(false);
