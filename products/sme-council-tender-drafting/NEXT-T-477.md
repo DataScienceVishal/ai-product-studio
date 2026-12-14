@@ -1,4 +1,8 @@
-# NEXT T-477 slice 1 (reviewer CHANGES, fix not started)
+# NEXT T-477 slice 1 (C1 fix done, awaiting reviewer re-check 1)
+
+Fix done: see reviews/T-477-fix1-build.md (bracket must close before any end marker; 6 BLOCK rows; grid 0 new invented). Remaining: reviewer re-check, then merge.
+
+(Original note below.)
 
 Branch head before this note: 7e8f0bb6 (build ff638c0c + reviews/T-477-review.md). Run 080c, 2026-12-14.
 
