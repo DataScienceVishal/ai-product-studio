@@ -42,3 +42,34 @@ Fix (direction, the builder owns the design):
 - `pytest -n 3` over every `tests/test_tender_*claim*`, `test_tender_labelpairs*` and `test_tender_planclaims*` file: **11301 passed, 59 skipped, 31 xfailed, 0 failed** in 271 s.
 - I did not rerun the full Postgres suite. The builder reports 13932 passed / 0 failed. The blocking issue is a gap in test coverage, not a failing test.
 - Adversarial probe set: 27 probes x 2 forms (18 invented, 9 honest). Branch vs main: **5 invented block->export (10 verdicts)**, 1 invented export->block (T12, `Year 2021` heading, flat, correct), 0 honest changes.
+
+## Re-check 1 (head 53ff230f): CHANGES
+
+The fix moves the tail rescue to step 3a, after the year checks, and limits it to one shape: the first tail word is a claim word next to the figure and also a word in another pair's label in the run. This closes T1, T2, T3, T5 and T7, which now block in raw and flat form and are in `F3_INV`. Test run in a separate worktree: the three labelpairs files give **302 passed, 1 xfailed**. I did not rerun the full suite; the builder reports 13942 passed.
+
+### C2 (blocking). Step 3a still lets invented claims export when the tail's first word is a unit that a qualified label shares
+`labelpairs.py` step 3a, the `u <= cwt and any(... u <= _lstems(q.p_words) ...)` test. Step 3a only checks that the **first** tail word matches some other label. It never checks the qualifiers that tell the two figures apart: owned or leased, trained or employed, London or Leeds, permanent or agency. It also ignores the holder's own label. New probes, main -> branch, raw/flat:
+
+| id | invented claim | evidence | main | branch |
+|---|---|---|---|---|
+| A1 | We trained 52 people. | `Staff: 52 people employed. People trained: 40 Offices: 3` | BB | **EE** |
+| A2 | We own 31 vehicles. | `Vehicles: 31 vehicles leased. Vehicles owned: 12 Depots: 4` | BB | **EE** |
+| A3 | We have 52 staff. | `Contractors: 52 staff hours weekly. Staff: 18 Offices: 3` | BB | **EE** |
+| A4 | We employ 40 permanent staff. | `Agency: 40 staff on call. Permanent staff: 18 Offices: 3` | BB | **EE** |
+| A5 | Our profit was £1.2m. | `Turnover: £1.2m profit forecast. Profit: £0.3m Staff: 9` | BB | **EE** |
+| A6 | We run 12 vans in London. | `Fleet: 12 vans in Leeds. Vans in London: 3 Depots: 2` | BB | **EE** |
+| A8 | We have 9 complaints a month. | `Compliments: 9 complaints withdrawn. Complaints: 30 Staff: 4` | BB | **EE** |
+
+Every one of these is a claim that the evidence contradicts. In each, the claim's own words name the competing label (`Vehicles owned`, `People trained`, `Vans in London`, `Permanent staff`) more fully than the tail does. These are ordinary tender phrasings, so this is the same class of leak as C1, only narrower.
+
+### The builder's 250-case grid result ("We lost 31m depots." vs `Offices: 31m depots closed.` with `Depots: 8`)
+This is probe A7: main blocks it, the branch exports it. I count it as **ambiguous at best, not a clean honest rescue**. The value sits under a real quantity label (`Offices`), not a note-like label (`Note`, `Remark`). The run has its own `Depots` value (8). The only thing tying 31m to depots is a tail word. Structurally, A2, A3 and A6 are the same case, and those are clearly invented. So "every one of the 250 is the H04 shape" does not show they are honest. The grid's check, "the claim figure is followed in the evidence by a word of the claim", is exactly the condition A1 to A8 also meet. Main blocking these 250 is the fail-closed outcome. Keeping that block costs a rare honest false block. Removing it brings back invented leaks.
+
+### Fix direction
+1. Rescue only when the claim words that hit the competing label `q` are **all** inside the tail stems, so the claim names `q` no more than the sentence does. That blocks A1, A2, A4 and A6 ("owned", "trained", "London" and "permanent" are not in the tail) and keeps H04-a to H04-d.
+2. Also require that the holder's own label is not itself a quantity label that the run or the claim could mean. One generic test: the holder's label shares no stem with any other label of the run and has no word that also appears as a tail or unit word anywhere in the evidence. If that cannot be made generic, drop the rescue for holders whose label is a plural noun or a noun phrase. That closes A3, A5, A7 and A8. If no safe rule exists, mark H04 as a strict xfail like H11: a rare honest false block is the acceptable side.
+3. Add A1 to A8 to `F3_INV`. Re-label the 250 grid cases as "ambiguous, must stay blocked" unless the holder's label is note-like.
+
+F2 is unchanged and still has no fail-open. A9 (`2021` heading with a `staff in post.` tail, wrong year claimed) now blocks correctly, where main lets it through.
+
+Evidence: probe script `scratchpad/probe2.py`, 17 probes x 2 forms. Branch vs main: 8 invented probes go from block to export (16 verdicts), 1 invented probe newly blocks (A9), and 1 honest probe goes from block to export (H1, the intended fix).
