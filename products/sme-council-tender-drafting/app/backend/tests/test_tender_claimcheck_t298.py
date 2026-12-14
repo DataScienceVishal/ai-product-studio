@@ -44,6 +44,8 @@ EXPORT = [
 BLOCK += [
     " [excess £5m].", " - excess £5m.", " – excess £5m.", " (uninsured £5m).", " (reserve £5m).", " (EXCESS £5M).", " (excess £5 million).",
     " (excess £5,000k).", " (excess £5.0m).", " (excess £5 m).", " (excess £5m per claim).", " [deductible £5m].", " — deductible £5m.",
+    " (aggregate £5m) (excess).", " (aggregate £5m; excess).", " (aggregate £5m) and excess.", " (cover £5m per claim) (excess).",
+    " (aggregate £5m), excess.",
     " (self-insured).", " (foo £5m).", " (unknown £5m).", " (aggregate excess £5m).",
     " (lapsed 5m).",   # side effect of the S2 value check (same value as the cited figure, any word not on the allow-list)
     " (excess 5m).", " - excess 5m.", " (excess 5 million).", " (excess 5,000k).", " (deductible 5m).", " [reserve 5m].", " (EXCESS 5M).",
@@ -55,7 +57,8 @@ PRE_EXISTING = [" (limit of the contract value).", " (limit) excess.", " [limit 
 BORDERLINE = [" , excess."]   # known "," borderline, out of scope
 # T-477 S2: a different currency is a different figure here (borderline); S3 modality / figure-first classes (F2c follow-up)
 KNOWN_LEAKS = PRE_EXISTING + BORDERLINE + [" (excess $5m).", " (excess €5m).", " (£5m excess).", " (pending 2m).",
-                                           " (cancelled £1).", " (from £1m).", " (cover) not held.", " - cover not held."]
+                                           " (cancelled £1).", " (from £1m).", " (cover) not held.", " - cover not held.",
+                                           " (limit £5m) [excess]."]   # the second £5m binds the cover itself (pre-existing on main)
 
 
 @pytest.mark.parametrize("tail", BLOCK)

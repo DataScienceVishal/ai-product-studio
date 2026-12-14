@@ -1088,10 +1088,15 @@ _AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a
 _UNIT_MULT = {"": 1, "k": 10**3, "m": 10**6, "million": 10**6, "bn": 10**9}
 
 
-def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str]) -> bool:
+# T-477: a restatement is clean only when the bracket closes right after the figure and the clause then ends ("(aggregate \u00a35m)." but
+# not "(aggregate \u00a35m) (excess)." or "(aggregate \u00a35m; excess)"): the value check alone used to block those rows by side effect
+_RESTATE_END = re.compile(r"\s*(?:[)\]]\s*)?(?:$|\.(?!\w)|\|)")
+
+
+def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str], text: str) -> bool:
     """T-477: True when the `_AFTER_WORD_FIG` match `w` repeats the cited figure (same value, same or no currency sign) after a word
-    that is not a restatement word."""
-    if w.group(1).lower() in _RESTATE_W:
+    that is not a restatement word, or after a restatement word with anything but a clean clause end behind it."""
+    if w.group(1).lower() in _RESTATE_W and _RESTATE_END.match(text, w.end()):
         return False
     if w.group(2) and w.group(2) != claim_key[0]:
         return False
@@ -1143,7 +1148,7 @@ def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str]
             if not _STRICT_GAP.fullmatch(g) or not _STRICT_AFTER.match(text, fend):
                 return None
             w = _AFTER_WORD_FIG.match(text, fend)
-            if w and _same_fig_other_role(w, _fig_key(text, m)):
+            if w and _same_fig_other_role(w, _fig_key(text, m), text):
                 return None   # T-298 F2b / T-477: "(excess £5m)", "(excess 5m)": the cited figure again, in a non-limit role
     if back is not None:
         o = fwd_any if strict else fwd   # T-297 F1: the unguarded forward cover only licenses on the strict side
