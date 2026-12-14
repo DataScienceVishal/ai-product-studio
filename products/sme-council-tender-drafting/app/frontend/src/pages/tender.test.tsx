@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { draftModelLabel, SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED, ATTEST_DRAFT_CHANGED } from "./tender";
+import { draftModelLabel, SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED, ATTEST_DRAFT_CHANGED, attestNoteProblem, ATTEST_NOTE_HELP } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -1654,4 +1654,21 @@ describe("T-393 sample data on the empty Packs page and the draft model label", 
     expect(label.textContent).toMatch(/Recorded sample draft/);
     expect(label.textContent).toMatch(/not by live AI/);
   });
+});
+
+describe("attestNoteProblem T-472 mirror", () => {
+  const bad = [
+    [..."abcdef"].map((c) => c + "͏").join(""),
+    [..."abcdef"].map((c) => c + "️").join(""),
+    [..."abcdef"].map((c) => c + "\u{e0100}").join(""),
+    [..."abcdef"].map((c) => c + "᠋").join(""),
+    [..."abcdef"].map((c) => c + "឴").join(""),
+    "abcdefghijkl" + "́".repeat(488),
+    "Payroll export Nov 2026" + "́".repeat(4),
+  ];
+  it.each(bad.map((b, i) => [i, b]))("refuses attack string %s", (_i, note) => {
+    expect(attestNoteProblem(note as string)).toBe(ATTEST_NOTE_HELP);
+  });
+  it.each(["Café résumé Nov 2026", "Payroll export Nov 2026", "บัญชีเงินเดือน", "वेतन निर्यात नवंबर", "abcdefghijệ́"])(
+    "accepts %s", (note) => { expect(attestNoteProblem(note)).toBeNull(); });
 });
