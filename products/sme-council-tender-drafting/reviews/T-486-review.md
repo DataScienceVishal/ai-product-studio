@@ -56,3 +56,33 @@ Fix:
 ## Tests run
 - `pytest -q tests/test_tender_claimcheck_t486.py tests/test_tender_claimcheck_t298.py`: all pass (13 xfail, pre-existing).
 - Ad-hoc probes as listed above. The full suite was not run (it runs separately).
+
+---
+
+## Re-check 1 (head 4c7dbb3c)
+
+**Verdict: PASS**
+
+The C1 fix is in place. `claimcheck._word_value` now uses `trendclaims.unit_key(w)`, and `trendclaims._anchor` uses `unit_key(m.group(1))`.
+4 claims were added to TURKISH_CLAIMS and the docstring is corrected.
+
+Verified:
+- **C1 inputs no longer raise:**
+  - Direct calls: `_anchor("Turnover doubled in fıve years to 2025")` returns `('span', 2020, 2025)`.
+    `multipliers("... sİx times as high ...")` returns `[('up', 6)]`. Both raised KeyError on main.
+  - Through `apply_rules`: "fıve per cent" and "FİVE point two per cent" now return a verdict. Both raised on main and at 47e4b13c.
+- **Parity with ASCII, so no new export path:** I checked with the evidence quote set to the source sentence.
+  - "fıve per cent" / "FİVE per cent": a source of 5% exports and 4% blocks.
+  - "fıve point two per cent": 5.2% exports and 5.3% blocks.
+  - "sİx times as high": £1m to £6m exports and £1m to £3m blocks.
+  - "doubled in fıve years to 2025": blocks, identical to ASCII for all 3 sources.
+  - Every Turkish spelling got the same result as its ASCII spelling (main raised on all the Turkish ones).
+- **New tests are meaningful in part.** With the test SOURCE, the 2 `_word_value` claims raise on main's code, so they pin the fix.
+  The `_anchor` claim ("fıve years to 2025") and the "sİx times as high" claim do **not** raise through `apply_rules` on main with
+  that SOURCE. The rules never reach `_anchor`/`multipliers` for them, so those two tests would pass without the fix.
+- **No regressions in targeted tests:** t486, t298, t246 (spoken numbers), t257 and the trend test files all pass. Xfails are unchanged.
+  The full suite was not run (it runs separately).
+
+Suggestion (non-blocking): add direct unit asserts so the `_anchor` and `multipliers` fixes are pinned:
+`trendclaims._anchor("doubled in fıve years to 2025") == ("span", 2020, 2025)` and
+`("up", Decimal(6)) in trendclaims.multipliers("sİx times as high")`. Both raise on main.
