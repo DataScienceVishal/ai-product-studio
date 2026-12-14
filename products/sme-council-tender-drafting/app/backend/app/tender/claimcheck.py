@@ -1075,7 +1075,8 @@ _QUAL = (r"per\s+(?:claim|occurrence|event)\b|(?:for\s+)?(?:each|every|any\s+one
 _FIG_UNIT = r"\d[\d,]*(?:\.\d+)?\s*(?:m|k|bn|million)\b"
 _OPEN_FIG = (r"(?:\w+\s+(?:[\u00a3$\u20ac]\d|" + _FIG_UNIT + r")|[\u00a3$\u20ac]?\d)")
 _STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]]|\band\b|\bor\b|\bplus\b|&|" + _QUAL +
-                           r"|[(\[]\s*(?:[)\]]|" + _OPEN_FIG + r"|(?:" + _QUAL + r")\s*[)\]](?!\s*[(\[]))"
+                           r"|\(\s*(?:\)|" + _OPEN_FIG + r"|(?:" + _QUAL + r")\s*\)(?!\s*[(\[]))"   # T-480 S4: "(" closes only with ")", "[" only with "]"
+                           r"|\[\s*(?:\]|" + _OPEN_FIG + r"|(?:" + _QUAL + r")\s*\](?!\s*[(\[]))"
                            r"|[\-\u2013\u2014]\s*(?:" + _OPEN_FIG + r"|" + _QUAL + r"))")
 # T-298 F2b value check: "(excess £5m)" after a claim figure of £5m is the same figure in another role
 # T-477 S1b: only a word from the restatement allow-list ("(aggregate \u00a35m)", "(cover \u00a35m)", "(PL \u00a35m)", "(total \u00a35m)") lets the
@@ -1084,7 +1085,8 @@ _STRICT_AFTER = re.compile(r"(?i)\s*(?:$|[,.;:)\]]|\band\b|\bor\b|\bplus\b|&|" +
 _RESTATE_W = frozenset("aggregate overall total limit limits cover coverage indemnity insured policy pl el pli eli".split())
 # T-477 S2: the bracketed figure may carry no currency sign ("(excess 5m)"): it is compared by value, and a sign-less figure counts as the
 # claim's currency. A different sign ("$5m", "\u20ac5m") never reaches here (the pattern takes \u00a3 only): documented borderline.
-_AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d[\d,]*(?:\.\d+)?)\s*(m|k|bn|million)?\b")
+_AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d[\d,]*(?:\.\d+)*)\s*(m|k|bn|million)?\b")
+_UK_FIG = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 _UNIT_MULT = {"": 1, "k": 10**3, "m": 10**6, "million": 10**6, "bn": 10**9}
 
 
@@ -1092,23 +1094,34 @@ _UNIT_MULT = {"": 1, "k": 10**3, "m": 10**6, "million": 10**6, "bn": 10**9}
 # not "(aggregate \u00a35m) (excess)." or "(aggregate \u00a35m; excess)"): the value check alone used to block those rows by side effect
 # C1 fix: an opened bracket must close before any end marker (no "." / "|" / line end inside it), and a "." may not sit right before a close bracket.
 # `$` has no re.M: the passage is split into lines upstream.
-_RESTATE_END_BRACKET = re.compile(r"\s*[)\]]\s*(?:$|\.(?!\w)|\|)")
+# T-480 S4: the closer must pair with the opener ("(" -> ")", "[" -> "]"); a mixed pair ("(cover \u00a35m]. excess).") fails closed.
+_RESTATE_END_BRACKET = {"(": re.compile(r"\s*\)\s*(?:$|\.(?!\w)|\|)"), "[": re.compile(r"\s*\]\s*(?:$|\.(?!\w)|\|)")}
 _RESTATE_END_DASH = re.compile(r"\s*(?:$|\.(?![\w)\]])|\|)")
 
 
 def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str], text: str) -> bool:
     """T-477: True when the `_AFTER_WORD_FIG` match `w` repeats the cited figure (same value, same or no currency sign) after a word
     that is not a restatement word, or after a restatement word with anything but a clean clause end behind it."""
-    end_re = _RESTATE_END_DASH if w.group(0).lstrip()[0] not in "([" else _RESTATE_END_BRACKET
+    opener = w.group(0).lstrip()[0]
+    end_re = _RESTATE_END_BRACKET[opener] if opener in "([" else _RESTATE_END_DASH
     if w.group(1).lower() in _RESTATE_W and end_re.match(text, w.end()):
         return False
     if w.group(2) and w.group(2) != claim_key[0]:
         return False
-    try:
-        val = Decimal(w.group(3).replace(",", "")) * _UNIT_MULT[w.group(4).lower() if w.group(4) else ""]
-        return val == Decimal(claim_key[1])
-    except (InvalidOperation, ValueError):
-        return False
+    mult = _UNIT_MULT[w.group(4).lower() if w.group(4) else ""]
+    raw = w.group(3)
+    readings = [raw.replace(",", "")]
+    # T-480 S1: a figure that is not well formed in UK style ("5.000.000", "5,0m", "5.000") may be written in continental style
+    # (dot = thousands, comma = decimal): the figure is the cited one when EITHER reading equals it. Honest UK figures never get here.
+    if not _UK_FIG.fullmatch(raw) or re.fullmatch(r"\d{1,3}\.\d{3}", raw):
+        readings.append(raw.replace(".", "").replace(",", "."))
+    for r in readings:
+        try:
+            if Decimal(r) * mult == Decimal(claim_key[1]):
+                return True
+        except (InvalidOperation, ValueError):
+            pass
+    return False
 
 
 def _bound_cover(text: str, m: re.Match, strict: bool = False) -> frozenset[str] | None:
