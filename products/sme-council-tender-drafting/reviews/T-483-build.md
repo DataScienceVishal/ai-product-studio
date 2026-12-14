@@ -20,3 +20,9 @@ Branch `p/sme-council-tender-drafting/T-483` off origin/main (5750087c). Not mer
 ## Risk
 - A malformed figure after a non-restatement word now blocks only when it is not UK or continental; any bracketed "(excess 1.2.3)" style version number would block (fail closed).
 - Local setup: Postgres 16 started and role `studio` created for the tests.
+
+## Review C1 fix (code sha 26ebb2d6)
+`_STRAY_SEP_AFTER` in `_same_fig_other_role`: a `[,.]+` followed by a digit or unit right after the matched figure fails closed (`£5,m`, `5,m`,
+`£5,000,k`, `£5,.000m`, `£5,,000,000`, `£5,000,,000`, `£5,,000k`). t483 gains 126 rows (3 openers x 6 words x 7 spellings); all 126 fail without the fix.
+Tests: t483+t480+t298 299 passed, 13 xfailed. Full backend suite on 26ebb2d6: 15,016 passed, 73 skipped, 52 xfailed, 0 failed.
+Not run: the review's 1,752-row probe and the grid (review suggestions 1, 3, 4 not done).
