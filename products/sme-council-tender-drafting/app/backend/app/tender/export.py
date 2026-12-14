@@ -195,7 +195,12 @@ def render(rows: Rows) -> bytes:
         who = email or "an account since removed"
         sec.header.add_paragraph(clean(f"Signed as true without evidence by {who}: {len(items)} sentence(s), listed in the disclosure section"))
     sec.footer.paragraphs[0].text = clean(gate.STATEMENT_TEXT)
+    if rows.pack.is_sample:  # T-468 F-1: the recorded sample pack is fictional and was not written by live AI; say so in the file
+        sec.header.add_paragraph("SAMPLE DATA: fictional firm and recorded offline drafts")
     doc.add_heading(clean(rows.pack.title), 0)
+    if rows.pack.is_sample:
+        doc.add_paragraph("SAMPLE DATA: this pack uses a fictional firm and drafts recorded offline with a scripted stand-in, "
+                          "not live AI. Do not submit it.").runs[0].bold = True
     meta = [clean(rows.tenant_name)]
     if rows.pack.buyer:
         meta.append(f"Buyer: {clean(rows.pack.buyer)}")

@@ -956,6 +956,16 @@ describe("T-405 S-2: confirm guard works within one tick", () => {
   });
 });
 
+describe("failedTaskText AI allowance codes (T-468 F-2)", () => {
+  it.each(["ai_daily_cap_reached", "ai_cap_reached", "ai_trial_pool_reached", "ai_budget_reached"])("%s says the work is kept and when to retry", (code) => {
+    const text = failedTaskText("draft", code);
+    expect(text).toMatch(/stopped early/);
+    expect(text).toMatch(/already written are kept/);
+    expect(text).not.toMatch(/ai_|You can run it again\.$/);
+    expect(text).not.toBe(failedTaskText("draft", "something_else"));
+  });
+});
+
 describe("failedTaskText", () => {
   it("explains refusal codes in plain words", () => {
     expect(failedTaskText("claimcheck", "email_not_verified")).toBe("The last step (Checking claims) did not run. Confirm your email address, then run it again.");
