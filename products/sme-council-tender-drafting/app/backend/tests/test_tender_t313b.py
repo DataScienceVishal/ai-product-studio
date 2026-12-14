@@ -121,11 +121,11 @@ def test_short_indic_and_thai_notes_are_accepted(note):
 
 
 @pytest.mark.parametrize("note", [
-    "abcd" + "́" * 12,                     # stacked marks on one base
-    "abcd" + "️" * 12,
-    "abcd" + "⃝" * 12,
-    "ab" + "́̂̀" * 8,
-    "abcd efgh" + "́" * 30,                 # 8 letters + many marks: below 12
+    "abcd" + "\u0301" * 12,                     # stacked marks on one base
+    "abcd" + "\ufe0f" * 12,
+    "abcd" + "\u20dd" * 12,
+    "ab" + "\u0301\u0302\u0300" * 8,
+    "abcd efgh" + "\u0301" * 30,                 # 8 letters + many marks: below 12
     "Payroll exportNov 2026",              # private use (Co)
     "Payroll export\U000f0000Nov 2026",          # plane 15 private use
     "Payroll export͸Nov 2026",              # unassigned (Cn)
@@ -192,7 +192,7 @@ def test_t472_honest_notes_still_pass(note):
 
 # ---------- T-473: variation selectors are removed, not refused ----------
 @pytest.mark.parametrize("note, expected", [
-    ("Payroll export Nov 2026 ✅️", "Payroll export Nov 2026 ✅"),
+    ("Payroll export Nov 2026 ✅\ufe0f", "Payroll export Nov 2026 ✅"),
     ("田\U000e0100中太郎 payroll export", "田中太郎 payroll export"),
 ])
 def test_t473_variation_selectors_are_stripped_from_an_honest_note(note, expected):
@@ -202,9 +202,9 @@ def test_t473_variation_selectors_are_stripped_from_an_honest_note(note, expecte
 
 def test_t473_selectors_do_not_pad_the_minimum():
     with pytest.raises(AppError):
-        attest_note("abcdef" + "️" * 400)         # 6 visible
+        attest_note("abcdef" + "\ufe0f" * 400)         # 6 visible
     with pytest.raises(AppError):
-        attest_note("abcdefghi️️️")     # 9 visible
+        attest_note("abcdefghi\ufe0f\ufe0f\ufe0f")     # 9 visible
 
 
 def test_t473_route_stores_the_note_without_selectors(client, app, db):
@@ -212,7 +212,7 @@ def test_t473_route_stores_the_note_without_selectors(client, app, db):
     from sqlalchemy import select
     from app.tender_models import ClaimAttestation
     pid, _ = pack_with(client, app)
-    r = attest(client, pid, target(client, pid), note="Payroll export Nov 2026 ✅️")
+    r = attest(client, pid, target(client, pid), note="Payroll export Nov 2026 ✅\ufe0f")
     assert r.status_code == 201, r.text
     stored = db.scalar(select(ClaimAttestation)).note
     assert stored == "Payroll export Nov 2026 ✅"

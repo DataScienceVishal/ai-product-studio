@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { ApiError } from "../api";
-import { draftModelLabel, SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED, ATTEST_DRAFT_CHANGED, attestNoteProblem, ATTEST_NOTE_HELP } from "./tender";
+import { draftModelLabel, SampleBanner, SAMPLE_BANNER, ChecklistPage, CoveragePage, DraftPage, EvidencePage, uploadWait, PackPage, PacksPage, POLL_MAX_TICKS, usePoll, AnswerText, failedTaskText, aiErrorText, aiHeld, undraftedCount, checkDescribedBy, OWNER_ONLY_SIGNOFF, OWNER_ONLY_REOPEN, ATTEST_WARNING, PREVIOUSLY_ATTESTED, ATTEST_DRAFT_CHANGED, attestNoteProblem, cleanAttestNote, ATTEST_NOTE_HELP } from "./tender";
 import { renderHook } from "@testing-library/react";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -1423,6 +1423,22 @@ describe("attestation of unsupported claims (T-312 slice 2)", () => {
     expect(screen.getByRole("button", { name: "Withdraw" })).toBeTruthy();
     expect(screen.queryByTestId("att-previous")).toBeNull();
   });
+  it("T-474: sends the note without variation selectors, so selector padding never reaches the server's raw 2000-char cap", async () => {
+    at(`/coverage?id=${PID}`);
+    let body: Record<string, string> = {};
+    const m = serve({ [`GET /api/packs/${PID}/coverage`]: () => reply(200, cov()),
+      [`GET /api/packs/${PID}/status`]: { pack: pack(), tasks: [] },
+      [ATT]: (init) => { body = JSON.parse(init.body as string); return reply(201, { id: AID }); } });
+    render(<CoveragePage me={makeMe({}, "owner")} />);
+    const visible = "Payroll export Nov 2026 " + "x".repeat(466);   // 490 visible characters
+    const padded = " " + [...visible].map((c, i) => (i < 160 ? c + "\ufe0f".repeat(10) : c)).join("") + "\u{e0100} ";   // > 1600 selectors
+    expect(padded.length).toBeGreaterThan(2000);
+    fireEvent.change(await open(), { target: { value: padded } });
+    fireEvent.click(screen.getByRole("button", { name: "Attest this sentence" }));
+    await waitFor(() => expect(calls(m, ATT)).toBe(1));
+    expect(body.note).toBe(visible);
+    expect(body.note.length).toBeLessThanOrEqual(2000);
+  });
 
   it.each([[422, "invalid_note", "Say where the fact comes from, server text."], [409, "claim_not_attestable", "That sentence can no longer be attested."],
     [404, "not_found", "That claim doesn't exist."], [403, "forbidden", "Only the account owner can do that."]])("shows a %i from the server clearly", async (status, error, message) => {
@@ -1670,11 +1686,15 @@ describe("attestNoteProblem T-472 mirror", () => {
   it.each(bad.map((b, i) => [i, b]))("refuses attack string %s", (_i, note) => {
     expect(attestNoteProblem(note as string)).toBe(ATTEST_NOTE_HELP);
   });
-  it.each(["Café résumé Nov 2026", "Payroll export Nov 2026", "บัญชีเงินเดือน", "वेतन निर्यात नवंबर", "abcdefghijệ́"])(
+  it.each(["Café résumé Nov 2026", "Payroll export Nov 2026", "บัญชีเงินเดือน", "वेतन निर्यात नवंबर", "abcdefghije\u0323\u0302\u0301"])(
     "accepts %s", (note) => { expect(attestNoteProblem(note)).toBeNull(); });
 });
 
 describe("attestNoteProblem T-473 variation selectors", () => {
+  it("T-474: cleanAttestNote removes selectors then trims, and the check uses the same string", () => {
+    expect(cleanAttestNote(" \ufe0f Payroll export Nov 2026 \u2705\ufe0f \u{e0100}")).toBe("Payroll export Nov 2026 \u2705");
+    expect(cleanAttestNote("\u7530\u{e0100}\u4e2d")).toBe("\u7530\u4e2d");
+  });
   it("accepts emoji + VS16 and an IVS name", () => {
     expect(attestNoteProblem("Payroll export Nov 2026 \u2705\ufe0f")).toBeNull();
     expect(attestNoteProblem("\u7530\u{e0100}\u4e2d\u592a\u90ce payroll export")).toBeNull();
