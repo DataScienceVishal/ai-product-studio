@@ -39,7 +39,7 @@ from pydantic import BaseModel
 
 from . import cite as _cite
 from . import labelpairs, planclaims, tailclaims, trendclaims, trendparse
-from .draft import CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _ETC_END, _ETC_TITLE, _GAP  # noqa: F401
+from .draft import supersede_attestations, CHECK_CAP, CHECK_SYSTEM_BYTES, GAP_TEXT, Limits, _ETC_END, _ETC_TITLE, _GAP  # noqa: F401
 from .llm import TaskSpec
 from .extract import norm
 
@@ -5410,6 +5410,7 @@ def to_check(db: Session, tenant_id, pack_id, target) -> list[Draft]:
 
 
 def store_check(db: Session, draft: Draft, claims: list[CheckedClaim]) -> None:
+    supersede_attestations(db, draft.tenant_id, [draft.id])  # T-313b: the claim rows they point at are replaced just below
     db.execute(delete(Claim).where(Claim.tenant_id == draft.tenant_id, Claim.draft_id == draft.id))
     for i, c in enumerate(claims, 1):
         db.add(Claim(tenant_id=draft.tenant_id, draft_id=draft.id, seq=i, span=c.span, kind=c.kind, cited_ids=c.cited_ids,

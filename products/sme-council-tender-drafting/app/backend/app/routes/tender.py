@@ -898,7 +898,7 @@ def _withdraw(pack_id: uuid.UUID, attestation_id: uuid.UUID, request: Request, m
         raise AppError(404, "not_found", "That attestation doesn't exist.")
     if row.voided_at is not None:
         raise AppError(409, "already_withdrawn", "That attestation was already withdrawn.")
-    row.voided_at, row.voided_by = datetime.now(timezone.utc), me.user.id
+    row.voided_at, row.voided_by, row.void_reason = datetime.now(timezone.utc), me.user.id, "withdrawn"
     _refresh_pack_status(db, me.tenant.id, pack)  # withdrawing is always allowed, also after sign-off: it only blocks more
     db.commit()
     log.info("claim attestation withdrawn", extra={"pack_id": str(pack_id), "attestation_id": str(attestation_id),

@@ -12,6 +12,7 @@ import logging
 import re
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 from pydantic import BaseModel
 from sqlalchemy import delete, exists, func, select, text, update
@@ -458,6 +459,19 @@ def citation_flags(outside: list[int], text: str) -> list[str]:
     return (["citation_outside_set"] if outside else []) + (["citation_unusable"] if _cite.has_unusable_ids(text) else [])
 
 
+def supersede_attestations(db: Session, tenant_id: uuid.UUID, draft_ids) -> int:
+    """T-313b (reviewer S3, security S4): void the still-active attestations of these drafts with void_reason 'superseded' and no
+    voided_by, so the audit trail tells a person's withdrawal from a re-check or a newer version taking the attestation's
+    claim away. Gating does not change: such an attestation already counted for nothing (its claim row or draft was replaced)."""
+    ids = list(draft_ids)
+    if not ids:
+        return 0
+    res = db.execute(update(ClaimAttestation).where(ClaimAttestation.tenant_id == tenant_id, ClaimAttestation.draft_id.in_(ids),
+                                                    ClaimAttestation.voided_at.is_(None))
+                     .values(voided_at=datetime.now(timezone.utc), void_reason="superseded"))
+    return res.rowcount or 0
+
+
 def save_version(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, d: Drafted, *, author: str,
                  word_limit: int | None, status: str = "drafted") -> Draft:
     """Append a new version. A per-requirement advisory lock makes max+1 safe; the unique constraint is the backstop."""
@@ -471,6 +485,8 @@ def save_version(db: Session, tenant_id: uuid.UUID, requirement_id: uuid.UUID, d
                 prompt_version=d.prompt_version, model=d.model, status=status)
     db.add(row)
     db.flush()
+    supersede_attestations(db, tenant_id, db.scalars(select(Draft.id).where(Draft.tenant_id == tenant_id,
+                                                                           Draft.requirement_id == requirement_id, Draft.id != row.id)))
     return row
 
 
