@@ -126,6 +126,7 @@ h.runScenario("tender limits, gaps and blocked claims", async ({ page, step }) =
   await edit(150);
   assert.equal(await page.getByTestId("over-limit-warning").count(), 0, "warning shown at exactly 150 words");
   await page.getByRole("button", { name: "Save as a new version" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).waitFor();  // saved: the editor closed (its own count line also says 150)
   await page.getByText(/150 words of 150/).waitFor();
   assert.equal(await page.getByTestId("over-limit-hint").count(), 0, "trim hint still shown at 150 words");
   assert.doesNotMatch(await page.locator("body").innerText(), /Over the limit/);
