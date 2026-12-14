@@ -1,8 +1,7 @@
 """T-365: the `Label: value` pair reader (app/tender/labelpairs.py), block-only. Every example is invented. Offline.
 The 36 generic twins of reviews/T-365-diagnosis.md (16 INV, 20 HON, tests/t365_twins.json) plus 8 invented and 8 honest variants of this task, each run
 in four forms: raw lines, whitespace-flat, after chunk_pages (the upload path) and with a trailing form feed, as the T-361 round-2 tests do.
-INV must block raw and flat (and in the other forms); HON must export. H11 (a pre-existing `_near_words` false positive) is read by the pair reader's
-unit handling, see test_h11."""
+INV must block raw and flat (and in the other forms); HON must export. H11 (a former `_near_words` false positive) is fixed in T-371c, see the H11 tests."""
 from __future__ import annotations
 
 import json
@@ -84,7 +83,7 @@ def test_inv_twins_block(tw, form):
 
 
 @pytest.mark.parametrize("form", list(FORMS))
-@pytest.mark.parametrize("tw", [t for t in HON if t["id"] != "T365-H11"], ids=[t["id"] for t in HON if t["id"] != "T365-H11"])
+@pytest.mark.parametrize("tw", HON, ids=[t["id"] for t in HON])
 def test_hon_twins_export(tw, form):
     res = _run(tw["claim"], tw["passage"], FORMS[form](tw["passage"]))
     assert not cc.blocking(res), (tw["id"], form, res)
@@ -133,8 +132,42 @@ def test_h11_unit_value_is_read_by_the_pair_reader():
     assert [p.key for p in runs[0]] == ["4", "24", "20"]
 
 
-@pytest.mark.xfail(strict=True, reason="H11: `_near_words` drops the unit word of a value that is followed by another label; pre-existing false positive, not fixed by T-365")
-def test_h11_pre_existing_false_positive():
+# T-371c: the unit word of a value that is followed by another label ("4 hours Urgent repairs: 24 hours ...") is kept when it also leads another gap
+H11_PASSAGE = "Target response times\nEmergency repairs: 4 hours\nUrgent repairs: 24 hours\nRoutine repairs: 20 days"
+H11_HON = [
+    ("U01", "We attend emergency repairs within 4 hours.", H11_PASSAGE),
+    ("U02", "Urgent repairs are attended within 24 hours.", H11_PASSAGE),
+    ("U03", "Routine repairs take 20 days.", H11_PASSAGE),
+    ("U04", "We hold 12 vans.", "Fleet\nVans: 12 units Depots: 3 units\nBikes: 5 units"),
+    ("U05", "Our graffiti removal target is 48 hours.", "Targets\nFly-tipping removal: 24 hours\nGraffiti removal: 48 hours\nDead animal removal: 72 hours"),
+]
+H11_INV = [
+    ("V01", "We attend emergency repairs within 4 days.", H11_PASSAGE),                       # wrong unit
+    ("V02", "We attend emergency repairs within 5 hours.", H11_PASSAGE),                      # wrong figure
+    ("V03", "We attend emergency repairs within 24 hours.", H11_PASSAGE),                     # figure of another label
+    ("V04", "Urgent repairs are attended within 4 hours.", H11_PASSAGE),                      # figure of another label
+    ("V05", "We attend emergency repairs within 24 days.", H11_PASSAGE),                      # another label's figure, wrong unit
+    ("V06", "We have 12 offices.", "Staff\nVans: 12 Offices: 3 Depots: 2"),                   # unit borrowed from the next label
+    ("V07", "We attend routine repairs within 20 hours.", H11_PASSAGE),                       # unit of the neighbour
+    ("V08", "We attend emergency repairs within 4 urgent hours.", "Target\nEmergency repairs: 4 Urgent hours: 24 Routine hours: 20"),
+]
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", H11_HON, ids=[x[0] for x in H11_HON])
+def test_h11_honest_unit_exports(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert not cc.blocking(res), (tid, form, res)
+
+
+@pytest.mark.parametrize("form", list(FORMS))
+@pytest.mark.parametrize("tid,claim,passage", H11_INV, ids=[x[0] for x in H11_INV])
+def test_h11_invented_unit_blocks(tid, claim, passage, form):
+    res = _run(claim, passage, FORMS[form](passage))
+    assert cc.blocking(res), (tid, form, res)
+
+
+def test_h11_twin():
     tw = next(t for t in HON if t["id"] == "T365-H11")
     assert not cc.blocking(_run(tw["claim"], tw["passage"], tw["passage"]))
 

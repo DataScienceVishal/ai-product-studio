@@ -1685,6 +1685,31 @@ def _label_colon_at(text: str, start: int) -> int | None:
     return k if k > 0 and _LETTER_CH.match(text, k - 1) else None
 
 
+_GAP_WORD = re.compile(r"[^\W\d_]+")
+
+
+def _gap_words(t: str) -> list[str]:
+    return _GAP_WORD.findall(t)
+
+
+@functools.lru_cache(maxsize=16)
+def _unit_leads(text: str) -> frozenset[str]:
+    """T-371c: stems of words that start the gap between a label's value and the next label in two or more places with different words
+    after them ("Emergency repairs: 4 hours Urgent repairs: 24 hours Routine repairs: 20 days": "hours" is the unit of both values, not a label
+    word). A word that leads one gap only ("12 Offices: 3") is a label and is not listed. One linear pass over the figures of the text."""
+    seen: dict[str, set[tuple[str, ...]]] = {}
+    for m in _NUM.finditer(text):
+        sc = _scale_at(m, text)
+        end = sc.end() if sc else m.end()
+        ms = _SEP_RX.search(text, end)
+        if not ms or not _LABEL_VAL.match(text, ms.start()) or not _ends_colon(text, m.start()):
+            continue
+        aw = [_stem(x.casefold()) for x in _gap_words(text[end:ms.start()])]
+        if len(aw) >= 2:
+            seen.setdefault(aw[0], set()).add(tuple(aw[1:]))
+    return frozenset(k for k, v in seen.items() if len(v) >= 2)
+
+
 def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tuple[set[str], set[str], bool]:
     """Stems of up to k words before and after the figure of `m`, not crossing another figure, a table cell or a sentence end; and
     whether the words before it are cut by another figure (they then belong to that figure).
@@ -1695,7 +1720,10 @@ def _near_words(text: str, m: re.Match, k: int = 2, label: bool = False) -> tupl
     ms = _SEP_RX.search(text, end)
     after = text[end:ms.start()] if ms else text[end:]
     if label and ms and _LABEL_VAL.match(text, end + len(after)) and _ends_colon(text, m.start()):
-        after = ""   # "vans: 12, depots: 3": the figure is a label's value, so the words after it are the next figure's label
+        # "vans: 12, depots: 3": the figure is a label's value, so the words after it are the next figure's label. T-371c: except a unit
+        # word that leads this gap and also leads another gap of the text before a different label ("4 hours Urgent repairs: 24 hours Routine ...")
+        aw = _gap_words(after)
+        after = aw[0] if len(aw) >= 2 and _stem(aw[0].casefold()) in _unit_leads(text) else ""
     ls = _last_sep(text, m.start())
     before, cut = (text[:m.start()], False) if ls is None else (text[ls[0]:m.start()], ls[1])
     if label and not before.strip():
