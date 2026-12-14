@@ -204,7 +204,7 @@ const FAILED_REASON: Record<string, string> = {
   plan_required: "Your trial or plan has ended. Choose a plan, then run it again.",
   too_many_versions: "This answer already has the most saved versions allowed. Copy your text into a new question or start a new pack.",
   rate_limited: "Too many requests just now. Wait a minute, then run it again.",
-  // T-468 F-2: the AI allowance ran out, so running it again straight away fails again; say when it resets and that finished work is kept
+  // T-468 F-2: the AI allowance ran out, so running it again straight away fails again; say when it resets (the "finished work is kept" suffix is added for drafts only, in failedTaskText)
   ai_daily_cap_reached: "You've used today's free-trial AI allowance. It resets at midnight (UTC); run it again then.",
   ai_cap_reached: "You've used this month's AI allowance. It resets on the 1st (UTC), or upgrade your plan.",
   ai_trial_pool_reached: "Free-trial AI is busy for today. It resets at midnight (UTC); run it again then.",
@@ -1099,16 +1099,20 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
     return { claim: c, sentence: r ? d.text.slice(r.start, r.end).trim() : null, at: r ? d.text.indexOf(c.span) - r.start : 0, unsafe };
   }) : [];
   const canFix = !!d && !!status && !locked && !editing && awaiting !== d.version;
+  const fixing = useRef(false); // a ref changes at once; `working` only after a re-render, so a same-tick second click would slip past it
   const fix = (item: (typeof reviewItems)[number], newText: string | null) => {
-    if (!d) return;
+    if (!d || fixing.current) return;
     if (newText === null) { setLost(item.claim.seq); return; }
     if (newText.trim() === "") { setProblem("That would leave the answer empty. Rewrite the sentence instead, or use Redraft."); return; }
     setLost(null);
+    fixing.current = true;
     void act(async () => {
-      await api(`/api/requirements/${id}/draft`, { method: "PUT", body: { text: newText, base_version: d.version } });
-      setCarried(allClaims.filter((c) => c.seq !== item.claim.seq));
-      setAwaiting(d.version); setFixed(true); setRewriting(null); focusNote.current = true;
-      data.reload(); claims.reload(); cov.reload();
+      try {
+        await api(`/api/requirements/${id}/draft`, { method: "PUT", body: { text: newText, base_version: d.version } });
+        setCarried(allClaims.filter((c) => c.seq !== item.claim.seq));
+        setAwaiting(d.version); setFixed(true); setRewriting(null); focusNote.current = true;
+        data.reload(); claims.reload(); cov.reload();
+      } finally { fixing.current = false; }
     });
   };
   const next = nextToReview(cov.data?.rows ?? [], id, attestedCounts(cov.data));
