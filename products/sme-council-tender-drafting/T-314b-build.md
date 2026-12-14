@@ -10,3 +10,7 @@ Changed: `app/frontend/src/pages/tender.tsx`, `legal.tsx`, tests in `tender.test
 Results: vitest 467 pass (was 457), tsc -b clean. With source stashed, 6 tests fail (R-S1, S7, privacy); the bdi tests and the PREVIOUSLY_ATTESTED match are coverage-only additions and pass on old code by design.
 
 Not done: "Draft the answers" (pack page step 1) has no warning (unclear whether it voids existing attestations; needs backend confirmation). Pack-page warning counts only what the quiet coverage read returned.
+
+## Review fixes (C1, C2)
+- C1: a re-check voids no attestation, so both Check the claims buttons no longer prompt; the Redraft prompt stays. Test changed to expect no prompt.
+- C2: ATTEST_WARNING and the Help answer now say editing or redrafting cancels an attestation (not re-running the check). Test pins the new wording.

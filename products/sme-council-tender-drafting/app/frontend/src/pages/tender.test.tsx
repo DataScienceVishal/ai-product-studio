@@ -1311,19 +1311,15 @@ describe("re-check and redraft warn about attestations (T-314b S7)", () => {
     [`POST /api/packs/${PID}/check`]: {}, [`POST /api/requirements/${RID}/redraft`]: {} });
   const OTHER = "77777777-7777-4777-8777-777777777777";
 
-  it("Check the claims asks first with the pack-wide count, and does nothing on Cancel", async () => {
+  it("Check the claims does not prompt even with attestations (a re-check voids none)", async () => {
     at(`/draft?id=${RID}`);
     const m = serve(table([A(1), A(2, OTHER)]));
     const conf = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<DraftPage me={makeMe()} />);
     await waitFor(() => expect(calls(m, `GET /api/packs/${PID}/coverage`)).toBe(1));
     fireEvent.click(await screen.findByRole("button", { name: "Check the claims" }));
-    expect(conf).toHaveBeenCalledTimes(1);
-    expect(conf.mock.calls[0][0]).toMatch(/^2 attestations will need redoing after this re-check\./);
-    expect(calls(m, `POST /api/packs/${PID}/check`)).toBe(0);
-    conf.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "Check the claims" }));
     await waitFor(() => expect(calls(m, `POST /api/packs/${PID}/check`)).toBe(1));
+    expect(conf).not.toHaveBeenCalled();
     conf.mockRestore();
   });
 
@@ -1499,6 +1495,8 @@ describe("attestation of unsupported claims (T-312 slice 2)", () => {
 
   it("warning names the account email, and the earlier-attested hint does not say it 'counts again' (T-314 Sec N2, S2)", () => {
     expect(ATTEST_WARNING).toMatch(/account email/);
+    expect(ATTEST_WARNING).toMatch(/redrafting the answer cancels/);
+    expect(ATTEST_WARNING).not.toMatch(/running the check/);
     expect(PREVIOUSLY_ATTESTED).toMatch(/Check the note still holds/);
     expect(ATTEST_WARNING).not.toMatch(/Your name/);
     expect(PREVIOUSLY_ATTESTED).not.toMatch(/counts again/);

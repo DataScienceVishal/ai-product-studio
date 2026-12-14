@@ -426,7 +426,7 @@ function PackPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMeS
             <li className="flex flex-wrap items-center gap-3">
               <span aria-hidden="true" className="w-5 font-semibold text-slate-700">2.</span>
               <Button variant="secondary" busy={working} disabled={busy || held || !checkReady}
-                aria-describedby={checkDescribedBy(held, checkReady)} onClick={() => { if (confirmRedo((cov.data?.attestations ?? []).length, "re-check")) act("check"); }}>Check the claims</Button>
+                aria-describedby={checkDescribedBy(held, checkReady)} onClick={() => act("check")}>Check the claims</Button>
               {/* T-457 L1: the wrapper is always rendered, so a screen reader announces the hint when it changes or goes away */}
               <span role="status" aria-live="polite">{!checkReady && <span id={CHECK_HINT_ID} data-testid="check-hint" className="text-sm text-slate-700">{checkWaitReason(status, undrafted)}</span>}</span>
             </li>
@@ -1058,7 +1058,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
     setWorking(false);
   };
   const redraft = () => confirmRedo((cov.data?.attestations ?? []).filter((a) => a.requirement_id === id).length, "redraft") && aiAct(async () => { await api(`/api/requirements/${id}/redraft`, { method: "POST" }); setCarried(null); setFixed(false); await refresh(); });
-  const check = () => confirmRedo((cov.data?.attestations ?? []).length, "re-check") && aiAct(async () => { await api(`/api/packs/${packId}/check`, { method: "POST" }); await refresh(); });
+  const check = () => aiAct(async () => { await api(`/api/packs/${packId}/check`, { method: "POST" }); await refresh(); });
   const overLimit = !!d && d.word_limit != null && d.word_count > d.word_limit;
   // T-443 F-9: the flagged sentences to review. The server's list counts only for the draft version it checked; after a
   // one-click fix the new version has no claims yet, so the other flagged sentences from the last check stay on screen.
@@ -1281,9 +1281,9 @@ export function attestNoteProblem(raw: string): string | null {
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(note) || visible < 12 || note.length > 500 || letters < 3) return ATTEST_NOTE_HELP;
   return null;
 }
-export const ATTEST_WARNING = "Attesting says you know this sentence is true although the evidence does not show it. Your account email, this sentence and your note go into the exported Word file. Editing the answer or running the check again cancels the attestation.";
+export const ATTEST_WARNING = "Attesting says you know this sentence is true although the evidence does not show it. Your account email, this sentence and your note go into the exported Word file. Editing or redrafting the answer cancels the attestation.";
 export const ATTEST_DRAFT_CHANGED = "The draft changed while you were attesting. The list below is up to date; attest again if needed.";
-/** T-314b S7: asks before an action that voids attestations. Only asks when n > 0. The count is what the coverage read lists, so it is 0 (no prompt) until that has loaded. */
+/** T-314b S7: asks before a redraft, which voids attestations (a re-check does not). Only asks when n > 0. The count is what the coverage read lists, so it is 0 (no prompt) until that has loaded. */
 export function confirmRedo(n: number, what: string): boolean {
   if (n <= 0) return true;
   return window.confirm(`${n} attestation${n === 1 ? "" : "s"} will need redoing after this ${what}. Continue?`);
