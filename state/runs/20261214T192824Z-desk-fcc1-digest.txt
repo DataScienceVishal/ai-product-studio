@@ -1,0 +1,22 @@
+🧪 <b>Studio update</b> · Mon 14 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Honest notes like "(cover £5m)" no longer flagged as made up
+• Answer editor now shows a live word count and over-limit warning
+• Bug hunt: all 26 end-to-end tests pass; small glitches fixed
+• No strong idea in 15 accountancy and payroll tasks; cheap tools exist
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>The last big step for the demo. About $5 a month, already approved; you set one GitHub switch. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>📌 Also</b>
+• Notes like "(renewed 2024)" stay flagged: hard to tell from fakes
+
+<b>🧭 Next</b>
+• Now: closing small claim-checker gaps (odd brackets, number formats)
+• After your yes: deploy it, then set its AI limits
