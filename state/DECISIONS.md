@@ -1463,3 +1463,5 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 - 2026-12-14T12:14Z run a6b6: T-476 S4 decision reversed after reviewer fuzz: keep the wide unicode minus set in _bare_cell (main behaviour) because _counts_ok_in depends on it to block ref-code claims; document instead of narrowing. Reversible.
 
 - 2026-12-14T13:20Z run 73a5: T-476 S4 resolved by keeping the wide minus set in `_bare_cell` (reviewer C1) rather than narrowing it; narrowing is not behaviour-neutral because `_counts_ok_in` depends on it. Reviewer's remaining non-blocking suggestions (S3 walrus/id keying tidy; strict xfail for unreadable claim minus vs plain cell) and the t321/t346 timing flakes are low and left in the review file, not new tasks. Reversible.
+
+- 2026-12-14T14:55Z run 57d9: merged T-298 slice 1 (e750bd0c) on reviewer PASS. Accepted the reviewer's S1 (a few honest bracket tails now block that main exported) as fail-closed cost for now, since nothing invented gets through more often; narrowing filed as T-477.
