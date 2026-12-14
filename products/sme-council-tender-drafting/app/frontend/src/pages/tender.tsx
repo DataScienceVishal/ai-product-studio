@@ -253,8 +253,10 @@ export function usePackStatus(packId: string, onSettled?: () => void) {
 /** T-481 s2: words as the server counts them (backend tender/gate.py count_words): [E-n] markers dropped, then whitespace-separated
  * tokens that hold at least one letter or digit. */
 const CITE_RE = /\[\s*E-[0-9]+(?:\s*[,;]\s*(?:E-)?[0-9]+)*\s*\]/g;
+// B-488-1: JS `\s` is not Python's str.split() whitespace (it has U+FEFF, lacks U+0085 and U+001C-U+001F), so spell the Python set out.
+const PY_SPACE = /[\t\n\v\f\r\u001c-\u001f \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/;
 export function countWords(text: string): number {
-  return text.replace(CITE_RE, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return text.replace(CITE_RE, " ").split(PY_SPACE).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
 
 /** T-481 s2: live count under the draft editor; over the limit it says what the limit blocks (saving is allowed, export is not). */
@@ -1079,6 +1081,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   const cov = useCoverageQuiet(packId);
   const { status, busy, error: statusError, refresh } = usePackStatus(packId, () => { data.reload(); claims.reload(); cov.reload(); });
   const [editing, setEditing] = useState(false);
+  const [lostText, setLostText] = useState<string | null>(null); // B-488-2: unsaved text from an editor closed by a sign-off elsewhere
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -1095,19 +1098,26 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
   const d = data.data?.draft ?? null;
   const req = data.data?.requirement;
   const locked = !status || ["signed", "exported"].includes(status.pack.status); // T-481: not loaded yet counts as locked
-  const act = async (fn: () => Promise<unknown>) => {
+  // `unsaved`: the text this action tried to store, kept visible if the pack was signed off elsewhere (B-488-2).
+  const act = async (fn: () => Promise<unknown>, unsaved?: string) => {
     setWorking(true); setProblem(null);
     try { await fn(); } catch (err) {
-      setProblem(errorText(err));
-      if (err instanceof ApiError && err.status === 409) { data.reload(); claims.reload(); cov.reload(); } // someone saved first: show the latest text
+      const conflict = err instanceof ApiError && err.status === 409;
+      const signedOff = conflict && err.code === "pack_locked";
+      setProblem(signedOff ? "This pack was signed off elsewhere." : errorText(err));
+      if (signedOff) {
+        if (unsaved !== undefined) setLostText(unsaved);
+        setEditing(false); refresh().catch(() => undefined);
+      }
+      if (conflict) { data.reload(); claims.reload(); cov.reload(); } // someone saved first, or signed off: show the latest state
     }
     setWorking(false);
   };
   const save = () => act(async () => {
     await api(`/api/requirements/${id}/draft`, { method: "PUT", body: { text, base_version: d?.version ?? 0 } });
     setCarried(null); setFixed(false); // the old check says nothing about hand-edited text
-    setEditing(false); data.reload(); claims.reload(); cov.reload();
-  });
+    setLostText(null); setEditing(false); data.reload(); claims.reload(); cov.reload();
+  }, text);
   const aiAct = async (fn: () => Promise<unknown>) => {
     setWorking(true); setProblem(null);
     try { await fn(); } catch (err) { setProblem(aiErrorText(err)); if (isUnverified403(err)) onMeStale?.(); }
@@ -1160,8 +1170,9 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
         setCarried(allClaims.filter((c) => c.seq !== item.claim.seq));
         setAwaiting(d.version); setFixed(true); setRewriting(null); focusNote.current = true;
         data.reload(); claims.reload(); cov.reload();
+        setLostText(null);
       } finally { fixing.current = false; }
-    });
+    }, newText);
   };
   const next = nextToReview(cov.data?.rows ?? [], id, attestedCounts(cov.data));
 
@@ -1260,6 +1271,12 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
                 </div>
               </div>
             ) : <AnswerText text={d.text} claims={liveMarks} carried={serverFresh ? [] : flagged} />}
+            {!editing && lostText !== null && (
+              <div className="mt-3 space-y-2" data-testid="lost-edit">
+                <p className="text-sm text-slate-800">Your edit was not saved. Your text is kept below so you can copy it. Reopen the pack to change the answer.</p>
+                <textarea readOnly aria-label="Your unsaved text" value={lostText} rows={6} className="w-full rounded border border-slate-300 bg-slate-50 p-2 text-sm" onFocus={(e) => e.currentTarget.select()} />
+              </div>
+            )}
             {!editing && !serverFresh && flagged.some((c) => d.text.includes(c.span)) && <p className="mt-2 text-sm text-slate-700" data-testid="carried-legend">Dotted underline: flagged at the last check, not re-checked yet.</p>}
             <p className="mt-3 text-sm text-slate-600">
               {d.word_count} word{d.word_count === 1 ? "" : "s"}{d.word_limit ? ` of ${d.word_limit}` : ""}
@@ -1271,7 +1288,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
             </p>
             {!editing && !locked && (
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={() => { setText(d.text); setEditing(true); }}>Edit</Button>
+                <Button variant="secondary" onClick={() => { setText(d.text); setLostText(null); setEditing(true); }}>Edit</Button>
                 <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={redraft}>Redraft</Button>
                 <Button variant="secondary" busy={working} disabled={busy || held} {...heldProps(held)} onClick={check}>Check the claims</Button>
               </div>
