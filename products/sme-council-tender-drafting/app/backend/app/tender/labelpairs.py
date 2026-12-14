@@ -202,31 +202,41 @@ def unbacked(span: str, quote: str, pool: list[str] | None = None, stem=None, st
         return False
     # the claim's figures and their clauses
     fy_spans = [(m.start(), m.end()) for m in _YEAR.finditer(span) if m.group(2) or m.group(0).upper().startswith("FY")]
+    index = _figure_index(texts, read_)
     for fm in _FIG.finditer(span):
         if _composite(span, fm) or any(a <= fm.start() < b for a, b in fy_spans):
             continue
-        if _figure_blocked(span, fm, texts, read_, stem, stop):
+        if _figure_blocked(span, fm, index, stem, stop):
             return True
     return False
 
 
-def _figure_blocked(span: str, fm: re.Match, texts, read_, stem, stop) -> bool:
-    key = _key(fm)
-    # 1. every occurrence of the figure in the evidence must be the value of a pair in a run; else it is backed elsewhere
-    holders: list[tuple[list[Pair], Pair]] = []
+def _figure_index(texts, read_) -> tuple[set[str], dict[str, list[tuple[list[Pair], Pair]]]]:
+    """One pass over the evidence (T-371 F1): the figure keys with at least one occurrence that is not a pair value in a run (composite,
+    prose, or a text that is not read), and for each key the (run, pair) holders in evidence order. Keeps `_figure_blocked` linear in
+    text + claim figures instead of rescanning every text per claim figure."""
+    starts_of = {id(t): r[1] for t, r in read_}
+    free: set[str] = set()
     for t in texts:
-        r = next((rr for tt, rr in read_ if tt is t), None)
-        starts = r[1] if r else set()
+        starts = starts_of.get(id(t), set())
         for m in _FIG.finditer(t):
-            if _key(m) != key:
-                continue
             if _composite(t, m) or m.start() not in starts:
-                return False
-    for t, (runs, starts) in read_:
+                free.add(_key(m))
+    holders: dict[str, list[tuple[list[Pair], Pair]]] = {}
+    for _t, (runs, _starts) in read_:
         for run in runs:
             for p in run:
-                if p.key == key:
-                    holders.append((run, p))
+                holders.setdefault(p.key, []).append((run, p))
+    return free, holders
+
+
+def _figure_blocked(span: str, fm: re.Match, index, stem, stop) -> bool:
+    key = _key(fm)
+    # 1. every occurrence of the figure in the evidence must be the value of a pair in a run; else it is backed elsewhere
+    free, by_key = index
+    if key in free:
+        return False
+    holders = by_key.get(key, [])
     if not holders:
         return False
     a, b = _clause_of(span, fm.start())
