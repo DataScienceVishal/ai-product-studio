@@ -684,17 +684,24 @@ class AttestIn(BaseModel):
     draft_text_sha256: str = Field(min_length=64, max_length=64)  # the hash of the draft text the signer was looking at
 
 
-_IGNORABLE_MARKS = re.compile("[\u034f\u17b4\u17b5\u180b-\u180d\u180f\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+# Default-ignorable Mn marks that draw nothing and are refused. Mirrored in the frontend `attestNoteProblem` (pages/tender.tsx):
+# change both together. Source: Unicode DerivedCoreProperties, Default_Ignorable_Code_Point, category Mn.
+_IGNORABLE_MARKS = re.compile("[\u034f\u17b4\u17b5\u180b-\u180d\u180f]")
+# Variation selectors (emoji VS16, CJK IVS) are removed from the note before checks and before storing (T-473).
+_VARIATION_SELECTORS = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]")
 
 
 def attest_note(raw: str) -> str:
-    """The where-the-fact-comes-from note (T-312): trimmed, at least 12 visible characters, at most 500, at least 3 letters,
-    no control or format characters (categories Cc, Cf, Zl, Zp; Cc covers the C1 range U+0080-U+009F such as NEL and CSI).
-    Combining marks (Mn, Me: accents, vowel signs, variation selectors) are allowed; each base character counts one and at most
-    one mark after it counts one more (so a short Thai or Devanagari note is accepted and mark padding is not). T-313b: private
-    use (Co), unassigned (Cn) and surrogate (Cs) code points are refused too."""
+    """The where-the-fact-comes-from note (T-312): variation selectors (U+FE00-FE0F, U+E0100-E01EF) are removed first (T-473, they count
+    zero), then the note is trimmed and must have at least 12 visible characters, at most 500, at least 3 letters, and no control or
+    format characters (categories Cc, Cf, Zl, Zp; Cc covers the C1 range U+0080-U+009F such as NEL and CSI). The other
+    default-ignorable marks (U+034F, U+17B4-17B5, U+180B-180D, U+180F) are refused, and so are more than 3 marks in a row.
+    Other combining marks (Mn, Me: accents, vowel signs) are allowed; each base character counts one and at most one mark after
+    it counts one more (so a short Thai or Devanagari note is accepted and mark padding is not). Private use (Co), unassigned
+    (Cn) and surrogate (Cs) code points are refused too. Returns the cleaned note, which is what is stored and exported."""
     import unicodedata
     from ..textsafe import _FILLERS, LINE_BAD, is_blank
+    raw = _VARIATION_SELECTORS.sub("", raw)
     note = "" if is_blank(raw) else raw.strip()
     # T-472 L1: default-ignorable marks (CGJ, Khmer inherent vowels, Mongolian and general variation selectors) draw nothing, so
     # a source note never needs them; refused outright like Cf. L2: at most 3 marks in a row after a base (Vietnamese, Indic).
@@ -715,7 +722,7 @@ def attest_note(raw: str) -> str:
             visible, has_base, mark_counted = visible + 1, True, False
     if bad or visible < 12 or len(note) > 500 or sum(ch.isalpha() for ch in note) < 3:
         raise AppError(422, "invalid_note", "Say where the fact comes from, in 12 to 500 characters on one line, "
-                       "for example: Payroll export Nov 2026.")
+                       "with no hidden characters, for example: Payroll export Nov 2026.")
     return note
 
 

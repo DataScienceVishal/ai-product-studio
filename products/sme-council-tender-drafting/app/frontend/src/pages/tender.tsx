@@ -1285,16 +1285,18 @@ export type Attestable = { claim_id: string; requirement_id: string; ref: string
 export type Attestation = { id: string; claim_id: string; requirement_id: string | null; span: string; note: string; signer_email: string; created_at: string };
 
 /** Client mirror of the backend `attest_note` (T-312). The server is authoritative and its 422 message is shown as is. */
-export const ATTEST_NOTE_HELP = "Say where the fact comes from, in 12 to 500 characters on one line, for example: Payroll export Nov 2026.";
+export const ATTEST_NOTE_HELP = "Say where the fact comes from, in 12 to 500 characters on one line, with no hidden characters, for example: Payroll export Nov 2026.";
 export function attestNoteProblem(raw: string): string | null {
-  const note = raw.trim();
+  // T-473: variation selectors are removed first (they count zero), like the server. Mirror of `attest_note` and its
+  // _IGNORABLE_MARKS / _FILLERS in app/backend/app/routes/tender.py and textsafe.py: change both together.
+  const note = raw.replace(/[\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, "").trim();
   // T-472: same rules as the server. Default-ignorable marks are refused (L1) and more than 3 marks in a row are refused (L2).
-  if (/[\u034f\u17b4\u17b5\u180b-\u180d\u180f\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/u.test(note) || /[\p{Mn}\p{Me}]{4}/u.test(note)) return ATTEST_NOTE_HELP;
+  if (/[\u034f\u17b4\u17b5\u180b-\u180d\u180f]/u.test(note) || /[\p{Mn}\p{Me}]{4}/u.test(note)) return ATTEST_NOTE_HELP;
   // each base counts one and at most one mark after it counts one more (the server's rule)
   let visible = 0, hasBase = false, markCounted = false, letters = 0;
   for (const ch of note) {
     if (/\p{L}/u.test(ch)) letters++;
-    if (/[\s\p{Cf}]/u.test(ch)) hasBase = false;
+    if (/[\s\p{Cf}\u115f\u1160\u3164\uffa0\u2800]/u.test(ch)) hasBase = false;  // blanks and the server's _FILLERS
     else if (/[\p{Mn}\p{Me}]/u.test(ch)) { if (hasBase && !markCounted) { visible++; markCounted = true; } }
     else { visible++; hasBase = true; markCounted = false; }
   }

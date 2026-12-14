@@ -1658,17 +1658,31 @@ describe("T-393 sample data on the empty Packs page and the draft model label", 
 
 describe("attestNoteProblem T-472 mirror", () => {
   const bad = [
-    [..."abcdef"].map((c) => c + "͏").join(""),
-    [..."abcdef"].map((c) => c + "️").join(""),
-    [..."abcdef"].map((c) => c + "\u{e0100}").join(""),
-    [..."abcdef"].map((c) => c + "᠋").join(""),
-    [..."abcdef"].map((c) => c + "឴").join(""),
-    "abcdefghijkl" + "́".repeat(488),
-    "Payroll export Nov 2026" + "́".repeat(4),
+    [..."abcdef"].map((c) => c + "\u034f").join(""),
+    [..."abcdef"].map((c) => c + "\ufe0f".repeat(40)).join(""),   // T-473: selector padding counts zero
+    "\ufe0f".repeat(30),
+    [..."abcdef"].map((c) => c + "\u{e0100}".repeat(40)).join(""),
+    [..."abcdef"].map((c) => c + "\u180b").join(""),
+    [..."abcdef"].map((c) => c + "\u17b4").join(""),
+    "abcdefghijkl" + "\u0301".repeat(488),
+    "Payroll export Nov 2026" + "\u0301".repeat(4),
   ];
   it.each(bad.map((b, i) => [i, b]))("refuses attack string %s", (_i, note) => {
     expect(attestNoteProblem(note as string)).toBe(ATTEST_NOTE_HELP);
   });
   it.each(["Café résumé Nov 2026", "Payroll export Nov 2026", "บัญชีเงินเดือน", "वेतन निर्यात नवंबर", "abcdefghijệ́"])(
     "accepts %s", (note) => { expect(attestNoteProblem(note)).toBeNull(); });
+});
+
+describe("attestNoteProblem T-473 variation selectors", () => {
+  it("accepts emoji + VS16 and an IVS name", () => {
+    expect(attestNoteProblem("Payroll export Nov 2026 \u2705\ufe0f")).toBeNull();
+    expect(attestNoteProblem("\u7530\u{e0100}\u4e2d\u592a\u90ce payroll export")).toBeNull();
+  });
+  it("refuses the Hangul filler padding the server refuses", () => {
+    expect(attestNoteProblem("\u3164".repeat(12) + "abc")).toBe(ATTEST_NOTE_HELP);
+  });
+  it("mentions hidden characters in the help text", () => {
+    expect(ATTEST_NOTE_HELP).toMatch(/no hidden characters/);
+  });
 });
