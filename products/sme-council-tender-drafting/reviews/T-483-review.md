@@ -122,3 +122,65 @@ These 5 spellings x 24 opener/word combinations give the 120 rows.
 - `£5. m` (main exports this too)
 
 `_STRAY_SEP_AFTER` returns True before any value check. That is fail-closed, and my honest set shows no new blocks from it.
+
+## Re-check 2 (head d52b546f)
+
+**Verdict: CHANGES.** C2 is fixed: no invented figure that main blocks is exported. But the new whitespace branch blocks honest text
+that main exports, regardless of the figure's value (see C3).
+
+Evidence (run by me; origin/main 561c3155 vs branch d52b546f, plus the previous head 1efb9371 to isolate this commit):
+- Tests t483 + t480 + t298: `389 passed, 13 xfailed`.
+- The probe scripts from re-check 1 were not saved, so I regenerated the sets. They are saved now as `reviews/T-483-recheck2-gen.py` and
+  `reviews/T-483-recheck2-probe.py`. The spellings differ from re-check 1, but the shapes and sizes are the same.
+
+| set | rows | main exports | branch exports | 0->1 | 1->0 | errors |
+|---|---|---|---|---|---|---|
+| adversarial (4 openers x 6 words x 73 spellings) | 1,752 | 456 | 0 | **0** | 456 | 0 |
+| stray separator (30 spellings x 24) | 720 | 192 | 48 | **0** | 144 | 0 |
+| honest UK set | 448 | 298 | 298 | 0 | **0** | 0 |
+| new: honest continuations after a figure | 5,051 | 2,406 | 1,685 | 0 | **721** | 0 |
+
+- The 48 stray-set rows that the branch exports are `£5 ,m` and `£5,000<NBSP>,k`. Both export on main too and are on the "both trees" list
+  above, so they are not a regression.
+- Compared with 1efb9371, this commit adds 0 new exports on every set. It adds 360 new blocks on the stray set (the intended C2 blocks)
+  and 866 on the continuations set.
+- The tails the brief asked about do not newly block: `£5m, which covers all sites.`, `. Many staff are trained.`,
+  `(excess £5. Many staff).` and `(excess £250. M&E works).` give the same result on main, on the previous head and on the branch.
+  `Many` has no word boundary after `m`.
+- Backtracking: `_STRAY_SEP_AFTER` takes at most 0.003 s on 50,000 to 100,000-character comma, whitespace and NBSP runs.
+
+### C3. The whitespace branch blocks honest text regardless of the figure's value (721 rows: main exports, branch blocks)
+`app/backend/app/tender/claimcheck.py:1121` (`_STRAY_SEP_AFTER` with the new `\s*` branch, then `return True` before any value check)
+
+`[,.]+\s*(?:m|k|bn|million)\b` matches when a comma, a space and then a word starting `M`/`K`/`BN`/`Million` follow the figure,
+and the word breaks off at a non-letter. The function then returns True whatever the figure was. Every one of these exports on main
+and on 1efb9371, and blocks on the branch (claim £5m; the source is `...of £5m` + tail):
+
+| tail | main | branch |
+|---|---|---|
+| ` (staff 12, M&E works follow).` | export | **block** |
+| ` (phase 2, M & E).` | export | **block** |
+| ` (staff 12, m&e).` | export | **block** |
+| ` (phase £250, K-Rail used).` | export | **block** |
+| ` (staff 2, BN roads).` | export | **block** |
+| ` (phase 2, Million Ltd).` | export | **block** |
+| ` (staff 12, m/s).` and ` (phase £250. m. Smith signs).` | export | **block** |
+
+`M&E` is common wording in UK construction and facilities tenders. A list such as `(staff 45, M&E ...)` straight after the cited
+figure is plausible. Each such row blocks an honest supported claim. Before this commit the branch needed `12,M&E` with no space, so
+this reach is new.
+
+**Fix:** keep the digit branch fail-closed, but make the unit branch value-aware, as main is. Capture the unit, use it as the figure's
+unit when `w.group(4)` is empty, and fall through to the value comparison instead of returning True. For example:
+`(?i)[,.]+(?:(?P<d>\d)|\s*(?P<u>m|k|bn|million)\b)`, then:
+- if `d`, return True;
+- if `u` and no `w.group(4)`, set `mult` from `u`.
+
+With that change:
+- `(excess £5, m)`, `£5,\tm` and `£5,000, k` still block (5 x m and 5,000 x k equal £5m).
+- `(staff 12, M&E)` exports (12m is not 5m), as on main.
+
+Add the 8 tails above as honest exports in t483. Then re-run both probes: 0->1 must be 0, and the continuations set must show 0 new blocks
+versus main.
+
+Nothing else in the diff carries risk: the change is one regex and 5 STRAY tails. The digit branch is unchanged.
