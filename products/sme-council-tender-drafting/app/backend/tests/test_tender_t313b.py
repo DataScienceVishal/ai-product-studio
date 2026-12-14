@@ -160,16 +160,17 @@ def test_disclosure_question_cell_falls_back_to_the_text_for_a_ref_less_question
 
 # ---------- T-472: invisible marks (L1) and mark stacking (L2) ----------
 @pytest.mark.parametrize("note", [
-    "".join(c + "͏" for c in "abcdef"),                 # combining grapheme joiner
-    "".join(c + "️" for c in "abcdef"),                 # VS16
-    "".join(c + "︀" for c in "abcdef"),                 # VS1
-    "".join(c + "\U000e0100" for c in "abcdef"),             # VS17
-    "".join(c + "᠋" for c in "abcdef"),                 # Mongolian FVS1
-    "".join(c + "឴" for c in "abcdef"),                 # Khmer inherent vowel
-    "Payroll export͏ Nov 2026",                          # even one, in an otherwise long note
-    "abcdefghijkl" + "́" * 488,                         # L2: 500 code points, 12 letters
-    "".join(c + "́" * 40 for c in "abcdefghijkl"),
-    "Payroll export Nov 2026" + "́" * 4,                # four in a row
+    "".join(c + "\u034f" for c in "abcdef"),                 # combining grapheme joiner
+    "".join(c + "\ufe0f" * 40 for c in "abcdef"),            # T-473: VS16 padding counts zero, 6 visible < 12
+    "".join(c + "\ufe00" * 40 for c in "abcdef"),            # VS1 padding
+    "".join(c + "\U000e0100" * 40 for c in "abcdef"),        # VS17 padding
+    "\ufe0f" * 30,                                           # only selectors: empty after stripping
+    "".join(c + "\u180b" for c in "abcdef"),                 # Mongolian FVS1
+    "".join(c + "\u17b4" for c in "abcdef"),                 # Khmer inherent vowel
+    "Payroll export\u034f Nov 2026",                          # even one, in an otherwise long note
+    "abcdefghijkl" + "\u0301" * 488,                         # L2: 500 code points, 12 letters
+    "".join(c + "\u0301" * 40 for c in "abcdefghijkl"),
+    "Payroll export Nov 2026" + "\u0301" * 4,                # four in a row
 ])
 def test_t472_invisible_marks_and_mark_stacks_are_refused(note):
     with pytest.raises(AppError) as e:
@@ -183,7 +184,41 @@ def test_t472_invisible_marks_and_mark_stacks_are_refused(note):
     "บัญชีเงินเดือน",
     "वेतन निर्यात नवंबर",
     "Tiếng Việt bảng lương",         # Vietnamese precomposed
-    "abcdefghij" + "ệ́",                    # three marks in a row is the limit
+    "abcdefghij" + "e\u0323\u0302\u0301",                    # three marks in a row is the limit
 ])
 def test_t472_honest_notes_still_pass(note):
     assert attest_note(note) == note
+
+
+# ---------- T-473: variation selectors are removed, not refused ----------
+@pytest.mark.parametrize("note, expected", [
+    ("Payroll export Nov 2026 ✅️", "Payroll export Nov 2026 ✅"),
+    ("田\U000e0100中太郎 payroll export", "田中太郎 payroll export"),
+])
+def test_t473_variation_selectors_are_stripped_from_an_honest_note(note, expected):
+    assert attest_note(note) == expected
+    assert not any(0xfe00 <= ord(c) <= 0xfe0f or 0xe0100 <= ord(c) <= 0xe01ef for c in attest_note(note))
+
+
+def test_t473_selectors_do_not_pad_the_minimum():
+    with pytest.raises(AppError):
+        attest_note("abcdef" + "️" * 400)         # 6 visible
+    with pytest.raises(AppError):
+        attest_note("abcdefghi️️️")     # 9 visible
+
+
+def test_t473_route_stores_the_note_without_selectors(client, app, db):
+    from .test_tender_t312 import NOTE, attest, pack_with, target
+    from sqlalchemy import select
+    from app.tender_models import ClaimAttestation
+    pid, _ = pack_with(client, app)
+    r = attest(client, pid, target(client, pid), note="Payroll export Nov 2026 ✅️")
+    assert r.status_code == 201, r.text
+    stored = db.scalar(select(ClaimAttestation)).note
+    assert stored == "Payroll export Nov 2026 ✅"
+
+
+def test_t473_invalid_note_message_mentions_hidden_characters():
+    with pytest.raises(AppError) as e:
+        attest_note("short")
+    assert "no hidden characters" in e.value.message
