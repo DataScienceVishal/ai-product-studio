@@ -20,7 +20,7 @@ Branch `p/sme-council-tender-drafting/T-371b`, from `origin/main` (f6170c08). Fi
 - S4: `_figure_blocked`'s `index` is typed, and the holders dict key is `str | None`.
 
 ## Verdict comparison vs main (f6170c08), raw and flat
-Probe set: 104 probes x 2 forms = 208 verdicts: the 36 T-365 twins, EXTRA_INV/EXTRA_HON, R2_HON/R2_INV, the 23 T-361 plan-claim twins, and the 23 new T-371b probes (reviews/T-365-review.md R-H04 and R-I15 families).
+Probe set: 104 probes x 2 forms = 208 verdicts: the 36 T-365 twins, EXTRA_INV/EXTRA_HON, R2_HON/R2_INV, the 23 T-361 plan-claim twins, and the 20 new T-371b probes (reviews/T-365-review.md R-H04 and R-I15 families).
 - honest block->export: 6 (H04-a, H04-b, H04-d, raw and flat).
 - invented export->block: 14 (I15-a to I15-g, raw and flat).
 - invented block->export: **0**. Honest export->block: **0**. Other changes: 0.
