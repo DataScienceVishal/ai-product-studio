@@ -815,12 +815,14 @@ def _signed_cells_only(span: str, source: str) -> bool:
         if key not in verdict:
             allx = by_key.get((m.group(2), m.group(3)), [])
 
-            def other(x: re.Match) -> bool:   # a signed cell of a class other than the claim's
-                c = _signed_cell_class(source, x)
-                return c is not None and c != ccls
+            # S3: a source figure is "other" when it is a signed cell of a class other than the claim's
+            is_other = {id(x): (c := _signed_cell_class(source, x)) is not None and c != ccls for x in allx}
             plain = [x for x in allx if not x.group(1)]
-            # the T-302 test (plain claim figure, plain source figures only) or the T-305 one over all source figures (pound ones too)
-            verdict[key] = (not m.group(1) and bool(plain) and all(other(x) for x in plain)) or (bool(allx) and all(other(x) for x in allx))
+            # T-302: a plain claim figure, and every plain source figure of it is a signed cell of another class
+            t302_block = not m.group(1) and bool(plain) and all(is_other[id(x)] for x in plain)
+            # T-305: every source figure of it (pound ones too) is a signed cell of another class
+            t305_block = bool(allx) and all(is_other[id(x)] for x in allx)
+            verdict[key] = t302_block or t305_block
         if verdict[key]:
             return True
     return False
@@ -1492,9 +1494,10 @@ def _missing_in_context(span: str, quote: str, scope: str, free: list[str] | Non
         if not (cl or cr):
             continue
         key = _fig_key(s, m)
+        mcls = _claim_sign_class(m)   # S1: once per claim figure, not once per scope figure
         if not any(k == key and (not (sl or sr) or (cr & sr) or (cl & sl) or (cr & sl if not slc else False) or (cl & sr if not clc else False))
                    for m2, k, (sl, sr, slc) in scope_figs
-                   if _cell_backs(sc, m2, _claim_sign_class(m))):   # T-302/T-305: a signed cell backs only a figure signed in the same class
+                   if _cell_backs(sc, m2, mcls)):   # T-302/T-305: a signed cell backs only a figure signed in the same class
             return False
     return True
 
@@ -2083,9 +2086,14 @@ def _bare_cell(m: re.Match, scope: str) -> bool:
     # T-302: a signed cell ("-30", "\u2013 30", "+30", "30-") is not the unsigned figure 30 (fail closed); it matches only a claim figure that
     # itself carries a sign ("Week -6", "minus 30").
     cls = _claim_sign_class(m)   # T-305: the cell sign must be of the claim's class ("+30" is not backed by "| -30 |")
-    sg = ("[" + _MINUS_CH + "]") if cls == "-" else r"\+"
-    sign = rf"(?:{sg}\s*)?" if cls else ""
-    tsign = rf"(?:\s*{sg})?" if cls else ""
+    sign = tsign = ""
+    if cls:
+        # S4 (T-476): the claim side reads only "-", U+2212, U+2013, U+2014 as a sign, so a "-" class cell is matched with that same
+        # narrow set, not the wider _MINUS_CH: a cell sign this check cannot read on the claim side is not allowed to back the claim
+        # here (U+2012, U+2010, U+FE63, U+FF0D cells fall through to the other tests). Same outcomes as the wide set on the T-476 grid and probes.
+        sg = r"[-\u2212\u2013\u2014]" if cls == "-" else r"\+"
+        sign = rf"(?:{sg}\s*)?"
+        tsign = rf"(?:\s*{sg})?"
     if re.search(rf"(?:^|\|)\s*{sign}{d}{pct}{tsign}\s*(?=\||$)", scope):
         return True
     return not pct and re.search(rf"(?:^|\|)\s*(?:{d}\s*(?:/|of|out\s+of)\s*\d+|\d+\s*(?:/|of|out\s+of)\s*{d})\s*(?=\||$)", scope) is not None
