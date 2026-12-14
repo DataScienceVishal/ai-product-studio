@@ -26,3 +26,9 @@ Branch `p/sme-council-tender-drafting/T-305` (from origin/main 8af13459). Code: 
 - Honest `30+` claim vs `| 30+ |` and `minus 30` vs `-30` under a mismatched column still block, as on main.
 - A signed claim against `(30)` / `±30` cells now blocks (before it could export). Accounting-negative cells no longer back a "-30" claim; fail closed by design.
 - Review the `_CELL_L` / `_CELL_R` regexes in `_signed_cell_class` for backtracking on long whitespace runs (lookback is windowed, at most 5 mark hops).
+
+## Review fix (C1, reviewer commit 3abed79c)
+- `_counts_ok_in`: when the sign-class filter drops every same-figure candidate, the verdict is now `(False, False)` (block) instead of `None` (skip). This removed the 486 main-block -> branch-export placements (FY spans hid the plain figure from `_signed_cells_only`).
+- 40 new tests in `tests/test_tender_claimcheck_t305.py` (`test_c1_...`: the reviewer's reproducers, FY29/30, FY2029/30, 2029/30, 2029-30, other sign classes); all 40 fail without the fix, pass with it. File total 105.
+- Re-run probes: T-305 probe 750 placements, main-block -> branch-export 0, 278 new blocks, 0 honest newly blocked. T-302 probe 232 placements: 0, 64, 0.
+- Full backend suite on the final tree: **14162 passed, 73 skipped, 37 xfailed, 0 failed** (527 s).

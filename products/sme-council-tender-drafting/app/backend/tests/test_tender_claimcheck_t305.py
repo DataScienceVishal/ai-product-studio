@@ -113,3 +113,21 @@ def test_signed_cells_only_signed_claim_vs_other_class():
     assert cc._signed_cells_only("staffing rose by +30", "| Contract | Change |\n| --- | --- |\n| Eastvale | -30 |")
     assert not cc._signed_cells_only("staffing fell by -30", "| Contract | Change |\n| --- | --- |\n| Eastvale | -30 |")
     assert not cc._signed_cells_only("staffing fell by -30", "The temperature fell to -30 degrees.")
+
+
+# ---- review C1: every same-figure candidate dropped by sign class must block, not skip (an FY span hid the plain 30 from `_signed_cells_only`) ----
+@pytest.mark.parametrize("extra", ["In FY29/30 the total was 12.", "FY2029/30 budget.", "The year 2029/30 closed.", "2029-30 accounts."])
+@pytest.mark.parametrize("claim,cell", [
+    ("Eastvale employs £-30 staff [E-2].", "minus 30"),
+    ("Eastvale employs £-30 staff [E-2].", "Minus 30"),
+    ("Eastvale employs £-30 staff [E-2].", "minus 30"),
+    ("Week £-30 is Eastvale kick-off [E-2].", "Minus   30"),
+    ("(-30) staff work at Eastvale [E-2].", "( Minus   30 )"),
+    ("Eastvale employs 30 staff [E-2].", "(30)"),
+    ("Eastvale employs 30 staff [E-2].", "±30"),
+    ("Eastvale employs +30 staff [E-2].", "-30"),
+    ("Eastvale employs -30 staff [E-2].", "+30"),
+    ("Eastvale employs 30 staff [E-2].", "−30"),
+])
+def test_c1_all_candidates_dropped_by_sign_class_block(claim, cell, extra):
+    assert _both(claim, _tab(cell) + "\n" + extra) == (True, True)

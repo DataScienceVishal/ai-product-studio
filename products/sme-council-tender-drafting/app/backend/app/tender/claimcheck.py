@@ -1566,7 +1566,7 @@ def _counts_ok_in(span: str, source: str, tables: str = "", quote: str = "") -> 
         if memo_key not in verdicts:
             same = [(sl, sr, slc, pos) for (sl, sr, slc), pos, sgn in cand_by_key.get(key, ()) if sgn is None or sgn == csg]   # T-305: a signed cell backs only the same sign class
             if not same:
-                verdicts[memo_key] = None
+                verdicts[memo_key] = (False, False) if cand_by_key.get(key) else None   # T-305 C1: candidates all dropped by sign class: fail closed
             else:
                 ok = [(cr & sr) or (not slc and cr & sl) for sl, sr, slc, pos in same
                       if (not (sl or sr) or (cr & sr) or (not slc and cr & sl))
