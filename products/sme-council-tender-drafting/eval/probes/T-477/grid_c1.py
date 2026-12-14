@@ -1,17 +1,19 @@
 """T-477 C1 grid: restatement words x figure spellings x openers x suffixes x close modes, main vs branch.
     python3 -I grid_c1.py <main backend dir> <branch backend dir>
+Mixed bracket pairs and continental figures included (T-480). Oracle = figure-free control on main (not the fix regex).
 Prints rows main/branch exported, 0->1 and 1->0 counts, and NEW invented exports: 0->1 rows whose figure-free control
 (same opener + word + suffix, no figure) is NOT exported on main. Claim "public liability ... £5m", quote "public liability insurance"."""
 import itertools, json, subprocess, sys
 
 WORDS = ["aggregate", "total", "limit", "cover", "insured", "policy", "PL", "ELI"]
-FIGS = ["£5m", "5m", "£5 million"]
+FIGS = ["£5m", "5m", "£5 million", "£5,000,000", "£5.0m", "£5.000.000", "5,0m"]
 OPENERS = [" (", " [", " - "]
 SUFFIX_BODIES = ["", " excess", " pending", " not held", " (excess)", " [excess]", "; excess", ", excess", " | excess", "\texcess",
                  "\nexcess", "\n excess", " and excess", " per claim", " per claim; excess", " uninsured", " expired", " cover not held",
                  " — excess", " - excess", " excess", " excess。"]
 ENDS = ["", ".", "..", "...", ")", "]", ").", "].", ")|", ") |", ") (excess).", ") excess.", ")excess", ") not held.", ") pending.",
-        ").)", ".)", ".]", ". )", " .)", "|", " |", "\n", ".\n", ") \n", ") and excess.", "); excess.", "), excess."]
+        ").)", ".)", ".]", ". )", " .)", "|", " |", "\n", ".\n", ") \n", ") and excess.", "); excess.", "), excess.",
+        "]. excess).", "). excess].", "] excess).", ") excess].", "]. pending).", "). pending]."]
 CLAIM = "We have public liability insurance with a limit of indemnity of £5m [E-1]."
 def rows():
     seen = set()
@@ -31,18 +33,11 @@ if __name__ == "__main__":
     R = list(rows()); tails = [t for t, _ in R]; ctls = [c for _, c in R]
     m, b, mc = run(main_b, tails), run(br_b, tails), run(main_b, ctls)
     up = [i for i in range(len(R)) if m[i] == 0 and b[i] == 1]; dn = [i for i in range(len(R)) if m[i] == 1 and b[i] == 0]
-    # Oracle for a DESIGNED honest gain (independent of the claimcheck regexes): the restatement is closed (bracket opener: body empty and the
-    # close comes first) and the clause then ends; a dash opener has no bracket, so the clause ends at the first "." (not before a close bracket),
-    # "|" or line break straight after the figure (what follows is another sentence or table cell, as on main after any figure).
-    import re
-    def designed(t):
-        i = t.index("5") ; m = re.match(r"\s*(?:5\s*million|5m)", t[i:])  # skip "5m" / "5 million"
-        rest = t[i + m.end():] if m else ""
-        if t.lstrip().startswith("-"):
-            return re.match(r"\s*(?:$|\.(?![\w)\]])|\||\n)", rest) is not None
-        return re.match(r"\s*[)\]]\s*(?:$|\.(?!\w)|\||\n)", rest) is not None
-    gains_honest = [i for i in up if designed(tails[i])]
-    new = [i for i in up if i not in set(gains_honest)]
-    print(f"rows {len(R)} main_exp {sum(x==1 for x in m)} branch_exp {sum(x==1 for x in b)} errs {sum(x==-1 for x in m+b)} 0->1 {len(up)} 1->0 {len(dn)} designed_honest_gains {len(gains_honest)} NEW_INVENTED (0->1 not matching the oracle) {len(new)}")
+    # T-480 S5: the oracle is NOT a copy of the fix regex. A 0->1 row is legitimate only when its figure-free control (same opener + word +
+    # suffix + end, the figure removed) is exported on MAIN: then the branch only restored what main already allows without the figure.
+    # Any other 0->1 row is a new invented export.
+    gains_honest = [i for i in up if mc[i] == 1]
+    new = [i for i in up if mc[i] != 1]
+    print(f"rows {len(R)} main_exp {sum(x==1 for x in m)} branch_exp {sum(x==1 for x in b)} errs {sum(x==-1 for x in m+b)} 0->1 {len(up)} 1->0 {len(dn)} gains_justified_by_control {len(gains_honest)} NEW_INVENTED (0->1 whose control main blocks) {len(new)}")
     for i in new[:40]: print("NEW", repr(tails[i]))
     print("sample 0->1:", [tails[i] for i in up[:8]])
