@@ -1435,3 +1435,5 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 - 2026-12-14T00:10Z run 3ce4: merged T-360 (6db2ce30) on reviewer PASS; test/doc-only, full backend suite 13886/0 on the branch tree, which equals the merged product tree. Reviewer low (provider-call check is indirect) not filed as a task: too small. Reversible.
 
 - 2026-12-14T00:44Z run ff84: picked T-371 F1 (labelpairs figure index, perf) over the remaining regex lows: concrete, measurable and low risk. Merged 53650e71 on reviewer PASS; reviewer suggestions S1-S4 left on T-371 as low nits. (reversible)
+
+- 2026-12-14T01:30Z run 63b0: ff84 ended without clearing its T-371 claim (commit said release); took it over for F2/F3 per the ff84 priority note (checker lows next, T-371 F2-F4 first). F3 (honest blocks) first, F2 (year-block leak) if time. (reversible)
