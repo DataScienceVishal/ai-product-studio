@@ -519,7 +519,7 @@ def _cf_context(s: str) -> str:
 _FRAG_JOIN = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?[{_MN}]*)[{_JUNK_START}][{_JUNK_START}{_MN}\s]*(?=[a-z])")
 
 
-# T-463: _FRAG_JOIN above had a nested quantifier ((junk, spaces)+ with junk inside) that was exponential on "To"+junk*N (22 junk: 3 s); now one flat class, same language.
+# T-463: _FRAG_JOIN above had a nested quantifier ((junk, spaces)+ with junk inside) that was exponential on "To"+junk*N (22 junk: 3 s); now one flat class [junk, marks, spaces]*, a strict superset of the old language (a mark may follow a space, e.g. "S\u00b2 \u0301arah"); it only adds joins, so it is fail-closed.
 # T-463 (L12): the same fragment followed by junk DIRECTLY (no space) and an upper-case letter ("S\u00b9As", "To\u2460O'nes") is one word too: its
 # parts alone are a one-letter and a stop word, which are never checked. Another reading, unioned, so it only adds blocks. No space: "Mr\u2122 Smith" is untouched.
 _FRAG_JOIN_UC = re.compile(rf"(?<![^\W\d_])([{_UC}][a-z]?[{_MN}]*)[{_JUNK_START}][{_JUNK_START}{_MN}]*(?=[{_UC}])")
