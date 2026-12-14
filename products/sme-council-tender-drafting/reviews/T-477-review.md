@@ -103,3 +103,53 @@ t462 timing flake), not a regression. The t462 linear timing test passed under -
 - main a65ffbad, branch ff638c0c, merged tree 61183318 (tree 5784fab5).
 - `tests/test_tender_claimcheck_t298.py` on the branch: 94 passed, 13 xfailed.
 - Probes run through `apply_rules` with the test file's `exported()` harness, on the main archive and the merged tree.
+
+## Re-check 1 (branch head cedb959d, main = `git archive origin/main`)
+
+**Verdict: PASS.** C1 is fixed. The reviewer's own grid finds no new invented exports against main. The honest restatements export.
+
+What changed: `_RESTATE_END` is split by opener (claimcheck.py lines 1093-1103). After `(`/`[`, a close bracket must come before
+`$`/`.`/`|`. After a dash, a `.` may not sit right before `)`/`]`. Since the C1 code commit d6de05cc, the diff to cedb959d touches only the build note,
+the NEXT note and `eval/probes/T-477/grid_c1.py`. So the builder's full-suite run on this tree stands (14,817 passed, 73 skipped,
+52 xfailed, 0 failed).
+
+Note on the builder's grid: its "independent oracle" is the same regex as the fix, so it is circular. It was not used as evidence here.
+
+### Reviewer grid (new shapes, not the builder's)
+Openers: ` (`, ` [`, ` - `, en dash, em dash, `( ` with a space, `(` with no space, figure dash U+2012, minus U+2212, fullwidth `（`, `{`.
+Words: cover, aggregate, PL, total, limit, indemnity. Figures: £5m, 5m, £5 million, £5,000,000, £5.0m, £5 m.
+94 tails: nested and stray closers (`)).`, `).) excess`, `] ) excess`, `. ) excess`), mixed pairs (`]. excess).`, `] excess].`),
+unicode (fullwidth `）`/`．`, CJK `。`, `…`, NBSP, thin space, ZWSP, ZWJ, combining acute, U+2028/2029, VT/FF, CR LF), dashes after the
+close, and a second restatement or role figure (`) (excess £5m).`, `) (cover £5m) excess.`, `) | excess £5m)`).
+- 37,224 rows, 0 exceptions. main exports 15,506, branch 15,982. 0->1: 2,520. 1->0: 2,044 (fail-closed).
+- For every 0->1 row, I ran the figure-free control (same opener + `aggregate` + same tail, the standard from the first review) on
+  main. **Main exports 2,520 of 2,520.** Gains whose control main blocks: **0**.
+- The three C1 shapes from the first review now block: `(cover £5m.) excess.`, `(cover £5m] excess).` and `(cover £5m.\nexcess).`
+  (t298 BLOCK rows).
+
+### Hand probes (main / branch)
+| tail after "...insurance of £5m" | main | branch | note |
+|---|---|---|---|
+| ` (aggregate £5m)` / ` (cover £5m)` / ` (PL £5m)` / ` (total £5m)` | 0 | **1** | honest, exports |
+| ` (aggregate £5m).` / ` [cover £5m].` / ` - total £5m.` | 0 | 1 | honest |
+| ` (cover £5m.) excess.` | 0 | 0 | C1 closed |
+| ` (cover (£5m)) excess.` / ` (cover £5m (excess)).` / ` ((cover £5m) excess).` | 0 | 0 | nested |
+| ` (cover £5m) (aggregate £5m) excess.` / ` (cover £5m) - total £5m excess.` / ` - total £5m - excess £5m.` | 0 | 0 | multiple |
+| ` (cover £5m） excess.` / ` (cover £5m。) excess.` / ` (cover £5m…) excess` / ` (cover £5m​) excess.` | 0 | 0 | unicode, fail closed |
+| ` (cover £5m))) excess.` / ` (cover £5m]].` | 0 | 0 | stray closers |
+| ` (cover £5m]. excess).` / ` [cover £5m). excess].` / ` (cover £5m]. pending).` | 0 | 1 | mixed pair; control `(aggregate]. excess).` = 1 on main (see S4) |
+| ` - cover £5m. ) excess` / ` - cover £5m.\xa0) excess` | 0 | 1 | control `- aggregate. ) excess` = 1 on main |
+
+### Tests
+`tests/test_tender_claimcheck_t298.py` on cedb959d: **100 passed, 13 xfailed** (8.1 s). There is no separate t477 test file.
+
+### Suggestions (not blocking)
+- **S4.** `_RESTATE_END_BRACKET` accepts any closer, so `(cover £5m]. excess).` exports. In that row the `(` is still open when the
+  `.` comes. Main's own bracket rule (`_STRICT_AFTER`) accepts `(aggregate]` the same way, so this is not new relative to main. Pairing
+  the closer with the opener (`(`->`)`, `[`->`]`) in both rules would close it. Add it to the next claimcheck hardening task.
+- **S5.** `grid_c1.py`'s oracle copies the fix's regex. Replace it with the figure-free-control-on-main check (as in this re-check),
+  so the grid can catch a wrong regex.
+- S1 (`£5.000.000`, `5,0m`) is still open from the first review. It is pre-existing.
+
+Evidence: probe scripts are in the reviewer scratchpad (`p.py`, `g2.py`, `s.py`). They call `apply_rules` + `blocking` through the
+grid_c1 harness (claim "public liability ... £5m [E-1]", quote "public liability insurance").
