@@ -60,4 +60,28 @@ describe("Save on a pack signed off elsewhere (B-488-2)", () => {
       expect(screen.queryByRole("button", { name: "Check the claims" })).toBeNull();
     });
   });
+
+  it("a one-click fix that hits pack_locked shows the fix text, not the editor text", async () => {
+    window.history.replaceState({}, "", `/draft?id=${RID}`);
+    const fixDraft = { ...draft, text: "We hold ISO 9001. We deliver on time.", word_count: 7 };
+    const claimsBody = { draft_version: 1, checked: true, claims: [{ seq: 1, span: "We hold ISO 9001.", kind: "certification", cited_ids: [], verdict: "unsupported", evidence_quote: "", reason: "r" }] };
+    const m = stubFetch();
+    m.mockImplementation((async (path: string, init?: RequestInit) => {
+      if (path === `/api/packs/${PID}/status`) return reply(200, { pack: pack("review"), tasks: [] });
+      if (path === `/api/requirements/${RID}/draft` && init?.method === "PUT") return reply(409, { error: "pack_locked", message: "This pack is already signed off." });
+      const table: Record<string, unknown> = {
+        [`/api/requirements/${RID}/draft`]: { requirement: req, draft: fixDraft, versions: [] },
+        [`/api/requirements/${RID}/claims`]: claimsBody,
+        [`/api/packs/${PID}/coverage`]: cov, [`/api/packs/${PID}`]: pack("review"),
+        [`/api/packs/${PID}/documents`]: { documents: [] }, [`/api/packs/${PID}/requirements`]: { requirements: [req] },
+      };
+      if (!(path in table)) throw new Error(`unexpected call ${path}`);
+      return reply(200, table[path]);
+    }) as never);
+    render(<DraftPage />);
+    const btn = await screen.findByRole("button", { name: /Remove this sentence/ });
+    fireEvent.click(btn);
+    const box = (await screen.findByLabelText("Your unsaved text")) as HTMLTextAreaElement;
+    expect(box.value).toBe("We deliver on time.");
+  });
 });
