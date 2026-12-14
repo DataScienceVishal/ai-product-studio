@@ -20,7 +20,7 @@ tails |= {".", "", " , excess.", ", excess £250."}
 with open(sys.argv[1], "w") as fh:
     n = 0
     for f, cl, p, t in itertools.product(figs, claims, passages, sorted(tails)):
-        q = "public liability" if "public" in cl else "employers liability"
+        q = "public liability insurance" if "public" in cl else "employers liability"
         fig_t = t.replace("{f}", f)
         fh.write(json.dumps({"d": cl.format(f=f), "q": q, "p": p.format(f=f, t=fig_t), "t": fig_t}) + "\n"); n += 1
 print(n)
