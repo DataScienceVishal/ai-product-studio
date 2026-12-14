@@ -1439,3 +1439,4 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 - 2026-12-14T01:30Z run 63b0: ff84 ended without clearing its T-371 claim (commit said release); took it over for F2/F3 per the ff84 priority note (checker lows next, T-371 F2-F4 first). F3 (honest blocks) first, F2 (year-block leak) if time. (reversible)
 
 - 2026-12-14T01:55Z run 63b0: T-371b F3 sentence-tail rescue failed review twice (C1, C2: invented claims exported that main blocks). Dropped it; H04 honest block stays as a strict xfail (fail-closed side). Shipping F2 year-heading binding + nits only. (reversible)
+- 2026-12-14T02:51Z run 07b8 | T-371c (F4 H11): after reviewer CHANGES twice (shared label nouns read as units, then any trailing word qualifying), one final round restricted to a closed list of time/measure unit words. If that still fails review, H11 goes back to strict xfail (fail-closed over recall, same rule as T-371b F3). Reversible.
