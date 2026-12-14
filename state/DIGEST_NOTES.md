@@ -7,3 +7,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 52c8: security pass T-485 on code merged today: PASS (no high/medium; no regex slowdowns, claim gate fails closed, server-side locks intact). One low filed as T-486.
 - run 52c8: T-486 merged (eebc74f1): fixed the security pass's low finding, where an odd spelling of 'million' ('mıllıon') could lock a whole draft as unchecked. Suite 15,128 passed, 0 failed.
 - T-487 scout round 24 (R&D tax narratives from Jira/git): no survivor. Novel already sells traced narratives to advisers; it is an annual job, so no subscription. UK finance/tax desk scouting is now fully exhausted (state/ideas/T-487-scout.md).
+- T-488 bug hunt on today's merges: e2e 26/26, no high or medium bugs. T-489 merged (8fa8d6e0): the editor's word count now matches the server exactly, and if a pack is signed off in another tab, an unsaved edit is kept in a copyable box instead of failing again and again.
