@@ -166,3 +166,30 @@ def test_pack_is_sample_migration_backfills_old_sample_packs_and_downgrades(scra
             assert conn.execute(text("SELECT count(*) FROM tender_packs")).scalar() == 3
     finally:
         engine.dispose()
+
+
+def test_attestation_void_reason_migration_backfills_withdrawn_and_downgrades(scratch_url):
+    """T-313b: 0023 adds claim_attestations.void_reason; every row voided before it was a person's withdrawal."""
+    config = _config(scratch_url)
+    command.upgrade(config, "0022")
+    engine = create_engine(scratch_url)
+    try:
+        assert "void_reason" not in {c["name"] for c in inspect(engine).get_columns("claim_attestations")}
+        with engine.begin() as conn:  # the scratch database is ours: drop the foreign keys so two bare rows can be inserted
+            for fk in inspect(conn).get_foreign_keys("claim_attestations"):
+                conn.execute(text(f'ALTER TABLE claim_attestations DROP CONSTRAINT "{fk["name"]}"'))
+            for voided in (False, True):
+                conn.execute(text("INSERT INTO claim_attestations (id, tenant_id, pack_id, claim_id, draft_id, text_sha256, claim_span, note, "
+                                  "created_at, voided_at) VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), "
+                                  "gen_random_uuid(), gen_random_uuid(), 'h', 's', 'a note for the test', now(), "
+                                  + ("now()" if voided else "NULL") + ")"))
+        command.upgrade(config, "head")
+        cols = {c["name"]: c for c in inspect(engine).get_columns("claim_attestations")}
+        assert cols["void_reason"]["nullable"] is True
+        with engine.connect() as conn:
+            got = conn.execute(text("SELECT voided_at IS NULL, void_reason FROM claim_attestations ORDER BY voided_at NULLS FIRST")).all()
+        assert got == [(True, None), (False, "withdrawn")]
+        command.downgrade(config, "0022")
+        assert "void_reason" not in {c["name"] for c in inspect(engine).get_columns("claim_attestations")}
+    finally:
+        engine.dispose()
