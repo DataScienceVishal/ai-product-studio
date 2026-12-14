@@ -205,10 +205,10 @@ const FAILED_REASON: Record<string, string> = {
   too_many_versions: "This answer already has the most saved versions allowed. Copy your text into a new question or start a new pack.",
   rate_limited: "Too many requests just now. Wait a minute, then run it again.",
   // T-468 F-2: the AI allowance ran out, so running it again straight away fails again; say when it resets and that finished work is kept
-  ai_daily_cap_reached: "You've used today's free-trial AI allowance. Answers already written are kept. It resets at midnight (UTC); run it again then.",
-  ai_cap_reached: "You've used this month's AI allowance. Answers already written are kept. It resets on the 1st, or upgrade your plan.",
-  ai_trial_pool_reached: "Free-trial AI is busy for today. Answers already written are kept. It resets at midnight (UTC); run it again then.",
-  ai_budget_reached: "The AI is resting until tomorrow. Answers already written are kept. Everything else still works.",
+  ai_daily_cap_reached: "You've used today's free-trial AI allowance. It resets at midnight (UTC); run it again then.",
+  ai_cap_reached: "You've used this month's AI allowance. It resets on the 1st (UTC), or upgrade your plan.",
+  ai_trial_pool_reached: "Free-trial AI is busy for today. It resets at midnight (UTC); run it again then.",
+  ai_budget_reached: "The AI service is paused for now. Please try again later, or contact support if it keeps happening. Everything else still works.",
 };
 
 /** Codes that mean the model call timed out or could not be reached. "internal" (any other crash) is not one of them. */
@@ -220,7 +220,7 @@ const AI_LIMIT_CODES: ReadonlySet<string> = new Set(["ai_daily_cap_reached", "ai
 export function failedTaskText(kind: string, code: string | null | undefined): string {
   const step = TASK_LABEL[kind] ?? kind;
   if (code === "too_many_versions") return `The last step (${step}) did not save a new draft. ${FAILED_REASON[code]}`;
-  if (code && AI_LIMIT_CODES.has(code)) return `The last step (${step}) stopped early. ${FAILED_REASON[code]}`;
+  if (code && AI_LIMIT_CODES.has(code)) return `The last step (${step}) stopped early. ${FAILED_REASON[code]}${kind === "draft" ? " Answers already written are kept." : ""}`; // only a draft task writes answers
   if (code && FAILED_REASON[code]) return `The last step (${step}) did not run. ${FAILED_REASON[code]}`;
   if (code && SLOW_CODES.has(code)) return `The last step (${step}) did not finish: the AI service took too long to answer. You can run it again.`;
   if (code === "internal") return `The last step (${step}) did not finish: something went wrong on our side. Please try again; if it keeps happening, contact support.`;
