@@ -147,6 +147,27 @@ def _fix_zip(data: bytes) -> bytes:
     return out.getvalue()
 
 
+def _disclosure(doc, rows: Rows) -> None:
+    """Every sentence a named signer attested as true without evidence, with who and the source they gave (ADR 0002)."""
+    doc.add_heading("Disclosure: sentences signed as true without evidence", 1)
+    doc.add_paragraph("The sentences below are not supported by the evidence in this file. The named account signed each one as true "
+                      "and gave the source shown.")
+    req_of = {d.id: next((r for r in rows.requirements if r.id == d.requirement_id), None) for d in rows.drafts}
+    seq = {r.id: r.seq for r in rows.requirements}
+    table = doc.add_table(rows=1, cols=4)
+    table.style = "Table Grid"
+    for cell, h in zip(table.rows[0].cells, ["Question", "Sentence", "Signed as true by", "Source given"]):
+        cell.text = h
+    ordered = sorted(rows.attestations, key=lambda x: (seq.get(req_of[x[0].draft_id].id, 0) if req_of.get(x[0].draft_id) else 0, x[0].created_at))
+    for a, email in ordered:
+        r = req_of.get(a.draft_id)
+        cells = table.add_row().cells
+        cells[0].text = clean(r.ref if r and r.ref else "")
+        cells[1].text = clean(a.claim_span.strip())
+        cells[2].text = clean(email or "an account since removed")
+        cells[3].text = clean(a.note)
+
+
 def render(rows: Rows) -> bytes:
     so = rows.signoff
     assert so is not None
@@ -160,15 +181,14 @@ def render(rows: Rows) -> bytes:
     sec.header.paragraphs[0].text = clean(
         f"Draft prepared with AI assistance; reviewed by {so.reviewer_name} (signed off in-app by "
         f"{('the account ' + rows.signer_email) if rows.signer_email else 'an account since removed'}) on {so.signed_at:%d %B %Y}")
-    # T-312: every attested sentence is disclosed in the header, with who signed it as true and the source they gave.
+    # T-312/T-313b: the header (repeated on every page) keeps one summary line per signer; the sentences and the source notes
+    # are in the disclosure section of the body, so ten long notes cannot fill each page's header.
     by_signer: dict[str, list[ClaimAttestation]] = {}
     for a, email in rows.attestations:
         by_signer.setdefault(email or "", []).append(a)
     for email, items in sorted(by_signer.items()):
         who = email or "an account since removed"
-        sec.header.add_paragraph(clean(f"Signed as true without evidence by {who}: {len(items)} sentence(s)"))
-        for a in items:
-            sec.header.add_paragraph(clean(f"  \"{a.claim_span.strip()}\" (source given: {a.note})"))
+        sec.header.add_paragraph(clean(f"Signed as true without evidence by {who}: {len(items)} sentence(s), listed in the disclosure section"))
     sec.footer.paragraphs[0].text = clean(gate.STATEMENT_TEXT)
     doc.add_heading(clean(rows.pack.title), 0)
     meta = [clean(rows.tenant_name)]
@@ -188,6 +208,8 @@ def render(rows: Rows) -> bytes:
         for para in clean(d.text).split("\n"):
             if para.strip():
                 doc.add_paragraph(para)
+    if rows.attestations:
+        _disclosure(doc, rows)
     doc.add_heading("Appendix: claims and their sources", 1)
     by_draft: dict[str, list[Claim]] = {}
     for c in rows.claims:

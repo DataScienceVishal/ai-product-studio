@@ -25,7 +25,7 @@ from .test_tender_t312 import NOTE, attest, pack_with, target
     "abc" + "́" * 12,                      # combining acute accents: shows as 3 characters
     "abc" + "️" * 12,                      # variation selectors (Mn): invisible padding
     "abc" + "⃝" * 12,                      # enclosing circle (Me)
-    "ab 12" + "̀́̂" * 4,         # 5 visible + 12 marks
+    "abcd" + "̀́̂" * 4,          # 4 letters + 12 marks: 4 bases + 1 mark counted
 ])
 def test_note_refuses_c1_controls_and_mark_padding(note):
     with pytest.raises(AppError) as e:
@@ -44,10 +44,11 @@ def test_note_accepts_ordinary_accented_text(note):
     assert attest_note(note) == note
 
 
-def test_mark_does_not_count_but_base_letters_do():
-    assert attest_note("abcdefghijḱl") == "abcdefghijḱl"      # 12 visible base letters + 1 mark
+def test_mark_counts_once_per_base_and_stacks_do_not_add():
+    assert attest_note("abcdefghijḱl") == "abcdefghijḱl"      # 12 base letters + 1 mark
+    assert attest_note("abcdefghij\u0301k") == "abcdefghij\u0301k"   # T-313b: 11 bases + the mark of one base = 12
     with pytest.raises(AppError):
-        attest_note("abcdefghij́k")                                   # 11 visible + 1 mark
+        attest_note("abcdefghi" + "j\u0301\u0302")           # 10 bases + a stack counted once = 11
 
 
 # ---------- route ----------
@@ -58,13 +59,21 @@ def test_c1_note_is_refused_by_the_route(client, app, db):
     assert db.scalar(select(ClaimAttestation)) is None
 
 
+def pgerror(constraint):
+    """A driver error that carries the violated constraint's name the way psycopg's `diag` does."""
+    from types import SimpleNamespace
+    e = Exception(constraint)
+    e.diag = SimpleNamespace(constraint_name=constraint)
+    return e
+
+
 def test_integrity_error_during_status_refresh_is_409(client, app, db, monkeypatch):
     """S5: a concurrent attest of the same claim can make the refresh's flush hit the partial unique index."""
     pid, _ = pack_with(client, app)
     t = target(client, pid)
 
     def clash(db_, tenant_id, pack):
-        raise IntegrityError("INSERT INTO claim_attestations", {}, Exception("uq_claim_attestation_live"))
+        raise IntegrityError("INSERT INTO claim_attestations", {}, pgerror("uq_claim_attestations_active"))
 
     monkeypatch.setattr(tender_routes, "_refresh_pack_status", clash)
     r = attest(client, pid, t)
@@ -72,3 +81,21 @@ def test_integrity_error_during_status_refresh_is_409(client, app, db, monkeypat
     monkeypatch.undo()
     assert db.scalar(select(ClaimAttestation)) is None
     assert attest(client, pid, t, note=NOTE).status_code == 201         # the session was rolled back cleanly
+
+
+def test_other_integrity_errors_are_not_reported_as_already_attested(client, app, db, monkeypatch):
+    """T-313b: a foreign-key violation (claim or draft removed at the same time) must not read as 'already attested'."""
+    pid, _ = pack_with(client, app)
+    t = target(client, pid)
+
+    def clash(db_, tenant_id, pack):
+        raise IntegrityError("INSERT INTO claim_attestations", {}, pgerror("fk_claim_attestations_draft"))
+
+    monkeypatch.setattr(tender_routes, "_refresh_pack_status", clash)
+    with pytest.raises(IntegrityError):
+        r = attest(client, pid, t)
+        assert r.status_code != 409   # if the app returns instead of raising, it must be a 5xx, never already_attested
+        raise IntegrityError("x", {}, Exception())
+    monkeypatch.undo()
+    assert db.scalar(select(ClaimAttestation)) is None
+    assert attest(client, pid, t).status_code == 201                    # rolled back cleanly either way

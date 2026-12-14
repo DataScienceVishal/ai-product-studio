@@ -144,11 +144,16 @@ def test_unsupported_claim_blocks_until_attested_then_signs_and_exports(client, 
     assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
     resp = client.get(f"/api/packs/{pid}/export")
     assert resp.status_code == 200
-    hdr = Document(io.BytesIO(resp.content)).sections[0].header
-    texts = [p.text for p in hdr.paragraphs]
-    assert texts[1] == "Signed as true without evidence by owner@acme.test: 1 sentence(s)"
-    t_span = db.scalar(select(ClaimAttestation)).claim_span
-    assert t_span in texts[2] and NOTE in texts[2]
+    docx = Document(io.BytesIO(resp.content))
+    texts = [p.text for p in docx.sections[0].header.paragraphs]
+    t_span = db.scalar(select(ClaimAttestation)).claim_span.strip()
+    # T-313b (reviewer S1): one summary line in the repeating header; the sentence and the note are in the body's disclosure table
+    assert texts[1] == "Signed as true without evidence by owner@acme.test: 1 sentence(s), listed in the disclosure section"
+    assert len(texts) == 2 and t_span not in "\n".join(texts) and NOTE not in "\n".join(texts)
+    assert "Disclosure: sentences signed as true without evidence" in [p.text for p in docx.paragraphs]
+    tbl = next(t for t in docx.tables if t.rows[0].cells[0].text == "Question")
+    assert [c.text for c in tbl.rows[0].cells] == ["Question", "Sentence", "Signed as true by", "Source given"]
+    assert [c.text for c in tbl.rows[1].cells][1:] == [t_span, "owner@acme.test", NOTE] and len(tbl.rows) == 2
 
 
 def test_export_header_is_unchanged_without_attestations(client, app):
@@ -382,6 +387,12 @@ def header_texts(client, pid):
     return [p.text for p in Document(io.BytesIO(resp.content)).sections[0].header.paragraphs]
 
 
+def body_text(client, pid):
+    """Every paragraph and table cell of the exported document body (header and footer excluded)."""
+    d = Document(io.BytesIO(client.get(f"/api/packs/{pid}/export").content))
+    return "\n".join([p.text for p in d.paragraphs] + [c.text for t in d.tables for r in t.rows for c in r.cells])
+
+
 @pytest.mark.parametrize("how", ["removed", "mandatory"])
 def test_header_and_digest_ignore_attestations_of_a_question_that_left_the_export(client, app, db, how):
     """Reviewer C1: attest Q1, drop Q1 from the export, attest Q2, sign off, export: the header counts 1 and never quotes Q1."""
@@ -396,9 +407,10 @@ def test_header_and_digest_ignore_attestations_of_a_question_that_left_the_expor
     assert [a["note"] for a in c["attestations"]] == [n2]
     assert client.post(f"/api/packs/{pid}/signoff", json=SIGN).status_code == 201
     texts = header_texts(client, pid)
-    assert texts[1] == "Signed as true without evidence by owner@acme.test: 1 sentence(s)"
-    joined = "\n".join(texts)
-    assert n2 in joined and n1 not in joined and len(texts) == 3
+    assert texts[1] == "Signed as true without evidence by owner@acme.test: 1 sentence(s), listed in the disclosure section"
+    assert len(texts) == 2
+    body = body_text(client, pid)
+    assert n2 in body and n1 not in body
 
 
 def test_digest_attest_lines_cover_confirmed_questions_only():

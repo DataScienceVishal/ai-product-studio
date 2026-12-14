@@ -220,6 +220,7 @@ class ClaimAttestation(Base):
     created_at: Mapped[datetime] = _created()
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     voided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    void_reason: Mapped[str | None] = mapped_column(String(20))  # 'withdrawn' (a person) or 'superseded' (re-check or new draft version)
 
 
 class ExportRecord(Base):

@@ -686,14 +686,24 @@ class AttestIn(BaseModel):
 def attest_note(raw: str) -> str:
     """The where-the-fact-comes-from note (T-312): trimmed, at least 12 visible characters, at most 500, at least 3 letters,
     no control or format characters (categories Cc, Cf, Zl, Zp; Cc covers the C1 range U+0080-U+009F such as NEL and CSI).
-    Combining marks (Mn, Me: accents, variation selectors) are allowed but do not count as visible characters."""
+    Combining marks (Mn, Me: accents, vowel signs, variation selectors) are allowed; each base character counts one and at most
+    one mark after it counts one more (so a short Thai or Devanagari note is accepted and mark padding is not). T-313b: private
+    use (Co), unassigned (Cn) and surrogate (Cs) code points are refused too."""
     import unicodedata
     from ..textsafe import _FILLERS, LINE_BAD, is_blank
     note = "" if is_blank(raw) else raw.strip()
     # Cf (zero-width, bidi overrides, BOM), Zl and Zp (line and paragraph separators) could reorder or hide text in the
     # buyer's file or get past the one-line rule; the minimum counts visible characters only.
-    bad = LINE_BAD.search(note) or any(unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") for ch in note)
-    visible = sum(1 for ch in note if not ch.isspace() and ch not in _FILLERS and unicodedata.category(ch) not in ("Mn", "Me"))
+    bad = LINE_BAD.search(note) or any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp") for ch in note)
+    visible, has_base, mark_counted = 0, False, False
+    for ch in note:
+        if ch.isspace() or ch in _FILLERS:
+            has_base = False
+        elif unicodedata.category(ch) in ("Mn", "Me"):
+            if has_base and not mark_counted:
+                visible, mark_counted = visible + 1, True
+        else:
+            visible, has_base, mark_counted = visible + 1, True, False
     if bad or visible < 12 or len(note) > 500 or sum(ch.isalpha() for ch in note) < 3:
         raise AppError(422, "invalid_note", "Say where the fact comes from, in 12 to 500 characters on one line, "
                        "for example: Payroll export Nov 2026.")
@@ -879,8 +889,13 @@ def attest_claim(pack_id: uuid.UUID, claim_id: uuid.UUID, body: AttestIn, reques
     try:  # S5: the status refresh flushes the new row, so a unique-index clash can surface there as well as at commit
         _refresh_pack_status(db, me.tenant.id, pack)
         db.commit()
-    except IntegrityError:  # a concurrent attest of the same claim hit the partial unique index
+    except IntegrityError as e:
         db.rollback()
+        # T-313b: only the active-attestation unique index means "already attested"; any other violation (a composite foreign key
+        # when a claim or draft was removed at the same time) is not, so it is logged by name and re-raised as a 500.
+        if getattr(getattr(e.orig, "diag", None), "constraint_name", None) != "uq_claim_attestations_active":
+            log.error("attest hit an unexpected integrity error", extra={"pack_id": str(pack_id), "claim_id": str(claim.id)})
+            raise
         raise AppError(409, "already_attested", "This sentence is already attested.")
     log.info("claim attested", extra={"pack_id": str(pack_id), "claim_id": str(claim.id), "attestation_id": str(row.id),
                                       "user_id": str(me.user.id)})
@@ -898,7 +913,7 @@ def _withdraw(pack_id: uuid.UUID, attestation_id: uuid.UUID, request: Request, m
         raise AppError(404, "not_found", "That attestation doesn't exist.")
     if row.voided_at is not None:
         raise AppError(409, "already_withdrawn", "That attestation was already withdrawn.")
-    row.voided_at, row.voided_by = datetime.now(timezone.utc), me.user.id
+    row.voided_at, row.voided_by, row.void_reason = datetime.now(timezone.utc), me.user.id, "withdrawn"
     _refresh_pack_status(db, me.tenant.id, pack)  # withdrawing is always allowed, also after sign-off: it only blocks more
     db.commit()
     log.info("claim attestation withdrawn", extra={"pack_id": str(pack_id), "attestation_id": str(attestation_id),
