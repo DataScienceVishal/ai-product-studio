@@ -75,3 +75,50 @@ backtracking on long comma runs. Re-run the probe and check that 0->1 is 0.
 
 ## Result line from grid_c1.py
 `rows 125664 main_exp 21735 branch_exp 21735 errs 0 0->1 0 1->0 0 gains_justified_by_control 0 NEW_INVENTED 0` (unchanged: the grid has no separator or typo figures).
+
+## Re-check 1 (head 9cf9f1f6, code af600ad6)
+
+**Verdict: CHANGES.** C1 is fixed as reported. A near variant of it still leaks: a stray comma followed by whitespace, then the unit.
+
+Evidence (run by me, main vs the branch head):
+- Tests t483 + t480 + t298: `299 passed, 13 xfailed`.
+- Original 1,752-row adversarial probe:
+  - 0->1: **0** (was 168).
+  - 1->0: 1,056.
+  - 0 errors.
+- Honest set (448 rows):
+  - 0->1: 0.
+  - 1->0: 16. These are the same correct `(<role word> £5 000 000 aggregate)` blocks as before.
+  - Well-formed restatements newly blocked: 0.
+- New stray-separator probe (30 spellings x 24 opener/word combinations = 720 rows): **0->1 = 120**, 1->0 = 48.
+
+### C2. A stray comma plus whitespace before the unit still exports the cited figure (0->1)
+`app/backend/app/tender/claimcheck.py`, `_STRAY_SEP_AFTER` (`[,.]+(?:\d|(?:m|k|bn|million)\b)`) allows no whitespace between the
+separator and the unit. Main's `\d[\d,]*` + `\s*(m|k|bn|million)` took the comma and the whitespace, so main blocks all of these:
+
+| tail (claim `£5m`) | main | branch |
+|---|---|---|
+| ` (excess £5, m).` | block | **export** |
+| ` (excess 5, m).` | block | **export** |
+| ` (excess £5, m).` (NBSP) | block | **export** |
+| ` (excess £5,\tm).` (tab) | block | **export** |
+| ` (excess £5,000, k).` | block | **export** |
+
+These 5 spellings x 24 opener/word combinations give the 120 rows.
+
+**Fix:** allow whitespace before the unit only, so the digit branch stays tight:
+`[,.]+(?:\d|\s*(?:m|k|bn|million)\b)`.
+- Add the 5 tails above to the t483 must-block rows.
+- Then re-run the probe and check that 0->1 is 0.
+
+### Other spellings that export on both trees (not regressions; for a later task)
+- `£5 ,000,000`
+- `£5, 000,000`
+- `£5, 000,000`
+- `£5,000 ,000`
+- `£5’,000,000`
+- `£5'm`
+- `£5,mn`
+- `£5. m` (main exports this too)
+
+`_STRAY_SEP_AFTER` returns True before any value check. That is fail-closed, and my honest set shows no new blocks from it.
