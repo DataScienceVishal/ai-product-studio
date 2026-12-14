@@ -173,7 +173,7 @@ _SPOKEN_PCT = re.compile(rf"(?i){_NOT_WORD}\b({_NW})(?=\s+(?:per\s?cent|percent)
 
 
 def _word_value(w: str) -> int:
-    return sum(_NUM_WORDS_VAL[x] for x in re.split(rf"[{_DASH}]+", w.casefold()))
+    return sum(_NUM_WORDS_VAL[x] for x in re.split(rf"[{_DASH}]+", trendclaims.unit_key(w)))
 
 
 def _spoken(s: str) -> str:

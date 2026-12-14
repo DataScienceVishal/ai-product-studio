@@ -1,5 +1,5 @@
-"""T-486 (T-485 security L1): a unit word matched case-insensitively but outside _UNIT_MULT (Turkish dotted/dotless i) must block
-that figure, not raise. Claim "public liability ... \u00a35m", quote "public liability insurance". True = exported. All examples are invented."""
+"""T-486 (T-485 security L1): a unit or number word with a Turkish dotted/dotless i, matched case-insensitively, must not raise
+(it maps to the ASCII word via unit_key, so the cited figure in another role still blocks). Claim "public liability ... \u00a35m", quote "public liability insurance". True = exported. All examples are invented."""
 from __future__ import annotations
 
 import pytest
@@ -33,6 +33,10 @@ TURKISH_CLAIMS = [
     "Turnover reached \u00a35 M\u0130LL\u0130ON, up from \u00a34.1m in 2024 [E-1].",
     "Turnover rose f\u0131ve-fold to \u00a32.5 B\u0130LL\u0130ON [E-1].",
     "We employ \u00a35\u212a staff and tr\u0131pled output, s\u0130x times over [E-1].",
+    "Retention was f\u0131ve per cent in 2025 [E-1].",     # review C1: _word_value
+    "Retention was F\u0130VE point two per cent [E-1].",
+    "Turnover doubled in f\u0131ve years to 2025 [E-1].",     # review C1: trendclaims._anchor
+    "Turnover was s\u0130x times as high in 2025 [E-1].",
 ]
 SOURCE = "Turnover 2025: \u00a35 m\u0131ll\u0131on. Turnover 2024: \u00a34.1 M\u0130LL\u0130ON. Output rose f\u0130ve-fold, to \u00a32.5bn."
 

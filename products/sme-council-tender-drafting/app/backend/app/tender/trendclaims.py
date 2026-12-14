@@ -272,7 +272,7 @@ def _anchor(span: str):
     s = span[:CAP]
     m = _YEARSTO.search(s)
     if m:
-        n = m.group(1).casefold()
+        n = unit_key(m.group(1))
         n = int(n) if n.isdigit() else _WORDN[n]
         return ("span", int(m.group(2)) - n, int(m.group(2)))
     m = _SINCE.search(s)
