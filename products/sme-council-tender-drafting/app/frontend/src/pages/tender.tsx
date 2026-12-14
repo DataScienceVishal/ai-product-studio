@@ -250,12 +250,47 @@ export function usePackStatus(packId: string, onSettled?: () => void) {
   return { status, busy, error: error && !status, refresh: fetchStatus };
 }
 
+/** T-481 s2: words as the server counts them (backend tender/gate.py count_words): [E-n] markers dropped, then whitespace-separated
+ * tokens that hold at least one letter or digit. */
+const CITE_RE = /\[\s*E-[0-9]+(?:\s*[,;]\s*(?:E-)?[0-9]+)*\s*\]/g;
+export function countWords(text: string): number {
+  return text.replace(CITE_RE, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+}
+
+/** T-481 s2: live count under the draft editor; over the limit it says what the limit blocks (saving is allowed, export is not). */
+function EditCount({ text, limit }: { text: string; limit: number | null }) {
+  const n = countWords(text);
+  const over = limit != null && n > limit;
+  return (
+    <>
+      {/* The running count is only the field's description; announcing it on every keystroke would spam screen readers. */}
+      <p id="draft-text-count" data-testid="edit-count" className={`text-sm ${over ? "text-red-800 font-medium" : "text-slate-600"}`}>
+        {n} word{n === 1 ? "" : "s"}{limit != null ? ` of ${limit}` : ""}
+      </p>
+      {/* Always mounted so the status region exists before the warning appears; it only changes when crossing the limit or the margin changes. */}
+      <p role="status" className="text-sm font-medium text-red-800">
+        {over && <span data-testid="over-limit-warning">Over the {limit}-word limit by {n - limit}. You can save, but the pack cannot be exported until this answer is within the limit.</span>}
+      </p>
+    </>
+  );
+}
+
 /** T-481: edit controls stay hidden until the pack status loads, so say so when it cannot. */
 function StatusError({ refresh }: { refresh: () => Promise<unknown> }) {
+  const [retrying, setRetrying] = useState(false);
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+  const retry = () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setRetrying(true);
+    refresh().catch(() => undefined).finally(() => { inFlight.current = false; if (mounted.current) setRetrying(false); });
+  };
   return (
     <Alert>
       Could not load the pack status.{" "}
-      <Button type="button" variant="secondary" onClick={() => { refresh().catch(() => undefined); }}>Retry</Button>
+      <Button type="button" variant="secondary" busy={retrying} onClick={retry}>Retry</Button>
     </Alert>
   );
 }
@@ -1217,7 +1252,8 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
             {draftModelLabel(d) && <p className="mb-2 text-xs text-slate-600" data-testid="draft-model">{draftModelLabel(d)}</p>}
             {editing ? (
               <div className="space-y-3">
-                <Field id="draft-text" label="Answer" value={text} onChange={setText} multiline />
+                <Field id="draft-text" label="Answer" value={text} onChange={setText} multiline describedBy="draft-text-count" />
+                <EditCount text={text} limit={d.word_limit} />
                 <div className="flex gap-2">
                   <Button busy={working} onClick={save}>Save as a new version</Button>
                   <Button variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>
@@ -1228,6 +1264,7 @@ function DraftPageView({ id, me, onMeStale }: { id: string; me?: Me | null; onMe
             <p className="mt-3 text-sm text-slate-600">
               {d.word_count} word{d.word_count === 1 ? "" : "s"}{d.word_limit ? ` of ${d.word_limit}` : ""}
               {overLimit && <> <Badge tone="red">Over the limit</Badge></>}
+              {overLimit && !editing && <span className="block mt-1 text-slate-700" data-testid="over-limit-hint">Trim this answer to {d.word_limit} words or fewer before export.</span>}
               {d.gap_count > 0 && <> <Badge tone="amber">{d.gap_count} gap{d.gap_count === 1 ? "" : "s"} to fill</Badge></>}
               {d.outside_ids.length > 0 && <> <Badge tone="amber">Cites evidence that was not retrieved</Badge></>}
               {d.flags.includes("citation_unusable") && <> <Badge tone="amber">Cites a number that is not an evidence id</Badge></>}

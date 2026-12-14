@@ -55,7 +55,7 @@ export function Link({ to, children, className }: { to: string; children: ReactN
 
 export function Field(props: {
   id: string; label: string; type?: string; value: string; onChange: (value: string) => void;
-  autoComplete?: string; required?: boolean; maxLength?: number; hint?: string; multiline?: boolean;
+  autoComplete?: string; required?: boolean; maxLength?: number; hint?: string; multiline?: boolean; describedBy?: string;
 }) {
   const common = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm focus:border-blue-600";
   return (
@@ -63,7 +63,7 @@ export function Field(props: {
       <label htmlFor={props.id} className="block text-sm font-medium text-slate-800">{props.label}</label>
       {props.multiline ? (
         <textarea id={props.id} dir="auto" className={`${common} min-h-32`} value={props.value} required={props.required} maxLength={props.maxLength}
-          onChange={(e) => props.onChange(e.target.value)} />
+          aria-describedby={props.describedBy} onChange={(e) => props.onChange(e.target.value)} />
       ) : (
         <input id={props.id} className={common} type={props.type ?? "text"} value={props.value} required={props.required} maxLength={props.maxLength}
           autoComplete={props.autoComplete} onChange={(e) => props.onChange(e.target.value)}
