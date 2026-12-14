@@ -18,6 +18,9 @@ SEP_BLOCK = [f" (excess £5{s}000{s}000)." for s in SEPS.values()] + [
 HONEST_EXPORT = [
     " (aggregate £5m).", " [cover £5m].", " - total £5m.", " (aggregate £5,000,000).", " (aggregate £5 000 000).", " (excess £250 000).",
     " (excess £250,000).", " (excess £2 500).", " (excess £12 500 staff).",
+    # re-check 2 C3: a unit-like word after a stray comma is read as the unit and the value is checked (these export on main)
+    " (staff 12, M&E works follow).", " (phase 2, M & E).", " (phase £250, K-Rail used).", " (staff 2, BN roads).",
+    " (phase 2, Million Ltd).", " (staff 12, m/s).",
 ]
 
 STRAY = ["£5,m", "5,m", "£5,000,k", "£5,.000m", "£5,,000,000", "£5,000,,000", "£5,,000k",

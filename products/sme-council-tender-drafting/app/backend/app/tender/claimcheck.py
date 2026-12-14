@@ -1091,7 +1091,9 @@ _GROUP_SEP = "[ \u00a0\u2009\u202f'\u2019]"
 _AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d+(?:[.,]\d+)*(?:" + _GROUP_SEP + r"\d{3}(?:[.,]\d+)*)*)\s*(m|k|bn|million)?\b")
 _UK_FIG = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # T-483 re-check 1 C2: whitespace may sit between the stray separator and the unit ("5, m", NBSP, tab); the digit branch stays tight.
-_STRAY_SEP_AFTER = re.compile(r"(?i)[,.]+(?:\d|\s*(?:m|k|bn|million)\b)")
+# T-483 re-check 2 C3: only the digit branch fails closed; a unit after the stray separator is read as the figure's unit and the value
+# is checked, so honest "(staff 12, M&E works)" exports as on main while "£5, m" (claim £5m) blocks.
+_STRAY_SEP_AFTER = re.compile(r"(?i)[,.]+(?:(?P<d>\d)|\s*(?P<u>m|k|bn|million)\b)")
 _GROUP_SEP_BETWEEN = re.compile(r"(?<=\d)" + _GROUP_SEP + r"(?=\d{3}(?!\d))")
 _AMBIG_DOT3 = re.compile(r"\d{1,3}\.\d{3}")          # "5.000": UK 5.000 or continental 5,000 (ambiguous on purpose)
 _AMBIG_COMMA3 = re.compile(r"\d{1,3},\d{3}")          # "0,005" with a unit: UK 5 thousand-units or continental 0.005 units
@@ -1118,12 +1120,16 @@ def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str], text: str
         return False
     if w.group(2) and w.group(2) != claim_key[0]:
         return False
-    if _STRAY_SEP_AFTER.match(text, w.end()):     # T-483 review C1: "5,m", "5,,000", "5,000,k": a stray comma or dot cut the figure short
+    unit_word = w.group(4)
+    stray = _STRAY_SEP_AFTER.match(text, w.end())
+    if stray and stray.group("d"):     # T-483 review C1: "5,,000", "5,000,,000": a stray comma or dot cut the figure short
         return True
-    mult = _UNIT_MULT[w.group(4).lower() if w.group(4) else ""]
+    if stray and not unit_word:     # T-483 C1/C2/C3: "5,m", "5, m", "5,000, k": the unit after the stray separator is the figure's unit
+        unit_word = stray.group("u")
+    mult = _UNIT_MULT[unit_word.lower() if unit_word else ""]
     raw = _GROUP_SEP_BETWEEN.sub(",", w.group(3))     # T-483: "5 000 000" / "5'000'000" -> the UK "5,000,000"
     readings = [raw.replace(",", "")]
-    unit = bool(w.group(4))
+    unit = bool(unit_word)
     # T-480 S1: a figure that is not well formed in UK style ("5.000.000", "5,0m", "5.000") may be written in continental style
     # (dot = thousands, comma = decimal): the figure is the cited one when EITHER reading equals it. `d{1,3}.ddd` UK figures such as
     # "1.250" (as in "\u00a31.250m") also take the continental reading on purpose: "\u00a35.000" is ambiguous. T-483: "0,005bn" (comma
