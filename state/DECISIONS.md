@@ -1471,3 +1471,4 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 - 2026-12-14T17:22Z run 5ddd | T-478 scout round 23 (UK finance/tax back-office angle): 0 of 15 candidates survived the four filters, so no idea file and no validator pass; chose the scout angle over the remaining low claim-checker leftovers because the three-month target needs a ranked queue and no idea has passed G1. Next scout should leave finance/tax back-office (exhausted on desk evidence).
 
 - 2026-12-14T17:26Z run 483d: merged T-477 slice 1 (1558a4f2) after reviewer PASS re-check 1 and green suite; reviewer suggestions S4/S5 (wrong-closer pairing, self-referential grid oracle) are not new vs main, so they go to T-480 rather than blocking the merge.
+- 2026-12-14T17:30Z run 5ddd | T-479 bug hunt: e2e 26/26 PASS on main; two lows filed as T-481 rather than fixed this run (no live risk: the server refuses edits on a signed pack).
