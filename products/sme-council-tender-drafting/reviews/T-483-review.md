@@ -184,3 +184,29 @@ Add the 8 tails above as honest exports in t483. Then re-run both probes: 0->1 m
 versus main.
 
 Nothing else in the diff carries risk: the change is one regex and 5 STRAY tails. The digit branch is unchanged.
+
+## Re-check 3 (head d063d7af)
+
+**Verdict: PASS.** C3 is fixed as proposed:
+- The digit branch of `_STRAY_SEP_AFTER` still fails closed.
+- In the unit branch, the unit after the stray separator becomes the figure's unit, then the value is checked.
+
+Evidence (run by me; origin/main 561c3155 vs d063d7af, using the saved `T-483-recheck2-gen.py` / `-probe.py`; the regenerated sets match the re-check 2 sets byte for byte):
+- Tests t483 + t480 + t298: `395 passed, 13 xfailed`. This includes the 6 new honest tails from C3.
+
+| set | rows | main exports | branch exports | 0->1 | 1->0 | errors |
+|---|---|---|---|---|---|---|
+| adversarial | 1,752 | 456 | 0 | **0** | 456 | 0 |
+| stray separator | 720 | 192 | 72 | **0** | 120 | 0 |
+| honest UK set | 448 | 298 | 298 | 0 | **0** | 0 |
+| honest continuations | 5,051 | 2,406 | 2,358 | 0 | **48** (was 721) | 0 |
+
+- Stray set: the branch exports 24 more rows than at d52b546f, all of them `£5, bn`. That reads as £5bn, not the cited £5m, so exporting is
+  correct. Main exports these rows too.
+- The 48 remaining continuation blocks are all `£5. m/s` and `£5. m. Smith signs` (16 shapes x 3 combinations). Main exports them; the branch reads them as
+  `£5 m`, which is exactly the cited £5m after a non-restatement word.
+  - This is the same fail-closed reading as the intended `£5, m` block, and it can fire only when the number equals the cited figure.
+  - Every other figure in the set (2, 12, £250) now exports as on main, including `(staff 12, M&E works follow)` and `(phase 2, M & E)`.
+  - I accept these 48 blocks; they are not a blocker.
+- The diff is small and its comments explain the logic. `unit` now follows `unit_word`, so the `0,005bn`-style continental check also
+  applies to a unit found after a stray separator. That direction is fail-closed.
