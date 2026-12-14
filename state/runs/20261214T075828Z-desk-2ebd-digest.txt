@@ -1,0 +1,22 @@
+🧪 <b>Studio update</b> · Mon 14 Dec, 08:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Sign-off finished: Word file now lists signers and signed sentences
+• Sample drafts and downloads now clearly labelled as sample, not live AI
+• Claim checker now catches wrong-year figures and hidden-character name tricks
+• 25 new ideas checked overnight; none strong enough, cheap tools exist
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>The last big step for the demo. About $5 a month, already approved; you set one GitHub switch. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>📌 Also</b>
+• Timing question defaulted to A: you time it once it's online
+
+<b>🧭 Next</b>
+• Now: small fixes and bug hunts on the tender demo
+• After your yes: deploy it, then set its AI limits
