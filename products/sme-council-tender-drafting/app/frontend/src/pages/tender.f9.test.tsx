@@ -1,5 +1,5 @@
 // T-443 F-9: flag-first review with one-click fixes.
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reply, stubFetch } from "../test-utils";
 import { attestedCounts, blockingCount, DraftPage, flaggedRows, locateSentence, nextToReview, PackPage, removeSentence, replaceSentence, sentenceAround } from "./tender";
@@ -225,6 +225,17 @@ describe("draft page: to-review card", () => {
     expect(calls(m, `GET /api/requirements/${RID}/draft`).length).toBeGreaterThanOrEqual(2);
     expect(calls(m, `GET /api/requirements/${RID}/claims`).length).toBeGreaterThanOrEqual(2);
     await waitFor(() => expect(document.activeElement?.closest("[data-testid=review-card]")).toBeTruthy()); // focus did not fall to the page body
+  });
+
+  it("two Remove clicks in the same tick send exactly one PUT (T-470)", async () => {
+    at(`/draft?id=${RID}`);
+    const m = serve(table({ [`PUT /api/requirements/${RID}/draft`]: () => reply(201, draft({ version: 3 })) }));
+    render(<DraftPage />);
+    const btn = await screen.findByRole("button", { name: "Remove this sentence: We cleaned 500 schools." });
+    act(() => { fireEvent.click(btn); fireEvent.click(btn); }); // one act(): React cannot re-render (and disable the button) between the clicks
+    await waitFor(() => expect(calls(m, `PUT /api/requirements/${RID}/draft`)).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls(m, `PUT /api/requirements/${RID}/draft`)).toHaveLength(1);
   });
 
   it("Rewrite this sentence prefills the sentence, saves the new wording and can be cancelled", async () => {
