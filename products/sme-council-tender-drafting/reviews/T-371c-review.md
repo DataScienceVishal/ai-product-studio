@@ -125,3 +125,42 @@ The honest H11 passage still exports, and so does H3 (H11 plus a `Source:` line)
 Performance is unchanged: one linear pass, and `_ends_colon` is now checked first, which is cheaper. Review S3 (reuse `_GAP_WORD`) is done.
 
 ### Verdict after Re-check 1: CHANGES (C1b)
+
+## Re-check 2 (head 06a3a183): CHANGES
+
+The closed time-unit list (`_TIME_UNIT_WORDS`) closes every earlier probe. A1-A6, A11, A12, B1-B11 and B13 block in all four forms, on main and on the
+branch. H1/H11, H3 and H5 (an honest mixed hours/days table) export as intended. Wrong-unit, wrong-row and wrong-year probes against the list (C7-C14)
+also still block. But the list has a hole: a time word is often the **first word of a label** ("Hours contracted", "Days lost", "Months delivery",
+"Years experience"). In that layout the value of the row before picks up the time word, which is the same C1 mechanism.
+
+### C1c. A time-unit word that starts sibling labels is read as a unit (`claimcheck.py` `_unit_leads`, `_TIME_UNIT_WORDS`)
+
+Invented claims, raw/flat/chunked/formfeed (B = blocks, e = exports):
+
+| id | claim (invented: the figure belongs to another row) | passage | main | branch |
+|---|---|---|---|---|
+| C5 | Our operatives work 38 hours a week. | `Workforce\nOperatives: 38\nHours contracted North: 37\nHours contracted South: 40` | BBBB | **eeee** |
+| D3 | Our operatives work 38 hours. | same as C5 plus `\nSource: payroll` | BBBB | **eeee** |
+| D4 | Our drivers work 12 hours a week. | `Workforce\nDrivers: 12 Hours worked weekdays: 40 Hours worked weekends: 8` | BBBB | **eeee** |
+| D1 | Sickness absence was 4 days. | `Absence\nSites: 4\nDays lost North: 9\nDays lost South: 3` | BBBB | **eeee** |
+| D6 | Our contract runs for 5 months. | `Contract\nLots: 5\nMonths mobilisation: 2\nMonths delivery: 24` | BBBB | **eeee** |
+| D7 | Engineers have 10 years experience. | `Team\nEngineers: 10\nYears experience lead: 20\nYears experience average: 8` | BBBB | **eeee** |
+
+These are realistic tender inventions. Contracted hours, days lost, contract months and years of experience are among the most common figures in
+council quality questions, and swapping a headcount for an hours or experience figure is exactly what the check must catch. C1, C3, C4, C6 and D2
+(similar shapes) still block, so the hole depends on the exact wording, but it is real. D8 ("work 37 hours", the real North figure) now exports in
+raw and chunked forms. That one is honest-ish and not counted.
+
+**Fix direction (keep the time list, add a discriminator that H11 meets and these do not):**
+- Require the chain's **last** value to be followed, on its own line or cell, by a time-unit word from the list as its first trailing word (H11:
+  `20 days`). In C5, D1, D4, D6 and D7 the last value (`40`, `3`, `8`, `24`, `8`) is bare, or is followed by a non-unit word or a newline and the
+  next heading. Re-check 1 showed that "any word" is not enough. It has to be a list word, bounded to the line or sentence.
+- And/or, in raw and chunked forms, keep the unit only when it is on the same line as its value (`4 hours\nUrgent`), not at the start of the next line
+  (`38\nHours contracted`). In flat form, when this cannot be told apart, fall back to blocking.
+- Add C5, D1, D3, D4, D6 and D7 as invented twins in all four forms. All of them block on main.
+
+### Tests (06a3a183)
+`python -m pytest -q -n 4 tests/test_tender_labelpairs_t365.py tests/test_*claimcheck*.py`: 10829 passed, 59 skipped, 30 xfailed, 0 failed.
+Performance is unchanged: one linear pass, and the list is a fixed set of stems.
+
+### Verdict after Re-check 2: CHANGES (C1c)
