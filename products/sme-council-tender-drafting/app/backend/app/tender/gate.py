@@ -180,6 +180,9 @@ _NOT_READY_TEXT = {
 }
 
 
+_CHECK_FAILED_TEXT = "The last claim check did not pass. Fix the flagged claims and check the claims again before exporting."
+
+
 def pack_not_ready_text(status: str) -> str:
     """Plain words for a pack in a state export is not allowed from (T-443 F-6). Known states get their own advice; any
     other state gets a general sentence that never prints the internal status."""
@@ -193,10 +196,16 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
     live = set(live_evidence_ids)
     if pack.status in PACK_STATES_BEFORE_CONFIRM:
         reasons.append("not_confirmed: the checklist has not been confirmed")
-    elif pack.status not in PACK_STATES_EXPORTABLE:
-        reasons.append(f"pack_not_ready: {pack_not_ready_text(pack.status)}")
     questions = [r for r in requirements if r.status == "confirmed" and r.kind == "question"]
     latest = latest_drafts(drafts)
+    if pack.status in PACK_STATES_BEFORE_CONFIRM:
+        pass
+    elif pack.status not in PACK_STATES_EXPORTABLE:
+        if pack.status == "drafting" and questions and all(r.id in latest for r in questions):
+            # B-481-1: a failed claim check puts the pack back to "drafting" although nothing runs and every answer has a draft
+            reasons.append(f"pack_not_ready: {_CHECK_FAILED_TEXT}")
+        else:
+            reasons.append(f"pack_not_ready: {pack_not_ready_text(pack.status)}")
     by_draft: dict[str, list[GateClaim]] = {}
     for c in claims:
         by_draft.setdefault(c.draft_id, []).append(c)
