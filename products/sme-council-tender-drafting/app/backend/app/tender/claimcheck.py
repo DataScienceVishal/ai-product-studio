@@ -502,9 +502,9 @@ def _cf_context(s: str) -> str:
 
     def fix(m):
         i, j = m.start(), m.end()
+        # T-463 (S10): no walk-back over combining marks here: the _drop_marks_before_junk pre-pass above already removed every mark that
+        # sits between a letter and a junk run before a lower-case letter (same condition), so s[i-1] is the base letter itself
         b = i - 1
-        while b >= 0 and _MN_CH.fullmatch(s[b]):   # T-462 (M5): step back over combining marks to the base letter (linear: those marks belong to no other run)
-            b -= 1
         if b >= 0 and s[b].isalpha() and j < len(s) and s[j].islower():
             return ""
         k = j
