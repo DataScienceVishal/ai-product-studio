@@ -4615,6 +4615,32 @@ def _cred_clause(raw: str, recover: bool = True) -> bool:
     return False
 
 
+def _short_run_clause(raw: str, recover: bool = True) -> bool:
+    """T-494b: the decision for a SHORT uncovered run (below `_FRAG_MIN_WORDS` content words) is an ALLOWLIST, so it fails closed by construction.
+    The run is scaffolding only when every content word (not in `_STOP`, two or more characters, casefolded after `_fold_text`) is in
+    `SCAFFOLD_ALLOW` (OPINION_VOCAB plus scaffold words that cannot carry a claim), or the whole run is one `_SCAFFOLD_PHRASES` phrase. Any other word
+    (a credential, possession, list or prefixed verb, a noun, a look-alike spelling) makes the run a clause. Read on the raw text and on the
+    folded text; a failure on either blocks. A bare number is allowed only straight after a reference noun ("page 12", "section 4")."""
+    for t in (raw, _fold_text(raw)):
+        t = _RUN_TAIL.sub("", _RUN_LEAD.sub("", t, count=1), count=1)
+        if recover and _SCAFFOLD_PHRASES.fullmatch(t):
+            continue
+        prev = ""
+        for m in _CLAUSE_TOK.finditer(t):
+            w = m.group(0)
+            if not w[0].isalnum() or len(w) < 2:
+                continue
+            w = w.casefold()
+            if w.endswith(("'s", "\u2019s")):
+                w = w[:-2]
+            if w in _STOP:
+                continue
+            if not (w in SCAFFOLD_ALLOW or (w.isdigit() and prev in _REF_NOUNS)):
+                return True
+            prev = w
+    return False
+
+
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
 # heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
@@ -5023,7 +5049,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _cred_clause(raw, not any(runs[:n])) or (n > 0 and _VL_STRONG.search(raw)):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _short_run_clause(raw, not any(runs[:n])) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 
@@ -5056,6 +5082,24 @@ OPINION_NEVER = frozenset(
     "committed dedicated free".split())
 if OPINION_VOCAB & OPINION_NEVER:   # T-293c2 L4: an explicit check (survives python -O)
     raise RuntimeError(f"OPINION_VOCAB holds excluded words: {sorted(OPINION_VOCAB & OPINION_NEVER)}")
+# T-494b: scaffold words for the short-run ALLOWLIST (`_short_run_clause`). Each word only points at, names or describes the draft itself or its
+# attachments, or is a grammatical connective; none states a credential, possession, list membership, quantity, frequency, price, time
+# commitment or capability. NOT here (accepted fail-closed cost, listed in reviews/T-494b-build.md): any place or time word ("Eastvale",
+# "week", "daily"), "plan", "certificate(s)", "renewed", "annually", "listed", "register", "list", "panel", and every verb of having, keeping, using or hiring.
+_REF_NOUNS = frozenset("page pages section sections appendix appendices annex annexe table schedule figure paragraph item".split())
+SCAFFOLD_WORDS = frozenset(
+    "set out below above shown show shows described detailed see seen attached attachment appendix appendices annex annexe section sections page pages "
+    "evidence document documents here overleaf summarised summarized following note noted example examples table schedule figure paragraph refer "
+    "details detail information further more follows follow said stated outlined outlined explained illustrated mentioned enclosed appended "
+    "copy copies submission tender bid response specification brief statement method elsewhere earlier later next previous preceding separately "
+    "again namely etc requested required agreed council pdf "
+    # T-494b: nouns of "have a look/say/comment/word" and the passive "run by the council"; vague unfalsifiable adjectives the T-292b honest-tail tests keep
+    "look say comment moment chat word view run local experienced trusted safe secure uniformed family firm "
+    "reflects reflect matters matter think thinks experience help helps support supports source explain explains policy policies".split())
+SCAFFOLD_ALLOW = OPINION_VOCAB | SCAFFOLD_WORDS
+_BAD_ALLOW = sorted(w for w in SCAFFOLD_ALLOW if w in OPINION_NEVER or _CRED_CLAUSE.fullmatch(w))
+if _BAD_ALLOW:   # explicit check (survives python -O): the allowlist must never hold a credential, possession or OPINION_NEVER word
+    raise RuntimeError(f"SCAFFOLD_ALLOW holds excluded words: {_BAD_ALLOW}")
 _OPINION_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\S")
 
 
