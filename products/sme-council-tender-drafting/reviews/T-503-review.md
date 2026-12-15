@@ -47,3 +47,31 @@ The behaviour also depends on case. `For Council-Backed Acme Group,` and `At Acm
 - `_superlative` splits on `-`, U+2010 and U+2011 and tests each part. `Rolls-Royce`, `Short-Run` and `Newcastle-under-Lyme` stay clean, `Biggest-Ever` blocks, and the change is a single clear line.
 - The pronoun half of `_LEAD_POSSESS` is unchanged and still case-aware (`HER`, `MY` and `Mynydd` are not matched, and tests pin this).
 - The nits are done: one strict-xfail test instead of two, `_EV` folded into a literal, and an honest tail slice whose expected count (57/24) matches main.
+
+## Re-check 1 (R1 @ 641ca30d, branch head 6a55a0e8)
+
+**Verdict: PASS**
+
+### Evidence
+- Targeted tests on the branch (t500, t501, t502, t503, probe_t502, t494*): **445 passed, 1 skipped, 2 xfailed, 0 failed**.
+- R1 t503 tests copied onto main: **18 failed, 36 passed**. Every new LEAK row that exported on main fails there, `test_quantifier_name_exemption_is_narrow` fails, and the `based` pin fails. The B1 LEAK rows pass on main because main blocked them.
+- `eval/probes/T-502/lead_probe.py` on the branch: drafts 490, honest_blocked 24, leak_exported 0 (same as main).
+- My rprobe, now with 95 leads (the original 80 plus 15 R1 rows), each with `We` and `we`, on main and the branch:
+  - **Block on main, export on the branch: 9, all `-based`.** The builder's 4 (`At Acme-based sites,`, `At Leeds-based sites,`, `At Leeds-based Acme sites,`, `For Leeds-based Acme Group,`) plus 5 I added: `For UK-based Acme Group,`, `For Council-based Acme Group,`, `For DWP-based Acme Group,`, `At NHS-based sites,`, `At Council-based sites,`. Nothing else moved toward exporting.
+  - Newly blocked: 14. That is 12 leaks (`DWP-Owned sites,`, `-occupied`, `-tenanted`, `Biggest-Ever`, `At Each/All/Many/Some/Any DWP,`, `Across All DWP,`, and `At All Saints and All DWP,` / `At All Saints and Each DWP,`, which shows the exemption doesn't hide a second quantifier) plus `For Both Sides,` and `At Each Other,`.
+
+### B1: closed
+`run`, `backed` and `funded` are back in `_LEAD_POSSESS` (`claimcheck.py:5126`), and the suffix group is case-insensitive. All 17 B1 leads from my first review block again with `We` and `we`, as do Title case and all caps (`At Acme-Backed sites,`, `For Council-Funded Acme Group,`, `At Acme-RUN sites,`). Seven of them are now LEAK rows in the t503 tests.
+
+### The `-based` leads: honest location descriptors, accepted
+`X-based` says where an organisation or site is. It states no credential, count, possession, endorsement or funding. `fact_triggers` still requires the prefix name (`Leeds`, `UK`, `DWP`) to be in the evidence, and the claim after the comma is still checked on its own. `Evidence-`, `Award-` and `Framework-based` still block. `Council-based Acme Group` and `DWP-based Acme Group` could be read as a weak tie to that body ("based at the council"). That reading is a stretch and the name must be in the evidence, so it is not blocking. Note it beside the suffix list if a real draft ever uses it as an endorsement.
+
+### L1-L4
+- L1: closed. `_QUANT_NAMES` exempts All Saints, All Hallows, All Souls and Many Hands, only in the branch of `_proper_lead` for leads with no location noun. The exemption is removed with `sub`, so a second quantifier in the same lead still blocks (probed above). `For Both Sides,` and `At Each Other,` still block. They fail closed, are rare as organisation names, and are accepted.
+- L2: closed. `maintained` was removed, so `At Council-maintained schools,` exports again. `At Acme-maintained sites,` exports too, as it does on main (no regression).
+- L3: closed. The `NHS-Run` test now pins the lead as blocking, and the outcome no longer depends on the evidence.
+- L4: closed. A comment now says why `_LEAD_QUANT_WORD` omits `our` and `own`.
+
+### Low notes (no action needed for merge)
+- The build note says `At Short-Run Press,` "blocked on main as well". With the t503 evidence (which names Short-Run Press), it **exports** on main and blocks on the branch, because `-run` is back and the suffix match is now case-insensitive. The test `test_funded_run_descriptors_pinned_blocked[At Short-Run Press,]` fails on main, which confirms this. It is a small new honest block of a real name pattern. It fails closed and is accepted, but correct the note.
+- The second assert in `test_quantifier_name_exemption_is_narrow` (`At All Saints DWP,`) passes on main and on the branch through an unrelated rule. It does not exercise `_QUANT_NAMES`. `At All Saints and All DWP,` would make a better row.
