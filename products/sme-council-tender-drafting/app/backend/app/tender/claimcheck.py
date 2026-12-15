@@ -335,7 +335,7 @@ def _strip_years(text: str) -> str:
 
 # T-490c (B-488-3): "mn", "mln", "Mio" are million for a POUND figure only (a bare "5 mn" stays unread, like a bare "10m"). "MM" and "mm"
 # (millimetres) are deliberately not read on the support side: they only block, in the extra-figure check.
-_SCALE = re.compile(r"\s*(m|millions?|k|bn|billions?|mn|mln|mio|thousands?)\b", re.I)   # T-496 F-2: any whitespace run (incl. NBSP), not one space
+_SCALE = re.compile(r"[ \t\u00a0]*(m|millions?|k|bn|billions?|mn|mln|mio|thousands?)\b", re.I)   # T-496 F-2: any HORIZONTAL whitespace run (incl. NBSP), never a line break (T-496 C-1: "\u00a35\n\nM. Smith" is not \u00a35m)
 _SCALES = {"m": 10**6, "million": 10**6, "millions": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "billions": 10**9, "mn": 10**6, "mln": 10**6,
            "mio": 10**6, "thousand": 10**3, "thousands": 10**3}   # T-492: "thousand" scales a POUND figure only (a bare "640 thousand litres" stays as before, T-361 C5h)
 # T-493 (B-492-3 / C-3): decision. "millions", "billions" and "thousands" are READ (plural of a read word, same value) for a pound figure only.
@@ -351,8 +351,12 @@ _UNREAD_UNIT = (r"mill?s?|mns|mlns|mios|mill[o\u00f3]nes|mill[o\u00f3]n|mms?|b|t
 # still the scaled value. Every other unread word still stacks ("\u00a35m bln", "\u00a35m thou", "\u00a35m bil").
 _UNREAD_STACK_UNIT = (r"mill?s?|mns|mlns|mios|mill[o\u00f3]nes|mill[o\u00f3]n|mms?|b|tn|tns|trillions?|thousandths?|blns?|bns|bil|thou|mrds?|lakhs?|crores?")
 _READ_UNIT = r"m|millions?|k|bn|billions?|mn|mln|mio|thousands?"
-_BR = r"[(\[\-\u2013\u2014]\s*"
-_UNREAD = re.compile(r"\s*(?:(?:" + _BR + r")?(?:" + _UNREAD_UNIT + r")|" + _BR + r"(?:" + _READ_UNIT + r"))\b", re.I)
+# T-496 S-1: a parenthesised single letter closed and followed by another figure ("(a) \u00a35,000 (b) \u00a36,000") is a list marker, not a unit;
+# k and m stay units.
+_BR = r"[(\[\-\u2013\u2014]\s*(?![a-jl-ln-z][)\]]\s*[\u00a3\d])"
+_SKIP = re.compile(r"\s*(?:" + _BR + r")?(?:bill|grands?|mi)\b", re.I)   # T-496 C-2: words that do not stack after a read scale, but must not hide a later scale word
+# T-496 C-1: a READ word that `_SCALE` did not take (after a line break, or a spaced capital initial / "M&S") is unreadable here: fail closed.
+_UNREAD = re.compile(r"\s*(?:(?:" + _BR + r")?(?:" + _UNREAD_UNIT + r")|" + _BR + r"(?:" + _READ_UNIT + r")|(?<=\s)(?:" + _READ_UNIT + r"))\b", re.I)
 # T-493 (C-1): a scale word right after a scale word ("\u00a3250 thousand million", "\u00a3250k million", "\u00a32 million million") is a
 # figure nobody can read with one multiplier: unreadable on either side.
 _STACK = re.compile(r"\s*(?:" + _BR + r")?(?:" + _READ_UNIT + r"|" + _UNREAD_STACK_UNIT + r")\b", re.I)
@@ -372,6 +376,8 @@ def _scale_at(m: re.Match, s: str) -> re.Match | None:
     if not sc:
         return None
     w = sc.group(1).lower()
+    if sc.group(0)[:1].isspace() and re.match(r"\s*&|\.\s*[A-Z]", s[sc.end():]):
+        return None     # T-496 C-1: "\u00a35 M&S", "\u00a35  M. Smith": a capital initial or a name, not a scale
     if m.group(1) or w in ("million", "billion", "bn") or (w == "k" and not sc.group(0)[:1].isspace()):
         return sc
     return None
@@ -386,7 +392,19 @@ def _unreadable_end(m: re.Match, s: str) -> int | None:
     if sc:
         st = _STACK.match(s, sc.end())
         if not st:
-            return None
+            # T-496 C-2: bill / grand / mi do not stack, but a scale word behind them does ("\u00a35m bill bn", "\u00a35m grand k"), and
+            # "grand" right after k / thousand stays a stack ("\u00a35k grand" is 5,000 grand)
+            pos = sc.end()
+            while (sk := _SKIP.match(s, pos)):
+                if re.search(r"grand", sk.group(0), re.I) and trendclaims.unit_key(sc.group(1)) in ("k", "thousand", "thousands"):
+                    st = sk
+                    break
+                pos = sk.end()
+                st = _STACK.match(s, pos)
+                if st:
+                    break
+            if not st:
+                return None
         end = st.end()
     else:
         st = _UNREAD.match(s, m.end())

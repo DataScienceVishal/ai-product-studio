@@ -98,7 +98,7 @@ def test_honest_text_exports(fig):
 def test_whitespace_run_read_scales_agree():
     assert _sup("£5  m", "£5m")
     assert _sup("£5 million", "£5,000,000")
-    assert _sup("£5 \n million", "£5m")
+    assert not _sup("£5 \n million", "£5m")      # T-496 C-1: a line break is never a scale gap (fail closed)
 
 
 # ---- F-4: the extra-figure check knows the new words ("(excess £5 bln)" is a different figure, not a restatement of £5 limit)
@@ -108,3 +108,39 @@ def test_f4_extra_figure_with_new_word_blocks_cover_binding(w):
     assert cc._same_fig_other_role(cc._AFTER_WORD_FIG.match(txt), ("\u00a3", "5"), txt) is True
     # and a known read unit keeps its meaning (value differs: not the cited figure)
     assert cc._same_fig_other_role(cc._AFTER_WORD_FIG.match(" (excess \u00a35 million)"), ("\u00a3", "5"), " (excess \u00a35 million)") is False
+
+
+# ---- re-check 1 (reviewer T-496): C-1 a line break or a capital initial is never a scale; C-2 a scale word behind bill/grand/mi is seen;
+# S-1 "(b)" list marker before another figure is not a unit
+@pytest.mark.parametrize("ev", ["£5\n\nM. Smith signed", "£5\n\nM&S stores", "£5  M&S stores", "£5 M&S stores", "£5\nM&S stores",
+                                "£5 M. Smith signed", "£5  M. Smith signed", "£5\r\n\r\nK. Jones", "£5\n\nk. Jones"])
+def test_c1_next_line_or_initial_never_scales_evidence(ev):
+    assert not _sup("£5m", ev)
+    assert not _sup("£5m", ev, lead="Turnover")
+
+
+@pytest.mark.parametrize("claim,ev", [("£5m grand k", "£5m"), ("£5m bill bn", "£5m"), ("£5m bill bln", "£5m"), ("£5m grand thousand", "£5m"),
+                                      ("£5k grand", "£5,000"), ("£5 thousand grand", "£5,000"), ("£5m bill m", "£5m"), ("£5m mi bn", "£5m"),
+                                      ("£5m bill grand k", "£5m"), ("£5m bill (bn)", "£5m")])
+def test_c2_scale_behind_bill_grand_mi_blocks_both_ways(claim, ev):
+    assert not _sup(claim, ev)
+    assert not _sup(ev, claim)
+    assert not _sup(claim, claim)
+
+
+def test_c1_c2_honest_forms_still_export():
+    assert _sup("£5m grand total", "£5m grand total")
+    assert _sup("£5m bill", "£5,000,000")
+    assert not _sup("£5 M. Smith", "£5 M. Smith")   # declared honest block: a spaced capital initial after a figure is unreadable
+    assert _sup("£5m.", "£5m.")
+
+
+@pytest.mark.parametrize("fig", ["Rates are (a) £5,000 (b) £6,000", "Fees: (a) £5,000, (b) £6,000", "(a) £5 (b) £6 (c) £7", "[a] £5 [b] £6"])
+def test_s1_list_marker_before_next_figure_exports_identical_text(fig):
+    assert cc.apply_rules(fig + " [E-1].", [cc.ClaimItem(span=fig + " [E-1].", kind="factual", cited_ids=[1], verdict="supported", evidence_quote=fig + ".", reason=None)],
+                          {1: fig + "."}, set())[0].verdict == "supported"
+
+
+@pytest.mark.parametrize("fig", ["£5 (b)", "£5 (m) £6", "£5 (k) £6", "£5 (bn) £6"])
+def test_s1_real_units_and_trailing_letter_still_block(fig):
+    assert not _sup(fig, "£5")
