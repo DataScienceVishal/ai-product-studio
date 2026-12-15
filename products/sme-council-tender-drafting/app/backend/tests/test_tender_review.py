@@ -120,16 +120,25 @@ def test_other_tenants_get_404_everywhere_and_nothing_is_signed(client, app, new
     assert db.scalar(select(Signoff)) is None and pack_status(client, pid) == "ready"
 
 
-def test_coverage_is_tenant_scoped_and_other_tenants_get_404(client, app, new_client, db, outbox):
-    """T-292b (slice 1 review nit 4): tenant B cannot read tenant A's coverage, and B's own coverage holds none of A's rows or opinions."""
-    pid, rid = ready_pack(client, app)
-    assert client.get(f"/api/packs/{pid}/coverage").status_code == 200
+def test_coverage_batched_queries_stay_tenant_scoped(client, app, new_client, db, outbox):
+    """T-292b (slice 1 review nit 4): with tenant A's opinion claim in the database, tenant B's own coverage (served by the batched
+    IN (...) queries) lists only B's rows, none of A's opinions, and claim counts from B's draft alone."""
+    from app.tender_models import Claim, Draft
+    pid_a, rid_a = ready_pack(client, app)
+    d_a = db.scalar(select(Draft).where(Draft.requirement_id == rid_a).order_by(Draft.version.desc()))
+    db.add(Claim(tenant_id=d_a.tenant_id, draft_id=d_a.id, seq=999, span=d_a.text.split()[0], kind="opinion", cited_ids=[],
+                 verdict="opinion", evidence_quote=None, reason="Opinion", decided_by="rule"))
+    db.commit()
     other = new_client()
     sign_up(other, email="o8@o.test", company="O8")
     verify_email(other, outbox)
-    r = other.get(f"/api/packs/{pid}/coverage")
-    assert r.status_code == 404 and str(rid) not in r.text
-    assert other.get(f"/api/packs/{uuid.uuid4()}/coverage").status_code == 404
+    pid_b, rid_b = ready_pack(other, app)
+    a_cov = client.get(f"/api/packs/{pid_a}/coverage").json()
+    b_cov = other.get(f"/api/packs/{pid_b}/coverage").json()
+    assert len(a_cov["opinions"]) == 1 and a_cov["rows"][0]["claims"].get("opinion") == 1
+    assert [r["requirement_id"] for r in b_cov["rows"]] == [rid_b] and b_cov["opinions"] == []
+    assert "opinion" not in b_cov["rows"][0]["claims"] and rid_a not in str(b_cov) and str(d_a.id) not in str(b_cov)
+    assert other.get(f"/api/packs/{pid_a}/coverage").status_code == 404
 
 
 def test_signoff_needs_a_session(client, app, new_client):

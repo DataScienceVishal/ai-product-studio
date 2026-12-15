@@ -4460,9 +4460,21 @@ _COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|
                             r"|\bat\s+all\s+times\b|\bany\s*time\b|\ball\s+(?:sites|cases|hours)\b"
                             r"|\b(?:around|round)[\s‐‑-]+the[\s‐‑-]+clock\b|\ball[\s‐‑-]+year[\s‐‑-]+round(?![\w‐‑-])|\bon\s+all\s+(?:[\w'-]+\s+){0,2}sites\b)")
 # T-292b: a credential, possession or insurance word makes even a one-word uncovered run a clause ("... [E-1] and we are insured."):
-# a short run is only scaffolding when it asserts no such thing. Fail closed; the word list mirrors OPINION_NEVER's credential words.
-_CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ance|ances|er)|accredit(?:ed|ation)|certif(?:ied|ication)|licen[cs](?:ed|e)|registered|"
-                          r"approved|vetted|audited|trained|awarded?|won|holds?|held|iso|member|members|membership|qualified|cover(?:ed|age)?)\b")
+# a short run is only scaffolding when it asserts no such thing. Fail closed. Covers OPINION_NEVER's credential and possession words
+# (except bare have/has/had, too common in honest scaffolding) with their word forms, plus common tender credential words. Matched on the
+# raw run and on `_fold_text(raw)` (look-alike letters, zero-width and soft-hyphen spellings). "certificate" is deliberately left out (t278
+# honest tail "(certificate on file)"); "(held on file)", "which we hold", "as approved", "as audited" block (accepted fail-closed cost).
+_CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ances?|ers?)|accredit\w*|certif(?:ied|icated|ications?)|licen[cs](?:ed|es?|ing)|"
+                          r"regist(?:ered|rations?)|approv(?:ed|als?)|vett(?:ed|ing)|audited|trained|awards?|awarded|won|holds?|held|iso|"
+                          r"members?|memberships?|qualifi(?:ed|cations?)|cover(?:ed|age)?|checked|screened|authori[sz](?:ed|ations?)|"
+                          r"compliant|compliance|chartered|bonded|indemnified|indemnity|verified|endorsed|recogni[sz]ed|dbs|own(?:s|ed)?|"
+                          r"carr(?:y|ies|ied)|employ(?:s|ed)?|operat(?:e|es|ed)|guarantee[sd]?)\b")
+
+
+def _cred_clause(raw: str) -> bool:
+    return bool(_CRED_CLAUSE.search(raw) or _CRED_CLAUSE.search(_fold_text(raw)))
+
+
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
 # heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
@@ -4871,7 +4883,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _CRED_CLAUSE.search(raw) or (n > 0 and _VL_STRONG.search(raw)):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _cred_clause(raw) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 

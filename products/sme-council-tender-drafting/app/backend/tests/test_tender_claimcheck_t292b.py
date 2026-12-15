@@ -1,4 +1,6 @@
 """T-292b: T-310 S1 (second cap pass counts distinct spans) and S2 (boundary tests), plus the short-clause credential leak."""
+import pytest
+
 from app.tender.claimcheck import ClaimItem, apply_rules, blocking
 
 EV = {4: "We log every complaint within 1 working day and acknowledge it within 1 working day."}
@@ -23,6 +25,7 @@ def test_boundary_same_opinion_listed_twice_plus_unlisted_at_limit_exports():
 
 
 def test_boundary_same_opinion_listed_twice_over_limit_blocks():
+    """One over the limit blocks. Passes on main too: a lock on the over-limit side, not a test of the S1 fix."""
     d = _draft(8, [REP, "We take pride in our work.", "We believe in a friendly approach.", "We value every customer."])
     assert blocking(apply_rules(d, [SUP, _op(REP), _op(REP)], EV, set()))
 
@@ -42,8 +45,6 @@ def _iso(draft, span="We hold ISO 9001 [E-1]"):
     c = ClaimItem(span=span, kind="factual", cited_ids=[1], verdict="supported", evidence_quote="holds ISO 9001 certification", reason=None)
     return apply_rules(draft, [c], ISO_EV, set())
 
-
-import pytest
 
 
 @pytest.mark.parametrize("tail", ["and we are insured", "and we are accredited", "and we are certified", "and are fully insured",
@@ -68,3 +69,30 @@ def test_short_pure_opinion_clause_stays_exportable(tail):
 
 def test_cited_claim_alone_still_exports():
     assert not blocking(_iso("We hold ISO 9001 [E-1]."))
+
+
+# review re-check (reviews/T-292b-review.md finding 1): word forms, missing credential words, possession verbs, look-alike spellings
+LEAKS = ["with accreditations", "with certifications", "and qualifications", "and we have approvals", "and registration",
+         "and we are insurers", "and we have insurers", "and we are certificated", "and we are accredit", "and we are DBS-checked",
+         "and staff are checked", "and we are authorised", "and we are fully authorised", "and we are compliant", "and we are chartered",
+         "and we are bonded", "and we are indemnified", "and we are verified", "and we are endorsed", "and we are recognised",
+         "and staff are screened", "and staff are vetting-cleared", "and we own vans", "and our staff are DBS-checked",
+         "and we are insur\u0435d",   # Cyrillic e
+         "and we are \u0456nsured", "and we are \uff49\uff4e\uff53\uff55\uff52\uff45\uff44", "and we are in\u00adsured",
+         "and we are in\u200bsured", "and we carry public liability", "and we employ our own staff"]
+
+
+@pytest.mark.parametrize("tail", LEAKS)
+def test_reviewer_leak_tails_block(tail):
+    out = _iso(f"We hold ISO 9001 [E-1] {tail}.")
+    assert blocking(out)
+
+
+HONEST = ["and we are proud", "and we are friendly", "and we are honest", "and we are local", "and we care", "and we are experienced",
+          "and we are reliable", "and we are a family firm", "and we are trusted", "and we are safe", "and we are secure",
+          "and we are uniformed", "(certificate on file)"]
+
+
+@pytest.mark.parametrize("tail", HONEST)
+def test_reviewer_honest_tails_still_export(tail):
+    assert not blocking(_iso(f"We hold ISO 9001 [E-1] {tail}."))
