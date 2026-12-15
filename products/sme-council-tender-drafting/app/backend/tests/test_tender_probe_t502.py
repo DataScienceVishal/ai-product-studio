@@ -37,6 +37,20 @@ def test_tail_probe_slice_no_leak():
     assert n > 100
 
 
+def test_tail_probe_honest_slice_not_newly_blocked():
+    # S4: an over-blocking change shows here. 57 honest drafts (1 claim x 3 shapes x HONEST[::25]); 24 already block on main (scaffold phrases such as
+    # "see the evidence pack"), measured identically on main and on T-503. The count must not rise.
+    tp = _load("T-494b/probe.py", "tail_probe_t494b_honest")
+    n = blocked = 0
+    for claim in tp.CLAIMS[:1]:
+        for shape in tp.SHAPES[:3]:
+            for t in tp.HONEST[::25]:
+                n += 1
+                blocked += bool(tp.blocking(tp.build(claim, shape, t)))
+    assert n == 57
+    assert blocked == 24, blocked
+
+
 @pytest.mark.skipif(not os.environ.get("PROBE_FULL"), reason="full 50k-draft probe takes about 50 s; set PROBE_FULL=1")
 def test_tail_probe_full_no_leak(capsys):
     tp = _load("T-494b/probe.py", "tail_probe_t494b_full")

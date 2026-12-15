@@ -5116,10 +5116,11 @@ SCAFFOLD_WORDS = frozenset(
 # T-501: location nouns allowed ONLY at the end of a leading proper-noun lead ("At DWP sites,"). NOT in SCAFFOLD_WORDS: as tail words they would
 # let "ISO 9001 at both offices" export. "depot(s)" stays out (T-494 pins it as a fleet word).
 _LOCATION_NOUNS = frozenset("sites site estate office offices premises schools buildings".split())
+_LEAD_QUANT_WORD = re.compile(r"(?i)\b(?:all|each|every|both|many|most|several|some|few|various|numerous|any)\b")
 _LEAD_QUANTIFIER = re.compile(r"(?i)\b(?:all|each|every|both|many|most|several|some|few|various|numerous|any|our|own)\b")
 # T-502: a possessive pronoun ("Their DWP sites,"), a hyphenated possession word ("DWP-owned sites,") or a superlative in any case ("Leeds's Biggest premises,")
 # anywhere in a proper-noun lead says something about who owns, runs or ranks the place: the lead no longer just names it, so it falls through and blocks.
-_LEAD_POSSESS = re.compile(r"\b(?:[Tt]heirs?|THEIRS?|[Ii]ts|[Hh]is|[Hh]ers?|[Yy]ours?|YOURS?|[Mm]y|[Oo]urs)\b|[-\u2010\u2011](?:owned|leased|rented|run|operated|managed|held|controlled|based|backed|funded)\b")
+_LEAD_POSSESS = re.compile(r"\b(?:[Tt]heirs?|THEIRS?|[Ii]ts|[Hh]is|[Hh]ers?|[Yy]ours?|YOURS?|[Mm]y|[Oo]urs)\b|[-\u2010\u2011](?i:owned|leased|rented|operated|managed|held|controlled|occupied|tenanted|maintained)\b")
 # A fixed list, not an "-est" pattern: Budapest, Everest, Ernest and Mine Rescue are honest names. "top" and "premier" are left out (Premier Inn).
 # "ITS" / "HIS" in capitals already block on main through another rule (pinned as strict xfail in the T-502 tests).
 _SUPERLATIVES = frozenset("best biggest largest greatest leading foremost finest busiest highest newest oldest smallest fastest widest tallest longest cheapest "
@@ -5127,7 +5128,7 @@ _SUPERLATIVES = frozenset("best biggest largest greatest leading foremost finest
 
 
 def _superlative(w: str) -> bool:
-    return re.sub(r"[^a-z]", "", w.casefold()) in _SUPERLATIVES
+    return any(re.sub(r"[^a-z]", "", part) in _SUPERLATIVES for part in re.split(r"[-\u2010\u2011]", w.casefold()))
 
 
 def _proper_lead(content, raw: str) -> bool:
@@ -5138,6 +5139,9 @@ def _proper_lead(content, raw: str) -> bool:
         return False
     loc = [w.casefold() in _LOCATION_NOUNS for w in words]
     if not any(loc):
+        # T-503: a quantifier in the run ("At Each DWP,", "At All DWP,") counts places, which a plain name never does
+        if _LEAD_QUANT_WORD.search(raw):
+            return False
         return all(w[0].isupper() for w in words)
     first = loc.index(True)
     if first == 0 or not all(loc[first:]) or not all(w[0].isupper() for w in words[:first]):
