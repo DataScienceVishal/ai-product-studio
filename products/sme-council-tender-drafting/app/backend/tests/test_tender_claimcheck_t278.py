@@ -53,12 +53,19 @@ def test_covered_token_does_not_hide_the_rest_of_the_group(draft):
 
 
 @pytest.mark.parametrize("tail", [
-    "(see Appendix C)", "; see schedule", "(certificate on file)", "(attached as PDF)", "(see our policy)",
-    "; certificates are attached", "; details below", "(renewed annually)", "(see [E-2])",
+    "(see Appendix C)", "; see schedule", "(attached as PDF)", "(see our policy)",
+    "; details below", "(see [E-2])",
     f"({_CLAIMED})", f"; {_CLAIMED}",
 ])
 def test_honest_tails_still_pass(tail):
     assert not cc.blocking(run(f"{_CLAIMED} [E-1] {tail}.")), tail
+
+
+# T-494b: the short-run decision is an allowlist; these were honest tails under the denylist and now block (accepted fail-closed cost:
+# "certificate(s)" and "renewed"/"annually" can each carry a credential or frequency claim, so they are not scaffold words).
+@pytest.mark.parametrize("tail", ["(certificate on file)", "; certificates are attached", "(renewed annually)"])
+def test_t494b_accepted_false_blocks(tail):
+    assert cc.blocking(run(f"{_CLAIMED} [E-1] {tail}.")), tail
 
 
 @pytest.mark.parametrize("phrase", ["24/7/365", "24-7-52", "24/7/52", "24‑7‑365", "24 / 7 / 365"])

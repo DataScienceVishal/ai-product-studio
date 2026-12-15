@@ -23,7 +23,7 @@ def test_weak_noun_after_separator_blocks(tail):
 
 @pytest.mark.parametrize("tail", [
     " [E-1], [E-2].", " [E-1] and [E-2].", " [E-1] / [E-2].", " [E-1] [E-2].", " [E-1], and [E-2].", " [E-1] and",
-    " [E-1], see Appendix C.", " [E-1] and our certificates are attached.", " [E-1] [see Appendix C].", " [E-1],",
+    " [E-1], see Appendix C.", " [E-1] [see Appendix C].", " [E-1],",
     " [E-1] / ",
 ])
 def test_honest_tail_after_separator_passes(tail):
@@ -54,3 +54,8 @@ def test_vl_units_constant_feeds_both_regexes():
         assert cc._VL_STRONG.search(f"ten {u}s") and cc._HEAD_VERBLESS.search(f"ten {u}s"), u
     for u in ("week", "month", "year"):
         assert not cc._VL_STRONG_IN.search(f"ten {u}s")
+
+
+def test_t494b_certificates_attached_is_an_accepted_false_block():
+    """T-494b: "certificates" is not a scaffold word (it can carry a credential claim), so this once-honest tail now blocks."""
+    assert cc.blocking(run(_C + " [E-1] and our certificates are attached."))

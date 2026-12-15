@@ -4601,7 +4601,7 @@ _POSSESS = re.compile(r"(?i)\b(?:have|has|had|run|runs|lease|leases|leased)\s+(?
 # trailing punctuation aside), never removed from inside a longer run, and (2) it opens its sentence or follows a citation with no other
 # words before it (a run after a semicolon is split off). Anything else gets the normal credential check (fail closed).
 _SCAFFOLD_PHRASES = re.compile(r"(?i)(?:as\s+listed\s+(?:below|above)|listed\s+above|passed\s+to\s+(?:us|the\s+council)|where\s+permitted|"
-                               r"as\s+permitted|as\s+time\s+permits|where\s+the\s+weather\s+permits|tried\s+and\s+tested)")
+                               r"as\s+permitted|as\s+time\s+permits|run\s+by\s+the\s+council|where\s+the\s+weather\s+permits|tried\s+and\s+tested)")
 _RUN_LEAD, _RUN_TAIL = re.compile(r"(?i)^[\s,;(\[]*(?:and\b[\s,]*)?"), re.compile(r"[\s.,;:)\]]*$")
 
 
@@ -4612,6 +4612,41 @@ def _cred_clause(raw: str, recover: bool = True) -> bool:
             continue
         if _CRED_CLAUSE.search(t) or _POSSESS.search(t):
             return True
+    return False
+
+
+_OUR_STAFF = re.compile(r"(?i)\bour\s+staff\b")
+
+
+def _short_run_clause(raw: str, recover: bool = True, after: str = "") -> bool:
+    """T-494b: the decision for a SHORT uncovered run (below `_FRAG_MIN_WORDS` content words) is an ALLOWLIST, so it fails closed: a word not on the list blocks.
+    The run is scaffolding only when every content word (not in `_STOP`, two or more characters, casefolded after `_fold_text`) is in
+    `SCAFFOLD_ALLOW` (OPINION_VOCAB plus scaffold words that cannot carry a claim), or the whole run is one `_SCAFFOLD_PHRASES` phrase. Any other word
+    (a credential, possession, list or prefixed verb, a noun, a look-alike spelling) makes the run a clause. Read on the raw text and on the
+    folded text; a failure on either blocks. A bare number is allowed only straight after a reference noun ("page 12", "section 4")."""
+    for t in (raw, _fold_text(raw)):
+        t = _RUN_TAIL.sub("", _RUN_LEAD.sub("", t, count=1), count=1)
+        if recover and _SCAFFOLD_PHRASES.fullmatch(t):
+            continue
+        if _COUNCIL_WE.search(t) and (_FIRST_PERSON.search(t) or _COUNCIL_ENDORSE.search(t)):
+            return True   # T-494b R1: "we work for / are trusted by / have the support of the council" is a relationship claim
+        has_digit = any(ch.isdigit() for ch in t) or bool(_DATE_AFTER.match(after))   # the date directly follows the run ("expires 31 March 2027") and is dropped from it
+        prev = ""
+        t = _OUR_STAFF.sub(" ", t)   # the subject "Our staff are trained ..." only; a bare "have staff" or "a staff" is not scaffolding
+        for m in _CLAUSE_TOK.finditer(t):
+            w = m.group(0)
+            if not w[0].isalnum() or len(w) < 2:
+                continue
+            w = w.casefold()
+            if w.endswith(("'s", "\u2019s")):
+                w = w[:-2]
+            if w in _STOP:
+                continue
+            if w in _DATE_GATED and not has_digit:
+                return True
+            if not (w in SCAFFOLD_ALLOW or (w.isdigit() and prev in _REF_NOUNS)):
+                return True
+            prev = w
     return False
 
 
@@ -5023,7 +5058,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _cred_clause(raw, not any(runs[:n])) or (n > 0 and _VL_STRONG.search(raw)):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _short_run_clause(raw, not any(runs[:n]), re.split(r"[.!?;\n\[]", draft[run[-1][1]:], 1)[0]) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 
@@ -5056,6 +5091,35 @@ OPINION_NEVER = frozenset(
     "committed dedicated free".split())
 if OPINION_VOCAB & OPINION_NEVER:   # T-293c2 L4: an explicit check (survives python -O)
     raise RuntimeError(f"OPINION_VOCAB holds excluded words: {sorted(OPINION_VOCAB & OPINION_NEVER)}")
+# T-494b: scaffold words for the short-run ALLOWLIST (`_short_run_clause`). Each word only points at, names or describes the draft itself or its
+# attachments, or is a grammatical connective; none states a credential, possession, list membership, quantity, frequency, price, time
+# commitment or capability on its own. Two words are gated in `_short_run_clause`: `_DATE_GATED` words need a digit in the run, and a run holding "council" with we/our/us
+# is always a clause ("we work for the council"). "run" is NOT here (only the whole phrase "run by the council"). NOT here (accepted fail-closed cost, listed in reviews/T-494b-build.md): any place or time word ("Eastvale",
+# "week", "daily"), "plan", "certificate(s)", "renewed", "annually", "listed", "register", "list", "panel", and every verb of having, keeping, using or hiring.
+_REF_NOUNS = frozenset("page pages section sections appendix appendices annex annexe table schedule figure paragraph item".split())
+SCAFFOLD_WORDS = frozenset(
+    "set out below above shown show shows described detailed see seen attached attachment appendix appendices annex annexe section sections page pages "
+    "evidence document documents here overleaf summarised summarized following note noted example examples table schedule figure paragraph refer "
+    "details detail information further more follows follow said stated outlined explained illustrated mentioned enclosed appended "
+    "copy copies submission tender bid response specification brief statement method elsewhere earlier later next previous preceding separately "
+    "again namely etc requested required agreed council pdf "
+    # T-494b: nouns of "have a look/say/comment/word" and the passive "run by the council"; vague unfalsifiable adjectives the T-292b honest-tail tests keep
+    "look say comment moment chat word view local experienced trusted safe secure uniformed family firm "
+    "reflects reflect matters matter think thinks experience help helps support supports source explain explains policy policies "
+    # T-494b: predicate words around a claim whose dates and figures other rules check ("expires 31 March 2027")
+    "expires expire valid renewal due "
+    # T-494b R1: words of instruction that state no credential, possession, quantity or time ("as the council requires", "in accordance with the brief")
+    "requires require request instructed directed accordance".split())
+# T-494b R1: these count as scaffolding only when the same run holds a digit (a date or figure that `fact_triggers` then checks); "and it is valid" alone is a claim.
+_DATE_AFTER = re.compile(r"(?i)[\s,:(-]*(?:(?:to|on|until|till|by|from|in|of|is|was|at)\s+)*\d")
+_DATE_GATED = frozenset("valid expires expire renewal due".split())
+_COUNCIL_WE = re.compile(r"(?i)\bcouncil\b")
+_COUNCIL_ENDORSE = re.compile(r"(?i)\b(?:trusted|experience)\b|\bcouncil(?:['\u2019]s)?\s+support\b")   # "as the council's trusted", "with council support": endorsement without a pronoun
+_FIRST_PERSON = re.compile(r"(?i)\b(?:we|our|us|we[\'\u2019](?:ve|re|ll|d))\b")
+SCAFFOLD_ALLOW = OPINION_VOCAB | SCAFFOLD_WORDS
+_BAD_ALLOW = sorted(w for w in SCAFFOLD_ALLOW if w in OPINION_NEVER or _CRED_CLAUSE.fullmatch(w))
+if _BAD_ALLOW:   # explicit check (survives python -O): the allowlist must never hold a credential, possession or OPINION_NEVER word
+    raise RuntimeError(f"SCAFFOLD_ALLOW holds excluded words: {_BAD_ALLOW}")
 _OPINION_WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\S")
 
 

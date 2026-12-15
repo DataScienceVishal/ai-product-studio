@@ -56,3 +56,49 @@ def test_framework_after_citation_blocks(draft):
 def test_capital_and_lead_recovers_only_a_bare_phrase():
     assert not blocking(_iso("We hold ISO 9001 [E-1] And as listed below."))
     assert blocking(_iso("We hold ISO 9001 [E-1] And we are accredited as listed below."))
+
+
+# ---- T-494b: the short-run decision is an ALLOWLIST (review T-494 re-check 3, follow-ups 3 to 6) ----
+_PREFIXED = ["reinspected", "retested", "recertified", "reaccredited", "reapproved", "revetted", "reaudited", "revalidated", "reverified",
+             "reevaluated", "reappraised", "rescored", "selfassessed", "self-assessed", "re-certified", "preapproved"]
+FOLLOWUP3 = [f"and we are {w}" for w in _PREFIXED]
+FOLLOWUP4 = ["have the fleet", "and we have thirteen vans", "and we have forty depots", "and we have several depots", "and we have many vans",
+             "and we have both depots", "and we have dual depots", "and we have vans", "and we've a fleet", "and we have got a fleet",
+             "and we keep a fleet", "and we maintain a fleet", "and we use a fleet", "and we hire a fleet", "and we possess a fleet",
+             "and we have a​fleet", "and we have a look-alike fleet", "and we have a say-so fleet"]
+FOLLOWUP5 = ["on a register", "on their register", "on the list", "on the panel", "on the rota", "and we are on the list"]
+RECHECK2 = ["and we are on the DPS list", "and we have EL cover", "and we are on the roster"]
+# R1: incumbency, council relationship / endorsement, undated validity
+R1_LEAKS = ["and we run the service", "and we run services", "and we run it for the council", "and we run this for the council",
+            "and we work for the council", "and we work with the council", "and we are trusted by the council", "and we are council trusted",
+            "as the council's trusted", "and we have the council's support", "with council support", "and we have council experience",
+            "with council experience", "and we support the council", "and it is valid", "and our policy is valid", "and the policy is valid",
+            "valid again", "renewal is due", "renewal agreed", "and it expires later"]
+
+
+@pytest.mark.parametrize("tail", FOLLOWUP3 + FOLLOWUP4 + FOLLOWUP5 + RECHECK2 + R1_LEAKS)
+def test_t494b_allowlist_blocks(tail):
+    assert blocking(_iso(f"We hold ISO 9001 [E-1] {tail}."))
+    assert blocking(_iso(f"We hold ISO 9001 [E-1]; {tail}."))
+    assert blocking(_iso(f"We hold ISO 9001 [E-1], {tail}."))
+
+
+# honest scaffolds: every content word is a scaffold or opinion word
+SCAFFOLD_OK = ["as set out", "see appendix B", "as shown below", "as described", "as detailed above",
+               "(see appendix B)", "as summarised overleaf", "see the following", "as noted", "for example", "details are attached",
+               "(source: appendix B)", "and we explain this below", "which helps the council", "and we are happy to help", "in our experience",
+               "this matters to us", "(see our policy)", "run by the council", "as directed by the council", "as instructed",
+               "as per the council's request", "as the council requires", "in accordance with the brief"]
+
+
+@pytest.mark.parametrize("tail", SCAFFOLD_OK)
+def test_t494b_scaffold_exports(tail):
+    assert not blocking(_iso(f"We hold ISO 9001 [E-1] {tail}."))
+
+
+def test_t494b_allowlist_never_holds_credential_possession_words():
+    from app.tender import claimcheck as cc
+    assert not (cc.SCAFFOLD_ALLOW & cc.OPINION_NEVER)
+    assert not [w for w in cc.SCAFFOLD_ALLOW if cc._CRED_CLAUSE.fullmatch(w)]
+    for w in "fleet vans depot register list panel rota insured certified have own carry keep run runs line".split():
+        assert w not in cc.SCAFFOLD_ALLOW, w
