@@ -1,6 +1,8 @@
 """S7 backend routes: one pack, cited passages, coverage and sign-off (T-191), and the T-201 items done with them."""
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from sqlalchemy import select
 
@@ -116,6 +118,27 @@ def test_other_tenants_get_404_everywhere_and_nothing_is_signed(client, app, new
                             ("post", f"/api/packs/{pid}/signoff", {"json": SIGN}), ("post", f"/api/packs/{pid}/check", {})]:
         assert getattr(other, method)(url, **kw).status_code == 404, url
     assert db.scalar(select(Signoff)) is None and pack_status(client, pid) == "ready"
+
+
+def test_coverage_batched_queries_stay_tenant_scoped(client, app, new_client, db, outbox):
+    """T-292b (slice 1 review nit 4): with tenant A's opinion claim in the database, tenant B's own coverage (served by the batched
+    IN (...) queries) lists only B's rows, none of A's opinions, and claim counts from B's draft alone."""
+    from app.tender_models import Claim, Draft
+    pid_a, rid_a = ready_pack(client, app)
+    d_a = db.scalar(select(Draft).where(Draft.requirement_id == rid_a).order_by(Draft.version.desc()))
+    db.add(Claim(tenant_id=d_a.tenant_id, draft_id=d_a.id, seq=999, span=d_a.text.split()[0], kind="opinion", cited_ids=[],
+                 verdict="opinion", evidence_quote=None, reason="Opinion", decided_by="rule"))
+    db.commit()
+    other = new_client()
+    sign_up(other, email="o8@o.test", company="O8")
+    verify_email(other, outbox)
+    pid_b, rid_b = ready_pack(other, app)
+    a_cov = client.get(f"/api/packs/{pid_a}/coverage").json()
+    b_cov = other.get(f"/api/packs/{pid_b}/coverage").json()
+    assert len(a_cov["opinions"]) == 1 and a_cov["rows"][0]["claims"].get("opinion") == 1
+    assert [r["requirement_id"] for r in b_cov["rows"]] == [rid_b] and b_cov["opinions"] == []
+    assert "opinion" not in b_cov["rows"][0]["claims"] and rid_a not in str(b_cov) and str(d_a.id) not in str(b_cov)
+    assert other.get(f"/api/packs/{pid_a}/coverage").status_code == 404
 
 
 def test_signoff_needs_a_session(client, app, new_client):
@@ -257,7 +280,7 @@ def test_coverage_query_count_does_not_grow_with_requirements(client, app, db):
     six, q6 = run()
     assert q6 == q1 and q1 <= 18, (q1, q6)
     assert one["rows"][0] == six["rows"][0]
-    assert [r["seq"] for r in six["rows"]] == [1] + [100 + k for k in range(5)] or len(six["rows"]) == 6
+    assert [r["seq"] for r in six["rows"]] == [1] + [100 + k for k in range(5)]   # T-292b: order pinned
     extra = six["rows"][1:]
     assert all(r["claims"] == {"opinion": 1, "unsupported": 1} and r["words"] == 3 and r["answered"] is True for r in extra)
     assert len(six["opinions"]) == 5 and all(o["span"].startswith("Answer") for o in six["opinions"])

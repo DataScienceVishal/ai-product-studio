@@ -4459,6 +4459,24 @@ _COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|
                             r"|\bwithout\s+(?:any\s+)?(?:fees?|charges?|costs?|surcharges?)\b|\bwaiv(?:e[sd]?|ing|ers?)\b|\bnil\s+(?:cost|charge|fee)\b"
                             r"|\bat\s+all\s+times\b|\bany\s*time\b|\ball\s+(?:sites|cases|hours)\b"
                             r"|\b(?:around|round)[\s‐‑-]+the[\s‐‑-]+clock\b|\ball[\s‐‑-]+year[\s‐‑-]+round(?![\w‐‑-])|\bon\s+all\s+(?:[\w'-]+\s+){0,2}sites\b)")
+# T-292b: a credential, possession or insurance word makes even a one-word uncovered run a clause ("... [E-1] and we are insured."):
+# a short run is only scaffolding when it asserts no such thing. Fail closed. Covers OPINION_NEVER's credential and possession words
+# (except bare have/has/had, too common in honest scaffolding) with their word forms, plus common tender credential words. Matched on the
+# raw run and on `_fold_text(raw)` (look-alike letters, zero-width and soft-hyphen spellings). "certificate" is deliberately left out (t278
+# honest tail "(certificate on file)"); "(held on file)", "which we hold", "as approved", "as audited" block (accepted fail-closed cost).
+_CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ances?|ers?)|accredit\w*|certif(?:ied|icated|ications?)|licen[cs](?:ed|es?|ing)|"
+                          r"regist(?:ered|rations?)|approv(?:ed|als?)|vett(?:ed|ing)|audited|trained|awards?|awarded|won|holds?|held|iso|"
+                          r"members?|memberships?|qualifi(?:ed|cations?)|cover(?:ed|age)?|checked|screened|authori[sz](?:ed|ations?)|"
+                          r"compliant|compliance|chartered|bonded|indemnified|indemnity|verified|endorsed|recogni[sz]ed|dbs|own(?:s|ed)?|"
+                          r"carr(?:y|ies|ied)|employ(?:s|ed)?|operat(?:e|es|ed)|guarantee[sd]?|"
+                          r"liability|pl|cscs|niceic|rated|graded|inspected|assessed|tested|passed|cleared|clearance|prequalifi\w*|framework|"
+                          r"listed|enrolled|permit\w*|corp|underwritten|warrant\w*|protected)\b")
+
+
+def _cred_clause(raw: str) -> bool:
+    return bool(_CRED_CLAUSE.search(raw) or _CRED_CLAUSE.search(_fold_text(raw)))
+
+
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
 # heading still fails on any other predicate word or commitment-like word. Digits are fine too: `fact_triggers` still checks every figure.
@@ -4867,7 +4885,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or (n > 0 and _VL_STRONG.search(raw)):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _cred_clause(raw) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 
@@ -5168,7 +5186,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
     repeats: set[tuple[str, frozenset]] = set()   # (whole sentence text without markers, its markers) of each judged claim
     claim_at: list[tuple[int, int] | None] = []
     gap_rngs = [m.span() for m in _GAP_MARKER.finditer(draft)]
-    opinion_occ: dict[int, int] = {}
+    by_span: dict[str, int] = {}   # T-292b (T-310 S1): span -> occurrences in uncited sentences, one entry per DISTINCT opinion-candidate span
     opinion_cands: list[tuple[int, int, tuple[int, int] | None]] = []   # (index in out, occurrences in uncited sentences, sentence range or None for the T-293 route): see the T-291 pass below
     for c in model_claims:
         span = c.span.strip()
@@ -5263,8 +5281,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # T-293 (T-292): claims are deduplicated by span and only occurrences in UNCITED sentences count toward the cap.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
-        by_span = {out[i].span: n for i, n, _ in opinion_cands}
-        opinion_occ = {i: n for i, n, _ in opinion_cands}   # T-310 (T-308 C4): occurrences per claim index, for the pass below
+        by_span = {out[i].span: n for i, n, _ in opinion_cands}   # T-310 (T-308 C4): read again by the second pass below
         n_exempt = sum(by_span.values())
         has_cited = any(c.verdict == "supported" for c in out)
         for i, _, rng in opinion_cands:
@@ -5359,7 +5376,8 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
         # draft that holds a supported cited claim.
         n_sent = sum(1 for a, b in spans if strip_marks(draft[a:b]).strip())
         limit = max(1, int(n_sent * OPINION_CAP_FRACTION))
-        n_now = sum(opinion_occ.get(i, 1) for i, c in enumerate(out) if c.verdict == "opinion")   # T-310: every occurrence counts
+        # T-310: every occurrence counts. T-292b (T-310 S1): once per DISTINCT span, like the first pass (a span listed twice is not 2k)
+        n_now = sum(by_span.get(sp, 1) for sp in {c.span for c in out if c.verdict == "opinion"})
         has_sup = any(c.verdict == "supported" for c in out)
         if n_now + len(unc_ops) <= limit:
             for i, ff in unc_ops:
