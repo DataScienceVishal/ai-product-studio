@@ -257,3 +257,69 @@ honest false block that costs one edit.
 6. LOW: `_RUN_LEAD` is case-sensitive, so `AND as listed below` still blocks (fail-closed). Add `(?i)`.
 7. LOW: the `_SCAFFOLD_PHRASES` comment is now one run-on sentence over a very long line. Rewrap it and state the two conditions
    (whole run; opens its sentence or follows a citation) as a short list.
+
+## Re-check 3
+
+Branch @ 287cb386. What changed:
+- `under the framework` and `this framework` are removed from `_SCAFFOLD_PHRASES`.
+- `_RUN_LEAD` is now `(?i)` (finding 6), and the comment is rewrapped (finding 7).
+- The three R3-1 drafts are must-block in a new FULL list.
+
+Reviewer: `reviewer` (opus). Product code not edited.
+
+**Verdict: PASS.** R3-1 is fixed. Across every probe set from this review, the only tails that went from blocking on main to exporting
+on the branch are the intended bare scaffold recoveries. No framework phrase, credential word or claim-bearing run exports.
+
+### Tests
+```
+cd app/backend && /opt/venv494/bin/python -m pytest -o addopts="" -q -p no:randomly -n 4 \
+  tests/test_tender_claimcheck_t494.py tests/test_tender_claimcheck_t292b.py tests/test_tender_claimcheck_t278.py
+227 passed, 3 xfailed
+```
+I did not re-run the full suite; the builder reports 16124 passed, 0 failed.
+
+### All probe sets, main vs branch (fresh `main` worktree)
+| Set | Probes | block->export | export->block |
+|---|---|---|---|
+| t1: first-review scaffold and removal probes | 70 | 12 | 0 |
+| t2: possession, EL/DPS, assessment forms | 92 | 0 | 22 |
+| t3: framework-claim probes | 18 | 0 | 0 |
+| r1a: table A | 27 | 2 | 0 |
+| r1b: whole-run break probes | 60 | 20 | 0 |
+| r3: case-insensitive lead (new) | 13 | 6 | 0 |
+| Drafts: semicolon (15), sentence-split, citation, R2 and span shapes (39) | 54 | 4 | 0 |
+
+**Every block->export is a bare recovery phrase, optionally with a leading `and`/comma, trailing punctuation, NBSP, a trailing ZWSP or a
+homoglyph spelling of the phrase.** Examples: `as listed below`, `listed above.`, `(as listed below)`, `and, as listed below`, `passed to
+the council;`, `where the weather permits`, `tried and tested`, `tried and tеsted`, `and passed to us`, and in draft form
+`[E-1] and,, as listed below.` and `[E-1] & as listed below.`. None of them carries a credential word or a subject or verb.
+
+**R3-1 verified:** these all block on both trees:
+- `We are a supplier [E-1] under the framework.`
+- `We are on the council approved list [E-1] under the framework.`
+- `We hold ISO 9001 [E-1] under the framework.`
+- `We hold ISO 9001 [E-1]; under the framework.`
+- `We hold ISO 9001 [E-1]; this framework.`
+
+All 27 framework drafts in the semicolon and sentence-split sets also block on both trees, as do the framework rows in t1 and t3
+(`under the framework`, `this framework`, `this Framework`, `this frаmework`, `under the framework agreement`, ...).
+
+**Case-insensitive lead:** `AND as listed below`, `And as listed below`, `aNd where permitted`, `AND, tried and tested`,
+`AND\xa0as listed below` and `AND passed to us` now export. These are the same bare phrases that already recover with a lowercase `and`.
+These still block: `AND this framework`, `AND under the framework`, `AND we are as listed below`, `And and as listed below`, `ANDas listed
+below`, `АND as listed below` (Cyrillic A), and `AND as listed below and insured`. The lead only strips the word `and`, which is a stop
+word, so the change cannot recover any run that the lowercase form did not already recover.
+
+### Follow-ups (none exports anything main blocked; carry to the allowlist task)
+3. The `re`/`pre`/`self` prefix only applies to `assessed`. `reinspected`, `retested`, `recertified`, `reaccredited`, `reapproved`,
+   `revetted`, `reaudited`, `revalidated`, `reverified`, `reevaluated`, `reappraised`, `rescored`, `selfassessed` still export on both
+   trees.
+4. `_POSSESS` is narrow, not fail-closed. These still export: `have the fleet`, number words above twelve, `several`/`many`/`both`/`dual`,
+   bare plurals (`have vans`), `we've a fleet`, `have got a fleet`, other verbs (`keep`, `maintain`, `use`, `hire`, `possess`), and
+   `have a​fleet`. A hyphen bypasses the noun exclusion (`have a look-alike fleet`, `a say-so`).
+5. These list words still export: `on a register`, `on their register`, `on the list`, `on the panel`, `on the rota`.
+6. LOW: a few honest forms still block (fail-closed): `as listed belоw` (Cyrillic o), `and and as listed below`, and `and;` before a
+   phrase. Also, `under the framework` / `this framework` are honest false blocks again, by design. They cost one edit.
+
+### Merge conditions
+The lead confirms the full suite is green on 287cb386 (the builder reports 16124 passed, 0 failed), then merges to `main`.
