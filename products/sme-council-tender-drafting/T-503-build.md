@@ -21,3 +21,11 @@ Full `pytest -o addopts="" -q -p no:randomly -n 8 tests` from app/backend (venv 
 ## Not done / notes
 - No-hyphen forms (`DWP Owned sites,`), `Top/Premier/Prime/Flagship` and all-caps `MY/HER/OURS` left as accepted gaps (honest-name risk).
 - Lowercase `we` after an honest lead is blocked by an unrelated rule in some of my ad-hoc checks (evidence-dependent); the t503 HONEST rows use `We`, as in t502.
+
+## R1 (review CHANGES, 7a6fcaba)
+- B1: `run`, `backed`, `funded` are back in the suffix list; only `based` stays out (`Leeds-based` exports). The seven reviewer leaks are LEAK rows (We/we). `Council-funded`, `NHS-funded`, `Lottery-funded`, `Council-run`, `NHS-Run` are now pinned as blocking (accepted fail-closed cost, in the test docstring). `Short-Run Press` blocks again too (it blocked on main as well), so it moved from HONEST to the pinned list. The NHS-Run test no longer depends on evidence (L3).
+- L2: `maintained` removed (`Council-maintained schools` exports). `occupied` and `tenanted` stay.
+- L1: `_QUANT_NAMES` exempts All Saints, All Hallows, All Souls, Many Hands in the quantifier rule (no-location-noun branch only; `At All Saints sites,` already blocked on main and is unchanged). `At All DWP,` still blocks.
+- L4: comment says why `_LEAD_QUANT_WORD` omits `our|own`.
+- Reviewer rprobe (89 leads, We and we): 54 block on main. Main-block/branch-export: 4, all the intended `-based` removal (`At Acme-based sites,`, `At Leeds-based sites,`, `At Leeds-based Acme sites,`, `For Leeds-based Acme Group,`); 0 others. Newly blocked on branch: 12, all intended leaks (DWP-Owned, -occupied, -tenanted, Biggest-Ever, quantifier leads) plus two honest names left unexempted as not on the list: `For Both Sides,`, `At Each Other,`.
+- T-502 lead probe: honest_blocked 24, leak_exported 0. Full suite: 16533 passed, 74 skipped, 57 xfailed, 0 failed (395 s).

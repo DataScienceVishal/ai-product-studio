@@ -4,7 +4,7 @@ import pytest
 from app.tender.claimcheck import ClaimItem, apply_rules, blocking
 from tests.test_tender_claimcheck_t500 import _EV as _EV0
 
-_EV = {1: _EV0[1] + " Sites include DWP, HMRC and NHS premises. Leeds. Marlowe. Council. Acme Group. Lottery. Rolls-Royce. Stoke-on-Trent. Short-Run Press. Newcastle-under-Lyme."}
+_EV = {1: _EV0[1] + " Sites include DWP, HMRC and NHS premises. Leeds. Marlowe. Council. Acme Group. Lottery. Rolls-Royce. Stoke-on-Trent. Short-Run Press. Newcastle-under-Lyme. All Saints. All Saints Academy. All Saints Primary School. All Hallows. All Souls. Many Hands."}
 
 
 def _draft(draft, ev=_EV):
@@ -18,15 +18,20 @@ LEAKS = [
     # F2: hyphenated superlative compounds, ASCII and U+2010 / U+2011 hyphens
     "At Leeds's Biggest-Ever sites,", "At Leeds's Largest-Ever sites,", "At Leeds's Largest‐ever sites,", "At Leeds's Largest‑ever sites,",
     # F3: occupied / tenanted / maintained
-    "At DWP-occupied sites,", "At DWP-tenanted sites,", "At DWP-maintained premises,", "At DWP-Occupied sites,",
+    "At DWP-occupied sites,", "At DWP-tenanted sites,", "At DWP-Occupied sites,",
+    # R1 B1: funding / backing / running by a named body is a claim about who holds the place
+    "For Council-backed Acme Group,", "For Government-backed Acme Group,", "For DWP-funded Acme Group,", "As NHS-funded Acme,", "As Council-run Acme Group,",
+    "At Acme-run sites,", "At Marlowe-run Leeds sites,",
     # T-501 S2: quantifier lead with no location noun
     "At Each DWP,", "At All DWP,", "At Both DWP,", "Across All DWP,",
 ]
 HONEST = [
-    # S1: descriptors of location, funding or operation, not possession
-    "For Leeds-based Acme Group,", "At Council-funded schools,", "At NHS-funded sites,", "At Lottery-funded sites,", "At Council-run sites,",
+    # S1: "-based" is location, not possession
+    "For Leeds-based Acme Group,", "At Council-maintained schools,", "At DWP-based sites,",
+    # R1 L1: real names that start with a quantifier word
+    "At All Saints,", "For All Saints,", "At All Saints Academy,", "For All Saints Primary School,", "At All Hallows,", "At All Souls,", "At Many Hands,",
     # F2: ordinary hyphenated names
-    "At Rolls-Royce,", "At Stoke-on-Trent,", "At Short-Run Press,", "At Newcastle-under-Lyme,",
+    "At Rolls-Royce,", "At Stoke-on-Trent,", "At Newcastle-under-Lyme,",
     # unchanged honest leads
     "At DWP sites,", "For the NHS,", "At Leeds's sites,",
 ]
@@ -43,9 +48,15 @@ def test_honest_leads_export(lead):
     assert not _draft(f"{lead} We hold ISO 9001 [E-1].")
 
 
-def test_nhs_run_title_case_no_longer_hits_suffix_rule():
-    # recorded outcome: with "run" off the suffix list, "At NHS-Run sites," exports (accepted either way in the T-503 brief)
-    assert not _draft("At NHS-Run sites, We hold ISO 9001 [E-1].")
+@pytest.mark.parametrize("lead", ["At Council-funded schools,", "At NHS-funded sites,", "At Lottery-funded sites,", "At Council-run sites,", "At NHS-Run sites,", "At Short-Run Press,"])
+def test_funded_run_descriptors_pinned_blocked(lead):
+    """Accepted fail-closed cost (R1 B1): honest "Council-funded" / "Council-run" leads block again, because (Short-Run Press blocked on main too) "For DWP-funded Acme Group," and
+    "At Acme-run sites," are leaks the rule must catch and the suffix list cannot tell the two apart."""
+    assert _draft(f"{lead} We hold ISO 9001 [E-1].")
+
+
+def test_quantifier_name_exemption_is_narrow():
+    assert _draft("At All DWP, We hold ISO 9001 [E-1].") and _draft("At All Saints DWP, We hold ISO 9001 [E-1].")
 
 
 def test_pronoun_half_stays_case_aware():
@@ -55,7 +66,7 @@ def test_pronoun_half_stays_case_aware():
     assert not c._LEAD_POSSESS.search("HER sites")
 
 
-@pytest.mark.parametrize("suffix", ["led", "let", "staffed", "contracted", "based", "backed", "funded", "run"])
+@pytest.mark.parametrize("suffix", ["led", "let", "staffed", "contracted", "based", "maintained"])
 def test_suffixes_left_out_on_purpose(suffix):
     from app.tender import claimcheck as c
     assert not c._LEAD_POSSESS.search(f"Council-{suffix}")

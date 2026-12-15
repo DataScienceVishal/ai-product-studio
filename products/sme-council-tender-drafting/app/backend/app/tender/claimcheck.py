@@ -5116,11 +5116,14 @@ SCAFFOLD_WORDS = frozenset(
 # T-501: location nouns allowed ONLY at the end of a leading proper-noun lead ("At DWP sites,"). NOT in SCAFFOLD_WORDS: as tail words they would
 # let "ISO 9001 at both offices" export. "depot(s)" stays out (T-494 pins it as a fleet word).
 _LOCATION_NOUNS = frozenset("sites site estate office offices premises schools buildings".split())
-_LEAD_QUANT_WORD = re.compile(r"(?i)\b(?:all|each|every|both|many|most|several|some|few|various|numerous|any)\b")
 _LEAD_QUANTIFIER = re.compile(r"(?i)\b(?:all|each|every|both|many|most|several|some|few|various|numerous|any|our|own)\b")
+# T-503: the no-location-noun branch uses the same list WITHOUT "our"/"own" ("our" is claimish and blocks elsewhere; "own" is not a count), and exempts a
+# small fixed set of real two-word names that start with a quantifier word (schools, churches, charities).
+_LEAD_QUANT_WORD = re.compile(r"(?i)\b(?:all|each|every|both|many|most|several|some|few|various|numerous|any)\b")
+_QUANT_NAMES = re.compile(r"(?i)\b(?:all\s+(?:saints|hallows|souls)|many\s+hands)\b")
 # T-502: a possessive pronoun ("Their DWP sites,"), a hyphenated possession word ("DWP-owned sites,") or a superlative in any case ("Leeds's Biggest premises,")
 # anywhere in a proper-noun lead says something about who owns, runs or ranks the place: the lead no longer just names it, so it falls through and blocks.
-_LEAD_POSSESS = re.compile(r"\b(?:[Tt]heirs?|THEIRS?|[Ii]ts|[Hh]is|[Hh]ers?|[Yy]ours?|YOURS?|[Mm]y|[Oo]urs)\b|[-\u2010\u2011](?i:owned|leased|rented|operated|managed|held|controlled|occupied|tenanted|maintained)\b")
+_LEAD_POSSESS = re.compile(r"\b(?:[Tt]heirs?|THEIRS?|[Ii]ts|[Hh]is|[Hh]ers?|[Yy]ours?|YOURS?|[Mm]y|[Oo]urs)\b|[-\u2010\u2011](?i:owned|leased|rented|run|backed|funded|operated|managed|held|controlled|occupied|tenanted)\b")
 # A fixed list, not an "-est" pattern: Budapest, Everest, Ernest and Mine Rescue are honest names. "top" and "premier" are left out (Premier Inn).
 # "ITS" / "HIS" in capitals already block on main through another rule (pinned as strict xfail in the T-502 tests).
 _SUPERLATIVES = frozenset("best biggest largest greatest leading foremost finest busiest highest newest oldest smallest fastest widest tallest longest cheapest "
@@ -5140,7 +5143,7 @@ def _proper_lead(content, raw: str) -> bool:
     loc = [w.casefold() in _LOCATION_NOUNS for w in words]
     if not any(loc):
         # T-503: a quantifier in the run ("At Each DWP,", "At All DWP,") counts places, which a plain name never does
-        if _LEAD_QUANT_WORD.search(raw):
+        if _LEAD_QUANT_WORD.search(_QUANT_NAMES.sub("", raw)):
             return False
         return all(w[0].isupper() for w in words)
     first = loc.index(True)
