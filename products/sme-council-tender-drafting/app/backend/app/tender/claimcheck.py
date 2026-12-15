@@ -376,8 +376,9 @@ def _scale_at(m: re.Match, s: str) -> re.Match | None:
     if not sc:
         return None
     w = sc.group(1).lower()
-    if sc.group(0)[:1].isspace() and re.match(r"\s*&|\.\s*[A-Z]", s[sc.end():]):
-        return None     # T-496 C-1: "\u00a35 M&S", "\u00a35  M. Smith": a capital initial or a name, not a scale
+    if sc.group(0)[:1].isspace() and len(w) == 1 and re.match(r"\s*&" if sc.group(1).islower() else r"\s*&|\.\s*[A-Z]", s[sc.end():]):
+        return None     # T-496 C-1 / R1-1: "\u00a35 M&S", "\u00a35  M. Smith": a SINGLE-LETTER initial or a name, not a scale; a scale WORD
+                        # ending a sentence ("\u00a35 million. The", "\u00a35 bn. The") and a lower-case "\u00a35 m. The" stay read
     if m.group(1) or w in ("million", "billion", "bn") or (w == "k" and not sc.group(0)[:1].isspace()):
         return sc
     return None

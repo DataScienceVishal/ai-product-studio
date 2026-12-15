@@ -144,3 +144,25 @@ def test_s1_list_marker_before_next_figure_exports_identical_text(fig):
 @pytest.mark.parametrize("fig", ["£5 (b)", "£5 (m) £6", "£5 (k) £6", "£5 (bn) £6"])
 def test_s1_real_units_and_trailing_letter_still_block(fig):
     assert not _sup(fig, "£5")
+
+
+# ---- re-check 1 R1-1: the initial/name refusal applies to a single-letter scale only; a scale word ending a sentence stays read
+@pytest.mark.parametrize("fig,ev", [
+    ("£5 million", "£5 million. Employers' liability cover is £10 million."),
+    ("£10 million", "£10 million. This meets the council requirement."),
+    ("£5 million", "£5 million. The firm grew."),
+    ("£5 bn", "£5 bn. The firm grew."),
+    ("£5 m", "£5 m. The firm grew."),
+    ("£5,000", "£5 thousand. Staff grew."),
+    ("£5 million", "£5 million & rising."),
+    ("£5 billion", "£5 billion. The firm grew."),
+    ("£5 mn", "£5 mn. The firm grew."),
+])
+def test_r1_1_scale_word_ending_sentence_exports(fig, ev):
+    assert _sup(fig, ev)
+    assert _sup(fig, ev, lead="Turnover was")
+
+
+@pytest.mark.parametrize("ev", ["£5 M. Smith signed", "£5 M&S stores", "£5 m&s stores", "£5 K. Jones", "£5  M&S stores"])
+def test_r1_1_single_letter_initial_still_refused(ev):
+    assert not _sup("£5m", ev)
