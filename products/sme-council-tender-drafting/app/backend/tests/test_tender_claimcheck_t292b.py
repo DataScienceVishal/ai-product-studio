@@ -32,3 +32,39 @@ def test_boundary_repeated_occurrences_of_duplicate_listing_still_count_each_occ
     assert blocking(apply_rules(d, [SUP, _op(REP), _op(REP)], EV, set()))
     d = _draft(9, [REP, REP, "We take pride in our work."])                                          # exactly 3
     assert not blocking(apply_rules(d, [SUP, _op(REP), _op(REP)], EV, set()))
+
+
+# ---- item 3: short uncovered clause carrying a credential ----
+ISO_EV = {1: "Our company holds ISO 9001 certification for quality management."}
+
+
+def _iso(draft, span="We hold ISO 9001 [E-1]"):
+    c = ClaimItem(span=span, kind="factual", cited_ids=[1], verdict="supported", evidence_quote="holds ISO 9001 certification", reason=None)
+    return apply_rules(draft, [c], ISO_EV, set())
+
+
+import pytest
+
+
+@pytest.mark.parametrize("tail", ["and we are insured", "and we are accredited", "and we are certified", "and are fully insured",
+                                  "and we are licensed", "and we are members of the trade body", "and we hold public liability cover",
+                                  "and we are vetted", "and we won an award"])
+def test_short_uncovered_credential_clause_blocks(tail):
+    """Leak reproduced on main: 'We hold ISO 9001 [E-1] and we are insured.' exported (a 1-word clause is below _FRAG_MIN_WORDS)."""
+    out = _iso(f"We hold ISO 9001 [E-1] {tail}.")
+    assert blocking(out)
+    assert any(c.verdict == "unchecked" for c in out)
+
+
+def test_the_probe_sentence_blocks():
+    assert blocking(_iso("We hold ISO 9001 [E-1] and we are insured."))
+
+
+@pytest.mark.parametrize("tail", ["and we are proud", "and we are friendly", "and we are honest"])
+def test_short_pure_opinion_clause_stays_exportable(tail):
+    """Honest twin: a short uncovered clause with no credential/possession word is scaffolding, as before."""
+    assert not blocking(_iso(f"We hold ISO 9001 [E-1] {tail}."))
+
+
+def test_cited_claim_alone_still_exports():
+    assert not blocking(_iso("We hold ISO 9001 [E-1]."))
