@@ -114,3 +114,12 @@ that "and we have a site/contract" then exports. Previously-honest forms in exis
 - FULL backend suite on commit `176cbb28`: **16256 passed, 73 skipped, 55 xfailed, 0 failed** (7m34s).
   Command: `cd app/backend && python -m pytest -o addopts="" -q -p no:randomly -n 8` in a venv from `requirements-dev.txt` + `pytest-xdist`, with local
   Postgres 16 started (`pg_ctlcluster 16 main start`, role/db `studio`/`starter_test`).
+
+## R1 fixes (review findings 1-8; 9 is a follow-up task)
+- 1: `run` removed from `SCAFFOLD_WORDS`; whole phrase `run by the council` added to `_SCAFFOLD_PHRASES`.
+- 2: a short run holding `council` with we/our/us (or `trusted`/`experience`, or `council support`) is a clause. `which supports the council` still exports.
+- 3: `valid expires expire renewal due` count as scaffolding only when the same run holds a digit (`_DATE_GATED`).
+- 4: `requires require request instructed directed accordance` added (not `line`).
+- 5: comment and docstring reworded to be true. 7: new t318 sibling test pins the exact hidden-figures reason. 8: duplicate `outlined` removed.
+- 6: 21 relationship/incumbency/validity tails added to the probe LEAK set and as must-block tests in the T-494 tests (x3 separators); `run runs line` added to the purity test; 6 new honest scaffold tests.
+- Probe (T-494b, 50,091 drafts): leak exported **12 of 42,336** (was 12 of 41,958; the 12 are the 4 carried acronym tails, finding 9, and all 21 new leak tails block). Honest drafts blocked **4,836 of 7,755** (was 4,947). Newly blocked honest tails vs 176cbb28: none.

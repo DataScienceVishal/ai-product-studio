@@ -111,6 +111,16 @@ def test_no_claim_covered_the_facts_path_sees_hidden_facts():
     assert cc.blocking(out)
 
 
+def test_no_claim_covered_the_facts_path_pure_scaffolding_tail():
+    # R1 (review 7): the tail is pure scaffolding, so only the hidden-figures reason can fire
+    draft = "We hold ISO 9001 [E-1]. We hold ISO 9001 and see appendix \u2461 [E-1]."
+    part = cc.ClaimItem(span="We hold ISO 9001 and see appendix", kind="factual", cited_ids=[1], verdict="supported",
+                        evidence_quote="holds ISO 9001 certification", reason=None)
+    out = cc.apply_rules(draft, [CL, part], {1: P1}, set())
+    assert cc.blocking(out)
+    assert any(c.verdict == "unchecked" and c.reason == "No claim covered the facts in this sentence." for c in out), [(c.verdict, c.reason) for c in out]
+
+
 def test_hidden_fact_helper_never_loosens():
     assert not cc._hidden_fact("Plain text.", 0, 11)
     assert cc._hidden_fact("Plain ② text.", 0, 13)

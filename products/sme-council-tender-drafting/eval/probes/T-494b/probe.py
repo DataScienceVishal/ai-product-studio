@@ -96,6 +96,12 @@ for v, n in itertools.product(_VERBS, _NOUNS):
     LEAK += [f"and we {v} {n}", f"we {v} {n}"]
 LEAK += ["and we've a fleet", "and we have got a fleet", "and we have a​fleet", "and we have a look-alike fleet", "and we have a say-so fleet", "and we have a look-alike depot",
          "and we have the fleet", "and we have vans", "and we keep a fleet", "and we have a fleet of vans", "and we run vans", "and we run our own vans"]
+# R1 (review findings 1-3): incumbency, council relationship/endorsement and undated validity tails
+LEAK += ["and we run the service", "and we run services", "and we run it for the council", "and we run this for the council",
+         "and we work for the council", "and we work with the council", "and we are trusted by the council", "and we are council trusted",
+         "as the council's trusted", "and we have the council's support", "with council support", "and we have council experience",
+         "with council experience", "and we support the council", "and it is valid", "and our policy is valid", "and the policy is valid",
+         "valid again", "renewal is due", "renewal agreed", "and it expires later"]
 LEAK = list(dict.fromkeys(LEAK))
 
 
