@@ -109,7 +109,7 @@ def claimcheck_spec_sha256(version: str) -> str:
     return hashlib.sha256(CLAIMCHECK_SPECS[version].system.encode()).hexdigest()
 
 _BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
-_NUM = re.compile(r"(?:(£)[ \t\u00a0]*)?(\d[\d,]*(?:\.\d+)?)(%)?")   # T-496 F-2: "£ 5" (space/NBSP/tab after the sign) is the pound figure £5
+_NUM = re.compile(r"(?:(£)[ \t\u00a0]*(?:\r?\n[ \t\u00a0]*)?)?(\d[\d,]*(?:\.\d+)?)(%)?")   # T-496 F-2: "£ 5" (space/NBSP/tab after the sign) is the pound figure £5; T-497 F-6: so is a sign wrapped onto the next line ("£\n5", one line break only: a PDF line wrap)
 _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3,5}|\bCHAS\b|\bSafe\s?Contractor\b|\bBICSc\b|"
                    r"\bConstructionline\b|\bCyber\s+Essentials(?:\s+Plus)?\b|\bSSIP\b|\bOHSAS\s?\d+|\bPAS\s?\d+")
 # T-395: a name may hold any Unicode letter (Núñez, Zoë, L'Oréal, a Cyrillic look-alike inside a Latin name): the capital that starts a
