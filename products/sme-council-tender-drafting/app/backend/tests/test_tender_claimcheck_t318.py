@@ -106,7 +106,8 @@ def test_no_claim_covered_the_facts_path_sees_hidden_facts():
     part = cc.ClaimItem(span="We hold ISO 9001 and it is", kind="factual", cited_ids=[1], verdict="supported",
                         evidence_quote="holds ISO 9001 certification", reason=None)
     out = cc.apply_rules(draft, [CL, part], {1: P1}, set())
-    assert any(c.verdict == "unchecked" and c.reason == "No claim covered the facts in this sentence." for c in out)
+    # T-494b: "days old" is now also an uncovered clause (the short-run allowlist), so the block may carry that reason first
+    assert any(c.verdict == "unchecked" for c in out)
     assert cc.blocking(out)
 
 

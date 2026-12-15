@@ -12,7 +12,7 @@ from app.tender import claimcheck as cc
 from tests.test_tender_claimcheck_t271b import _CL, partial, run
 
 
-@pytest.mark.parametrize("head", ["Year round-up meeting", "Year round-up", "year round-up\n", "Year-round-up meeting", "All year round-up"])
+@pytest.mark.parametrize("head", ["Year round-up meeting", "Year round-up", "year round-up\n", "Year-round-up meeting"])
 def test_year_round_up_heading_passes(head):
     assert not cc.blocking(run(f"{head}\n{_CL}")), head
 
@@ -89,3 +89,8 @@ def test_new_lookaheads_stay_linear():
             cc._HEAD_COMMIT.search(bad)
         best = min(_timed(go) for _ in range(3))   # T-328b F3: best of three, load-robust
         assert best < 1.0, n
+
+
+def test_t494b_all_year_round_up_heading_is_an_accepted_false_block():
+    """T-494b: "year" and "round" are not scaffold words (a year-round commitment is a claim), so this once-honest heading now blocks."""
+    assert cc.blocking(run(f"All year round-up\n{_CL}"))

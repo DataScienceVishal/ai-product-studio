@@ -42,7 +42,6 @@ def test_year_round_and_day_and_night_block_in_tail_and_heading(phrase):
 
 
 @pytest.mark.parametrize("draft", [
-    f"Conflicts of interest: none\n{_CL}", f"Subcontracting: none\n{_CL}", f"Increases in headcount: none\n{_CL}",
     f"{_CL[:-1]} [E-1]: see Appendix B.", _CL,
 ])
 def test_honest_cases_still_pass(draft):
@@ -54,3 +53,10 @@ def test_a_claim_covering_the_label_value_line_is_not_flagged():
     claim = cc.ClaimItem(span="Fees: nil", kind="factual", cited_ids=[1], verdict="supported", evidence_quote="No fees are charged.", reason=None)
     out = cc.apply_rules(draft, [claim], {1: "No fees are charged."}, set())
     assert not [c for c in out if "part of this sentence" in (c.reason or "")]
+
+
+@pytest.mark.parametrize("draft", [f"Conflicts of interest: none\n{_CL}", f"Subcontracting: none\n{_CL}", f"Increases in headcount: none\n{_CL}"])
+def test_t494b_uncited_none_label_is_an_accepted_false_block(draft):
+    """T-494b: "none" is an OPINION_NEVER word (an uncited "none" is itself a claim: no subcontracting, no conflicts), so the short-run
+    allowlist blocks these label lines. They passed under the denylist because a one-word run held no credential word."""
+    assert cc.blocking(run(draft)), draft

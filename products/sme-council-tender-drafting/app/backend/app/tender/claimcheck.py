@@ -5095,7 +5095,9 @@ SCAFFOLD_WORDS = frozenset(
     "again namely etc requested required agreed council pdf "
     # T-494b: nouns of "have a look/say/comment/word" and the passive "run by the council"; vague unfalsifiable adjectives the T-292b honest-tail tests keep
     "look say comment moment chat word view run local experienced trusted safe secure uniformed family firm "
-    "reflects reflect matters matter think thinks experience help helps support supports source explain explains policy policies".split())
+    "reflects reflect matters matter think thinks experience help helps support supports source explain explains policy policies "
+    # T-494b: bare subject/predicate words around a claim whose dates and figures other rules check ("Our staff are ...", "expires 31 March 2027")
+    "staff expires expire valid renewal due".split())
 SCAFFOLD_ALLOW = OPINION_VOCAB | SCAFFOLD_WORDS
 _BAD_ALLOW = sorted(w for w in SCAFFOLD_ALLOW if w in OPINION_NEVER or _CRED_CLAUSE.fullmatch(w))
 if _BAD_ALLOW:   # explicit check (survives python -O): the allowlist must never hold a credential, possession or OPINION_NEVER word
