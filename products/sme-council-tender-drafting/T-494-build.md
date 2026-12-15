@@ -33,3 +33,9 @@ Branch `p/sme-council-tender-drafting/T-494`. Code: `app/backend/app/tender/clai
 - Tests: t494 now has 24 `AROUND` must-block rows (every probe in the review table A) and `and as listed below`, `, where permitted`, `and tried and tested` as must-export. t494+t292b+t278: 203 passed, 3 xfailed.
 - Re-measure (main vs branch, 59 must-block incl. the 24 AROUND tails, 23 must-export, plus 54 t292b leaks, 161 honest, 46 t278 literals): block->export is 16 tails, all of them whole-run recovery phrases from the must-export list; 0 invented tails (including every review probe and every t292b leak) go block->export. The earlier "0" claim only covered the t292b corpus; this run includes claims built around each recovery phrase.
 - Findings 3-5 (re/pre on other verbs, wider `_POSSESS`, on a/the list/panel/rota) left as follow-ups.
+
+## Re-check 2 fixes (reviews/T-494-review.md, R1/R2)
+- R1: a run is split at `;`, so "and we are appointed; under the framework" left the phrase as its own run. `_cred_clause(raw, recover)` now recovers a scaffold-only run only when no earlier run in the same sentence has any words (`not any(runs[:n])`): it must open its sentence or follow a citation. Otherwise the normal `_CRED_CLAUSE` check applies (fail closed).
+- R2 (trivial, done): lead strip is `and\b[\s,]*`, so "and, as listed below" and "and, this framework" now export.
+- Tests: 14 `SEMI` must-block rows (all R1 examples plus semicolon variants of every other recovery phrase), plus must-export `and, as listed below`, `and, this framework`, `; under the framework`, `; where permitted` (phrase right after a citation and semicolon). t494+t292b+t278: 221 passed, 3 xfailed.
+- Re-measure (main vs branch, all must-block incl. AROUND and SEMI plus t292b leaks): 0 invented tails block->export; all must-export recoveries export; honest and t278 sets: 0 block->export.

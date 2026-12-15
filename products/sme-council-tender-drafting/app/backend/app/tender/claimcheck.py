@@ -4550,18 +4550,19 @@ _NUMW = r"(?:a|an|our|own|\d+|two|three|four|five|six|seven|eight|nine|ten|eleve
 _POSSESS = re.compile(r"(?i)\b(?:have|has|had|run|runs|lease|leases|leased)\s+(?:(?:\w+ly|also|always|now|still|just|even)\s+){0,2}" + _NUMW +
                       r"\s+(?!(?:look|say|word|moment|chance|chat|think|view|duty|plan)\b)\w+")
 # T-494: exact honest scaffold phrases. A phrase is recovered ONLY when it is the whole run (optionally led by "and" or a comma and followed
-# by punctuation): the phrase itself can carry a claim ("and we are on this framework", "and we are listed above", "and we trade where
+# by punctuation) AND only when it opens its sentence or follows a citation with no other uncovered run before it (a run after a
+# semicolon is split off: "and we are appointed; under the framework" must block): the phrase itself can carry a claim ("and we are on this framework", "and we are listed above", "and we trade where
 # permitted"), so it is never removed from inside a longer run. "as listed below and we are accredited" therefore still blocks.
 _SCAFFOLD_PHRASES = re.compile(r"(?i)(?:as\s+listed\s+(?:below|above)|listed\s+above|passed\s+to\s+(?:us|the\s+council)|where\s+permitted|"
                                r"as\s+permitted|as\s+time\s+permits|where\s+the\s+weather\s+permits|tried\s+and\s+tested|"
                                r"under\s+the\s+framework|this\s+framework)")
-_RUN_LEAD, _RUN_TAIL = re.compile(r"^[\s,;(\[]*(?:and\s+)?"), re.compile(r"[\s.,;:)\]]*$")
+_RUN_LEAD, _RUN_TAIL = re.compile(r"^[\s,;(\[]*(?:and\b[\s,]*)?"), re.compile(r"[\s.,;:)\]]*$")
 
 
-def _cred_clause(raw: str) -> bool:
+def _cred_clause(raw: str, recover: bool = True) -> bool:
     for t in (raw, _fold_text(raw)):
         t = _RUN_TAIL.sub("", _RUN_LEAD.sub("", t, count=1), count=1)
-        if _SCAFFOLD_PHRASES.fullmatch(t):
+        if recover and _SCAFFOLD_PHRASES.fullmatch(t):
             continue
         if _CRED_CLAUSE.search(t) or _POSSESS.search(t):
             return True
@@ -4976,7 +4977,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _cred_clause(raw) or (n > 0 and _VL_STRONG.search(raw)):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _cred_clause(raw, not any(runs[:n])) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 
