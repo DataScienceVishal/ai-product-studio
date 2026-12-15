@@ -1,6 +1,8 @@
 """S7 backend routes: one pack, cited passages, coverage and sign-off (T-191), and the T-201 items done with them."""
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from sqlalchemy import select
 
@@ -116,6 +118,18 @@ def test_other_tenants_get_404_everywhere_and_nothing_is_signed(client, app, new
                             ("post", f"/api/packs/{pid}/signoff", {"json": SIGN}), ("post", f"/api/packs/{pid}/check", {})]:
         assert getattr(other, method)(url, **kw).status_code == 404, url
     assert db.scalar(select(Signoff)) is None and pack_status(client, pid) == "ready"
+
+
+def test_coverage_is_tenant_scoped_and_other_tenants_get_404(client, app, new_client, db, outbox):
+    """T-292b (slice 1 review nit 4): tenant B cannot read tenant A's coverage, and B's own coverage holds none of A's rows or opinions."""
+    pid, rid = ready_pack(client, app)
+    assert client.get(f"/api/packs/{pid}/coverage").status_code == 200
+    other = new_client()
+    sign_up(other, email="o8@o.test", company="O8")
+    verify_email(other, outbox)
+    r = other.get(f"/api/packs/{pid}/coverage")
+    assert r.status_code == 404 and str(rid) not in r.text
+    assert other.get(f"/api/packs/{uuid.uuid4()}/coverage").status_code == 404
 
 
 def test_signoff_needs_a_session(client, app, new_client):
@@ -257,7 +271,7 @@ def test_coverage_query_count_does_not_grow_with_requirements(client, app, db):
     six, q6 = run()
     assert q6 == q1 and q1 <= 18, (q1, q6)
     assert one["rows"][0] == six["rows"][0]
-    assert [r["seq"] for r in six["rows"]] == [1] + [100 + k for k in range(5)] or len(six["rows"]) == 6
+    assert [r["seq"] for r in six["rows"]] == [1] + [100 + k for k in range(5)]   # T-292b: order pinned
     extra = six["rows"][1:]
     assert all(r["claims"] == {"opinion": 1, "unsupported": 1} and r["words"] == 3 and r["answered"] is True for r in extra)
     assert len(six["opinions"]) == 5 and all(o["span"].startswith("Answer") for o in six["opinions"])
