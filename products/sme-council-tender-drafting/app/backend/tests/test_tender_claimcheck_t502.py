@@ -16,7 +16,11 @@ LEAKS = ["Their DWP sites,", "At Their DWP sites,", "DWP-owned sites,", "At DWP-
          "At Its DWP sites,", "At His Leeds office,", "At Your Leeds office,", "At Leeds's Biggest premises,", "Leeds's Biggest premises,", "At Leeds's Largest sites,",
          "At Leeds's Largest,", "At DWP's Busiest sites,", "At Leeds's Best premises,", "At Leeds's Finest premises,", "At Leeds's Leading premises,"]
 HONEST = ["At DWP sites,", "For the NHS,", "At McKenzie Cleaning,", "At NHS Fife,", "Across the UK,", "At Leeds's sites,", "At Leeds office,", "Across NHS and DWP sites,",
-          "In the Marlowe estate,", "At Council schools,", "At Eastvale,"]
+          "In the Marlowe estate,", "At Council schools,", "At Eastvale,",
+          # T-502 re-check: "...est" names and words, all-caps acronyms that spell a pronoun, brand words
+          "At Budapest sites,", "At Bucharest office,", "At Everest sites,", "At Ernest Bevin sites,",
+          "At Premier Inn sites,", "At Mine Rescue sites,"]
+_EV[1] += " Budapest. Bucharest. Everest. Ernest Bevin. ITS. HIS. Premier Inn. Mine Rescue."
 
 
 @pytest.mark.parametrize("lead", LEAKS)
@@ -39,3 +43,10 @@ def test_el_corte_ingles_named_in_evidence_exports(name):
 
 def test_el_corte_ingles_not_in_evidence_blocks():
     assert _draft("At El Corte Ingles, We hold ISO 9001 [E-1].", {1: _EV0[1]})
+
+
+# Pre-existing on main (not T-502): all-caps acronyms that spell a pronoun ("ITS", "HIS") already block through another lead rule; fails closed.
+@pytest.mark.xfail(strict=True, reason="pre-existing: acronym spelling a pronoun blocks via an earlier lead rule")
+@pytest.mark.parametrize("lead", ["At ITS sites,", "At HIS sites,"])
+def test_pronoun_acronym_lead_exports(lead):
+    assert not _draft(f"{lead} We hold ISO 9001 [E-1].")
