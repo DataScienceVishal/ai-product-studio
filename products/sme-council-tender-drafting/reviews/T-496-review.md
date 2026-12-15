@@ -86,3 +86,28 @@ These are unrealistic strings, but they break the fail-closed bar the branch set
 
 ### Tests
 - t496 + t495 + t493 + t492 + t490c on 60b664cd: **736 passed, 9 warnings, 15.5 s**. Not re-run in full, because I changed no code (the builder reports 15,991 passed, 0 failed).
+
+## Re-check 2 (head 754de8b7)
+
+**Verdict: PASS.** R1-1 is fixed, every C-1 must-block form still blocks, and the commit adds no export that main blocks on a value-mismatched pair.
+
+### The change
+`claimcheck.py` `_scale_at` now refuses the initial/name reading only when the scale word is a single letter (`len(w) == 1`). For lowercase `m`/`k`, only a following `&` refuses. For capital `M`/`K`, both `&` and `. Capital` refuse. Scale words (`million`, `thousand`, `bn`, `billion`, `mn`, `mln`, `mio`) are never refused. The 5-line change is correct, and its comment explains both the C-1 case and the R1-1 case.
+
+### (1) R1-1 is fixed: 14/14 honest identical-text probes export on the branch (main 14/14)
+`£5 million. Employers' liability cover is £10 million`, `£10 million. This meets it`, `£5 bn. The firm grew`, `£5 thousand. Staff grew` (claim `£5,000`), `£5 million & rising`, `£5 billion. The`, `£5 mn. The`, `£5 mln. The`, `£5 m. The firm`, `£5 k. The firm` (claim `£5k`), `£5 million.\nThe firm`, `£5 million &amp; more`, `£5 bn & rising`, and `£5 M. the end` (lowercase after the full stop, claim `£5m`).
+
+### (2) C-1 must-block: 0/85 export on the branch (main exports 36/85)
+These 17 evidence forms were each tested against the claims `£5m`, `£5 million`, `£5,000,000`, `£5k` and `£5,000`: `£5 M. Smith`, `£5 M&S`, `£5 m&s`, `£5 K. Jones`, `£5\nM. Smith`, `£5\nM&S`, `£5\n\nM. Smith`, `£5\n\nM&S`, `£5  M&S`, `£5\tM&S`, `£5 M & S`, `£5 M.Smith`, `£5 k&s`, `£5 K&S`, `£5\r\nM&S`, `£5 M&S stores`, `£5 M. Smith signed`. Every pair blocks.
+
+### (3) No new leak: differential grid on origin/main (dfd3443e), the pre-fix branch (7daa3b5f) and the branch (754de8b7)
+- Grid: 4 number forms (`£5`, `£ 5`, `£5.5`, `£50`) x 19 scale spellings (glued, spaced, case variants, `mn`, `mln`, `mio`, `b`) x 15 tails (`. The x`, `. Smith`, `&S`, `&s`, ` & co`, `  & x`, `.\nThe x`, `\n& x`, `. 2023`, `& 5`, ...). All ordered claim/evidence pairs: **1,299,600 pairs**.
+- Branch exports 38,030 and main exports 35,359. Of the branch exports, **29,215 are new in this commit** (they blocked on 7daa3b5f). Of those, 11,546 block on main. A value oracle (number plus scale, reading words as scales) finds **0 value-mismatched pairs** among them. They are honest scale-word-plus-tail forms such as `£5m` vs `£5 mn. Smith`, `£5 million&S` and `£5 Million.\nThe x`.
+- Single-letter forms in the newly exporting set: none of capital `M`/`K` followed by `. Capital` or `&`, and none of lowercase `m`/`k` followed by `&`. Lowercase `m. Smith` / `k. Smith` now read as scales. That is the accepted trade-off and matches main.
+- The whole branch against main has 14,791 branch-export/main-block pairs. The oracle flags 36 of them, and all 36 are oracle artefacts (`£5. The x` parsed as a word after `5.`; both sides are £5). **0 real value-mismatched leaks.**
+
+### Tests
+- t496 + t495 + t493 + t492 + t490c on 754de8b7 (`.venv/bin/python -m pytest -o addopts="" -q -p no:randomly -n 8`): **750 passed, 9 warnings in 18.12 s** (736 at re-check 1, plus the 14 new R1-1 rows). The lead is running the full suite separately.
+
+### Remaining (low, unchanged follow-ups, not blocking)
+F-6 (`£\n5 bln`), F-7 (`£5 / bln`), F-8 (`£5%` evidence), the other punctuation after a capital initial (`£5 M- Smith`, `£5 M/S`, `£5 M, Smith`, pre-existing on main), S-2 (`£5-million`), and direction words. These should go into the follow-up task as NEXT-T-496.md says.
