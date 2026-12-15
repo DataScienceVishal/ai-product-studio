@@ -56,7 +56,10 @@ def test_funded_run_descriptors_pinned_blocked(lead):
 
 
 def test_quantifier_name_exemption_is_narrow():
-    assert _draft("At All DWP, We hold ISO 9001 [E-1].") and _draft("At All Saints DWP, We hold ISO 9001 [E-1].")
+    # 'At All Saints DWP,' blocks through another rule on main too, so it does not test the exemption;
+    # a second quantifier in the same lead must still block even when the lead starts with an exempt name.
+    assert _draft("At All DWP, We hold ISO 9001 [E-1].")
+    assert _draft("At All Saints and All DWP, We hold ISO 9001 [E-1].")
 
 
 def test_pronoun_half_stays_case_aware():
