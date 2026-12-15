@@ -123,3 +123,4 @@ that "and we have a site/contract" then exports. Previously-honest forms in exis
 - 5: comment and docstring reworded to be true. 7: new t318 sibling test pins the exact hidden-figures reason. 8: duplicate `outlined` removed.
 - 6: 21 relationship/incumbency/validity tails added to the probe LEAK set and as must-block tests in the T-494 tests (x3 separators); `run runs line` added to the purity test; 6 new honest scaffold tests.
 - Probe (T-494b, 50,091 drafts): leak exported **12 of 42,336** (was 12 of 41,958; the 12 are the 4 carried acronym tails, finding 9, and all 21 new leak tails block). Honest drafts blocked **4,836 of 7,755** (was 4,947). Newly blocked honest tails vs 176cbb28: none.
+- FULL backend suite on commit `325e177d`: **16284 passed, 73 skipped, 55 xfailed, 0 failed** (7m26s), same command as above.
