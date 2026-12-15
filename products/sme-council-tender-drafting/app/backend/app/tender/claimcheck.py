@@ -4618,7 +4618,7 @@ def _cred_clause(raw: str, recover: bool = True) -> bool:
 _OUR_STAFF = re.compile(r"(?i)\bour\s+staff\b")
 
 
-def _short_run_clause(raw: str, recover: bool = True) -> bool:
+def _short_run_clause(raw: str, recover: bool = True, after: str = "") -> bool:
     """T-494b: the decision for a SHORT uncovered run (below `_FRAG_MIN_WORDS` content words) is an ALLOWLIST, so it fails closed: a word not on the list blocks.
     The run is scaffolding only when every content word (not in `_STOP`, two or more characters, casefolded after `_fold_text`) is in
     `SCAFFOLD_ALLOW` (OPINION_VOCAB plus scaffold words that cannot carry a claim), or the whole run is one `_SCAFFOLD_PHRASES` phrase. Any other word
@@ -4630,7 +4630,7 @@ def _short_run_clause(raw: str, recover: bool = True) -> bool:
             continue
         if _COUNCIL_WE.search(t) and (_FIRST_PERSON.search(t) or _COUNCIL_ENDORSE.search(t)):
             return True   # T-494b R1: "we work for / are trusted by / have the support of the council" is a relationship claim
-        has_digit = any(ch.isdigit() for ch in t)
+        has_digit = any(ch.isdigit() for ch in t) or bool(_DATE_AFTER.match(after))   # the date directly follows the run ("expires 31 March 2027") and is dropped from it
         prev = ""
         t = _OUR_STAFF.sub(" ", t)   # the subject "Our staff are trained ..." only; a bare "have staff" or "a staff" is not scaffolding
         for m in _CLAUSE_TOK.finditer(t):
@@ -5058,7 +5058,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _short_run_clause(raw, not any(runs[:n])) or (n > 0 and _VL_STRONG.search(raw)):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _short_run_clause(raw, not any(runs[:n]), re.split(r"[.!?;\n\[]", draft[run[-1][1]:], 1)[0]) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 
@@ -5111,6 +5111,7 @@ SCAFFOLD_WORDS = frozenset(
     # T-494b R1: words of instruction that state no credential, possession, quantity or time ("as the council requires", "in accordance with the brief")
     "requires require request instructed directed accordance".split())
 # T-494b R1: these count as scaffolding only when the same run holds a digit (a date or figure that `fact_triggers` then checks); "and it is valid" alone is a claim.
+_DATE_AFTER = re.compile(r"(?i)[\s,:(-]*(?:(?:to|on|until|till|by|from|in|of|is|was|at)\s+)*\d")
 _DATE_GATED = frozenset("valid expires expire renewal due".split())
 _COUNCIL_WE = re.compile(r"(?i)\bcouncil\b")
 _COUNCIL_ENDORSE = re.compile(r"(?i)\b(?:trusted|experience)\b|\bcouncil(?:['\u2019]s)?\s+support\b")   # "as the council's trusted", "with council support": endorsement without a pronoun

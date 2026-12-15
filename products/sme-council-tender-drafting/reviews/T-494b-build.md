@@ -118,7 +118,7 @@ that "and we have a site/contract" then exports. Previously-honest forms in exis
 ## R1 fixes (review findings 1-8; 9 is a follow-up task)
 - 1: `run` removed from `SCAFFOLD_WORDS`; whole phrase `run by the council` added to `_SCAFFOLD_PHRASES`.
 - 2: a short run holding `council` with we/our/us (or `trusted`/`experience`, or `council support`) is a clause. `which supports the council` still exports.
-- 3: `valid expires expire renewal due` count as scaffolding only when the same run holds a digit (`_DATE_GATED`).
+- 3: `valid expires expire renewal due` count as scaffolding only when the run holds a digit or a date directly follows it ("expires 31 March 2027": the date is dropped from the run, so `_DATE_AFTER` looks just after it).
 - 4: `requires require request instructed directed accordance` added (not `line`).
 - 5: comment and docstring reworded to be true. 7: new t318 sibling test pins the exact hidden-figures reason. 8: duplicate `outlined` removed.
 - 6: 21 relationship/incumbency/validity tails added to the probe LEAK set and as must-block tests in the T-494 tests (x3 separators); `run runs line` added to the purity test; 6 new honest scaffold tests.
