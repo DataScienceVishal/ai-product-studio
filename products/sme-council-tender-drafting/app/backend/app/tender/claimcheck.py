@@ -26,6 +26,7 @@ from __future__ import annotations
 import bisect
 import functools
 import hashlib
+import itertools
 import logging
 import multiprocessing
 import re
@@ -334,8 +335,19 @@ def _strip_years(text: str) -> str:
 
 # T-490c (B-488-3): "mn", "mln", "Mio" are million for a POUND figure only (a bare "5 mn" stays unread, like a bare "10m"). "MM" and "mm"
 # (millimetres) are deliberately not read on the support side: they only block, in the extra-figure check.
-_SCALE = re.compile(r"\s?(m|million|k|bn|billion|mn|mln|mio|thousand)\b", re.I)
-_SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "mn": 10**6, "mln": 10**6, "mio": 10**6, "thousand": 10**3}   # T-492: "thousand" scales a POUND figure only (a bare "640 thousand litres" stays as before, T-361 C5h)
+_SCALE = re.compile(r"\s?(m|millions?|k|bn|billions?|mn|mln|mio|thousands?)\b", re.I)
+_SCALES = {"m": 10**6, "million": 10**6, "millions": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "billions": 10**9, "mn": 10**6, "mln": 10**6,
+           "mio": 10**6, "thousand": 10**3, "thousands": 10**3}   # T-492: "thousand" scales a POUND figure only (a bare "640 thousand litres" stays as before, T-361 C5h)
+# T-493 (B-492-3 / C-3): decision. "millions", "billions" and "thousands" are READ (plural of a read word, same value) for a pound figure only.
+# These other scale-like words are NOT read: after a POUND figure (glued or spaced) they make the figure unreadable (fail closed: a claim
+# figure blocks, an evidence figure backs nothing): mil, mill, mils, mills, mns, mlns, mios, mill\u00f3n, millon, millones, mm, mms, b, tn,
+# trillion(s), thousandth(s). The set is narrow on purpose: "\u00a35 per hour", "\u00a35m of turnover", "\u00a3250 each" are read as before.
+_UNREAD_UNIT = r"mill?s?|mns|mlns|mios|mill[o\u00f3]nes|mill[o\u00f3]n|mms?|b|tn|trillions?|thousandths?"
+_UNREAD = re.compile(r"\s?(?:" + _UNREAD_UNIT + r")\b", re.I)
+# T-493 (C-1): a scale word right after a scale word ("\u00a3250 thousand million", "\u00a3250k million", "\u00a32 million million") is a
+# figure nobody can read with one multiplier: unreadable on either side.
+_STACK = re.compile(r"\s?(?:m|millions?|k|bn|billions?|mn|mln|mio|thousands?|" + _UNREAD_UNIT + r")\b", re.I)
+_UNREAD_SEQ = itertools.count()     # an unreadable figure gets a token no other figure (nor another unreadable one) can equal, not even the bare digits
 # T-490c (B-488-3): space-grouped thousands ("\u00a312 500") are NOT joined on the support side. Two review rounds showed the join
 # decides "figure ends here" from the quote, which the model under check cuts and punctuates ("Price \u00a312 500." out of
 # "Price \u00a312 500 units sold."), so it fails closed as on main (decision run ab61 / run 9117, DECISIONS.md).
@@ -356,10 +368,33 @@ def _scale_at(m: re.Match, s: str) -> re.Match | None:
     return None
 
 
+def _unreadable_end(m: re.Match, s: str) -> int | None:
+    """T-493: the end of the unit words after a POUND figure that make it unreadable (stacked scale words, or an unread scale-like word
+    such as "mil", "mm", "b"), else None."""
+    if m.group(3) or not m.group(1):
+        return None
+    sc = _scale_at(m, s)
+    if sc:
+        st = _STACK.match(s, sc.end())
+        if not st:
+            return None
+        end = st.end()
+    else:
+        st = _UNREAD.match(s, m.end())
+        if not st:
+            return None
+        end = st.end()
+    while (n := _STACK.match(s, end)):
+        end = n.end()
+    return end
+
+
 def _scaled(m: re.Match, s: str) -> str:
     """The digits of a number match; a scaled figure ("\u00a310m", "\u00a32.5 million", "\u00a33.82m", "3.8k") becomes its full value
     (exact decimal arithmetic, so 3.82m is 3820000 and never 3819999.99...), so it meets "\u00a310,000,000" (T-243, T-246)."""
     d = m.group(2).replace(",", "").rstrip(".")
+    if _unreadable_end(m, s) is not None:
+        return f"{d}?{next(_UNREAD_SEQ)}"
     sc = _scale_at(m, s)
     if sc and d:
         v = Decimal(d) * _SCALES[trendclaims.unit_key(sc.group(1))]
@@ -369,6 +404,9 @@ def _scaled(m: re.Match, s: str) -> str:
 
 def _fig_text(text: str, m: re.Match) -> str:
     """A _NUM match with the scale word that follows it ("\u00a310" + "m"), so fact_tokens scales it as in the claim."""
+    end = _unreadable_end(m, text)    # T-493: the unit words belong to the figure, so fact_tokens sees them too
+    if end is not None:
+        return text[m.start():end]
     sc = _scale_at(m, text)
     return text[m.start():sc.end()] if sc else m.group(0)
 
@@ -1096,7 +1134,8 @@ _RESTATE_W = frozenset("aggregate overall total limit limits cover coverage inde
 _GROUP_SEP = "[ \u00a0\u2009\u202f'\u2019\u00b7_\u066c]"
 # T-490c (B-488-4): finance unit abbreviations after a figure, longest first, word-bounded by the callers: mn, mln, Mio, MM, millions
 # (= million), thousand (= x1,000). "mnemonic", "MMR", "thousandth" fail the \b and are not read as a unit.
-_UNIT_ALT = r"millions?|thousand|mln|mio|mn|mm|bn|m|k"
+# T-493 (B-492-2): also mil, mill, mils, mills, mns, mlns, mios, mill\u00f3n, millones, mms (Mil., MMs ...); `\b` after a non-ASCII letter is fine in str patterns.
+_UNIT_ALT = r"mill[o\u00f3]nes|mill[o\u00f3]n|millions?|thousand|mlns?|mios?|mns?|mill?s?|mms?|bn|m|k"
 # T-490c: a space before a 3-digit comma group ("5 ,000,000", "5,000 ,000") is read as the same figure; an exponent ("5e6") likewise (group 5).
 _AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d+(?:[.,]\d+|[ \u00a0],\d{3}(?!\d))*(?:" + _GROUP_SEP + r"\d{3}(?:[.,]\d+)*)*)(?:e(\d{1,2}))?\s*(" + _UNIT_ALT + r")?\b")
 _UK_FIG = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
@@ -1110,7 +1149,9 @@ _AMBIG_COMMA3 = re.compile(r"\d{1,3},\d{3}")          # "0,005" with a unit: UK 
 # a well-formed continental figure; a 3-digit decimal after dot groups ("5.000,000") is a mixed grouping, not accepted
 _CONT_FIG = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,(?!\d{3}(?!\d))\d+)?|\d+,\d+")
 _UNIT_MULT = {"": 1, "k": 10**3, "thousand": 10**3, "m": 10**6, "million": 10**6, "millions": 10**6, "mn": 10**6, "mln": 10**6,
-              "mio": 10**6, "mm": 10**6, "bn": 10**9}
+              "mio": 10**6, "mm": 10**6, "bn": 10**9,
+              "mil": 10**6, "mill": 10**6, "mils": 10**6, "mills": 10**6, "mns": 10**6, "mlns": 10**6, "mios": 10**6, "mms": 10**6,
+              "mill\u00f3n": 10**6, "millon": 10**6, "millones": 10**6}
 
 
 # T-477: a restatement is clean only when the bracket closes right after the figure and the clause then ends ("(aggregate \u00a35m)." but
