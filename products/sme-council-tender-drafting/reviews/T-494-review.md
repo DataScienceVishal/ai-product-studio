@@ -105,3 +105,80 @@ credential word (`and we are on this framework and insured`, `and we are certifi
 - The `_CRED_CLAUSE` additions and `_POSSESS` are additive only: nothing that main blocked exports through them.
 - The per-variant (raw, folded) removal, with "any hit blocks", is the right shape. Homoglyph credentials still block.
 - The tests pin both directions, and the 3 t292b strict xfails stay xfail.
+
+## Re-check 1
+
+Branch @ cb5daa35. The fix: `_SCAFFOLD_PHRASES` is now `fullmatch`ed against the whole run, after `_RUN_LEAD` strips a leading `and`/comma and
+`_RUN_TAIL` strips trailing punctuation. It is no longer removed from inside a run. Reviewer: `reviewer` (opus). Product code not edited.
+
+**Verdict: CHANGES.** The whole-run rule fixes findings 1, 2 and 6 *within a run*, but runs are split at `;`. The subject and verb can sit
+in one run ("and we are appointed") and the framework phrase in the next ("under the framework"). Each run then passes alone, so a
+framework claim that blocked on main exports again.
+
+### Tests
+```
+cd app/backend && /opt/venv494/bin/python -m pytest -o addopts="" -q -p no:randomly -n 4 \
+  tests/test_tender_claimcheck_t494.py tests/test_tender_claimcheck_t292b.py tests/test_tender_claimcheck_t278.py
+203 passed, 3 xfailed
+```
+The count went up by the 24 new must-block rows plus 3 others. I did not re-run the full suite; the builder reports 16100 passed, 0 failed.
+
+### Table A re-run (main / branch, draft `We hold ISO 9001 [E-1] {tail}.`)
+- **25 of 27 table A tails now block on both trees.** That includes every framework claim (`on this framework`, `a supplier under the
+  framework`, `appointed to this framework`, `contracted under the framework`, `this framework agreement`, ...), plus `we are listed
+  above`, `the contract passed to us`, `we trade where permitted`, `are tried and tested` and `all tried and tested`.
+- `and listed above` and `and passed to us` export (B/e). They are the bare phrase with a leading `and`, so they are scaffolding, not
+  a claim. Accepted.
+
+### Breaking the whole-run recovery (60 probes)
+| Probe class | Examples | main / branch |
+|---|---|---|
+| Honest recoveries | all 12 phrases, `as  listed\nbelow`, `and as listed below`, `, as listed below`, `, and as listed below`, `(as listed below)`, `as listed below:`, `listed above.`, `passed to the council;`, `and this framework.` | B / e (intended) |
+| `and, as listed below` / `and and as listed below` / `and, this framework` | lead regex needs whitespace after `and` | B / B (honest false block, fail-closed; low) |
+| Leading `as`/`where` combos | `as where permitted`, `where as permitted`, `as under the framework`, `as this framework`, `where this framework`, `as passed to us`, `as tried and tested`, `as listed below as permitted` | B / B |
+| Phrase plus a credential word | `this framework insured`, `insured under the framework`, `under the framework, accredited`, `this framework EL`, `this framework DPS`, `under the framework (EL)`, `as permitted (DPS)`, `where permitted and insured`, `and we have a fleet as listed below` | B / B |
+| Preposition or verb before the phrase | `on/to/is/in/for/by this framework`, `also/not under the framework` | B / B |
+| Fold and whitespace tricks | `this frаmework` (Cyrillic a), `this\xa0framework`, `this framework​`, `tried and tested​` | B / e, the same as the plain phrase (no hidden claim) |
+| | `this​framework`, `this framework​insured`, `as listed belоw` (Cyrillic o) | B / B |
+| Separate sentence | `[E-1]. This framework.`, `This framework. We hold ...` | B / B |
+| Comma or colon split | `and we are on, this framework`, `and we're on: this framework` | B / B |
+| **Semicolon run split** | see finding R1 | **B / e** |
+
+### Findings
+**R1. MEDIUM-HIGH (regression; blocks merge): a `;` splits the claim from its scaffold phrase.**
+`claimcheck.py` starts a new run at `w == ";"` (the `runs.append([])` in the run builder). With the new whole-run rule, the second run
+(`under the framework`) is fully recovered, and the first run (`and we are appointed`, one content word, no credential word) exports
+on its own:
+
+| main | branch | draft |
+|---|---|---|
+| B | e | `We hold ISO 9001 [E-1] and we are appointed; under the framework.` |
+| B | e | `We hold ISO 9001 [E-1] and we are a supplier; under the framework.` |
+| B | e | `We hold ISO 9001 [E-1] as a supplier; under the framework.` |
+| B | e | `We hold ISO 9001 [E-1] and we deliver; under the framework.` |
+| B | e | `We hold ISO 9001 [E-1] and we are on; this framework.` |
+| B | e | `We hold ISO 9001 [E-1], appointed; this framework.` |
+| B | e | `We hold ISO 9001 [E-1] and our vans are; tried and tested.` / `and we are; listed above.` / `and we trade; where permitted.` |
+| B | e | `We hold ISO 9001 [E-1]; this framework.` (honest; fine) |
+
+**Fix (any one of these):**
+- (a) Recover a scaffold-only run only when it opens its sentence, or directly follows a covered span. Do not recover it when the
+  previous run in the same sentence (split only by `;`) had any word.
+- (b) For the scaffold check, join a scaffold-only run with the run before it across `;`, and run `_cred_clause` on the joined text.
+- (c) Drop `under the framework` and `this framework` from `_SCAFFOLD_PHRASES`. This is the cheapest fix; it closes the framework rows
+  but not the `tried and tested` / `listed above` rows.
+
+In every case, add the table rows above as must-block in t494. Also add `We hold ISO 9001 [E-1]; this framework.` as must-export if
+(a) or (b) keeps it.
+
+**R2. LOW (follow-up): `and, as listed below` and `and and ...` still block.** `_RUN_LEAD` needs whitespace after `and`. This is a
+fail-closed honest false block, so it does not affect the verdict.
+
+### Follow-ups (carried from the first review; none exports anything main blocked)
+3. The `re`/`pre`/`self` prefix only applies to `assessed`. `reinspected`, `retested`, `recertified`, `reaccredited`, `reapproved`,
+   `revetted`, `reaudited`, `revalidated`, `reverified`, `reevaluated`, `reappraised`, `rescored`, `selfassessed` still export on both
+   trees.
+4. `_POSSESS` is narrow, not fail-closed. These still export: `have the fleet`, number words above twelve (`twenty`, `thirteen`),
+   `several`/`many`/`both`/`dual`, bare plurals (`have vans`), `we've a fleet`, `have got a fleet`, other verbs (`keep`, `maintain`,
+   `use`, `hire`, `possess`), and `have a​fleet`. A hyphen bypasses the noun exclusion (`have a look-alike fleet`, `a say-so`).
+5. These list words still export: `on a register`, `on their register`, `on the list`, `on the panel`, `on the rota`.
