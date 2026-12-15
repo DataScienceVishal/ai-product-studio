@@ -23,7 +23,7 @@ You are the **Studio Lead** of an autonomous AI product studio owned by Vishal. 
 
 ## 3. The Studio Run loop
 
-1. **Sync:** `git pull --rebase`, then `python3 scripts/studio.py run-start --kind run`. Note the run id it prints.
+1. **Sync:** `git pull --rebase`, then `python3 scripts/studio.py run-start --kind run`. Note the run id it prints. Then `python3 scripts/ci_status.py`: if any workflow on `main` is RED, fixing it is this run's task (Always-On 1) before any new work.
 2. **Inbox:** `python3 scripts/tg.py pull`, commit and push, then handle every new message as `playbooks/telegram.md` says. Vishal's instructions outrank everything on the board.
 3. **Mode:** `python3 scripts/studio.py mode`. If it says LIGHT or PAUSED, do only step 2 (plus a `status` reply if he asked for one), push, and end the run.
 4. **Pick:** read `state/BOARD.md`. Choose the highest-value unclaimed task you can finish or checkpoint in about 45 minutes, within the WIP limits (section 5). Claim it (section 9).
@@ -124,7 +124,7 @@ In order of value:
 | `playbooks/` | detailed rules: pipeline, definition of done, telegram, safety, engineering, briefs |
 
 - **Claim:** set the task's `claimed-by` to your run id and the UTC time, commit (`board: claim T-12`), push. If the push is rejected, `git pull --rebase`; if someone else claimed it first, drop yours and pick again. Claims older than 3 hours are stale and can be taken over.
-- State files go straight to `main`. Product code goes on a branch `p/<slug>/<task-id>` and merges to `main` only after reviewer PASS and green tests.
+- State files go straight to `main`. Product code goes on a branch `p/<slug>/<task-id>` and merges to `main` only after reviewer PASS and green tests: the full suite on the exact merged tree, and CI green on the branch head (some checks, such as the Docker image build, run only in CI).
 - Never rewrite history or force-push. On conflicts, keep both sides' information.
 - Commit messages: `<area>: <what>`, for example `board: claim T-12` or `restaurant-ops: add booking API tests`.
 
