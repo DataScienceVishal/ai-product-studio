@@ -33,3 +33,9 @@ Wide comparison (168,653 pairs: 5 numbers x 5 scale suffixes x 10 separators x 4
 - "£5-bill", "£5 (b)", "£5-m" style honest text now blocks (declared above).
 ## Not done
 - Other currency signs and "5 pounds bln" spellings are unchanged.
+
+## Re-check 1 fixes (reviewer CHANGES, reviews/T-496-review.md)
+- C-1: `_SCALE` takes only horizontal whitespace (`[ \t ]*`), never a line break. A read word that `_SCALE` did not take (after a line break, or a spaced capital initial: `_scale_at` refuses `\s+M&S` and `\s+M. Smith`) is now UNREADABLE in `_UNREAD` (fail closed). So evidence `£5\n\nM. Smith`, `£5\n\nM&S`, `£5  M&S`, `£5 M&S`, `£5\nM&S`, `£5\r\n\r\nK. Jones` no longer back `£5m` (the last three single-gap forms also exported on main: F-5 closed). Decision: multiple spaces before a plain `m`/`k` still scale ("£5  m" = £5m), but not before `M&S` or `M.` + capital. Declared honest blocks: `£5 M. Smith` and `£5 \n million` on identical text.
+- C-2: after a read scale, `bill`/`grand`/`mi` are skipped and `_STACK` is re-tried behind them (`£5m bill bn`, `£5m grand k`, `£5m bill bln`, `£5m grand thousand`, `£5m bill grand k`, `£5m bill (bn)` block both ways and against themselves). `grand` right after `k`/`thousand` stacks (`£5k grand`, `£5 thousand grand` vs `£5,000` block). `£5m grand total` and `£5m bill` still export.
+- S-1: `_BR` refuses a parenthesised single letter (not k, not m) closed and followed by `£` or a digit: `(a) £5,000 (b) £6,000` now exports on identical text. `£5 (b)`, `£5 (m) £6`, `£5 (k) £6`, `£5 (bn) £6` still block.
+- Tests: t496 now 98 rows; t496+t495+t493+t492+t490c = 736 passed. FULL suite on the exact tree: **15,991 passed, 73 skipped, 55 xfailed, 0 failed** (388 s). The 15,714-pair grid still exports 0.
