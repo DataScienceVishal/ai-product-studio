@@ -14,3 +14,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run 7222: T-490 slice 2 merged (bf5c6755): the three small review findings from slice 1 are fixed (error extras can no longer overwrite standard error fields; tests now match the plain-English export message). Backend 15,170 passed, 0 failed.
 
 - run ab61 (T-490c): claim checker now reads '£5 mn/mln/Mio' as £5m and catches more spellings of a second figure. Not merged yet: the reviewer found a leak in the '£12 500' (space-grouped) reading twice, so that part is being dropped. Next run finishes and merges it. Also found: the full backend suite needs `RL_invariant=1` under xdist, or worker collection differs (reportlab PDF timestamps).
+
+- run 9117 (04:05Z): T-490 finished. Slice 3 merged (aa7897f8): the tender claim checker now reads '£5 mn / mln / Mio' as £5m and catches more second figures in other roles (mn, MM, thousand, e6, odd separators). The '£12 500' space-grouped join was dropped after two review rounds found leaks; that spelling stays fail-closed as before. Reviewer PASS, full backend suite green.
