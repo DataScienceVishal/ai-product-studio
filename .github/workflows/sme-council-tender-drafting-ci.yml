@@ -1,6 +1,6 @@
 # CI for the tender product (products/sme-council-tender-drafting/app), modelled on _starter-ci.yml.
 # Runs on every push that touches the product's app/, eval/, demo-data/ or reviews/*.py (tests read them) or this
-# file; other doc-only commits skip the 35-min suite. A pull request shows the push's results, so there's
+# file; other doc-only commits skip the long backend suite. A pull request shows the push's results, so there's
 # no separate pull_request trigger. The browser end-to-end test runs on pushes to main and on manual runs
 # (T-382 got its green e2e runs on its branch before merge: 48778247520, 48785574560).
 # Left out on purpose: infra/test-deploy-workflow.sh. It text-checks the STARTER's _starter-deploy.yml and
@@ -23,8 +23,9 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    # The suite is ~13,500 tests: 10 min wall on a 4-core box with Postgres (T-382), so allow for a slower runner.
-    timeout-minutes: 35
+    # The suite is ~13,500 tests and runs in one process here: 17-33 min on GitHub runners in Dec 2026, which hit the
+    # old 35-min limit (T-504). 60 min leaves room while the suite grows; parallel CI (xdist) is follow-up T-505.
+    timeout-minutes: 60
     services:
       postgres:
         # Digest refreshed by hand (Dependabot does not update workflow service images).
@@ -102,6 +103,8 @@ jobs:
       - run: npm ci
       - name: Unit tests (vitest, jsdom, fetch mocked)
         run: npm test
+      - name: Type-check everything, tests included (npm run build checks app code only, T-504)
+        run: npm run typecheck
       - run: npm run build
       - name: The built index.html has nothing the CSP would block (T-97)
         run: python3 ../scripts/check_built_html.py dist/index.html

@@ -110,11 +110,14 @@ def test_s1_run_of_format_chars_blocks(seq):
 
 
 def test_m2_long_runs_are_linear():
+    # A guard against quadratic blow-ups, not a speed test: each input takes under 1 s on a dev box and about
+    # 3.3 s on a GitHub runner (the old 3 s bound failed CI twice, T-504), while a quadratic scan of these
+    # 90-100k-character inputs would take minutes. 15 s keeps that margin on slow runners.
     import time
     for text in ("\u200b" * 100_000, "a" + "\u200b" * 100_000, "Ab\u200b" * 30_000, "Ab\u00b2" * 30_000):
-        t = time.time()
+        t = time.perf_counter()
         names_missing(text, EV)
-        assert time.time() - t < 3
+        assert time.perf_counter() - t < 15
 
 
 # ---- M3 (review re-check 1): No characters / (TM) before an upper-case letter or between capitalised words must not hide an invented name ----

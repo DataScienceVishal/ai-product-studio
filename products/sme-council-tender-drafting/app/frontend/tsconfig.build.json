@@ -1,0 +1,7 @@
+// Production type-check (npm run build, used by the Docker image): app code only.
+// Tests may import fixtures from ../test-shared, which is outside the image's build
+// context; `npm run typecheck` (tsconfig.json, tests included) still checks them in CI.
+{
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test-setup.ts", "src/test-utils.ts"]
+}
