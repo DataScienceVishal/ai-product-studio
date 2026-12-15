@@ -38,3 +38,12 @@ None.
 ## Verdict
 
 **PASS**
+
+## Re-check 1: PASS
+
+Branch p/sme-council-tender-drafting/T-443-s3b (cd33dbb7), diff vs origin/main is test and wording only:
+- Test now asserts `field.value === "Payroll export Nov 2026"` after the Use click, uses `await waitFor(() => expect(posts(m)).toBe(1))`, and checks the POST body note against the literal string (no longer circular). This addresses suggestion 1.
+- The `reusableNotes` doc comment, the test header and the build note now say "any signer in the pack". This addresses suggestion 2.
+- No logic change in `tender.tsx`.
+
+Evidence: detached worktree at cd33dbb7, `npm ci` OK, `npx vitest run src/pages/tender.t443s3.test.tsx`: 1 file, 5/5 passed. (Full suite, tsc and build were run by the coordinator on the same tree: 554/554, clean.) Suggestions 3 and 4 remain optional.
