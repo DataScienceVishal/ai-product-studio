@@ -15,7 +15,7 @@ def _sup(claim_fig: str, ev: str, lead: str = "We hold insurance of") -> bool:
 
 
 WORDS = ["bln", "bil", "bill", "bns", "mrd", "grand", "thou", "lakh", "lakhs", "crore", "crores", "mi"]
-SPACINGS = ["", " ", " "]
+SPACINGS = ["", " ", "\u00a0"]   # none, space, NBSP
 CASES = ["", "BLN", "Grand"]
 
 
