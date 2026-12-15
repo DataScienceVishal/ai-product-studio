@@ -1375,6 +1375,16 @@ export function attestNoteProblem(raw: string): string | null {
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}\p{Cs}]/u.test(note) || visible < 12 || [...note].length > 500 || letters < 3) return ATTEST_NOTE_HELP;
   return null;
 }
+/** T-443 s3: up to 3 distinct, most recent notes already used in this pack that still pass `attestNoteProblem`. The signer's own earlier words, never presets. */
+export function reusableNotes(atts: Attestation[], max = 3): string[] {
+  const out: string[] = [];
+  for (const a of [...atts].sort((x, y) => (x.created_at < y.created_at ? 1 : x.created_at > y.created_at ? -1 : 0))) {
+    const n = cleanAttestNote(a.note);
+    if (attestNoteProblem(n) === null && !out.includes(n)) out.push(n);
+    if (out.length >= max) break;
+  }
+  return out;
+}
 export const ATTEST_WARNING = "Attesting says you know this sentence is true although the evidence does not show it. Your account email, this sentence and your note go into the exported Word file. Editing or redrafting the answer cancels the attestation.";
 export const ATTEST_DRAFT_CHANGED = "The draft changed while you were attesting. The list below is up to date; attest again if needed.";
 /** T-314b S7: asks before a redraft, which voids attestations (a re-check does not). Only asks when n > 0. The count is what the coverage read lists, so it is 0 (no prompt) until that has loaded. */
@@ -1397,6 +1407,7 @@ function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string
   const [busy, setBusy] = useState(false);
   const listed = new Set(items.map((i) => i.attestation_id).filter(Boolean) as string[]);
   const orphans = atts.filter((a) => !listed.has(a.id));
+  const earlier = reusableNotes(atts);
   if (items.length === 0 && atts.length === 0 && !cardMsg) return null;
 
   const fail = (claim: string, err: unknown) => {
@@ -1451,6 +1462,15 @@ function AttestationsCard({ packId, c, owner, locked, reload }: { packId: string
               {!a && owner && open === it.claim_id && (
                 <form onSubmit={(e) => submit(e, it)} className="mt-2 space-y-2 rounded-md border border-slate-300 p-3">
                   <Field id={`att-note-${it.claim_id}`} label="Where does this fact come from?" value={text} onChange={setText} required hint={ATTEST_NOTE_HELP} />
+                  {earlier.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2" data-testid="reuse-notes">
+                      <span className="text-sm text-slate-700">Earlier notes in this pack:</span>
+                      {earlier.map((n) => (
+                        <button key={n} type="button" title={n} aria-label={`Use: ${n}`} onClick={() => { setText(n); setProblem(null); }}
+                          className="max-w-[16rem] truncate rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-900 hover:bg-slate-50">Use: {n}</button>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex gap-3">
                     <Button type="submit" busy={busy}>Attest this sentence</Button>
                     <Button type="button" variant="secondary" onClick={() => { setOpen(null); setProblem(null); }}>Cancel</Button>
