@@ -1524,3 +1524,5 @@ Decision: merged the B-492-1 fix (07e95665): "thousand" scales a pound figure on
 
 - 2026-12-15T15:10Z run 8ac4 (T-494 slice 2, reversible): short uncovered runs switched from a credential denylist to an allowlist on branch T-494b (not merged; reviewer next). Kept `site`, `borough`, `contract` OFF the allowlist (fail closed: allowing them would let "we have a site" export); the reviewer may reverse this if the 53 newly blocked honest tails prove too costly for the demo.
 - 2026-12-15T15:35Z run 29d2: T-494b honest-draft cost (+918 drafts, 53 tails blocked) accepted for the demo gate per reviewer finding 4 (block shows a reason and is editable; a leaked invented claim in a council tender is worse). Reversible.
+
+- 2026-12-15T16:40Z run ea6d: merged T-494b (claim-check short-run allowlist) to main (d8f99474) on reviewer PASS re-check 1. Accepted the honest-block cost (4,029 -> 4,836 of the probe's honest drafts, incl. "as the council asked us") in exchange for leak drafts 22,044 -> 12; fail-closed is the right default before the demo gate. Full suite counted from 325e177d because the merged product tree is identical to it.
