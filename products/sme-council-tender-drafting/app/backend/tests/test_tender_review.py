@@ -104,7 +104,7 @@ def test_signoff_is_refused_when_cited_evidence_was_deleted_and_the_flag_is_stal
     db.execute(TenderPack.__table__.update().values(status="ready"))
     db.commit()
     r = client.post(f"/api/packs/{pid}/signoff", json=SIGN)
-    assert r.status_code == 409 and "evidence_removed" in r.json()["message"] and db.scalar(select(Signoff)) is None
+    assert r.status_code == 409 and "evidence_removed" in r.json()["codes"] and db.scalar(select(Signoff)) is None
 
 
 def test_other_tenants_get_404_everywhere_and_nothing_is_signed(client, app, new_client, db, outbox):

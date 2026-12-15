@@ -101,7 +101,7 @@ def test_reopen_voids_the_sign_off_and_export_is_refused(client, app, db):
     so = db.scalar(select(Signoff))
     assert so.voided_at is not None  # kept for audit
     g = client.get(f"/api/packs/{pid}/export")
-    assert g.status_code == 409 and "no_signoff" in g.json()["message"]
+    assert g.status_code == 409 and "no_signoff" in g.json()["codes"]
     assert client.get(f"/api/packs/{pid}/coverage").json()["signoff"] is None
     assert client.post(f"/api/packs/{pid}/reopen").status_code == 409  # not signed any more
 
