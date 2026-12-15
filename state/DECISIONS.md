@@ -1487,3 +1487,6 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 
 - 2026-12-15T00:56Z run fa06: merged T-490 slice 1 (88e1222c) after reviewer PASS (3 lows) and full backend 15170/0 failed, vitest 549, e2e 27/27 on aa41127b (app tree identical to merge). Lows folded into T-490 remaining rather than a new task (all low, same area). Reversible.
 - 2026-12-15T01:40Z run 7222: merged T-490 slice 2 (bf5c6755) after reviewer PASS and full backend 15170/0 failed on the exact code tree; left reviewer's optional test nit unapplied to keep the tested tree. Reversible.
+
+## 2026-12-15T03:05Z run ab61, T-490c
+Decision: drop the space-grouped '£12 500' join from T-490c instead of a third fix round. Two reviews found leaks that come from reading the end of the model's quote. Honest '£12 500' keeps failing closed, as on main, which is safe and only a minor usability cost. The '£5 mn/mln/Mio' support and the B-488-4 extra-figure reads are kept. Reversible.
