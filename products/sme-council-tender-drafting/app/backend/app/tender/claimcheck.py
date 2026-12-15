@@ -4602,6 +4602,7 @@ _POSSESS = re.compile(r"(?i)\b(?:have|has|had|run|runs|lease|leases|leased)\s+(?
 # words before it (a run after a semicolon is split off). Anything else gets the normal credential check (fail closed).
 _SCAFFOLD_PHRASES = re.compile(r"(?i)(?:as\s+listed\s+(?:below|above)|listed\s+above|passed\s+to\s+(?:us|the\s+council)|where\s+permitted|"
                                r"as\s+permitted|as\s+time\s+permits|run\s+by\s+the\s+council|where\s+the\s+weather\s+permits|tried\s+and\s+tested)")
+_SENT_END = re.compile(r"[.!?;\n\[]")   # T-500: named; the text after a run up to the end of its clause
 _RUN_LEAD, _RUN_TAIL = re.compile(r"(?i)^[\s,;(\[]*(?:and\b[\s,]*)?"), re.compile(r"[\s.,;:)\]]*$")
 
 
@@ -4628,8 +4629,10 @@ def _short_run_clause(raw: str, recover: bool = True, after: str = "") -> bool:
         t = _RUN_TAIL.sub("", _RUN_LEAD.sub("", t, count=1), count=1)
         if recover and _SCAFFOLD_PHRASES.fullmatch(t):
             continue
-        if _COUNCIL_WE.search(t) and (_FIRST_PERSON.search(t) or _COUNCIL_ENDORSE.search(t)):
+        if _COUNCIL_WORD.search(t) and (_PRONOUN_WE.search(t) or _COUNCIL_ENDORSE.search(t)):
             return True   # T-494b R1: "we work for / are trusted by / have the support of the council" is a relationship claim
+        if _PRONOUN_WE.search(t) and _VAGUE_SELF_PRAISE.search(_IN_OUR_EXPERIENCE.sub(" ", t)):
+            return True   # T-500: "and we are trusted", "and we have experience" state a reputation or track record
         has_digit = any(ch.isdigit() for ch in t) or bool(_DATE_AFTER.match(after))   # the date directly follows the run ("expires 31 March 2027") and is dropped from it
         prev = ""
         t = _OUR_STAFF.sub(" ", t)   # the subject "Our staff are trained ..." only; a bare "have staff" or "a staff" is not scaffolding
@@ -5056,9 +5059,9 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         m_in = re.match(r"\s*within\s+([A-Z][\w'-]*)", raw, re.I) if n == 0 else None
         raw_chk = raw[m_in.end(1):] if m_in and m_in.group(1)[0].isupper() and not re.fullmatch(rf"(?i:the|an?|{_VL_NUM}|hours?|minutes?|days?|weeks?|months?|years?|all|each|any|no|per|next|same)", m_in.group(1).split("-")[0]) \
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
-        if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
+        if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk) and not _CAP_RUN_CLAIMISH.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _short_run_clause(raw, not any(runs[:n]), re.split(r"[.!?;\n\[]", draft[run[-1][1]:], 1)[0]) or (n > 0 and _VL_STRONG.search(raw)):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _short_run_clause(raw, not any(runs[:n]), _SENT_END.split(draft[run[-1][1]:], 1)[0]) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 
@@ -5113,9 +5116,14 @@ SCAFFOLD_WORDS = frozenset(
 # T-494b R1: these count as scaffolding only when the same run holds a digit (a date or figure that `fact_triggers` then checks); "and it is valid" alone is a claim.
 _DATE_AFTER = re.compile(r"(?i)[\s,:(-]*(?:(?:to|on|until|till|by|from|in|of|is|was|at)\s+)*\d")
 _DATE_GATED = frozenset("valid expires expire renewal due".split())
-_COUNCIL_WE = re.compile(r"(?i)\bcouncil\b")
-_COUNCIL_ENDORSE = re.compile(r"(?i)\b(?:trusted|experience)\b|\bcouncil(?:['\u2019]s)?\s+support\b")   # "as the council's trusted", "with council support": endorsement without a pronoun
-_FIRST_PERSON = re.compile(r"(?i)\b(?:we|our|us|we[\'\u2019](?:ve|re|ll|d))\b")
+_COUNCIL_WORD = re.compile(r"(?i)\bcouncil\b")   # T-500: was _COUNCIL_WE
+_COUNCIL_ENDORSE = re.compile(r"(?i)\b(?:trusted|experience)\b|\bcouncil(?:['\u2019]s)?\s+support\b|\bsupport\s+of\s+(?:the\s+)?councils?\b")   # "as the council's trusted", "with council support": endorsement without a pronoun
+_PRONOUN_WE = re.compile(r"(?i)\b(?:we|our|us)\b")   # "we've/we're" already match: \b falls between "we" and the apostrophe
+_IN_OUR_EXPERIENCE = re.compile(r"(?i)\bin\s+our\s+experience\b")   # an honest framing phrase ("in our experience, ..."), not a track-record claim
+_VAGUE_SELF_PRAISE = re.compile(r"(?i)\b(?:trusted|experience)\b")
+# T-500: a leading capitalised run is a proper-noun phrase (a person, place, council) UNLESS it speaks in the first person ("and we are BCorp",
+# "and we have EL") or holds an acronym / internal-capital word (BCorp, DPS, EL, ISO), which is where credential tails hide.
+_CAP_RUN_CLAIMISH = re.compile(r"\b(?i:we|our|us|i['\u2019]m)\b|\b[A-Z]{2,}\b|\b[A-Z][a-z]*[A-Z]\w*|\bB Corp\b")
 SCAFFOLD_ALLOW = OPINION_VOCAB | SCAFFOLD_WORDS
 _BAD_ALLOW = sorted(w for w in SCAFFOLD_ALLOW if w in OPINION_NEVER or _CRED_CLAUSE.fullmatch(w))
 if _BAD_ALLOW:   # explicit check (survives python -O): the allowlist must never hold a credential, possession or OPINION_NEVER word
