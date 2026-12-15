@@ -121,7 +121,7 @@ _PCOUNT = (r"(?:staff|employees?|people|persons?|members?|sites?|offices?|vehicl
 _PTARGET = (r"(?=(?:19|20)\d\d(?![\d,]*\d|\.\d)|\d[\d,]*(?:\.\d+)?%?(?:[ \t\u00a0]*" + _PSC + r")?"
             r"(?:[ \t\u00a0]+|[ \t\u00a0]*\|[ \t\u00a0]*)(?:[\d£]|" + _PCOUNT + r"))")
 _PMARK_RE = re.compile(r"(£[ \t\u00a0]*)[\n\r\v\f\x85\u2028\u2029]+([ \t\u00a0]*)" + _PTARGET, re.I)
-_PMARK_FLAT_RE = re.compile(r"(£)([ \t\u00a0]+)" + _PTARGET, re.I)   # a quote whose position in the passage is unknown: any "£ <cell>" shape is unbound
+_PMARK_FLAT_RE = re.compile(r"(£)([ \t\u00a0]*)" + _PTARGET, re.I)   # a quote whose position in the passage is unknown: any "£ <cell>" shape is unbound
 
 
 def _pmark(text: str) -> str:

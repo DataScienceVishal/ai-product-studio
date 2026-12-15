@@ -94,10 +94,16 @@ def test_s1_pipe_row_blocks(ev, fn):
 
 
 @pytest.mark.parametrize("ev", ["Turnover £\t\n\t5m 6m", "Turnover £\r\n5m 6m", "Turnover £ \n5m 6m", "Turnover £\n\n\n5m 6m", "Turnover £ 5m 6m",
-                                "Turnover £\n5m\n6m 7m", "Year £\n2024 4m\n2025 5m"])
+                                "Year £\n2024 4m\n2025 5m"])
 @pytest.mark.parametrize("fn", [_prod, _raw])
 def test_s4_odd_break_shapes_block(ev, fn):
-    assert not fn("Turnover was £5m", ev) or ev.startswith("Turnover £\n5m\n")   # a figure alone on its own line is not a row of cells
+    assert not fn("Turnover was £5m", ev)
+
+
+@pytest.mark.parametrize("fn", [_prod, _raw])
+def test_s6_figure_alone_on_its_line_keeps_the_t497_reading(fn):
+    # "£\n5m" then a new line is a wrapped sign, not a row of cells: honest, exports (a following row is not a cell on the same line)
+    assert fn("Turnover was £5m", "Turnover £\n5m\n6m 7m")
 
 
 def test_s2_raw_shape_quote_is_sliced_from_flat_text():
@@ -108,3 +114,17 @@ def test_s2_raw_shape_quote_is_sliced_from_flat_text():
 def test_s3_marked_occurrence_wins_over_unmarked_duplicate():
     q = cc._pmark_quote("Turnover £ 5m 6m", ["Turnover £ 5m 6m. Turnover £ 5m 6m"], ["Turnover £ 5m 6m. Turnover £\x015m 6m"])
     assert "\x01" in q
+
+
+@pytest.mark.parametrize("claim,passage,quote", [
+    ("Turnover was £5m", "Turnover £\n5m 6m", "Turnover £5m 6m"),
+    ("Turnover was £5m", "Turnover £\n5m 6m", "turnover £5m 6m;"),
+    ("Turnover was £2024", "Turnover £\n2024 5m\n2025 6m", "turnover £2024 5m 2025 6m"),
+    ("Our fee is £5", "Fee £\n5 | 6", "fee £5 | 6")])
+def test_c2_loose_quote_without_space_after_pound_blocks(claim, passage, quote):
+    assert not _prodq(claim, passage, quote)
+
+
+@pytest.mark.parametrize("quote", ["£5m across all contracts", "turnover £5m across all contracts.", "Turnover: £5m"])
+def test_c2_honest_loose_quote_of_attached_pound_passage_exports(quote):
+    assert _prodq("Turnover: £5m across all contracts", "Turnover: £5m across all contracts", quote)
