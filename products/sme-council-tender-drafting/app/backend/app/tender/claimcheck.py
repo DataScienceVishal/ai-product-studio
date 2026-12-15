@@ -4468,7 +4468,9 @@ _CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ances?|ers?)|accredit\w*|certif(
                           r"regist(?:ered|rations?)|approv(?:ed|als?)|vett(?:ed|ing)|audited|trained|awards?|awarded|won|holds?|held|iso|"
                           r"members?|memberships?|qualifi(?:ed|cations?)|cover(?:ed|age)?|checked|screened|authori[sz](?:ed|ations?)|"
                           r"compliant|compliance|chartered|bonded|indemnified|indemnity|verified|endorsed|recogni[sz]ed|dbs|own(?:s|ed)?|"
-                          r"carr(?:y|ies|ied)|employ(?:s|ed)?|operat(?:e|es|ed)|guarantee[sd]?)\b")
+                          r"carr(?:y|ies|ied)|employ(?:s|ed)?|operat(?:e|es|ed)|guarantee[sd]?|"
+                          r"liability|pl|cscs|niceic|rated|graded|inspected|assessed|tested|passed|cleared|clearance|prequalifi\w*|framework|"
+                          r"listed|enrolled|permit\w*|corp|underwritten|warrant\w*|protected)\b")
 
 
 def _cred_clause(raw: str) -> bool:

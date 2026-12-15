@@ -96,3 +96,24 @@ HONEST = ["and we are proud", "and we are friendly", "and we are honest", "and w
 @pytest.mark.parametrize("tail", HONEST)
 def test_reviewer_honest_tails_still_export(tail):
     assert not blocking(_iso(f"We hold ISO 9001 [E-1] {tail}."))
+
+
+# review re-check 1 R1: more credential words a tender draft uses naturally
+LEAKS_R1 = ["and we have public liability", "with PL", "and we have CSCS cards", "and we are NICEIC", "rated Good", "and we are graded",
+            "and we are inspected", "and we are assessed", "and our kit is tested", "and we passed audit", "and staff are cleared",
+            "and staff are SC-cleared", "and we are prequalified", "and we are on the framework", "and we are framework suppliers",
+            "and we are listed", "and we are enrolled", "and we are permitted", "and we are a B Corp", "and we are underwritten",
+            "and work is warranted", "and work is warrantied", "and clients are protected"]
+
+
+@pytest.mark.parametrize("tail", LEAKS_R1)
+def test_reviewer_recheck1_leak_tails_block(tail):
+    assert blocking(_iso(f"We hold ISO 9001 [E-1] {tail}."))
+
+
+# accepted fail-closed cost of the wider word list (re-check 1 R2): honest wording that now blocks. Strict xfail so a later
+# narrowing of own/carry/checked to their claim uses shows up here.
+@pytest.mark.xfail(strict=True, reason="T-292b accepted fail-closed cost: own/carry/checked read as credential words")
+@pytest.mark.parametrize("tail", ["in our own words", "and we carry on", "(checked annually)"])
+def test_accepted_honest_false_blocks(tail):
+    assert not blocking(_iso(f"We hold ISO 9001 [E-1] {tail}."))
