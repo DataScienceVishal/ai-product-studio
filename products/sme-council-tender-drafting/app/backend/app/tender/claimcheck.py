@@ -4539,11 +4539,29 @@ _CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ances?|ers?)|accredit\w*|certif(
                           r"compliant|compliance|chartered|bonded|indemnified|indemnity|verified|endorsed|recogni[sz]ed|dbs|own(?:s|ed)?|"
                           r"carr(?:y|ies|ied)|employ(?:s|ed)?|operat(?:e|es|ed)|guarantee[sd]?|"
                           r"liability|pl|cscs|niceic|rated|graded|inspected|assessed|tested|passed|cleared|clearance|prequalifi\w*|framework|"
-                          r"listed|enrolled|permit\w*|corp|underwritten|warrant\w*|protected)\b")
+                          r"listed|enrolled|permit\w*|corp|underwritten|warrant\w*|protected|"
+                          # T-494: assessment words (re-/pre- forms too), B Corp spellings, EL, DPS, list and register words
+                          r"(?:re|pre)?assessed|appraised|evaluated|benchmarked|scored|monitored|reviewed|bcorp|b[\s-]+corporation|"
+                          r"short-?listed|(?-i:EL|DPS)|on\s+(?:the\s+)?(?:register|roster))\b")
+# T-494: bare possession ("and we have a fleet", "and we run a fleet", "and we lease 2 depots"): have/run/lease, then at most two adverbs, then a
+# determiner, possessive or number, then a noun. Narrow on purpose: no participle between ("as we have set out a plan" is not matched), and a few
+# honest nouns ("have a look", "have a say") are excluded. "as we have said", "run by the council", "we have no comment" do not match.
+_NUMW = r"(?:a|an|our|own|\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+_POSSESS = re.compile(r"(?i)\b(?:have|has|had|run|runs|lease|leases|leased)\s+(?:(?:\w+ly|also|always|now|still|just|even)\s+){0,2}" + _NUMW +
+                      r"\s+(?!(?:look|say|word|moment|chance|chat|think|view|duty|plan)\b)\w+")
+# T-494: exact honest scaffold phrases, removed from the run before the credential words are looked for. A credential word elsewhere in the
+# same run still blocks ("as listed below and we are accredited"); "and we are permitted" is not a phrase here and still blocks.
+_SCAFFOLD_PHRASES = re.compile(r"(?i)\b(?:as\s+listed\s+(?:below|above)|listed\s+above|passed\s+to\s+(?:us|the\s+council)|where\s+permitted|"
+                               r"as\s+permitted|as\s+time\s+permits|where\s+the\s+weather\s+permits|tried\s+and\s+tested|"
+                               r"under\s+the\s+framework|this\s+framework)\b")
 
 
 def _cred_clause(raw: str) -> bool:
-    return bool(_CRED_CLAUSE.search(raw) or _CRED_CLAUSE.search(_fold_text(raw)))
+    for t in (raw, _fold_text(raw)):
+        t = _SCAFFOLD_PHRASES.sub(" ", t)
+        if _CRED_CLAUSE.search(t) or _POSSESS.search(t):
+            return True
+    return False
 
 
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
