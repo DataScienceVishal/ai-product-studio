@@ -4,7 +4,7 @@ Closes F-1, S-1, S-2 of reviews/T-493-review.md.
 
 ## Change
 - `app/backend/app/tender/claimcheck.py`: `_UNREAD_UNIT` gains `bln|bns|bil|bill?|grand|thou|mrd|lakhs?|crores?|mi`. Same T-493 mechanism: after a pound figure (glued, space, NBSP, any case) the figure is unreadable, so a claim blocks and evidence backs nothing. Whole words only (`\b`). `bn` is NOT in the list (still read, so "£5 bn" = "£5bn"); `bns` is, `bn` would have broken it. Values are not read (bln, grand), failing closed is enough.
-- New `tests/test_tender_claimcheck_t495.py` (362 rows): each new word x 3 spacings x 3 casings, both directions vs "£5"; vs other spellings (m, 5,000,000, bn, k, thousand, million); honest restatements still export; S-2 pins.
+- New `tests/test_tender_claimcheck_t495.py` (326 rows; corrected from 362 in T-496): each new word x 3 spacings x 3 casings, both directions vs "£5"; vs other spellings (m, 5,000,000, bn, k, thousand, million); honest restatements still export; S-2 pins.
 - TESTPLAN.md line.
 
 ## Honest cost
