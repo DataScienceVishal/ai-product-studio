@@ -1486,3 +1486,4 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 - 2026-12-15T00:10Z run c94e: took T-490 as the narrowed demo-visible slice (B-488-5/6 + e2e); left claim-checker spelling items B-488-3/4 (diminishing returns). Handed off at the 45-min mark with gate work pending rather than merging untested. Reversible.
 
 - 2026-12-15T00:56Z run fa06: merged T-490 slice 1 (88e1222c) after reviewer PASS (3 lows) and full backend 15170/0 failed, vitest 549, e2e 27/27 on aa41127b (app tree identical to merge). Lows folded into T-490 remaining rather than a new task (all low, same area). Reversible.
+- 2026-12-15T01:40Z run 7222: merged T-490 slice 2 (bf5c6755) after reviewer PASS and full backend 15170/0 failed on the exact code tree; left reviewer's optional test nit unapplied to keep the tested tree. Reversible.

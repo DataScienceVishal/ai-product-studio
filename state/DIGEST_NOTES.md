@@ -11,3 +11,4 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run c94e: T-490 slice 1 built (export errors now plain English with no internal codes; accurate "no claim check has run yet" text; 3 new e2e checks for word limit, two-tab sign-off, signed-pack lockout). On branch, awaiting full tests + review.
 
 - run fa06: T-490 slice 1 merged (88e1222c): export-blocked message now plain English (codes moved to a separate field), never-checked packs no longer say 'answers changed', 4 new e2e checks (limits, two-tab sign-off, lockout). All suites green (15170 backend, 549 vitest, 27/27 e2e).
+- run 7222: T-490 slice 2 merged (bf5c6755): the three small review findings from slice 1 are fixed (error extras can no longer overwrite standard error fields; tests now match the plain-English export message). Backend 15,170 passed, 0 failed.
