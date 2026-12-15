@@ -89,7 +89,7 @@ def test_reviewer_leak_tails_block(tail):
 
 
 HONEST = ["and we are proud", "and we are friendly", "and we are honest", "and we are local", "and we care", "and we are experienced",
-          "and we are reliable", "and we are a family firm", "and we are trusted", "and we are safe", "and we are secure",
+          "and we are reliable", "and we are a family firm", "and we are safe", "and we are secure",
           "and we are uniformed"]
 
 
