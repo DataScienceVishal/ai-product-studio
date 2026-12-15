@@ -74,3 +74,31 @@ I did not re-run the full suite. The builder reports 16256 passed, 0 failed.
 
 ## Re-check bar
 Findings 1-3 fixed, with their inputs pinned as must-block (finding 6); full `test_tender_claimcheck*` green; the probe re-run shows 0 leak regressions and 0 honest regressions against this branch. Findings 4, 5, 7 and 8 are recommended in the same pass.
+
+## Re-check 1
+
+Reviewed `1d09a62d..858b7840` (code commit `325e177d`) in a separate worktree. **Verdict: PASS.**
+
+### Evidence
+- Targeted tests (`-k "claimcheck or t292b or t494"`, local Postgres 16, `-n 8`): **12698 passed, 59 skipped, 48 xfailed, 0 failed** (4m08s).
+- T-494b probe re-run (`PYTHONPATH=. python ../../eval/probes/T-494b/probe.py`): drafts=50091, honest_blocked=4836/7755, leak_exported=12/42336. This matches the build note. The 12 are the finding-9 acronym tails, deferred to T-500.
+- Own probes (not the builder's lists), each tested with 3 separators (space, `;`, `,`):
+  - **Finding 1 fixed.** These now block: `and we run the contract`, `and we run it`, `and we ran the service`, `we run`, `run by us`, `run by our team`, `run by the council and us`, `and we are run by the council`, `run by the council for us`. `run by the council` still exports, because it is a whole-run phrase.
+  - **Finding 2 fixed.** These now block: `and the council trusts us`, `as the council's preferred supplier`, `as the council's partner`, `and we've worked for the council`, `and we're trusted by the council`, `as our council client`, `council-trusted`, `trusted by councils`, `with the council's support`, `with the backing of the council`, `with the trust of the council`, `and we work for councils`, `and we help councils`. `which helps the council`, `as agreed with the council` and `for the council` still export.
+  - **Finding 3 fixed. I could not bypass the date gate.** These block: `and it is valid until further notice`, `valid and current`, `and it is due`, `renewal due soon`, `and we're valid`, `expires as shown`, `and it is valid (see page 2)`, `and it is valid, see appendix 2`. Gate-opened variants with a stray digit also block, because fact checks catch the figure: `and it is valid 2`, `... (1)`, `... ①`, `... - 1`, `... , 24/7`, `... from 1`. `test_validity_date_honest` (date in evidence) stays green.
+  - **Finding 4.** These export: `as directed by the council`, `as instructed`, `as the council requires`, `in accordance with the brief`, `as the specification requires`, `as requested by the council`. `as required, we carry it`, `in accordance with ISO` and `as instructed by our insurer` still block.
+  - **Findings 5, 7 and 8 fixed.** The comment and docstring are now true. The new t318 sibling pins the exact hidden-figures reason. The duplicate `outlined` is gone.
+  - **Finding 6 fixed.** The 21 tails are in the probe LEAK set and in the must-block tests. The purity test now covers `run runs line`.
+
+### New leaks or honest blocks from R1
+- **No new leak.** Every probe that exports on this branch also exports on `main`.
+- **New honest blocks (accepted, fail-closed).** `as the council asked us` and `as we agreed with the council` now block, because of the council plus first-person guard. They are rare, and a user can reword them.
+
+### Follow-ups (not blocking; each also exports on main)
+- `with the support of the council` exports. `_COUNCIL_ENDORSE` matches only `council('s) support`. Suggested fix: add `support\s+of\s+(?:the\s+)?councils?` (this could go into T-500).
+- These vague capability tails still export: `and we have experience`, `and we have local experience`, `and we are experienced`, `and we are trusted`, `experienced and trusted`, `and we are safe and secure`. They come from the T-292b honest-tail vocabulary, which finding 2 marked optional. Decide this in T-500 or in a separate task.
+
+### Code quality nits
+- `_COUNCIL_WE` only matches `council`. Rename it to `_COUNCIL`.
+- In `_FIRST_PERSON`, the `we['’](ve|re|ll|d)` branch is redundant, because `\bwe\b` already matches before the apostrophe.
+- The inline `re.split(...)` that computes `after` in `_uncovered_clause` makes a long line harder to read. Extract it into a named local variable.
