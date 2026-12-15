@@ -1493,3 +1493,5 @@ Decision: drop the space-grouped '£12 500' join from T-490c instead of a third 
 
 ## 2026-12-15T03:40Z run 9117, T-490c
 Decision: carried out run ab61's decision on branch p/sme-council-tender-drafting/T-490c (e6b0df90): space-grouped join removed, the re-check-1 leak rows ('Price £12 500.' / 'Price £12 500,' quotes) kept as must-block tests, and honest '£12 500' / '£5 000 000' moved to the fail-closed list. Full suite run without RL_invariant (per NEXT note). Reversible.
+
+- 2026-12-15T04:40Z run 4c06 | T-443 slice 3 merged (c4296a78) on reviewer PASS: chose reusing the pack's earlier source notes as one-click fill buttons over preset/canned attest reasons, because canned reasons would turn attestation into a rubber stamp; submit and validation unchanged. Frontend-only, backend byte-identical to main, so frontend suites on the exact tree are the green gate. Reviewer nits left in T-443. Reversible.

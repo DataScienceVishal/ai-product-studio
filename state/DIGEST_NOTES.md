@@ -16,3 +16,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - run ab61 (T-490c): claim checker now reads '£5 mn/mln/Mio' as £5m and catches more spellings of a second figure. Not merged yet: the reviewer found a leak in the '£12 500' (space-grouped) reading twice, so that part is being dropped. Next run finishes and merges it. Also found: the full backend suite needs `RL_invariant=1` under xdist, or worker collection differs (reportlab PDF timestamps).
 
 - run 9117 (04:05Z): T-490 finished. Slice 3 merged (aa7897f8): the tender claim checker now reads '£5 mn / mln / Mio' as £5m and catches more second figures in other roles (mn, MM, thousand, e6, odd separators). The '£12 500' space-grouped join was dropped after two review rounds found leaks; that spelling stays fail-closed as before. Reviewer PASS, full backend suite green.
+
+- run 4c06 (04:40Z): T-443 slice 3 merged (c4296a78): when signing off, the attest box now offers up to 3 source notes already used in the pack as one-click fills, so repeated sources need no retyping (est. 1.5-2.5 min off a 9-question pack; not measured). Reviewer PASS, 554 frontend tests green.
