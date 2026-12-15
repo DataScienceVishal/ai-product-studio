@@ -4539,11 +4539,32 @@ _CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ances?|ers?)|accredit\w*|certif(
                           r"compliant|compliance|chartered|bonded|indemnified|indemnity|verified|endorsed|recogni[sz]ed|dbs|own(?:s|ed)?|"
                           r"carr(?:y|ies|ied)|employ(?:s|ed)?|operat(?:e|es|ed)|guarantee[sd]?|"
                           r"liability|pl|cscs|niceic|rated|graded|inspected|assessed|tested|passed|cleared|clearance|prequalifi\w*|framework|"
-                          r"listed|enrolled|permit\w*|corp|underwritten|warrant\w*|protected)\b")
+                          r"listed|enrolled|permit\w*|corp|underwritten|warrant\w*|protected|"
+                          # T-494: assessment words (re-/pre- forms too), B Corp spellings, EL, DPS, list and register words
+                          r"(?:re|pre)?assessed|appraised|evaluated|benchmarked|scored|monitored|reviewed|bcorp|b[\s-]+corporation|"
+                          r"short-?listed|(?-i:EL|DPS)|on\s+(?:the\s+)?(?:register|roster))\b")
+# T-494: bare possession ("and we have a fleet", "and we run a fleet", "and we lease 2 depots"): have/run/lease, then at most two adverbs, then a
+# determiner, possessive or number, then a noun. Narrow on purpose: no participle between ("as we have set out a plan" is not matched), and a few
+# honest nouns ("have a look", "have a say") are excluded. "as we have said", "run by the council", "we have no comment" do not match.
+_NUMW = r"(?:a|an|our|own|\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+_POSSESS = re.compile(r"(?i)\b(?:have|has|had|run|runs|lease|leases|leased)\s+(?:(?:\w+ly|also|always|now|still|just|even)\s+){0,2}" + _NUMW +
+                      r"\s+(?!(?:look|say|word|moment|chance|chat|think|view|duty|plan)\b)\w+")
+# T-494: exact honest scaffold phrases. A run is recovered only when (1) it is exactly one phrase (an optional leading "and" or comma and
+# trailing punctuation aside), never removed from inside a longer run, and (2) it opens its sentence or follows a citation with no other
+# words before it (a run after a semicolon is split off). Anything else gets the normal credential check (fail closed).
+_SCAFFOLD_PHRASES = re.compile(r"(?i)(?:as\s+listed\s+(?:below|above)|listed\s+above|passed\s+to\s+(?:us|the\s+council)|where\s+permitted|"
+                               r"as\s+permitted|as\s+time\s+permits|where\s+the\s+weather\s+permits|tried\s+and\s+tested)")
+_RUN_LEAD, _RUN_TAIL = re.compile(r"(?i)^[\s,;(\[]*(?:and\b[\s,]*)?"), re.compile(r"[\s.,;:)\]]*$")
 
 
-def _cred_clause(raw: str) -> bool:
-    return bool(_CRED_CLAUSE.search(raw) or _CRED_CLAUSE.search(_fold_text(raw)))
+def _cred_clause(raw: str, recover: bool = True) -> bool:
+    for t in (raw, _fold_text(raw)):
+        t = _RUN_TAIL.sub("", _RUN_LEAD.sub("", t, count=1), count=1)
+        if recover and _SCAFFOLD_PHRASES.fullmatch(t):
+            continue
+        if _CRED_CLAUSE.search(t) or _POSSESS.search(t):
+            return True
+    return False
 
 
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
@@ -4954,7 +4975,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
         if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
-        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _cred_clause(raw) or (n > 0 and _VL_STRONG.search(raw)):
+        if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _cred_clause(raw, not any(runs[:n])) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
     return None
 
