@@ -1511,3 +1511,5 @@ Decision: merged the B-492-1 fix (07e95665): "thousand" scales a pound figure on
 - 2026-12-15T09:49Z run b5b1 | T-495 merged by fast-forward (main had not moved, so main == exact tree the full suite ran on). Accepted new fail-closed honest blocks: '£5 bill', '£5 mi', and (found by reviewer) '£5m bill' / '£5m grand total' / '£5 Grand Prix' after a read scale word; queued fix in T-496 F-1 rather than holding a merge that closes 378 invented-figure exports. Reversible.
 
 - 2026-12-15T10:34Z run 2fb0 (T-496 F-1, reversible): after a read scale word (m/million/bn), a following 'bill', 'grand' or 'mi' no longer makes the £ figure unreadable, so honest '£5m bill' / '£5m grand total' export when evidence backs £5m; bare '£5 bill/grand/mi' stay fail-closed (T-495). Also accepted as fail-closed honest cost: '£5-m', '£5 (b)', '£5-bill' style spellings (value check, never an export of a wrong value).
+
+- 2026-12-15T11:22Z run 9bc4: took over T-496 claim from run 2fb0 (under 3h old) because 2fb0 handed off at 11:10Z with NEXT-T-496.md and a priority note asking the next run to finish it. Reversible.
