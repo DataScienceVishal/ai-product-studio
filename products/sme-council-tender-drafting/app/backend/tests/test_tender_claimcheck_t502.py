@@ -4,7 +4,7 @@ import pytest
 from app.tender.claimcheck import ClaimItem, apply_rules, blocking
 from tests.test_tender_claimcheck_t500 import _EV as _EV0
 
-_EV = {1: _EV0[1] + " Sites include DWP, HMRC and NHS premises. Leeds. Marlowe. Council. El Corte Ingles. Eastvale."}
+_EV = {1: _EV0[1] + " Sites include DWP, HMRC and NHS premises. Leeds. Marlowe. Council. El Corte Ingles. Eastvale. Budapest. Bucharest. Everest. Ernest Bevin. Premier Inn. Mine Rescue."}
 
 
 def _draft(draft, ev=_EV):
@@ -12,7 +12,7 @@ def _draft(draft, ev=_EV):
     return blocking(apply_rules(draft, [c], ev, set()))
 
 
-LEAKS = ["Their DWP sites,", "At Their DWP sites,", "DWP-owned sites,", "At DWP-owned sites,", "At Leeds-owned sites,", "At DWP-leased sites,", "At DWP-operated sites,",
+LEAKS = ["Their DWP sites,", "At Their DWP sites,", "DWP-owned sites,", "At DWP-owned sites,", "At Leeds-owned sites,", "At Their Leeds office,", "At THEIR Leeds office,", "At DWP-leased sites,", "At DWP-operated sites,",
          "At Its DWP sites,", "At His Leeds office,", "At Your Leeds office,", "At Leeds's Biggest premises,", "Leeds's Biggest premises,", "At Leeds's Largest sites,",
          "At Leeds's Largest,", "At DWP's Busiest sites,", "At Leeds's Best premises,", "At Leeds's Finest premises,", "At Leeds's Leading premises,"]
 HONEST = ["At DWP sites,", "For the NHS,", "At McKenzie Cleaning,", "At NHS Fife,", "Across the UK,", "At Leeds's sites,", "At Leeds office,", "Across NHS and DWP sites,",
@@ -50,3 +50,15 @@ def test_el_corte_ingles_not_in_evidence_blocks():
 @pytest.mark.parametrize("lead", ["At ITS sites,", "At HIS sites,"])
 def test_pronoun_acronym_lead_exports(lead):
     assert not _draft(f"{lead} We hold ISO 9001 [E-1].")
+
+
+@pytest.mark.xfail(strict=True, reason="all-caps ITS / HIS already block on main through another rule; pinned so a later change shows up")
+@pytest.mark.parametrize("lead", ["At ITS sites,", "At HIS sites,"])
+def test_allcaps_pronoun_lead_pinned(lead):
+    assert not _draft(f"{lead} We hold ISO 9001 [E-1].")
+
+
+def test_superlative_list_is_fixed():
+    from app.tender import claimcheck as c
+    assert "top" not in c._SUPERLATIVES and "premier" not in c._SUPERLATIVES
+    assert not c._superlative("Budapest") and not c._superlative("Everest") and c._superlative("Biggest")

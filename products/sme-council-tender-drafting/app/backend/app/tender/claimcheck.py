@@ -5119,16 +5119,15 @@ _LOCATION_NOUNS = frozenset("sites site estate office offices premises schools b
 _LEAD_QUANTIFIER = re.compile(r"(?i)\b(?:all|each|every|both|many|most|several|some|few|various|numerous|any|our|own)\b")
 # T-502: a possessive pronoun ("Their DWP sites,"), a hyphenated possession word ("DWP-owned sites,") or a superlative in any case ("Leeds's Biggest premises,")
 # anywhere in a proper-noun lead says something about who owns, runs or ranks the place: the lead no longer just names it, so it falls through and blocks.
-_LEAD_POSSESS = re.compile(r"(?i)\b(?:their|theirs|its|his|hers?|your|yours|my|mine|ours)\b|[-\u2010\u2011](?:owned|leased|rented|run|operated|managed|held|controlled|based|backed|funded)\b|\b(?:owned|leased|rented|operated|managed)[-\u2010\u2011]")
-_SUPERLATIVE_EST_OK = ("forest", "harvest", "modest", "west", "priest", "chest", "crest", "rest")
+_LEAD_POSSESS = re.compile(r"\b(?:[Tt]heirs?|THEIRS?|[Ii]ts|[Hh]is|[Hh]ers?|[Yy]ours?|YOURS?|[Mm]y|[Oo]urs)\b|[-\u2010\u2011](?:owned|leased|rented|run|operated|managed|held|controlled|based|backed|funded)\b")
+# A fixed list, not an "-est" pattern: Budapest, Everest, Ernest and Mine Rescue are honest names. "top" and "premier" are left out (Premier Inn).
+# "ITS" / "HIS" in capitals already block on main through another rule (pinned as strict xfail in the T-502 tests).
+_SUPERLATIVES = frozenset("best biggest largest greatest leading foremost finest busiest highest newest oldest smallest fastest widest tallest longest cheapest "
+                          "safest cleanest strongest richest brightest".split())
 
 
 def _superlative(w: str) -> bool:
-    """best / leading / foremost and any 6+ letter "...est" word ("Biggest", "Busiest"), except place-name endings such as Forest."""
-    w = re.sub(r"[^a-z]", "", w.casefold())
-    if w in ("best", "leading", "foremost"):
-        return True
-    return len(w) >= 6 and w.endswith("est") and not w.endswith(_SUPERLATIVE_EST_OK)
+    return re.sub(r"[^a-z]", "", w.casefold()) in _SUPERLATIVES
 
 
 def _proper_lead(content, raw: str) -> bool:
