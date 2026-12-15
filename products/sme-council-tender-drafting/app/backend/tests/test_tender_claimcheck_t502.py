@@ -4,7 +4,7 @@ import pytest
 from app.tender.claimcheck import ClaimItem, apply_rules, blocking
 from tests.test_tender_claimcheck_t500 import _EV as _EV0
 
-_EV = {1: _EV0[1] + " Sites include DWP, HMRC and NHS premises. Leeds. Marlowe. Council. El Corte Ingles. Eastvale. Budapest. Bucharest. Everest. Ernest Bevin. Premier Inn. Mine Rescue."}
+_EV = {1: _EV0[1] + " Sites include DWP, HMRC and NHS premises. Leeds. Marlowe. Council. El Corte Ingles. Eastvale. Budapest. Bucharest. Everest. Ernest Bevin. ITS. HIS. Premier Inn. Mine Rescue."}
 
 
 def _draft(draft, ev=_EV):
@@ -20,7 +20,6 @@ HONEST = ["At DWP sites,", "For the NHS,", "At McKenzie Cleaning,", "At NHS Fife
           # T-502 re-check: "...est" names and words, all-caps acronyms that spell a pronoun, brand words
           "At Budapest sites,", "At Bucharest office,", "At Everest sites,", "At Ernest Bevin sites,",
           "At Premier Inn sites,", "At Mine Rescue sites,"]
-_EV[1] += " Budapest. Bucharest. Everest. Ernest Bevin. ITS. HIS. Premier Inn. Mine Rescue."
 
 
 @pytest.mark.parametrize("lead", LEAKS)
@@ -43,13 +42,6 @@ def test_el_corte_ingles_named_in_evidence_exports(name):
 
 def test_el_corte_ingles_not_in_evidence_blocks():
     assert _draft("At El Corte Ingles, We hold ISO 9001 [E-1].", {1: _EV0[1]})
-
-
-# Pre-existing on main (not T-502): all-caps acronyms that spell a pronoun ("ITS", "HIS") already block through another lead rule; fails closed.
-@pytest.mark.xfail(strict=True, reason="pre-existing: acronym spelling a pronoun blocks via an earlier lead rule")
-@pytest.mark.parametrize("lead", ["At ITS sites,", "At HIS sites,"])
-def test_pronoun_acronym_lead_exports(lead):
-    assert not _draft(f"{lead} We hold ISO 9001 [E-1].")
 
 
 @pytest.mark.xfail(strict=True, reason="all-caps ITS / HIS already block on main through another rule; pinned so a later change shows up")
