@@ -118,3 +118,55 @@ Writing `£5m` for `£ 5m` is normal model output, more likely than a change of 
 ### Suggestions
 - **S-6.** In `test_s4_odd_break_shapes_block`, the clause `or ev.startswith("Turnover £\n5m\n")` makes the `£\n5m\n6m 7m` row always pass, so it tests nothing. Split that row into its own test that asserts the intended result: it exports, because a figure alone on its line is read as bound.
 - **S-7 (accepted, fails closed).** Over-unbinding, as the builder notes. Claim `We charge £5,000`, passage `We charge £ 5,000 6 staff\nYear £\n2024 4m`, loose quote `we charge £ 5,000 6 staff`: the result is B. The exact quote would export. This is rare and fails closed, so it is acceptable.
+
+---
+
+## Re-check 2 (head dd4b19c9, fix in ec74644e)
+
+**Verdict: PASS**
+
+### Tests
+- `pytest -o addopts="" -q -p no:randomly tests/test_tender_claimcheck_t496.py tests/test_tender_claimcheck_t497.py tests/test_tender_claimcheck_t498.py`: **198 passed in 20.20s**.
+- I did not rerun the full suite. The builder reports 0 failed on this tree.
+
+### C-2: fixed
+In `_PMARK_FLAT_RE`, the space after `£` is now optional (`[ \t ]*`). It still runs only when the quote does not match exactly and some passage was marked. Probes, production shape (B = blocked, E = exported):
+
+| Case | Claim | Evidence | Model quote | Result |
+|---|---|---|---|---|
+| merged cells | Turnover was £5m | `Turnover £\n5m 6m` | `Turnover £5m 6m` | B |
+| merged cells + `;` | same | same | `turnover £5m 6m;` | B |
+| merged year | Turnover was £2024 | `Turnover £\n2024 5m\n2025 6m` | `turnover £2024 5m 2025 6m` | B |
+| merged pipe | Our fee is £5 | `Fee £\n5 \| 6` | `fee £5 \| 6` | B |
+| merged + tab (new) | Turnover was £5m | `Turnover £\n5m 6m` | `turnover £5m\t6m` | B |
+
+### Honest no-space loose quotes (A = `Our annual turnover in 2025 was £5m across all contracts`)
+| Case | Claim | Passage | Quote | Result |
+|---|---|---|---|---|
+| loose | ... was £5m | A | A lower case + `.` | E |
+| loose, mark elsewhere | ... was £5m | A + `\nYear £\n2024 4m` | A upper case + `;` | E |
+| exact, mark elsewhere | ... was £5m | same | A | E |
+
+### Wrong values must not export after the quote is unbound (passage A + `\nYear £\n2024 4m`, loose quote)
+| Claim | Result |
+|---|---|
+| ... was £6m | B |
+| ... was £4m (the figure in the marked row) | B |
+| ... was £2024 | B |
+| `Turnover was £6m` against the attached row `Turnover £5m 6m in the two years` + mark elsewhere | B |
+
+Unbinding the quote never introduces a new pound figure. It only removes one, so it cannot make a wrong value pass.
+
+### Accepted cost (fails closed, same as S-7)
+Claim `Turnover was £5m`, attached row `Turnover £5m 6m in the two years` plus a mark elsewhere in the passage:
+- exact quote: E
+- loose quote: **B**
+
+An honest loose quote of a one-line attached row of cells blocks when some other line carries a header `£`. This is rare, safe, and recoverable: the writer re-quotes. It does not block the merge.
+
+### S-6: fixed
+The vacuous `or` is gone. The row `Turnover £\n5m\n6m 7m` now has its own test, `test_s6_figure_alone_on_its_line_keeps_the_t497_reading`, which asserts that it exports in both shapes.
+
+### Remaining non-blocking notes
+- The count-noun list is finite (`£\n12 cleaners` still binds), as the build note says.
+- The over-unbinding described above.
