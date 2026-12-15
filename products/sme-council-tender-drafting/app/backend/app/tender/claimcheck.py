@@ -4549,14 +4549,12 @@ _CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ances?|ers?)|accredit\w*|certif(
 _NUMW = r"(?:a|an|our|own|\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 _POSSESS = re.compile(r"(?i)\b(?:have|has|had|run|runs|lease|leases|leased)\s+(?:(?:\w+ly|also|always|now|still|just|even)\s+){0,2}" + _NUMW +
                       r"\s+(?!(?:look|say|word|moment|chance|chat|think|view|duty|plan)\b)\w+")
-# T-494: exact honest scaffold phrases. A phrase is recovered ONLY when it is the whole run (optionally led by "and" or a comma and followed
-# by punctuation) AND only when it opens its sentence or follows a citation with no other uncovered run before it (a run after a
-# semicolon is split off: "and we are appointed; under the framework" must block): the phrase itself can carry a claim ("and we are on this framework", "and we are listed above", "and we trade where
-# permitted"), so it is never removed from inside a longer run. "as listed below and we are accredited" therefore still blocks.
+# T-494: exact honest scaffold phrases. A run is recovered only when (1) it is exactly one phrase (an optional leading "and" or comma and
+# trailing punctuation aside), never removed from inside a longer run, and (2) it opens its sentence or follows a citation with no other
+# words before it (a run after a semicolon is split off). Anything else gets the normal credential check (fail closed).
 _SCAFFOLD_PHRASES = re.compile(r"(?i)(?:as\s+listed\s+(?:below|above)|listed\s+above|passed\s+to\s+(?:us|the\s+council)|where\s+permitted|"
-                               r"as\s+permitted|as\s+time\s+permits|where\s+the\s+weather\s+permits|tried\s+and\s+tested|"
-                               r"under\s+the\s+framework|this\s+framework)")
-_RUN_LEAD, _RUN_TAIL = re.compile(r"^[\s,;(\[]*(?:and\b[\s,]*)?"), re.compile(r"[\s.,;:)\]]*$")
+                               r"as\s+permitted|as\s+time\s+permits|where\s+the\s+weather\s+permits|tried\s+and\s+tested)")
+_RUN_LEAD, _RUN_TAIL = re.compile(r"(?i)^[\s,;(\[]*(?:and\b[\s,]*)?"), re.compile(r"[\s.,;:)\]]*$")
 
 
 def _cred_clause(raw: str, recover: bool = True) -> bool:

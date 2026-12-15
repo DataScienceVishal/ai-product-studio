@@ -39,3 +39,9 @@ Branch `p/sme-council-tender-drafting/T-494`. Code: `app/backend/app/tender/clai
 - R2 (trivial, done): lead strip is `and\b[\s,]*`, so "and, as listed below" and "and, this framework" now export.
 - Tests: 14 `SEMI` must-block rows (all R1 examples plus semicolon variants of every other recovery phrase), plus must-export `and, as listed below`, `and, this framework`, `; under the framework`, `; where permitted` (phrase right after a citation and semicolon). t494+t292b+t278: 221 passed, 3 xfailed.
 - Re-measure (main vs branch, all must-block incl. AROUND and SEMI plus t292b leaks): 0 invented tails block->export; all must-export recoveries export; honest and t278 sets: 0 block->export.
+
+## Re-check 3 fixes (R3-1 and low findings 6, 7)
+- R3-1: `under the framework` and `this framework` are removed from `_SCAFFOLD_PHRASES`: framework membership is a credential claim, so these are never recovered, whether alone, after a citation or after a semicolon. `We are a supplier [E-1] under the framework.`, `We are on the council approved list [E-1] under the framework.` and `We hold ISO 9001 [E-1]; this framework.` block (full-draft tests `FULL`). `FRAMEWORK` rows (`and, this framework`, `; under the framework`, `under the framework`, `this framework`, `and this framework`, `As Under The Framework`) moved from must-export to must-block. Honest cost: bare "under the framework" tails block again (as on main).
+- Finding 6: `_RUN_LEAD` is case-insensitive. It only strips a leading "and" before the full-match check, so `And as listed below` recovers and `And we are accredited as listed below` still blocks (both tested).
+- Finding 7: the `_SCAFFOLD_PHRASES` comment is rewrapped to the two conditions, framework examples dropped.
+- Re-measure (132 invented tails: all must-block incl. AROUND/SEMI/FRAMEWORK, t292b leaks): 0 block->export; all must-export recoveries export; honest and t278 sets 0 block->export. t494+t292b+t278: 227 passed, 3 xfailed.
