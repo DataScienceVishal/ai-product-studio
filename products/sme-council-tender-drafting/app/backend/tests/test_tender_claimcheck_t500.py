@@ -22,7 +22,8 @@ def test_tail_blocks(tail, sep):
     assert blocking(_iso("We hold ISO 9001 [E-1]" + sep.format(t=tail)))
 
 
-_EV = {1: "Our company holds ISO 9001 certification for quality management at Eastvale Borough Council, Marlowe Fen Leisure Centre and Sarah Jones."}
+_EV = {1: "Our company holds ISO 9001 certification for quality management at Eastvale Borough Council, Marlowe Fen Leisure Centre, Sarah Jones, "
+          "NHS Fife, McKenzie Cleaning, the DfE, the BBC, the UK and the EU."}
 
 
 def _named(draft):
@@ -38,3 +39,23 @@ def test_named_lead_with_acronym_tail_blocks(lead):
 @pytest.mark.parametrize("tail", HONEST_TAILS)
 def test_honest_tail_exports(tail):
     assert not blocking(_iso(f"We hold ISO 9001 [E-1], {tail}."))
+
+
+HONEST_LEADS = ["Across the UK,", "In the UK,", "For the NHS,", "At NHS Fife,", "For the DfE,", "In the EU,", "At the BBC,",
+                "At McKenzie Cleaning,", "At Eastvale Borough Council,", "In Eastvale,"]
+
+
+@pytest.mark.parametrize("lead", HONEST_LEADS)
+def test_honest_capitalised_lead_exports(lead):
+    assert not blocking(_named(f"{lead} We hold ISO 9001 [E-1]."))
+
+
+@pytest.mark.parametrize("lead", ["Across the UK", "At NHS Fife"])
+@pytest.mark.parametrize("tail", ["and we are BCorp", "and we are a B Corp", "and we have EL", "and we are on the DPS"])
+def test_acronym_place_lead_with_leak_blocks(lead, tail):
+    assert blocking(_named(f"{lead} {tail}, We hold ISO 9001 [E-1]."))
+
+
+@pytest.mark.parametrize("sep", [" {t}.", ", {t}.", "; {t}."])
+def test_support_from_council_blocks(sep):
+    assert blocking(_iso("We hold ISO 9001 [E-1]" + sep.format(t="with support from the council")))
