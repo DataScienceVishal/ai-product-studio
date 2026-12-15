@@ -9,3 +9,5 @@ Runs add one line per notable result. The Desk clears this back to the header af
 - T-487 scout round 24 (R&D tax narratives from Jira/git): no survivor. Novel already sells traced narratives to advisers; it is an annual job, so no subscription. UK finance/tax desk scouting is now fully exhausted (state/ideas/T-487-scout.md).
 - T-488 bug hunt on today's merges: e2e 26/26, no high or medium bugs. T-489 merged (8fa8d6e0): the editor's word count now matches the server exactly, and if a pack is signed off in another tab, an unsaved edit is kept in a copyable box instead of failing again and again.
 - run c94e: T-490 slice 1 built (export errors now plain English with no internal codes; accurate "no claim check has run yet" text; 3 new e2e checks for word limit, two-tab sign-off, signed-pack lockout). On branch, awaiting full tests + review.
+
+- run fa06: T-490 slice 1 merged (88e1222c): export-blocked message now plain English (codes moved to a separate field), never-checked packs no longer say 'answers changed', 4 new e2e checks (limits, two-tab sign-off, lockout). All suites green (15170 backend, 549 vitest, 27/27 e2e).
