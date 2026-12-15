@@ -336,21 +336,9 @@ def _strip_years(text: str) -> str:
 # (millimetres) are deliberately not read on the support side: they only block, in the extra-figure check.
 _SCALE = re.compile(r"\s?(m|million|k|bn|billion|mn|mln|mio)\b", re.I)
 _SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "mn": 10**6, "mln": 10**6, "mio": 10**6}
-# T-490c (B-488-3): space-grouped thousands after a pound sign ("\u00a312 500", "\u00a35 000 000") read as "\u00a312,500".
-# Fix 1 (review): the end of the TEXT is NOT a terminator. A quote is cut by the model under check, so "Price \u00a312 500" cut out of
-# "Price \u00a312 500 units sold" must not join; fact_tokens has no passage to look at, so it fails closed. A figure joins only when a
-# punctuation mark or a joining word follows it inside the text read ("\u00a312 500." or "\u00a312 500 per year").
-_SPACE_GROUPED_GBP = re.compile(r"""
-    \u00a3                                              # pound sign required
-    (\d{1,3}(?:[ \u00a0\u202f\u2009]\d{3})+)(?!\d)      # 1-3 digit lead, then exact 3-digit groups (space, NBSP, narrow NBSP, thin)
-    (?=(?:\.\d+)?                                       # an optional decimal part may follow
-       (?:\s*[.,;:)\]|](?!\d)                          # ... then punctuation (not the start of more digits)
-        |\s+(?:per|each|and|or|in|for|to|plus|pa)\b))   # ... or a joining word; end of text and any other word do not join
-""", re.X)
-
-
-def _join_space_groups(s: str) -> str:
-    return _SPACE_GROUPED_GBP.sub(lambda m: "\u00a3" + re.sub(r"[ \u00a0\u202f\u2009]", ",", m.group(1)), s)
+# T-490c (B-488-3): space-grouped thousands ("\u00a312 500") are NOT joined on the support side. Two review rounds showed the join
+# decides "figure ends here" from the quote, which the model under check cuts and punctuates ("Price \u00a312 500." out of
+# "Price \u00a312 500 units sold."), so it fails closed as on main (decision run ab61 / run 9117, DECISIONS.md).
 
 
 def _scale_at(m: re.Match, s: str) -> re.Match | None:
@@ -407,7 +395,7 @@ def _fy_spans(text: str) -> list[tuple[int, int]]:
 
 def fact_tokens(s: str) -> tuple[set[tuple[str, str, str]], set[str]]:
     """(numbers as (pound, digits, percent), codes in lower case without spaces or hyphens) for text without markers."""
-    s = _join_space_groups(_no_phrases(strip_marks(s)))
+    s = _no_phrases(strip_marks(s))
     # T-294 R1 safe split: no FY canonical key here (main's exact spelling behaviour) until each count is checked against its own year
     nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)}
     codes = {re.sub(r"[\s-]+", "", m.group(0)).lower() for m in _CODE.finditer(s)}

@@ -67,8 +67,8 @@ def test_unknown_unit_still_fails_closed_when_value_matches():
 # B-488-3: same value, other spelling, supported
 @pytest.mark.parametrize("claim_fig,ev", [
     ("£5m", "£5 mn"), ("£5m", "£5 mln"), ("£5m", "£5 Mio"), ("£5 million", "£5 Mio"), ("£5 million", "£5 mln"),
-    ("£5,000,000", "£5 mn"), ("£5m", "£5 000 000"), ("£5,000,000", "£5 000 000"), ("£12,500", "£12 500"),
-    ("£12,500", "£12 500"), ("£12,500", "£12 500"), ("£12 500", "£12 500"), ("£5m", "£5m"),
+    ("£5,000,000", "£5 mn"),
+    ("£12 500", "£12 500"), ("£5m", "£5m"),   # identical spelling on both sides matches token for token, as on main
 ])
 def test_same_value_other_spelling_is_supported(claim_fig, ev):
     assert sup(claim_fig, ev)
@@ -79,8 +79,11 @@ def test_same_value_other_spelling_is_supported(claim_fig, ev):
     ("£5m", "£5 MM"), ("£5m", "£5 mm"), ("£5m", "£5 millions"),   # not read as support
     ("£5m", "£5 mnemonic"), ("£5m", "£5 MMR"), ("£4m", "£5 mn"), ("£5m", "5 mn"),   # bare "5 mn": no pound sign
     ("£12,500", "£12 500 staff"),   # "12" and "500 staff" may be two numbers
-    ("£12,500", "£12 50"), ("£12,500", "£12 5000"), ("£12,500", "£1 2500"), ("£12", "£12 500"),
+    ("£12,500", "£12 50"), ("£12,500", "£12 5000"), ("£12,500", "£1 2500"),
     ("£500", "£12 500"), ("£5m", "£5 000"), ("£12,500", "12 500"),
+    # space-grouped figures are not joined on the support side (fail closed, as on main; decision run 9117)
+    ("£5m", "£5 000 000"), ("£5,000,000", "£5 000 000"), ("£12,500", "£12 500"), ("£12,500", "£12\u00a0500"),
+    ("£12,500", "£12\u202f500"),
 ])
 def test_not_supported_fail_closed(claim_fig, ev):
     assert not sup(claim_fig, ev)
@@ -93,10 +96,15 @@ def test_not_supported_fail_closed(claim_fig, ev):
     ("\u00a31,000", "Cost \u00a31 000 staff.", "Cost \u00a31 000"),
     ("\u00a312,500", "Price \u00a312 500 units sold.", "Price \u00a312 500 units sold"),
     ("\u00a312,500", "Price \u00a312 500 of staff.", "Price \u00a312 500 of"),
+    # re-check 1 leak rows: a '.' or ',' the model adds at the quote end must not make the figure join
+    ("\u00a312,500", "Price \u00a312 500 units sold.", "Price \u00a312 500."),
+    ("\u00a312,500", "Price \u00a312 500 units sold.", "Price \u00a312 500,"),
+    ("\u00a312,500", "Our contract value was \u00a312 500 of 600.", "Our contract value was \u00a312 500 of 600."),
 ])
 def test_quote_cut_at_a_space_grouped_figure_blocks(claim_fig, passage, quote):
     assert not _run(f"The contract value was {claim_fig} [E-1].", passage, quote)
 
 
-def test_honest_grouped_figure_with_closing_punctuation_still_exports():
-    assert _run("The contract value was \u00a312,500 [E-1].", "The contract value was \u00a312 500.", "The contract value was \u00a312 500.")
+def test_honest_space_grouped_figure_fails_closed_as_on_main():
+    # accepted cost (decision run 9117): the honest form blocks; the firm restates it as £12,500 or the reviewer accepts the flag
+    assert not _run("The contract value was \u00a312,500 [E-1].", "The contract value was \u00a312 500.", "The contract value was \u00a312 500.")
