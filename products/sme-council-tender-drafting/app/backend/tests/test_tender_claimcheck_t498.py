@@ -62,3 +62,49 @@ def test_pmark_is_length_preserving_and_idempotent():
     m = cc._pmark(t)
     assert len(cc.flat_passage(m)) == len(cc.flat_passage(t))
     assert m.count(cc._PMARK) == 3 and cc._pmark(m) == m
+
+
+# ---- re-check 1 (reviewer C-1, S-1..S-4): model quote variants, pipe rows, odd break shapes; production shape, the quote is NOT the flat passage
+def _prodq(claim: str, passage: str, quote: str) -> bool:
+    span = f"{claim} [E-1]."
+    item = cc.ClaimItem(span=span, kind="factual", cited_ids=[1], verdict="supported", evidence_quote=quote, reason=None)
+    out = cc.apply_rules(span, [item], {1: cc.flat_passage(passage)}, set(), kept={1: passage})
+    return not cc.blocking(out) and out[0].verdict == "supported"
+
+
+@pytest.mark.parametrize("quote", ["Turnover £ 5m 6m", "turnover £ 5m 6m", "Turnover  £ 5m 6m", "TURNOVER £ 5M 6M", "Turnover £ 5m 6m.", "£ 5m 6m", "Turnover £  5m 6m"])
+def test_c1_model_quote_variants_block(quote):
+    assert not _prodq("Turnover was £5m", "Turnover £\n5m 6m", quote)
+
+
+@pytest.mark.parametrize("quote", ["Turnover £ 5m 6m", "turnover £ 5m 6m", "Turnover £ 5m 6m."])
+def test_c1_quote_with_year_cell_blocks(quote):
+    assert not _prodq("Turnover was £2024", "Turnover £\n2024 5m\n2025 6m", quote)
+
+
+def test_c1_honest_quote_variant_still_exports_when_no_mark():
+    assert _prodq("Turnover: £5m", "Turnover: £5m", "turnover: £5m.")
+    assert _prodq("Turnover £5m", "Turnover £\n5m", "turnover £ 5m.")
+
+
+@pytest.mark.parametrize("ev", ["Fee £\n5 | 6", "Fee £\n5 |6", "Fee £\n5|6", "Fee £\n5 | £6"])
+@pytest.mark.parametrize("fn", [_prod, _raw])
+def test_s1_pipe_row_blocks(ev, fn):
+    assert not fn("Our fee is £5", ev)
+
+
+@pytest.mark.parametrize("ev", ["Turnover £\t\n\t5m 6m", "Turnover £\r\n5m 6m", "Turnover £ \n5m 6m", "Turnover £\n\n\n5m 6m", "Turnover £ 5m 6m",
+                                "Turnover £\n5m\n6m 7m", "Year £\n2024 4m\n2025 5m"])
+@pytest.mark.parametrize("fn", [_prod, _raw])
+def test_s4_odd_break_shapes_block(ev, fn):
+    assert not fn("Turnover was £5m", ev) or ev.startswith("Turnover £\n5m\n")   # a figure alone on its own line is not a row of cells
+
+
+def test_s2_raw_shape_quote_is_sliced_from_flat_text():
+    q = cc._pmark_quote("Turnover £ 5m 6m", ["Intro more Turnover £ 5m 6m"], ["Intro more Turnover £\x015m 6m"])
+    assert q == "Turnover £\x015m 6m"
+
+
+def test_s3_marked_occurrence_wins_over_unmarked_duplicate():
+    q = cc._pmark_quote("Turnover £ 5m 6m", ["Turnover £ 5m 6m. Turnover £ 5m 6m"], ["Turnover £ 5m 6m. Turnover £\x015m 6m"])
+    assert "\x01" in q
