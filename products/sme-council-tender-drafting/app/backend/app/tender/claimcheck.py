@@ -341,8 +341,8 @@ _SCALES = {"m": 10**6, "million": 10**6, "millions": 10**6, "k": 10**3, "bn": 10
 # T-493 (B-492-3 / C-3): decision. "millions", "billions" and "thousands" are READ (plural of a read word, same value) for a pound figure only.
 # These other scale-like words are NOT read: after a POUND figure (glued or spaced) they make the figure unreadable (fail closed: a claim
 # figure blocks, an evidence figure backs nothing): mil, mill, mils, mills, mns, mlns, mios, mill\u00f3n, millon, millones, mm, mms, b, tn,
-# trillion(s), thousandth(s). The set is narrow on purpose: "\u00a35 per hour", "\u00a35m of turnover", "\u00a3250 each" are read as before.
-_UNREAD_UNIT = r"mill?s?|mns|mlns|mios|mill[o\u00f3]nes|mill[o\u00f3]n|mms?|b|tn|trillions?|thousandths?"
+# trillion(s), thousandth(s); T-495 adds bln, bns, bil, bill, grand, thou, mrd, lakh(s), crore(s), mi (whole words only). The set is narrow on purpose: "\u00a35 per hour", "\u00a35m of turnover", "\u00a3250 each" are read as before.
+_UNREAD_UNIT = r"mill?s?|mns|mlns|mios|mill[o\u00f3]nes|mill[o\u00f3]n|mms?|b|tn|trillions?|thousandths?|bln|bns|bil|bill?|grand|thou|mrd|lakhs?|crores?|mi"
 _UNREAD = re.compile(r"\s?(?:" + _UNREAD_UNIT + r")\b", re.I)
 # T-493 (C-1): a scale word right after a scale word ("\u00a3250 thousand million", "\u00a3250k million", "\u00a32 million million") is a
 # figure nobody can read with one multiplier: unreadable on either side.
