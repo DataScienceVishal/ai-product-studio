@@ -336,10 +336,17 @@ def _strip_years(text: str) -> str:
 # (millimetres) are deliberately not read on the support side: they only block, in the extra-figure check.
 _SCALE = re.compile(r"\s?(m|million|k|bn|billion|mn|mln|mio)\b", re.I)
 _SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "mn": 10**6, "mln": 10**6, "mio": 10**6}
-# T-490c (B-488-3): space-grouped thousands after a pound sign ("\u00a312 500", "\u00a35 000 000") read as "\u00a312,500". Only a 1-3 digit lead and
-# exact 3-digit groups, and only when the figure then ends (end, punctuation, or a joining word): "\u00a312 500 staff" is NOT joined (two
-# numbers are possible) and stays as before.
-_SPACE_GROUPED_GBP = re.compile(r"\u00a3(\d{1,3}(?:[ \u00a0\u202f\u2009]\d{3})+)(?!\d)(?=(?:\.\d+)?(?:\s*$|\s*[.,;:)\]|](?!\d)|\s+(?:per|each|and|or|in|for|to|of|plus|pa)\b))")
+# T-490c (B-488-3): space-grouped thousands after a pound sign ("\u00a312 500", "\u00a35 000 000") read as "\u00a312,500".
+# Fix 1 (review): the end of the TEXT is NOT a terminator. A quote is cut by the model under check, so "Price \u00a312 500" cut out of
+# "Price \u00a312 500 units sold" must not join; fact_tokens has no passage to look at, so it fails closed. A figure joins only when a
+# punctuation mark or a joining word follows it inside the text read ("\u00a312 500." or "\u00a312 500 per year").
+_SPACE_GROUPED_GBP = re.compile(r"""
+    \u00a3                                              # pound sign required
+    (\d{1,3}(?:[ \u00a0\u202f\u2009]\d{3})+)(?!\d)      # 1-3 digit lead, then exact 3-digit groups (space, NBSP, narrow NBSP, thin)
+    (?=(?:\.\d+)?                                       # an optional decimal part may follow
+       (?:\s*[.,;:)\]|](?!\d)                          # ... then punctuation (not the start of more digits)
+        |\s+(?:per|each|and|or|in|for|to|plus|pa)\b))   # ... or a joining word; end of text and any other word do not join
+""", re.X)
 
 
 def _join_space_groups(s: str) -> str:

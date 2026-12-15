@@ -20,3 +20,10 @@ Branch p/sme-council-tender-drafting/T-490c. Code: app/backend/app/tender/claimc
 - `pytest tests/test_tender_claimcheck_t490c.py -q`: 69 passed.
 - `pytest tests/test_tender_claimcheck*.py tests/test_scripted_ai_claimcheck.py -n 4`: 11638 passed, 59 skipped, 45 xfailed, 0 failed (includes t480/t483/t486/t488-related files). Full 15k suite not run.
 - Env note: needed local Postgres (role studio) and hypothesis installed.
+
+## Fix 1 (reviewer CHANGES)
+- Problem: `_SPACE_GROUPED_GBP` treated end of text as "figure ends", so a model-cut quote "Price £12 500" (passage "... £12 500 units sold.") joined to £12,500 and exported.
+- Fix: end of text is no longer a terminator (`fact_tokens` has no passage, so it fails closed). A figure joins only when punctuation or a joining word follows inside the text read. "of" dropped from the joining words. Regex rewritten verbose with comments.
+- Cost: a quote that stops exactly at a grouped figure with no closing punctuation ("Price £12 500") is no longer supported by it; quotes that include the full stop still are. Claim "£12" against "£12 500" now reads as on main (exports, as main did).
+- Tests: 4 reviewer rows plus an "of" row added as must-block; one honest "£12 500." row must-export. Existing support rows now pass quotes with a closing full stop.
+- Runs: t490c file 75 passed; all claimcheck files: 11644 passed, 59 skipped, 45 xfailed, 0 failed (-n 4).

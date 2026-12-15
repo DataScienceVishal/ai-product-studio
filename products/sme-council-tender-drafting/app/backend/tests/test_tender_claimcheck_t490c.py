@@ -22,7 +22,7 @@ def extra(tail: str, fig: str = "£5m") -> bool:
 
 def sup(claim_fig: str, ev: str, after: str = ".") -> bool:
     claim = f"We hold insurance of {claim_fig} [E-1]."
-    return _run(claim, f"We hold insurance of {ev}{after}", "insurance of " + ev)
+    return _run(claim, f"We hold insurance of {ev}{after}", "insurance of " + ev + after)
 
 
 BLOCK_5M = [
@@ -84,3 +84,19 @@ def test_same_value_other_spelling_is_supported(claim_fig, ev):
 ])
 def test_not_supported_fail_closed(claim_fig, ev):
     assert not sup(claim_fig, ev)
+
+
+# Fix 1 (review): a quote cut at the figure must not join when the passage goes on ("units sold", "staff hours", "staff")
+@pytest.mark.parametrize("claim_fig,passage,quote", [
+    ("\u00a312,500", "Price \u00a312 500 units sold.", "Price \u00a312 500"),
+    ("\u00a312,500", "Our annual contract value was \u00a312 500 staff hours.", "contract value was \u00a312 500"),
+    ("\u00a31,000", "Cost \u00a31 000 staff.", "Cost \u00a31 000"),
+    ("\u00a312,500", "Price \u00a312 500 units sold.", "Price \u00a312 500 units sold"),
+    ("\u00a312,500", "Price \u00a312 500 of staff.", "Price \u00a312 500 of"),
+])
+def test_quote_cut_at_a_space_grouped_figure_blocks(claim_fig, passage, quote):
+    assert not _run(f"The contract value was {claim_fig} [E-1].", passage, quote)
+
+
+def test_honest_grouped_figure_with_closing_punctuation_still_exports():
+    assert _run("The contract value was \u00a312,500 [E-1].", "The contract value was \u00a312 500.", "The contract value was \u00a312 500.")
