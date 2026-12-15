@@ -793,10 +793,11 @@ describe("coverage and sign-off", () => {
 
   it("shows the server's refusal when the export is blocked", async () => {
     at(`/coverage?id=${PID}`);
-    serve(tbl(signedCov(), { [`GET /api/packs/${PID}/export`]: () => reply(409, { error: "export_blocked", message: "Export is blocked: evidence_removed" }) }));
+    serve(tbl(signedCov(), { [`GET /api/packs/${PID}/export`]: () => reply(409, { error: "export_blocked", message: "Export is blocked: Evidence was removed after sign-off.", codes: ["evidence_removed"] }) }));
     render(<CoveragePage />);
     fireEvent.click(await screen.findByRole("button", { name: "Export Word document" }));
-    expect(await screen.findByText(/Export is blocked: evidence_removed/)).toBeTruthy();
+    expect(await screen.findByText(/Export is blocked: Evidence was removed after sign-off\./)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("evidence_removed");
   });
 
   it("reopens only after a confirm", async () => {
@@ -849,12 +850,14 @@ describe("coverage and sign-off", () => {
 
   it("shows the server's refusal", async () => {
     at(`/coverage?id=${PID}`);
-    serve(tbl(cov(), { [`POST /api/packs/${PID}/signoff`]: () => reply(409, { error: "export_blocked", message: "Sign-off is not possible yet: evidence_removed" }) }));
+    serve(tbl(cov(), { [`POST /api/packs/${PID}/signoff`]: () => reply(409, { error: "export_blocked", message: "Sign-off is not possible yet: Evidence was removed after sign-off.", codes: ["evidence_removed"] }) }));
     render(<CoveragePage />);
     fireEvent.change(await screen.findByLabelText("Your full name"), { target: { value: "Ann" } });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Sign off this pack" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("evidence_removed");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Evidence was removed after sign-off.");
+    expect(alert.textContent).not.toContain("evidence_removed");
   });
 
   it("marks unanswered and over-limit rows", async () => {

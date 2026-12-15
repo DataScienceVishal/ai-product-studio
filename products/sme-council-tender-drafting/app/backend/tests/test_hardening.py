@@ -1103,3 +1103,19 @@ def test_session_cookie_uses_the_host_prefix_when_secure(new_client, app):
     assert cookie.startswith("__Host-session=") and "Path=/" in cookie and "Domain" not in cookie
     assert session_cookie(type("S", (), {"cookie_secure": False})()) == "session"  # plain http in local dev
 
+
+
+def test_app_error_extra_cannot_override_the_standard_error_fields():
+    from fastapi import FastAPI
+    from app.errors import AppError, install
+    probe = FastAPI()
+    install(probe)
+
+    @probe.get("/boom")
+    def _boom():
+        raise AppError(409, "export_blocked", "Plain message.",
+                       extra={"error": "spoofed", "message": "spoofed", "request_id": "spoofed", "codes": ["x"]})
+
+    j = TestClient(probe).get("/boom").json()
+    assert j["error"] == "export_blocked" and j["message"] == "Plain message." and j["codes"] == ["x"]
+    assert j.get("request_id") != "spoofed"
