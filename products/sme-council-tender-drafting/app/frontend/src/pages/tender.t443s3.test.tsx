@@ -1,5 +1,5 @@
-// T-443 s3: reuse the signer's own earlier source notes in this pack. A click only fills the field.
-import { fireEvent, render, screen } from "@testing-library/react";
+// T-443 s3: reuse source notes already written in this pack (by any signer). A click only fills the field.
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeMe, reply, stubFetch } from "../test-utils";
 import { CoveragePage, reusableNotes } from "./tender";
@@ -58,11 +58,11 @@ describe("attest form reuse buttons (T-443 s3)", () => {
     render(<CoveragePage me={makeMe({}, "owner")} />);
     const field = await openForm();
     fireEvent.click(screen.getByRole("button", { name: "Use: Payroll export Nov 2026" }));
+    expect((field as HTMLInputElement).value).toBe("Payroll export Nov 2026");
     expect(posts(m)).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: "Attest this sentence" }));
-    await screen.findByLabelText("Where does this fact come from?").catch(() => null);
-    expect(posts(m)).toBe(1);
-    expect(JSON.parse((m.mock.calls.find(([p, i]) => `${(i as RequestInit).method} ${p}` === ATT)![1] as RequestInit).body as string).note).toBe(field.value || "Payroll export Nov 2026");
+    await waitFor(() => expect(posts(m)).toBe(1));
+    expect(JSON.parse((m.mock.calls.find(([p, i]) => `${(i as RequestInit).method} ${p}` === ATT)![1] as RequestInit).body as string).note).toBe("Payroll export Nov 2026");
   });
   it("does not offer stored notes that fail today's rule", async () => {
     setup([att(1, "too short"), att(2, "1234567890123 !!")]);

@@ -1375,7 +1375,7 @@ export function attestNoteProblem(raw: string): string | null {
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}\p{Cs}]/u.test(note) || visible < 12 || [...note].length > 500 || letters < 3) return ATTEST_NOTE_HELP;
   return null;
 }
-/** T-443 s3: up to 3 distinct, most recent notes already used in this pack that still pass `attestNoteProblem`. The signer's own earlier words, never presets. */
+/** T-443 s3: up to 3 distinct, most recent notes already used in this pack that still pass `attestNoteProblem`. Words a signer in this pack already wrote (any signer), never presets. */
 export function reusableNotes(atts: Attestation[], max = 3): string[] {
   const out: string[] = [];
   for (const a of [...atts].sort((x, y) => (x.created_at < y.created_at ? 1 : x.created_at > y.created_at ? -1 : 0))) {
