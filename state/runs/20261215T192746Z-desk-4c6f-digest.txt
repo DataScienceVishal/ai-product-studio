@@ -1,0 +1,22 @@
+🧪 <b>Studio update</b> · Tue 15 Dec, 19:30
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Unbacked claims like “with the support of the council” now blocked
+• 50,000-draft test: invented add-ons slipping through fell 22,044 → 0
+• Invented openings now blocked; honest ones like “At DWP sites,” pass
+• Cost: about 800 more honest test drafts now flagged for review
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>First asked Friday; the last big step for the demo. About $5 a month, already approved; you set one GitHub switch. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>⚠️ One problem</b>
+• Tender’s GitHub checks failed 20 hours unnoticed; fix in final test
+
+<b>🧭 Next</b>
+• Now: stop flagging honest phrases like “Council-funded schools”
+• After your yes: deploy it, then set its AI limits
