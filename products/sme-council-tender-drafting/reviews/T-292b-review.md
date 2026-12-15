@@ -217,3 +217,63 @@ adding 2 or 3 of them as `xfail(strict=True)` would record the accepted cost.
    claimcheck files and record any new honest false blocks.
 
 Once R1 is in, a narrow re-check of the R1 table is enough. S1, S2 and the tenant-scope test are approved.
+
+## Re-check 2
+
+Branch @ f91e88c3 (R1 words added to `_CRED_CLAUSE`, `LEAKS_R1` added as blocking tests, 3 accepted false blocks pinned as strict xfail).
+Reviewer: `reviewer` (opus). Product code not edited. The allowlist redesign (finding 1(c)) is moved to a follow-up task, as the lead decided.
+
+**Verdict: PASS** for this slice, on two conditions: the lead's full `-n 6` suite run comes back green, and the follow-up allowlist task
+carries the residual leaks below as its test cases.
+
+### Tests (`-n 1`, while the lead's full suite runs)
+- `pytest -p no:cacheprovider -q -n 1 tests/test_tender_claimcheck_t292b.py tests/test_tender_claimcheck_t278.py`: all passed, plus 3 xfailed,
+  0 failed. In the t292b file, `-rA` shows 87 results: 84 passed and 3 XFAIL (`in our own words`, `and we carry on`, `(checked annually)`),
+  with no XPASS.
+
+### Harness: main vs d54e9d2c vs f91e88c3 (same draft shape as section B)
+- **R1 table: 27/27 block** on the branch. All 27 exported on main and on d54e9d2c.
+- **50 extra probes in the same class:** 36 block and 14 still export. 20 of the blocks are new against d54e9d2c (for example `re-inspected`,
+  `pre-assessed`, `passed inspection`, `on the Framework`, `B-Corp`, `Ofsted rated`, `SC cleared`, `NPPV-cleared`, `highly rated`,
+  `PAT-tested`, `permit holders`, `listed suppliers`).
+- **73 honest probes,** weighted towards the R1 words: 36 new false blocks against d54e9d2c.
+
+#### Residual leaks (for the follow-up allowlist task, not this slice)
+| Tail | Gap |
+|---|---|
+| `and we are reassessed`, `appraised`, `evaluated`, `benchmarked`, `scored`, `monitored`, `reviewed` | assessment words not in the list (`assessed` matches only on a word boundary) |
+| `and we are BCorp`, `and we are a B Corporation` | `corp` matches only as a whole word |
+| `and we have EL` | employers' liability abbreviation (`EL and PL` blocks through `pl`) |
+| `and we are shortlisted`, `on the DPS`, `on the register`, `on the roster` | list/register words |
+
+These are the same denylist long tail as before. f91e88c3 never exports anything d54e9d2c or main blocked, so merging makes main strictly
+safer. Closing the class needs the allowlist, which the lead has scheduled.
+
+#### New honest false blocks from the R1 words (36; fail-closed, so acceptable for this slice)
+- **`listed`:** `as listed below`, `as listed`, `listed above`, `the listed items`
+- **`passed`:** `passed to us`, `passed to the council`, `passed on`, `(as passed)`
+- **`permit\w*`:** `as permitted`, `where permitted`, `where the weather permits`, `as time permits`
+- **`framework`:** `under the framework`, `this framework`
+- **`tested`:** `tried and tested`, `well tested`, `tested in practice`
+- **`assessed`:** `as assessed`, `when assessed`, `self-assessed`
+- **`cleared`:** `and we are cleared to start`, `once cleared`, `as cleared`
+- **`protected`:** `and we are protected by it`, `the site is protected`
+- **`warrant\w*`:** `warranted by the evidence`, `where warranted`, `as warranted`
+- **`rated` / `graded`:** `and we are rated by clients`, `as rated`, `and we are graded on it`
+- **Others:** `and we are enrolled to start`, `as inspected`, `inspected daily`, bare `corp`/`Corp`
+
+These cost an edit or a citation, never a wrong export. They only bite in short uncovered tails, because longer runs already block
+through `_FRAG_MIN_WORDS`. The likeliest ones in real drafts are `as listed below` / `listed above`, `where permitted` / `as time permits`,
+and `tried and tested`.
+
+Suggestions:
+- Pin `as listed below` and `as time permits` as strict xfail next to the existing three, so the cost is recorded.
+- Have the follow-up allowlist task treat `as listed`, `as permitted` and `where permitted` as scaffolding.
+- Watch the eval false-block rate after merge.
+
+`p.l.`, `plc` and `Ltd` still export, so `pl` does not over-match those.
+
+### Merge conditions
+1. The lead's full suite is green on f91e88c3.
+2. The follow-up allowlist task is on the board, with the residual-leak table above as blocking cases and the honest list above as exporting
+   cases.
