@@ -61,6 +61,10 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | U4 | Expired session on action | Clear cookie, click Draft | Redirect to sign-in with a message | API `test_auth.py::test_expired_session_is_rejected`; HUNT | AUTO e2e `tender_regression.cjs` (U4: Upload, Create pack and Draft the answers) |
 | U5 | Session revoked in another tab, form half filled | Log out in tab 2, submit in tab 1 | Sign-in prompt; form content kept or user told | HUNT | AUTO e2e `tender_inputs.cjs` (U5) |
 | U6 | Refresh and direct link to every route | Open /packs, /pack?id= etc. directly | 200 and renders | API `test_spa.py` | COVERED-AUTO |
+| U7 | Over-limit answer (T-490, B-488-6) | Edit Q1 to 151 words, save; edit back to 150, save | Editor warning "Over the 150-word limit by 1"; after save the red badge and "Trim this answer to 150 words or fewer before export."; at 150 both gone | E2E `tender_limits.cjs` (last step); UNIT `tender.test.tsx`; API `test_tender_word_count_parity.py` | COVERED-AUTO |
+| U8 | Signed off in another tab (T-490, B-488-2) | Tab A opens editor and types; tab B signs off; tab A Save | "This pack was signed off elsewhere.", editor closed, no Save button, typed text kept in a read-only box | E2E `tender_signed_lockout.cjs`; UNIT `tender.t489.test.tsx` | COVERED-AUTO |
+| U9 | Signed pack lockout (T-490) | Reload a signed answer page | No Edit, Redraft or Check the claims buttons; API 409 pack_locked | E2E `tender_signed_lockout.cjs`; HUNT T-488 for the API side | COVERED-AUTO |
+| U10 | Blocked export wording (T-490, B-488-5, B-488-6) | Export or sign off a pack that is not ready, never checked, or edited after reopen | 409 `message` is plain sentences with no internal codes or status strings; codes are in `codes`; a never-checked pack says "No claim check has run yet." | API `test_tender_export.py`, `test_tender_gate.py`; E2E `tender_refusal.cjs`, `tender_limits.cjs` | COVERED-AUTO |
 
 ## 6. Not covered (honest list)
 

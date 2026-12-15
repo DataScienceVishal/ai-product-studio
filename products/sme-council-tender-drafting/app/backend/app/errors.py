@@ -18,9 +18,11 @@ log = logging.getLogger(__name__)
 class AppError(Exception):
     task_tokens: tuple[int, int] = (0, 0)  # (input, output) a task handler used before it failed; read by the job runner
 
-    def __init__(self, status: int, code: str, message: str, headers: dict[str, str] | None = None):
+    def __init__(self, status: int, code: str, message: str, headers: dict[str, str] | None = None,
+                 extra: dict | None = None):
         super().__init__(message)
         self.status, self.code, self.message, self.headers = status, code, message, headers
+        self.extra = extra or {}  # machine-readable fields next to the plain message (e.g. `codes`)
 
 
 def is_connection_failure(exc: DBAPIError) -> bool:
@@ -71,7 +73,7 @@ def _too_short(label: str, least: int, collection: bool) -> str:
 def install(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError):
-        return JSONResponse(body(exc.code, exc.message), status_code=exc.status, headers=exc.headers)
+        return JSONResponse(body(exc.code, exc.message) | exc.extra, status_code=exc.status, headers=exc.headers)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request: Request, exc: StarletteHTTPException):

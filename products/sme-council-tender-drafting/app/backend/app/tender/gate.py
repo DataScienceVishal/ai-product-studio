@@ -186,6 +186,25 @@ _CHECK_FAILED_TEXT = ("The answers changed or the last claim check did not pass.
                       "claims, then check the claims again before exporting.")
 
 
+# B-488-6: a pack that never had a claim check must not say a check "did not pass"
+_NEVER_CHECKED_TEXT = ("No claim check has run yet. Wait for any redraft to finish, then check the claims for every answer "
+                       "before exporting.")
+
+
+def reasons_message(prefix: str, reasons: Iterable[str]) -> str:
+    """B-488-5: one plain-English message from gate reasons: no `code:` prefixes, no internal status strings, each sentence
+    capitalised and ended, repeats said once. The codes travel separately (reason_codes)."""
+    seen: list[str] = []
+    for r in reasons:
+        t = (r.split(": ", 1)[1] if ": " in r else r).strip()
+        t = t[:1].upper() + t[1:]
+        if t and t[-1] not in ".!?":
+            t += "."
+        if t not in seen:
+            seen.append(t)
+    return f"{prefix} {' '.join(seen)}".strip()
+
+
 def pack_not_ready_text(status: str) -> str:
     """Plain words for a pack in a state export is not allowed from (T-443 F-6). Known states get their own advice; any
     other state gets a general sentence that never prints the internal status."""
@@ -206,7 +225,8 @@ def export_allowed(pack: GatePack, requirements: Sequence[GateReq], drafts: Sequ
     elif pack.status not in PACK_STATES_EXPORTABLE:
         if pack.status == "drafting" and questions and all(r.id in latest for r in questions):
             # B-481-1: not "still running" when every answer has a draft (see _CHECK_FAILED_TEXT)
-            reasons.append(f"pack_not_ready: {_CHECK_FAILED_TEXT}")
+            never = not any(d.check_sha256 is not None for d in drafts)
+            reasons.append(f"pack_not_ready: {_NEVER_CHECKED_TEXT if never else _CHECK_FAILED_TEXT}")
         else:
             reasons.append(f"pack_not_ready: {pack_not_ready_text(pack.status)}")
     by_draft: dict[str, list[GateClaim]] = {}

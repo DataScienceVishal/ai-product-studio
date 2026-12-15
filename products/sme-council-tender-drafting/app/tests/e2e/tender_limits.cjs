@@ -97,9 +97,37 @@ h.runScenario("tender limits, gaps and blocked claims", async ({ page, step }) =
   // The statement is valid ("v1"), so the refusal comes from the pack state: an unsupported claim keeps the pack
   // out of "ready" (not_ready), or the server-side gate refuses it (export_blocked with claims_blocked).
   assert.ok(refused.json && ["not_ready", "export_blocked"].includes(refused.json.error), `refusal code: ${JSON.stringify(refused.json)}`);
-  if (refused.json.error === "export_blocked") assert.match(refused.json.message, /claims_blocked/);
+  if (refused.json.error === "export_blocked") {  // B-488-5: plain message, machine code in `codes`
+    assert.ok(refused.json.codes.includes("claims_blocked"), JSON.stringify(refused.json));
+    assert.doesNotMatch(refused.json.message, /claims_blocked|pack_not_ready|not_checked|no_signoff|not_signed/);
+  }
   const exp = await h.call(page, "GET", `/api/packs/${packId}/export`);
   assert.equal(exp.status, 409);
   assert.equal(exp.json && exp.json.error, "export_blocked");
-  assert.match(exp.json.message, /claims_blocked/);
+  assert.ok(exp.json.codes.includes("claims_blocked"), JSON.stringify(exp.json));
+  assert.doesNotMatch(exp.json.message, /claims_blocked|pack_not_ready|not_checked|no_signoff|not_signed|'drafting'/, exp.json.message);
+  assert.match(exp.json.message, /^Export is blocked: .*\.$/);
+
+  step("T-490: question 1 at 151 words shows the over-limit warning and the trim hint; back at 150 both go");
+  const words = (n) => Array.from({ length: n }, (_, i) => `word${i + 1}`).join(" ");
+  const edit = async (n) => {
+    await open(1);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByLabel("Answer").fill(words(n));
+  };
+  await edit(151);
+  await page.getByTestId("over-limit-warning").waitFor();
+  assert.match(await page.getByTestId("over-limit-warning").innerText(), /Over the 150-word limit by 1/);
+  await page.getByRole("button", { name: "Save as a new version" }).click();
+  await page.getByText(/^Draft \(version \d+, edited by you\)/).waitFor();
+  await page.getByTestId("over-limit-hint").waitFor();
+  assert.match(await page.getByTestId("over-limit-hint").innerText(), /Trim this answer to 150 words or fewer before export\./);
+  assert.match(await page.locator("body").innerText(), /151 words of 150/);
+  await edit(150);
+  assert.equal(await page.getByTestId("over-limit-warning").count(), 0, "warning shown at exactly 150 words");
+  await page.getByRole("button", { name: "Save as a new version" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).waitFor();  // saved: the editor closed (its own count line also says 150)
+  await page.getByText(/150 words of 150/).waitFor();
+  assert.equal(await page.getByTestId("over-limit-hint").count(), 0, "trim hint still shown at 150 words");
+  assert.doesNotMatch(await page.locator("body").innerText(), /Over the limit/);
 });

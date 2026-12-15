@@ -846,7 +846,8 @@ def sign_off(pack_id: uuid.UUID, body: SignoffIn, me: Current = Depends(owner), 
     allowed, reasons = gate.export_allowed(gpack, reqs, drafts, claims, gate.GateSignoff(gate.STATEMENT_VERSION, digest), live,
                                            gate.STATEMENT_VERSION)
     if not allowed:
-        raise AppError(409, "export_blocked", "Sign-off is not possible yet: " + "; ".join(reasons))
+        raise AppError(409, "export_blocked", gate.reasons_message("Sign-off is not possible yet:", reasons),
+                       extra={"codes": sorted(gate.reason_codes(reasons))})
     row = _Signoff(tenant_id=me.tenant.id, pack_id=pack_id, reviewer_user_id=me.user.id, reviewer_name=body.reviewer_name,
                    statement_version=gate.STATEMENT_VERSION, drafts_digest=digest)
     db.add(row)
@@ -969,7 +970,8 @@ def export_docx(pack_id: uuid.UUID, request: Request, me: Current = Depends(curr
         data, rows = _export.build(db, me.tenant.id, pack_id)
     except _export.ExportRefused as e:
         db.rollback()
-        raise AppError(409, "export_blocked", "Export is blocked: " + "; ".join(e.reasons))
+        raise AppError(409, "export_blocked", gate.reasons_message("Export is blocked:", e.reasons),
+                       extra={"codes": sorted(gate.reason_codes(e.reasons))})
     db.add(ExportRecord(tenant_id=me.tenant.id, pack_id=pack_id, signoff_id=rows.signoff.id,
                         docx_sha256=_export.sha256(data), created_by=me.user.id))
     pack.status = "exported"
