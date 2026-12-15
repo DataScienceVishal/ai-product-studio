@@ -125,3 +125,68 @@ of the quote. Add both rows above as must-block tests.
 - Fail-closed cost (non-blocking but worth knowing): an honest "£12 500." passage with the usual quote that leaves out the final "."
   now blocks again (as on main), as do the NBSP, thin-space and "£12 500 000" forms when the quote ends at the figure. Most model quotes
   leave out the full stop, so a fix that decides the join from the passage would also bring back most of B-488-3's intended benefit.
+
+## Re-check 2 (head e6b0df90)
+
+**Verdict: PASS**
+
+### What changed
+Commit e6b0df90 deletes `_SPACE_GROUPED_GBP` and `_join_space_groups`, and `fact_tokens` is back to `_no_phrases(strip_marks(s))`
+as on main. `grep -rn "_join_space\|_SPACE_GROUPED" app/ tests/` finds nothing. The only support-side changes left versus main are
+`_SCALE`/`_SCALES` (mn, mln, Mio). The extra-figure changes (B-488-4) are the same as in the earlier rounds.
+
+### Evidence
+- Compared against origin/main 3e49faf2. Its backend is identical to the branch base b9763de9 (`git diff --stat b9763de9 origin/main --
+  products/sme-council-tender-drafting/app/backend/` is empty), checked out as a detached scratch worktree.
+- Probe (rebuilt, because the old scratchpad was gone): runs `cc.apply_rules` + `cc.blocking` the same way as `_run` in the t490c tests,
+  over 161 rows on both trees: 25 join/leak rows, 64 support rows, 72 extra-figure rows. A second probe with 48 rows compares each
+  "mn" form with the same text written with "m" or "million".
+- Targeted tests on e6b0df90 (pytest, serial; the full suite is the caller's run): test_tender_claimcheck_t490c.py 77 passed,
+  t483 254 passed, t480 41 passed, t486 16 passed, 0 failed, exit code 0 for each.
+
+### (1) No leak row from either earlier round exports
+All of these block on the branch, as on main (claim "The contract value was <fig> [E-1]."):
+
+| passage | quote | claim | main | e6b0df90 |
+|---|---|---|---|---|
+| Price £12 500 units sold. | Price £12 500 | £12,500 | block | block |
+| ...was £12 500 staff hours. | contract value was £12 500 | £12,500 | block | block |
+| Cost £1 000 staff. | Cost £1 000 | £1,000 | block | block |
+| Our contract value was £12 500 of 600. | (full) | £12,500 | block | block |
+| Price £12 500\nunits sold. / NBSP variant | Price £12 500 | £12,500 | block | block |
+| Price £12 500 units sold. | Price £12 500. / 500, / 500; / 500) / 500 per | £12,500 | block | block |
+| Price £12 500 and 300 units. | Price £12 500 and | £12,500 | block | block |
+| Price £12 500, 300 staff. / £12 500 per day. / \| £12 500 \| 2024 \| | (full) | £12,500 | block | block |
+| Value £12 500 000. | (full) | £12,500,000 / £12,500 | block | block |
+| Value £5 000 000. | (full) | £5m / £5,000,000 | block | block |
+| The contract value was £12 500. | with or without the final "." | £12,500 | block | block (accepted cost, decision run ab61) |
+
+Every one of the 25 join rows gives the same verdict on main and on the branch. ("£12" and "£12 500" against "Value £12 500." export on
+both trees: that is main's existing token-for-token behaviour.)
+
+### (2) Branch-vs-main grid: no invented figure exports
+Rows where main blocks and the branch exports:
+- Support side: £5m / £5,000,000 / £5.5m / £5 million against "£5 mn", "£5mn", "£5 mln", "£5 Mio", "Mn", "MN", "mio", with
+  "." or " in 2024." after. These are the same value in another spelling. Also "£5 mn 500", "£5 mn 5", "£5 mn staff", "£5 mln..",
+  "£5 mn-mn". The equivalence probe shows main already exports the "m" forms of exactly these ("£5m 500", "£5 m 500", "£5 million 500",
+  "£5m staff", "£5m-m") for £5m and £5,000,000, and blocks them for £5,000,500 and £500. The branch does the same with "mn": no new
+  kind of reading. Wrong values still block: £4m, £50m, £500m, £5,000, £5bn and £5k against "£5 mn"; also bare "5 mn", "£5 MM",
+  "£5 mm", "£5 millions", "£5 mnemonic", "£5 MMR", "£5 mnx", "£5 mn5" and "£4 mn 500".
+- Extra-figure side: for claim £5, "(excess £5 mn / Mio / MM / ,000,000 / thousand / ,000 / millions / £0.005e9)" and "(aggregate £5 mn)".
+  For claim £5,000, "(excess £0.005e9)". In each case the claim figure appears word for word in the passage, and the second figure has a
+  different value (5m or 5,000 against a claim of 5; 5m against 5,000). So exporting is correct. Main blocked these only because it
+  could not read the unit.
+- Every other changed row goes the other way (main exports, branch blocks): mn/Mio/MM/e6/",000,000"/"·000·000"/"_000_000"/"millions"
+  excess tails for £5m, "thousand"/",000"/U+066C/e3 for £5,000, "_000_000" for £5, and claim £5 vs "£5 mn" on the support side.
+
+No row exports a figure that is missing from the passage.
+
+### (3) Tests
+- The re-check-1 leak rows ("Price £12 500." and "Price £12 500," quotes) plus the "of 600" row are now must-block parametrize rows.
+- The honest space-grouped forms ("£5 000 000", "£12 500", NBSP, narrow NBSP) moved from must-export to must-block, with a comment
+  pointing to the decision. `test_honest_space_grouped_figure_fails_closed_as_on_main` pins the accepted cost. Sensible.
+
+### Suggestions (non-blocking)
+- `reviews/T-490c-build.md` still describes `_join_space_groups` and Fix 1 as if they were live. Add a "Fix 2: join removed" section so
+  the merge record matches the code.
+- Add a test pinning that "£5 mn 500" behaves like "£5m 500". This is main's existing parity, not a new risk.
