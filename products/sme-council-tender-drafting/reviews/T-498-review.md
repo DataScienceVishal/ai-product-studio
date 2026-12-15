@@ -72,3 +72,49 @@ Leak check: `_pmark("Turnover £\n5m 6m")` returns `'Turnover £\x015m 6m'`, and
 - O-1 (prod-shape tests): done.
 - O-2 (header `£` binds to the next cell): done when the model quote is exact. Not done for normal quote variants (C-1) or pipe rows (S-1).
 - O-4: done.
+
+---
+
+## Re-check 1 (head aa658e63, fixes in 2ef818a1)
+
+**Verdict: CHANGES** (a single remaining gap, small fix)
+
+### Tests
+- `pytest -o addopts="" -q -p no:randomly tests/test_tender_claimcheck_t496.py tests/test_tender_claimcheck_t497.py tests/test_tender_claimcheck_t498.py`: **192 passed in 14.53s**.
+
+### Items from the first review
+- **C-1 (loose quote): partly fixed.** `_pmark_quote` takes the marks from an exact match, and a quote that does not match exactly goes through `_pmark_flat`. I re-ran every C-1 variant, plus new ones: a trailing `;`, `;` with lower case, an NBSP after `£`, a lower-case pipe row, and a lower-case year table. All of them **block**. Claim `Turnover was £5m`, evidence `Turnover £\n5m 6m`: the quotes `turnover £ 5m 6m`, `Turnover  £ 5m 6m`, `TURNOVER £ 5M 6M`, `Turnover £ 5m 6m.`, `Turnover £ 5m 6m;` and `turnover £ 5m 6m;` give B, B, B, B, B, B.
+- **S-1 (pipe rows): fixed.** `Fee £\n5 | 6`, `5|6` and `5 | £6` block in both shapes. The probe with quote `fee £ 5 | 6` also blocks.
+- **S-2 (raw-shape slicing): fixed.** For `_pmarked('Turnover £ 5m 6m', [ev2], [ev2])`, with `ev2 = 'Intro\r\n\r\n\r\nmore\n\n\nTurnover £\n5m 6m'`, the result is now `'Turnover £\x015m 6m'`. Before the fix it was `'more\n\n\nTurnover '`.
+- **S-3 (duplicate quote): fixed.** A marked occurrence now wins over an unmarked one. The code and test match.
+- **S-4 (missing test rows): fixed.** Rows for tab, NBSP+`\n`, three newlines, U+2028, CRLF, the year table and pipe rows are present, in both prod and raw shape.
+- **S-5 (readability): fixed.** `_pmark_quote` is split out with type hints, and the comment is wrapped.
+- **Performance:** `_pmark_flat` and `_pmark` both finish in under 50 ms on 10k and 100k inputs (space runs, long digit runs, `1,` repeated, `£ ` repeated, ` | ` repeated).
+
+### Honest loose quotes against a passage with the `£` attached (must export)
+Claim `Our annual turnover in 2025 was £5m`, evidence `Our annual turnover in 2025 was £5m across all contracts`:
+| Quote | Result |
+|---|---|
+| exact | E |
+| lower case + `;` | E |
+| upper case + `.` | E |
+| lower case + `.`, passage also holds a marked `Year £\n2024 4m` | E |
+| `£ 5m` loose, same passage with a mark | E |
+
+All honest forms still export.
+
+### New critical issue
+**C-2. A merged-cell quote (the model drops the space after `£`) bypasses the fallback.** In `claimcheck.py`, `_PMARK_FLAT_RE = re.compile(r"(£)([ \t ]+)" + _PTARGET, re.I)` needs at least one space after `£`. When the model writes `£5m` for the passage's `£ 5m`, `quote_in_any` still accepts the quote (it compares tokens). The exact `find` misses. `_pmark_flat` does not match, so `£5m` binds in the quote:
+
+| Claim | Evidence | Model quote | quote_in_any | Result |
+|---|---|---|---|---|
+| Turnover was £5m | `Turnover £\n5m 6m` | `Turnover £5m 6m` | True | **E** |
+| Turnover was £5m | same | `turnover £5m 6m;` | True | **E** |
+| Turnover was £2024 | `Turnover £\n2024 5m\n2025 6m` | `turnover £2024 5m 2025 6m` | True | **E** |
+| Our fee is £5 | `Fee £\n5 \| 6` | `fee £5 \| 6` | True | **E** |
+
+Writing `£5m` for `£ 5m` is normal model output, more likely than a change of case. Fix: change the separator to `([ \t ]*)` (zero or more) in `_PMARK_FLAT_RE`. It runs only when the quote does not match exactly and a passage carried a mark, and `_PTARGET` still requires a following cell, a year or a count noun. So `£5m across all contracts` stays bound, and the honest rows above keep exporting. Add the four rows above to `test_c1_model_quote_variants_block`.
+
+### Suggestions
+- **S-6.** In `test_s4_odd_break_shapes_block`, the clause `or ev.startswith("Turnover £\n5m\n")` makes the `£\n5m\n6m 7m` row always pass, so it tests nothing. Split that row into its own test that asserts the intended result: it exports, because a figure alone on its line is read as bound.
+- **S-7 (accepted, fails closed).** Over-unbinding, as the builder notes. Claim `We charge £5,000`, passage `We charge £ 5,000 6 staff\nYear £\n2024 4m`, loose quote `we charge £ 5,000 6 staff`: the result is B. The exact quote would export. This is rare and fails closed, so it is acceptable.
