@@ -50,10 +50,8 @@ def test_new_unread_word_never_matches_another_spelling(w, other):
 # ---- honest restatements keep exporting (identical text both sides)
 @pytest.mark.parametrize("fig", ["£5 per hour", "£5m of turnover", "£250 each", "£5 by", "£5 bonus", "£5 miles", "£5 mileage", "£5 to be paid",
                                  "£12.5m turnover", "£5 million in mill fees", "£5 billing", "£5 grandparents", "£5 thousand", "£5 million",
-                                 "£5 billion", "£5 bn", "£5 bonds", "£5 mill fees", "£5 thousand miles", "£5 grants", "£5 lakeside"])
+                                 "£5 billion", "£5 bn", "£5 bonds", "£5 thousand miles", "£5 grants", "£5 lakeside"])
 def test_honest_restatement_exports(fig):
-    if fig.startswith("£5 mill fees"):
-        pytest.skip("covered below as deliberate block")
     assert _sup(fig, fig)
 
 
