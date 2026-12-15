@@ -68,3 +68,34 @@ Every invented case contains a word that blocks anyway: a digit, `we`, `run`, `o
 
 ## Honest false blocks
 These went down as intended: `At DWP sites,`, `Across NHS sites,`, `In the Marlowe estate,`, `At Council schools,`, `At Leeds office,`, `At DWP sites and offices,`. Fixing C1 and C2 as proposed keeps all of these exporting.
+
+## Re-check 1 (HEAD `e9cfabcc`)
+
+**Verdict: PASS**
+
+### Evidence
+- Targeted tests (t501, t500, t494*, t292b), `/usr/bin/python3`, run in the worktree: **429 passed, 3 xfailed, 0 failed** (29.5s).
+- **C3 is closed.** I ran the new `test_tender_claimcheck_t501.py` against a `git archive` copy of `188ac07c` (in the reviewer scratchpad; the worktree was not touched). Result: **58 failed, 24 passed**. All 36 tail rows (12 tails x 3 separators) fail there. So do 21 lead rows (every quantifier, possessive and trailing-capital row) and `test_location_nouns_not_in_allowlist`. The rows that pass there either also block on main (digits, "we run", "we own") or are honest-export rows, so they are expected to pass.
+- **C1 is closed.** The nouns are out of `SCAFFOLD_WORDS` (`claimcheck.py:5115`), and every tail from C1 blocks again.
+- **C2 is closed.** `_proper_lead` (`claimcheck.py:5122-5132`) accepts a location noun only as trailing words after at least one capitalised word. It blocks when `_LEAD_QUANTIFIER` matches anywhere in the run. Every lead from C2 blocks.
+- **Honest leads still export:** `At DWP sites,`, `In the NHS and HMRC estate,`, `Across NHS and DWP sites,`, `In the Marlowe estate,`, `At Leeds office,`. The fixed version also stays stricter than intended in some honest cases: `At DWP sites and Leeds office,` and `At DWP Sites,` (capital S) block. Both are fail-closed, so this is acceptable.
+
+### Fresh leak probe (`cases3.txt`, 68 drafts, main versus `e9cfabcc`)
+All of these **block** on the branch:
+- `At Our Leeds office,`, `At OUR Leeds office,`, `At My Leeds office,`, `At Our sites,`, `At Ours DWP sites,`
+- `At Leeds Office We Run,`, `At Leeds office We Run,`
+- `At Acme Group's 40 sites,`, `At Leeds's 40 sites,`, `In Eastvale Two sites,`, `In Leeds Two sites,`, `At Two Leeds sites,`, `At Forty Leeds sites,`, `At Thirty DWP sites,`
+- `At Award-Winning Leeds office,`, `At Award-Winning DWP sites,`, `At Accredited/Certified/Insured/Secure/Flagship/Exclusive/Unique/Largest Leeds office|premises,`, `At ISO-Certified Leeds office,`
+- `At Owned Leeds sites,`, `At Leased Leeds premises,`, `At Self-Owned sites,`, `At Company-Owned DWP sites,`, `At Leeds Sites Owned,`
+- `At Multiple/Countless/Dozens/Every/All/Other/New/Additional DWP sites,`
+- `At DWP Daily sites,`, `At DWP 24/7 sites,`, `At DWP Sites Daily,`, `At DWP sites and offices nationwide,`
+- Sentences with no citation: `At Leeds office we hold ISO 9001.` and `At Leeds office.`
+
+These **newly export**. None of them states anything about the bidder. Each is assessed below:
+- `At Their DWP sites,`, `At DWP-owned sites,`, `At Leeds-owned sites,`, `At Leeds's sites,`: these name the client's sites and say nothing the bidder holds or owns. Acceptable.
+- `At Leeds's Largest sites,`, `At Leeds's Biggest premises,`, `At DWP's Busiest sites,`: a superlative about a **third party's** site. The cause is pre-existing: on main, `At Leeds's Largest,` already exports, because a capitalised superlative after a possessive name slips through. The location noun only carries it along. Not a credential, possession or count claim about the bidder. Non-blocking.
+
+### Suggestions (non-blocking)
+- S1: close the pre-existing gap for a capitalised superlative after a possessive (`At Leeds's Largest,`) in a later task. Run every lead word through the `_HEAD_COMMIT`/superlative list, whatever its case.
+- S2: `_LEAD_QUANTIFIER` only runs when the lead has a location noun. `At Each DWP,` still exports, as it does on main (noted earlier as pre-existing). Consider applying the quantifier check to every proper-noun lead.
+- F-C and F-D stand. Merge only after the coordinator's full suite is green.
