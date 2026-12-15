@@ -26,3 +26,14 @@ Branch `p/sme-council-tender-drafting/T-498`, from origin/main. Code: `app/backe
 - `£2024` wrapped is always read as a year, never a pound figure (fail closed).
 - U+0001 appears only in the text handed to `figures_supported`; check nothing downstream prints it (it is not stored).
 - Draft-side wrapped sign is not unbound (T-497 behaviour kept; it already blocks against `£5`).
+
+## Re-check 1 fixes (reviewer d5520086)
+- C-1: `_pmark_quote` (new helper, type-hinted). A flat quote is located by exact position in the flat passage and takes that text's marks. A quote that is NOT an exact piece of a passage (case, double spaces, trailing full stop, ...) fails closed: `_pmark_flat` unbinds every `£ <cell>` shape in it (only when some passage carried a mark). A quote with line breaks is marked directly. Rows: 7 quote variants vs a header-pound table, 3 vs a year table, honest variants still export when no passage is marked.
+- S-1: `|` counts as a cell separator (`Fee £\n5 | 6`, `5|6`, `5 | £6` block, raw and prod).
+- S-2: the quote is now sliced from the FLAT marked text (flat passage and flat marked text have equal length); the raw-shape slicing bug is gone.
+- S-3: with a duplicate quote, a marked occurrence wins.
+- S-4: rows for tab, NBSP, three blank lines, U+2028, CRLF, two-row year table, pipe rows.
+- S-5: helper split out, comment wrapped.
+- Tests: t496+t497+t498 = 192 passed (t498 65). FULL suite on the exact tree: **16189 passed, 73 skipped, 55 xfailed, 0 failed** (401 s).
+- Grid re-measure: grid A 13,818 cases, main 2,532 exports, branch 2,532, 0 changed. Grid B 2,100 identical-text pairs: main 2,100, branch 1,722 (378 changes), delta vs first version 0. The pipe rule and the quote fallback add no honest-cost in these grids (the grids use exact quotes and have no `|` rows).
+- Left undone: count-noun list is still finite; the quote fallback over-unbinds a one-line `£ 5m 6m` quote when another passage in the same check holds a marked sign (fail closed, rare).
