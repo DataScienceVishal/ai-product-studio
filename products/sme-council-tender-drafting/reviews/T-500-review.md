@@ -73,3 +73,45 @@ The build note says so itself. The coordinator's full run covers this. Merge onl
 - No new endpoints and no data access.
 - The new regexes are linear with no nested quantifiers, so there is no ReDoS risk.
 - No AI cost change.
+
+## Re-check 1 (HEAD `bf0416d7`)
+
+**Verdict: CHANGES** (one small regex fix; everything else is fixed)
+
+### Evidence
+- Targeted tests (t500, t494*, t292b), with `/usr/bin/python3` in the worktree: **343 passed, 3 xfailed, 0 failed** (28.6s).
+- Probes call `apply_rules` + `blocking` directly. The draft is `<lead>, we hold ISO 9001 [E-1].`, and the evidence names every organisation and place used. I ran each probe on `origin/main` (a `git archive` copy) and on the branch. The scripts are `probe4.py` and `probe5.py` in the reviewer scratchpad.
+
+### Findings 1 to 4: fixed
+- F1: these export on the branch: `Across the UK`, `For the NHS`, `At NHS Fife`, `For the DfE`, `At McKenzie Cleaning`, `For the MoJ and the DfE`, `Like the NHS`, `At HMRC`, `In Plymouth and the UK`. Tested with both `we` and `We` after the comma.
+- All leaks still block, with and without a comma. That covers the full T-500 list plus new ones: `At NHS Fife we have EL`, `At DWP sites we have EL`, `Across the UK we are on the DPS`, `At HMRC our team is DBS checked`, `In the NHS and HMRC estate and we are BCorp`, `or SMAS`, `also CHAS`, `plus BCorp`, `and we are a B Corporation`.
+- F2: 10 honest-lead rows, 8 acronym-lead leak rows and 3 "support from the council" rows were added and pass.
+- F3: `with support from the council` / `from councils` now block with all three separators (space, `,`, `;`).
+- F4: the comment is present. `and we are experienced` still exports; `as you can see, we are trusted` blocks.
+
+### New ISO/CHAS/DBS list
+The list causes no new false blocks in the cases asked about. `At ISO-certified sites`, `At ISO 9001 sites`, `For CHAS-accredited buyers`, `At the DBS office`, `For the ISO audit`, `At DWP sites`, `In the NHS and HMRC estate` and `Across NHS and DWP sites` all block, but **they block identically on main**. The cause is the existing rule that lowercase content words such as "sites", "estate" and "office" in an uncovered lead need covering. It is not T-500. See follow-up F-B.
+
+### R1-1. BLOCKING: two parts of the narrowed `_CAP_RUN_CLAIMISH` add new honest false blocks (the same class as F1)
+`app/backend/app/tender/claimcheck.py`, `_CAP_RUN_CLAIMISH` (around lines 5129-5130). These export on main and **block on the branch** with `No claim covered part of this sentence`:
+
+| Lead | Cause |
+|---|---|
+| `Also in Eastvale,` / `Also across the UK,` / `Also in the UK,` | leading-coordinator alternative `^...(?i:and\|or\|plus\|also)\b` |
+| `And in Eastvale,` / `Or in Eastvale,` | same |
+| `Plus Dane Housing,` (a real UK housing association) | same |
+| `In El Paso,` / `At El Corte Ingles,` | the acronym list is inside `(?i:...)`, so `EL` matches "El" (and `PL` would match "Pl") |
+
+"Also across the UK, ..." is a normal tender opening. This was my own suggested regex from round 1, so the regression is partly mine.
+
+**Fix (verified):** drop the coordinator alternative and make the acronym list case-sensitive, keeping only the B Corp variants case-insensitive:
+```python
+_CAP_RUN_CLAIMISH = re.compile(r"\b(?i:we|our|us|i['’]m)\b|\b(?i:B\s?-?Corp\w*)|\b(?:DPS|EL|PL|ISO|CHAS|DBS|CSCS|SSIP|SMAS|NVQ)\b")
+```
+I monkeypatched this into the branch. All the leads in the table export again. Every leak listed above still blocks, including `and BCorp`, `plus BCorp`, `or SMAS` and `also CHAS`, because the acronym does the work there. The same targeted tests give **343 passed, 3 xfailed** with the patch. Add `Also across the UK,`, `And in Eastvale,` and `In El Paso,` to `HONEST_LEADS`.
+
+### Follow-ups (low, non-blocking)
+- **F-A:** an honest lead that *names* a credential body still blocks: `At ISO Central Secretariat,` and `For DBS Barring,`. These are rare in tenders, so accept it for now, but note it next to the list.
+- **F-B (pre-existing on main):** honest leads with a lowercase location noun block: `At DWP sites,`, `In the NHS and HMRC estate,`, `At ISO-certified sites,`, `At the DBS office,`. Consider adding common location nouns (sites, estate, office, premises, schools, depots) to `SCAFFOLD_WORDS` in a later task, with leak tests alongside.
+- **F-C:** the T-494b 50k-draft probe script is not in the repo, so the "honest blocked" figure cannot be re-run. Commit it, or add a probe file under `tests/`, in a later task.
+- **F-D:** carried over from round 1: merge only after the coordinator's full suite is green.

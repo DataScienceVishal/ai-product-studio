@@ -5126,8 +5126,10 @@ _VAGUE_SELF_PRAISE = re.compile(r"(?i)\b(?:trusted|experience)\b")
 # T-500 R1: a leading capitalised run is a proper-noun phrase (a person, place, council, "the NHS", "McKenzie Cleaning") UNLESS it speaks in the
 # first person ("and we are BCorp"), starts with a coordinator ("and BCorp"), or names a credential acronym (where credential tails hide).
 # Generic all-caps or internal-capital words are NOT claimish: "Across the UK", "For the NHS", "At NHS Fife", "For the DfE", "At McKenzie Cleaning".
-_CAP_RUN_CLAIMISH = re.compile(r"\b(?i:we|our|us|i['\u2019]m)\b|^[\s,;(\[]*(?i:and|or|plus|also)\b|"
-                               r"\b(?i:B\s?-?Corp\w*|DPS|EL|PL|ISO|CHAS|DBS|CSCS|SSIP|SMAS|NVQ)\b")
+# Acronyms match case-sensitively ('In El Paso,' is a place, not EL cover); a bare leading and/or/plus/also is not
+# claimish on its own ('Also across the UK,', 'Plus Dane Housing,'), the first-person words catch the real leaks.
+_CAP_RUN_CLAIMISH = re.compile(r"\b(?i:we|our|us|i['\u2019]m)\b|\b(?i:B\s?-?Corp\w*)|"
+                               r"\b(?:DPS|EL|PL|ISO|CHAS|DBS|CSCS|SSIP|SMAS|NVQ)\b")
 SCAFFOLD_ALLOW = OPINION_VOCAB | SCAFFOLD_WORDS
 _BAD_ALLOW = sorted(w for w in SCAFFOLD_ALLOW if w in OPINION_NEVER or _CRED_CLAUSE.fullmatch(w))
 if _BAD_ALLOW:   # explicit check (survives python -O): the allowlist must never hold a credential, possession or OPINION_NEVER word
