@@ -8,7 +8,6 @@ PREFIX_LEAKS = ["and we are BCorp", "and we are a B Corp", "and we have EL", "an
                 "and we have CSCS", "and we hold DBS", "and BCorp", "and we are a B Corporation", "and we are on the DPS register"]
 TAIL_LEAKS = ["with the support of the council", "with support of councils", "and we are trusted", "and we have experience",
               "and we are trusted by many", "and our experience", "and we've experience", "and we are BCorp", "and we are a B Corp"]
-                "For Eastvale Borough Council"]
 HONEST_TAILS = ["in our experience", "as set out", "see appendix B", "run by the council", "as the council requires"]
 
 
