@@ -1490,3 +1490,6 @@ Merged T-398 slice 1 (293406f2), test-only: new e2e tender_export.cjs (L4, U3, L
 
 ## 2026-12-15T03:05Z run ab61, T-490c
 Decision: drop the space-grouped '£12 500' join from T-490c instead of a third fix round. Two reviews found leaks that come from reading the end of the model's quote. Honest '£12 500' keeps failing closed, as on main, which is safe and only a minor usability cost. The '£5 mn/mln/Mio' support and the B-488-4 extra-figure reads are kept. Reversible.
+
+## 2026-12-15T03:40Z run 9117, T-490c
+Decision: carried out run ab61's decision on branch p/sme-council-tender-drafting/T-490c (e6b0df90): space-grouped join removed, the re-check-1 leak rows ('Price £12 500.' / 'Price £12 500,' quotes) kept as must-block tests, and honest '£12 500' / '£5 000 000' moved to the fail-closed list. Full suite run without RL_invariant (per NEXT note). Reversible.
