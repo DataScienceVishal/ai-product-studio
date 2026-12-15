@@ -82,3 +82,46 @@ No extra-figure row loosens in a way that lets an invented figure through.
 - `_SPACE_GROUPED_GBP` is one long line; a verbose (`re.X`) pattern with comments would be easier to review.
 - `_UNIT_MULT` has "millions" but `_SCALE` (support side) does not, so "£5 millions" is blocked on support yet read on the extra-figure
   side. Consistent with fail-closed; note it in the build note.
+# T-490c review: re-check 1 (head 4adaac53)
+
+## Re-check 1
+
+**Verdict: CHANGES**
+
+### Evidence
+- `tests/test_tender_claimcheck_t490c.py` in wt490c at 4adaac53: all passed. Full suite not run by me (caller's run in progress).
+- Probe: `scratchpad/probe490/probe.py` (apply_rules + blocking) on main (b9763de9) and 4adaac53. 83 original rows (cases, cases2, cases3)
+  plus 19 new quote-truncation rows (cases4). Raw output: `scratchpad/probe490/*.r1`.
+
+### Original leak rows: fixed
+| passage | quote | claim | main | e8f1507d | 4adaac53 |
+|---|---|---|---|---|---|
+| Price £12 500 units sold. | Price £12 500 | £12,500 | block | EXPORT | block |
+| ...was £12 500 staff hours. | contract value was £12 500 | £12,500 | block | EXPORT | block |
+| Cost £1 000 staff. | Cost £1 000 | £1,000 | block | EXPORT | block |
+| ...was £12 500 of 600. | (full) | £12,500 | block | EXPORT | block |
+| Price £12 500\nunits sold. / NBSP variant | Price £12 500 | £12,500 | block | n/a | block |
+
+### New blocking finding: a punctuation mark the model adds to the quote still joins
+The quote-in-passage check tolerates a trailing "." or "," that is not in the passage. The join then sees that punctuation as the end of
+the figure.
+
+| passage | quote | claim | main | 4adaac53 |
+|---|---|---|---|---|
+| Price £12 500 units sold. | Price £12 500. | £12,500 | block | **EXPORT** |
+| Price £12 500 units sold. | Price £12 500, | £12,500 | block | **EXPORT** |
+
+This is the same leak as before: the model under check decides where the quote ends. Fix: decide the join from the passage, not the
+quote. For example, join the passage, find the quote in it, and only count a joined figure from the quote if the same span in the passage
+was joined. Or strip trailing punctuation from the quote before `fact_tokens`, and never join on punctuation that is the last character
+of the quote. Add both rows above as must-block tests.
+
+### Other changes from main (intended or acceptable)
+- Exports where the passage really has the joining punctuation or word: "£12 500, 300 staff", "£12 500 and 600 others",
+  "£12 500 per day", "£12 500 to £13 000", "| £12 500 |", "£12 500)", "£12 500 for 3 years", "£1 000 in 2024".
+  "Price £12 500 and 300 units" with quote "Price £12 500 and" exports. That reading is ambiguous but plausible. Non-blocking.
+- "£5 mn/mln/Mio/Mn/MN" support exports; £50m vs "£5 mn", mnemonic, MMR, MM and bare "5 mn" still block. Unchanged from the first review.
+- Extra-figure rows: the same as the first review (only adds blocks, plus a correct export for claim £5 vs "(excess £5 mn)").
+- Fail-closed cost (non-blocking but worth knowing): an honest "£12 500." passage with the usual quote that leaves out the final "."
+  now blocks again (as on main), as do the NBSP, thin-space and "£12 500 000" forms when the quote ends at the figure. Most model quotes
+  leave out the full stop, so a fix that decides the join from the passage would also bring back most of B-488-3's intended benefit.
