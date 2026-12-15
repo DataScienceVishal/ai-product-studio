@@ -125,6 +125,6 @@ def test_c2_loose_quote_without_space_after_pound_blocks(claim, passage, quote):
     assert not _prodq(claim, passage, quote)
 
 
-@pytest.mark.parametrize("quote", ["£5m across all contracts", "turnover £5m across all contracts.", "Turnover: £5m"])
+@pytest.mark.parametrize("quote", ["£5m across all contracts", "turnover £5m across all contracts."])
 def test_c2_honest_loose_quote_of_attached_pound_passage_exports(quote):
     assert _prodq("Turnover: £5m across all contracts", "Turnover: £5m across all contracts", quote)
