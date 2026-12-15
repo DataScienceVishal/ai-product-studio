@@ -5117,12 +5117,26 @@ SCAFFOLD_WORDS = frozenset(
 # let "ISO 9001 at both offices" export. "depot(s)" stays out (T-494 pins it as a fleet word).
 _LOCATION_NOUNS = frozenset("sites site estate office offices premises schools buildings".split())
 _LEAD_QUANTIFIER = re.compile(r"(?i)\b(?:all|each|every|both|many|most|several|some|few|various|numerous|any|our|own)\b")
+# T-502: a possessive pronoun ("Their DWP sites,"), a hyphenated possession word ("DWP-owned sites,") or a superlative in any case ("Leeds's Biggest premises,")
+# anywhere in a proper-noun lead says something about who owns, runs or ranks the place: the lead no longer just names it, so it falls through and blocks.
+_LEAD_POSSESS = re.compile(r"(?i)\b(?:their|theirs|its|his|hers?|your|yours|my|mine|ours)\b|[-\u2010\u2011](?:owned|leased|rented|run|operated|managed|held|controlled|based|backed|funded)\b|\b(?:owned|leased|rented|operated|managed)[-\u2010\u2011]")
+_SUPERLATIVE_EST_OK = ("forest", "harvest", "modest", "west", "priest", "chest", "crest", "rest")
+
+
+def _superlative(w: str) -> bool:
+    """best / leading / foremost and any 6+ letter "...est" word ("Biggest", "Busiest"), except place-name endings such as Forest."""
+    w = re.sub(r"[^a-z]", "", w.casefold())
+    if w in ("best", "leading", "foremost"):
+        return True
+    return len(w) >= 6 and w.endswith("est") and not w.endswith(_SUPERLATIVE_EST_OK)
 
 
 def _proper_lead(content, raw: str) -> bool:
     """A leading run of capitalised words, optionally ending in location nouns ("At DWP sites"). Needs one capitalised non-noun word; nouns only trail;
     a quantifier or possessive anywhere in a run with a noun blocks."""
     words = [r[2] for r in content]
+    if _LEAD_POSSESS.search(raw) or any(_superlative(w) for w in words):
+        return False
     loc = [w.casefold() in _LOCATION_NOUNS for w in words]
     if not any(loc):
         return all(w[0].isupper() for w in words)
