@@ -27,3 +27,6 @@ Branch p/sme-council-tender-drafting/T-490c. Code: app/backend/app/tender/claimc
 - Cost: a quote that stops exactly at a grouped figure with no closing punctuation ("Price £12 500") is no longer supported by it; quotes that include the full stop still are. Claim "£12" against "£12 500" now reads as on main (exports, as main did).
 - Tests: 4 reviewer rows plus an "of" row added as must-block; one honest "£12 500." row must-export. Existing support rows now pass quotes with a closing full stop.
 - Runs: t490c file 75 passed; all claimcheck files: 11644 passed, 59 skipped, 45 xfailed, 0 failed (-n 4).
+
+## Fix 2 (run 9117, e6b0df90): join removed
+`_SPACE_GROUPED_GBP` and `_join_space_groups` are deleted; `fact_tokens` is back to main's behaviour, so '£12 500' / '£5 000 000' fail closed as on main. The re-check-1 leak rows ('Price £12 500.' / 'Price £12 500,') are must-block tests, and a test pins the accepted cost (honest '£12 500.' blocks). Kept: mn/mln/Mio support-side scale and the B-488-4 extra-figure reads. Full backend suite on e6b0df90: exit 0, 0 failed. Reviewer re-check 2 PASS.
