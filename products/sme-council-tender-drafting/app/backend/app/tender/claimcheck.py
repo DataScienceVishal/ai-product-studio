@@ -5117,13 +5117,17 @@ SCAFFOLD_WORDS = frozenset(
 _DATE_AFTER = re.compile(r"(?i)[\s,:(-]*(?:(?:to|on|until|till|by|from|in|of|is|was|at)\s+)*\d")
 _DATE_GATED = frozenset("valid expires expire renewal due".split())
 _COUNCIL_WORD = re.compile(r"(?i)\bcouncil\b")   # T-500: was _COUNCIL_WE
-_COUNCIL_ENDORSE = re.compile(r"(?i)\b(?:trusted|experience)\b|\bcouncil(?:['\u2019]s)?\s+support\b|\bsupport\s+of\s+(?:the\s+)?councils?\b")   # "as the council's trusted", "with council support": endorsement without a pronoun
+_COUNCIL_ENDORSE = re.compile(r"(?i)\b(?:trusted|experience)\b|\bcouncil(?:['\u2019]s)?\s+support\b|\bsupport\s+(?:of|from)\s+(?:the\s+)?councils?\b")   # "as the council's trusted", "with council support": endorsement without a pronoun
 _PRONOUN_WE = re.compile(r"(?i)\b(?:we|our|us)\b")   # "we've/we're" already match: \b falls between "we" and the apostrophe
 _IN_OUR_EXPERIENCE = re.compile(r"(?i)\bin\s+our\s+experience\b")   # an honest framing phrase ("in our experience, ..."), not a track-record claim
+# "we are experienced" deliberately still exports (the t292b HONEST list keeps it: a bare adjective, no track record); "trusted" blocks because it
+# asserts third-party standing. Do not "fix" one without the other test rows.
 _VAGUE_SELF_PRAISE = re.compile(r"(?i)\b(?:trusted|experience)\b")
-# T-500: a leading capitalised run is a proper-noun phrase (a person, place, council) UNLESS it speaks in the first person ("and we are BCorp",
-# "and we have EL") or holds an acronym / internal-capital word (BCorp, DPS, EL, ISO), which is where credential tails hide.
-_CAP_RUN_CLAIMISH = re.compile(r"\b(?i:we|our|us|i['\u2019]m)\b|\b[A-Z]{2,}\b|\b[A-Z][a-z]*[A-Z]\w*|\bB Corp\b")
+# T-500 R1: a leading capitalised run is a proper-noun phrase (a person, place, council, "the NHS", "McKenzie Cleaning") UNLESS it speaks in the
+# first person ("and we are BCorp"), starts with a coordinator ("and BCorp"), or names a credential acronym (where credential tails hide).
+# Generic all-caps or internal-capital words are NOT claimish: "Across the UK", "For the NHS", "At NHS Fife", "For the DfE", "At McKenzie Cleaning".
+_CAP_RUN_CLAIMISH = re.compile(r"\b(?i:we|our|us|i['\u2019]m)\b|^[\s,;(\[]*(?i:and|or|plus|also)\b|"
+                               r"\b(?i:B\s?-?Corp\w*|DPS|EL|PL|ISO|CHAS|DBS|CSCS|SSIP|SMAS|NVQ)\b")
 SCAFFOLD_ALLOW = OPINION_VOCAB | SCAFFOLD_WORDS
 _BAD_ALLOW = sorted(w for w in SCAFFOLD_ALLOW if w in OPINION_NEVER or _CRED_CLAUSE.fullmatch(w))
 if _BAD_ALLOW:   # explicit check (survives python -O): the allowlist must never hold a credential, possession or OPINION_NEVER word
