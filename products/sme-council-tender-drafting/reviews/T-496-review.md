@@ -56,3 +56,33 @@ These are unrealistic strings, but they break the fail-closed bar the branch set
 - Differential grid (scripts in reviewer scratch, not committed): 810,000 pairs. Main-export → branch-block on value-mismatched pairs: 132,910. Branch-export → main-block flagged by my crude value oracle: 8,793. I triaged these by category: nearly all are honest (Grand Prix, `£ 5m` = `£5m`, read-scale-then-bill/grand/mi, bare `5 million` = `£5m`). The real leaks are C-1 and C-2 above, which I confirmed by hand probes on both trees.
 - Hand probes: 106 + 25 + 21 + 8 pairs run on both trees. Results are quoted in the tables above.
 - Performance: `£`+100k spaces 0.14 s; `"£ "`x100k 0.71 s (main 0.69); `("5"+100k spaces)x3` 0.45 s (main 0.41); `("5 ("+50 spaces)` repeated to 100k 0.17 s (main 0.16).
+
+## Re-check 1 (head 60b664cd)
+
+**Verdict: CHANGES.** C-1, C-2 and S-1 are fixed with no new leaks, but the C-1 fix creates a serious honest regression on the most common sentence in a tender.
+
+### What is fixed (75 adversarial probes on main and the branch, plus the original probes)
+- C-1 is closed. `£5\n\nM. Smith`, `£5\n\nM&S` and `£5  M&S` as evidence no longer back `£5m`. Pre-existing F-5 forms are closed too: `£5 M&S`, `£5\nM&S`, `£5 M. Smith`, `£5\tM&S`, `£5 m&s`, `£5 M & S`, `£5 M.Smith`, `£5 K. Jones`, `£5 M&S`, `£5 Bn. Smith`. All of these exported on main and block on the branch.
+- C-2 is closed. `£5m grand k`, `£5m bill bn`, `£5m bill bln`, `£5m grand thousand`, `£5m mi mi bn`, `£5m bill\nbn`, `£5m bill (bn)`, `£5m grands bn` and `£5m mi k` block. So do `£5k grand`, `£5 thousand grand`, `£5k grands` and `£5k (grand)` against `£5,000` or `£5k`. `£5m grand total` and `£5m bill` still export on identical text.
+- S-1 is fixed. `(a) £5,000 (b) £6,000` exports on identical text. The new list-marker rule leaks nothing that main blocks: every `(x) £` form that exports on the branch (`£5 (b) £6`, `(b) 2023`, `(b) 6`, `(b)£6`, `[b] £6`, `(B) £6`, `(t) £6`, `- b) £6`, `(b)\n£6`) also exports on main. `£5 (m) £6`, `(bn) £6`, `(bln) £6`, `(mi) £6`, `(b) (c) £6` and `£5 (b).` block.
+- **0 branch exports that block on main** across all 75 probes.
+- Still pre-existing on both trees (low follow-up): `£5 M- Smith`, `£5 M' shop`, `£5 M/S`, `£5 M+S`, `£5 M@S`, `£5 M, Smith` and `£5 M.  smith` back `£5m`. Only `&` and `. Capital` are refused.
+
+### New critical issue R1-1: a read scale word followed by ". Capital" or "&" makes an honest figure unreadable
+`claimcheck.py` `_scale_at`, the new line `if sc.group(0)[:1].isspace() and re.match(r"\s*&|\.\s*[A-Z]", s[sc.end():])`. Combined with the new `(?<=\s)READ_UNIT` branch of `_UNREAD`, this rule fires on **any spaced scale word that ends a sentence**, not only on a single-letter initial.
+
+| claim (`... [E-1].`) | evidence | main | branch |
+|---|---|---|---|
+| `We hold public liability insurance of £5 million` | `... £5 million. Employers' liability cover is £10 million.` | export | **block** |
+| `Public liability cover is £10 million` | `... £10 million. This meets the council requirement.` | export | **block** |
+| `Turnover was £5 million` | `Turnover was £5 million. The firm grew.` | export | **block** |
+| `Turnover was £5 bn` / `£5 m` | `... £5 bn. The firm grew.` / `£5 m. The ...` | export | **block** |
+| `Turnover was £5,000` | `Turnover was £5 thousand. Staff grew.` | export | **block** |
+| `Turnover was £5 million` | `Turnover was £5 million & rising.` | export | **block** |
+
+`£5 million` / `£10 million` insurance cover is the single most common figure in council tenders. Evidence quotes routinely run on into the next sentence, so this would block a large share of honest drafts. It fails closed, so no wrong value exports, but the false-block cost is far too high to merge.
+
+**Fix:** apply the initial/name refusal only when the scale word is a **single letter** (`m`/`k`, either case: `£5 M. Smith`, `£5 M&S`, `£5 K. Jones`), never to `million`, `thousand`, `bn`, `billion`, `mn`, `mln` or `mio`. Better still, apply it only to the capital `M`/`K`, so `£5 m. The` stays read. Add identical-text must-export rows for `£5 million. The ...`, `£10 million. Employers' ...`, `£5 bn. The ...` and `£5 thousand. Staff ...`, and keep the must-block rows for `£5 M. Smith` and `£5 M&S`.
+
+### Tests
+- t496 + t495 + t493 + t492 + t490c on 60b664cd: **736 passed, 9 warnings, 15.5 s**. Not re-run in full, because I changed no code (the builder reports 15,991 passed, 0 failed).
