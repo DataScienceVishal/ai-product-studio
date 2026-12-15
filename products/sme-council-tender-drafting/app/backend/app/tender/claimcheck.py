@@ -4615,6 +4615,9 @@ def _cred_clause(raw: str, recover: bool = True) -> bool:
     return False
 
 
+_OUR_STAFF = re.compile(r"(?i)\bour\s+staff\b")
+
+
 def _short_run_clause(raw: str, recover: bool = True) -> bool:
     """T-494b: the decision for a SHORT uncovered run (below `_FRAG_MIN_WORDS` content words) is an ALLOWLIST, so it fails closed by construction.
     The run is scaffolding only when every content word (not in `_STOP`, two or more characters, casefolded after `_fold_text`) is in
@@ -4626,6 +4629,7 @@ def _short_run_clause(raw: str, recover: bool = True) -> bool:
         if recover and _SCAFFOLD_PHRASES.fullmatch(t):
             continue
         prev = ""
+        t = _OUR_STAFF.sub(" ", t)   # the subject "Our staff are trained ..." only; a bare "have staff" or "a staff" is not scaffolding
         for m in _CLAUSE_TOK.finditer(t):
             w = m.group(0)
             if not w[0].isalnum() or len(w) < 2:
@@ -5096,8 +5100,8 @@ SCAFFOLD_WORDS = frozenset(
     # T-494b: nouns of "have a look/say/comment/word" and the passive "run by the council"; vague unfalsifiable adjectives the T-292b honest-tail tests keep
     "look say comment moment chat word view run local experienced trusted safe secure uniformed family firm "
     "reflects reflect matters matter think thinks experience help helps support supports source explain explains policy policies "
-    # T-494b: bare subject/predicate words around a claim whose dates and figures other rules check ("Our staff are ...", "expires 31 March 2027")
-    "staff expires expire valid renewal due".split())
+    # T-494b: predicate words around a claim whose dates and figures other rules check ("expires 31 March 2027")
+    "expires expire valid renewal due".split())
 SCAFFOLD_ALLOW = OPINION_VOCAB | SCAFFOLD_WORDS
 _BAD_ALLOW = sorted(w for w in SCAFFOLD_ALLOW if w in OPINION_NEVER or _CRED_CLAUSE.fullmatch(w))
 if _BAD_ALLOW:   # explicit check (survives python -O): the allowlist must never hold a credential, possession or OPINION_NEVER word
