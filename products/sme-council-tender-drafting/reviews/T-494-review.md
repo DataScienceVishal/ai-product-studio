@@ -182,3 +182,78 @@ fail-closed honest false block, so it does not affect the verdict.
    `several`/`many`/`both`/`dual`, bare plurals (`have vans`), `we've a fleet`, `have got a fleet`, other verbs (`keep`, `maintain`,
    `use`, `hire`, `possess`), and `have a​fleet`. A hyphen bypasses the noun exclusion (`have a look-alike fleet`, `a say-so`).
 5. These list words still export: `on a register`, `on their register`, `on the list`, `on the panel`, `on the rota`.
+
+## Re-check 2
+
+Branch @ c87dfa2a. What changed:
+- `_cred_clause(raw, recover)` now recovers a scaffold-only run only when `not any(runs[:n])`, meaning no earlier uncovered run in the
+  same sentence has words.
+- `_RUN_LEAD` strips a leading `and\b[\s,]*` (R2).
+- 14 SEMI must-block rows were added.
+
+Reviewer: `reviewer` (opus). Product code not edited.
+
+**Verdict: CHANGES.** The narrow, one-line fix is described in finding R3-1. R1 and R2 are fixed, and no split trick gets through. One
+case remains. A framework phrase that directly follows a *cited* claim is recovered, which attaches an unevidenced framework appointment
+to that claim. Framework membership is the credential that table A and SEMI exist to block.
+
+### Tests
+```
+cd app/backend && /opt/venv494/bin/python -m pytest -o addopts="" -q -p no:randomly -n 4 \
+  tests/test_tender_claimcheck_t494.py tests/test_tender_claimcheck_t292b.py tests/test_tender_claimcheck_t278.py
+221 passed, 3 xfailed
+```
+I did not re-run the full suite; the builder reports 16118 passed, 0 failed.
+
+### Re-runs (main / branch)
+- **Table A (27 tails):** 25 B/B. The 2 B/e are `and listed above` and `and passed to us`, bare scaffolding already accepted in Re-check 1.
+- **R1 semicolon drafts (15):** all 14 claim drafts are now B/B. `We hold ISO 9001 [E-1]; this framework.` is B/e (see R3-1).
+- **Re-check 1 break probes (60):** unchanged, except that `and, as listed below` and `and, this framework` now export, as intended (R2).
+
+### Trying to break the new rule (39 drafts, `_iso` shape)
+| Class | Drafts | main / branch |
+|---|---|---|
+| Abbreviation "sentence ends" between claim and phrase | `appointed e.g. / i.e. / etc. / approx. / Ltd. under the framework` | B / B |
+| Newline, blank line, bullet (`\n- `, `•`), `!`, `?`, `:`, em dash, ` - `, ` / ` | `... and we are appointed\n- under the framework.` etc. | B / B |
+| Parenthesised phrase | `appointed (under the framework)` | B / B |
+| Citation between the uncovered claim and the phrase | `and we are appointed [E-1] under the framework`, `... [E-2] ...` | B / B (the earlier run has words, so no recovery) |
+| Uncovered claim *before* the cited span | `Appointed, we hold ISO 9001 [E-1] under the framework.` / `Appointed; ...` | B / B (run 0 counts even though it is skipped as a proper-noun lead) |
+| Separate sentence before | `We are appointed. We hold ISO 9001 [E-1] under the framework.` | B / B (the first sentence is uncited) |
+| R2 stripping | `and,,`, `and ,`, `and, this framework` | B / e (intended) |
+| | `and;` (its own run), `and, and`, `andas`, `and-as`, `and​ as` | B / B |
+| | `AND as listed below` | B / B (`_RUN_LEAD` has no `(?i)`; fail-closed, low) |
+| | `& as listed below` | B / e (`&` is not a token; harmless) |
+| 1-char tokens before the phrase | `a; this framework` | B / e (`a` is skipped as a token; no claim) |
+| **Phrase right after a cited claim** | see R3-1 | **B / e** |
+
+### Findings
+**R3-1. MEDIUM (an invented credential exports): a framework phrase after a cited claim extends it with an unevidenced framework
+appointment.** The recovery is working as designed here: the phrase opens its run right after the covered span. But for the two
+framework phrases, the "honest scaffolding" reading is the risky one:
+
+| span (verdict supported) | draft | main / branch |
+|---|---|---|
+| `We are a supplier [E-1]` | `We are a supplier [E-1] under the framework.` | B / e |
+| `We are on the council approved list [E-1]` | `We are on the council approved list [E-1] under the framework.` | B / e |
+| `We hold ISO 9001 [E-1]` | `We hold ISO 9001 [E-1] under the framework.` / `[E-1]; under the framework.` / `[E-1]; this framework.` | B / e |
+
+The evidence check covers only the span, so nothing checks "under the framework" against E-1. That is the same invented framework
+appointment that the AROUND row `and we are a supplier under the framework` blocks. The other eight phrases (`as listed below`, `where
+permitted`, `as time permits`, `tried and tested`, ...) do not assert a credential after a cited claim, so recovering them there is fine.
+
+**Fix (one line plus tests):** remove `under\s+the\s+framework` and `this\s+framework` from `_SCAFFOLD_PHRASES`. Then move `under the
+framework`, `this framework`, `and, this framework` and `; under the framework` from the t494 must-export list to must-block, and add the
+three span-shaped drafts above as must-block. This brings back main's behaviour for these phrases, which T-292b Re-check 2 accepted as an
+honest false block that costs one edit.
+
+### Follow-ups (none exports anything main blocked)
+3. The `re`/`pre`/`self` prefix only applies to `assessed`. `reinspected`, `retested`, `recertified`, `reaccredited`, `reapproved`,
+   `revetted`, `reaudited`, `revalidated`, `reverified`, `reevaluated`, `reappraised`, `rescored`, `selfassessed` still export on both
+   trees.
+4. `_POSSESS` is narrow, not fail-closed. These still export: `have the fleet`, number words above twelve, `several`/`many`/`both`/`dual`,
+   bare plurals (`have vans`), `we've a fleet`, `have got a fleet`, other verbs (`keep`, `maintain`, `use`, `hire`, `possess`), and
+   `have a​fleet`. A hyphen bypasses the noun exclusion (`have a look-alike fleet`, `a say-so`).
+5. These list words still export: `on a register`, `on their register`, `on the list`, `on the panel`, `on the rota`.
+6. LOW: `_RUN_LEAD` is case-sensitive, so `AND as listed below` still blocks (fail-closed). Add `(?i)`.
+7. LOW: the `_SCAFFOLD_PHRASES` comment is now one run-on sentence over a very long line. Rewrap it and state the two conditions
+   (whole run; opens its sentence or follows a citation) as a short list.
