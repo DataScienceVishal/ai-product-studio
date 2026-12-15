@@ -65,6 +65,8 @@ Environment for HUNT: `AI_PROVIDER=fake` via `tests/e2e/e2e_app.py` (ScriptedFak
 | U8 | Signed off in another tab (T-490, B-488-2) | Tab A opens editor and types; tab B signs off; tab A Save | "This pack was signed off elsewhere.", editor closed, no Save button, typed text kept in a read-only box | E2E `tender_signed_lockout.cjs`; UNIT `tender.t489.test.tsx` | COVERED-AUTO |
 | U9 | Signed pack lockout (T-490) | Reload a signed answer page | No Edit, Redraft or Check the claims buttons; API 409 pack_locked | E2E `tender_signed_lockout.cjs`; HUNT T-488 for the API side | COVERED-AUTO |
 | U10 | Blocked export wording (T-490, B-488-5, B-488-6) | Export or sign off a pack that is not ready, never checked, or edited after reopen | 409 `message` is plain sentences with no internal codes or status strings; codes are in `codes`; a never-checked pack says "No claim check has run yet." | API `test_tender_export.py`, `test_tender_gate.py`; E2E `tender_refusal.cjs`, `tender_limits.cjs` | COVERED-AUTO |
+| U11 | Claim figure units (T-492, T-493) | Draft claims whose figures use different unit spellings (m, million, mn, mln, Mio, k, thousand, bn, billion, grouped digits) | Value-equal spellings export; value-different ones, stacked scale words ("£250 thousand million") and unread scale-like units ("£5 mil", "£5 b") are blocked | API `test_tender_claimcheck_t492.py`, `test_tender_claimcheck_t493.py` (paired-spelling grid: claim unit x evidence unit) | COVERED-AUTO |
+| U12 | No internal codes after a blocked export (T-492) | Export a pack that is blocked, then read the coverage page | The page shows no `pack_not_ready:` or other `code:` text | E2E: planned, not yet written | PLANNED |
 
 ## 6. Not covered (honest list)
 
