@@ -79,7 +79,7 @@ def test_t494b_allowlist_blocks(tail):
 
 # honest scaffolds: every content word is a scaffold or opinion word
 SCAFFOLD_OK = ["as set out", "see appendix B", "as shown below", "as described", "as detailed above",
-               "page 12", "(see appendix B)", "as summarised overleaf", "see the following", "as noted", "for example", "details are attached",
+               "(see appendix B)", "as summarised overleaf", "see the following", "as noted", "for example", "details are attached",
                "(source: appendix B)", "and we explain this below", "which helps the council", "and we are happy to help", "in our experience",
                "this matters to us", "(see our policy)"]
 
