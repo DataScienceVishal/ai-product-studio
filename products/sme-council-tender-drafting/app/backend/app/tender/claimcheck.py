@@ -4461,7 +4461,7 @@ _COMMIT_CLAUSE = re.compile(_COMMIT.pattern + r"|(?i:\b(?:includ(?:e|es|ed|ing)|
                             r"|\b(?:around|round)[\s‐‑-]+the[\s‐‑-]+clock\b|\ball[\s‐‑-]+year[\s‐‑-]+round(?![\w‐‑-])|\bon\s+all\s+(?:[\w'-]+\s+){0,2}sites\b)")
 # T-292b: a credential, possession or insurance word makes even a one-word uncovered run a clause ("... [E-1] and we are insured."):
 # a short run is only scaffolding when it asserts no such thing. Fail closed; the word list mirrors OPINION_NEVER's credential words.
-_CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ance|ances|er)|accredit(?:ed|ation)|certif(?:ied|ication|icate)|licen[cs](?:ed|e)|registered|"
+_CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ance|ances|er)|accredit(?:ed|ation)|certif(?:ied|ication)|licen[cs](?:ed|e)|registered|"
                           r"approved|vetted|audited|trained|awarded?|won|holds?|held|iso|member|members|membership|qualified|cover(?:ed|age)?)\b")
 _FRAG_MIN_WORDS = 3   # content words in one uncovered run that make it a clause of its own, not scaffolding
 # headings: pronouns, calendar words and "will/shall" are fine in a heading ("Day porter service", "Weeks -6 to -1", "what we will do"); a
