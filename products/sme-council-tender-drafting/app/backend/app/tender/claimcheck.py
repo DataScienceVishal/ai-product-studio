@@ -5059,7 +5059,7 @@ def _uncovered_clause(draft: str, a: int, b: int, covered: list[tuple[int, int]]
         m_in = re.match(r"\s*within\s+([A-Z][\w'-]*)", raw, re.I) if n == 0 else None
         raw_chk = raw[m_in.end(1):] if m_in and m_in.group(1)[0].isupper() and not re.fullmatch(rf"(?i:the|an?|{_VL_NUM}|hours?|minutes?|days?|weeks?|months?|years?|all|each|any|no|per|next|same)", m_in.group(1).split("-")[0]) \
             and not _COMMIT_CLAUSE.fullmatch(m_in.group(1)) else raw
-        if n == 0 and all(r[2][0].isupper() for r in content) and not _COMMIT_CLAUSE.search(raw_chk) and not _CAP_RUN_CLAIMISH.search(raw_chk):
+        if n == 0 and all(r[2][0].isupper() or r[2].casefold() in _LOCATION_NOUNS for r in content) and not _COMMIT_CLAUSE.search(raw_chk) and not _CAP_RUN_CLAIMISH.search(raw_chk):
             continue   # a leading proper-noun phrase ("At Marlowe Fen Leisure Centre we provide ..."): fact_triggers checks the name
         if len(content) >= _FRAG_MIN_WORDS or _COMMIT_CLAUSE.search(raw) or _short_run_clause(raw, not any(runs[:n]), _SENT_END.split(draft[run[-1][1]:], 1)[0]) or (n > 0 and _VL_STRONG.search(raw)):
             return " ".join(raw.split())
@@ -5112,7 +5112,11 @@ SCAFFOLD_WORDS = frozenset(
     # T-494b: predicate words around a claim whose dates and figures other rules check ("expires 31 March 2027")
     "expires expire valid renewal due "
     # T-494b R1: words of instruction that state no credential, possession, quantity or time ("as the council requires", "in accordance with the brief")
-    "requires require request instructed directed accordance".split())
+    "requires require request instructed directed accordance "
+    # T-501 (F-B): location nouns that lead an honest framing clause ("At DWP sites,"); they name where, never what is held, done or owned
+    "sites site estate office offices premises schools buildings".split())
+# T-501: lowercase location nouns allowed inside a leading proper-noun lead ("At DWP sites,"). "depot(s)" stays out (T-494 pins it as a fleet word).
+_LOCATION_NOUNS = frozenset("sites site estate office offices premises schools buildings".split())
 # T-494b R1: these count as scaffolding only when the same run holds a digit (a date or figure that `fact_triggers` then checks); "and it is valid" alone is a claim.
 _DATE_AFTER = re.compile(r"(?i)[\s,:(-]*(?:(?:to|on|until|till|by|from|in|of|is|was|at)\s+)*\d")
 _DATE_GATED = frozenset("valid expires expire renewal due".split())
@@ -5128,6 +5132,7 @@ _VAGUE_SELF_PRAISE = re.compile(r"(?i)\b(?:trusted|experience)\b")
 # Generic all-caps or internal-capital words are NOT claimish: "Across the UK", "For the NHS", "At NHS Fife", "For the DfE", "At McKenzie Cleaning".
 # Acronyms match case-sensitively ('In El Paso,' is a place, not EL cover); a bare leading and/or/plus/also is not
 # claimish on its own ('Also across the UK,', 'Plus Dane Housing,'), the first-person words catch the real leaks.
+# T-501 (F-A): leads that NAME a credential body ("At ISO Central Secretariat,", "For DBS Barring,") block by design (acronym match below); accepted, rare in tenders.
 _CAP_RUN_CLAIMISH = re.compile(r"\b(?i:we|our|us|i['\u2019]m)\b|\b(?i:B\s?-?Corp\w*)|"
                                r"\b(?:DPS|EL|PL|ISO|CHAS|DBS|CSCS|SSIP|SMAS|NVQ)\b")
 SCAFFOLD_ALLOW = OPINION_VOCAB | SCAFFOLD_WORDS
