@@ -19,7 +19,7 @@ SPACINGS = ["", " ", " "]
 CASES = ["", "BLN", "Grand"]
 
 
-def _spell(w, sp, case):
+def _spell(w, case):
     return {"": w, "BLN": w.upper(), "Grand": w.capitalize()}[case]
 
 
@@ -27,14 +27,14 @@ def _spell(w, sp, case):
 @pytest.mark.parametrize("sp", SPACINGS)
 @pytest.mark.parametrize("case", CASES)
 def test_new_unread_word_claim_vs_plain_evidence_blocks(w, sp, case):
-    assert not _sup(f"£5{sp}{_spell(w, sp, case)}", "£5")
+    assert not _sup(f"£5{sp}{_spell(w, case)}", "£5")
 
 
 @pytest.mark.parametrize("w", WORDS)
 @pytest.mark.parametrize("sp", SPACINGS)
 @pytest.mark.parametrize("case", CASES)
 def test_new_unread_word_in_evidence_backs_nothing(w, sp, case):
-    assert not _sup("£5", f"£5{sp}{_spell(w, sp, case)}")
+    assert not _sup("£5", f"£5{sp}{_spell(w, case)}")
 
 
 @pytest.mark.parametrize("w", WORDS)

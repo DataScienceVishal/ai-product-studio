@@ -109,7 +109,7 @@ def claimcheck_spec_sha256(version: str) -> str:
     return hashlib.sha256(CLAIMCHECK_SPECS[version].system.encode()).hexdigest()
 
 _BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
-_NUM = re.compile(r"(£)?(\d[\d,]*(?:\.\d+)?)(%)?")
+_NUM = re.compile(r"(?:(£)[ \t\u00a0]*)?(\d[\d,]*(?:\.\d+)?)(%)?")   # T-496 F-2: "£ 5" (space/NBSP/tab after the sign) is the pound figure £5
 _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3,5}|\bCHAS\b|\bSafe\s?Contractor\b|\bBICSc\b|"
                    r"\bConstructionline\b|\bCyber\s+Essentials(?:\s+Plus)?\b|\bSSIP\b|\bOHSAS\s?\d+|\bPAS\s?\d+")
 # T-395: a name may hold any Unicode letter (Núñez, Zoë, L'Oréal, a Cyrillic look-alike inside a Latin name): the capital that starts a
@@ -335,18 +335,27 @@ def _strip_years(text: str) -> str:
 
 # T-490c (B-488-3): "mn", "mln", "Mio" are million for a POUND figure only (a bare "5 mn" stays unread, like a bare "10m"). "MM" and "mm"
 # (millimetres) are deliberately not read on the support side: they only block, in the extra-figure check.
-_SCALE = re.compile(r"\s?(m|millions?|k|bn|billions?|mn|mln|mio|thousands?)\b", re.I)
+_SCALE = re.compile(r"\s*(m|millions?|k|bn|billions?|mn|mln|mio|thousands?)\b", re.I)   # T-496 F-2: any whitespace run (incl. NBSP), not one space
 _SCALES = {"m": 10**6, "million": 10**6, "millions": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "billions": 10**9, "mn": 10**6, "mln": 10**6,
            "mio": 10**6, "thousand": 10**3, "thousands": 10**3}   # T-492: "thousand" scales a POUND figure only (a bare "640 thousand litres" stays as before, T-361 C5h)
 # T-493 (B-492-3 / C-3): decision. "millions", "billions" and "thousands" are READ (plural of a read word, same value) for a pound figure only.
 # These other scale-like words are NOT read: after a POUND figure (glued or spaced) they make the figure unreadable (fail closed: a claim
 # figure blocks, an evidence figure backs nothing): mil, mill, mils, mills, mns, mlns, mios, mill\u00f3n, millon, millones, mm, mms, b, tn,
 # trillion(s), thousandth(s); T-495 adds bln, bns, bil, bill, grand, thou, mrd, lakh(s), crore(s), mi (whole words only). The set is narrow on purpose: "\u00a35 per hour", "\u00a35m of turnover", "\u00a3250 each" are read as before.
-_UNREAD_UNIT = r"mill?s?|mns|mlns|mios|mill[o\u00f3]nes|mill[o\u00f3]n|mms?|b|tn|trillions?|thousandths?|bln|bns|bil|bill?|grand|thou|mrd|lakhs?|crores?|mi"
-_UNREAD = re.compile(r"\s?(?:" + _UNREAD_UNIT + r")\b", re.I)
+# T-496 (T-495 review F-2/F-3): the separator before the word is any whitespace run (NBSP included: str `\\s`) and may carry one bracket or dash
+# ("\u00a35  bln", "\u00a35 (bln)", "\u00a35 - bln", "\u00a35\u2013bln"), and plurals are covered (blns, tns, grands, mrds). A READ word behind a bracket or dash
+# ("\u00a35 (m)", "\u00a35 - bn") is not read as a scale: it is unreadable (fail closed). "Grand Prix" is not a scale word.
+_UNREAD_UNIT = (r"mill?s?|mns|mlns|mios|mill[o\u00f3]nes|mill[o\u00f3]n|mms?|b|tn|tns|trillions?|thousandths?|blns?|bns|bil|bill|grands?(?!\s+prix\b)"
+                r"|thou|mrds?|lakhs?|crores?|mi")
+# T-496 F-1: after a READ scale ("\u00a35m bill", "\u00a35 million grand total", "\u00a35m mi") bill, grand and mi are ordinary words: the figure is
+# still the scaled value. Every other unread word still stacks ("\u00a35m bln", "\u00a35m thou", "\u00a35m bil").
+_UNREAD_STACK_UNIT = (r"mill?s?|mns|mlns|mios|mill[o\u00f3]nes|mill[o\u00f3]n|mms?|b|tn|tns|trillions?|thousandths?|blns?|bns|bil|thou|mrds?|lakhs?|crores?")
+_READ_UNIT = r"m|millions?|k|bn|billions?|mn|mln|mio|thousands?"
+_BR = r"[(\[\-\u2013\u2014]\s*"
+_UNREAD = re.compile(r"\s*(?:(?:" + _BR + r")?(?:" + _UNREAD_UNIT + r")|" + _BR + r"(?:" + _READ_UNIT + r"))\b", re.I)
 # T-493 (C-1): a scale word right after a scale word ("\u00a3250 thousand million", "\u00a3250k million", "\u00a32 million million") is a
 # figure nobody can read with one multiplier: unreadable on either side.
-_STACK = re.compile(r"\s?(?:m|millions?|k|bn|billions?|mn|mln|mio|thousands?|" + _UNREAD_UNIT + r")\b", re.I)
+_STACK = re.compile(r"\s*(?:" + _BR + r")?(?:" + _READ_UNIT + r"|" + _UNREAD_STACK_UNIT + r")\b", re.I)
 _UNREAD_SEQ = itertools.count()     # an unreadable figure gets a token no other figure (nor another unreadable one) can equal, not even the bare digits
 # T-490c (B-488-3): space-grouped thousands ("\u00a312 500") are NOT joined on the support side. Two review rounds showed the join
 # decides "figure ends here" from the quote, which the model under check cuts and punctuates ("Price \u00a312 500." out of
@@ -363,7 +372,7 @@ def _scale_at(m: re.Match, s: str) -> re.Match | None:
     if not sc:
         return None
     w = sc.group(1).lower()
-    if m.group(1) or w in ("million", "billion", "bn") or (w == "k" and not sc.group(0).startswith(" ")):
+    if m.group(1) or w in ("million", "billion", "bn") or (w == "k" and not sc.group(0)[:1].isspace()):
         return sc
     return None
 
@@ -1135,7 +1144,7 @@ _GROUP_SEP = "[ \u00a0\u2009\u202f'\u2019\u00b7_\u066c]"
 # T-490c (B-488-4): finance unit abbreviations after a figure, longest first, word-bounded by the callers: mn, mln, Mio, MM, millions
 # (= million), thousand (= x1,000). "mnemonic", "MMR", "thousandth" fail the \b and are not read as a unit.
 # T-493 (B-492-2): also mil, mill, mils, mills, mns, mlns, mios, mill\u00f3n, millones, mms (Mil., MMs ...); `\b` after a non-ASCII letter is fine in str patterns.
-_UNIT_ALT = r"mill[o\u00f3]nes|mill[o\u00f3]n|millions?|thousand|mlns?|mios?|mns?|mill?s?|mms?|bn|m|k"
+_UNIT_ALT = r"blns?|bns|bil|bills?|grands?|thou|mrds?|tns?|lakhs?|crores?|mill[o\u00f3]nes|mill[o\u00f3]n|millions?|thousand|mlns?|mios?|mns?|mill?s?|mms?|bn|m|k"
 # T-490c: a space before a 3-digit comma group ("5 ,000,000", "5,000 ,000") is read as the same figure; an exponent ("5e6") likewise (group 5).
 _AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d+(?:[.,]\d+|[ \u00a0],\d{3}(?!\d))*(?:" + _GROUP_SEP + r"\d{3}(?:[.,]\d+)*)*)(?:e(\d{1,2}))?\s*(" + _UNIT_ALT + r")?\b")
 _UK_FIG = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")

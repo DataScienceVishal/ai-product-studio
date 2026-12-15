@@ -104,10 +104,7 @@ def test_whitespace_run_read_scales_agree():
 # ---- F-4: the extra-figure check knows the new words ("(excess £5 bln)" is a different figure, not a restatement of £5 limit)
 @pytest.mark.parametrize("w", ["bln", "blns", "bns", "bil", "grand", "grands", "thou", "mrd", "tn", "lakh", "crore"])
 def test_f4_extra_figure_with_new_word_blocks_cover_binding(w):
-    base = "We hold public liability insurance of £5 million"
-    ok = _sup(base, base)
-    assert ok
-    ev = f"{base} (excess £5 million)"
-    claim = base
-    # the evidence quotes the cited figure again in a non-limit role with the new word: fail closed as for the known units
-    assert cc._same_fig_other_role(cc._AFTER_WORD_FIG.match(f" (excess £5 {w})"), ("£", "5"), f" (excess £5 {w})") is True
+    txt = f" (excess \u00a35 {w})"
+    assert cc._same_fig_other_role(cc._AFTER_WORD_FIG.match(txt), ("\u00a3", "5"), txt) is True
+    # and a known read unit keeps its meaning (value differs: not the cited figure)
+    assert cc._same_fig_other_role(cc._AFTER_WORD_FIG.match(" (excess \u00a35 million)"), ("\u00a3", "5"), " (excess \u00a35 million)") is False
