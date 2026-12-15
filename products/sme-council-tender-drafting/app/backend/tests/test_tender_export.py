@@ -308,7 +308,7 @@ def test_exported_pack_refuses_edits_and_redownload_fails_after_evidence_removal
 def test_export_blocked_message_is_plain_english_after_reopen_and_edit_b4885(client, app, db):
     pid, rid = signed_pack(client, app)
     assert client.post(f"/api/packs/{pid}/reopen").status_code == 200
-    db.execute(Draft.__table__.update().values(check_sha256=None))  # the answer was edited after reopen: no claim check
+    db.execute(Draft.__table__.update().values(check_sha256=None))  # no version was ever checked: the never-checked case (B-488-6)
     db.execute(TenderPack.__table__.update().values(status="drafting"))
     db.commit()
     r = client.get(f"/api/packs/{pid}/export")
@@ -317,3 +317,4 @@ def test_export_blocked_message_is_plain_english_after_reopen_and_edit_b4885(cli
     for raw in ("pack_not_ready", "not_checked", "no_signoff", "not_signed", "'drafting'", "'ready'"):
         assert raw not in j["message"], j["message"]
     assert j["message"].startswith("Export is blocked: ")
+    assert "No claim check has run yet." in j["message"], j["message"]

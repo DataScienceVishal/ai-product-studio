@@ -73,7 +73,7 @@ def _too_short(label: str, least: int, collection: bool) -> str:
 def install(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError):
-        return JSONResponse(body(exc.code, exc.message) | exc.extra, status_code=exc.status, headers=exc.headers)
+        return JSONResponse(exc.extra | body(exc.code, exc.message), status_code=exc.status, headers=exc.headers)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request: Request, exc: StarletteHTTPException):
