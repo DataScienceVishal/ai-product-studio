@@ -115,3 +115,34 @@ I monkeypatched this into the branch. All the leads in the table export again. E
 - **F-B (pre-existing on main):** honest leads with a lowercase location noun block: `At DWP sites,`, `In the NHS and HMRC estate,`, `At ISO-certified sites,`, `At the DBS office,`. Consider adding common location nouns (sites, estate, office, premises, schools, depots) to `SCAFFOLD_WORDS` in a later task, with leak tests alongside.
 - **F-C:** the T-494b 50k-draft probe script is not in the repo, so the "honest blocked" figure cannot be re-run. Commit it, or add a probe file under `tests/`, in a later task.
 - **F-D:** carried over from round 1: merge only after the coordinator's full suite is green.
+
+## Re-check 2 (HEAD `e0f9bfeb`)
+
+**Verdict: CHANGES** (tests only; the code fix is correct)
+
+### Evidence
+- Targeted tests (t500, t494*, t292b), `/usr/bin/python3`, run in the worktree: **345 passed, 5 xfailed, 0 failed** (20.4s).
+- Probe `probe6.py` in the reviewer scratchpad was run on the branch and on a `git archive` copy of `main` (`e16484eb`).
+
+### 1. Regex: matches the proposal
+`_CAP_RUN_CLAIMISH` at `app/backend/app/tender/claimcheck.py:5131-5132` is the same as the Re-check 1 fix. `’` in the raw string is the same character as the literal `’`. The new comment explains why the acronyms match case-sensitively.
+
+### 2. Leaks: all still block
+On the branch, with and without a comma, all of these block: `and BCorp`, `plus BCorp`, `or SMAS`, `also CHAS`, `and NVQ`, `and we are BCorp`, `and we are b-corp`, `and we are a B Corporation`, `and we have EL`, `and we hold DBS`, `Also we are ISO certified`, `At NHS Fife we have EL`, `Across the UK we are on the DPS` and `At HMRC our team is DBS checked`. Main lets six of these through in the comma form, so the branch is stricter than main, which is the intent of T-500. `Also across the UK,`, `Also in the UK,`, `And in Eastvale,` and `Or in Eastvale,` now export.
+
+### 3. Xfail claim: the facts are right, the reason is wrong
+It is true that `_named("Plus Dane Housing, We hold ISO 9001 [E-1].")` and `_named("In El Paso, ...")` block on both main and the branch, and that T-500's code is not the cause. But this is **not an honest false block**:
+- The cause is the fact-trigger name check at `claimcheck.py:5574-5588` (T-230 C2 / T-235). A capitalised name in the sentence that appears in no cited passage counts as an invented fact. The reason given is `No claim covered the facts in this sentence.`
+- The `_EV` fixture in `test_tender_claimcheck_t500.py` does not mention Dane Housing or El Paso. So blocking is the **correct** behaviour: the draft names an organisation the evidence does not support. Control check: `At Dane Housing,` and `In Paso,` (no coordinator and no `El`) block in the same way.
+- When the evidence names them (`... Also at Plus Dane Housing and El Paso.`), both leads **export on the branch and on main**. That is exactly the R1-1 regression, and it is now fixed.
+
+### R2-1 (test-only, must fix before merge)
+`tests/test_tender_claimcheck_t500.py:65-69`. The strict xfail pins the wrong thing. It does not guard the R1-1 fix: if someone made `EL` case-insensitive again, this test would still xfail, so nothing would fail. It also tells the next run that correct behaviour is a bug. Fix:
+1. Add `Plus Dane Housing` and `El Paso` to `_EV`.
+2. Move `"Plus Dane Housing,"` and `"In El Paso,"` into `HONEST_LEADS`.
+3. Delete `test_honest_lead_pre_existing_block`.
+4. Drop or re-scope follow-up T-501. Its premise is wrong.
+
+### Still open (non-blocking, from Re-check 1)
+- `At El Corte Ingles,` still blocks even when the evidence names it. It blocks the same way on main, so the cause is not T-500. I did not trace it; low priority.
+- F-A, F-B, F-C and F-D still stand.
