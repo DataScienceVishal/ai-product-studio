@@ -109,7 +109,27 @@ def claimcheck_spec_sha256(version: str) -> str:
     return hashlib.sha256(CLAIMCHECK_SPECS[version].system.encode()).hexdigest()
 
 _BLANK_KEEP = re.compile(_cite.CITE.pattern + r"|\[NEEDS FIRM INPUT:[^\]]*\]")
-_NUM = re.compile(r"(?:(£)[ \t\u00a0]*(?:\r?\n[ \t\u00a0]*)?)?(\d[\d,]*(?:\.\d+)?)(%)?")   # T-496 F-2: "£ 5" (space/NBSP/tab after the sign) is the pound figure £5; T-497 F-6: so is a sign wrapped onto the next line ("£\n5", one line break only: a PDF line wrap)
+# T-496 F-2: "£ 5" (space/NBSP/tab after the sign) is the pound figure £5. T-497 F-6: so is a sign wrapped onto the next line (ONE line break only).
+_NUM = re.compile(r"(?:(£)[ \t\u00a0]*(?:\r?\n[ \t\u00a0]*)?)?(\d[\d,]*(?:\.\d+)?)(%)?")
+# T-498 (O-2): a "£" that ends a line is a column header or a stray sign, not the pound sign of the next line's first cell. If that cell is a year
+# or is followed by another cell (a number, "£", "|") or a count noun, the break run becomes U+0001 and the figure reads bare. Prose or a scale
+# word after the figure keeps the T-497 reading. One char per break run, so the marked text and its flat form have the same length.
+_PMARK = "\x01"
+_PSC = r"(?:m|millions?|k|bn|billions?|mn|mln|mio|thousands?)\b"
+_PCOUNT = (r"(?:staff|employees?|people|persons?|members?|sites?|offices?|vehicles?|vans?|projects?|clients?|customers?|contracts?|hours?|days?|"
+           r"years?|weeks?|months?|units?|items?|places?|apprentices?|workers?|operatives?|engineers?|locations?|branches|properties|homes|pupils|students?)\b")
+_PTARGET = (r"(?=(?:19|20)\d\d(?![\d,]*\d|\.\d)|\d[\d,]*(?:\.\d+)?%?(?:[ \t\u00a0]*" + _PSC + r")?"
+            r"(?:[ \t\u00a0]+|[ \t\u00a0]*\|[ \t\u00a0]*)(?:[\d£]|" + _PCOUNT + r"))")
+_PMARK_RE = re.compile(r"(£[ \t\u00a0]*)[\n\r\v\f\x85\u2028\u2029]+([ \t\u00a0]*)" + _PTARGET, re.I)
+_PMARK_FLAT_RE = re.compile(r"(£)([ \t\u00a0]*)" + _PTARGET, re.I)   # a quote whose position in the passage is unknown: any "£ <cell>" shape is unbound
+
+
+def _pmark(text: str) -> str:
+    return _PMARK_RE.sub(lambda m: m.group(1) + _PMARK + m.group(2), text) if "£" in text else text
+
+
+def _pmark_flat(text: str) -> str:
+    return _PMARK_FLAT_RE.sub(lambda m: m.group(1) + _PMARK + m.group(2), text) if "£" in text else text
 _CODE = re.compile(r"(?i)\bISO\s?-?\d{4,5}(?:[-:]\d{1,4})?|\bBS\s?(?:EN\s?)?\d{3,5}|\bCHAS\b|\bSafe\s?Contractor\b|\bBICSc\b|"
                    r"\bConstructionline\b|\bCyber\s+Essentials(?:\s+Plus)?\b|\bSSIP\b|\bOHSAS\s?\d+|\bPAS\s?\d+")
 # T-395: a name may hold any Unicode letter (Núñez, Zoë, L'Oréal, a Cyrillic look-alike inside a Latin name): the capital that starts a
@@ -945,6 +965,34 @@ def _kept_of(kept: dict[int, str] | None, passages: dict[int, str], n: int) -> s
     """T-351: the line-keeping text of passage n, only when it is the passage itself with line breaks (else the flat passage)."""
     k = kept.get(n) if kept else None
     return k if k is not None and flat_passage(k) == passages[n] else passages[n]
+
+
+def _pmark_quote(quote: str, flat: list[str], marked: list[str]) -> str:
+    """The model's quote with the marks of the passage text it sits in. Located by position in the flat passage (an exact match; a marked occurrence
+    wins over an unmarked one). A quote with line breaks is marked directly. A quote that is not an exact piece of a passage (the model changed case,
+    spacing or the end punctuation) fails closed: every "£ <cell>" shape in it is unbound."""
+    if _ANY_BREAK.search(quote):
+        return _pmark(quote)
+    hits: list[str] = []
+    for f, m in zip(flat, marked):
+        i = f.find(quote) if quote else -1
+        while i >= 0:
+            hits.append(m[i:i + len(quote)])
+            i = f.find(quote, i + 1)
+    if not hits:
+        return _pmark_flat(quote)
+    return next((h for h in hits if _PMARK in h), hits[0])
+
+
+def _pmarked(quote: str, passages: list[str], kept: list[str]) -> tuple[str, str, list[str], list[str]]:
+    """T-498: (quote, evidence, passages, kept) as `figures_supported` takes them, with the line-ending pound signs of `_pmark` unbound.
+    Unchanged when no passage holds such a sign."""
+    mk = [_pmark(k) for k in kept]
+    if mk == kept:
+        return quote, " ".join(passages), passages, kept
+    mp = [m if p == k else _ANY_BREAK.sub(" ", m) for p, k, m in zip(passages, kept, mk)]
+    q = _pmark_quote(quote, [_ANY_BREAK.sub(" ", p) for p in passages], [_ANY_BREAK.sub(" ", m) for m in mk])
+    return q, " ".join(mp), mp, mk
 
 
 def figures_supported(span: str, quote: str, evidence: str, passages: list[str] | None = None, kept: list[str] | None = None) -> bool:
@@ -5332,8 +5380,7 @@ def apply_rules(draft: str, model_claims: list[ClaimItem], passages: dict[int, s
             elif (planclaims.unreadable_table(span, quote, [_kept_of(kept, passages, n) for n in cited])
                   or planclaims.unreadable_table(_fold_text(span), quote, [_kept_of(kept, passages, n) for n in cited])):
                 verdict, reason, by = "unsupported", planclaims.UNREADABLE_REASON, "rule"   # T-361
-            elif not figures_supported(span, quote, evidence, [passages[n] for n in cited],
-                                       [_kept_of(kept, passages, n) for n in cited]):
+            elif not figures_supported(span, *_pmarked(quote, [passages[n] for n in cited], [_kept_of(kept, passages, n) for n in cited])):
                 verdict, reason, by = "unsupported", "A figure, year or code in the claim is not in the cited passages.", "rule"  # 3
             elif names_missing(span, evidence):
                 verdict, reason, by = "unsupported", "A name in the claim is not in the cited passages.", "rule"  # 3
