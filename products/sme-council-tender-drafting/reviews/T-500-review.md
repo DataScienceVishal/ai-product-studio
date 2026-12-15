@@ -146,3 +146,20 @@ It is true that `_named("Plus Dane Housing, We hold ISO 9001 [E-1].")` and `_nam
 ### Still open (non-blocking, from Re-check 1)
 - `At El Corte Ingles,` still blocks even when the evidence names it. It blocks the same way on main, so the cause is not T-500. I did not trace it; low priority.
 - F-A, F-B, F-C and F-D still stand.
+
+## Re-check 3 (HEAD `8d072ed3`)
+
+**Verdict: PASS**
+
+### Evidence
+- The R3 diff touches tests only (`tests/test_tender_claimcheck_t500.py`). It does what R2-1 asked:
+  1. `_EV` now names `Plus Dane Housing` and `El Paso`.
+  2. `"Plus Dane Housing,"` and `"In El Paso,"` are now in `HONEST_LEADS`.
+  3. `test_honest_lead_pre_existing_block` and its strict xfail are gone.
+- `claimcheck.py` has not changed since Re-check 2.
+- Targeted run, `/usr/bin/python3 -m pytest -o addopts="" -q -p no:randomly tests/test_tender_claimcheck_t500.py`: **70 passed, 0 failed** (5.6s).
+- Mutation check, run independently: I monkeypatched `_CAP_RUN_CLAIMISH` so the acronym group matches case-insensitively again (`(?i:DPS|EL|...)`), using a script in the reviewer scratchpad. The worktree was left untouched. Result: **1 failed, 69 passed**. The failure is `test_honest_capitalised_lead_exports[In El Paso,]`, so the R1-1 fix is now guarded by a test.
+
+### Remaining (non-blocking)
+- R2-1 step 4: drop or re-scope follow-up T-501 on the board. Its premise was wrong.
+- `At El Corte Ingles,` still blocks, as it does on main. F-A, F-B, F-C and F-D still stand. F-D: merge only after the coordinator's full suite is green.
