@@ -62,7 +62,7 @@ def test_unread_unit_figures_block(claim, ev):
 
 
 @pytest.mark.parametrize("claim,ev", [("£5 per hour", "£5 per hour"), ("£5m of turnover", "£5m of turnover"), ("£250 each", "£250 each"),
-                                      ("£5 million", "£5 millions"), ("£5 millions", "£5 million"), ("£5 billions", "£5bn"),
+                                      ("£5 million", "£5 millions"), ("£5m", "£5 millions"), ("£5 millions", "£5,000,000"), ("£5 millions", "£5 million"), ("£5 billions", "£5bn"),
                                       ("£250 thousands", "£250,000"), ("£250 thousands", "£250k"), ("£5 per hour", "£5 each")])
 def test_narrow_and_read_plurals_export(claim, ev):
     assert _sup(claim, ev)

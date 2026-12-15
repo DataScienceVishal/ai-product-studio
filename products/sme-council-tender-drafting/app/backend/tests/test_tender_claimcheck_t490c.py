@@ -76,7 +76,7 @@ def test_same_value_other_spelling_is_supported(claim_fig, ev):
 
 @pytest.mark.parametrize("claim_fig,ev", [
     ("£5m", "£5.000.000"),          # dotted: ambiguous with decimals, stays closed
-    ("£5m", "£5 MM"), ("£5m", "£5 mm"), ("£5m", "£5 millions"),   # not read as support
+    ("£5m", "£5 MM"), ("£5m", "£5 mm"), # T-493: "£5 millions" is now READ (x10^6), see test_tender_claimcheck_t493.py
     ("£5m", "£5 mnemonic"), ("£5m", "£5 MMR"), ("£4m", "£5 mn"), ("£5m", "5 mn"),   # bare "5 mn": no pound sign
     ("£12,500", "£12 500 staff"),   # "12" and "500 staff" may be two numbers
     ("£12,500", "£12 50"), ("£12,500", "£12 5000"), ("£12,500", "£1 2500"),
