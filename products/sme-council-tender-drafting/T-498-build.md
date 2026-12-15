@@ -41,4 +41,5 @@ Branch `p/sme-council-tender-drafting/T-498`, from origin/main. Code: `app/backe
 ## Re-check 2 fixes (reviewer 2b92e4d8)
 - C-2: `_PMARK_FLAT_RE` separator is now `[ \t ]*` (zero or more), so a loose quote that writes `£5m` where the passage has `£\n5m` is unbound. The 4 reviewer rows (`Turnover £5m 6m`, `turnover £5m 6m;`, `turnover £2024 5m 2025 6m`, `fee £5 | 6`) block in production shape. Honest loose quotes of an attached-£ passage (`£5m across all contracts`, `turnover £5m across all contracts.`) still export: the fallback only runs when some cited passage carries a mark.
 - S-6: the `or startswith` row is its own test (`£\n5m` then a new line is a wrapped sign; it exports in both shapes).
+- Counts: t496-t498 198 passed; FULL suite 16195 passed, 73 skipped, 55 xfailed, 0 failed.
 - A row `Turnover: £5m` as quote was dropped from the honest test: that quote is blocked by the existing "quote too short" rule, not by this change.
