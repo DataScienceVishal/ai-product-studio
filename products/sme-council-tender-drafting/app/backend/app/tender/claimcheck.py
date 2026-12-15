@@ -334,8 +334,8 @@ def _strip_years(text: str) -> str:
 
 # T-490c (B-488-3): "mn", "mln", "Mio" are million for a POUND figure only (a bare "5 mn" stays unread, like a bare "10m"). "MM" and "mm"
 # (millimetres) are deliberately not read on the support side: they only block, in the extra-figure check.
-_SCALE = re.compile(r"\s?(m|million|k|bn|billion|mn|mln|mio)\b", re.I)
-_SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "mn": 10**6, "mln": 10**6, "mio": 10**6}
+_SCALE = re.compile(r"\s?(m|million|k|bn|billion|mn|mln|mio|thousand)\b", re.I)
+_SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "mn": 10**6, "mln": 10**6, "mio": 10**6, "thousand": 10**3}   # T-492: "thousand" scales a POUND figure only (a bare "640 thousand litres" stays as before, T-361 C5h)
 # T-490c (B-488-3): space-grouped thousands ("\u00a312 500") are NOT joined on the support side. Two review rounds showed the join
 # decides "figure ends here" from the quote, which the model under check cuts and punctuates ("Price \u00a312 500." out of
 # "Price \u00a312 500 units sold."), so it fails closed as on main (decision run ab61 / run 9117, DECISIONS.md).
