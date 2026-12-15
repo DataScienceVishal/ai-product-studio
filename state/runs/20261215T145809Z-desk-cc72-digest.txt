@@ -1,0 +1,19 @@
+🧪 <b>Studio update</b> · Tue 15 Dec, 15:00
+🟢 Running normally · 🔒 Selling locked · 💷 About $21–27 of $80 used
+
+<b>✨ What's new</b>
+• Invented figures in odd £ spellings, like “£5 grand”, now blocked
+• 22 more kinds of unchecked claims blocked, like “we have a fleet”
+• Wrong-year figures from PDF tables now caught
+• Fewer false alarms on honest text; all 16,195 tests pass
+
+<b>🙋 Need your call</b>
+<b>1. Put the tender demo online at a private link?</b>
+A Yes, sample data ⭐ · C Not yet
+<i>First asked Friday; the last big step for the demo. About $5 a month, already approved; you set one GitHub switch. No reply → stays local.</i>
+
+Tap a button, or just reply <b>1A</b>.
+
+<b>🧭 Next</b>
+• Now: a safe-word list, so new unchecked extras block by default
+• After your yes: deploy it, then set its AI limits
