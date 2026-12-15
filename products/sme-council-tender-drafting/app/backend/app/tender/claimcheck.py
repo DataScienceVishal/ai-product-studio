@@ -332,8 +332,18 @@ def _strip_years(text: str) -> str:
     return "".join(out) + text[last:]
 
 
-_SCALE = re.compile(r"\s?(m|million|k|bn|billion)\b", re.I)
-_SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9}
+# T-490c (B-488-3): "mn", "mln", "Mio" are million for a POUND figure only (a bare "5 mn" stays unread, like a bare "10m"). "MM" and "mm"
+# (millimetres) are deliberately not read on the support side: they only block, in the extra-figure check.
+_SCALE = re.compile(r"\s?(m|million|k|bn|billion|mn|mln|mio)\b", re.I)
+_SCALES = {"m": 10**6, "million": 10**6, "k": 10**3, "bn": 10**9, "billion": 10**9, "mn": 10**6, "mln": 10**6, "mio": 10**6}
+# T-490c (B-488-3): space-grouped thousands after a pound sign ("\u00a312 500", "\u00a35 000 000") read as "\u00a312,500". Only a 1-3 digit lead and
+# exact 3-digit groups, and only when the figure then ends (end, punctuation, or a joining word): "\u00a312 500 staff" is NOT joined (two
+# numbers are possible) and stays as before.
+_SPACE_GROUPED_GBP = re.compile(r"\u00a3(\d{1,3}(?:[ \u00a0\u202f\u2009]\d{3})+)(?!\d)(?=(?:\.\d+)?(?:\s*$|\s*[.,;:)\]|](?!\d)|\s+(?:per|each|and|or|in|for|to|of|plus|pa)\b))")
+
+
+def _join_space_groups(s: str) -> str:
+    return _SPACE_GROUPED_GBP.sub(lambda m: "\u00a3" + re.sub(r"[ \u00a0\u202f\u2009]", ",", m.group(1)), s)
 
 
 def _scale_at(m: re.Match, s: str) -> re.Match | None:
@@ -390,7 +400,7 @@ def _fy_spans(text: str) -> list[tuple[int, int]]:
 
 def fact_tokens(s: str) -> tuple[set[tuple[str, str, str]], set[str]]:
     """(numbers as (pound, digits, percent), codes in lower case without spaces or hyphens) for text without markers."""
-    s = _no_phrases(strip_marks(s))
+    s = _join_space_groups(_no_phrases(strip_marks(s)))
     # T-294 R1 safe split: no FY canonical key here (main's exact spelling behaviour) until each count is checked against its own year
     nums = {(m.group(1) or "", _scaled(m, s), m.group(3) or "") for m in _NUM.finditer(s)}
     codes = {re.sub(r"[\s-]+", "", m.group(0)).lower() for m in _CODE.finditer(s)}
@@ -1087,19 +1097,25 @@ _RESTATE_W = frozenset("aggregate overall total limit limits cover coverage inde
 # claim's currency. A different sign ("$5m", "\u20ac5m") never reaches here (the pattern takes \u00a3 only): documented borderline.
 # T-483: a digit-group separator between 3-digit groups may be a space, NBSP, thin space, narrow NBSP, apostrophe or right single quote
 # ("5 000 000", "5'000'000"); the figure may also mix dots and commas ("5.000,000"), judged in `_same_fig_other_role`.
-_GROUP_SEP = "[ \u00a0\u2009\u202f'\u2019]"
-_AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d+(?:[.,]\d+)*(?:" + _GROUP_SEP + r"\d{3}(?:[.,]\d+)*)*)\s*(m|k|bn|million)?\b")
+# T-490c (B-488-4): middle dot, underscore and the Arabic thousands separator U+066C are digit-group separators too.
+_GROUP_SEP = "[ \u00a0\u2009\u202f'\u2019\u00b7_\u066c]"
+# T-490c (B-488-4): finance unit abbreviations after a figure, longest first, word-bounded by the callers: mn, mln, Mio, MM, millions
+# (= million), thousand (= x1,000). "mnemonic", "MMR", "thousandth" fail the \b and are not read as a unit.
+_UNIT_ALT = r"millions?|thousand|mln|mio|mn|mm|bn|m|k"
+# T-490c: a space before a 3-digit comma group ("5 ,000,000", "5,000 ,000") is read as the same figure; an exponent ("5e6") likewise (group 5).
+_AFTER_WORD_FIG = re.compile(r"(?i)\s*[(\[\-\u2013\u2014]\s*([^\W\d_]+)\s+(\u00a3?)(\d+(?:[.,]\d+|[ \u00a0],\d{3}(?!\d))*(?:" + _GROUP_SEP + r"\d{3}(?:[.,]\d+)*)*)(?:e(\d{1,2}))?\s*(" + _UNIT_ALT + r")?\b")
 _UK_FIG = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # T-483 re-check 1 C2: whitespace may sit between the stray separator and the unit ("5, m", NBSP, tab); the digit branch stays tight.
 # T-483 re-check 2 C3: only the digit branch fails closed; a unit after the stray separator is read as the figure's unit and the value
 # is checked, so honest "(staff 12, M&E works)" exports as on main while "£5, m" (claim £5m) blocks.
-_STRAY_SEP_AFTER = re.compile(r"(?i)[,.]+(?:(?P<d>\d)|\s*(?P<u>m|k|bn|million)\b)")
+_STRAY_SEP_AFTER = re.compile(r"(?i)[,.]+(?:(?P<d>\d)|\s*(?P<u>" + _UNIT_ALT + r")\b)")
 _GROUP_SEP_BETWEEN = re.compile(r"(?<=\d)" + _GROUP_SEP + r"(?=\d{3}(?!\d))")
 _AMBIG_DOT3 = re.compile(r"\d{1,3}\.\d{3}")          # "5.000": UK 5.000 or continental 5,000 (ambiguous on purpose)
 _AMBIG_COMMA3 = re.compile(r"\d{1,3},\d{3}")          # "0,005" with a unit: UK 5 thousand-units or continental 0.005 units
 # a well-formed continental figure; a 3-digit decimal after dot groups ("5.000,000") is a mixed grouping, not accepted
 _CONT_FIG = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,(?!\d{3}(?!\d))\d+)?|\d+,\d+")
-_UNIT_MULT = {"": 1, "k": 10**3, "m": 10**6, "million": 10**6, "bn": 10**9}
+_UNIT_MULT = {"": 1, "k": 10**3, "thousand": 10**3, "m": 10**6, "million": 10**6, "millions": 10**6, "mn": 10**6, "mln": 10**6,
+              "mio": 10**6, "mm": 10**6, "bn": 10**9}
 
 
 # T-477: a restatement is clean only when the bracket closes right after the figure and the clause then ends ("(aggregate \u00a35m)." but
@@ -1120,7 +1136,7 @@ def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str], text: str
         return False
     if w.group(2) and w.group(2) != claim_key[0]:
         return False
-    unit_word = w.group(4)
+    unit_word = w.group(5)
     stray = _STRAY_SEP_AFTER.match(text, w.end())
     if stray and stray.group("d"):     # T-483 review C1: "5,,000", "5,000,,000": a stray comma or dot cut the figure short
         return True
@@ -1130,7 +1146,8 @@ def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str], text: str
     mult = _UNIT_MULT.get(trendclaims.unit_key(unit_word) if unit_word else "")
     if mult is None:
         return True
-    raw = _GROUP_SEP_BETWEEN.sub(",", w.group(3))     # T-483: "5 000 000" / "5'000'000" -> the UK "5,000,000"
+    grp3 = re.sub(r"[ \u00a0](?=,)", "", w.group(3))    # T-490c: "5 ,000" -> "5,000"
+    raw = _GROUP_SEP_BETWEEN.sub(",", grp3)     # T-483: "5 000 000" / "5'000'000" -> the UK "5,000,000"
     readings = [raw.replace(",", "")]
     unit = bool(unit_word)
     # T-480 S1: a figure that is not well formed in UK style ("5.000.000", "5,0m", "5.000") may be written in continental style
@@ -1141,8 +1158,10 @@ def _same_fig_other_role(w: re.Match, claim_key: tuple[str, str, str], text: str
         if not _UK_FIG.fullmatch(raw) and not _CONT_FIG.fullmatch(raw):
             return True      # T-483: a digit-group separator neither style accepts ("5.000,000"): fail closed
         readings.append(raw.replace(".", "").replace(",", "."))
-    if raw != w.group(3):     # separators were joined: also test the first group alone, so two separate numbers never slip through
-        readings.append(re.match(r"\d+(?:[.,]\d+)*", w.group(3)).group(0).replace(",", ""))
+    if w.group(4):     # T-490c: "5e6" = 5 x 10^6 (fail closed on a unit as well: value read = digits x 10^exp x unit)
+        mult *= 10 ** int(w.group(4))
+    if raw != grp3:     # separators were joined: also test the first group alone, so two separate numbers never slip through
+        readings.append(re.match(r"\d+(?:[.,]\d+)*", grp3).group(0).replace(",", ""))
     for r in readings:
         try:
             if Decimal(r) * mult == Decimal(claim_key[1]):
