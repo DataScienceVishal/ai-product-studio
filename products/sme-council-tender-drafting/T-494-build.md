@@ -5,7 +5,7 @@ Branch `p/sme-council-tender-drafting/T-494`. Code: `app/backend/app/tender/clai
 ## What changed
 1. `_CRED_CLAUSE` gains: `(re|pre)?assessed`, appraised, evaluated, benchmarked, scored, monitored, reviewed, `bcorp`, `b corporation`, `short-?listed`, case-sensitive `EL` and `DPS`, `on (the) register|roster`. Fold-text match kept.
 2. `_POSSESS`: have/has/had/run/runs/lease/leases/leased, then at most two adverbs (`-ly`, also, always, now, still, just, even), then a/an/our/own/digits/two..twelve, then a noun. Narrow by design: no participle allowed between (so "as we have set out a plan" is not matched by it), and the nouns look, say, word, moment, chance, chat, think, view, duty, plan are excluded.
-3. `_SCAFFOLD_PHRASES` (exact, case-insensitive, any whitespace): as listed below/above, listed above, passed to us / the council, where permitted, as permitted, as time permits, where the weather permits, tried and tested, under the framework, this framework. Removed (replaced by a space) from the run, raw and folded separately, before `_CRED_CLAUSE` and `_POSSESS` are applied.
+3. `_SCAFFOLD_PHRASES` (exact, case-insensitive, any whitespace): as listed below/above, listed above, passed to us / the council, where permitted, as permitted, as time permits, where the weather permits, tried and tested, under the framework, this framework. (Superseded by Re-check 1: whole-run only.)
 
 ## Tests
 - t494: 53 rows: 17 assessment/list leaks, 9 possession, 9 guards (credential word elsewhere in a run with a scaffold phrase still blocks), 8 honest scaffolding, 12 recoveries.
@@ -27,3 +27,9 @@ Branch `p/sme-council-tender-drafting/T-494`. Code: `app/backend/app/tender/clai
 - New honest false blocks: bare `have/run/lease + a/an/our/own/number + noun` ("and we have a policy", "and we have an agreed approach" in short tails), `reviewed`, `monitored`, `scored`, `evaluated` ("as reviewed", "regularly monitored"), `DPS`/`EL` mentions. Fail closed.
 - `a/an` followed by any non-excluded noun is wide; if honest-rate suffers, extend the noun exclusion list.
 - Residual leaks outside this slice remain (misspellings, hyphen splits, other possession verbs such as "own" is already covered, "operate" covered).
+
+## Re-check 1 fixes (reviews/T-494-review.md, CHANGES)
+- Finding 1/2 (HIGH/MEDIUM): `_SCAFFOLD_PHRASES` no longer removes a phrase from inside a run. `_cred_clause` strips a leading comma/`and` and trailing punctuation, then recovers the run only when the phrase is the WHOLE run (`fullmatch`). So `and we are on this framework`, `and we are a supplier under the framework`, `this framework agreement`, `and we are listed above`, `and the contract passed to us`, `and we trade where permitted`, `and are tried and tested` block again. Comment updated: the phrase itself can carry a claim.
+- Tests: t494 now has 24 `AROUND` must-block rows (every probe in the review table A) and `and as listed below`, `, where permitted`, `and tried and tested` as must-export. t494+t292b+t278: 203 passed, 3 xfailed.
+- Re-measure (main vs branch, 59 must-block incl. the 24 AROUND tails, 23 must-export, plus 54 t292b leaks, 161 honest, 46 t278 literals): block->export is 16 tails, all of them whole-run recovery phrases from the must-export list; 0 invented tails (including every review probe and every t292b leak) go block->export. The earlier "0" claim only covered the t292b corpus; this run includes claims built around each recovery phrase.
+- Findings 3-5 (re/pre on other verbs, wider `_POSSESS`, on a/the list/panel/rota) left as follow-ups.

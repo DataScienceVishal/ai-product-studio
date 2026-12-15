@@ -4549,16 +4549,20 @@ _CRED_CLAUSE = re.compile(r"(?i)\b(?:insur(?:ed|ances?|ers?)|accredit\w*|certif(
 _NUMW = r"(?:a|an|our|own|\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 _POSSESS = re.compile(r"(?i)\b(?:have|has|had|run|runs|lease|leases|leased)\s+(?:(?:\w+ly|also|always|now|still|just|even)\s+){0,2}" + _NUMW +
                       r"\s+(?!(?:look|say|word|moment|chance|chat|think|view|duty|plan)\b)\w+")
-# T-494: exact honest scaffold phrases, removed from the run before the credential words are looked for. A credential word elsewhere in the
-# same run still blocks ("as listed below and we are accredited"); "and we are permitted" is not a phrase here and still blocks.
-_SCAFFOLD_PHRASES = re.compile(r"(?i)\b(?:as\s+listed\s+(?:below|above)|listed\s+above|passed\s+to\s+(?:us|the\s+council)|where\s+permitted|"
+# T-494: exact honest scaffold phrases. A phrase is recovered ONLY when it is the whole run (optionally led by "and" or a comma and followed
+# by punctuation): the phrase itself can carry a claim ("and we are on this framework", "and we are listed above", "and we trade where
+# permitted"), so it is never removed from inside a longer run. "as listed below and we are accredited" therefore still blocks.
+_SCAFFOLD_PHRASES = re.compile(r"(?i)(?:as\s+listed\s+(?:below|above)|listed\s+above|passed\s+to\s+(?:us|the\s+council)|where\s+permitted|"
                                r"as\s+permitted|as\s+time\s+permits|where\s+the\s+weather\s+permits|tried\s+and\s+tested|"
-                               r"under\s+the\s+framework|this\s+framework)\b")
+                               r"under\s+the\s+framework|this\s+framework)")
+_RUN_LEAD, _RUN_TAIL = re.compile(r"^[\s,;(\[]*(?:and\s+)?"), re.compile(r"[\s.,;:)\]]*$")
 
 
 def _cred_clause(raw: str) -> bool:
     for t in (raw, _fold_text(raw)):
-        t = _SCAFFOLD_PHRASES.sub(" ", t)
+        t = _RUN_TAIL.sub("", _RUN_LEAD.sub("", t, count=1), count=1)
+        if _SCAFFOLD_PHRASES.fullmatch(t):
+            continue
         if _CRED_CLAUSE.search(t) or _POSSESS.search(t):
             return True
     return False

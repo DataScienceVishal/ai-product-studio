@@ -14,14 +14,22 @@ POSSESS = ["and we have a fleet", "and we have our own depot", "and we run a fle
 GUARDS = ["as listed below and we are accredited", "under the framework we are approved", "and we are permitted as permitted",
           "where permitted and we are insured", "tried and tested and we are certified", "this framework and we are on the framework",
           "passed to us and we passed audit", "as time permits and we are listed", "listed above and we are insured"]
+# review re-check 1: claims built AROUND a recovery phrase (the phrase is only recovered when it is the whole run)
+AROUND = ["and we are on this framework", "and we are already on this framework", ", and we are on this framework", "and are on this Framework",
+          "and we are a supplier under the framework", "and we were appointed to this framework", "and we secured this framework",
+          "and we are contracted under the framework", "and we qualify under the framework", "and named under the framework",
+          "and appointed under the framework", "and we deliver under the framework", "and we work under the framework",
+          "and we are under the framework", "this framework agreement", "under the framework agreement", "this framework's supplier",
+          "and we are listed above", "and are listed above", "and the contract passed to us", "and the work was passed to us",
+          "and are tried and tested", "all tried and tested", "and we trade where permitted"]
 HONEST_SCAFFOLD = ["as we have said", "as we have shown", "we have set out", "run by the council", "we have no comment",
                    "and we have a look", "have a say"]
 RECOVER = ["as listed below", "as listed above", "listed above", "passed to us", "passed to the council", "where permitted", "as permitted",
-           "as time permits", "where the weather permits", "tried and tested", "under the framework", "this framework",
+           "as time permits", "and as listed below", ", where permitted", "and tried and tested", "where the weather permits", "tried and tested", "under the framework", "this framework",
            "as  listed\nbelow"]
 
 
-@pytest.mark.parametrize("tail", LEAKS + POSSESS + GUARDS)
+@pytest.mark.parametrize("tail", LEAKS + POSSESS + GUARDS + AROUND)
 def test_must_block(tail):
     assert blocking(_iso(f"We hold ISO 9001 [E-1] {tail}."))
 
