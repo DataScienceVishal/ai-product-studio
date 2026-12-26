@@ -3,7 +3,7 @@
 Cap: $80 of Azure for Students credit, resource group `rg-ai-studio` only.
 Ask Vishal first if one resource would cost more than $10 a month or the projected total would pass $80.
 
-Month-to-date spend: see the spend report below (spend unknown (no_data), updated 2026-12-25T13:42:01Z)
+Month-to-date spend: see the spend report below (spend unknown (unavailable), updated 2026-12-26T12:59:47Z)
 
 | Resource | Product | Created (UTC) | Estimated $ per month | Status |
 |---|---|---|---|---|
@@ -51,9 +51,8 @@ T-12 total so far: ~$11.97 recorded at the real price (≤$17.16 if the two 502s
 <!-- spend:auto:start -->
 ## Spend report (written daily by .github/workflows/azure-spend.yml)
 
-- Updated: 2026-12-25T13:42:01Z. Covers resource group rg-ai-studio only; Cost Management data can lag by up to a day.
-- Status: no_data: Azure returned no cost rows (new subscription, data lag, or an unsupported offer). Spend is unknown.
-- Cost rows returned: month to date 0, since start 0, by resource 0
+- Updated: 2026-12-26T12:59:47Z. Covers resource group rg-ai-studio only; Cost Management data can lag by up to a day.
+- Status: unavailable since 2026-12-26: http_429 (Cost Management kept throttling (429) over 5 tries). Spend is unknown.
 - Projected monthly cost from the table above: $23.20
 - Last alert level: 0% (since 2026-11-01)
 - Inventory: 1 resources in rg-ai-studio, 0 not in the table above
